@@ -116,8 +116,8 @@ export function Score({ view, bars, places, quiets, clips, take, said, gold, sec
   const row = useRef<HTMLDivElement>(null);
   const head = useRef<HTMLHeadingElement>(null);
   const [wide, setWide] = useState(361);
-  /* with no number there is more room for him, and nothing else to look at */
-  useRoom(stage, words, row, { most: view.big.kind === "none" ? 250 : 176 });
+  /* with no number, or nothing made of it, there is more room for him, and nothing else to look at */
+  useRoom(stage, words, row, { most: plain || view.big.kind === "none" ? 250 : 176 });
   useLayoutEffect(() => { setWide(row.current?.offsetWidth || 361); comeFrom("line", row.current); comeFrom("him", (him.current?.querySelector(".demos") as HTMLElement | null) ?? null); }, []);
   useEffect(() => { head.current?.focus({ preventScroll: true }); preloadHaptics(["starLand", "threeStars", "ding", "newBest", "bossBeaten", "roundWon"]); }, []);
 

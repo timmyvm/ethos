@@ -11,12 +11,13 @@
  * rather listen than press; a press on anything ends that, and nothing waits for him. The
  * two answers are the pair of keys at the foot of the page (SkillWalk.tsx), there from the
  * first frame. Once one is pressed the two take their names, the better one is ticked, the
- * other is marked as theirs if it was, and what is different is said under them.
+ * other is marked as theirs if it was, and they move up to make room for what is different,
+ * said under them. Until then they have the whole page to themselves.
  *
  * With less motion asked for he says nothing by himself.
  */
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Player, useSaying } from "@/components/press/Player";
 import { Tick } from "@/components/press/icons";
 import { NEW_MS, still } from "@/components/press/still";
@@ -30,6 +31,8 @@ export const CALLED = ["The first", "The second"] as const;
 export const BETTER = 1;
 /** between the end of the first and the start of the second */
 const REST_MS = 700;
+/** up from where they stood, once one is pressed */
+const UP_MS = 400;
 
 export function TwoWays({ ways, picked, from, onTalk }: {
   ways: TraitDef["walkthrough"];
@@ -70,14 +73,35 @@ export function TwoWays({ ways, picked, from, onTalk }: {
   /* they have answered: he stops, and both are whole again, to be looked at beside what is said about them */
   useEffect(() => { if (picked !== null) for (const s of says.current) { s.stop(); s.to(0); } }, [picked]);
 
+  /* While they are asked the two share all the room there is. What is said about them needs some of it, so they go up from where they stood. */
+  const box = useRef<HTMLDivElement>(null);
+  const stood = useRef<number[] | null>(null);
+  useLayoutEffect(() => {
+    const two = [...box.current!.querySelectorAll<HTMLElement>("[data-telling]")];
+    if (picked === null) {
+      const look = () => { stood.current = two.map((el) => el.offsetTop); };
+      const watch = new ResizeObserver(look);
+      [box.current!, ...two].forEach((el) => watch.observe(el));
+      look();
+      return () => watch.disconnect();
+    }
+    const from = stood.current;
+    stood.current = null;
+    if (!from || still()) return;
+    const easing = getComputedStyle(document.documentElement).getPropertyValue("--move").trim() || "ease-out";
+    two.forEach((el, i) => { const by = from[i] - el.offsetTop; if (by) el.animate([{ transform: `translateY(${by}px)` }, { transform: "none" }], { duration: UP_MS, easing }); });
+  }, [picked]);
+
   /* on a short phone what is different comes up under the edge of the page, so it is brought into sight as it comes */
   const why = useRef<HTMLParagraphElement>(null);
   useEffect(() => { if (picked !== null) why.current?.scrollIntoView({ block: "nearest", behavior: still() ? "auto" : "smooth" }); }, [picked]);
 
+  /* what is said about them comes in as they answer, and is simply there for somebody who comes back to it */
+  const [asks] = useState(picked === null);
   const names = [ways.before.name, ways.after.name];
   const right = names[BETTER];
   return (
-    <div className="two-ways" role="group" aria-label={curly(ways.ask)} data-asks={picked === null ? "" : undefined}>
+    <div ref={box} className="two-ways" role="group" aria-label={curly(ways.ask)} data-asks={picked === null ? "" : undefined}>
       {told.map((t, i) => (
         <div key={names[i]} data-telling={i} data-right={picked !== null && i === BETTER ? "" : undefined}>
           <Player
@@ -89,7 +113,7 @@ export function TwoWays({ ways, picked, from, onTalk }: {
           />
         </div>
       ))}
-      <p ref={why} className={`way-note ${picked === null ? "invisible" : "rise"}`} aria-hidden="true">{curly(ways.note)}</p>
+      {picked === null ? null : <p ref={why} className="way-note" data-comes={asks ? "" : undefined} aria-hidden="true">{curly(ways.note)}</p>}
       <p role="status" className="sr-only">{picked === null ? "" : `${picked === BETTER ? `Yes. ${right}` : `It’s the other one. ${right}`}. ${curly(ways.note)}`}</p>
     </div>
   );

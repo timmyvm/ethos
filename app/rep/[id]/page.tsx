@@ -2,7 +2,6 @@
 
 import { useRouter } from "next/navigation";
 import { use, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { OnKey } from "@/components/demos/OnKey";
 import { StoredVerdict } from "@/components/hostile/StoredVerdict";
 import { Paywall } from "@/components/LazyPaywall";
 import type { PaywallAsk } from "@/components/Paywall";
@@ -18,6 +17,7 @@ import { Confirm, RedRow } from "@/components/ui/Confirm";
 import { ErrorState, useStuck } from "@/components/ui/ErrorState";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { Skeleton, SkeletonRegion } from "@/components/ui/Skeleton";
+import { StandsOn } from "@/components/ui/StandsOn";
 import { fetchProfile, fetchRep, fetchRepSpine, heldReps, heldSpine, repAudioUrl, type RepRow, type StoredRep } from "@/lib/client-data";
 import type { CoachOutput } from "@/lib/coach";
 import { dayKey } from "@/lib/days";
@@ -52,8 +52,6 @@ const BACK_TODAY = { href: "/", label: "Today" };
 const BACK_BOSS = { href: "/boss", label: "Weekly boss" };
 const BACK_YOU = { href: "/you", label: "You" };
 const BACK_KEY: Record<string, string> = { "/": "Back to Today", "/boss": "Back to the boss", "/you": "Back to You" };
-/** The date's line with no date to print, so the title holds one place from the first frame to whatever replaces it. */
-const HELD = "\u00a0";
 const PAGE = "px-4 pb-[var(--nav-clear)] pt-7";
 
 interface Stored { rep: StoredRep | null; audio: string | null; place: ReturnType<typeof placeOf> }
@@ -233,10 +231,11 @@ export default function RepDetail({ params, searchParams }: { params: Promise<{ 
   }
   if (!rep || !view || !groove) {
     return (
-      <main className="whole-page" data-missing="">
-        <h1 className="large-title">That one isn’t here</h1>
-        <p className="mt-2 text-read text-ink-2" style={{ textWrap: "balance" }}>It may have been deleted, or be on another account.</p>
-        <OnKey pose="asleep" size="min(400px, 100%)" className="mt-auto pt-4"><KeyLink href={back.href}>{BACK_KEY[back.href] ?? "Back to the Log"}</KeyLink></OnKey>
+      <main className={PAGE}>
+        <div className="stuck" data-missing="">
+          <ScreenHeader title="That one isn’t here" subtitle="It may have been deleted, or be on another account." back={back} />
+          <StandsOn pose="peek"><KeyLink href={back.href}>{BACK_KEY[back.href] ?? "Back to the Log"}</KeyLink></StandsOn>
+        </div>
       </main>
     );
   }

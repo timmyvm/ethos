@@ -23,7 +23,9 @@ import { LET_IT_GO } from "@/lib/take-outcome";
 import { asTitle } from "@/lib/title";
 import { GO_ANYWAY, OUT_MS, readBack, SAY_MS, TURN_MS, WAIT_START, waitSays, type WaitState } from "@/lib/wait";
 
-export function Reading({ levels, seconds, from = null, boss = false, wait = WAIT_START, attempt = 0, lost = null, cuts = [], onLeave, leaveLabel, held = true, row, perch }: {
+export function Reading({ title: called, levels, seconds, from = null, boss = false, wait = WAIT_START, attempt = 0, lost = null, cuts = [], onLeave, leaveLabel, held = true, row, perch }: {
+  /** what it is called, for one that was not said into this phone just now: a file somebody chose has another word, and keeps it whatever happens */
+  title?: string;
   levels: number[];
   /** how long it was, as this phone had it */
   seconds: number;
@@ -83,13 +85,15 @@ export function Reading({ levels, seconds, from = null, boss = false, wait = WAI
 
   /* Words the support line is up for are not shown. */
   const words = useMemo(() => readBack(wait), [wait]);
-  const title = lost ? asTitle(lost) : waitTitle();
-  useEffect(() => { leaveTitle(title); }, [title]);
+  const title = called ?? (failing ? GOT_IT : lost ? asTitle(lost) : waitTitle());
+  /* the score takes its place from the one that went through (components/result/Score.tsx) */
+  const through = lost ? asTitle(lost) : waitTitle();
+  useEffect(() => { if (!called) leaveTitle(through); }, [called, through]);
   const [leaving, setLeaving] = useState(false);
   return (
     <>
       <Wait
-        title={failing ? GOT_IT : title}
+        title={title}
         says={failing
           ? nextAt === null ? "Trying again" : <>Trying again in <span className="figures-fixed" role="timer">{Math.max(1, Math.ceil((nextAt - Math.max(now, Date.now())) / 1000))}</span>. <button type="button" data-send-now="" className="text-link" onClick={() => ladder.skip()}>Try now</button></>
           : goes && (at - last) % 2 === 1 ? GO_ANYWAY : doing}

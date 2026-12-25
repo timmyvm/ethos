@@ -22,6 +22,8 @@ const sizeOf = (topic: string) => (topic.length > 74 ? "s" : topic.length > 42 ?
 /** Where the words of a flow stand: their first line is as far down on every page of it. */
 const WORDS = { flex: "none", padding: "min(10px, 1.2cqh) var(--gutter) 0" } as const;
 const UNDER = { marginTop: "min(8px, 0.9cqh)" } as const;
+/** Evened out, the browser leaves "completely" by itself between two lines. The words of a topic go from page to page one by one (components/press/carry.ts), so it is the breaking that is changed and never the words. */
+const asItComes = (topic: string) => (topic.includes("completely wrong") ? "" : undefined);
 
 /**
  * What they are about to talk about, and under it one line: the thing to do this time,
@@ -63,7 +65,7 @@ export function Topic({ children, tip, news, comes, cut, onTalk, boss = false, l
           {line || tipRoom.length ? <p className="tip" style={UNDER}><Room of={[...(tip ? [tip] : []), ...tipRoom]} /></p> : null}
         </div>
         <div key={topic} className={topic === was.current ? undefined : "rise"}>
-          <h1 className="topic" data-size={size} data-boss={boss ? "" : undefined} data-long={long} data-quiet={quiet ? "" : undefined}>
+          <h1 className="topic" data-size={size} data-boss={boss ? "" : undefined} data-long={long} data-quiet={quiet ? "" : undefined} data-wraps={asItComes(children)}>
             <span className="keeps"><span>{topic}</span>{cut ? <span key={cut} className="cut-words" aria-hidden="true"><Bubble say={curly(cut)} bare mute told from={60} onTalk={onTalk} style={{ font: "inherit", letterSpacing: "inherit" }} /></span> : null}</span>
           </h1>
           {news ? <div className="tip rise" style={UNDER}>{news}</div> : line ? <p className="tip" style={UNDER}>{line}</p> : null}
@@ -151,10 +153,10 @@ export function RecordKey({ state, over, kind, beside, says, stops = "Stop and s
 }
 
 /** The quiet words under it: Start over while they talk, Skip where there is something to skip, and nothing where the cross is the only way out. A new key each time, so the second half of a double tap on Record never lands on it; and it is no wider than its words, because a thumb on its way to Stop is just above it. With nothing to say its place is kept. */
-export function UnderKey({ name, on, children, onClick }: { name?: string; /** the colour of its words, where it is another kind of door */ on?: string; children?: ReactNode; onClick?: () => void }) {
+export function UnderKey({ name, on, comes = 0, children, onClick }: { name?: string; /** how many steps after what stood here it comes */ comes?: number; /** the colour of its words, where it is another kind of door */ on?: string; children?: ReactNode; onClick?: () => void }) {
   return (
     <div style={{ flex: "none", padding: "min(16px, 1.8cqh) var(--gutter) calc(6px + var(--safe-b))" }}>
-      {name ? <Key key={name} data-under={name} tone="quiet" style={{ ...(on ? { "--on": on } : null), ...(name === "over" || name === "skip" ? { width: "fit-content", margin: "0 auto", padding: "0 12px" } : null) } as CSSProperties} onClick={onClick}>{children}</Key> : <div style={{ height: 44 }} />}
+      {name ? <div key={name} className="rise" style={{ "--i": comes } as CSSProperties}><Key data-under={name} tone="quiet" style={{ ...(on ? { "--on": on } : null), ...(name === "over" || name === "skip" ? { width: "fit-content", margin: "0 auto", padding: "0 12px" } : null) } as CSSProperties} onClick={onClick}>{children}</Key></div> : <div style={{ height: 44 }} />}
     </div>
   );
 }

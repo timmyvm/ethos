@@ -252,7 +252,7 @@ if (!argv.length || argv.includes("fit")) {
       for (const t of all) {
         const first = set(t, head, "boss-title", `width:${wide}px`);
         if (first.lines > 2 || first.cut) over.push(t);
-        if (![set(t, reads, "boss-title", full), set(t, flow, "topic", full)].every((there) => same(first, there))) moved.push(t);
+        if (![set(t, reads, "topic", full), set(t, flow, "topic", full)].every((there) => same(first, there))) moved.push(t);
       }
       const long = lines.filter((line) => { const row = document.createElement("div"); row.className = "go-row"; row.innerHTML = "<span class='min-w-0 flex-1'><small></small></span>"; const small = row.querySelector("small"); small.textContent = line; sheet.append(row); const lh = parseFloat(getComputedStyle(small).lineHeight); return small.getBoundingClientRect().height > lh * 1.5; });
       reads.remove(); sheet.remove();
@@ -262,7 +262,7 @@ if (!argv.length || argv.includes("fit")) {
     /* and all of its facts are on the phone at once: there is a clock on them. The page makes room for them by itself, as it does when the phone is turned */
     await page.waitForFunction(() => { if (document.querySelector(".facts")) return true; document.querySelector(".shelf .key")?.click(); return false; }, null, { polling: 500 }).catch(() => said.push("the reading never opened"));
     const { below, alone } = await page.evaluate((all) => {
-      const [title, list] = [document.querySelector("main:not(.last-page *) .boss-title"), document.querySelector("main:not(.last-page *) .facts")]; if (!list) return { below: ["the reading"], alone: [] };
+      const [title, list] = [document.querySelector("main:not(.last-page *) .boss-reads .topic"), document.querySelector("main:not(.last-page *) .facts")]; if (!list) return { below: ["the reading"], alone: [] };
       const li = list.firstElementChild, box = list.parentElement, him = box.parentElement.querySelector(".stands-him"), [below, alone] = [[], []];
       for (const t of all) {
         title.textContent = t.title; if (t.title.length > 30) title.dataset.long = "very"; else if (t.title.length > 24) title.dataset.long = ""; else delete title.dataset.long;

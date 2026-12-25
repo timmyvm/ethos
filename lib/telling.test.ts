@@ -48,12 +48,10 @@ describe("a sentence, on the line", () => {
 });
 
 describe("what is said about the two is so", () => {
-  it("Pausing: the same sentence and the same pause, in two places", () => {
+  it("Pausing: the same words and the same pause, in two places", () => {
     const [a, b] = both("pause");
     const w = TRAIT.pause.walkthrough;
-    /* but for the word each needs to join its two halves */
-    const said = (line: string) => plain(line).filter((x) => x !== "that" && x !== "and");
-    expect(said(w.after.line)).toEqual(said(w.before.line));
+    expect(plain(w.after.line)).toEqual(plain(w.before.line));
     expect([quiet(a).length, quiet(b).length]).toEqual([1, 1]);
     expect(quiet(a)[0].len).toBe(quiet(b)[0].len);
     expect(w.note).toContain(`${quiet(a)[0].len} seconds`);
@@ -107,7 +105,7 @@ describe("which of the two was better", () => {
     expect(html).not.toContain(TRAIT.pause.walkthrough.before.name);
     expect(html).not.toContain(TRAIT.pause.walkthrough.after.name);
     expect(html).toContain('data-asks=""');
-    expect(html).toMatch(/class="way-note invisible"/);
+    expect(html).not.toContain('class="way-note"');
     expect(html).toMatch(/<p role="status" class="sr-only"><\/p>/);
   });
   it("names the two and ticks the right one", () => {
@@ -115,12 +113,12 @@ describe("which of the two was better", () => {
     expect(name).toEqual(["Mid-sentence", "Between sentences [tick]"]);
     expect(html).toContain("Yes. Between sentences.");
     expect(html).not.toContain("data-asks");
-    expect(html).toMatch(/class="way-note rise"/);
+    expect(html).toContain('class="way-note"');
   });
   it("ticks the right one for somebody who pressed the other, says why, and says which was theirs", () => {
     const { html, name } = drawn(0);
     expect(name).toEqual(["Mid-sentence yours", "Between sentences [tick]"]);
     expect(html).toContain("It’s the other one. Between sentences.");
-    expect(html).toMatch(/class="way-note rise"/);
+    expect(html).toContain('class="way-note"');
   });
 });

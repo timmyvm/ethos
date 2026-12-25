@@ -540,7 +540,7 @@ for (const [label, opts, google] of [["a browser", { native: false }, 1], ["a pi
   await page.waitForURL((u) => !u.pathname.startsWith("/signup"), { timeout: 20000 }).catch(() => {});
   ok("taken: the same press signs in to it, with the token Apple gave once", seen.idToken.length === 2 && seen.idToken[0].body?.link_identity === true && seen.idToken[1].body?.link_identity !== true && seen.idToken[1].body?.id_token === seen.idToken[0].body?.id_token, `${seen.idToken.length} ${page.url()}`);
   ok("taken: what the guest had is asked for by the account, once", seen.bring.length === 1 && seen.bring[0].body?.guest === seen.idToken[0].auth?.replace(/^Bearer /, "") && seen.bring[0].auth !== seen.idToken[0].auth && /^Bearer /.test(seen.bring[0].auth ?? ""), JSON.stringify(seen.bring.map((b) => String(b.auth).slice(0, 14))));
-  ok("taken: and the page they land on says it came", /came with you\./.test((await page.locator(".toast[data-note]").first().textContent({ timeout: 9000 }).catch(() => "")) ?? ""), page.url());
+  ok("taken: and the page they land on says it came", /came with you$/.test((await page.locator('[data-strip="signed-in"] .toast-text, .toast[data-note] .toast-text').first().textContent({ timeout: 9000 }).catch(() => "")) ?? ""), page.url());
   await context.close();
 }
 

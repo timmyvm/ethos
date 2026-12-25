@@ -159,12 +159,16 @@ export const SCENES = {
     "page-pending": page("incomplete"),
     "page-app": page("active3", { shell: true }),
     "page-app-declined": page("pastdue", { shell: true }),
+    /* "Look again", and it is as it was: he shakes his head */
+    "page-app-looked": page("pastdue", { shell: true, go: async (p) => { await page_(p); await press(p, '[data-look="plan-look"]'); await sleep(900); } }),
     "page-apple": page("free", { apple: "renews" }),
     "page-apple-app": page("free", { apple: "renews", store: { notify: "granted" }, shell: true }),
     "page-apple-ending": page("free", { apple: "ending" }),
     "page-apple-retry": page("free", { apple: "retry" }),
     "settings-trial": page("free", { apple: "trialRenews", shell: true, store: { notify: "granted" } }),
     "settings-trial-over": page("free", { apple: "trialEnding", shell: true, store: { notify: "granted" } }),
+    /* "Remind me that morning", pressed */
+    "settings-trial-set": page("free", { apple: "trialRenews", shell: true, store: { notify: "granted" }, go: async (p) => { await page_(p); const key = p.locator('[data-look="plan-trial-remind"] .key').first(); await key.scrollIntoViewIfNeeded(); await key.click({ timeout: 6000 }); await p.waitForSelector('[data-look="paywall-reminder-set"]', { timeout: 8000 }); await sleep(500); } }),
     "page-restored": { path: "/settings/plan", plan: "free", store: { notify: "granted", owned: false }, go: async (p) => { await page_(p); await press(p, '[data-look="restore"]'); await p.waitForSelector('[data-look="restore-line"]:not(:empty)', { timeout: 8000 }); await sleep(400); } },
     "page-sure": page("active3", { go: sure }),
     "page-sure-declined": page("pastdue", { go: sure }),

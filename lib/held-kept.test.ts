@@ -333,7 +333,7 @@ describe("Today draws what was kept on a fresh open, and only then", () => {
 
   it("restores in a layout effect, after hydration, never in the hydrating render", () => {
     expect(today).toMatch(/const cold = useRef\(!warm\);/);
-    expect(today).toMatch(/useLayoutEffect\(\(\) => \{[\s\S]{0,300}if \(!cold\.current\) return leave;[\s\S]{0,120}if \(!restoreHeld\(\)\) return leave;/);
+    expect(today).toMatch(/useLayoutEffect\(\(\) => \{[\s\S]{0,300}if \(!cold\.current\) return leave;[\s\S]{0,800}if \(!restoreHeld\(\)\) return leave;/);
     expect(today).not.toMatch(/useState[^\n]*restoreHeld/);
     /* and every first value that is not from the server's page asks first whether this is the hydrating render */
     for (const [, first] of today.matchAll(/useState(?:<[^\n]*>)?\(\(\) => ([^\n]*)/g)) if (/held|new Date|meHere/.test(first)) expect(first).toMatch(/warm/);

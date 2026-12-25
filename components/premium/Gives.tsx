@@ -21,7 +21,7 @@ export function Gives({ rows }: { rows: readonly Give[] }) {
   return (
     <ul data-look="paywall-benefits" className="gives">
       {rows.map((r) => (
-        <li key={r.id}>
+        <li key={r.id} data-give={r.id}>
           <span className="art" aria-hidden="true">{GIVE_ART[r.id]}</span>
           <span className="min-w-0">
             <b>{r.name}</b> <small>{r.more}</small>

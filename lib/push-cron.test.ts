@@ -1,3 +1,4 @@
+import { ON_TIME_TITLES } from "@/lib/reminder-copy";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { NextRequest } from "next/server";
 
@@ -40,6 +41,8 @@ let mostInFlight = 0;
 const stamped: string[] = [];
 const sent: string[] = [];
 const payloads: { title: string; body: string; url: string }[] = [];
+/** A title a reminder on time can have. Which of them is the day’s to say (lib/reminder-copy.ts). */
+const ONE_OF_HIS = expect.stringMatching(new RegExp(`^(${ON_TIME_TITLES.map((t) => t.replace("?", "\\?")).join("|")})$`));
 /** What the account's carried_cue read answers (0034), and whose rows it was asked for. */
 let cueRead: { data: { carried_cue: unknown } | null; error: { code?: string; message: string } | null } = { data: null, error: null };
 const cueAsked: string[] = [];
@@ -562,7 +565,7 @@ describe("the reminder cron, #430", () => {
         { filler_count: 4, duration_s: 61.6 },
       ];
       expect((await (await tick()).json()).sent).toBe(1);
-      expect(payloads[0]).toEqual({ title: expect.stringContaining("6 pm"), body: "Last time: 4 fillers in 62 seconds. Fancy 3?", url: "/" });
+      expect(payloads[0]).toEqual({ title: ONE_OF_HIS, body: "Last time: 4 fillers in 62 seconds. Fancy 3?", url: "/" });
     } finally {
       vi.useRealTimers();
     }
@@ -694,7 +697,7 @@ describe("the reminder cron, the carried cue", () => {
   it("a cue carried in from yesterday is the body, the warm-up's two lines word for word", async () => {
     cueRead = { data: state(like()), error: null };
     expect((await ring()).sent).toBe(1);
-    expect(payloads[0]).toEqual({ title: expect.stringContaining("6 pm"), body: "Last time, “like” 9 times. Pause where “like” was.", url: "/" });
+    expect(payloads[0]).toEqual({ title: ONE_OF_HIS, body: "Last time, “like” 9 times. Pause where “like” was.", url: "/" });
     // The subscriber's own row, and only once the day is claimed.
     expect(cueAsked).toEqual(["u1"]);
   });
@@ -708,7 +711,7 @@ describe("the reminder cron, the carried cue", () => {
   it("a cue given today keeps today's body: the warm-up answers it tomorrow", async () => {
     cueRead = { data: state(like({ givenOn: "2026-11-09" })), error: null };
     await ring();
-    expect(payloads[0]).toEqual({ title: expect.stringContaining("6 pm"), body: TODAY_BODY, url: "/" });
+    expect(payloads[0]).toEqual({ title: ONE_OF_HIS, body: TODAY_BODY, url: "/" });
   });
 
   it("a cue already answered today keeps today's body", async () => {
@@ -730,7 +733,7 @@ describe("the reminder cron, the carried cue", () => {
     cueRead = { data: null, error: { code: "42703", message: "column profiles.carried_cue does not exist" } };
     const body = await ring();
     expect(body).toMatchObject({ sent: 1, failed: 0 });
-    expect(payloads[0]).toEqual({ title: expect.stringContaining("6 pm"), body: TODAY_BODY, url: "/" });
+    expect(payloads[0]).toEqual({ title: ONE_OF_HIS, body: TODAY_BODY, url: "/" });
   });
 
   it("a cue read that fails keeps today's body and still sends", async () => {
@@ -773,7 +776,7 @@ describe("the reminder cron, the carried cue", () => {
     } finally {
       vi.useRealTimers();
     }
-    expect(payloads[0]).toEqual({ title: expect.stringContaining("7 am"), body: "Last time, “like” 9 times. Pause where “like” was.", url: "/" });
+    expect(payloads[0]).toEqual({ title: ONE_OF_HIS, body: "Last time, “like” 9 times. Pause where “like” was.", url: "/" });
   });
 
   /*
@@ -791,7 +794,7 @@ describe("the reminder cron, the carried cue", () => {
       { filler_count: 1, duration_s: 40, created_at: "2026-11-08T08:05:00.000Z" },
       { filler_count: 5, duration_s: 61.6, created_at: "2026-11-08T07:59:00.000Z" },
     ]);
-    expect(payloads[0]).toEqual({ title: expect.stringContaining("6 pm"), body: "Last time: 1 filler in 40 seconds. Fancy none?", url: "/" });
+    expect(payloads[0]).toEqual({ title: ONE_OF_HIS, body: "Last time: 1 filler in 40 seconds. Fancy none?", url: "/" });
   });
 
   it("a lesson, game or boss take on a later day keeps today's body too", async () => {

@@ -144,11 +144,11 @@ describe("the trend in words, with its numbers (#471, plan §7)", () => {
 
   it("says a minute of this one beside a minute of the median one then, and lets them see which way that is", () => {
     const said = (fillerCount: number, durationS = 60) => fillerTrend({ reps: week, complete: true, now: { fillerCount, durationS }, at });
-    expect(said(4, 62)).toBe("That’s 3.9 a minute. It was 7 in your first week.");
-    expect(said(10)).toBe("That’s 10 a minute. It was 7 in your first week.");
+    expect(said(4, 62)).toBe("3.9 a minute. It was 7 in your first week.");
+    expect(said(10)).toBe("10 a minute. It was 7 in your first week.");
     expect(said(0)).toBe("Not one. It was 7 a minute in your first week.");
     // A minute with a minute, whatever each one's length: 4 fillers in 30 seconds is 8.
-    expect(said(4, 30)).toBe("That’s 8 a minute. It was 7 in your first week.");
+    expect(said(4, 30)).toBe("8 a minute. It was 7 in your first week.");
   });
 
   it("says nothing where it would not be honest", () => {
@@ -168,7 +168,7 @@ describe("the trend in words, with its numbers (#471, plan §7)", () => {
   it("says nothing of a take too short to score, which measured nothing (#471 review)", () => {
     // 0 fillers in 9 seconds is no reading, so never "Not one".
     expect(fillerTrend({ reps: week, complete: true, now: { fillerCount: 0, durationS: 9, scorable: false }, at })).toBeNull();
-    expect(fillerTrend({ reps: week, complete: true, now: { fillerCount: 4, durationS: 62, scorable: true }, at })).toMatch(/^That’s 3\.9 a minute/);
+    expect(fillerTrend({ reps: week, complete: true, now: { fillerCount: 4, durationS: 62, scorable: true }, at })).toMatch(/^3\.9 a minute/);
   });
 });
 

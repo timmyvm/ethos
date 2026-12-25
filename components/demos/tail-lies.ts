@@ -12,7 +12,7 @@
  *           up the side, as tall as it has got; past twelve it goes round him.
  */
 
-import { COILED, MIDDLE, ROUND, side, tailMarkup } from "./tail";
+import { COILED, side, tailMarkup, wound } from "./tail";
 
 type Pt = readonly [number, number];
 type Shape = Parameters<typeof tailMarkup>[0];
@@ -102,13 +102,11 @@ export function whole(days: number, w: number, most: number): Lies {
       return { shape: lie(floor - 13 * k), w, h: floor + 2, him: { size, x, y: floor - (HIM.feet / HIM.wide) * size } };
     }
   }
-  /* he is in the middle of it, in the rig's own space, and the whole of that is made to fit */
-  const box = takes(ROUND, days);
-  const [l, t, r, b] = [Math.min(box.l, 28), Math.min(box.t, 2), Math.max(box.r, 372), Math.max(box.b, 432)];
-  const k = Math.min(w / (r - l), most / (b - t));
-  const [ox, oy] = [(w - (r - l) * k) / 2 - l * k, -t * k];
-  const way = { pts: ROUND.way.pts.map(([x, y]): Pt => [x * k + ox, y * k + oy]), s: ROUND.way.s.map((v) => v * k) };
-  return { shape: { way, pitch: ROUND.pitch * k, stripe: ROUND.stripe * k, root: ROUND.root * k, tip: ROUND.tip * k, wide: ROUND.wide * k, lift: ROUND.lift * k }, w, h: Math.ceil((b - t) * k), him: { size: HIM.wide * k, x: -8 * k + ox, y: oy } };
+  /* round him, on the floor with him, as it lies on the day itself */
+  const floor = Math.min(most, w - 8) + 2;
+  const { shape, cx, him } = wound(days, w, floor, floor - 2);
+  const size = (him / 428) * HIM.wide;
+  return { shape, w, h: floor + 2, him: { size, x: cx - (HIM.middle / HIM.wide) * size, y: floor - (HIM.feet / HIM.wide) * size } };
 }
 
 /* ------------------------------------------------------------------ drawing it */

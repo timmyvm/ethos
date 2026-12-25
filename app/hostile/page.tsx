@@ -108,7 +108,7 @@ const one = (what: ".demos" | ".line") => document.querySelector<HTMLElement>(`m
 const handOver = () => { const [line, him] = [one(".line"), one(".demos")]; leaveAt("line", line); leaveAt("him", him); leaveCopy((line ?? him)?.closest<HTMLElement>(".flow") ?? null, line, him); };
 
 /** Two short sentences over the mic, which only ever part between them. What comes after them (Switch) goes with the second. */
-const Two = ({ children }: { children: string }) => { const [first, ...rest] = children.split(/(?<=\.) /); return <>{first} <span className="hq-one">{rest.join(" ")}</span></>; };
+const Two = ({ children }: { children: string }) => { const at = children.indexOf(". ") + 1 || children.length; return <>{children.slice(0, at)} <span className="hq-one">{children.slice(at + 1)}</span></>; };
 
 export default function HostilePage() {
   const router = useRouter();

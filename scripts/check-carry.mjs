@@ -16,6 +16,9 @@
  *             and gets to where he is on it without a jump; so does the key at the foot; and
  *             their record, on the way to having a name put on it
  *   boss      he hops off his key in Games on to the floor of the page it opens, and back
+ *   reads     "I'm ready", on the boss's reading: the key draws in to the round one, he goes up on
+ *             to the line, and what is left of the time comes down to be it. Where the reading had
+ *             no room for him he comes once its words have gone
  *   hostile   and after a round he goes from the verdict to his notes, and from them to the
  *             next claim, and is there on every frame of both
  *   first     the end of the first run: he and the line are where the recorder has them
@@ -71,8 +74,8 @@ async function press(page, sel) {
   return was;
 }
 
-/** One crossing from its first frame to its last, against the last frame of the page before. `stands` are the things that are where they were from beginning to end. */
-async function through(page, was, path, kind, stands = []) {
+/** One crossing from its first frame to its last, against the last frame of the page before. `stands` are the things that are where they were from beginning to end, and `late` those that were not on it. */
+async function through(page, was, path, kind, stands = [], late = []) {
   const since = Date.now(), how = await crossed(page, path);
   if (!how && Date.now() - since > 7000) throw new Error("Timeout: the server took longer over the page than a move waits");
   ok("it is one page into the other", how === kind, `${how || "a plain change of page"}`);
@@ -81,7 +84,7 @@ async function through(page, was, path, kind, stands = []) {
   const first = await drawn(page);
   /* the wide key of the first run is not one of these on its own page */
   const pairs = kind === "first" ? ["him", "line", "wide key"] : kind === "on" ? ["record", "him", "key"] : kind === "back" ? ["him", "key", "line"] : ["him", "key"];
-  for (const what of pairs) {
+  for (const what of pairs.filter((x) => !late.includes(x))) {
     const [a, b] = what === "wide key" ? [was.wide[0]?.box, first.key[0]?.box] : [was[what][0]?.box, first[what][0]?.box];
     ok(`${what}: the first frame has it where the last one did`, apart(a, b) < 1, `${JSON.stringify(a)} then ${JSON.stringify(b)}`);
   }
@@ -91,10 +94,11 @@ async function through(page, was, path, kind, stands = []) {
   await letGo(page); await sleep(900);
   const rest = await drawn(page);
   const most = (what) => Math.max(...frames.map((f) => f[what].length));
-  for (const what of ["him", "key"]) ok(`${what}: one of it on every frame`, frames.every((f) => f[what].length === 1 && f[what][0].o > 0.98), JSON.stringify(frames.map((f) => f[what].map((x) => x.o)).find((x) => x.length !== 1 || x[0] <= 0.98)));
+  for (const what of late) ok(`${what}: never two of it, and there at the end`, most(what) <= 1 && frames.at(-1)[what][0]?.o > 0.98, JSON.stringify(frames.map((f) => f[what].map((x) => x.o))));
+  for (const what of ["him", "key"].filter((x) => !late.includes(x))) ok(`${what}: one of it on every frame`, frames.every((f) => f[what].length === 1 && f[what][0].o > 0.98), JSON.stringify(frames.map((f) => f[what].map((x) => x.o)).find((x) => x.length !== 1 || x[0] <= 0.98)));
   ok("the record is never drawn twice", most("record") <= 1, `${most("record")}`);
   /* home with one more on it, the label turns over and the record comes up as every key does, which is all at once: what may not move is the record */
-  for (const what of kind === "on" ? ["record"] : ["him", "key"]) {
+  for (const what of (kind === "on" ? ["record"] : ["him", "key"]).filter((x) => !late.includes(x))) {
     const boxes = [...frames.map((f) => f[what][0]?.box), rest[what][0]?.box], way = apart(boxes[0], boxes.at(-1));
     const steps = boxes.slice(1).map((b, i) => apart(boxes[i], b));
     /* a spring this long covers less than a fifth of its way in a frame */
@@ -244,6 +248,15 @@ const CASES = {
       await sleep(500);
       const is = await page.evaluate(() => { const [him, key, paw] = [".boss-him .demos", ".boss-face", ".boss-paw"].map((s) => document.querySelector(s)), k = key.getBoundingClientRect(); return { one: document.querySelectorAll(".boss-him .demos").length, over: him.contains(document.elementFromPoint(k.right - 70, k.top + 8)), paw: Number(getComputedStyle(paw).opacity) }; });
       ok("back on it: one of him, behind it, and his paw on it", is.one === 1 && !is.over && is.paw === 1, JSON.stringify(is));
+    },
+  },
+  reads: {
+    path: "/boss", ready: "main .shelf .key:not([aria-disabled])",
+    run: async (page) => {
+      await page.locator("main .shelf .key:not([aria-disabled])").click();
+      await page.waitForSelector(".boss-reads > .key:not([aria-disabled])", { timeout: 40_000 }); await sleep(1200);
+      const alone = await page.evaluate(() => document.querySelector(".boss-reads").hasAttribute("data-alone"));
+      await hold(page); await through(page, await press(page, ".boss-reads > .key"), "/rep", "first", [], alone ? ["him"] : []);
     },
   },
   hostile: {

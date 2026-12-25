@@ -12,6 +12,7 @@ import { AuthPage, HIS } from "@/components/auth/AuthPage";
 import { Counting, Inbox } from "@/components/auth/Inbox";
 import { ItsYours } from "@/components/auth/ItsYours";
 import { Signed, theirsFrom, type Theirs } from "@/components/auth/Made";
+import { Sentences } from "@/components/auth/Sentences";
 import { Ways, WaysLine, waysWrong } from "@/components/auth/Ways";
 import { Demos } from "@/components/demos/Demos";
 import { Key, KeyLink } from "@/components/press/Key";
@@ -39,7 +40,7 @@ import {
   type SessionState,
 } from "@/lib/auth";
 import { NOTE_EVENT, landAfterAuth, noteFor } from "@/lib/auth-landing";
-import { ASK, GOOGLE_ELSEWHERE, LETTER, PICKED_IT, WELCOME_BACK, WENT_AGAIN, called, comesWith, waysWords } from "@/lib/auth-words";
+import { ASK, GOOGLE_ELSEWHERE, PICKED_IT, WELCOME_BACK, WENT_AGAIN, called, comesWith, plainly, waysWords } from "@/lib/auth-words";
 import { goBack, pathUnder } from "@/lib/back";
 import { fetchReps, heldReps } from "@/lib/client-data";
 import { emailAsked } from "@/lib/email-asked";
@@ -409,7 +410,7 @@ export function AuthForm({ mode }: { mode: "signup" | "signin" }) {
       >
         {/* The app's own links open in Safari, so what they do there ends here (components/EmailWatch.tsx). */}
         {sent.resent ? "Open it, then sign in."
-          : emailOnly ? <>{native ? "Open it, pick a password, then come back here." : "Open it and pick a password."}{m ? ` ${m.Your}\u00a0${m.is}\u00a0safe.` : ""}</>
+          : emailOnly ? `${native ? "Open it, pick a password, come back." : "Open it and pick a password."}${m ? ` ${m.Your} ${m.is} safe.` : ""}`
           /* Inside another app's browser, Mail opens the link in the phone's own, and the walk rides in it (lib/walk-carry.ts): that is where they carry on. */
           : inApp !== null ? "Open it and you carry on in your browser."
           : sent.thenSignIn ? "Open it, then sign in."
@@ -446,7 +447,7 @@ export function AuthForm({ mode }: { mode: "signup" | "signin" }) {
   const asking = emailOnly && !signingIn;
   const back = place === "" || straight ? leave : goBack;
   const line = error === null ? null : existingLine(error, inApp !== null);
-  const said: ReactNode = line === null ? null : line === SIGN_IN_FAILED ? <SignInFailed /> : line === WRONG_PAIR ? <WrongPair email={email} /> : curly(line);
+  const said: ReactNode = line === null ? null : line === SIGN_IN_FAILED ? <SignInFailed /> : line === WRONG_PAIR ? <WrongPair email={email} /> : <Sentences>{curly(plainly(line))}</Sentences>;
   /* A refusal changes one place: the field it is about, its rim and the words under it. One that is no field's fault (the signal, the server), or is about a field that is not on this page, is said under the last of them, which is nearest to the key that was pressed. */
   const last = asksPassword ? "password" : "email";
   const at = errorField === "email" ? "email" : last;
@@ -549,7 +550,8 @@ const PRESSED_IN_A_LINE = "-my-3 inline-block py-3 font-semibold text-ink underl
 /** An email and a password that open nothing (lib/auth.ts `WRONG_PAIR`): the last two words of it do what they say. */
 function WrongPair({ email }: { email: string }) {
   const at = WRONG_PAIR.lastIndexOf("reset it");
-  return <>{curly(WRONG_PAIR.slice(0, at))}<Link href={withEmail("/auth/forgot", email)} className={PRESSED_IN_A_LINE}>reset it</Link>.</>;
+  const [first, then] = curly(WRONG_PAIR.slice(0, at)).split(". ");
+  return <><span className="by-sentence">{first}.</span> <span className="by-sentence">{then}<Link href={withEmail("/auth/forgot", email)} className={PRESSED_IN_A_LINE}>reset it</Link>.</span></>;
 }
 
 /**

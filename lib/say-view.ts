@@ -6,15 +6,13 @@
 
 import { dayWords } from "./log";
 import { markIn, nowSays, saidBetter, saidOn, timesUsed, type LineCheck, type SayLists, type SwapView, type TestResult } from "./say";
+import { STOPWORDS } from "./thesaurus";
 import { curly } from "./typeset";
 
 /* ----------------------------------------------------------- the line of them */
 
 /** What the line says, over it: how many of them have stood up. There is no line until one has. */
-export function lineSays({ n, m }: Pick<SayLists, "n" | "m">): string {
-  if (n === m) return m === 1 ? "You say it on your own now" : `You say ${m === 2 ? "both" : `all ${m}`} on your own now`;
-  return `You say ${n} of ${m} on your own now`;
-}
+export const lineSays = ({ n, m }: Pick<SayLists, "n" | "m">): string => `You say ${n === m ? `all ${m}` : `${n} of ${m}`} on your own now`;
 
 export interface Place<V extends SwapView = SwapView> {
   /** whose place it is */
@@ -35,8 +33,11 @@ export function placesOf<V extends SwapView>(lists: Pick<SayLists<V>, "nowSay" |
   return all.length <= PLACES ? all : Array.from({ length: PLACES }, (_, i) => all[Math.floor((i * all.length) / PLACES)]);
 }
 
-/** The two halves of the list. Until they say one of them there is only the one, and it says what it is for. */
-export const NOW = "You say these now";
+/** Fewer than this is no line: one bar is a stick, and two side by side are a pause mark. Then the list says it, over its rows. */
+export const LEAST_PLACES = 3;
+
+/** The two halves of the list. Where every one of them is theirs the line has said so, and there is no first half to name. Until they say one of them there is only the other, and it says what it is for. */
+export const nowTitle = ({ n, m }: Pick<SayLists, "n" | "m">): string | null => (n === m && m >= LEAST_PLACES ? null : n === 1 ? "You say this now" : n === m ? "You say both now" : "You say these now");
 export const notYet = (n: number, m: number): string => (n > 0 ? "Not yet" : m === 1 ? "Next time, say this" : "Next time, say these");
 
 /** The key at the foot: today's few, or where there is none left today, a recording, which is what makes one of them theirs. */
@@ -60,12 +61,13 @@ export function youOn(at: string, now: Date = new Date()): string {
 export const ROOM = 104;
 
 /**
- * The part of a sentence that is worth saying again: all of it, or where people ran
- * on, the clause the phrase is in, cut between two words and marked where it was
- * cut. The phrase is always whole. What was said is never changed, only left out.
+ * The part of a sentence that is worth saying again: all of it but the ums, or where
+ * people ran on, the clause the phrase is in, cut between two words and marked where it
+ * was cut. The phrase is always whole. What was said is never changed, only left out.
  */
 export function around(sentence: string, phrase: string, room = ROOM): string {
-  const text = sentence.trim();
+  const clean = withoutUms(sentence);
+  const text = markIn(clean, phrase) ? clean : sentence.trim();
   if (text.length <= room) return text;
   const at = markIn(text, phrase);
   if (!at) return `${text.slice(0, room).replace(/\s+\S*$/, "")}…`;
@@ -73,6 +75,33 @@ export function around(sentence: string, phrase: string, room = ROOM): string {
   const before = at.before.length > spare * 0.4 ? lastWords(at.before, Math.max(spare * 0.4, spare - at.after.length)) : at.before;
   const after = at.after.length > spare - before.length ? firstWords(at.after, spare - before.length) : at.after;
   return `${before}${at.match}${after}`;
+}
+/** An um or an uh, however long it was. */
+const UM = /^(u+m+|u+h+|e+r+m*|h+m+)$/;
+const letters = (word: string) => word.toLowerCase().replace(/[^\p{L}]/gu, "");
+/**
+ * A sentence with its ums left out: he counts them, so he does not ask anybody to say one.
+ * The comma after one goes with it, and so does the one before where it stands after a small
+ * word ("make a, um, decision"), because nobody pauses there but for an um. A full stop
+ * stays, with the word before, and where one began a sentence the next word begins it.
+ */
+export function withoutUms(sentence: string): string {
+  const out: string[] = [];
+  let begins = "", capital = false;
+  for (const word of sentence.trim().split(/\s+/)) {
+    if (!UM.test(letters(word))) {
+      out.push(begins + (capital ? word.replace(/\p{L}/u, (c) => c.toUpperCase()) : word));
+      [begins, capital] = ["", false];
+      continue;
+    }
+    begins += /^[“‘"'(]*/.exec(word)![0];
+    capital ||= /^[^\p{L}]*\p{Lu}/u.test(word);
+    const last = out.length - 1, ends = /[.?!]+[”’"')]*$/.exec(word)?.[0];
+    if (last < 0 || /[.?!][”’"')]*$/.test(out[last])) continue;
+    if (ends) out[last] = out[last].replace(/[,;:]$/, "") + ends;
+    else if (STOPWORDS.has(letters(out[last]))) out[last] = out[last].replace(/,$/, "");
+  }
+  return out.join(" ");
 }
 const firstWords = (s: string, room: number) => `${s.slice(0, room).replace(/\s+\S*$/, "").replace(/[,;:]$/, "")}…`;
 /** from the start of a clause where there is one near enough, so it reads as a sentence */
@@ -111,10 +140,6 @@ export const READ_IT = "Read it, then say it without looking";
 export const LISTENING = "Listening back";
 
 /* ----------------------------------------------------------- what came of it */
-
-/** Where in their own line the better words were, in seconds. Where a line starts is Whisper's; a word is about a third of a second. */
-export const betterAt = (check: Pick<LineCheck, "at">, better: string, seconds: number): { at: number; len: number } | null =>
-  check.at === null || !(seconds > 0) ? null : { at: Math.min(check.at, seconds), len: Math.min(better.trim().split(/\s+/).length * 0.36, Math.max(0.2, seconds - check.at)) };
 
 /** `own` is a better way of their own (lib/another-way.ts): what they said has gone, and it is not ours that came instead. */
 export type Answer = TestResult | "own";

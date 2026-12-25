@@ -23,7 +23,8 @@ describe("the wait after one he cut in on", () => {
     expect(wait({})).not.toContain("cut-print");
     const game = wait({ cuts: [14.5] });
     expect(game.match(/class="cut-print"/g)).toHaveLength(1);
-    expect(game).toMatch(/class="cut-print"[^>]*left:48\.3/);
+    /* 14.5 of 30 seconds, in the middle of the four places of the line's forty eight it has to itself */
+    expect(game).toMatch(/class="cut-print"[^>]*--from:21"/);
   });
 });
 

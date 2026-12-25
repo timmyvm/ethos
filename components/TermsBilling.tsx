@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useState } from "react";
+import { Held } from "@/components/premium/Held";
 import { ladderHere, premiumOffered } from "@/lib/app-money";
 import {
   APP_STORE_PLAN_TERMS,
   APP_STORE_TRIAL_TERMS,
   TERMS_HELD_LEADS,
   TERMS_HELD_SHAPES,
-  heldShape,
   introReadOf,
   offerProduct,
   termsLinesFor,
@@ -64,8 +64,6 @@ const POINTS = "list-disc space-y-2 pl-5 text-read marker:text-ink-3";
 function Lead({ children }: { children: React.ReactNode }) {
   return <span className="font-semibold">{children}</span>;
 }
-/** Words that are not here yet: dots as long as they will be, that nobody can find, select or hear. */
-const Held = ({ of }: { of: string }) => <span aria-hidden className="skeleton skeleton-text tracking-[0.018em] select-none">{heldShape(of)}</span>;
 
 /** "Talking is free, and so are your first three numbers a day." The number is the meter's. */
 const FREE = `Talking is free, and so are your first ${["", "one", "two", "three", "four", "five"][DAILY_GRANT] ?? DAILY_GRANT} numbers a day.`;

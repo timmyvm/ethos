@@ -92,7 +92,7 @@ describe("recordingName, every stored shape", () => {
   it("names a lesson practice, a path item and a game by title", () => {
     expect(recordingName({ lesson_id: "lesson:the-landing:2", mode: "daily" })).toBe("Finish, then go quiet");
     expect(recordingName({ lesson_id: "pause-1-1", mode: "daily" })).not.toBe(NO_TOPIC);
-    expect(recordingName({ lesson_id: "game:qa:x", mode: "daily" })).toBe("Q&A");
+    expect(recordingName({ lesson_id: "game:qa:x", mode: "daily" })).toBe("Interrupted");
   });
 
   /* The games plan, item 15 and map 2.4: Hostile's take was "Recording",
@@ -100,14 +100,14 @@ describe("recordingName, every stored shape", () => {
   it("names Hostile Q&A's take, and a measured round's level", () => {
     expect(recordingName({ lesson_id: "hostile-take", mode: "daily" })).toBe("Hostile Q&A");
     const level = (game: string, n: unknown) => ({ game, level: n });
-    expect(recordingName({ lesson_id: "game:qa:qa2", mode: "daily", round: level("qa", 2) })).toBe("Q&A, level 2");
+    expect(recordingName({ lesson_id: "game:qa:qa2", mode: "daily", round: level("qa", 2) })).toBe("Interrupted, level 2");
     expect(recordingName({ lesson_id: "game:rush:ru1", mode: "daily", round: level("rush", 1) })).toBe("Speed rush, level 1");
     expect(recordingName({ lesson_id: "game:interview:iv3", mode: "daily", round: level("interview", 3) })).toBe("Interview, level 3");
     // Before 0026 there is no round, so no level to name.
-    expect(recordingName({ lesson_id: "game:qa:qa2", mode: "daily", round: null })).toBe("Q&A");
+    expect(recordingName({ lesson_id: "game:qa:qa2", mode: "daily", round: null })).toBe("Interrupted");
     // A round of another game, or a level out of range, names none.
-    expect(recordingName({ lesson_id: "game:qa:qa2", mode: "daily", round: level("rush", 2) })).toBe("Q&A");
-    expect(recordingName({ lesson_id: "game:qa:qa2", mode: "daily", round: level("qa", 7) })).toBe("Q&A");
+    expect(recordingName({ lesson_id: "game:qa:qa2", mode: "daily", round: level("rush", 2) })).toBe("Interrupted");
+    expect(recordingName({ lesson_id: "game:qa:qa2", mode: "daily", round: level("qa", 7) })).toBe("Interrupted");
   });
 });
 
@@ -239,7 +239,7 @@ describe("recordingTopic", () => {
     expect(recordingTopic({ lesson_id: "practice:trait-pause", mode: "daily" })).toBe("Pausing");
     expect(recordingTopic({ lesson_id: "lesson:nope:1", mode: "daily" })).toBe(NO_TOPIC);
     expect(recordingTopic({ lesson_id: "topic:nope", mode: "daily" })).toBe(NO_TOPIC);
-    expect(recordingTopic({ lesson_id: "game:qa:nope", mode: "daily" })).toBe("Q&A");
+    expect(recordingTopic({ lesson_id: "game:qa:nope", mode: "daily" })).toBe("Interrupted");
     expect(recordingTopic({ lesson_id: null, mode: "boss" })).toBe("Weekly boss");
   });
 

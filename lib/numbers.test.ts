@@ -12,7 +12,7 @@ describe("the five that are counted", () => {
     expect(rows().map((r) => [r.name, r.value, r.went?.word, r.went?.score])).toEqual([["Fillers", "4", "Okay", 55], ["Restarts", "1", "Work on this", 44], ["Pausing", "1 of 2", "Strong", 72], ["Pace", "145", "Strong", 93], ["Variety", "62%", "Okay", 66]]);
   });
   it("each say one thing worth knowing, as a sentence that stands by itself", () => {
-    expect(by("fillers").why).toBe("2 were “um”. About one every 15 seconds");
+    expect(by("fillers").why).toBe("About one every 15 seconds. 2 were “um”");
     expect(by("pause").why).toBe("1 of 2 came after a full sentence. The other one came mid-sentence");
     expect(by("pace").why).toBe("145 words a minute. 130 to 160 is easy to follow");
     expect(by("pace", { metrics: metrics({ wpm: 184 }) }).why).toBe("184 words a minute is 24 over the 130 to 160 that’s easy to follow");
@@ -35,8 +35,8 @@ describe("the five that are counted", () => {
     expect(rows({ scored: false, metrics: metrics({ durationS: 9, fillerCount: 0, fillers: [], topFiller: "um" }) })[0]).toMatchObject({ value: "0", why: "In 9 seconds" });
   });
   it("say how many fillers against their first week, where that can be read", () => {
-    expect(by("fillers", { trend: "That’s 3.9 a minute. It was 7.6 in your first week." }).why).toBe("2 were “um”. That’s 3.9 a minute. It was 7.6 in your first week");
-    expect(by("fillers", { trend: "That’s 3.9 a minute. It was 7.6 in your first week." }).how).toBeNull();
+    expect(by("fillers", { trend: "3.9 a minute. It was 7.6 in your first week." }).why).toBe("3.9 a minute. It was 7.6 in your first week. 2 were “um”");
+    expect(by("fillers", { trend: "3.9 a minute. It was 7.6 in your first week." }).how).toBeNull();
   });
   it("say nothing they cannot: no row for restarts nobody scored, at least 3 where only the score was kept, and nothing about how a short one went", () => {
     expect(rows({ tier1: { pause: 72, fillers: 55, pace: 93, range: 66 } }).map((r) => r.key)).not.toContain("repairs");

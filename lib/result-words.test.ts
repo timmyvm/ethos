@@ -37,6 +37,9 @@ describe("their words, as they stand on a recording’s page", () => {
     expect(his.length).toBeLessThanOrEqual(BETTER);
     expect(his.find((x) => x.it.known)?.it).toMatchObject({ unit: { text: "a lot of big things" }, known: { alternatives: ["three warehouses"] } });
     expect(new Set(his.map((x) => x.it.unit.key)).size).toBe(his.length);
+    /* a number, a day and a name are the only word there is for it, however often they were said */
+    const exact = betterOnes(talk("In five days I had five calls with Priya on Monday. Five days later Priya had rung Priya again on Monday, and the Monday after that the plan was a new plan and nobody had seen the plan."), null);
+    expect(exact.map((x) => x.it.unit.key)).toEqual(["plan"]);
     /* and where his cannot be found word for word, nothing is claimed */
     expect(betterOnes(long, { original: "never said this", upgrade: "x" }).some((x) => x.it.known)).toBe(false);
   });

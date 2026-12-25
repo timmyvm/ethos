@@ -47,18 +47,25 @@ export function Words({ words, take, sound, seconds, repId = null, doorToWords =
 
   /* ---------------------------------------------- lit as they are said, straight to the page */
   const drawn = useRef({ now: -1, edge: Infinity });
-  const { span } = take;
+  const { span, ref: audio } = take;
+  /* other words start out with nothing said of them: these marks are ours and not React's, so nobody else takes them off */
+  useEffect(() => {
+    const all = els.current;
+    drawn.current = { now: -1, edge: Infinity };
+    return () => all.forEach((el) => { el.removeAttribute("data-now"); el.removeAttribute("data-later"); });
+  }, [timed]);
   const along = useCallback((where: number) => {
-    const k = sound.on ? lastBefore(timed, where + 0.03) : -1;
+    /* asked of the sound itself: for a moment at the end of one it has stopped and nobody has been told, and the page would go grey and come back */
+    const sounds = sound.on && audio.current?.paused === false;
+    const k = sounds ? lastBefore(timed, where + 0.03) : -1;
     /* one moment of it is heard where it stands: the rest of the page does not go dark for it */
-    const edge = sound.on && !span ? k : Infinity;
+    const edge = sounds && !span ? k : Infinity;
     const d = drawn.current;
     if (k !== d.now) { els.current.get(timed[d.now]?.i)?.removeAttribute("data-now"); els.current.get(timed[k]?.i)?.setAttribute("data-now", ""); }
     if (edge !== d.edge) timed.forEach((w, n) => els.current.get(w.i)?.toggleAttribute("data-later", n > edge));
     drawn.current = { now: k, edge };
-  }, [timed, sound.on, span]);
+  }, [timed, sound.on, span, audio]);
   useAlong(sound, along);
-  useEffect(() => { drawn.current = { now: -1, edge: Infinity }; }, [timed]);
 
   const press = (i: number) => {
     const w = words[i];

@@ -57,7 +57,8 @@ describe("a sheet is over the whole phone", () => {
     expect(css).toMatch(/\.sheet-scrim:has\(~ \.sheet-scrim:not\(\[data-closing\]\)\)::before \{ opacity: 0;/);
     /* and what was under the top one comes back over exactly as long as the top one's takes to lift */
     expect(css).toMatch(/\.sheet-scrim::before \{ transition: opacity 260ms var\(--ease-out\); \}/);
-    expect(css).toMatch(/\.sheet-scrim\[data-closing="true"\]::before \{ animation: fade-out 260ms var\(--ease-out\) forwards; \}/);
+    /* from as dark as it is, so that a question and the sheet under it, going together, never darken the page on their way out */
+    expect(css).toMatch(/\.sheet-scrim\[data-closing="true"\]::before \{ animation: none; opacity: 0; transition: opacity 260ms var\(--ease-out\); \}/);
   });
 
   it("nothing that rises in keeps a transform to trap anything with", () => {

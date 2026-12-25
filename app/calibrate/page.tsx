@@ -252,7 +252,7 @@ export default function CalibratePage() {
         {/* The video is always in the page: the camera is attached to it before it is shown, and one that came later was a camera nobody was watching. */}
         <div className="frame" hidden={finished}>
           {/* until there is a picture he is in the place of it, looking over the edge */}
-          {!on ? <span className="frame-him"><Demos pose={camera === "failed" ? "unplugged" : "peek"} size="100%" /></span> : null}
+          {!on ? <span className="frame-him"><Demos pose={camera === "failed" ? "unplugged" : "build"} size="100%" /></span> : null}
           {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
           <video ref={video} autoPlay muted playsInline hidden={!on} />
           {on && take === null ? <Where /> : null}

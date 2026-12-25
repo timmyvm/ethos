@@ -19,6 +19,7 @@ import { clock, PACE_ZONE } from "./glance";
 import { isHum } from "./life";
 import { fillerSpans, normalizeWord, restartsIn, type RepMetrics, type Word } from "./metrics";
 import { heldPauses, landedPause, type MarkedPause } from "./pause-mark";
+import { isExact } from "./result-words";
 import type { Fact } from "./score-view";
 import { stem, transcriptPieces, type TranscriptUnit } from "./transcript-words";
 
@@ -198,11 +199,11 @@ function well(trait: TraitId, m: RepMetrics, w: Where): Heard {
 
 /** Under this many times a word is only a word. */
 const STANDS_OUT = 4;
-/** The word said more than any other that is not an um and not one that holds a sentence together, wherever it was. */
+/** The word said more than any other that is not an um, nor one that holds a sentence together, nor the only word there is for something, wherever it was. */
 export function leansOn(units: readonly TranscriptUnit[]): { word: string; n: number; filler: boolean; all: TranscriptUnit[] } | null {
   const by = new Map<string, TranscriptUnit[]>();
   for (const u of units) {
-    if (u.mark === "filler" ? isHum(u.filler ?? u.key) : u.small && u.key !== "so") continue;
+    if (u.mark === "filler" ? isHum(u.filler ?? u.key) : (u.small && u.key !== "so") || isExact(u)) continue;
     const key = u.filler ?? stem(u.key);
     if (key.length > 1) by.set(key, [...(by.get(key) ?? []), u]);
   }

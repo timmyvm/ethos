@@ -33,7 +33,7 @@ import { readable } from "@/lib/load";
 import type { Moment } from "@/lib/say-moment";
 import { dayOf, sayLists } from "@/lib/say";
 import { coachKeys, dropTakenOff, fetchSay, heldSay, removeSwap, restoreSwap, type SayItem, type SayRead } from "@/lib/say-store";
-import { NOW, keySays, lineSays, notYet, placesOf } from "@/lib/say-view";
+import { LEAST_PLACES, keySays, lineSays, notYet, nowTitle, placesOf } from "@/lib/say-view";
 import { todayHrefHere } from "@/lib/today-here";
 import { curly } from "@/lib/typeset";
 import { useOnline } from "@/lib/use-online";
@@ -89,6 +89,8 @@ function List({ read, setRead, empty }: { read: SayRead; setRead: (next: (r: Say
   const [undo, setUndo] = useState<SayItem | null>(null);
   /** A removal or an undo that did not land: its row is as it was, and this says so. */
   const [lost, setLost] = useState<{ item: SayItem; undo: boolean } | null>(null);
+  /* and it is in view: with one row less the end of the list went up, and the row that comes back is under the key */
+  useEffect(() => { if (lost) document.querySelector(".say-lost")?.scrollIntoView({ block: "nearest", behavior: still() ? "auto" : "smooth" }); }, [lost]);
   const [said, setSaid] = useState("");
   const leaving = useRef(new Map<string, Promise<boolean>>());
   /**
@@ -206,21 +208,26 @@ function List({ read, setRead, empty }: { read: SayRead; setRead: (next: (r: Say
   };
 
   const all = lists.m > 0 && lists.n === lists.m;
-  const row = (v: SayItem) => <Row key={v.swap.key} v={v} moment={at.get(v.swap.key)} says={lists.nowSay.includes(v)} onOpen={() => setOpen(v)} onSound={onSound} />;
+  /* What did not work is said where it was done: under the row that came back, or in the place of the one that did not. */
+  const shown = lost?.undo ? sayLists(read.items.map((i) => (i.swap.key === lost.item.swap.key ? { ...i, state: { ...i.state, hidden: false } } : i)), today) : lists;
+  const why = lost ? (
+    <ErrorLine className="say-lost" onRetry={() => (lost.undo ? putBack(lost.item) : remove(lost.item))}>
+      {`“${lost.item.swap.better}” ${lost.undo ? "didn’t come back." : "didn’t come off the list."}`}
+    </ErrorLine>
+  ) : null;
+  const row = (v: SayItem) => {
+    const mine = lost?.item.swap.key === v.swap.key;
+    return mine && lost?.undo ? <li key={v.swap.key} className="say-row" data-part={v.swap.key}>{why}</li> : <Row key={v.swap.key} v={v} moment={at.get(v.swap.key)} says={shown.nowSay.includes(v)} onOpen={() => setOpen(v)} onSound={onSound}>{mine ? why : null}</Row>;
+  };
   const talk = <KeyLink href={todayHrefHere()} data-say-talk="">{keySays(0)}</KeyLink>;
   return (
     <>
       <p role="status" className="sr-only">{said}</p>
-      {empty ? <StandsOn pose="asleep">{talk}</StandsOn> : (
+      {empty ? <>{why}<StandsOn pose="asleep">{talk}</StandsOn></> : (
         <>
-          {lists.n > 0 ? <Places places={placesOf(lists)} says={lineSays(lists)} sounding={sounding} onPress={press} /> : null}
-          {lost ? (
-            <ErrorLine className="mt-4" onRetry={() => (lost.undo ? putBack(lost.item) : remove(lost.item))}>
-              “{curly(lost.item.swap.better)}” {lost.undo ? "didn’t come back." : "didn’t come off the list."}
-            </ErrorLine>
-          ) : null}
-          {lists.nowSay.length > 0 ? <Rows title={all ? null : NOW} look="now">{lists.nowSay.map(row)}</Rows> : null}
-          {lists.due.length + lists.learning.length > 0 ? <Rows title={notYet(lists.n, lists.m)} look="learning">{[...lists.due, ...lists.learning].map(row)}</Rows> : null}
+          {lists.n > 0 && lists.m >= LEAST_PLACES ? <Places places={placesOf(lists)} says={lineSays(lists)} sounding={sounding} onPress={press} /> : null}
+          {shown.nowSay.length > 0 ? <Rows title={nowTitle(lists)} look="now">{shown.nowSay.map(row)}</Rows> : null}
+          {shown.due.length + shown.learning.length > 0 ? <Rows title={notYet(lists.n, lists.m)} look="learning">{[...shown.due, ...shown.learning].map(row)}</Rows> : null}
           <AtTheFoot all={all}>
             {lists.due.length > 0 ? <KeyLink href="/say/test" data-say-test="">{keySays(lists.due.length)}</KeyLink> : talk}
           </AtTheFoot>
@@ -260,7 +267,7 @@ function List({ read, setRead, empty }: { read: SayRead; setRead: (next: (r: Say
 /** Everything in the list that has a place of its own: the rows, and what is over them. */
 const parts = () => [...document.querySelectorAll<HTMLElement>(".say-page [data-part]")];
 
-/** One half of the list. Where every one of them is theirs there is no other half, and what is over the line has said it. */
+/** One half of the list, under its name. Where every one of them is theirs, what is over the line has said it. */
 const Rows = ({ title, look, children }: { title: string | null; look: string; children: ReactNode }) => (
   <section className="say-list" data-say-list={look}>
     {title ? <h2 className="section-head" data-part={look}>{title}</h2> : null}
@@ -269,7 +276,7 @@ const Rows = ({ title, look, children }: { title: string | null; look: string; c
 );
 
 /** One of them, and every one alike: what they said, and the better words under it. Pressing it opens its sheet, and one they have said has a key of its own, beside the row and not in it, that plays them saying it. */
-function Row({ v, moment, says, onOpen, onSound }: { v: SayItem; moment: Moment | null | undefined; says: boolean; onOpen: () => void; onSound: (key: string, sound: Playable | null) => void }) {
+function Row({ v, moment, says, onOpen, onSound, children }: { v: SayItem; moment: Moment | null | undefined; says: boolean; onOpen: () => void; onSound: (key: string, sound: Playable | null) => void; /** what did not work about it, under it */ children?: ReactNode }) {
   const { said, better, key } = v.swap;
   const heard = says && v.uses.length > 0 && moment !== null;
   return (
@@ -279,6 +286,7 @@ function Row({ v, moment, says, onOpen, onSound }: { v: SayItem; moment: Moment 
         {heard ? null : <Chevron />}
       </button>
       {heard ? <Hear id={key} better={better} moment={moment} onSound={onSound} /> : null}
+      {children}
     </li>
   );
 }

@@ -327,8 +327,9 @@ if (want("shut")) for (const app of [true, false]) {
     ok(`${where}, Settings, Plan: ${app ? "no word of a code" : "and the row for a code"}`, app ? !(await has(page, here("premium-code-door"))) && !CODE.test(words) : await has(page, here("premium-code-door")), words);
     ok(`${where}, Settings, Plan: nothing to restore from a store that is not there`, !(await has(page, here("restore"))));
     await go("/about");
-    const about = await read(page, ".about-price");
-    ok(`${where}, About: ${app ? "who sells it" : "that it isn't on sale here yet"}, and no price`, !PRICED.test(about) && (app || /isn't on sale here yet/.test(about)), about);
+    await sleep(600);
+    const about = await read(page, "main", true);
+    ok(`${where}, About: what everybody gets, and nothing of Premium, a price or a code`, /What you get/.test(about) && !/premium/i.test(about) && !PRICED.test(about) && !CODE.test(about), (about.match(/.{0,50}(premium|[AS]\$|\bcode\b).{0,40}/i) ?? [about])[0]);
   });
 }
 
@@ -485,6 +486,7 @@ if (want("plan")) for (const [plan, is] of Object.entries(PLANS)) for (const app
     if (app) ok(`${what}: no price on it, and nothing that pays`, !PRICED.test(all) && !PAYING.test(all) && !(await has(page, `${PLAN} .stairs`)), all.slice(0, 200));
     else ok(`${what}: ${is.title === "Premium" ? "its staircase, and its card and receipts" : plan.startsWith("pastdue") || plan.startsWith("unpaid") ? "its card" : "its card and receipts"}`, (await count(page, `${PLAN} .stairs`)) === (is.title === "Premium" ? 1 : 0) && /Card and receipts|Update card/.test(words), words.slice(0, 200));
     said(what, words);
+    if (app && titled(is.title, app) === "Your payment was declined") ok(`${what}: it can be looked for again, and that is all the app can do about it`, (await count(page, at("plan-look", PLAN))) === 1);
     ok(`${what}: Cancel Premium ${is.cancels ? "is on it, in plain sight" : "has nothing left to cancel"}`, (await count(page, at("cancel-plan", PLAN))) === (is.cancels ? 1 : 0));
     if (is.cancels) {
       await press(page, at("cancel-plan", PLAN));
@@ -655,12 +657,15 @@ if (want("settings")) {
       }
     });
   }
-  for (const [name, store, line] of [["it finds it", { owned: true }, "Found it. Premium is on."], ["it finds nothing", { owned: false }, "Nothing to restore on this Apple Account. If another one paid, sign in to it in the Settings app, then try again."]]) await leg(`app, Restore purchases, ${name}`, { app: true, store }, async ({ page, go }) => {
+  for (const [name, store, line] of [["it finds it", { owned: true }, "Found it. Premium is on."], ["it finds nothing", { owned: false }, "Nothing to restore on this Apple Account. If another one paid, sign in to it in the Settings app, then try again."]]) await leg(`app, Restore purchases, ${name}`, { app: true, store, w: 320, h: 568 }, async ({ page, go }) => {
     await go("/settings/plan");
     ok(`app, Restore purchases, ${name}: Apple is not asked until it is pressed`, (await npCalls(page, "restorePurchases")).length === 0);
     await press(page, here("restore"));
     ok(`app, Restore purchases, ${name}: said under its own name`, await until(page, here("restore-line"), line), await read(page, here("restore-line")));
     ok(`app, Restore purchases, ${name}: Apple asked once`, (await npCalls(page, "restorePurchases")).length === 1);
+    await sleep(700);
+    const under = await page.evaluate((line) => { const it = document.querySelector(line), tabs = document.querySelector("nav.tabs"); return it && tabs ? it.getBoundingClientRect().bottom - tabs.getBoundingClientRect().top : 0; }, here("restore-line"));
+    ok(`app, Restore purchases, ${name}: and all of it over the tabs on the smallest phone`, under <= 0, `${Math.round(under)}px of it is under them`);
   });
 }
 

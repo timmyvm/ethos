@@ -101,6 +101,9 @@ const cue = (over: Partial<Cue> = {}): Cue => ({
 const state = (c: Cue | null, over: Partial<CueState> = {}): CueState => ({ v: 1, cue: c, aside: [], at: "2026-11-15T09:00:00.000Z", ...over });
 const AT = new Date("2026-11-16T08:30:00.000Z");
 
+/** The same with a word that has others in the place of the number, because there is only the one word for a number (lib/result-words.ts isExact). */
+const leaning = (t: CueTake): CueTake => ({ ...t, transcript: TRANSCRIPT.replace(/five/gi, "quick"), words: WORDS.map((w) => (/^five$/i.test(w.word) ? { ...w, word: "quick" } : w)) });
+
 describe("the cue a take carries: its weakest measurable thing", () => {
   it("the fixture carries its fillers, the trait that scored lowest, and the one said most", () => {
     const c = chooseCue(take(), { today: TODAY, practice: "pause" });
@@ -142,7 +145,9 @@ describe("the cue a take carries: its weakest measurable thing", () => {
     expect(chooseCue(take({ wpm: 178 }, { pace: 40 }), { today: TODAY })).toMatchObject({ kind: "fast", from: 178 });
     expect(chooseCue(take({ wpm: 112 }, { pace: 40 }), { today: TODAY })).toMatchObject({ kind: "slow", from: 112 });
     expect(chooseCue(take({}, { pause: 30 }), { today: TODAY })).toMatchObject({ kind: "searching", from: 1 });
-    expect(chooseCue(take({}, { range: 30 }), { today: TODAY })).toMatchObject({ kind: "repeat", word: "five", from: 4 });
+    expect(chooseCue(leaning(take({}, { range: 30 })), { today: TODAY })).toMatchObject({ kind: "repeat", word: "quick", from: 4 });
+    /* "Find another word for five" is not a thing anybody can do */
+    expect(chooseCue(take({}, { range: 30 }), { today: TODAY })?.kind).not.toBe("repeat");
   });
 
   it("a pause with a sound comes before a searching one, and no pause at all asks for one", () => {
@@ -185,7 +190,7 @@ describe("the cue a take carries: its weakest measurable thing", () => {
       { key: "restarts:", until: addDays(TODAY, 6) },
     ];
     /* Fillers lowest, then restarts and variety at 66: both of the first two are away. */
-    expect(chooseCue(take(), { today: TODAY, aside })?.kind).toBe("repeat");
+    expect(chooseCue(leaning(take()), { today: TODAY, aside })?.kind).toBe("repeat");
   });
 });
 

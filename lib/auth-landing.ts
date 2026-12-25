@@ -12,8 +12,8 @@
  * so nobody who finished is ever sent back through it, and the
  * introduction never sends anyone anywhere, so nothing loops.
  *
- * The page the email form lands on says what happened once, in a strip
- * across its top (components/AuthNote.tsx): the note is left in
+ * The page the email form lands on says what happened once, on the
+ * strip over the tabs (components/AuthNote.tsx): the note is left in
  * this tab's sessionStorage just before the page goes, and taken (read
  * and removed) by the page it lands on. /auth/callback says it on its
  * own screen instead (lib/auth.ts `callbackWelcome`).
@@ -24,21 +24,21 @@ import { cameWithin } from "./bring";
 import { forgetEmailAsked } from "./email-asked";
 import { tabStore } from "./store";
 
+/** What is said, and what else there is to know in smaller words under it. A strip and not a page, so neither has a full stop. */
+export interface NoteWords { title: string; line?: string }
+
 export const AUTH_NOTE = {
   /** /signin: an account that was there already. */
-  signedIn: "Signed in to your account.",
+  signedIn: { title: "You’re signed in" },
   /** A sign-up that met an account with that email and signed in to it (#426). */
-  existing: "That email already has an account, so you’re signed in.",
+  existing: { title: "You’re signed in", line: "That email already has an account" },
   /** A sign-up that made the account and is signed in to it. */
-  created: "Account created.",
+  created: { title: "Account created" },
   /** The guest login: a new account, this device's own (docs/guest-login.md). */
-  guest: "Signed in to a new guest account.",
-} as const;
+  guest: { title: "You’re signed in", line: "This is a new guest account" },
+} as const satisfies Record<string, NoteWords>;
 
 type AuthNote = keyof typeof AUTH_NOTE;
-
-/** The same, where something they recorded came with them: that is the news, and the strip has two lines. */
-const SHORT: Record<AuthNote | "came", string> = { signedIn: "Signed in. ", existing: "Signed in. ", created: "Account created. ", guest: "Signed in to a guest account. ", /* it came after they had landed */ came: "" };
 
 export const AUTH_NOTE_KEY = "ethos.auth-note";
 /** Said on the window when there is a note for the page that is up already. */
@@ -87,16 +87,19 @@ export function sayItCame(came: Made): void {
   window.dispatchEvent(new Event(NOTE_EVENT));
 }
 
-/** The note left for this page, once: read and removed, so a reload says nothing. */
-export function takeAuthNote(): string | null {
+/** The note left for this page, once: read and removed, so a reload says nothing. Where something they recorded came with them, that is the news under it. */
+export function takeAuthNote(): NoteWords | null {
   try {
     const left = tabStore.getItem(AUTH_NOTE_KEY);
     if (left === null) return null;
     tabStore.removeItem(AUTH_NOTE_KEY);
     if (Object.keys(AUTH_NOTE).includes(left)) return AUTH_NOTE[left as AuthNote];
-    const { note, recordings, score } = JSON.parse(left) as { note: AuthNote; recordings: unknown; score: unknown };
-    if (!Object.keys(SHORT).includes(note) || !Number.isInteger(recordings)) return null;
-    return SHORT[note] + cameWith({ recordings: recordings as number, score: typeof score === "number" ? score : null });
+    const { note, recordings, score } = JSON.parse(left) as { note: AuthNote | "came"; recordings: unknown; score: unknown };
+    if (!Number.isInteger(recordings)) return null;
+    const came = cameWith({ recordings: recordings as number, score: typeof score === "number" ? score : null }).replace(/\.$/, "");
+    /* it came after they had landed */
+    if (note === "came") return { title: came };
+    return Object.keys(AUTH_NOTE).includes(note) ? { title: AUTH_NOTE[note].title, line: came } : null;
   } catch {
     return null;
   }

@@ -73,6 +73,9 @@ export function goBack(): void {
   history.back();
 }
 
+/** The app has asked to go back and is not there yet. What is open over the page has an entry of its own on the way, and is gone past (lib/back-closes.ts). */
+export const goingBack = (): boolean => ownBack && performance.now() - askedAt < 1500;
+
 /** True once for a back the app itself started. */
 function takeOwnBack(): boolean {
   const was = ownBack;

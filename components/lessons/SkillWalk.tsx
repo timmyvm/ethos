@@ -18,6 +18,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type CSSProperties } from "react";
 import { SkillScene, himIn } from "@/components/demos/SkillScene";
 import { Choices } from "@/components/press/Choices";
+import { crossTo } from "@/components/press/carry";
 import { Flow } from "@/components/press/Flow";
 import { Pair } from "@/components/press/Pair";
 import { Walk, type WalkStep } from "@/components/press/Walk";
@@ -70,7 +71,15 @@ export function SkillWalk({ skill }: { skill: TraitId }) {
   const his = hisWay(skill, life);
   const parent = backFrom(from, "today");
   const leave = () => (backRetraces(parent.href) ? goBack() : router.replace(parent.href));
-  const talk = () => { setGoing(true); router.push(talkFrom(skill, { life, filed: spine ?? [], pool: poolHere(), way: after || asked ? undefined : (way ?? his), from, lesson: asked })); };
+  const talk = () => {
+    setGoing(true);
+    /* The recorder is the last of these pages gone on, as it is of the first run: the key draws in to the microphone, how far they have come rolls out into the line they are about to talk along, and he walks on to it (components/press/carry.ts). On a computer, and after the number, it is a page like any other. */
+    if (!after && !window.matchMedia("(min-width: 900px)").matches) {
+      document.querySelector(".skill-walk .walk-bar > .line")?.classList.add("walk-line");
+      crossTo("/rep");
+    }
+    router.push(talkFrom(skill, { life, filed: spine ?? [], pool: poolHere(), way: after || asked ? undefined : (way ?? his), from, lesson: asked }));
+  };
 
   const hue = skillOf(skill).hue;
   const inks = { "--skill-ink": `var(--${hue}-ink)`, "--cut": `var(--dot-${hue})` } as CSSProperties;
@@ -85,6 +94,8 @@ export function SkillWalk({ skill }: { skill: TraitId }) {
     if (which === BETTER) { playSound("ding"); haptic("ding"); }
   };
   const last = lastTime(skill, rows);
+  /** they have pressed Talk on the page of the two ways */
+  const talks = !!asked && going;
   const STEPS: Record<SkillStep, () => WalkStep> = {
     what: () => ({ id: "what", at: "middle", pose: "neutral", say: saysOf(skill, "what"), scene: { show: <SkillScene skill={skill} />, him: (w, h) => himIn(skill, w, h) }, bar, cta: CTA.what }),
     ways: () => ({
@@ -93,7 +104,8 @@ export function SkillWalk({ skill }: { skill: TraitId }) {
       pose: picked === null ? "listen" : picked === BETTER ? "pleased" : "neutral",
       say: saysOf(skill, "ways"),
       body: <TwoWays ways={t.walkthrough} from={SHOWS_MS} picked={picked} onTalk={setTalking} />,
-      foot: (key) => <Pair label="Which of the two" a={CALLED[0]} b={CALLED[1]} chosen={picked === null ? null : picked === BETTER ? "b" : "a"} onChoose={(which) => answer(which === "b" ? BETTER : 0)}>{seen ? key : null}</Pair>,
+      /* once it has been pressed to talk, it is the key at the foot of the page like any other, and goes on to the recorder as one */
+      foot: talks ? undefined : (key) => <Pair label="Which of the two" a={CALLED[0]} b={CALLED[1]} chosen={picked === null ? null : picked === BETTER ? "b" : "a"} onChoose={(which) => answer(which === "b" ? BETTER : 0)}>{seen ? key : null}</Pair>,
       ready: seen,
       talking,
       bar,
@@ -121,7 +133,7 @@ export function SkillWalk({ skill }: { skill: TraitId }) {
   };
   const back = () => { setTalking(false); return at === 0 ? leave() : setAt(at - 1); };
   return (
-    <Flow className="skill-walk" data-skill-step={steps[at]} style={inks}>
+    <Flow className="skill-walk" data-skill-step={steps[at]} data-answered={picked === null ? undefined : ""} data-talks={talks ? "" : undefined} style={inks}>
       <Walk step={STEPS[steps[at]]()} beat={beat} onNext={next} onBack={back} />
     </Flow>
   );

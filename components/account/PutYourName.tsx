@@ -2,7 +2,8 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { useAppleSignInHere } from "@/components/AppleButton";
-import { SignedFace, bySize, useScaled } from "@/components/auth/Made";
+import { By, SignedFace, bySet, useScaled } from "@/components/auth/Made";
+import { Sentences } from "@/components/auth/Sentences";
 import { Foot } from "@/components/press/Flow";
 import { Key, KeyLink } from "@/components/press/Key";
 import { late } from "@/components/ui/Late";
@@ -84,7 +85,7 @@ export function PutYourName({ score, groove, returnTo, line, waiting = false, on
     <>
       <div className="name-words" data-look="put-your-name">
         <h1 ref={head} tabIndex={-1} className="under rise outline-none!">Put your name on it</h1>
-        <p className="tip rise" style={{ visibility: waiting ? "hidden" : undefined, "--i": 1 } as CSSProperties}>{line ?? (forgets ? "This browser forgets. An account doesn’t." : `Right now only ${inside ? `${inside === "an app" ? "this app" : inside}’s browser` : `this ${here}`} can open it. An account opens it anywhere.`)}</p>
+        <p className="tip rise" style={{ visibility: waiting ? "hidden" : undefined, "--i": 1 } as CSSProperties}><Sentences>{line ?? (forgets ? "This browser forgets. An account doesn’t." : `Right now only ${inside ? `${inside === "an app" ? "this app" : inside}’s browser` : `this ${here}`} can open it. An account opens it anywhere.`)}</Sentences></p>
       </div>
       <Label score={score} groove={groove} name={name} onName={setName} onSigned={sign} waiting={waiting} />
       <Foot hidden={waiting}>
@@ -140,6 +141,13 @@ function Label({ score, groove, name, onName, onSigned, waiting }: { score: numb
     document.addEventListener("pointerdown", away, true);
     return () => { visual?.removeEventListener("resize", rise); visual?.removeEventListener("scroll", rise); document.removeEventListener("pointerdown", away, true); };
   }, [writing]);
+  /*
+   * A whole name is often two lines of the label, and a field has one. So it is printed as it is
+   * written, with the pen at its end, and the field is under it with nothing to see; somebody who
+   * goes back into the middle of it has the field itself, in the room of the two.
+   */
+  const [atEnd, setAtEnd] = useState(true);
+  const { px, lines } = bySet(name), two = lines.length > 1, printed = two && (!writing || atEnd);
   const done = () => {
     setWriting(false);
     onSigned();
@@ -158,13 +166,14 @@ function Label({ score, groove, name, onName, onSigned, waiting }: { score: numb
           <label ref={label} data-press="" data-haptic="select" inert={waiting || undefined}>
             <span className="signed-words">
               {score === null ? null : <b>{score}</b>}
-              <span className="signed-by" style={{ "--by": bySize(name) } as CSSProperties}>
+              {printed ? <span aria-hidden="true"><By name={name} writing={writing} /></span> : null}
+              <span className="signed-by" data-long={two ? "" : undefined} data-set={printed ? "" : undefined} style={{ "--by": two ? 17 : px, minHeight: two ? Math.round(px * 2 * 1.18) : undefined } as CSSProperties}>
                 <span aria-hidden="true">by </span>
                 <span className="sr-only">Your name</span>
                 {/* as wide as what is on it, so that the two of them are in the middle together */}
                 <span className="signed-field" data-empty={name ? undefined : ""}>
                   <span aria-hidden="true">{name || " "}</span>
-                  <input ref={field} value={name} maxLength={MAX_NAME} autoComplete="given-name" autoCapitalize="words" autoCorrect="off" spellCheck={false} enterKeyHint="done" onFocus={() => setWriting(true)} onBlur={done} onChange={(e) => onName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") field.current?.blur(); }} />
+                  <input ref={field} value={name} maxLength={MAX_NAME} autoComplete="given-name" autoCapitalize="words" autoCorrect="off" spellCheck={false} enterKeyHint="done" onFocus={() => setWriting(true)} onBlur={done} onChange={(e) => onName(e.target.value)} onSelect={({ currentTarget: { value, selectionStart, selectionEnd } }) => setAtEnd(selectionStart === value.length && selectionEnd === value.length)} onKeyDown={(e) => { if (e.key === "Enter") field.current?.blur(); }} />
                 </span>
               </span>
             </span>

@@ -54,7 +54,7 @@ function whyOf(key: TraitId, m: RepMetrics, trend: string | null): Pick<NumberRo
     const often = everyLine(n, m.durationS);
     const { said, word } = mostly(m);
     /* against their own first week is worth more than what anybody's "um" does, and there is room for one of them */
-    return { value: String(n), why: [said, trend?.replace(/\.$/, "") ?? (often ? cap(often) : null)].filter(Boolean).join(". "), how: word && !trend ? fillerWhy(word) : null };
+    return { value: String(n), why: [trend?.replace(/\.$/, "") ?? (often ? cap(often) : null), said].filter(Boolean).join(". "), how: word && !trend ? fillerWhy(word) : null };
   }
   if (key === "repairs") {
     const n = m.repairCount ?? 0;
@@ -66,8 +66,7 @@ function whyOf(key: TraitId, m: RepMetrics, trend: string | null): Pick<NumberRo
     const held = heldPauses(m) as (MarkedPause & { len: number })[];
     const good = held.filter(landedPause);
     const missed = held.length - good.length;
-    const short = (m.unvoicedHesitations ?? 0) >= 3 ? `${m.unvoicedHesitations} short gaps as well` : null;
-    if (!held.length) return { value: "0", why: ["Nothing longer than a breath", short].filter(Boolean).join(". ") };
+    if (!held.length) return { value: "0", why: "Nothing longer than a breath" };
     const why = sharedMiss(held);
     const filled = held.filter((p) => p.verdict === "filled").length;
     const longest = Math.max(...(good.length ? good : held).map((p) => p.len)).toFixed(1);
@@ -77,7 +76,7 @@ function whyOf(key: TraitId, m: RepMetrics, trend: string | null): Pick<NumberRo
     const rest = alike ? `${which} ${missedWords(why, missed)}` : `The longest was ${longest} seconds`;
     const n = held.length;
     const lead = !missed ? `${n === 1 ? "It" : n === 2 ? "Both" : `All ${n}`} came after a full sentence` : good.length ? `${good.length} of ${n} came after a full sentence` : alike ? null : "None came after a full sentence";
-    return { value: `${good.length} of ${n}`, why: [lead, rest, filled && why !== "um" && why !== "sound" ? `${filled} ${filledWords(held, filled)}` : null, short].filter(Boolean).join(". ") };
+    return { value: `${good.length} of ${n}`, why: [lead, rest, filled && why !== "um" && why !== "sound" ? `${filled} ${filledWords(held, filled)}` : null].filter(Boolean).join(". ") };
   }
   if (key === "pace") {
     const off = outsidePace(m.wpm), w = Math.round(m.wpm);

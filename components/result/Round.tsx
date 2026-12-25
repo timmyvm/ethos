@@ -129,6 +129,19 @@ function Mark({ at, says }: { at: number; says: string }) {
 
 /* ------------------------------------------------------------------ the weekly boss */
 
+/** How tall a list that has to scroll is, so that it ends under a line and not through one. */
+function wholeLines(box: HTMLElement): number {
+  /* a phone may be drawn smaller than it is laid out */
+  const top = box.getBoundingClientRect().top, k = box.getBoundingClientRect().height / (box.offsetHeight || 1) || 1;
+  const ends = [...box.querySelectorAll("p")].flatMap((p) => {
+    const each = parseFloat(getComputedStyle(p).lineHeight) || 24, from = (p.getBoundingClientRect().top - top) / k + box.scrollTop;
+    return Array.from({ length: Math.round(p.offsetHeight / each) }, (_, i) => from + (i + 1) * each);
+  });
+  return Math.round(Math.max(120, ...ends.filter((y) => y + UNDER_PX <= box.offsetHeight)) + UNDER_PX);
+}
+/** so much of the next one is only the space over it */
+const UNDER_PX = 3;
+
 export function BossRound({ topic, fight, of, listed, index, last, beaten, repId, busy = false, go }: {
   topic: string;
   /** his points and which were covered, or null where the check of them did not come back */
@@ -173,6 +186,7 @@ export function BossRound({ topic, fight, of, listed, index, last, beaten, repId
     const box = words.current;
     if (!box) return;
     if (down < 2 && box.scrollHeight > box.clientHeight + 1) return setDown(down + 1);
+    if (box.scrollHeight > box.clientHeight + 1) box.style.maxHeight = `${wholeLines(box)}px`;
     const look = () => setUnder(box.scrollHeight - box.scrollTop - box.clientHeight > 12);
     look();
     box.addEventListener("scroll", look, { passive: true });

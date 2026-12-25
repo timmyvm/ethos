@@ -81,7 +81,7 @@ export function askOf(config: RepConfig, cue: Pick<Cue, "kind" | "word" | "last"
   const { topic, heading } = recordingText(config);
   if (config.topic) return { topic: asTitle(topic), tip: bossTip(config.topic.truth.length), also: "" };
   if (config.level !== null) return { topic: asTitle(topic), tip: heading, also: "" };
-  const also = [config.hidePrompt ? "From memory: the topic goes as you start." : "", config.interrupt ? "Demos cuts in once." : ""].filter(Boolean).join(" ");
+  const also = [config.hidePrompt ? "The topic disappears when you start." : "", config.interrupt ? "Demos cuts in once." : ""].filter(Boolean).join(" ");
   const said = topic.match(/[^.?!]+[.?!]+/g)?.map((x) => x.trim()) ?? [topic];
   const at = said.length > 1 ? Math.max(0, said.findIndex((x) => x.length > 16)) : 0;
   const rest = said.filter((_, i) => i !== at).join(" ");
@@ -155,8 +155,10 @@ export function overRecord(p: {
 export function liveSays(p: { seconds: number; goal: number; cap: number; tip?: string | null; line: string }): string {
   if (p.goal < p.cap && p.cap - p.seconds <= LATE_S) return `It stops at ${clock(p.cap)}.`;
   if (p.goal < p.cap && p.seconds >= p.goal) return `That’s your ${p.goal === 60 ? "minute" : `${p.goal} seconds`}. Finish your point.`;
-  return p.tip ?? p.line;
+  return p.tip ? sentence(p.tip) : p.line;
 }
+/** A tactic is a label on every other screen and has no stop there. Here it takes turns with sentences, in their place. */
+const sentence = (t: string): string => (/[.?!]["”’']?$/.test(t) ? t : `${t}.`);
 /** Over their picture, for as long as it is so, and as big as the picture will hold: the phone is two steps away. What to do, and not what is wrong. */
 export const slipSays = (ring: RingState): string | null => ({ ok: null, eyes: "Eyes up", slouch: "Head up", hands: "Hands up" })[ring];
 

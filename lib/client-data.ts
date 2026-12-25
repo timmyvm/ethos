@@ -388,7 +388,7 @@ async function readGameRounds(): Promise<GameRoundRow[]> {
   );
 }
 
-/** A boss or Hostile Q&A take, as the Log's Games side reads it (lib/games-log.ts). */
+/** A boss or Hostile Q&A take, as the Log's Games side reads it (lib/log-games.ts). */
 interface PracticeTakeRow {
   id: string;
   lesson_id: string | null;

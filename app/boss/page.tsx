@@ -8,6 +8,7 @@ import type { PaywallAsk } from "@/components/Paywall";
 import { follow } from "@/components/demos/eyes";
 import { Flow, FlowBar, FlowBody, Foot, Go } from "@/components/press/Flow";
 import { Key, KeyLink } from "@/components/press/Key";
+import { Line, SLOTS } from "@/components/press/Line";
 import { SwapKey } from "@/components/press/SwapKey";
 import { boxOf, comeFrom, crossTo, flyTo, isComing, leaveAt, leaveCopy, type Box } from "@/components/press/carry";
 import { still } from "@/components/press/still";
@@ -247,7 +248,7 @@ export default function BossPage() {
     const box = reads.current, words = box?.firstElementChild as HTMLElement | null | undefined, room = words?.nextElementSibling;
     if (!reading || !box || !words || !room) return;
     const fits = (step: number, his: number) => { box.dataset.step = String(step); return words.scrollHeight <= words.clientHeight + 1 && room.clientHeight >= his; };
-    const fit = () => void ([0, 1].some((step) => fits(step, HIS_ROOM)) || [0, 1, 2, 3].some((step) => fits(step, 0)));
+    const fit = () => { const his = [0, 1].some((step) => fits(step, HIS_ROOM)); box.toggleAttribute("data-alone", !his); if (!his) [0, 1, 2, 3].some((step) => fits(step, 0)); };
     fit();
     window.addEventListener("resize", fit);
     return () => window.removeEventListener("resize", fit);
@@ -323,14 +324,17 @@ export default function BossPage() {
   }, [points, reading, done]);
 
   if (reading && topic) {
+    /* Nobody has spoken yet, so what is left of the time is dots and no voice. And all that is here but the facts is on the recorder too, which is next: the row of dots, the topic, him and the key. So they go by the names they have there, and get there by themselves (components/press/carry.ts). */
+    const rest = left / BOSS_RESEARCH_SECONDS;
     return (
       <Flow data-boss="reading">
-        <FlowBar onBack={() => turn(false)} progress={left / BOSS_RESEARCH_SECONDS} progressLabel="Reading time left" unsaid>
+        <FlowBar onBack={() => turn(false)}>
+          <Line className="walk-line flex-1" height={26} dot="clamp(2.5px, 1.4vw - 2px, 3.5px)" bars={[]} to={Math.max(1, Math.round(rest * SLOTS))} progress={rest} label="Reading time left" />
           <span role="timer" aria-label={`${left} seconds of reading left`} data-late={late ? "" : undefined} className="read-clock">{clock}</span>
         </FlowBar>
-        <div ref={reads} className="flow-stands boss-reads">
+        <div ref={reads} className="flow-stands boss-reads minute shelf">
           <div className="flow-stands-words">
-            <h1 className="boss-title" data-long={longTopic(topic.title)}>{topic.title}</h1>
+            <h1 className="topic" data-boss="" data-long={longTopic(topic.title)}><span className="keeps"><span>{topic.title}</span></span></h1>
             <ul ref={facts} className="facts">
               {topic.truth.map((t, i) => <li key={t}><i aria-hidden="true" /><span className="rise" style={{ "--i": i + 5 } as CSSProperties}>{asRead(t)}</span></li>)}
             </ul>
@@ -389,7 +393,7 @@ export default function BossPage() {
             ? takeId ? <KeyLink href={`/rep/${takeId}?from=boss`}>See how it went</KeyLink> : <Key onClick={leave}>Back to {parent.label}</Key>
             : <Key disabled={reel.rolling || !topic || !known} wants={reel.rolling ? "Spinning" : undefined} onClick={() => turn(true)}>Start reading</Key>}
           {planFailed && premium === null
-            ? <ErrorLine onRetry={() => readPlan()} className="mt-1 min-h-11 text-center">Your plan didn’t load.</ErrorLine>
+            ? <ErrorLine onRetry={() => readPlan()} className="min-h-11 pt-2.5 text-center">Your plan didn’t load.</ErrorLine>
             : done
               ? paid ? <Key tone="quiet" onClick={() => { setAgain(true); bring(spun.spin); }}>Take another one</Key> : locked && onSale ? <Key tone="quiet" className="text-royal-ink" aria-haspopup="dialog" onClick={() => setSelling({ ask: ANY_DAY, then: () => { setAgain(true); bring(spun.spin); } })}>Another one with Premium</Key> : null
               : paid ? <Key tone="quiet" aria-haspopup="dialog" onClick={() => setLibrary(true)}>Pick a topic</Key> : premium === false && onSale ? <Key tone="quiet" className="text-royal-ink" aria-haspopup="dialog" onClick={() => setSelling({ ask: ANY_TOPIC, then: () => setLibrary(true) })}>Any topic with Premium</Key> : null}

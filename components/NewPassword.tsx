@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from "react";
+import { Sentences } from "@/components/auth/Sentences";
 import { MIN_PASSWORD, COMMON_LINE, passwordState, progress } from "@/lib/password";
 import { curly } from "@/lib/typeset";
 
@@ -18,8 +19,7 @@ export function passwordWants(password: string, email = ""): string {
  * link opens and Settings share it.
  *
  *  - Closure: the field's own line draws itself round it as the password grows, in
- *    the orange of everything that is on, and is one whole shape at the length
- *    rule. Then it is done, so it is green, and under it the rule is ticked off:
+ *    ink, and is one whole shape at the length rule. Then it is done, so it is green, and under it the rule is ticked off:
  *    "That'll do." No "weak" and no "strong".
  *  - Reward early, punish late: it grows from the first letter; "too short" is
  *    never said while anybody is typing. The key says how many letters are left.
@@ -102,10 +102,10 @@ export function NewPasswordField({
       </div>
       <p id={error ? "password-wrong" : "password-help"} role={error ? "alert" : undefined} aria-live={error ? undefined : "polite"} data-state={error ? "common" : state} className="new-password-help">
         {/* the longest thing it says holds its place, so the key under it never moves */}
-        <span aria-hidden="true" className="invisible">{curly(help)}</span>
+        <span aria-hidden="true" className="invisible"><Sentences>{curly(help)}</Sentences></span>
         <span>
           {state === "good" && !error ? <svg aria-hidden="true" viewBox="0 0 15 12" className="land"><path d="M2 6.4 5.6 10 13 2" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" /></svg> : null}
-          {error ?? (state === "good" ? "That’ll do." : curly(state === "common" ? COMMON_LINE : help))}
+          {error ?? (state === "good" ? "That’ll do." : <Sentences>{curly(state === "common" ? COMMON_LINE : help)}</Sentences>)}
         </span>
       </p>
     </>

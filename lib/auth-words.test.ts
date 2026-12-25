@@ -1,8 +1,12 @@
 import { readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { AUTH_NO_ANSWER, AUTH_OFFLINE, AUTH_SERVER_FAILED, EXISTING_COPY, FROM_APP_COPY, JUST_SENT_NOTE, ONE_A_MINUTE, SIGN_IN_FAILED, WRONG_PAIR, emailProblem, humanise, passwordProblem } from "./auth";
+import { bySet } from "@/components/auth/Made";
+import { Sentences } from "@/components/auth/Sentences";
+import { AUTH_NO_ANSWER, AUTH_OFFLINE, AUTH_SERVER_FAILED, EXISTING_COPY, FROM_APP_COPY, JUST_SENT_NOTE, ONE_A_MINUTE, SIGN_IN_FAILED, SLOW_EMAIL_NOTE, WRONG_PAIR, emailProblem, humanise, passwordProblem } from "./auth";
 import { APPLE_LINES, GOOGLE_DIDNT_OPEN } from "./auth";
-import { ASK, GOOGLE_ELSEWHERE, LETTER, LINK_LASTS, NOT_SAVED, ONE_LINE, PICKED_IT, WELCOME_BACK, WENT_AGAIN, called, cameWith, comesWith, deadLinkWords, endingWords, inOneLine, waysWords, type Ending, type Made } from "./auth-words";
+import { ASK, GOOGLE_ELSEWHERE, LETTER, LINK_LASTS, NEXT_ONE, NOT_SAVED, ONE_LINE, PICKED_IT, WELCOME_BACK, WENT_AGAIN, called, cameWith, comesWith, deadLinkWords, endingWords, inOneLine, plainly, waysWords, type Ending, type Made } from "./auth-words";
 import { theirMail } from "./their-mail";
 import { RESERVED_LINE } from "./guest-address";
 import { curly } from "./typeset";
@@ -110,6 +114,13 @@ describe("what went wrong in a form", () => {
   it("says what to do, and not only what is wrong", () => {
     for (const s of said) expect(s, s).toMatch(/\b(?:Check|Use|Pick|Try|Connect|Enter|Confirm|Give|reset|Sign in)\b/i);
   });
+  /* 25 Dec: "Ethos's sign-in server failed", under a password. lib/auth.ts says what failed, and the page says what that is to them. */
+  it("tells nobody about a server", () => {
+    for (const s of [...said, SLOW_EMAIL_NOTE, "The server didn’t answer. Try again.", humanise("context deadline exceeded"), ...[inOneLine(AUTH_NO_ANSWER), inOneLine(AUTH_SERVER_FAILED)]]) expect(plainly(s), s).not.toMatch(/server/i);
+    expect(plainly(WRONG_PAIR)).toBe(WRONG_PAIR);
+    const read = (f: string) => readFileSync(f, "utf8");
+    for (const f of ["components/AuthForm.tsx", "components/auth/Inbox.tsx", "app/auth/forgot/page.tsx", "app/auth/reset/page.tsx"]) expect(read(f), f).toMatch(/curly\(plainly\(/);
+  });
   it("is short enough to stand under its field", () => {
     for (const s of [...said, RESERVED_LINE, EXISTING_COPY.ask]) expect(s.length, s).toBeLessThanOrEqual(90);
     expect(FROM_APP_COPY.title).not.toMatch(/\.$/);
@@ -124,6 +135,33 @@ describe("a refusal, where one grey line stood", () => {
       expect(inOneLine(why), why).toMatch(/[.?]$/);
     }
     expect(inOneLine("Something nobody has written a short way of yet, and goes on.")).toBe("That didn’t go through. Try again.");
+  });
+});
+
+describe("small words of more than one sentence", () => {
+  const drawn = (words: string) => renderToStaticMarkup(createElement(Sentences, null, words));
+  it("are a sentence at a time, and read as they are written", () => {
+    expect(drawn("Links last an hour and work once. Your recording is still here.")).toBe('<span class="by-sentence">Links last an hour and work once.</span> <span class="by-sentence">Your recording is still here.</span>');
+    /* a question belongs to its answer */
+    expect(drawn(LINK_LASTS).match(/by-sentence/g)).toHaveLength(2);
+    for (const s of [LINK_LASTS, PICKED_IT, NEXT_ONE, NOT_SAVED.line]) expect(drawn(s).replace(/<[^>]+>/g, "")).toBe(s);
+  });
+});
+
+describe("the name on the label", () => {
+  const NAMES = ["Sam", "Zoë", "Timothy", "Christopher", "Bartholomew", "Sam Smythe", "Alexandra Rose", "Olivia Thompson", "Timothy van Mourik", "Wilhelmina Montgomery-WW"];
+  it("is whole, whoever it is, on one line or on two", () => {
+    for (const name of NAMES) {
+      const { px, lines } = bySet(name);
+      expect(lines.join(" "), name).toBe(`by ${name}`);
+      expect(lines.length, name).toBe(name.includes(" ") ? 2 : 1);
+      expect(px, name).toBeGreaterThanOrEqual(name === NAMES.at(-1) ? 14 : 17);
+    }
+  });
+  it("is as big as it can be, and broken where the longer line is shortest", () => {
+    expect(bySet("Sam")).toEqual({ px: 27, lines: ["by Sam"] });
+    expect(bySet("Timothy van Mourik").lines).toEqual(["by Timothy", "van Mourik"]);
+    expect(bySet("Al Bo").lines).toEqual(["by Al Bo"]);
   });
 });
 

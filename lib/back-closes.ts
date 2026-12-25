@@ -12,12 +12,14 @@
  * in its own time, and a page opened meanwhile would be the one it left. The next
  * sheet on this page uses it; and a back that lands from it on the same page again,
  * with nothing to shut, is taken one further, so nobody ever presses back and sees
- * nothing happen.
+ * nothing happen. And a back the app asked for itself (lib/back.ts `goBack`: the arrow at the
+ * top, "Leave" on a question) is about the page, so it goes past whatever is open over it.
  *
  * The iPhone app has no back of its own (its web view takes no edge swipe), so there
  * nothing is put on the history at all.
  */
 
+import { goingBack } from "./back";
 import { isNativeApp } from "./native";
 
 const KEY = "__ethosOpen";
@@ -49,10 +51,11 @@ function onPop(e: PopStateEvent): void {
   /* the page went, whatever was over it */
   if (path !== here || !was || at >= was) return;
   const top = open[open.length - 1];
-  /* nobody else hears of either of these: the page has not gone anywhere */
-  if (top?.id === was) { e.stopImmediatePropagation(); top.close(); return; }
-  /* off an entry whose sheet had been shut already: one further */
-  if (!open.some((o) => o.id === was)) { e.stopImmediatePropagation(); history.back(); }
+  /* nobody else hears of any of these: the page has not gone anywhere */
+  const leaving = goingBack();
+  if (top?.id === was && !leaving) { e.stopImmediatePropagation(); top.close(); return; }
+  /* off an entry whose sheet had been shut already, or a key on the sheet that leaves the page: one further */
+  if (leaving || !open.some((o) => o.id === was)) { e.stopImmediatePropagation(); history.back(); }
 }
 
 /**

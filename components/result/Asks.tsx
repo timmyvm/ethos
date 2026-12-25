@@ -35,7 +35,7 @@ export function SaveWall({ streak, busy = false, onSkip }: { streak: number; /**
         <h1 ref={head} tabIndex={-1} className="topic" style={{ marginTop: "min(14px, 1.6cqh)", outline: "none" }}>{boardLine(days)}</h1>
         <p className="tip" style={{ marginTop: 8, textWrap: "pretty" }}>{saveWallLine(days)}</p>
       </div>
-      <Tail days={days} struck />
+      <Tail days={days} />
       <Foot><KeyLink href="/signup">{days === 1 ? "Keep it" : "Keep them"}</KeyLink><Key tone="quiet" busy={busy} onClick={onSkip}>Not now</Key></Foot>
     </>
   );

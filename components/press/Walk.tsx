@@ -26,7 +26,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Demos, type DemosHandle, type DemosPose } from "@/components/demos/Demos";
 import { Line, SLOTS } from "./Line";
-import { Bubble, SaidWords, plainLine } from "./Bubble";
+import { Bubble, SaidWords, plainLine, spokenIn } from "./Bubble";
 import { comeFrom, isComing } from "./carry";
 import { TOP } from "./Flow";
 import { Key, KeyLink } from "./Key";
@@ -99,6 +99,8 @@ const LATE_MS = 380;
 const SETTLE_MS = 420;
 /** the question gets out of the way of what he says to the answer */
 const CLEARS_MS = 90;
+/** and before his first word on a page, once he is where he is going */
+const BREATH_MS = 240;
 const placeOf = (s: WalkStep): Place => (s.at === "corner" ? "corner" : "key");
 
 /** The question drawn in to one grey line, over what he says to the answer. */
@@ -283,9 +285,10 @@ export function Walk({ step, beat = 0, way: sent, onNext, onBack }: { step: Walk
               {over_ ? <Over key={over_}>{over_}</Over> : null}
               {/* the question goes up into that line */}
               {replied !== null && !sudden && opening === shown.say ? <div key="was" className="walk-was" aria-hidden="true"><SaidWords say={shown.say!} /></div> : null}
-              <Bubble told say={line} tail={middle ? "down" : "left"} from={line === opening && !sudden ? late + 240 : replied !== null ? CLEARS_MS : 0} onTalk={setTalking} bare />
+              <Bubble told say={line} tail={middle ? "down" : "left"} from={line === opening && !sudden ? late + BREATH_MS : replied !== null ? CLEARS_MS : 0} onTalk={setTalking} bare />
             </div>
-            {middle && shown.note ? <div className="tip rise walk-note" style={{ "--i": 9 } as CSSProperties}>{shown.note}</div> : null}
+            {/* small words are read after big ones, so they come in as he is getting to the end of his */}
+            {middle && shown.note ? <div className="tip rise walk-note" style={{ "--said": `${Math.round(late + BREATH_MS + spokenIn(line) * 0.66)}ms` } as CSSProperties}>{shown.note}</div> : null}
           </div>
         ) : null}
         {scene ? <div key={`${shown.id}-scene`} className="rise" data-out={leaving ? "" : undefined} data-sudden={sudden ? "" : undefined} style={{ position: "absolute", left: box.left, top: box.top, width: box.w, height: box.h, "--i": 6, ...wait } as CSSProperties}>{scene.show}</div> : null}

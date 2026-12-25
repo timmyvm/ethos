@@ -65,6 +65,7 @@ import { keepLoud } from "@/lib/kept-grooves";
 import { keptCount } from "@/lib/kept-count";
 import { ladderState, type LadderRow } from "@/lib/ladder";
 import { parsePracticeId } from "@/lib/lesson-progress";
+import { closedHere } from "@/lib/lesson-view";
 import { grooveFor, skillFor, type Said as SaidRow } from "@/lib/life";
 import { closeGoals, HELD_MIN_S, isCloseGoal } from "@/lib/metrics";
 import { gateMoment, gatesShown, markGateShown } from "@/lib/onboarding";
@@ -457,6 +458,8 @@ export function Results(p: ResultsProps) {
     return star || (result.ethosIndex !== null && line !== null && result.ethosIndex < line && line - result.ethosIndex < 10);
   });
   const [ride] = useState(() => (!scorable || capped || near || game || boss ? null : rideOffer({ ethosIndex: result.ethosIndex, line, stars: metrics.stars }, p.rideTo, offeredOn())));
+  /* the last of all fifteen lessons goes out by the page that says so (components/lessons/AllDone.tsx) */
+  const closes = scorable && !heavy && !!lesson && closedHere(spineNow, lesson);
   const way = wayOn({
     scorable,
     heavy,
@@ -468,7 +471,7 @@ export function Results(p: ResultsProps) {
     close: near,
     ride,
     walk: walked({ lesson, practice: practiceOf?.practice ?? null, back: backTo, done: [practiceOf?.practice ?? 0, ...spineNow.flatMap((r) => { const x = parsePracticeId(r.lesson_id); return x && lesson && x.lessonId === lesson.id ? [x.practice] : []; })] }),
-    from: backTo,
+    from: closes ? `/lessons/${lesson!.id}` : backTo,
   });
   const order = way.key.does.do === "leave" && way.key.does.href === "/" ? HOME : ORDER;
   /** the last of the recording's own: its keys are the way out */
@@ -528,10 +531,12 @@ export function Results(p: ResultsProps) {
 
   /* ------------------------------------------------------------ every number */
   const trend = fillerTrend({ reps: repsNow, complete: repsNow.length > 0 && spineNow.length <= repsNow.length, now: { fillerCount: metrics.fillerCount, durationS: metrics.durationS, scorable }, at: new Date() });
+  /* one and the same for as long as it is this recording: its words are worked out from it, and light as they are said */
+  const all = useMemo(() => ({ ...result, scorable, capped, day: "today" }), [result, scorable, capped]);
   const every = sheet ? (
     <Every at={sheet === "said" ? "said" : null} onClose={() => { take.pause(); setSheet(null); }}>
       <RepResult
-        result={{ ...result, scorable, capped, day: "today" }}
+        result={all}
         take={take}
         groove={cut}
         no={Math.max(0, (record?.recordings ?? (repCountBefore ?? 0) + 1) - 1)}

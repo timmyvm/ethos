@@ -5,10 +5,9 @@ import type { DemosPose } from "@/components/demos/Demos";
 import { Chevron } from "@/components/press/icons";
 import { Key } from "@/components/press/Key";
 import { RedRow, type ConfirmProps } from "@/components/ui/Confirm";
-import { StandsOn } from "@/components/ui/StandsOn";
 import { portalHere, ladderHere } from "@/lib/app-money";
 import { cancelByLine } from "@/lib/paywall-v2-copy";
-import { CANCEL_COPY, MANAGE_COPY, cancelAsk, keepLine, pictureLabel, stepLabels, wholeDates, type PlanSays, type PlanView, type Stands } from "@/lib/plan-view";
+import { CANCEL_COPY, MANAGE_COPY, PLAN_PAGE, cancelAsk, keepLine, pictureLabel, stepLabels, wholeDates, type PlanSays, type PlanView, type Stands } from "@/lib/plan-view";
 import { cancelBy, cancelByLabel } from "@/lib/trial";
 import { Leaf } from "./Leaf";
 import type { PlanActs } from "./plan-acts";
@@ -22,8 +21,7 @@ import { TrialReminder } from "./TrialReminder";
  * and then what can be done, a row each. Cancelling is the last of them, in plain sight.
  *
  * Where something is the matter the page is the problem and the one key that mends it,
- * with him on it (`mends`, handed in as children), and the rows come after that. Where
- * nothing here can mend it, he stands on the rows.
+ * with him on it (`mends`, handed in as children), and the rows come after that.
  *
  * In the iPhone app (lib/app-money.ts) nothing here pays or agrees to: no price, no
  * staircase, no card, no Keep (3.1.1, 3.1.3). A plan the App Store sold is Apple's to
@@ -55,12 +53,12 @@ export function PlanBody({ view, says, today, native, acts, onCancel, page = fal
   const aDay = stands === "runs" || stands === "trial" || stands === "ending";
   return (
     <>
-      {by ? <p data-look="plan-trial-line" className="mt-1 text-lead text-balance">{wholeDates(cancelByLine(cancelByLabel(by, today)))}</p> : null}
-      <p data-look="plan-line" className="mt-1 text-body text-pretty text-ink-2">{wholeDates(says.line)}</p>
+      {by ? <p data-look="plan-trial-line" className={`${page ? "mt-1 " : ""}text-lead text-balance`}>{wholeDates(cancelByLine(cancelByLabel(by, today)))}</p> : null}
+      <p data-look="plan-line" className={`${page || by ? "mt-1 " : ""}text-body text-pretty text-ink-2`}>{wholeDates(says.line)}</p>
       {acts.wrong ? <p role="alert" data-look="plan-error" className="rise mt-2 text-row text-pretty text-bad-ink">{acts.wrong}</p> : null}
       {steps ? <Steps at={view.step} cents={view.priceCents} names={stepLabels(view.calendar)} label={pictureLabel(view, today)} late={page ? 60 : 240} className={page ? "stairs-tall" : "mt-2"} /> : null}
       {page && !steps && aDay && day ? <Leaf day={day} over={stands === "ending"} /> : null}
-      {children ?? (page && stands === "declined" ? <StandsOn pose="unplugged">{null}</StandsOn> : null)}
+      {children}
       <div className="plan-rows">
         {native && by && until ? <TrialReminder end={until} by={by} environment={view.apple?.sandbox ? "Sandbox" : undefined} /> : null}
         {pays && stands === "ending" ? <OutRow look="plan-keep" label={MANAGE_COPY.keep} note={keepLine(view, today)} busy={acts.busy === "resume"} off={working} go={false} onClick={acts.resume} /> : null}
@@ -72,13 +70,14 @@ export function PlanBody({ view, says, today, native, acts, onCancel, page = fal
   );
 }
 
-/** Where something is the matter, the one key that mends it, and him on it. A plan that runs has nothing to press but its rows. */
-export function mends(view: PlanView, stands: Stands, native: boolean, acts: PlanActs): { pose: DemosPose; key: ReactElement } | null {
+/** Where something is the matter, the one key that mends it, and him on it; `no` is for his head, each time it was looked for and was not mended. A plan that runs has nothing to press but its rows. */
+export function mends(view: PlanView, stands: Stands, native: boolean, acts: PlanActs): { pose: DemosPose; key: ReactElement; no?: number } | null {
   if (stands === "pending") return { pose: "listen", key: <Key disabled>{MANAGE_COPY.wait}</Key> };
   if (stands !== "declined") return null;
   if (view.kind === "apple") return { pose: "unplugged", key: <Key data-look="plan-apple" busy={acts.busy === "apple"} onClick={acts.manageApple}>{MANAGE_COPY.apple}</Key> };
-  /* in the app nothing pays for a plan bought on the web, so there is no key that says it does */
-  return native ? null : { pose: "unplugged", key: <Key data-look="plan-card" busy={acts.busy === "card"} disabled={acts.busy !== null && acts.busy !== "card"} onClick={() => acts.portal("card")}>{MANAGE_COPY.updateCard}</Key> };
+  /* in the app nothing pays for a plan bought on the web, so there is no key that says it does: only whether it has gone through by now */
+  if (native) return { pose: "unplugged", no: acts.looks.no, key: <Key tone="plain" data-look="plan-look" busy={acts.looks.busy} onClick={acts.looks.look}>{PLAN_PAGE.again}</Key> };
+  return { pose: "unplugged", key: <Key data-look="plan-card" busy={acts.busy === "card"} disabled={acts.busy !== null && acts.busy !== "card"} onClick={() => acts.portal("card")}>{MANAGE_COPY.updateCard}</Key> };
 }
 
 /** "Cancel Premium?", as every "are you sure" is asked. */

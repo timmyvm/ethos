@@ -66,6 +66,8 @@ const TICK_MS = 260;
 const ON_MS = 700;
 /** The mic goes down behind the foot of the phone as the way on comes up. */
 const MIC_GOES_MS = 190;
+/** A page left with the mic held lets go of it as it goes, and at the latest after this. */
+const MIC_LATE_MS = 600;
 
 /** `ask` is the recorder; the rest are what came of a line, on the line itself. */
 type Phase = "ask" | "checking" | Answer;
@@ -115,7 +117,8 @@ function Aloud({ queue, takes, online, onLeave }: { queue: SayItem[] | null; tak
   const [rests, setRests] = useState<Date | null>(null);
   /** the line they have just said: how it stood, how loud it was, and how it sounds */
   const [line, setLine] = useState<(Heard & { url: string | null }) | null>(null);
-  const [leaving, setLeaving] = useState(false);
+  /** they are being asked whether to stop here, or have said yes and the question is on its way down */
+  const [leaving, setLeaving] = useState<"asked" | "yes" | null>(null);
   /** a recording of theirs is sounding, and he is listening to it */
   const [hears, setHears] = useState(false);
   const item = some?.[i] ?? null;
@@ -182,7 +185,7 @@ function Aloud({ queue, takes, online, onLeave }: { queue: SayItem[] | null; tak
     onTaken: (taken) => void send(taken),
     onShort: () => setTrouble("short"),
     /* The phone took the mic while they were being asked: the sheet has nothing left to ask about. */
-    onDropped: () => { setLeaving(false); setTrouble("cut"); },
+    onDropped: () => { if (leaving !== "yes") { setLeaving(null); setTrouble("cut"); } },
   });
   const live = take.state === "live";
   const mic = useMicBlock(take.blocked, take.state === "opening");
@@ -214,8 +217,10 @@ function Aloud({ queue, takes, online, onLeave }: { queue: SayItem[] | null; tak
   const leave = () => {
     if (!live || !take.spoken()) { take.discard(); return onLeave(); }
     take.hold();
-    setLeaving(true);
+    setLeaving("asked");
   };
+  /* The question goes first and the page after it: while a sheet is up, going back is the sheet's own (lib/back-closes.ts). The page stays as it was until it is gone, and the mic is let go with it, or before long where the next page is slow. */
+  const stopHere = () => { onLeave(); window.setTimeout(take.discard, MIC_LATE_MS); };
   const next = () => {
     setCheck(null);
     setLine(null);
@@ -291,9 +296,10 @@ function Aloud({ queue, takes, online, onLeave }: { queue: SayItem[] | null; tak
           go="Stop"
           goes={false}
           stay="Keep going"
-          onStay={() => window.setTimeout(take.goOn, 80)}
-          onGone={() => setLeaving(false)}
-          onLeave={() => { take.discard(); onLeave(); }}
+          settled={leaving === "yes"}
+          onStay={() => { if (leaving === "asked") window.setTimeout(take.goOn, 80); }}
+          onGone={() => { if (leaving === "yes") stopHere(); else setLeaving(null); }}
+          onLeave={() => setLeaving("yes")}
         />
       ) : null}
     </Flow>
@@ -409,7 +415,7 @@ function arrive(flow: HTMLElement | null, were: React.RefObject<Were | null>) {
 /** The ticks land one after another, once he is on his way. */
 const FIRST_MS = 220;
 const EACH_MS = 130;
-/** Today's are done: how many, which of them, and the ones they did not say once more, for as long as he can hear them. */
+/** Today's are done: how many, which of them, and the ones they did not say once more, for as long as he can hear them. Where they said none, the title has said what becomes of them, and the rows are only which. */
 function End({ queue, results, were, again, onLeave }: { queue: readonly SayItem[]; results: Record<string, Answer>; were: React.RefObject<Were | null>; again: ((which: SayItem[], at: HTMLElement | null) => void) | null; onLeave: () => void }) {
   const flow = useRef<HTMLElement>(null);
   const left = queue.filter((q) => !wasSaid(results[q.swap.key]));
@@ -438,7 +444,7 @@ function End({ queue, results, were, again, onLeave }: { queue: readonly SayItem
               return (
                 <li key={q.swap.key} data-said={theirs ? "" : undefined} className="rise" style={{ "--i": i + 1 } as React.CSSProperties}>
                   <b>{curly(q.swap.better)}</b>
-                  {theirs ? <span className="say-tick" style={{ animationDelay: `${FIRST_MS + k++ * EACH_MS}ms` }}><Tick size={20} /><span className="sr-only">Said without looking</span></span> : <span className="say-later">Tomorrow</span>}
+                  {theirs ? <span className="say-tick" style={{ animationDelay: `${FIRST_MS + k++ * EACH_MS}ms` }}><Tick size={20} /><span className="sr-only">Said without looking</span></span> : said > 0 ? <span className="say-later">Tomorrow</span> : null}
                 </li>
               );
             })}

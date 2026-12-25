@@ -5,10 +5,11 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import { AuthPage } from "@/components/auth/AuthPage";
 import { Inbox } from "@/components/auth/Inbox";
+import { Sentences } from "@/components/auth/Sentences";
 import { Key } from "@/components/press/Key";
 import { Field } from "@/components/ui/Field";
 import { emailFrom, sendReset, withEmail } from "@/lib/auth";
-import { WENT_AGAIN } from "@/lib/auth-words";
+import { WENT_AGAIN, plainly } from "@/lib/auth-words";
 import { goBack, pathUnder } from "@/lib/back";
 import { curly } from "@/lib/typeset";
 import { AGAIN_MS } from "@/lib/use-seconds-left";
@@ -108,7 +109,7 @@ export default function ForgotPage() {
           setError(null);
         }}
         placeholder="you@email.com"
-        error={error ? <span className="said-here">{curly(error.line)}</span> : undefined}
+        error={error ? <span className="said-here"><Sentences>{curly(plainly(error.line))}</Sentences></span> : undefined}
         help={<span className="said-here" />}
       />
     </AuthPage>

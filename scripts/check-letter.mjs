@@ -135,7 +135,7 @@ for (const p of ["/welcome/name", "/signup", "/signin", "/auth/reset", "/auth/fo
 if (want("app")) {
   const server = authServer(KEY);
   const app = await open(server, { app: true, who: { id: "sam" }, keep: RECORDED });
-  ok("app: a guest gives their email, and is told to come back once it is done", (await asks(app.page, app.said)) && /then come back here\. Your recording is safe\./.test(await says(app.page)), await says(app.page));
+  ok("app: a guest gives their email, and is told to come back once it is done", (await asks(app.page, app.said)) && /pick a password, come back\. Your recording is safe\./.test(await says(app.page)), await says(app.page));
   const safari = await open(server);
   const land = await opens(server, safari.page, safari.said);
   ok("app: the link it sends says it came from the app", land === "http://localhost:3123/auth/reset?first=1&next=%2F&from=app" || /\/auth\/reset\?first=1&next=%2F&from=app$/.test(land ?? ""), land);
@@ -246,7 +246,7 @@ if (want("tab")) {
   const server = authServer(KEY);
   const web = await open(server, { who: { id: "sam" }, keep: RECORDED });
   await asks(web.page, web.said);
-  ok("tab: on the web they are not told to come back", !/come back here/.test(await says(web.page)));
+  ok("tab: on the web they are not told to come back", !/come back/.test(await says(web.page)));
   const second = await web.context.newPage();
   await opens(server, second, web.said);
   await picks(second, PASSWORD);

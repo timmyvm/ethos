@@ -114,10 +114,10 @@ export function longDate(d: Date, today: Date): string {
   return withYear(d, today) ? `${s} ${d.getFullYear()}` : s;
 }
 
-/** Neither a date nor a month of the plan parts at the end of a line: "Thu 23 Apr" and "month 4" stay whole, in any sentence. */
+/** Neither a date nor a month of the plan parts at the end of a line: "Thu 23 Apr", "24 January" and "month 4" stay whole, in any sentence. */
 export const wholeDates = (line: string) =>
   line
-    .replace(/(\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)( \d{4})?\b/g, (_, d: string, m: string, y?: string) => `${d}\u00a0${m}${y ? `\u00a0${y.trim()}` : ""}`)
+    .replace(/(\d{1,2}) (Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)( \d{4})?\b/g, (_, d: string, m: string, y?: string) => `${d}\u00a0${m}${y ? `\u00a0${y.trim()}` : ""}`)
     .replace(/\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun|month) (?=\d)/gi, "$1\u00a0");
 
 /** "Oct", as it stands under a month of the price line. */
@@ -755,7 +755,7 @@ export function cancelAsk(view: PlanView, today: Date, native: boolean): { goes:
   const stays = "Every recording, star and day\u00a0in\u00a0a\u00a0row.";
   if (view.declined) return { goes: `Premium, now.${anew}`, stays: `${stays} What was declined is never taken.`, again: false };
   const end = spokenEndOf(view, today);
-  return { goes: `Scores past ${DAILY_GRANT} a day, and your Log past ${FREE_DAYS} days, ${end ? `on ${end}` : "when this month ends"}.${anew}`, stays, again: true };
+  return { goes: `Scores past ${DAILY_GRANT}\u00a0a\u00a0day, and your Log past ${FREE_DAYS}\u00a0days, ${end ? `on ${end}` : "when this month ends"}.${anew}`, stays, again: true };
 }
 export const CANCEL_COPY = { title: "Cancel Premium?", action: "Cancel it", keep: "Keep Premium" } as const;
 

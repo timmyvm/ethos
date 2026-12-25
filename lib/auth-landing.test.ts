@@ -351,15 +351,16 @@ describe("the line the landing says, once", () => {
     expect(noteFor("signin", undefined)).toBe("signedIn");
     expect(noteFor("signup", "existing")).toBe("existing");
     expect(noteFor("signup", "new")).toBe("created");
-    expect(AUTH_NOTE.signedIn).toBe("Signed in to your account.");
-    expect(AUTH_NOTE.existing).toBe("That email already has an account, so you’re signed in.");
-    expect(AUTH_NOTE.created).toBe("Account created.");
+    expect(AUTH_NOTE.signedIn).toEqual({ title: "You’re signed in" });
+    expect(AUTH_NOTE.existing).toEqual({ title: "You’re signed in", line: "That email already has an account" });
+    expect(AUTH_NOTE.created).toEqual({ title: "Account created" });
   });
 
-  it("is short, plain and dashless", () => {
-    for (const line of Object.values(AUTH_NOTE)) {
-      expect(line.split(/\s+/).length).toBeLessThanOrEqual(10);
-      expect(line).not.toMatch(/[—–!]/);
+  it("is a few words and at most one line under them, as on every strip", () => {
+    for (const { title, line = "" } of Object.values<{ title: string; line?: string }>(AUTH_NOTE)) {
+      expect(title.split(/\s+/).length).toBeLessThanOrEqual(4);
+      expect(line.length).toBeLessThanOrEqual(36);
+      expect(title + line).not.toMatch(/[—–!.]/);
     }
   });
 
@@ -367,7 +368,7 @@ describe("the line the landing says, once", () => {
     fake.remote = ROW;
     expect(await landAfterAuth(null, "existing")).toBe("/");
     expect(sessionStorage.getItem(AUTH_NOTE_KEY)).toBe("existing");
-    expect(takeAuthNote()).toBe(AUTH_NOTE.existing);
+    expect(takeAuthNote()).toEqual(AUTH_NOTE.existing);
     expect(takeAuthNote()).toBeNull();
   });
 
@@ -379,31 +380,31 @@ describe("the line the landing says, once", () => {
     vi.stubGlobal("fetch", async () => new Response(JSON.stringify(answer.body), { status: answer.status }));
     left("acct-a");
     await landAfterAuth(null, "signedIn");
-    expect(takeAuthNote()).toBe("Signed in. Your recording came with you.");
+    expect(takeAuthNote()).toEqual({ title: "You’re signed in", line: "Your recording came with you" });
     expect(takeAuthNote()).toBeNull();
     /* several are counted, and nothing at all is not news */
     answer = { status: 200, body: { recordings: 22, score: 612, emptied: true } };
     left("acct-a");
     await landAfterAuth(null, "existing");
-    expect(takeAuthNote()).toBe("Signed in. Your\u00a022 recordings came with you.");
+    expect(takeAuthNote()).toEqual({ title: "You’re signed in", line: "Your\u00a022 recordings came with you" });
     answer = { status: 200, body: { recordings: 0, score: null, emptied: true } };
     left("acct-a");
     await landAfterAuth(null, "signedIn");
-    expect(takeAuthNote()).toBe(AUTH_NOTE.signedIn);
+    expect(takeAuthNote()).toEqual(AUTH_NOTE.signedIn);
     /* the server cannot now, or it is another account's to have */
     answer = { status: 503, body: {} };
     left("acct-a");
     await landAfterAuth(null, "signedIn");
-    expect(takeAuthNote()).toBe(AUTH_NOTE.signedIn);
+    expect(takeAuthNote()).toEqual(AUTH_NOTE.signedIn);
     answer = { status: 200, body: { recordings: 1, score: 612, emptied: true } };
     left("acct-b");
     await landAfterAuth(null, "signedIn");
-    expect(takeAuthNote()).toBe(AUTH_NOTE.signedIn);
+    expect(takeAuthNote()).toEqual(AUTH_NOTE.signedIn);
   });
 
   it("goes to the introduction for an unfinished account, and says it there", async () => {
     expect(await landAfterAuth("/history", "created")).toBe(INTRO_PATH);
-    expect(takeAuthNote()).toBe("Account created.");
+    expect(takeAuthNote()).toEqual(AUTH_NOTE.created);
   });
 
   it("ignores anything else left under its key", () => {

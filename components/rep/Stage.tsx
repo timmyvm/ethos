@@ -16,7 +16,7 @@
  * `.stage`), so a long topic on a small phone makes him smaller and never pushes the key.
  */
 
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref, type RefObject } from "react";
 import { Demos, type DemosHandle, type DemosPose } from "@/components/demos/Demos";
 import { Goes } from "@/components/hostile/moves";
 import { boxOf, type Box } from "@/components/press/carry";
@@ -59,7 +59,7 @@ const moves = (at: string) => (el: HTMLElement, from: Box, was: string) => (was.
 /** The line, where the room it is in has changed: it goes there under his feet. */
 const goesToo = (el: HTMLElement, from: Box) => { const to = boxOf(el); if (to.height) el.animate([{ transformOrigin: "0 0", transform: `translateY(${from.top - to.top}px) scaleY(${from.height / to.height})` }, { transformOrigin: "0 0", transform: "none" }], { duration: POP_MS, easing: GOES }); };
 
-export function Stage({ at, big = false, pose, talking = false, him, line, live = false, seconds, end, goal = null, mark = null, late = false, cuts = [], self, selfShown = false, says = null, short = false, said, room = "", className = "", ref, children }: {
+export function Stage({ at, big = false, pose, talking = false, him, line, live = false, seconds, end, goal = null, mark = null, late = false, cuts = [], self, selfShown = false, says = null, short = false, said, lift, comes, room = "", className = "", ref, children }: {
   at: OnLine;
   /** he has something to say, and is as big as he was before they began */
   big?: boolean;
@@ -88,6 +88,10 @@ export function Stage({ at, big = false, pose, talking = false, him, line, live 
   short?: boolean;
   /** a line that has stopped growing: it is one they have made */
   said?: { bars: readonly number[]; to: number; gold?: number; label: string };
+  /** how much stands up under his feet, 0 to 1, where a player has the line's place (`children`) */
+  lift?: number;
+  /** something else stood here until now: how many steps after it how long there is comes */
+  comes?: number;
   /** which room the stage is in, where it has more than one: when that changes the line goes there, and he goes with it */
   room?: string;
   className?: string;
@@ -101,7 +105,7 @@ export function Stage({ at, big = false, pose, talking = false, him, line, live 
   const last = useLast(here, 180);
   const place = here ?? last;
   return (
-    <div ref={ref} className={`minute stage ${className}`} data-stage="" data-gap-stage="" data-at={place ?? "off"} data-big={big ? "" : undefined} data-on={live ? "" : undefined} data-self={selfShown ? "" : undefined}>
+    <div ref={ref} className={`minute stage ${className}`} data-stage="" data-gap-stage="" data-at={place ?? "off"} data-big={big ? "" : undefined} data-on={live ? "" : undefined} data-self={selfShown ? "" : undefined} data-plays={lift === undefined ? undefined : ""}>
       {live ? <p className="clock" data-clock="" data-on="" data-there={there ? "" : undefined} data-late={late ? "" : undefined} data-away={at === "clock" ? "" : undefined} role="timer">{clock(seconds)}</p> : null}
       {children && !said ? children : (
         <Goes at={room} className="stage-line" how={goesToo}>
@@ -111,12 +115,12 @@ export function Stage({ at, big = false, pose, talking = false, him, line, live 
         </Goes>
       )}
       {short ? null : (
-        <div className="ends stage-ends" aria-hidden="true">
+        <div className={`ends stage-ends ${comes === undefined ? "" : "rise"}`} aria-hidden="true" style={{ "--i": comes } as CSSProperties}>
           {mark && mark < end ? <span style={{ left: `${(mark / end) * 100}%` }}>{clock(mark)}</span> : null}
           {there ? <span style={{ left: `${(goal / Math.max(goal, end)) * 100}%`, translate: "-100%" }}>{clock(goal)}</span> : <span style={{ right: 0 }}>{clock(end)}</span>}
         </div>
       )}
-      {place ? <Him key={place === "clock" ? "clock" : "him"} at={place} room={room} big={big} pose={pose} talking={talking} him={him} line={line} live={live} said={said?.bars} out={!here} /> : null}
+      {place ? <Him key={place === "clock" ? "clock" : "him"} at={place} room={room} big={big} pose={pose} talking={talking} him={him} line={line} live={live} said={said?.bars} lift={lift} out={!here} /> : null}
       {self ? <div className="stage-self" data-shown={selfShown ? "" : undefined}>{self}{says ? <b key={says} className="stage-says land"><span>{says}</span></b> : null}</div> : null}
     </div>
   );
@@ -129,11 +133,12 @@ function leftOf(el: HTMLElement): number {
   return left;
 }
 
-function Him({ at, room, big, pose, talking, him, line, live, said, out }: { at: Exclude<OnLine, "off">; room: string; big: boolean; pose: DemosPose; talking: boolean; him?: Ref<DemosHandle>; line: RefObject<HTMLDivElement | null>; live: boolean; said?: readonly number[]; out: boolean }) {
+function Him({ at, room, big, pose, talking, him, line, live, said, lift, out }: { at: Exclude<OnLine, "off">; room: string; big: boolean; pose: DemosPose; talking: boolean; him?: Ref<DemosHandle>; line: RefObject<HTMLDivElement | null>; live: boolean; said?: readonly number[]; lift?: number; out: boolean }) {
   const body = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const el = body.current;
     if (!el) return;
+    if (lift !== undefined) return el.style.setProperty("--lift", lift.toFixed(2));
     /* what stands up in the line under his feet lifts him: as wide as they are, wherever that is and however big he is */
     const his = el.closest<HTMLElement>(".stage-him"), row = line.current;
     if (!his || !row) return;
@@ -152,7 +157,7 @@ function Him({ at, room, big, pose, talking, him, line, live, said, out }: { at:
     /* the mic writes the line straight to the page, so it is read from there */
     const id = window.setInterval(look, 90);
     return () => window.clearInterval(id);
-  }, [at, room, big, line, live, said]);
+  }, [at, room, big, line, live, said, lift]);
   const place = [at, room, big ? "big" : ""].filter(Boolean).join(" ");
   return (
     <Goes at={place} className="stage-him" how={moves(place)}>
@@ -161,15 +166,19 @@ function Him({ at, room, big, pose, talking, him, line, live, said, out }: { at:
   );
 }
 
+/** how many of the line's places it has to itself. Whole ones, so that no bar beside it is cut through. */
+const PARTS = 4;
 /**
  * Where he cut in: the print of his paw, in the line itself. The line parts for it, and it
  * stays there through the wait and on what became of the round.
  */
 export const Print = ({ at }: { /** how far along the line, 0 to 1 */ at: number }) => (
-  <svg className="cut-print" viewBox="0 0 24 24" aria-hidden="true" style={{ left: `${Math.min(1, Math.max(0, at)) * 100}%` }}>
-    <path d="M12 11.2c3.3 0 6.4 3.4 6.4 6.5 0 2.5-1.9 3.7-3.9 3.7-1 0-1.6-.4-2.5-.4s-1.5.4-2.5.4c-2 0-3.9-1.2-3.9-3.7 0-3.1 3.1-6.5 6.4-6.5z" />
-    {TOES.map(([x, y, rx, ry, turn]) => <ellipse key={x} cx={x} cy={y} rx={rx} ry={ry} transform={`rotate(${turn} ${x} ${y})`} />)}
-  </svg>
+  <span className="cut-print" aria-hidden="true" style={{ "--from": Math.min(SLOTS - PARTS, Math.max(0, Math.round(at * SLOTS - PARTS / 2))) } as CSSProperties}>
+    <svg viewBox="0 0 24 24">
+      <path d="M12 11.2c3.3 0 6.4 3.4 6.4 6.5 0 2.5-1.9 3.7-3.9 3.7-1 0-1.6-.4-2.5-.4s-1.5.4-2.5.4c-2 0-3.9-1.2-3.9-3.7 0-3.1 3.1-6.5 6.4-6.5z" />
+      {TOES.map(([x, y, rx, ry, turn]) => <ellipse key={x} cx={x} cy={y} rx={rx} ry={ry} transform={`rotate(${turn} ${x} ${y})`} />)}
+    </svg>
+  </span>
 );
 
 const TOES = [[3.9, 10.8, 2.1, 2.9, -24], [8.7, 5.6, 2.3, 3.2, -8], [15.3, 5.6, 2.3, 3.2, 8], [20.1, 10.8, 2.1, 2.9, 24]] as const;

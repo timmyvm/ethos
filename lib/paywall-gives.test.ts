@@ -107,8 +107,11 @@ describe("every line", () => {
     }
   });
   it("is said again in one sentence under an offer, three of them and no more", () => {
-    expect(givesLine(webGives(true))).toBe("Every recording scored, every game, your whole Log.");
-    expect(givesLine(appGives(null, NOW, "skills"))).toBe("Four more skills, every recording scored, every game.");
+    const plain = (line: string) => line.replaceAll("\u00a0", " ");
+    expect(plain(givesLine(webGives(true)))).toBe("Every recording scored, every game, your whole Log.");
+    expect(plain(givesLine(appGives(null, NOW, "skills")))).toBe("Four more skills, every recording scored, every game.");
+    /* it may only turn to another line between two of them */
+    expect(givesLine(webGives(true)).split(" ")).toHaveLength(3);
     for (const first of ["scored", "games", "log", "skills", "boss"] as const) expect(givesLine(appGives(null, NOW, first)).split(",")).toHaveLength(3);
   });
 });

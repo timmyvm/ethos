@@ -236,8 +236,8 @@ const path = (page) => new URL(page.url()).pathname;
 const bothTokens = (c) => c?.body?.guest === guestToken && c.auth === `Bearer ${accountSession.access_token}`;
 const owed = (page) => page.evaluate(() => localStorage.getItem("ethos.bring"));
 const tokens = (calls) => JSON.stringify(calls.bring.map((c) => `${c.body?.guest === guestToken ? "guest" : String(c.body?.guest).slice(0, 14)} for ${c.auth === `Bearer ${accountSession.access_token}` ? "the account" : String(c.auth).slice(0, 20)}`));
-/** What the strip at the top says, while it is there. */
-const strip = async (page, ms = 9000) => plain((await page.locator(".toast[data-note]").first().textContent({ timeout: ms }).catch(() => "")) ?? "");
+/** What the strip says, while it is there: over the tabs, or from the top edge of a page that has none. Its title and the line under it, as one. */
+const strip = async (page, ms = 9000) => plain((await page.locator('[data-strip="signed-in"] .toast-text, .toast[data-note] .toast-text').first().textContent({ timeout: ms }).catch(() => "")) ?? "");
 async function shot(page, name) {
   if (!SHOTS) return;
   await sleep(500);
@@ -376,7 +376,7 @@ if (run("recordings")) {
   await fillSoft(passwordField(page), PASSWORD);
   await clickSoft(submit(page));
   const said = await strip(page, 20000);
-  ok("guest with recordings: and on the page they land on, that they came", /^Signed in\. Your\s22 recordings came with you\./.test(said), said || page.url());
+  ok("guest with recordings: and on the page they land on, that they came", /^You.re signed inYour\s22 recordings came with you$/.test(said), said || page.url());
   ok("guest with recordings: asked for once, with both tokens", calls.bring.length === 1 && bothTokens(calls.bring[0]), tokens(calls));
   await close();
 }
@@ -391,13 +391,13 @@ if (run("not-yet")) {
   await fillSoft(passwordField(page), PASSWORD);
   await clickSoft(submit(page));
   const said = await strip(page, 20000);
-  ok("not yet: they are signed in all the same, and nothing is said to have come", /has an account, so you/.test(said) && !/came/.test(said), said || page.url());
+  ok("not yet: they are signed in all the same, and nothing is said to have come", /^You.re signed inThat email already has an account$/.test(said), said || page.url());
   ok("not yet: the phone keeps the guest's own way in until it is done", (await owed(page))?.includes(guestToken) === true);
   down = false;
   const before = calls.bring.length;
   await page.goto(`${BASE}/history`, { waitUntil: "domcontentloaded" });
   const then = await strip(page, 25000);
-  ok("not yet: the next time Ethos opens it comes, and says so there", /^Your recording came with you\./.test(then) && calls.bring.length === before + 1 && bothTokens(calls.bring.at(-1)), `${then || "nothing said"} ${tokens(calls)}`);
+  ok("not yet: the next time Ethos opens it comes, and says so there", /^Your recording came with you$/.test(then) && calls.bring.length === before + 1 && bothTokens(calls.bring.at(-1)), `${then || "nothing said"} ${tokens(calls)}`);
   ok("not yet: and it is never asked for again", (await owed(page)) === null, String(await owed(page)));
   await close();
 }
@@ -681,7 +681,7 @@ for (const theme of run("resent-link") ? ["light", "dark"] : []) {
     ok("resent link: still nothing has gone anywhere", calls.bring.length === 0, tokens(calls));
     await clickSoft(tab.getByRole("button", { name: "Put them in my Log", exact: true }));
     const came = await strip(tab, 9000);
-    ok("resent link: yes, and it comes, once, and says so", /^Your\s22 recordings came with you\./.test(came) && calls.bring.length === 1 && bothTokens(calls.bring[0]) && (await owed(tab)) === null, `${came} ${tokens(calls)}`);
+    ok("resent link: yes, and it comes, once, and says so", /^Your\s22 recordings came with you$/.test(came) && calls.bring.length === 1 && bothTokens(calls.bring[0]) && (await owed(tab)) === null, `${came} ${tokens(calls)}`);
     ok("resent link: and the question goes", await sheet.waitFor({ state: "detached", timeout: 5000 }).then(() => true, () => false));
   }
   await close();

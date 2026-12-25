@@ -54,6 +54,9 @@ function set(list: Word[], say: string, bare: boolean): ReactNode {
   return list.reduce<number[]>((at, w, i) => (w.turn || !i ? [...at, i] : at), []).map((from, g, at) => <span key={from} className="sentence">{row(from, at[g + 1] ?? list.length)}</span>);
 }
 
+/** How long after his first word his last one is (ms). */
+export const spokenIn = (say: string): number => { const n = words(say).length; return Math.max(0, n - 1) * stepFor(n); };
+
 /** A line of his set as a heading, whole and saying nothing: for the room it takes, and for one that is on its way out. */
 export const SaidWords = ({ say }: { say: string }) => <div className="bub" data-bare="" data-tail="left"><span className="said" data-whole="">{set(words(say), say, true)}</span></div>;
 

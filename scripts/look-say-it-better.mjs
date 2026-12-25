@@ -68,8 +68,8 @@ const broken = (r) => r.fulfill({ status: 500, contentType: "application/json", 
 const comes = (...answer) => async ({ page, context, shot }) => { person(); await hears(context, answer); await go(page, "/say/test", "[data-say-sentence]"); await talk(page); await page.click(STOP); await page.waitForSelector(REC, { timeout: 9000 }); await sleep(900); await shot(); };
 const openRow = async (page, list) => { await page.locator(`[data-say-list='${list}'] button.go-row`).first().click(); await page.waitForSelector("[data-say-sheet]"); await sleep(1200); };
 
-/** Off the list, by the way there is: the last row of its sheet, and the question it asks. */
-const takeOff = async (page) => { await openRow(page, "learning"); await page.locator("[data-look='say-off']").click(); await page.getByRole("button", { name: "Take it off", exact: true }).click(); await sleep(1700); };
+/** Off the list, by the way there is: the last row of its sheet, and the question it asks. It is one they saved themselves, because that is the one a server has to take off, and can fail to. */
+const takeOff = async (page) => { await page.locator("[data-say-row^='w:']").last().click(); await page.waitForSelector("[data-say-sheet]"); await sleep(900); await page.locator("[data-look='say-off']").click(); await page.getByRole("button", { name: "Take it off", exact: true }).click(); await sleep(1700); };
 
 const SCENES = {
   page: async ({ page, shot }) => { person(); await go(page, "/say", ".say-line"); await shot("top"); await page.evaluate(() => scrollTo(0, 9999)); await sleep(300); await shot("end"); },
@@ -82,8 +82,11 @@ const SCENES = {
   "page-loading": async ({ page, context, shot }) => { person(); await context.route("**/rest/v1/lexicon**", never); await early(page, "/say"); await shot(); },
   "page-failed": async ({ page, context, shot }) => { person(); await context.route("**/rest/v1/lexicon**", broken); await go(page, "/say", "[role=alert]"); await shot(); },
   "page-offline": async ({ page, context, shot }) => { person(); await context.route("**/rest/v1/**", (r) => r.abort()); await context.addInitScript(() => Object.defineProperty(navigator, "onLine", { get: () => false })); await go(page, "/say", "[role=alert]"); await shot(); },
-  "page-stuck": async ({ page, context, shot }) => { person(); await go(page, "/say", "[data-say-list='learning'] button.go-row"); await context.route("**/rest/v1/saved_words**", (r) => (r.request().method() === "DELETE" ? broken(r) : r.fallback())); await takeOff(page); await page.evaluate(() => scrollTo(0, 0)); await sleep(300); await shot(); },
+  /* a server that says no: to taking one off, and to putting it back. It is said where the row is, or would be. */
+  "page-stuck": async ({ page, context, shot }) => { person(); await go(page, "/say", "[data-say-list='learning'] button.go-row"); const no = (method) => context.route("**/rest/v1/saved_words**", (r) => (r.request().method() === method ? broken(r) : r.fallback())); await no("DELETE"); await takeOff(page); await shot("on"); await context.unroute("**/rest/v1/saved_words**"); await no("POST"); await page.locator(".try-again").click(); await page.waitForSelector(".toast"); await sleep(900); await page.locator(".toast .key").click(); await page.waitForSelector(".say-lost"); await sleep(900); await shot("off"); },
   sheet: async ({ page, shot }) => { person(); await go(page, "/say", "[data-say-list='now'] button.go-row"); await openRow(page, "now"); await shot("theirs"); await page.keyboard.press("Escape"); await sleep(700); await openRow(page, "learning"); await shot("not-yet"); },
+  /* both of them to be heard: every recording opens for somebody with Premium */
+  "sheet-both": async ({ page, shot }) => { person(); F.resetPlan("code"); await go(page, "/say", "[data-say-list='now'] button.go-row"); await openRow(page, "now"); await shot(); },
   "sheet-long": async ({ page, context, shot }) => { await only([[...LONG, 0], ["got", "landed"]])(context); await go(page, "/say", "[data-say-list='learning'] button.go-row"); await openRow(page, "learning"); await shot(); },
   undo: async ({ page, shot }) => { person(); await go(page, "/say", "[data-say-list='learning'] button.go-row"); await openRow(page, "learning"); await page.locator("[data-look='say-off']").click(); await sleep(900); await shot("asked"); await page.getByRole("button", { name: "Take it off", exact: true }).click(); await sleep(1700); await shot(); },
 

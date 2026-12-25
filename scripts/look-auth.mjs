@@ -135,6 +135,9 @@ const SCENES = {
   /* pressed, and written on with the keyboard up: all of the label is over it */
   "name-pressed": { at: "/welcome/name?next=%2F", ...guest, keep: walked(""), do: [wait(900), async (page) => { await page.locator("[data-carries] label").click(); }, keyboard(), wait(600)] },
   "name-writing": { at: "/welcome/name?next=%2F", ...guest, keep: walked(""), do: [wait(900), async (page) => { await page.locator("[data-carries] label").click(); await page.keyboard.type("Alexandra", { delay: 20 }); }, keyboard(), wait(600)] },
+  /* a whole name is printed on two lines as it is written; and with the pen back in the middle of it, it is the field itself */
+  "name-writing-long": { at: "/welcome/name?next=%2F", ...guest, keep: walked(""), do: [wait(900), async (page) => { await page.locator("[data-carries] label").click(); await page.keyboard.type("Timothy van Mourik", { delay: 20 }); }, keyboard(), wait(600)] },
+  "name-writing-back": { at: "/welcome/name?next=%2F", ...guest, keep: walked("Timothy van Mourik"), do: [wait(900), async (page) => { await page.locator("[data-carries] label").click(); await page.keyboard.press("End"); for (let i = 0; i < 9; i++) await page.keyboard.press("ArrowLeft"); }, keyboard(), wait(600)] },
   "name-again": { at: "/welcome/name?next=%2Frep", ...guest, keep: { ...sam, "ethos.first.later": now } },
   "name-inside": { at: "/welcome/name?next=%2F", on: "instagram", ...guest, keep: sam },
   "name-app": { at: "/welcome/name?next=%2F", on: "app", ...guest, keep: sam },
@@ -252,11 +255,11 @@ const SCENES = {
   /* 62: over whatever page Google sent them to */
   "cover": { at: `/signin${TAKEN}`, tab: { "ethos.oauth": attempt("/signup", "signup") }, hang: true, early: 900, until: "text=Signing you in" },
   /* 63: said once, where they land */
-  "note-today": { at: "/", signed: true, tab: { "ethos.auth-note": "signedIn" }, early: 600, until: ".toast[data-note]" },
-  "note-created": { at: "/", signed: true, tab: { "ethos.auth-note": "existing" }, early: 600, until: ".toast[data-note]" },
+  "note-today": { at: "/", signed: true, tab: { "ethos.auth-note": "signedIn" }, early: 900, until: "[data-strip=signed-in] .toast" },
+  "note-created": { at: "/", signed: true, tab: { "ethos.auth-note": "existing" }, early: 900, until: "[data-strip=signed-in] .toast" },
   "note-landing": { at: "/welcome", signed: true, bare: true, onboarded: false, tab: { "ethos.auth-note": "created" }, early: 600, until: ".toast[data-note]" },
-  "note-came": { at: "/", signed: true, tab: { "ethos.auth-note": JSON.stringify({ note: "signedIn", recordings: 1, score: 612 }) }, early: 600, until: ".toast[data-note]" },
-  "note-came-many": { at: "/", signed: true, tab: { "ethos.auth-note": JSON.stringify({ note: "created", recordings: 22, score: 612 }) }, early: 600, until: ".toast[data-note]" },
+  "note-came": { at: "/", signed: true, tab: { "ethos.auth-note": JSON.stringify({ note: "signedIn", recordings: 1, score: 612 }) }, early: 900, until: "[data-strip=signed-in] .toast" },
+  "note-came-many": { at: "/", signed: true, tab: { "ethos.auth-note": JSON.stringify({ note: "created", recordings: 22, score: 612 }) }, early: 900, until: "[data-strip=signed-in] .toast" },
   /* a link with an account in it, opened where somebody had recorded: nothing is moved until they say whose it was (components/auth/FromBefore.tsx) */
   "from-before": { at: "/", signed: true, keep: LEFT, do: [wait(2600)] },
   "from-before-not": { at: "/", signed: true, keep: LEFT, brings: null, do: [wait(2600), press("Put it in my Log"), wait(900)] },

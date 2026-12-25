@@ -40,11 +40,12 @@ import { formatHour } from "@/lib/time-label";
 import { cancelBy, cancelByLabel, trialEnd, trialOffer } from "@/lib/trial";
 import { authHref } from "@/lib/use-paywall-return";
 import { Fold, Gives, MoreGives } from "./Gives";
+import { Held } from "./Held";
 import { Away, HisKey, NotNow, PremiumSheet } from "./PremiumSheet";
 import { Restore } from "./Restore";
 import { RollNumber } from "./RollNumber";
 import { Said } from "./Said";
-import { sheetTitle, underTitle } from "./title";
+import { onTwoLines, sheetTitle, underTitle } from "./title";
 import { YoureIn } from "./YoureIn";
 
 /**
@@ -134,7 +135,7 @@ export function AppPages({ headline, taste, first, go, now, store, plans, picked
 
   if (unlocked || kind === "have") {
     const said = unlocked?.kind === "trial" ? trialLine({ end: unlocked.end, by: unlocked.cancelBy, rings: rings(unlocked, reach, now) }) : null;
-    return <YoureIn {...frame} go={go} onDone={onDone} onGo={onGo} more={said ? <p role="status" data-look="paywall-in-line" className="in-line text-read text-balance">{said}</p> : null} />;
+    return <YoureIn {...frame} go={go} onDone={onDone} onGo={onGo} more={said ? <p role="status" data-look="paywall-in-line" className="in-line text-read text-balance">{onTwoLines(said)}</p> : null} />;
   }
 
   if (kind === "account") {
@@ -199,7 +200,7 @@ export function AppPages({ headline, taste, first, go, now, store, plans, picked
         say={`${MONEY_COPY.safeHead}. ${says}`}
         foot={
           <>
-            <HisKey pose="unplugged" room={330}>
+            <HisKey pose="unplugged" no={out.looks} room={330}>
               {refused ? <KeyLink tone="card" data-look="paywall-email" href={letter}>{MONEY_COPY.writeToUs}</KeyLink> : <Key tone="card" data-look="paywall-check-again" busy={store === "checking"} onClick={checkAgain}>{MONEY_COPY.lookAgain}</Key>}
             </HisKey>
             {refused ? <NotNow onClose={onClose} /> : <KeyLink tone="quiet" data-look="paywall-email" href={letter}>{MONEY_COPY.writeToUs}</KeyLink>}
@@ -263,7 +264,7 @@ export function AppPages({ headline, taste, first, go, now, store, plans, picked
       title={trial && product ? <Offer {...offerOf(product, trial)} value={product.price} longest={Math.max(...plans.map((p) => { const o = offerOf(p, trial); return `${o.then} ${o.price}${o.after}`.length; }))} /> : hopes ? <OfferToCome /> : sheetTitle(headline ?? SHEET_V2_COPY.headline)}
       foot={
         <>
-          {loading ? <Skeleton now type="law" lines={["100%", "96%", "46%"]} /> : (
+          {loading ? <p className="law"><Held now of={hopes ? LAW_TO_COME : LAW_WITHOUT} /></p> : (
             <p className="law">
               {steps ? <><b data-look="paywall-no-payment">{SHEET_V2_COPY.noPaymentNow}.</b> </> : null}
               {/* the subscription's own title heads its plans, and is said here where a short phone has no room for that */}
@@ -360,9 +361,15 @@ function TrialDays({ steps }: { steps: TimelineStep[] }) {
 
 const DaysToCome = () => (
   <div aria-hidden="true" data-look="paywall-timeline-hold" className="trial-days">
-    {[0, 1, 2].map((i) => <span key={i} className="trial-day"><Skeleton now type="text-lead" lines={[56]} /><Skeleton now type="text-caption" lines={["92%", "60%"]} /></span>)}
+    {timelineSteps({ cancelBy: "6 Jan", endShort: "8 Jan", reach: "prompt" }).map((s) => (
+      <span key={s.key} className="trial-day"><b><Held now of={s.when} /></b> <span><Held now of={s.what} />{s.more ? <span className="with-room"><Held now of={s.more} /></span> : null}</span></span>
+    ))}
   </div>
 );
+
+/** As long as what the key agrees to will be, with a trial and without. */
+const LAW_WITHOUT = `${planTerms({ trial: null, price: "A$79.99", period: "year" })} ${STORE_COPY.termsOfUse}, ${STORE_COPY.privacy}`;
+const LAW_TO_COME = `${SHEET_V2_COPY.noPaymentNow}. ${planTerms({ trial: "2 weeks", price: "A$79.99", period: "year" })} ${STORE_COPY.termsOfUse}, ${STORE_COPY.privacy}`;
 
 /** Where the plans will be: three answers, the first with its second line, each with its dots and as tall as it will be. */
 const PlansToCome = () => (

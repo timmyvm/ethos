@@ -77,7 +77,7 @@ export function Signed({ theirs: { groove, score, name } }: { theirs: Theirs }) 
         <span className="signed-label" aria-hidden="true">
           <span className="signed-words">
             {score === null ? null : <b>{score}</b>}
-            {name ? <span className="signed-by" style={{ "--by": bySize(name) } as CSSProperties}><span>by </span><span>{name}</span></span> : null}
+            {name ? <By name={name} /> : null}
           </span>
         </span>
       </span>
@@ -103,16 +103,37 @@ export function useScaled(): (el: HTMLElement | null) => void {
 }
 
 /**
- * How big "by" and the name are set: 27, 23, 20 or 17, the biggest at which all of it stands on
- * the label. A step and not a slope, so a name does not shrink a little at every letter. Counted
- * and not measured, so it is right in the first frame, before the font is in: a wide letter is
- * an m, a narrow one an i.
+ * How "by" and the name are set. On one line, at 27, 23 or 20, the biggest at which all of it
+ * stands on the label: a step and not a slope, so a name does not shrink a little at every
+ * letter. A whole name is often longer than that, and then it is on two lines, as it is on a
+ * record that has been printed, broken where the longer of the two is shortest. One word that
+ * is too long for either is on one line of 17.
+ *
+ * Counted and not measured, so it is right in the first frame, before the font is in: a wide
+ * letter is an m, a narrow one an i.
  */
 const WIDE = /[mwMWQOGD@%]/, THIN = /[iljtfrI1.,'’ ]/;
-export function bySize(name: string): number {
-  const ems = [..."by ", ...name].reduce((sum, c) => sum + (WIDE.test(c) ? 0.92 : THIN.test(c) ? 0.36 : /[A-Z]/.test(c) ? 0.74 : 0.6), 0);
-  /* where the name stands there is 146 of the label from rim to rim */
-  return [27, 23, 20].find((px) => ems * px <= 146) ?? 17;
+const ems = (words: string): number => [...words].reduce((sum, c) => sum + (WIDE.test(c) ? 0.92 : THIN.test(c) ? 0.36 : /[A-Z]/.test(c) ? 0.74 : 0.6), 0);
+/** Where one line stands there is this much of the label from rim to rim, */
+const ACROSS = 146;
+/** and the second of two is lower, where it is narrower. */
+const LOWER = 1.18;
+export function bySet(name: string): { px: number; lines: readonly string[] } {
+  const all = `by ${name}`, one = ems(all);
+  const whole = [27, 23, 20].find((px) => one * px <= ACROSS);
+  if (whole) return { px: whole, lines: [all] };
+  const words = name.split(" ").filter(Boolean);
+  const [best] = words.slice(1).map((_, i) => {
+    const lines = [`by ${words.slice(0, i + 1).join(" ")}`, words.slice(i + 1).join(" ")];
+    return { lines, widest: Math.max(ems(lines[0]), ems(lines[1]) * LOWER) };
+  }).sort((a, b) => a.widest - b.widest);
+  return best ? { px: [23, 20, 17].find((px) => best.widest * px <= ACROSS) ?? 14, lines: best.lines } : { px: 17, lines: [all] };
+}
+
+/** It, as it is printed; `writing` is with a pen at the end of it. */
+export function By({ name, writing = false }: { name: string; writing?: boolean }) {
+  const { px, lines } = bySet(name);
+  return <span className="signed-by" data-lines={lines.length} data-writing={writing ? "" : undefined} style={{ "--by": px } as CSSProperties}>{lines.map((line, i) => <span key={i}>{line}</span>)}</span>;
 }
 
 /** The record with nothing on its label: its one groove, their first recording, close up. */

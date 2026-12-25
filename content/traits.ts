@@ -54,16 +54,16 @@ export const TRAITS: TraitDef[] = [
       "Don't say \"um\" right before or after a pause.",
     ],
     /*
-     * The same sentence, the same 1.4 seconds of silence, in two
-     * places. This is the whole lesson: the silence is identical and
-     * only its position decides whether it reads as command or as
-     * somebody looking for the next word. Named for where the pause falls
+     * The same words and the same 1.4 seconds of silence, in two places.
+     * This is the whole lesson: everything is identical, and only where
+     * the silence falls decides whether it reads as command or as
+     * somebody looking for the next word. Named for where it falls
      * (#484, #490).
      */
     walkthrough: {
       ask: "Same pause, two places. Which one sounds sure?",
-      before: { name: "Mid-sentence", line: "The thing about habits is … they compound, and you do the small version every day." },
-      after: { name: "Between sentences", line: "The thing about habits is that they compound. … You do the small version every day." },
+      before: { name: "Mid-sentence", line: "I moved here for the … weather. I stayed for the food." },
+      after: { name: "Between sentences", line: "I moved here for the weather. … I stayed for the food." },
       quiet: 1.4,
       note: "It's the same 1.4 seconds. Halfway through a sentence you sound lost. After one, you sound sure.",
     },

@@ -126,7 +126,7 @@ describe("what it says when a file does not come back scored", () => {
 /* While it is listened to it is the page a recording waits on, and what it came to is the page a recording has in the Log. */
 describe("the rest of it", () => {
   it("is the wait and the result everybody else has, and draws neither of its own", () => {
-    expect(page).toContain('import { Wait } from "@/components/rep/Wait";');
+    expect(page).toContain('<Reading title="Got it" wait={wait} levels={levels} seconds={seconds} onLeave={leave} leaveLabel="Back to Games" />');
     expect(page).toContain('<RepResult result={result} take={take} groove={groove} rulesNote={rulesText} where="An upload" />');
     expect(page).not.toMatch(/AudioScrubber|OneGroove|TakeStage/);
   });

@@ -78,15 +78,15 @@ export function Wait({ title, says, aloud, words = null, coming = false, levels,
     return () => { window.clearInterval(id); him.current?.level(0); };
   }, [listens, under, whole]);
   /* what was here before goes first: two sentences in one place are neither of them */
-  const [born] = useState(title);
-  const after = title === born ? ({ "--i": 3 } as CSSProperties) : undefined;
+  const [born] = useState({ title, says });
+  const after = (same: boolean) => (same ? ({ "--i": 3 } as CSSProperties) : undefined);
   /* nothing to read, and nothing on its way: he has the room */
   const alone = !words && !coming;
   return (
     <>
       <FlowBar onClose={onLeave} label={leaveLabel} />
       <div className="wait" data-under={under ? "" : undefined} data-alone={alone ? "" : undefined} {...look}>
-        <h1 key={title} className="topic rise" data-size="m" style={after}>{title}</h1>
+        <h1 key={title} className="topic rise" data-size="m" style={after(title === born.title)}>{title}</h1>
         <TheirWords said={words} coming={coming && !under} />
         <Stage
           ref={perch}
@@ -106,7 +106,7 @@ export function Wait({ title, says, aloud, words = null, coming = false, levels,
           {listens && !under ? <span className="reads" data-again="" aria-hidden="true" style={{ "--ms": `${READ_MS}ms` } as CSSProperties} /> : null}
         </Stage>
         <div role="status" className="wait-says">
-          {under ? null : aloud && aloud !== says ? <><span className="sr-only">{aloud}</span><p key={String(says)} aria-hidden="true" className="rise">{says}</p></> : <p key={typeof says === "string" ? says : "says"} className="rise">{says}</p>}
+          {under ? null : aloud && aloud !== says ? <><span className="sr-only">{aloud}</span><p key={String(says)} aria-hidden="true" className="rise" style={after(says === born.says)}>{says}</p></> : <p key={typeof says === "string" ? says : "says"} className="rise" style={after(says === born.says)}>{says}</p>}
         </div>
       </div>
     </>

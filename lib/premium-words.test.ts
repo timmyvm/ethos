@@ -186,7 +186,8 @@ describe("your plan", () => {
     app: ["Premium", "It renews on 23 January. You bought it on the web.", OUT],
     appAsking: asked("Scores past 3 a day, and your Log past 7 days, on 23 January."),
     appEnding: ["Cancelled", "It’s on until 23 January."],
-    appDeclined: ["Your payment was declined", "Premium is still on while it’s tried again.", OUT, "Done"],
+    /* and nothing here can mend one that was declined: it is only looked for again */
+    appDeclined: ["Your payment was declined", "Premium is still on while it’s tried again.", "Look again", OUT],
     /* the App Store's: only Apple changes it */
     apple: ["Premium", "Yearly. It renews on 14 January, and Apple bills it.", APPLE],
     appleTrial: ["Premium", "Cancel by Mon 11 Jan and it stays free", "Then it renews on 14 January, and Apple bills it.", APPLE],

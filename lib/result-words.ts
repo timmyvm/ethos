@@ -10,7 +10,7 @@ import { landedPause } from "./pause-mark";
 import type { UmClip } from "./result-ums";
 import type { SaidPiece } from "./said";
 import { wordKey } from "./thesaurus";
-import type { TranscriptUnit } from "./transcript-words";
+import { stem, type TranscriptUnit } from "./transcript-words";
 import type { WordAnswer } from "./words";
 
 /** how many are underlined, and no more */
@@ -26,6 +26,13 @@ export type Spoken =
   | { kind: "pause"; at: number; until: number; len: number };
 
 type Pair = { original: string; upgrade: string } | null | undefined;
+
+const EXACT: ReadonlySet<string> = new Set(
+  ("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred thousand million billion first second third half quarter dozen " +
+    "minute hour day week weekend month year today tomorrow yesterday tonight morning afternoon evening night monday tuesday wednesday thursday friday saturday sunday january february march april june july august september october november december").split(" ")
+);
+/** The only word there is for it, however often it was said: a number, a day, so much of something, somebody's name. Nobody has a better one to hand for those. */
+export const isExact = (u: Pick<TranscriptUnit, "key" | "display">): boolean => /\d/.test(u.key) || EXACT.has(stem(u.key)) || /^\p{Lu}/u.test(u.display);
 const isWord = (p: SaidPiece): p is TranscriptUnit => p.kind === "word";
 
 /** Where the coach's own phrase stands among the words, first to last: null where it cannot be found word for word. */
@@ -59,7 +66,7 @@ export function betterOnes(pieces: readonly SaidPiece[], pair: Pair): { from: nu
   };
   const all = pieces.flatMap((p, i) => (isWord(p) ? [{ p, i }] : []));
   add(all.filter(({ p }) => p.mark === "vague"));
-  add(all.filter(({ p }) => p.mark === "repeat").sort((a, b) => (b.p.times ?? 0) - (a.p.times ?? 0) || a.i - b.i));
+  add(all.filter(({ p }) => p.mark === "repeat" && !isExact(p)).sort((a, b) => (b.p.times ?? 0) - (a.p.times ?? 0) || a.i - b.i));
   return out.sort((a, b) => a.from - b.from);
 }
 

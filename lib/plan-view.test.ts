@@ -149,6 +149,7 @@ describe("the calendar", () => {
   it("neither a date nor a month of the plan parts at the end of a line, and nothing else is held together", () => {
     expect(wholeDates("4 months to your lowest price, A$6.99 from 23 Apr.")).toBe("4 months to your lowest price, A$6.99 from 23\u00a0Apr.");
     expect(wholeDates("Ends 1 Dec 2027")).toBe("Ends 1\u00a0Dec\u00a02027");
+    expect(wholeDates("It’s on until 24 January. Then 1 May 2027.")).toBe("It’s on until 24\u00a0January. Then 1\u00a0May\u00a02027.");
     expect(wholeDates("Free trial, then renews Thu 14 Jan")).toBe("Free trial, then renews Thu\u00a014\u00a0Jan");
     expect(wholeDates("Month 3. A$9.99 next month.")).toBe("Month\u00a03. A$9.99 next month.");
     expect(wholeDates("Premium stays on while month 4’s A$9.99 is retried.")).toBe("Premium stays on while month\u00a04’s A$9.99 is retried.");
@@ -460,7 +461,7 @@ describe("Cancel Premium?", () => {
   it("says what goes and on what day, what a new plan starts at, and that everything they made stays", () => {
     expect(CANCEL_COPY).toEqual({ title: "Cancel Premium?", action: "Cancel it", keep: "Keep Premium" });
     expect(cancelAsk(view(ROWS.active3), TODAY, false)).toEqual({
-      goes: "Scores past 3 a day, and your Log past 7 days, on 24 November. A new plan starts at A$12.99.",
+      goes: "Scores past 3\u00a0a\u00a0day, and your Log past 7\u00a0days, on 24 November. A new plan starts at A$12.99.",
       stays: "Every recording, star and day\u00a0in\u00a0a\u00a0row.",
       again: true,
     });
@@ -475,7 +476,7 @@ describe("Cancel Premium?", () => {
   });
 
   it("names no price in the app", () => {
-    expect(cancelAsk(view(ROWS.active3), TODAY, true).goes).toBe("Scores past 3 a day, and your Log past 7 days, on 24 November.");
+    expect(cancelAsk(view(ROWS.active3), TODAY, true).goes).toBe("Scores past 3\u00a0a\u00a0day, and your Log past 7\u00a0days, on 24 November.");
     expect(cancelAsk(view(ROWS.pastDue), TODAY, true).goes).toBe("Premium, now.");
   });
 });

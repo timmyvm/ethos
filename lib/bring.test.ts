@@ -233,7 +233,7 @@ describe("when it does not go through", () => {
     /* and what was waiting here goes at once, under its new name */
     expect([flushed.mock.calls.length, (await outboxAll())[0].owner]).toEqual([1, "sam"]);
     /* it is said on the page that is up, and once */
-    expect([takeAuthNote(), takeAuthNote(), rows]).toEqual(["Your recording came with you.", null, { sam: [612] }]);
+    expect([takeAuthNote(), takeAuthNote(), rows]).toEqual([{ title: "Your recording came with you" }, null, { sam: [612] }]);
     expect(await bringNow()).toBe(false);
   });
   it("nobody waits for it for long as they sign in", async () => {

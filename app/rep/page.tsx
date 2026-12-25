@@ -70,6 +70,7 @@ import { heardIn, type Swap, type SwapStates } from "@/lib/say";
 import { fetchSwapsForProof } from "@/lib/say-store";
 import { LATE_S, askOf, backLabel, defaultBack, goalOf, leaveSays, liveSays, lostAsked, micLostLine, newsBefore, overRecord, overSays, recordsBroken, slipSays, tipRooms, tooShort, withoutDone, type AboutMinute } from "@/lib/rep-screen";
 import { yourLine } from "@/lib/your-line";
+import { lineOf } from "@/lib/voice-line";
 import { holdAwake as holdSoundAwake, silenceAll, unlockSound } from "@/lib/sound";
 import { holdAwake } from "@/lib/wake-lock";
 import { speechRecorder } from "@/lib/speech-recorder";
@@ -728,6 +729,8 @@ function RepScreen() {
   const [clipUrl, setClipUrl] = useState<string | null>(null);
   /** The recording itself, held locally so the results can replay it. */
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
+  /** And what is behind that address: a page may play a `blob:` address and never read one (lib/security-headers.ts), and what he heard is made again without its um from this. */
+  const audioRef = useRef<Blob | null>(null);
   const [paywall, setPaywall] = useState<PaywallAsk | null>(null);
   const [repCount, setRepCount] = useState<number | null>(null);
   /** Those with enough in them to score. The account is asked for after the first of these: one too short for a number has nothing to put a name on. */
@@ -1450,7 +1453,10 @@ function RepScreen() {
         take();
       }
     });
-    if (live()) setAudioUrl(URL.createObjectURL(blob));
+    if (live()) {
+      audioRef.current = blob;
+      setAudioUrl(URL.createObjectURL(blob));
+    }
 
     // The loudness envelope, captured alongside the meter. This is what
     // lets the engine tell a silent gap from one the mic heard a sound
@@ -1601,6 +1607,7 @@ function RepScreen() {
       const held = kept ? await outboxPut(rep) : true;
       /* The kept copy goes only once the outbox holds the take: refused (IndexedDB blocked), it stays where it was. */
       if (kept && held) await dropKept(kept.id);
+      audioRef.current = rep.audio;
       setAudioUrl(URL.createObjectURL(rep.audio));
       /* in one breath, or the empty recorder is drawn between the two while the phone writes it down */
       setFinding(false);
@@ -2257,6 +2264,7 @@ function RepScreen() {
           gold={stoodAt?.gold}
           clipUrl={clipUrl}
           audioUrl={audioUrl}
+          audio={audioRef.current}
           premium={premium}
           coined={coined}
           comeback={cameBackNow}
@@ -2424,6 +2432,9 @@ function RepScreen() {
   const onLink = (l: TakeLink) => recordNew(l.kind === "record");
 
   const press = () => { happens("record"); };
+  /* What there is of it to see: nothing, where nobody could be heard in it. And how tall it stands where he does. */
+  const lostWave = lostOne && lostOne.cause !== "unheard" ? scoringWave : null;
+  const lostUnder = lostWave?.length ? Math.max(...lineOf(lostWave).slice(-11, -2)) : 0;
   const about: AboutMinute | null = justNow ?? (lostOne ? { title: lostOne.title, line: lostOne.body } : null);
   const mail = lostOne?.links.find((l) => l.kind === "email");
   const over = overRecord({
@@ -2527,8 +2538,10 @@ function RepScreen() {
               selfShown={live && video}
               says={live && video ? slipSays(ring) : null}
               short={!!warming || (!live && !!lostOne && !!audioUrl)}
+              lift={!live && lostOne && audioUrl ? lostUnder : undefined}
+              comes={thought ? 4 : undefined}
             >
-              {!live && lostOne && audioUrl ? <Lost url={audioUrl} seconds={seconds} name={lostOne.title} /> : null}
+              {!live && lostOne && audioUrl ? <Lost url={audioUrl} seconds={seconds} name={lostOne.title} levels={lostWave} /> : null}
             </Stage>
             <RecordKey
               keyRef={keyEl}
@@ -2545,7 +2558,7 @@ function RepScreen() {
                 : null}
             />
             {/* Start over never stands where Record was (#407), and is a new key, so a double tap on Record cannot throw a take away. */}
-            {live ? <UnderKey name="over" onClick={() => happens("over")}>Start over</UnderKey> : warming ? <UnderKey name="skip" onClick={saidIt}>Skip</UnderKey> : <UnderKey />}
+            {live ? <UnderKey name="over" comes={thought ? 5 : 0} onClick={() => happens("over")}>Start over</UnderKey> : warming ? <UnderKey name="skip" onClick={saidIt}>Skip</UnderKey> : <UnderKey />}
           </>
         )}
         {/* His line, said once to a screen reader: the bubble that draws it is seen, not read. */}
@@ -2583,9 +2596,9 @@ function RepScreen() {
 }
 
 /** One that nobody could be heard in, or that could not be read: all there is of it, to hear, where the line was. */
-function Lost({ url, seconds, name }: { url: string; seconds: number; name: string }) {
+function Lost({ url, seconds, name, levels }: { url: string; seconds: number; name: string; /** how loud it was; null for one with nobody in it, and then all of it is a quiet */ levels: number[] | null }) {
   const sound = useRecording(url, Math.max(1, seconds));
-  return <div className="stage-player rise"><Player sound={sound} name={name} quiets={[{ at: 0, len: Math.max(1, seconds) }]} /></div>;
+  return <div className="stage-player rise"><Player sound={sound} name={name} bars={levels?.length ? levels : null} quiets={levels?.length ? undefined : [{ at: 0, len: Math.max(1, seconds) }]} /></div>;
 }
 
 /** "this phone" where it is one; a laptop is a device. */

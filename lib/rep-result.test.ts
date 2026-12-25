@@ -224,7 +224,6 @@ describe("what he heard, drawn", () => {
   it("is the one thing to do, them, and the same few seconds without the um", () => {
     const html = draw();
     expect(words(html)).toMatch(/^Next time, pause where the “um” was You, at 0:0\d .*um, .* The same, without it /);
-    expect(html).toContain('data-two=""');
     /* the second one has a quiet where the um was, and no um */
     const second = html.slice(html.indexOf("The same, without it"));
     expect(words(second)).toContain("0.5s");

@@ -72,7 +72,7 @@ export const row = (r: Partial<BillingRow> = {}): BillingRow => ({ status: "acti
 const paid = { premium: true } as ProfileRow;
 export const apple = (r: Partial<AppleRow> = {}) =>
   planView(paid, null, TODAY, { original_transaction_id: "2", product_id: PREMIUM_YEARLY, environment: "Production", status: 1, expires_at: new Date(2027, 0, 14).toISOString(), grace_until: null, auto_renew: true, billing_retry: false, revoked_at: null, updated_at: TODAY.toISOString(), ...r } as AppleRow);
-export const ACTS: PlanActs = { busy: null, wrong: null, cancel: async () => null, resume: none, portal: none, manageApple: none, leave: none };
+export const ACTS: PlanActs = { busy: null, looks: { busy: false, no: 0, look: none }, wrong: null, cancel: async () => null, resume: none, portal: none, manageApple: none, leave: none };
 type PlanFacts = Partial<Omit<ComponentProps<typeof PlanSheet>, "acts">> & { acts?: Partial<PlanActs> };
 export const plan = (r: Partial<BillingRow> | PlanView, { acts, ...f }: PlanFacts = {}) =>
   createElement(PlanSheet, { view: "kind" in r ? r : planView(null, row(r), TODAY), today: TODAY, native: false, onClose: none, acts: { ...ACTS, ...acts }, ...f });

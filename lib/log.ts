@@ -47,7 +47,7 @@ export function sinceDayOne(reps: RepRow[]): { first: RepRow; last: RepRow } | n
  * (`hostile-take`).
  *
  * A game round measured on the server (`round`, lib/round.ts) names its
- * level, "Q&A, level 2": the ladder is per level, so the row says which
+ * level, "Interrupted, level 2": the ladder is per level, so the row says which
  * rung it was. A round recorded before 0026, with no `round`, keeps the
  * game's name alone, since its level was never stored.
  *

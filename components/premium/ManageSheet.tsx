@@ -61,12 +61,12 @@ export function PlanSheet({ view, today, native, acts, onClose, asks = false }: 
   }
 
   const it = mends(view, says.stands, native, acts);
-  /* a plan that is over, or one the app cannot mend, has nothing to press but the way out */
-  const over = says.stands === "ended" || (says.stands === "declined" && !it);
+  /* a plan that is over has nothing to press but the way out */
+  const over = says.stands === "ended";
   return (
     <SheetPage {...frame} id={`plan-${says.stands}`} look="plan-sheet" title={says.title} say={`${says.title}. ${says.line}`} foot={over ? <Away tone="go" look="plan-done" onClose={onClose}>{IN_COPY.done}</Away> : undefined}>
       <PlanBody view={view} says={says} today={today} native={native} acts={acts} onCancel={() => setAsking(true)}>
-        {it ? <HisKey pose={it.pose} room={320} tall={240}>{it.key}</HisKey> : null}
+        {it ? <HisKey pose={it.pose} no={it.no} room={320} tall={240}>{it.key}</HisKey> : null}
       </PlanBody>
     </SheetPage>
   );

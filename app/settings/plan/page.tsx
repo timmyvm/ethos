@@ -5,7 +5,7 @@ import { Paywall } from "@/components/LazyPaywall";
 import { CodeSheet } from "@/components/premium/Code";
 import { FreePlan } from "@/components/premium/FreePlan";
 import { PlanBody, askCancel, mends } from "@/components/premium/PlanBody";
-import { usePlanActs } from "@/components/premium/plan-acts";
+import { useLooks, usePlanActs } from "@/components/premium/plan-acts";
 import { Restore } from "@/components/premium/Restore";
 import { Chevron } from "@/components/press/icons";
 import { Key, KeyLink } from "@/components/press/Key";
@@ -85,12 +85,12 @@ export default function PlanPage() {
   const known = today !== null && plan.view.kind !== "unknown";
   const stuck = useStuck(plan.failed, known);
 
-  /** Premium came on, on a sheet that is still up: this page is about it before the sheet goes. */
+  /** All of it read again: where Premium came on, on a sheet that is still up, this page is about it before the sheet goes. */
   const nowOn = () => {
     forgetProfile();
-    fetchProfile().then(setProfileRead).catch(() => {});
-    void plan.reread();
+    return Promise.all([fetchProfile().then(setProfileRead).catch(() => {}), plan.reread()]);
   };
+  const settles = useLooks(nowOn);
 
   async function restore() {
     if (restoring) return;
@@ -99,7 +99,7 @@ export default function PlanPage() {
     const out = await restorePlan();
     setRestoring(false);
     setRestored(restoreSays(out));
-    if (out.status === "on") return nowOn();
+    if (out.status === "on") return void nowOn();
     void plan.reread();
   }
 
@@ -117,8 +117,8 @@ export default function PlanPage() {
       {children}
       {store && known ? <Restore busy={restoring} off={false} said={restored} onRestore={() => void restore()} /> : null}
       {asking ? <Confirm {...asking} onClose={() => setAsking(null)} /> : null}
-      {sheet === "code" ? <CodeSheet onIn={nowOn} onClose={() => setSheet(null)} /> : null}
-      {sheet === "sell" ? <Paywall reason="Plan" onIn={nowOn} onUnlocked={() => setSheet(null)} onClose={() => setSheet(null)} /> : null}
+      {sheet === "code" ? <CodeSheet onIn={() => void nowOn()} onClose={() => setSheet(null)} /> : null}
+      {sheet === "sell" ? <Paywall reason="Plan" onIn={() => void nowOn()} onUnlocked={() => setSheet(null)} onClose={() => setSheet(null)} /> : null}
     </main>
   );
 
@@ -145,7 +145,7 @@ export default function PlanPage() {
     );
   }
   if (settled.kind === "settling") {
-    return page(PLAN_PAGE.name, <><p className="mt-1 text-body text-ink-2">{PLAN_PAGE.settling}</p><StandsOn pose="think"><Key tone="plain" onClick={() => void plan.reread()}>{PLAN_PAGE.again}</Key></StandsOn></>);
+    return page(PLAN_PAGE.name, <><p className="mt-1 text-body text-ink-2">{PLAN_PAGE.settling}</p><StandsOn pose="think" no={settles.no}><Key tone="plain" busy={settles.busy} onClick={settles.look}>{PLAN_PAGE.again}</Key></StandsOn></>);
   }
   if (view.kind === "code") {
     return page(CODE_LINE, <><p className="mt-1 text-body text-pretty text-ink-2">{PLAN_PAGE.code}</p><StandsOn pose="celebrate"><KeyLink href="/games">{PLAN_PAGE.games}</KeyLink></StandsOn></>);
@@ -157,7 +157,7 @@ export default function PlanPage() {
     wholeDates(says.title),
     <div className="plan-is">
       <PlanBody page view={view} says={says} today={today} native={native} acts={acts} onCancel={() => setAsking(askCancel(view, today, native, acts))}>
-        {it ? <StandsOn pose={it.pose}>{it.key}</StandsOn> : null}
+        {it ? <StandsOn pose={it.pose} no={it.no}>{it.key}</StandsOn> : null}
       </PlanBody>
     </div>
   );

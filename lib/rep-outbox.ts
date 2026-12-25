@@ -115,8 +115,8 @@ function setLadder(next: Partial<Ladder>): void {
  * The recorder's ladder, as a store a screen can read
  * (`useSyncExternalStore(ladder.subscribe, ladder.get)`): the try on
  * now, how many there are, when the next goes, and whether one is out.
- * Only a watched send (one that reads the stages, the recorder's) moves
- * it: the background flush, an upload and a Hostile round leave it be.
+ * Only a watched send (one that reads the stages: the recorder's and an
+ * upload's) moves it: the background flush and a Hostile round leave it be.
  * `skip` is Send now: the wait ends and the next try goes at once.
  */
 export const ladder = {
@@ -377,7 +377,7 @@ export function isInFlight(id: string): boolean {
 
 /**
  * One send, read to its answer. A caller that watches the stages
- * (`onEvent`, the recorder) asks for the answer in parts (#472) and is
+ * (`onEvent`: the recorder, an upload) asks for the answer in parts (#472) and is
  * handed each as it lands; the status and body are the answer's either
  * way (lib/analyze-stream.ts `readAnalyze`).
  */
@@ -443,11 +443,11 @@ type TokenSource = (force?: boolean) => Promise<string | null>;
  * missing yes to the AI services (lib/ai-consent.ts), answered once:
  *  - the page already holds the yes (agreed on another screen, a token
  *    from before Agree): a refreshed token, and the take goes again;
- *  - the recorder (the one caller that watches the stages, `onEvent`):
- *    the gate asks, after Stop. Agree sends it again; Not now leaves the
+ *  - whoever watches the stages (`onEvent`: the recorder after Stop, an
+ *    upload): the gate asks. Agree sends it again; Not now leaves the
  *    428 as the answer, which keeps the take in the outbox, never final;
- *  - anyone else (the background flush, a round's banking, an upload):
- *    no sheet of their own; the 428 is the answer, and the take waits.
+ *  - anyone else (the background flush, a round's banking): no sheet of
+ *    their own; the 428 is the answer, and the take waits.
  *
  * With no session to keep it under, nothing is sent. The server would score it
  * and store nothing, and the copy here was then let go of: somebody whose guest's
@@ -462,14 +462,14 @@ export async function sendWithRetry(
   /** How many sends at most. The background flush sends once: the next
    *  app open or return to the network is its retry. */
   tries: number = RETRY_DELAYS_MS.length + 1,
-  /** Each stage the route reaches, as it reaches it (#472): the recorder's wait. */
+  /** Each stage the route reaches, as it reaches it (#472): what the wait says he is doing. */
   onEvent?: (event: AnalyzeEvent) => void
 ): Promise<SendOutcome> {
   const attempts = Math.max(1, tries);
   const source: TokenSource =
     typeof token === "function" ? token : async () => token;
-  /* The recorder's send (the one that watches the stages) is the ladder
-     the wait reads; nobody else's moves it. */
+  /* A send whose stages are watched is the ladder the wait on the screen
+     reads; nobody else's moves it. */
   const watched = onEvent !== undefined;
   const step = (next: Partial<Ladder>) => {
     if (watched) setLadder(next);

@@ -12,6 +12,7 @@
  * on        out of a sheet to another page, and back: the page, with no sheet, and back again leaves it
  * chevron   a sheet shut, then the arrow at the top: it goes back a page, once
  * twice     a sheet on a sheet: back shuts the small one, back shuts the big one, back leaves
+ * leave     "Leave" on a question over the page leaves the page, and not the question alone
  * app       the iPhone app, which has no back: a sheet puts nothing on the history
  *
  * Needs the dev server or a build (LOOK_BASE). It says what it found and leaves with 1 for anything that failed.
@@ -103,7 +104,7 @@ const CASES = {
     await context.close();
   },
   async twice() {
-    if (WEBKIT) return; /* it has no microphone to get there with */
+    if (WEBKIT) return console.log("----  not looked at in Safari's engine: it has no microphone here to get there with");
     const { context, page } = await phone(browser);
     await context.route("**/api/analyze", (r) => r.fulfill(json(analyzeBody)));
     await wake(page, "/games", []); await press(page, tab("/")); await page.waitForFunction(() => location.pathname === "/"); await sleep(600);
@@ -117,6 +118,19 @@ const CASES = {
     ok("a sheet on a sheet: back shuts the small one", (await sheets(page)) === 1 && (await at(page)) === "/rep", `${await sheets(page)} up`);
     await back(page);
     ok("back shuts the big one, and the result is still there", (await sheets(page)) === 0 && (await at(page)) === "/rep" && (await numbers.isVisible()), `${await sheets(page)} up, on ${await at(page)}`);
+    await context.close();
+  },
+  async leave() {
+    if (WEBKIT) return console.log("----  not looked at in Safari's engine: it has no microphone here to get there with");
+    const { context, page } = await phone(browser);
+    await wake(page, "/games", []); await press(page, tab("/")); await page.waitForFunction(() => location.pathname === "/"); await sleep(900);
+    await page.locator("[data-look='record'], .rc[role=button], .rc-key, [data-record-key]").first().click().catch(() => page.getByRole("button", { name: /^(Talk|One more)/ }).first().click());
+    await page.waitForSelector("[data-record=start]", { timeout: 60_000 }); await sleep(900);
+    for (let k = 0; k < 9 && !(await page.$("[data-record=stop]")); k++) { await page.evaluate(() => document.querySelector("[data-record=start]")?.click()); await sleep(900); }
+    await sleep(3200); await page.locator(".flow-bar .ico").first().click();
+    const go = page.locator("[data-leave]"); await go.waitFor({ timeout: 8000 }); await sleep(700); await go.click();
+    await page.waitForFunction(() => location.pathname === "/", null, { timeout: 6000 }).catch(() => {}); await sleep(600);
+    ok("the key that leaves does: out of the recorder, past its own question", (await at(page)) === "/" && (await sheets(page)) === 0, `${await at(page)}, ${await sheets(page)} up`);
     await context.close();
   },
   async app() {

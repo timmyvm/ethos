@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { Pair, Sentence } from "@/components/say/parts";
 import { dayWords } from "./log";
 import { freshState, markIn, sayLists, type Swap, type SwapView } from "./say";
-import { PLACES, READ_IT, ROOM, againSays, answerSays, around, betterAt, canRecord, endSays, gapOf, keptAs, keySays, lineSays, notYet, onDay, placesOf, shortHeard, sizeOf, troubleSays, wasSaid, wholeOf, youOn, type Trouble } from "./say-view";
+import { LEAST_PLACES, PLACES, READ_IT, ROOM, againSays, answerSays, around, canRecord, endSays, gapOf, keptAs, keySays, lineSays, notYet, nowTitle, onDay, placesOf, shortHeard, sizeOf, troubleSays, wasSaid, wholeOf, withoutUms, youOn, type Trouble } from "./say-view";
 
 const NOW = new Date(2026, 10, 18, 12);
 const ago = (days: number) => new Date(NOW.getTime() - days * 86_400_000).toISOString();
@@ -18,13 +18,16 @@ const plain = (line: string) => { expect(line).not.toMatch(/—|–|!/); expect(
 describe("what the line of them says", () => {
   it("is how many they now say, of all there are", () => {
     expect(lineSays({ n: 3, m: 10 })).toBe("You say 3 of 10 on your own now");
-    expect(lineSays({ n: 2, m: 2 })).toBe("You say both on your own now");
     expect(lineSays({ n: 10, m: 10 })).toBe("You say all 10 on your own now");
-    expect(lineSays({ n: 1, m: 1 })).toBe("You say it on your own now");
   });
   /* a row of dots with nothing standing in it is the riddle Timothy asked about: until one stands there is no line, and the list says what it is for */
   it("and what is under it says what it is for, before there is one of them to say so", () => {
     expect([notYet(0, 12), notYet(0, 1), notYet(3, 10)]).toEqual(["Next time, say these", "Next time, say this", "Not yet"]);
+  });
+  /* two green sticks side by side and nothing else is a pause mark */
+  it("is not there for one phrase or for two, and then the list says it; and it is never said twice", () => {
+    const over = [[3, 10], [1, 2], [2, 2], [1, 1], [3, 3]].map(([n, m]) => [m >= LEAST_PLACES ? lineSays({ n, m }) : null, nowTitle({ n, m })]);
+    expect(over).toEqual([["You say 3 of 10 on your own now", "You say these now"], [null, "You say this now"], [null, "You say both now"], [null, "You say this now"], ["You say all 3 on your own now", null]]);
   });
   it("and the key says what pressing it does, whatever is left of today's", () => {
     expect([3, 2, 1, 0].map(keySays)).toEqual(["Say 3 out loud", "Say 2 out loud", "Say it out loud", "Talk for a minute"]);
@@ -119,6 +122,29 @@ describe("as much of a sentence as somebody can say", () => {
   });
 });
 
+describe("their own sentence, to be said again", () => {
+  /* "My cousin is a natural at piano, um, and he hasn't touched it": nobody who counts ums may ask for one */
+  it("has no um in it, and is theirs in every other word", () => {
+    const of: [string, string][] = [
+      ["My cousin is stupidly good at piano, um, and he hasn't touched it in three years.", "My cousin is stupidly good at piano, and he hasn't touched it in three years."],
+      ["Um, so I was doing stuff for the trip.", "So I was doing stuff for the trip."],
+      ["So, uh, I um went home, uh, late.", "So I went home, late."],
+      ["I went home, um.", "I went home."],
+      ["“Um, no,” she said.", "“No,” she said."],
+      ["It was very cold. Uh, nobody came.", "It was very cold. Nobody came."],
+      ["Ummm... the umbrella, erm, hummed.", "The umbrella, hummed."],
+      ["Nothing to leave out here.", "Nothing to leave out here."],
+    ];
+    for (const [was, is] of of) expect(withoutUms(was)).toBe(is);
+  });
+  it("is what he asks for, and what he holds the answer against", () => {
+    expect(around("My cousin is stupidly good at piano, um, and that's it.", "stupidly good at")).toBe("My cousin is stupidly good at piano, and that's it.");
+    /* an um inside what is to be said better is found all the same */
+    expect(around("We had to make a, um, decision about it.", "make a decision about")).toBe("We had to make a decision about it.");
+    expect(around("It was, um, basically fine.", "um, basically")).toBe("It was, um, basically fine.");
+  });
+});
+
 describe("what came of it", () => {
   const check = (over = {}) => ({ old: false, text: "I was sort of busy with the trip and everything", ...over });
   it("says they said it, or what was heard, and never that they were wrong", () => {
@@ -140,12 +166,6 @@ describe("what came of it", () => {
     expect(shortHeard("It’s freezing.")).toBe("It’s freezing");
     expect(shortHeard("Supercalifragilisticexpialidocious is a word")).toMatch(/^Supercalifragilistic…$/);
     for (const text of ["I was sort of busy with the trip", "no", "well, well, well, well, well"]) expect(shortHeard(text).length, text).toBeLessThanOrEqual(23);
-  });
-  it("finds the better words on the line they made, and nowhere if Whisper gave them no time", () => {
-    expect(betterAt({ at: 1.5 }, "for example", 4)).toEqual({ at: 1.5, len: 0.72 });
-    expect(betterAt({ at: 2.9 }, "a long better phrase", 3)!.len).toBeCloseTo(0.2);
-    expect(betterAt({ at: null }, "x", 3)).toBeNull();
-    expect(betterAt({ at: 1 }, "x", 0)).toBeNull();
   });
 });
 

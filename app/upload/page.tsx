@@ -1,13 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
-import { useAsking } from "@/components/AiConsentGate";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Flow, FlowBar, FlowBody, Foot } from "@/components/press/Flow";
 import { Key, KeyLink } from "@/components/press/Key";
 import { boxOf, comeFrom, leaveAt, leaveCopy, type Box } from "@/components/press/carry";
 import { still } from "@/components/press/still";
-import { Wait } from "@/components/rep/Wait";
+import { Reading } from "@/components/rep/Reading";
 import { RepResult } from "@/components/RepResult";
 import { useTakeAudio } from "@/components/TakeAudio";
 import { StandsOn } from "@/components/ui/StandsOn";
@@ -19,14 +18,14 @@ import { fileVoice } from "@/lib/file-voice";
 import { haptic } from "@/lib/haptics";
 import { grooveFor } from "@/lib/life";
 import { markRulesNoteTold, rulesNoteForAnswer, rulesNoteShown, rulesNoteTold } from "@/lib/pause-rules";
-import { ladder, sendWithRetry } from "@/lib/rep-outbox";
+import { sendWithRetry } from "@/lib/rep-outbox";
 import { playSound } from "@/lib/sound";
 import { ensureSession, sessionToken } from "@/lib/supabase-browser";
 import { needsSupport } from "@/lib/support-line";
 import { tooBig, tooLong, sendProblem, uploadTooBig, uploadTooLong, UPLOAD_ASK, type UploadProblem } from "@/lib/upload";
 import { useOnline } from "@/lib/use-online";
 import { lineOf } from "@/lib/voice-line";
-import { GO_ANYWAY, nextWait, OUT_MS, readBack, SAY_MS, TURN_MS, WAIT_START, waitSays, type WaitState } from "@/lib/wait";
+import { nextWait, WAIT_START, type WaitState } from "@/lib/wait";
 
 const GAMES = "/games";
 
@@ -75,7 +74,7 @@ function readDuration(file: File): Promise<number | null> {
  * A recording made somewhere else (DECISIONS #185): a voice memo, a
  * run-through from the camera roll, a bit of a meeting, through the same engine
  * every recording gets. Three screens, one thing each: choose it; he listens to it,
- * which is the same page as the wait after a recording (components/rep/Wait.tsx);
+ * which is the same page as the wait after a recording (components/rep/Reading.tsx);
  * what it came to, which is the same page a recording has in the Log.
  *
  * It banks as a recording (lesson `upload`), so it counts as today's practice.
@@ -137,9 +136,6 @@ export default function UploadPage() {
     here.current = true;
     return () => { here.current = false; };
   }, []);
-
-  /* Left while it is still listened to, the number is said where they are when it comes, as a recording's is (lib/rep-outbox.ts). */
-  useEffect(() => ladder.watch(), []);
 
   /* One of the three takes the place of another in one frame. What is on both goes from where it was to where it is: he does, and their words. The rest of the last one goes from over it. */
   const shown = useRef<Phase>("pick");
@@ -254,7 +250,7 @@ export default function UploadPage() {
     return () => window.clearTimeout(id);
   }, [lands, counts]);
 
-  if (phase === "listening") return <Flow><Listening wait={wait} levels={levels} seconds={seconds} onLeave={leave} /></Flow>;
+  if (phase === "listening") return <Flow><Reading title="Got it" wait={wait} levels={levels} seconds={seconds} onLeave={leave} leaveLabel="Back to Games" /></Flow>;
 
   if (phase === "done" && result && m && groove) {
     return (
@@ -317,46 +313,5 @@ export default function UploadPage() {
         }}
       />
     </Flow>
-  );
-}
-
-/** He has it, and goes through it. What he is doing is what the server has said it is, one thing at a time, and after a while in turns with the way out of here. */
-function Listening({ wait, levels, seconds, onLeave }: { wait: WaitState; levels: number[]; seconds: number; onLeave: () => void }) {
-  const asking = useAsking();
-  const { nextAt, attempt } = useSyncExternalStore(ladder.subscribe, ladder.get, ladder.get);
-  /* one try did not get to him, and the next is on its way */
-  const again = !asking && wait.stage === "sending" && (nextAt !== null || attempt > 0);
-  const says = useMemo(() => waitSays(wait), [wait]);
-  const last = says.length - 1;
-  const [at, setAt] = useState(0);
-  const [late, setLate] = useState(false);
-  useEffect(() => { setAt(0); }, [says[0]]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { setAt((n) => Math.min(n, last)); }, [says, last]);
-  useEffect(() => {
-    if (asking || again || late) return;
-    const id = window.setTimeout(() => setLate(true), OUT_MS);
-    return () => window.clearTimeout(id);
-  }, [asking, again, late]);
-  useEffect(() => {
-    if (asking || again || (at >= last && !late)) return;
-    const id = window.setTimeout(() => setAt((n) => n + 1), at < last ? SAY_MS : TURN_MS);
-    return () => window.clearTimeout(id);
-  }, [asking, again, late, at, last]);
-  const doing = says[Math.min(at, last)];
-  return (
-    <Wait
-      title="Got it"
-      says={again ? "Trying again" : late && at > last && (at - last) % 2 === 1 ? GO_ANYWAY : doing}
-      aloud={again ? undefined : doing}
-      words={readBack(wait)}
-      coming={!wait.early && !again}
-      levels={levels}
-      seconds={seconds}
-      pose={again ? "unplugged" : "listen"}
-      listens={!again}
-      under={asking}
-      onLeave={onLeave}
-      leaveLabel="Back to Games"
-    />
   );
 }

@@ -96,7 +96,7 @@ describe("the boss says what it asks, not its clocks", () => {
   it("says its topic at one size from its first screen to Record, whichever topic and whatever phone", () => {
     const [css, minute] = [readFileSync("app/globals.css", "utf8"), readFileSync("components/rep/Minute.tsx", "utf8")];
     expect(first).toMatch(/<h1 className="boss-title" data-long=\{longTopic\(shown\.title\)\}/);
-    expect(reading).toMatch(/<h1 className="boss-title" data-long=\{longTopic\(topic\.title\)\}/);
+    expect(reading).toMatch(/<h1 className="topic" data-boss="" data-long=\{longTopic\(topic\.title\)\}><span className="keeps"><span>\{topic\.title\}</);
     expect(minute).toMatch(/<h1 className="topic" [^>]*data-boss=\{boss \? "" : undefined\} data-long=\{long\}/);
     expect(readFileSync("app/rep/page.tsx", "utf8")).toMatch(/boss=\{!!config\.topic\}\s*long=\{config\.topic \? longTopic\(config\.topic\.title\) : undefined\}/);
     /* one rule sets it on all three, from one size at each height of phone, for a short one and for the two kinds of long */
@@ -108,7 +108,7 @@ describe("the boss says what it asks, not its clocks", () => {
     expect(sizes(/:is\(\.boss-head, \.boss-title, \.topic\)\[data-long\] \{ --size: (\d+)px; \}/g)).toHaveLength(3);
     expect(sizes(/:is\(\.boss-head, \.boss-title, \.topic\)\[data-long="very"\] \{ --size: (\d+)px; \}/g)).toHaveLength(3);
     /* it breaks where it did beside the key that turns it: `node scripts/look-games.mjs fit` measures all of them */
-    expect(css).toMatch(/\.topic\[data-boss\], \.boss-reads \.boss-title \{ padding-right: 62px; \}/);
+    expect(css).toMatch(/\.topic\[data-boss\] \{ padding-right: 62px; \}/);
     expect(COLD_TOPICS.filter((t) => longTopic(t.title) === undefined).length).toBeGreaterThan(30);
   });
 
@@ -161,7 +161,7 @@ describe("the boss says what it asks, not its clocks", () => {
   it("runs the reading's clock on the reading, at 90 seconds, as the line and as a number, with the screen awake", () => {
     expect(BOSS_RESEARCH_SECONDS).toBe(90);
     expect(page).toContain("useState(BOSS_RESEARCH_SECONDS)");
-    expect(reading).toContain("progress={left / BOSS_RESEARCH_SECONDS}");
+    expect(reading).toMatch(/const rest = left \/ BOSS_RESEARCH_SECONDS;[\s\S]*progress=\{rest\}/);
     expect(reading).toContain('role="timer"');
     expect(page).toMatch(/useEffect\(\(\) => \(reading \? holdAwake\(\) : undefined\), \[reading\]\);/);
   });

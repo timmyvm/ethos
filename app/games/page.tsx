@@ -231,7 +231,7 @@ export default function GamesPage() {
         })}
       </section>
 
-      <div className="mt-5">
+      <div className="mt-5 text-balance">
         <LinkRow href={wall("/upload") ?? "/upload"} label={UPLOAD_ROW} note={walled ? NEEDS_NAME : undefined} off={online ? undefined : NEEDS_NET} />
         <LinkRow href={GAMES_LOG_HREF} label={GAMES_LOG_LABEL} />
       </div>

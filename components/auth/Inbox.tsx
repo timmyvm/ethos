@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AuthPage, HIS } from "@/components/auth/AuthPage";
+import { Sentences } from "@/components/auth/Sentences";
 import { Demos } from "@/components/demos/Demos";
 import { Key, KeyLink } from "@/components/press/Key";
 import { Address } from "@/components/settings/Address";
 import type { AuthResult } from "@/lib/auth";
-import { LINK_LASTS } from "@/lib/auth-words";
+import { LINK_LASTS, plainly } from "@/lib/auth-words";
 import { theirMail } from "@/lib/their-mail";
 import { onSeenAgain } from "@/lib/seen-again";
 import { curly } from "@/lib/typeset";
@@ -91,8 +92,8 @@ export function Inbox({ to, onFix, said = "", children, note, asked, onAgain, we
       title="Check your inbox"
       line={<>
         <span className="block">{said ? null : "A link is on its way to "}<Address strong then={said ? undefined : "."}>{to}</Address>{said ? ` ${said}` : null}{" "}<button type="button" className="text-link" onClick={onFix}>Change it</button></span>
-        <span className="mt-2 block">{children}</span>
-        <span role={answer?.wrong ? "alert" : "status"} className={`mt-2 block text-caption ${answer?.wrong ? "text-bad-ink" : ""}`}>{curly(words)}</span>
+        <span className="mt-2 block"><Sentences>{children}</Sentences></span>
+        <span role={answer?.wrong ? "alert" : "status"} className={`mt-2 block text-caption ${answer?.wrong ? "text-bad-ink" : ""}`}><Sentences>{curly(plainly(words))}</Sentences></span>
       </>}
       onBack={onBack}
       /* he drops in once more, with the new one, for each that goes */

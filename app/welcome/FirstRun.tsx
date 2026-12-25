@@ -27,6 +27,7 @@
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Sentences } from "@/components/auth/Sentences";
 import { art } from "@/components/press/art";
 import { arriveStep, crossTo, leaveAt, leaveFoot } from "@/components/press/carry";
 import { Choices, type Option } from "@/components/press/Choices";
@@ -395,7 +396,8 @@ export function FirstRun() {
           <Posters label={ASKS.start.replace("\n", " ")} starts={startsFor(answers.goal)} his={hisPick(answers.level)} picked={start} onPick={(s) => { setOpening(null); setStart(s); writeOnboarding({ start: s }); click(); }}>
             {phone.inside
               ? <p><b>Better in your own browser.</b> Open it from the •••&nbsp;menu, and your answers come too. A machine scores it, not a person. You can delete it.</p>
-              : <p>{phone.micOpen ? null : `Your ${phone.word} will ask to use the mic. `}A machine scores it, not a person. You can delete it.</p>}
+              /* three of them run on, two of them have a line each */
+              : <p>{phone.micOpen ? <Sentences>A machine scores it, not a person. You can delete it.</Sentences> : `Your ${phone.word} will ask to use the mic. A machine scores it, not a person. You can delete it.`}</p>}
             <TermsLine doing="recording" />
           </Posters>
         ),

@@ -76,7 +76,7 @@ export function Heard({ heard, take, pieces, fillers, pauses, without, onSeen, b
   const alone = !plays && kind === "well";
   return (
     <>
-      <div data-heard={kind} data-alone={alone ? "" : undefined} data-two={plays && other && !without.off ? "" : undefined} className="heard">
+      <div data-heard={kind} data-alone={alone ? "" : undefined} className="heard">
         <div className="heard-words">
           <h1 ref={head} tabIndex={-1} className={`${kind === "word" ? "heard-word" : "heard-title"} outline-none!`}>{curly(title)}</h1>
           {better ? <p className="heard-better rise">{curly(better)}</p> : null}

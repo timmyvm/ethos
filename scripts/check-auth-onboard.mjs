@@ -11,16 +11,16 @@
  * going. The page it lands on says which account this was, once.
  *
  *   signin-unfinished  email sign-in to an account with no row and nothing
- *                      recorded: the landing, with no Sign in on it, "Signed in
- *                      to your account." once; no loop (a reload is the landing
+ *                      recorded: the landing, with no Sign in on it, "You're
+ *                      signed in" once; no loop (a reload is the landing
  *                      again, Today is not bounced, Get started is Demos)
  *   signin-recorded    an account with recordings and no row: its own record,
  *                      never a walk
  *   signin-finished    an account with a row: Today, the line, the row
  *                      taken down so /welcome never opens on the landing
- *   signup-new         a new account (confirmations off): the landing, "Account created."
- *   signup-existing    a sign-up meeting a finished account: Today, "That email
- *                      already has an account, so you're signed in."
+ *   signup-new         a new account (confirmations off): the landing, "Account created"
+ *   signup-existing    a sign-up meeting a finished account: Today, "You're signed in",
+ *                      and under it "That email already has an account"
  *   google-finished    the callback: "Signed in to your account as ...", the way on Today
  *   google-unfinished  the callback for a new Google account: "Account created ...",
  *                      Meet Demos, and that is the landing
@@ -58,10 +58,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const EMAIL = "tim@example.com";
 const PASSWORD = "the right password";
+/** The title of the strip and the line under it, as one: over the tabs, or from the top edge of a page that has none (components/AuthNote.tsx). */
+const STRIP = '[data-strip="signed-in"] .toast-text, .toast[data-note] .toast-text';
 const NOTE = {
-  signedIn: "Signed in to your account.",
-  existing: "That email already has an account, so you're signed in.",
-  created: "Account created.",
+  signedIn: "You're signed in",
+  existing: "You're signed inThat email already has an account",
+  created: "Account created",
 };
 /* The account's finished walk, as the onboarding table holds it. */
 const ROW = { age_band: "18_24", goal: "feet", pains: ["fillers"], level: "some", context: "work", reminder_hour: 18, portfolio: {}, rules_version: 1 };
@@ -161,14 +163,14 @@ async function open(opts = {}, { walk = "none", guest = false } = {}) {
   const { handler, calls } = host(opts);
   await context.route("http://supabase.local/**", handler);
   await context.route(`${BASE}/api/tester`, (route) => route.fulfill(json({ ok: true })));
-  await context.addInitScript(({ walk, guest }) => {
+  await context.addInitScript(({ walk, guest, strip }) => {
     const css = document.createElement("style");
     css.textContent = "nextjs-portal{display:none!important}";
     document.addEventListener("DOMContentLoaded", () => document.head.appendChild(css));
     /* A line is up for four seconds, which a busy server can take to draw what is under it: each one is written down as it comes. */
     window.__writing = true;
     new MutationObserver(() => {
-      const said = document.querySelector(".toast[data-note] .toast-text")?.textContent?.trim();
+      const said = document.querySelector(strip)?.textContent?.trim();
       if (!said) { window.__writing = true; return; }
       if (!window.__writing) return;
       window.__writing = false;
@@ -184,7 +186,7 @@ async function open(opts = {}, { walk = "none", guest = false } = {}) {
       }
       if (guest) localStorage.setItem("sb-supabase-auth-token", JSON.stringify(guest));
     } catch {}
-  }, { walk, guest: guest ? guestSession : null });
+  }, { walk, guest: guest ? guestSession : null, strip: STRIP });
   const page = patient(await context.newPage());
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -233,7 +235,7 @@ if (run("signin-unfinished")) {
   ok("email sign-in, unfinished: nobody who is in is asked to sign in", (await logIn(page)) === 0);
   ok("email sign-in, unfinished: Get started is there", (await page.getByRole("link", { name: "Get started" }).count()) === 1);
   await shot(page, "01-landing-signed-in");
-  await page.locator(".toast[data-note]").waitFor({ state: "detached", timeout: 7000 }).catch(() => {});
+  await page.locator(STRIP).waitFor({ state: "detached", timeout: 9000 }).catch(() => {});
   await shot(page, "02-landing-signed-in-settled");
   // No loop, and the line once: a reload is the landing again, saying nothing.
   await page.reload({ waitUntil: "networkidle" });

@@ -8,13 +8,13 @@
  * number counted off its word timestamps exist the moment Whisper
  * answers, a long while before the read does.
  *
- * So the recorder asks for its answer as lines (`Accept: STREAM_TYPE`),
+ * So the recorder, and an upload, ask for the answer as lines (`Accept: STREAM_TYPE`),
  * one request, one function, the same save: each stage the route
  * reaches is a line, the early read is a line as soon as the words are
  * in, and the last line is the answer the route would have sent whole,
  * its status and its body, unchanged. Everything else that calls
- * /api/analyze (Upload, Hostile, the outbox's background send, every
- * check script's stand-in) asks for nothing and gets one JSON body, as
+ * /api/analyze (Hostile, the outbox's background send, every check
+ * script's stand-in) asks for nothing and gets one JSON body, as
  * before, and `readAnalyze` reads either.
  *
  * Nothing here scores. The early read is what the route had already
@@ -23,7 +23,7 @@
  */
 import type { FillerHit, RepMetrics, Word } from "./metrics";
 
-/** What the recorder asks for, and the route answers with, to read the answer in parts. */
+/** What is asked for, and the route answers with, to read the answer in parts. */
 export const STREAM_TYPE = "application/x-ndjson";
 
 /** True when a request's Accept header asks for the answer in parts. */

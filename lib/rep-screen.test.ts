@@ -135,7 +135,7 @@ describe("askOf: the topic, and the one thing to do this time", () => {
         expect(ask.topic, lesson.id).toBe(practice.prompt);
         expect(practice.tips[0].startsWith(ask.tip), lesson.id).toBe(true);
         /* the last one is from memory, and says so before they start */
-        expect(ask.also, lesson.id).toBe(i === 2 ? "From memory: the topic goes as you start." : "");
+        expect(ask.also, lesson.id).toBe(i === 2 ? "The topic disappears when you start." : "");
       });
     }
   });
@@ -293,7 +293,10 @@ describe("liveSays: under the topic while they talk", () => {
   const p = { seconds: 20, goal: 60, cap: 90, line: "Finish, then pause." };
   it("is the one thing to do, until a tactic's moment", () => {
     expect(liveSays(p)).toBe("Finish, then pause.");
-    expect(liveSays({ ...p, tip: "One moment only" })).toBe("One moment only");
+    /* a label with no stop to it takes turns here with lines that have one */
+    expect(liveSays({ ...p, tip: "One moment only" })).toBe("One moment only.");
+    expect(liveSays({ ...p, tip: "Mouth shut, no “um”" })).toBe("Mouth shut, no “um”.");
+    expect(liveSays({ ...p, tip: "Say who it’s for." })).toBe("Say who it’s for.");
   });
   it("says when they are there, and stops nobody", () => {
     expect(liveSays({ ...p, seconds: 60, tip: "One moment only" })).toBe("That’s your minute. Finish your point.");

@@ -26,6 +26,7 @@ import { PACE_ZONE } from "./glance";
 import type { FillerHit, Pause, RepMetrics, Word } from "./metrics";
 import { landedPause } from "./pause-mark";
 import type { PauseVerdict } from "./pause-quality";
+import { isExact } from "./result-words";
 import { needsSupport } from "./support-line";
 import { stem, transcriptPieces, type TranscriptUnit } from "./transcript-words";
 import { cueTitle } from "./cue-words";
@@ -238,8 +239,8 @@ function candidates(take: CueTake): Found[] {
   if (wpm > PACE_ZONE[1]) out.push({ kind: "fast", word: null, n: wpm });
   else if (wpm > 0 && wpm < PACE_ZONE[0]) out.push({ kind: "slow", word: null, n: wpm });
 
-  /* A word the store could not read back (over WORD_MAX) is never carried (the #477 review). */
-  const repeats = units(take).filter((u) => u.mark === "repeat" && u.key.length > 0 && u.key.length <= WORD_MAX);
+  /* A word the store could not read back (over WORD_MAX) is never carried (the #477 review), nor one there is no other word for. */
+  const repeats = units(take).filter((u) => u.mark === "repeat" && !isExact(u) && u.key.length > 0 && u.key.length <= WORD_MAX);
   if (repeats.length > 0) {
     const most = repeats.reduce((a, b) => ((b.times ?? 0) > (a.times ?? 0) ? b : a));
     out.push({ kind: "repeat", word: most.key, n: most.times ?? 3 });

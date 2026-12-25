@@ -269,8 +269,8 @@ if (want("forgets")) {
   /* a key hears nothing for its first third of a second (components/press/still.ts) */
   await sleep(700);
   await s.page.locator("button[type='submit']").click();
-  const strip = await s.page.locator(".toast[data-note]").first().textContent({ timeout: 25000 }).catch(() => "");
-  ok("by email it comes, and that is said", /Your recording came with you\./.test(strip) && s.brought.join() === "true true", `${strip} ${s.brought.join()}${again()}`);
+  const strip = await s.page.locator('[data-strip="signed-in"] .toast-text, .toast[data-note] .toast-text').first().textContent({ timeout: 25000 }).catch(() => "");
+  ok("by email it comes, and that is said", /Your recording came with you$/.test(strip) && s.brought.join() === "true true", `${strip} ${s.brought.join()}${again()}`);
   await s.page.waitForURL((u) => !u.pathname.startsWith("/signin"), { timeout: 15000 }).catch(() => {});
   await sleep(2500);
   ok("and they are still in on the page they land on", (await path(s.page)) !== "/signin" && s.as.at(-1) === token(OLD), `${await path(s.page)}${again()}`);

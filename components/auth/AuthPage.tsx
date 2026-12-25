@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type AnimationEvent, type FormEvent, type ReactNode } from "react";
+import { Sentences } from "@/components/auth/Sentences";
 import { Demos } from "@/components/demos/Demos";
 import { Flow, FlowBar } from "@/components/press/Flow";
 import { useKeyboardUp } from "@/lib/keyboard-up";
@@ -69,7 +70,7 @@ export function AuthPage({ title, line, onBack, children, foot, stands, by, busy
       <FlowBar onBack={onBack} />
       <div className="auth-words">
         <h1 ref={heading} tabIndex={-1} className="under outline-none!">{title}</h1>
-        {line ? <div className="tip">{line}</div> : null}
+        {line ? <div className="tip"><Sentences>{line}</Sentences></div> : null}
         {children ? <div className="auth-fields rise">{children}</div> : null}
       </div>
       <div className="on-key fills shelf" data-over={onSubmit ? "form" : undefined} data-by={by ? "" : undefined} data-ruled={under ? "" : undefined}>

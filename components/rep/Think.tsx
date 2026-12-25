@@ -23,9 +23,9 @@ export function Think({ topic, tips, left, of, line }: { topic: string; tips: st
   const over = left <= 0;
   return (
     <div className="think" data-over={over ? "" : undefined}>
-      <h1 className="topic rise" style={after(2)}>Half a minute to think</h1>
-      <p className="tip rise" style={after(3)}>The mic’s off.</p>
-      <div className="think-of rise" style={after(4)}>
+      <h1 className="topic rise" style={after(3)}>Half a minute to think</h1>
+      <p className="tip rise" style={after(4)}>The mic’s off.</p>
+      <div className="think-of rise" style={after(5)}>
         <p>{curly(topic)}</p>
         <ul>{tips.slice(0, 3).map((t) => <li key={t}>{curly(tipLabel(t))}</li>)}</ul>
       </div>

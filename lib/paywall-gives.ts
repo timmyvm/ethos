@@ -86,9 +86,9 @@ export function appGives(spine: SpineFacts | null, now: Date, first?: GiveId): G
   return { three: three.map(log), more: more.map(log) };
 }
 
-/** The same said in one sentence, for the line under an offer: "Every recording scored, every game, your whole Log." */
+/** The same said in one sentence, for the line under an offer: "Every recording scored, every game, your whole Log." It turns to a second line between two of them, never inside one. */
 const SAID: Record<GiveId, string> = { scored: "every recording scored", games: "every game", log: "your whole Log", skills: "four more skills", boss: "any boss topic", video: "you on video" };
 export function givesLine({ three }: Given): string {
-  const s = three.map((g) => SAID[g.id]).join(", ");
+  const s = three.map((g) => SAID[g.id].replaceAll(" ", "\u00a0")).join(", ");
   return `${s[0].toUpperCase()}${s.slice(1)}.`;
 }

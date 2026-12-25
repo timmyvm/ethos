@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAttempts } from "@/lib/attempt";
 import { cancelPlan, currentPath, openPortal, resumePlan, syncPlan } from "@/lib/billing-client";
 import type { BillingRow } from "@/lib/client-data";
@@ -15,6 +15,8 @@ export type PlanBusy = "resume" | "card" | "row" | "apple" | null;
 
 export interface PlanActs {
   busy: PlanBusy;
+  /** Asking whether it has gone through by now, where nothing here can mend it. */
+  looks: Looks;
   /** What went wrong with the last of them, in one sentence. */
   wrong: string | null;
   /** Answers as a `Confirm` wants to hear it: null when it is done, or why it is not. */
@@ -24,6 +26,35 @@ export interface PlanActs {
   manageApple: () => void;
   /** The way to Stripe is abandoned: its answer then sends the browser nowhere. */
   leave: () => void;
+}
+
+/** A press this short that found nothing new would look like one nobody heard. */
+const SEEN_MS = 400;
+export interface Looks {
+  /** The key is down with its three dots. */
+  busy: boolean;
+  /** How often it has been looked at and was as it was: each time he shakes his head (components/ui/StandsOn.tsx `no`). */
+  no: number;
+  look: () => void;
+}
+/** "Look again": what is on its way is asked for, and is seen to have been. */
+export function useLooks(ask: () => Promise<unknown>): Looks {
+  const [busy, setBusy] = useState(false);
+  const [no, setNo] = useState(0);
+  const live = useRef(true);
+  useEffect(() => {
+    live.current = true;
+    return () => { live.current = false; };
+  }, []);
+  async function look() {
+    if (busy) return;
+    setBusy(true);
+    await Promise.all([ask().catch(() => {}), new Promise((r) => setTimeout(r, SEEN_MS))]);
+    if (!live.current) return;
+    setBusy(false);
+    setNo((n) => n + 1);
+  }
+  return { busy, no, look: () => void look() };
 }
 
 /**
@@ -101,6 +132,14 @@ export function usePlanActs(onPlan: OnPlan): PlanActs {
     if (r.status !== "shown") page();
   }
 
+  /** Stripe's word on it now, so a card put right on the web a moment ago is seen here. */
+  const looks = useLooks(async () => {
+    setWrong(null);
+    const r = await syncPlan();
+    if (r.ok) onPlan(r.billing, r.premium);
+    else setWrong(r.error);
+  });
+
   const leave = useCallback(() => attempts.abandon(), [attempts]);
-  return { busy, wrong, cancel, resume: () => void resume(), portal: (from) => void portal(from), manageApple: () => void manageApple(), leave };
+  return { busy, looks, wrong, cancel, resume: () => void resume(), portal: (from) => void portal(from), manageApple: () => void manageApple(), leave };
 }

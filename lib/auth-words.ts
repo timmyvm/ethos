@@ -79,6 +79,18 @@ const SHORTER: readonly (readonly [begins: string, says: string])[] = [
 export const ONE_LINE = "You’re offline. Connect, then try again.";
 export const inOneLine = (why: string): string => SHORTER.find(([begins]) => why.startsWith(begins))?.[1] ?? (why.length > ONE_LINE.length ? "That didn’t go through. Try again." : why);
 
+/**
+ * And what lib/auth.ts says of its own machinery, in words about the person: under a field and
+ * on the inbox page there is room for all of it, but nobody is told about a server.
+ */
+const PLAINER: readonly (readonly [begins: string, says: string])[] = [
+  ["Ethos’s sign-in server", "Ethos didn’t answer. Try again in a minute."],
+  ["The server didn’t answer", "Ethos didn’t answer. Try again."],
+  ["The email server was slow", "The post is slow today. Nothing there in a few minutes? Send it again."],
+  ["The email server took too long", "That took too long. Check your inbox: it may have gone all the same."],
+];
+export const plainly = (why: string): string => PLAINER.find(([begins]) => why.startsWith(begins))?.[1] ?? why;
+
 /** Why there is a wall, for a guest who has had their one (lib/account-gate.ts): word for word the same wherever it is met, on Today, in Games, on You, and on the page it is about (components/account/PutYourName.tsx). */
 export const NEXT_ONE = "The next one needs an account. It keeps your first one too.";
 

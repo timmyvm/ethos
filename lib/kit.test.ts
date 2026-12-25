@@ -217,7 +217,7 @@ describe("a flow's bar", () => {
     expect(line(true).match(/--h:0;/g)).toHaveLength(48);
     expect(line(true).match(/data-up=""/g)).toHaveLength(24);
     expect(line(false).match(/--h:0;/g)?.length ?? 0).toBeLessThan(24);
-    expect(readFileSync("app/boss/page.tsx", "utf8")).toMatch(/progressLabel="Reading time left" unsaid>/);
+    expect(readFileSync("app/boss/page.tsx", "utf8")).toMatch(/<Line className="walk-line flex-1" [^>]*bars=\{\[\]\} [^>]*label="Reading time left" \/>/);
   });
 
   it("draws its rule once something has gone under it, and nothing moves when it comes", () => {

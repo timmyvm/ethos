@@ -196,7 +196,7 @@ const fmt1 = (n: number) => n.toFixed(1).replace(/\.0$/, "");
  * filler, the rate the row's score runs on) beside a minute of the median one then. A minute
  * against a minute, so a longer one is no excuse and a shorter one no gift.
  *
- *   "That’s 3.9 a minute. It was 7.6 in your first week."
+ *   "3.9 a minute. It was 7.6 in your first week."
  *
  * Null where there is nothing honest to say: this take too short to
  * score (`now.scorable` false: it measured nothing, #55), the first week
@@ -228,5 +228,5 @@ export function fillerTrend(p: {
   if (!(then > 0)) return null;
   const now = rate1(p.now.fillerCount, p.now.durationS);
   /* both numbers, and nobody is told which of them is the better one */
-  return p.now.fillerCount ? `That’s ${fmt1(now)} a minute. It was ${fmt1(then)} in your first week.` : `Not one. It was ${fmt1(then)} a minute in your first week.`;
+  return p.now.fillerCount ? `${fmt1(now)} a minute. It was ${fmt1(then)} in your first week.` : `Not one. It was ${fmt1(then)} a minute in your first week.`;
 }

@@ -137,7 +137,7 @@ function chainsAt(
 
 /**
  * The best at one level (M4), from scorable rounds only:
- * - Q&A: the most seconds clean after the cut-in (each round's shorter run at level 3).
+ * - Interrupted: the most seconds clean after the cut-in (each round's shorter run at level 3).
  * - Speed rush: the most counted rounds in a row.
  * - Interview: the highest Index.
  * Null when there is none yet.

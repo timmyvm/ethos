@@ -11,7 +11,10 @@
  *
  *  - the next recording needs an account;
  *  - "Later" on the ask is allowed once, and lets them look at what they have
- *    made: the tabs, Settings, a stored recording. Nothing that records.
+ *    made: the tabs, Settings, a stored recording. Nothing that records;
+ *  - what they said is seen before they are asked: a first recording that was sent without
+ *    them (no signal, a yes that came later) has its show, and the ask is at the end of it
+ *    (lib/late-show.ts; `gateTo`, which knows the whole address).
  *
  * On a phone that has heard "Under 16" an account is not enough either: anybody
  * can make one. It goes on only if it has given an age of 16 or over itself, or
@@ -30,6 +33,7 @@ import { EMAIL_ASKED_KEY, emailAskedFor } from "./email-asked";
 import { withTimeout } from "./load";
 import { phoneAccount } from "./phone-session";
 import { phoneStore } from "./store";
+import { isLateShow } from "./late-show";
 import { readSpokeHint } from "./spoke-hint";
 import { supabaseBrowser } from "./supabase-browser";
 import { STORED_RECORDING } from "./tabs";
@@ -125,6 +129,7 @@ export function introFirst(path: string, fresh: boolean): boolean {
 export function gateTo(state: AccountState, here: string, fresh: boolean, guest: Guest = STRANGER, online = true, resting = false): string | null {
   const path = here.split(/[?#]/)[0] || "/";
   if (introFirst(path, fresh)) return FIRST_RUN;
+  if (state.anonymous && !guest.young && !guest.known && isLateShow(here)) return null;
   if (!needsAccount(state, path, fresh, guest)) return null;
   if (guest.young) return state.signedIn && !state.anonymous ? FIRST_RUN : authHref("signup", here);
   if (!guest.known) {

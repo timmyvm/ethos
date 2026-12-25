@@ -43,14 +43,17 @@ function cutOut(words: readonly PlayedWord[]): PlayedWord[] {
   });
 }
 
-/** The same few seconds, with the quiet where the um was: every word after it is said that much sooner or later. `cut` is the um, and `out` what was left out with it. */
-function quietThere(all: Played, cut: Stretch, out: Stretch): Played {
-  const by = QUIET_S - (out.until - out.from), gone = (t: number) => t >= cut.from - 0.05 && t < cut.until - 0.02;
+/** Shorter than this is no pause: the sentence runs on. */
+const SEEN_S = 0.3;
+/** The same few seconds, with the quiet where the um was: every word after it is said that much sooner or later. `cut` is the um, and `out` what was left out with it. Where it is a pause that goes, the words close up over it; where one comes, it is there with its seconds in it. */
+function quietThere(all: Played, cut: Stretch, out: Stretch, quiet: number): Played {
+  const by = quiet - (out.until - out.from), gone = (t: number) => t >= cut.from - 0.08 && t < cut.until - 0.02;
   const move = (t: number) => (t >= cut.until - 0.05 ? t + by : t);
   const words = all.words.filter((w) => !gone(w.at)).map((w) => ({ ...w, at: move(w.at) }));
+  const seen = quiet >= SEEN_S ? [{ at: out.from, len: quiet }] : [];
   const i = words.findIndex((w) => w.at > cut.from);
-  words.splice(i < 0 ? words.length : i, 0, { text: "", at: out.from, len: QUIET_S, kind: "quiet" });
-  return { seconds: all.seconds + by, words, ums: all.ums.filter((t) => !gone(t)).map(move), quiets: [...all.quiets.filter((q) => !gone(q.at)).map((q) => ({ ...q, at: move(q.at) })), { at: out.from, len: QUIET_S }] };
+  if (seen.length) words.splice(i < 0 ? words.length : i, 0, { text: "", ...seen[0], kind: "quiet" });
+  return { seconds: all.seconds + by, words, ums: all.ums.filter((t) => !gone(t)).map(move), quiets: [...all.quiets.filter((q) => !gone(q.at)).map((q) => ({ ...q, at: move(q.at) })), ...seen] };
 }
 
 export function Heard({ heard, take, pieces, fillers, pauses, without, onSeen, busy = false, go, under = null }: {
@@ -106,7 +109,7 @@ function Sounds({ part, other, take, pieces, fillers, pauses, without, onHeard }
   /* a pause that is still going as it stops is not between two of the words they can read */
   const first = useMemo(() => { const whole = (p: { t: number; len: number }) => p.t + p.len < part.until; const all = partOf({ from: part.from, until: part.until, pieces, fillers, pauses: pauses.filter(whole), chips: whole }); return { ...all, words: cutOut(all.words) }; }, [part, pieces, fillers, pauses]);
   const { cut } = part, out = without.cut ?? cut;
-  const second = useMemo(() => { const here = (s: Stretch) => ({ from: s.from - part.from, until: s.until - part.from }); return cut && out ? quietThere(first, here(cut), here(out)) : null; }, [first, cut, out, part]);
+  const second = useMemo(() => { const here = (s: Stretch) => ({ from: s.from - part.from, until: s.until - part.from }); return cut && out ? quietThere(first, here(cut), here(out), part.quiet ?? QUIET_S) : null; }, [first, cut, out, part]);
   const mine = useTakeSound(take, first.seconds, { from: part.from, until: part.until });
   const then = useRecording(second ? without.link : null, second?.seconds ?? 0);
   /* stopped by itself, at the end of it */

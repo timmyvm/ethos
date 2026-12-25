@@ -86,6 +86,13 @@ describe("where the gate sends them", () => {
     expect(gateTo(guest, "/", false, { ...ready, scored: true })).toBe(`${NAME_PAGE}?next=%2F`);
     expect(openWithoutAccount(NAME_PAGE)).toBe(true);
   });
+  it("a first one that was sent without them is shown to them before they are asked, and only the show is", () => {
+    const show = "/rep?ready=1&back=%2F&late=0f0f-1", scored = { ...ready, scored: true };
+    expect(gateTo(guest, show, false, scored)).toBeNull();
+    expect(gateTo(guest, "/rep?late=0f0f-1", false, scored)).toBeNull();
+    for (const here of ["/rep/0f0f-1", "/rep?ready=1&back=%2F", "/rep?late=", "/history?late=0f0f-1", "/rep?topic=late&back=late"]) expect(gateTo(guest, here, false, scored), here).toMatch(NAME_PAGE);
+    for (const g of [{ young: true }, { known: true }]) expect(gateTo(guest, show, false, { ...scored, ...g })).not.toBeNull();
+  });
   it("under 16, to the one page that says so, whatever else is true of the phone", () => {
     for (const g of [STRANGER, ready, { ...ready, scored: true }, { ...ready, scored: true, later: true }]) for (const state of [none, guest]) expect(gateTo(state, "/rep", false, { ...g, young: true })).toBe("/signup?next=%2Frep");
   });

@@ -18,6 +18,7 @@
  */
 
 import { SCORED_LEFT_KEY, keepScoredLeft, type JudgedReply } from "./scored-left";
+import { holdLate } from "./late-show";
 import { phoneStore } from "./store";
 import { phoneAccount } from "./phone-session";
 import { currentSession, ensureSession, sessionToken } from "./supabase-browser";
@@ -106,6 +107,7 @@ async function sendHeld(rep: OutboxRep): Promise<{ kind: HeldSend; status: numbe
     if (outcome.ok && outcome.settled) {
       await outboxDelete(rep.id);
       await countScored(form, outcome.data);
+      holdLate(rep, outcome.data);
       reportLanded(form, outcome.data);
       return { kind: "landed", status: outcome.status };
     }

@@ -27,6 +27,7 @@ import type { Said } from "@/lib/life";
 import { dayWords, lineSaid, logCaption, recordingTopic, type Listed } from "@/lib/log";
 import { gamesCaption, gamesLine } from "@/lib/log-games";
 import { wentWrong } from "@/lib/log-held";
+import { recordingHref } from "@/lib/late-show";
 import { holdLast, lastInLog } from "@/lib/log-last";
 import type { LogView } from "@/lib/log-view";
 import { MIN_WORDS_TO_SCORE } from "@/lib/metrics";
@@ -128,7 +129,7 @@ export const LogSides = memo(function LogSides({ view, at, onMonth }: { view: Lo
     const { r, n } = line!.bars[i];
     const told = { number: String(n), day: dayWords(r.created_at, now) };
     if (!open.has(r.id)) return { ...told, shut: onSale ? { says: "Open it with Premium", onPress: older } : { says: "Not open yet" } };
-    return { ...told, about: curly(recordingTopic(whole.get(r.id) ?? r, pool)), href: `/rep/${r.id}` };
+    return { ...told, about: curly(recordingTopic(whole.get(r.id) ?? r, pool)), href: recordingHref(r.id) };
   }, [line, now, open, whole, pool, onSale, older]);
   const gone = useMemo(() => gamesLine(games.played), [games.played]);
   const tellGames = useCallback((i: number): Told => {

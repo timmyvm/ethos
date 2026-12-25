@@ -89,6 +89,7 @@ import { INTERVIEW_WINDOW, type StoppedBy } from "@/lib/round";
 import { bestLine, CUT_IN_HOLD_S, firedCutIns, gameBestSnapshot, nextCutIn, pickLine, planCutIns, type CutInPlan, type GameBestSnapshot } from "@/lib/round-live";
 import { repHref, repKey, resolveRepConfig, type RepConfig } from "@/lib/rep-config";
 import { isOnRecord } from "@/lib/life";
+import { lateSeen, lateShow } from "@/lib/late-show";
 import { LANDED_EVENT, clearInFlight, envelopeSeconds, isFinalReject, markInFlight, newOutboxId, outboxDelete, outboxPut, replayForm, sendWithRetry, type OutboxRep } from "@/lib/rep-outbox";
 import { stillWaiting, waitOn, waitOver, waitedOn } from "@/lib/on-wait";
 import { phoneAccount } from "@/lib/phone-session";
@@ -853,8 +854,14 @@ function RepScreen() {
     };
   }, [poseReady, captureMode]);
 
+  /** One that was sent without them, on this screen for its show (lib/late-show.ts): it is in the rows already, and what stood before it is without it. */
+  const lateId = searchParams.get("late");
+  const lateRef = useRef(lateId);
+  /** Settled once what stood before this recording is known, or cannot be. */
+  const openedRef = useRef<Promise<void> | null>(null);
   useEffect(() => {
-    Promise.all([fetchReps(), fetchRepSpine()])
+    const before = <R extends { id: string }>(rows: R[]) => (lateRef.current ? rows.filter((r) => r.id !== lateRef.current) : rows);
+    openedRef.current = Promise.all([fetchReps().then(before), fetchRepSpine().then(before)])
       .then(async ([rows, all]) => {
         // Counted over every recording; the newest 90 rows are for the
         // records, which compare readings.
@@ -1033,7 +1040,9 @@ function RepScreen() {
     form: FormData,
     outboxId: string | null,
     /** The recording this take was spoken for; defaults to the one on screen. */
-    key: string = lessonKeyRef.current
+    key: string = lessonKeyRef.current,
+    /** What the server said of it already, where it was sent without this screen: nothing is sent again. */
+    already: object | null = null
   ) => {
     // A take keeps uploading after the screen moves to another
     // recording (a browser back mid-scoring), so it is still stored,
@@ -1082,7 +1091,7 @@ function RepScreen() {
       // A gateway's 502 is HTML, and parsing it used to throw, so the
       // JSON parser's complaint ("Unexpected token <") became the
       // sentence the user read. Ours are the only words that reach them.
-      const outcome = await sendWithRetry(
+      const outcome = already ? { ok: true as const, settled: true, status: 200, data: already as unknown } : await sendWithRetry(
         form,
         token,
         (n) => {
@@ -1187,7 +1196,7 @@ function RepScreen() {
          and the day the take was spoken (lib/scored-left.ts): kept only
          when it is sure, so the count at the top never guesses. */
       const spokenOn = new Date(Number(form.get("recordedAt")) || sentAt);
-      void currentSession()
+      if (!already) void currentSession()
         .then((s) => {
           const kept = keepScoredLeft({ uid: s?.userId, at: spokenOn, judged: (data as AnalyzeResponse).judged });
           if (kept) {
@@ -1603,17 +1612,23 @@ function RepScreen() {
    */
   const keptId = searchParams.get("kept");
   const [wasOn] = useState(() => waitedOn(lessonKey));
+  /** One the phone has had for a while, that they have just said yes to, or pressed Send on (lib/late-show.ts). */
+  const sendId = searchParams.get("send");
   const keptRan = useRef(false);
   /** Finding it takes a moment, and what is on the screen for it is already the wait. */
-  const [finding, setFinding] = useState(!!keptId || !!wasOn);
+  const [finding, setFinding] = useState(!!keptId || !!wasOn || !!lateId || !!sendId);
   useEffect(() => {
-    if ((!keptId && !wasOn) || keptRan.current) return;
+    if ((!keptId && !wasOn && !sendId) || keptRan.current) return;
     keptRan.current = true;
     void (async () => {
       const today = keptId ? keptToday(await keptTakes(), dayKey(new Date()), phoneAccount()) : null;
       const kept = today?.id === keptId ? today : null;
-      const rep = kept?.rep ?? (wasOn ? await stillWaiting(wasOn) : null);
-      if (!rep) return setFinding(false);
+      const rep = kept?.rep ?? (wasOn ? await stillWaiting(wasOn) : sendId ? await stillWaiting(sendId, Infinity) : null);
+      if (!rep) {
+        /* it went by itself between the press and here, and what came of it is on the Log */
+        if (sendId) return void routerRef.current.replace("/history");
+        return setFinding(false);
+      }
       /* Its own length and its own line, from when it was spoken. */
       const seconds = kept?.seconds ?? envelopeSeconds(rep.fields.envelope) ?? 0;
       takeStartedAt.current = rep.createdAt - seconds * 1000;
@@ -1630,7 +1645,30 @@ function RepScreen() {
       setPhase("analyzing");
       await score(replayForm(rep), held ? rep.id : null);
     })();
-  }, [keptId, wasOn, score]);
+  }, [keptId, wasOn, sendId, score]);
+  /*
+   * And one that was sent without them (lib/late-show.ts): its answer is here already, so
+   * this is its show, against what stood before it. One that has been seen, or that is not
+   * this phone's to show any more, is on its own page.
+   */
+  useEffect(() => {
+    if (!lateId || keptRan.current) return;
+    keptRan.current = true;
+    const late = lateShow(lateId);
+    if (!late) return void routerRef.current.replace(`/rep/${lateId}`);
+    const { rep, answer } = late;
+    void openedRef.current?.finally(() => {
+      lateSeen(lateId);
+      const seconds = envelopeSeconds(rep.fields.envelope) ?? 0;
+      takeStartedAt.current = rep.createdAt - seconds * 1000;
+      setSeconds(Math.floor(seconds));
+      setScoringWave(parseEnvelope(rep.fields.envelope ?? null)?.levels ?? []);
+      audioRef.current = rep.audio;
+      setAudioUrl(URL.createObjectURL(rep.audio));
+      setFinding(false);
+      void score(replayForm(rep), null, lessonKeyRef.current, answer);
+    });
+  }, [lateId, score]);
   /* Which one that is, for as long as this screen is on it: the wait, and what came of it if that was not a score. */
   const onWait = phase === "analyzing" || phase === "outcome";
   useEffect(() => (onWait ? waitOver : undefined), [onWait]);

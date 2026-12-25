@@ -55,6 +55,23 @@ function bossSaid(id, text, points, wrong = [], over = {}) {
     body: { ...took({ durationS: Math.round(t), wpm: 138, fillerCount: fillers.length, fillers }, { mode: "boss", transcript: text, words, accuracy: { score: Math.max(0, Math.round((covered.length / truth.length) * 100) - 18 * wrong.filter((w) => !w.hedged).length - 6 * wrong.filter((w) => w.hedged).length), coverage: Math.round((covered.length / truth.length) * 100) / 100, covered, missed: truth.filter((_, i) => !covered.includes(i)), confidentlyWrong: wrong.filter((w) => !w.hedged).length, claims: [...points.flatMap((p, i) => (typeof p === "string" ? [{ quote: p, verdict: "supported", hedged: false, why: "It is in the notes.", point: i }] : [])), ...wrong.map((w) => ({ verdict: "contradicted", hedged: false, point: 1, ...w }))] } }), ...over },
   };
 }
+/* Somebody saying it, with the pauses they left: "(1.6)" is one in the middle of a sentence, and `stop` how long they leave after a full stop. No um in it, so what he has to say is about the pauses, or the pace. */
+function saying(text, { stop = 1.1, wpm = 142, tier1 = {} } = {}) {
+  let t = 0.5;
+  const words = [], pauses = [], r = (x) => Math.round(x * 100) / 100;
+  for (const tok of text.split(/\s+/)) {
+    const quiet = tok.match(/^\(([\d.]+)\)$/);
+    if (quiet) { pauses.push({ t: r(t - 0.05), len: Number(quiet[1]), kind: "mid", verdict: "hesitation", note: "" }); t += Number(quiet[1]); continue; }
+    words.push({ word: tok.replace(/[^\p{L}\p{N}']/gu, ""), start: r(t), end: r(t + 0.3) });
+    const ends = /[.?!]$/.test(tok);
+    if (ends && stop >= 0.8) pauses.push({ t: r(t + 0.3), len: r(stop), kind: "pre", verdict: "landing", note: "" });
+    t += 0.35 + (ends ? stop : 0);
+  }
+  return { ...took({ durationS: Math.round(t), wpm, fillerCount: 0, fillers: [], fillerCounts: {}, repairCount: 0, pauses, stars: 2 }, { transcript: text.replace(/ \([\d.]+\)/g, ""), words }), tier1: { pause: 52, fillers: 100, repairs: 100, pace: 92, range: 88, ...tier1 } };
+}
+const PAUSING = { rows: F.lifeRows(9), path: "/rep?lesson=the-landing&q=1&back=%2Flessons%2Fthe-landing", lesson: "lesson:the-landing:1", lastKey: "Practice 2 of 3" };
+const PACING = { rows: F.lifeRows(9), path: "/rep?lesson=room-to-land&q=1&back=%2Flessons%2Froom-to-land", lesson: "lesson:room-to-land:1", lastKey: "Practice 2 of 3" };
+const MARKET = "The part of the city I love most is (1.6) the market on a Saturday. You can get breakfast there for three dollars and nobody minds at all. I go every single week with my brother.";
 const WOODS = "So Bretton Woods was a conference in 1944, um, in New Hampshire, with forty four allied countries. The idea was to stop what happened after the first war. They fixed the exchange rates, and every currency was pegged to gold, I think. And, um, that is where the IMF came from, and the World Bank as well. It worked for about twenty five years, um, and trade grew a lot. Then it fell apart in the thirties. So the part I would remember is that everybody trusted the dollar, and the dollar was the money the world used.";
 const GOLD = { quote: "every currency was pegged to gold", hedged: true, why: "They were pegged to the dollar, and only the dollar to gold." };
 const NINO = "El Niño is when the middle of the Pacific gets warmer than it should, every few years. What happens is the trade winds drop off, um, and all that warm water slides back east, and then the weather goes strange everywhere. It was fishermen in Peru who named it, after the Christ child, because it turns up around Christmas. The opposite is La Niña, um, when it goes cold instead, and the two together are called ENSO. And you can't set your watch by it. It comes every two to seven years, and nobody knows which.";
@@ -132,6 +149,10 @@ const WALKS = {
   "cue-again": { asked: 2, answers: "2 “um” the same as last time" },
   /* a better phrase they had saved, said (lib/say.ts proofIn): the fixtures' "making the habit small" is in this one */
   proof: { say: true },
+  /* and each other advice he has, heard twice: a pause in the middle, stops nobody stopped at, and too fast */
+  "advice-mid": { ...PAUSING, body: saying(MARKET) },
+  "advice-stop": { ...PAUSING, body: saying(MARKET.replace(" (1.6)", ""), { stop: 0.3 }) },
+  "advice-fast": { ...PACING, body: saying(MARKET.replace(" (1.6)", ""), { stop: 0.3, wpm: 192, tier1: { pause: 90, pace: 40 } }) },
   /* filmed: a headless browser has no pose model, so what the camera made of it is handed over */
   video: { camera: true, premium: true },
   filmed: { camera: true },

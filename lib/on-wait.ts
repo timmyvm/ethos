@@ -37,8 +37,8 @@ export function waitedOn(screen: string): string | null {
   }
 }
 
-/** The recording itself, if the phone still has it to send and it is this account's. */
-export async function stillWaiting(id: string, now = Date.now()): Promise<OutboxRep | null> {
-  const rep = (await outboxAll()).find((r) => r.id === id && now - r.createdAt < FOR_MS);
+/** The recording itself, if the phone still has it to send and it is this account's. One they pressed (lib/late-show.ts `sendHref`) is sent however old it is. */
+export async function stillWaiting(id: string, forMs = FOR_MS): Promise<OutboxRep | null> {
+  const rep = (await outboxAll()).find((r) => r.id === id && Date.now() - r.createdAt < forMs);
   return rep ? (ownedBy([rep], phoneAccount())[0] ?? null) : null;
 }

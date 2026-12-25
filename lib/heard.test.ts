@@ -5,15 +5,15 @@ import { answerFact, heardOf, leansOn, youAt, type Heard, type HeardPart } from 
 import { computeMetrics, type Pause, type RepMetrics, type Word } from "./metrics";
 import { transcriptPieces, type TranscriptUnit } from "./transcript-words";
 
-/** Somebody saying it: a third of a second a word and a breath between, a second after a full stop, and "(1.4)" where they said nothing for so long. */
-function talk(transcript: string): { words: Word[]; transcript: string; metrics: RepMetrics; seconds: number } {
+/** Somebody saying it: a third of a second a word and a breath between, a second after a full stop (or `stop`, for somebody who goes straight through them), and "(1.4)" where they said nothing for so long. */
+function talk(transcript: string, stop = 1.3): { words: Word[]; transcript: string; metrics: RepMetrics; seconds: number } {
   const words: Word[] = [];
   let t = 0.5;
   for (const raw of transcript.split(" ")) {
     const quiet = raw.match(/^\(([\d.]+)\)$/);
     if (quiet) { t += Number(quiet[1]); continue; }
     words.push({ word: raw, start: t, end: t + 0.3 });
-    t += /[.?!]$/.test(raw) ? 1.3 : 0.38;
+    t += /[.?!]$/.test(raw) ? stop : 0.38;
   }
   const seconds = Math.ceil(t) + 1;
   return { words, transcript: transcript.replace(/ \([\d.]+\)/g, ""), metrics: computeMetrics(words, seconds), seconds };
@@ -101,6 +101,43 @@ describe("a lesson", () => {
   });
   it("and where that went well, it is what they carry", () => {
     expect(plain(hears(talk(SAID), "pause", { cue: carried, lesson: "the-landing", tier1: { pause: 90, fillers: 60, repairs: 100, pace: 90, range: 80 } })?.title)).toBe("Next time, pause where the “um” was");
+  });
+});
+
+/* Two judges were told to pause between sentences over a sentence they had paused after (25 Dec). */
+describe("every advice can be heard twice, as it was and as it could have been", () => {
+  const zone = { pause: 60, fillers: 60, repairs: 100, pace: 60, range: 80 };
+  const held = (kind: CueKind, over: Partial<CueStep["cue"] & object> = {}): CueStep => ({ answer: null, cue: { kind, word: null, from: 2, last: 2, givenOn: "2026-12-01", answeredOn: null, tries: 0, line: null, ...over }, fresh: false, next: null });
+  const RUN_ON = "The part of the city I love most is the market on a Saturday. You can get breakfast there for three dollars and nobody minds at all. I go every single week with my brother.";
+  it("a pause in the middle of a sentence, and the same in one go", () => {
+    const h = hears(talk("The part of the city I love most is (1.6) the market on a Saturday. I go every single week with my brother."), "pause", { cue: held("searching"), tier1: zone })!;
+    expect(plain(h.title)).toBe("Next time, pause between sentences");
+    expect(h.other).toBe("The same, in one go");
+    /* the quiet itself is what goes, and never a piece of a word */
+    expect(h.part!.cut!.until - h.part!.cut!.from).toBeGreaterThan(1.4);
+    expect(h.part!.quiet).toBeLessThan(0.2);
+  });
+  it("a pause after a very short sentence is not one in the middle of one", () => {
+    const pauses = [{ t: 3, len: 1.3, kind: "pre", verdict: "hesitation" }] as unknown as Pause[], t = talk(RUN_ON);
+    const h = hears({ ...t, metrics: { ...t.metrics, pauses } }, "pause", { cue: held("searching"), tier1: zone })!;
+    expect(plain(h.title)).not.toBe("Next time, pause between sentences");
+  });
+  it("a full stop nobody stopped at, and the same with a pause", () => {
+    const h = hears(talk(RUN_ON, 0.45), "pause", { cue: held("unheld", { from: 0, last: 0 }), tier1: zone })!;
+    expect(plain(h.title)).toBe("Next time, pause once after a full sentence");
+    expect(h.other).toBe("The same, with a pause");
+    expect(h.part!.quiet).toBe(0.9);
+    expect(h.part!.cut!.until - h.part!.cut!.from).toBeLessThan(0.8);
+  });
+  it("and never one they did stop at", () => {
+    const t = talk("The part of the city I love most is the market on a Saturday. (1.2) You can get breakfast there for three dollars and nobody minds at all. (1.4) I go every single week with my brother.");
+    const pauses = t.metrics.pauses.map((p) => ({ ...p, verdict: "landing" })) as unknown as Pause[];
+    expect(hears({ ...t, metrics: { ...t.metrics, pauses } }, "pause", { cue: held("unheld", { from: 0, last: 0 }), tier1: { ...zone, pause: 95 } })?.title ?? "").not.toMatch(/pause once/);
+  });
+  it("too fast, and the same with a pause at the stop", () => {
+    const t = talk(RUN_ON, 0.45), h = hears({ ...t, metrics: { ...t.metrics, wpm: 190 } }, "pace", { cue: held("fast", { from: 190, last: 190 }), tier1: zone })!;
+    expect(plain(h.title)).toBe("Next time, pause at every full stop");
+    expect(h).toMatchObject({ other: "The same, with a pause", part: { quiet: 0.9 } });
   });
 });
 

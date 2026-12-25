@@ -28,6 +28,7 @@ import { readOnboarding } from "@/lib/answers";
 import { bossCardTopic, takeThisWeek } from "@/lib/boss";
 import { againLabel, askLine, bossWords, dayOf, daysWords, doneWords, failedWords, frozenWords, headOf, keptWords, lastSpokeOn, leftToday, lessonWords, localDay, offlineWords, rowOf, signLabel, signWords, spentWords, spokenOn, talkLabel, talkNow, todayWords, unheardWords, waitingWords, whoseWords, type RowKind } from "@/lib/home";
 import { keptHref, waitingState } from "@/lib/home-modes";
+import { recordingHref } from "@/lib/late-show";
 import { groovesOf, isOnRecord, isWhole, lifeOf, skillOf } from "@/lib/life";
 import { DAILY_GRANT } from "@/lib/metering";
 import { lastTopicOf } from "@/lib/next-practice";
@@ -282,7 +283,7 @@ export function Today() {
       case "boss": return <Row look="boss" tall picture={<Face mean size="100%" />} {...bossWords(boss!)} href="/boss?from=today" />;
       case "today": {
         const all = spine!.filter(isOnRecord), { better, ...words } = todayWords(own!, said!.rows.find((r) => r.id === all[0].id) ?? null, todays.length < 2);
-        return <Row look="today" good={better} picture={<OneRecord of={own} no={all.length - 1} size="100%" />} {...words} href={`/rep/${own!.id}?from=today`} />;
+        return <Row look="today" good={better} picture={<OneRecord of={own} no={all.length - 1} size="100%" />} {...words} href={recordingHref(own!.id, "today")} />;
       }
       default: {
         if (!life || !skill) return <RowWaiting />;

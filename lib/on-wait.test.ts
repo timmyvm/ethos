@@ -51,6 +51,8 @@ describe("a recorder whose page went while it was on the wait", () => {
     store = [rep({ createdAt: Date.now() - 11 * MINUTE })];
     me = { userId: "user-a" };
     expect(await stillWaiting("one")).toBeNull();
+    /* one they have just pressed is sent however long it has been there */
+    expect((await stillWaiting("one", Infinity))?.id).toBe("one");
   });
 
   it("asks nothing of a phone that will not store", () => {

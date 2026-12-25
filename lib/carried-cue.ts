@@ -24,7 +24,8 @@
 import type { TraitId } from "@/content/traits";
 import { PACE_ZONE } from "./glance";
 import type { FillerHit, Pause, RepMetrics, Word } from "./metrics";
-import { landedPause } from "./pause-mark";
+import { landedPause, pauseWhy } from "./pause-mark";
+import { restartsFrom } from "./restarts";
 import type { PauseVerdict } from "./pause-quality";
 import { isExact } from "./result-words";
 import { needsSupport } from "./support-line";
@@ -161,7 +162,8 @@ function readPauses(take: CueTake): PauseRead {
   const held = pauses.filter((p) => p.kind !== "beat");
   return {
     filled: pauses.filter((p) => p.verdict === "filled").length,
-    searching: held.filter((p) => !landedPause(p) && p.verdict !== "filled").sort((a, b) => a.t - b.t),
+    /* in the middle of a sentence, as the words for it say: one after a very short sentence, or one that ran on, did not count, and is not this */
+    searching: held.filter((p) => pauseWhy(p) === "mid").sort((a, b) => a.t - b.t),
     landed: held.filter(landedPause).sort((a, b) => a.t - b.t),
   };
 }
@@ -233,7 +235,8 @@ function candidates(take: CueTake): Found[] {
   else if (p.landed.length === 0) out.push({ kind: "unheld", word: null, n: 0 });
 
   const r = take.metrics.repairCount ?? 0;
-  if (r > 0) out.push({ kind: "restarts", word: null, n: r });
+  /* the count is the score's; that there is one to be told about is not, because it takes in plenty nobody would call one (lib/restarts.ts) */
+  if (r > 0 && (!take.words?.length || restartsFrom(units(take)).length)) out.push({ kind: "restarts", word: null, n: r });
 
   const wpm = Math.round(take.metrics.wpm);
   if (wpm > PACE_ZONE[1]) out.push({ kind: "fast", word: null, n: wpm });

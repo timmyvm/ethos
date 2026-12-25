@@ -8,6 +8,7 @@
  * does: the outbox (lib/rep-outbox.ts) only holds it for the next screen that asks.
  */
 
+import { recordingHref } from "./late-show";
 import { MIN_WORDS_TO_SCORE } from "./metrics";
 import { DROPPED_EVENT, LANDED_EVENT, takeLandings, type Landing } from "./rep-outbox";
 
@@ -85,7 +86,7 @@ export function sayingOf(all: readonly Landing[], { again, now, page }: { again:
   /* the Log is where they are: there is nothing for it to open but the one */
   const log = page === "log" ? null : "/history";
   if (landed.length > 1) return [...lost, { number: null, title: `Your ${landed.length} recordings went through`, line: "They’re in your Log", href: log, again: null, of: landed }];
-  const [l] = landed, which = `${yours(l)}${fromWhen(l.recordedAt, now)}`, href = l.repId ? `/rep/${l.repId}` : log;
+  const [l] = landed, which = `${yours(l)}${fromWhen(l.recordedAt, now)}`, href = l.repId ? recordingHref(l.repId) : log;
   const short = l.ethosIndex === null && l.words !== null && l.words < MIN_WORDS_TO_SCORE;
   const why = short ? `${l.words} ${l.words === 1 ? "word" : "words"}. It takes ${MIN_WORDS_TO_SCORE}.` : null;
   return [...lost, {

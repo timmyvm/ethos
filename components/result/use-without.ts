@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * The second of the two sounds on What he heard: the same few seconds without the um
- * (lib/result-cut.ts). It is made on the phone out of the recording this screen already holds,
+ * The second of the two sounds on What he heard: the same few seconds without the um, or with the
+ * pause where it belongs (lib/result-cut.ts). It is made on the phone out of the recording this screen already holds,
  * nothing is sent anywhere, and it goes when the page does.
  *
  * It is worked out once, while they are still looking at their score, and never on a first frame:
@@ -54,7 +54,7 @@ export function useWithout(audio: Blob | null, part: HeardPart | null, pauses: r
       if (!audio || !part || !cut) return null;
       const got = await samplesOf(audio).catch(() => null);
       if (!got || !live.current) { setOff(true); return null; }
-      const { samples, cut: out } = without(got.x, got.rate, { part, cut, pauses });
+      const { samples, cut: out } = without(got.x, got.rate, { part, cut, pauses, quiet: part.quiet });
       setWent(out);
       return (url.current = URL.createObjectURL(new Blob([wavOf(samples, got.rate)], { type: "audio/wav" })));
     })();

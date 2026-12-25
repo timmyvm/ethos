@@ -13,6 +13,7 @@ import { forget as forgetHeld, forgetRecordings, phoneAccount } from "./held";
 import { letGoJudged } from "./hostile-held";
 import { countAgain, forgetCount } from "./kept-count";
 import { dropKept, keptTakes } from "./kept-take";
+import { lateSeen } from "./late-show";
 import { forgetLast } from "./log-last";
 import { outboxAll, outboxDelete, ownedBy } from "./rep-outbox";
 import { dropStore, phoneStore, tabStore } from "./store";
@@ -36,6 +37,7 @@ const whole = (k: OnPhone, way: WayOut) => (empties(way) ? !(way === "replaced" 
 export function clearPhone(way: WayOut, said = false): void {
   const recordings = way === "recording" || way === "recordings";
   letGoJudged();
+  lateSeen();
   if (way !== "recording") forgetLast();
   if (recordings) dropCueWords(way === "recordings");
   if (!said) {

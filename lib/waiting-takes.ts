@@ -15,10 +15,12 @@
  * Log's box says of one is `waitsSay`, and what it plays is `waitingSound`.
  */
 
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { aiConsentHere, aiConsentMissing, askAiConsent } from "./ai-consent";
 import { parseEnvelope, voiceOf } from "./envelope";
 import type { WaitingState } from "./home-modes";
+import { sendHref } from "./late-show";
 import { recordingName, recordingTopic } from "./log";
 import type { Pool } from "@/content/portfolio";
 import { sendWaiting } from "./outbox-flush";
@@ -182,10 +184,11 @@ export function useWaitingTakes(poolOf?: () => Pool): {
 
 /**
  * The tap on a waiting take (Today's row, the Log's): held for the yes,
- * it asks through the gate on screen first (Agree sends it, Not now
- * leaves it waiting); otherwise it sends that take now, once
- * (lib/outbox-flush.ts `sendWaiting`). `sending` is the take going now
- * from this tap, `failed` the take whose last tap did not go through.
+ * it asks through the gate on screen first (Not now leaves it waiting).
+ * Then it goes to the recorder and is sent from there, with its show
+ * (lib/late-show.ts `sendHref`); a round of a game or a boss is sent from
+ * here, once (lib/outbox-flush.ts `sendWaiting`). `sending` is the take
+ * going now from this tap, `failed` the take whose last tap did not go through.
  */
 export function useSendWaiting(after: () => void): {
   send: (take: WaitingTake) => Promise<void>;
@@ -194,6 +197,7 @@ export function useSendWaiting(after: () => void): {
 } {
   const [sending, setSending] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
+  const router = useRouter();
   const busy = useRef(false);
   const send = useCallback(
     async (take: WaitingTake) => {
@@ -206,6 +210,10 @@ export function useSendWaiting(after: () => void): {
           if (!yes) return;
         }
         setFailed(null);
+        /* they asked for it, so they are there for it: the wait, the count and the stars, as if they had just stopped talking */
+        const rep = isInFlight(take.id) ? null : (await outboxAll()).find((r) => r.id === take.id);
+        const show = rep && sendHref(rep);
+        if (show) return router.push(show);
         setSending(take.id);
         const out = await sendWaiting(take.id).catch(() => null);
         setSending(null);
@@ -215,7 +223,7 @@ export function useSendWaiting(after: () => void): {
         after();
       }
     },
-    [after]
+    [after, router]
   );
   return { send, sending, failed };
 }

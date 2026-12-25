@@ -104,7 +104,7 @@ const LISTED_MS = 1100;
 /** Whether one of these can be seen on the page as it is: between the bar that has the page's name and the tabs. */
 const BAR = 110;
 const inSight = (of: Landing[]): boolean => of.some(({ repId }) => {
-  const r = repId ? document.querySelector(`main a[href^="/rep/${CSS.escape(repId)}"]`)?.getBoundingClientRect() : null;
+  const r = repId ? document.querySelector(`main a[data-rep="${CSS.escape(repId)}"], main a[href^="/rep/${CSS.escape(repId)}"]`)?.getBoundingClientRect() : null;
   return !!r && r.top > BAR && r.bottom < window.innerHeight - (document.querySelector("nav.tabs")?.clientHeight ?? 0);
 });
 

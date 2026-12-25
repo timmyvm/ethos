@@ -30,12 +30,12 @@ import { countWords } from "./test-stubs/words";
 /*
  * Feedback that sticks (#477). The look fixture's live take
  * (scripts/look-fixtures.mjs):
- * 62 seconds, "um" twice (the first at 0:02), "like" and "you know" once,
+ * 62 seconds, a sentence started twice at the very end, "um" twice (the first at 0:02), "like" and "you know" once,
  * one searching pause at 0:20, 145 words a minute, one restart, and
  * "five" said four times.
  */
 const TRANSCRIPT =
-  "So the thing about habits is, um, they compound. You do the small version every day and, like, it builds on its own. Um, the mistake people make is waiting to feel ready. You know, ready is a feeling that shows up after you start. I used to think discipline was the whole answer, and I would plan a week nobody could really do, then miss a day and quit the plan instead of the day. What changed was making the habit small enough that missing it felt stupid. Five minutes. Not an hour, just five minutes I can do standing in a kitchen. And the five minutes usually turns into more, but only because it was allowed to be five.";
+  "So the thing about habits is, um, they compound. You do the small version every day and, like, it builds on its own. Um, the mistake people make is waiting to feel ready. You know, ready is a feeling that shows up after you start. I used to think discipline was the whole answer, and I would plan a week nobody could really do, then miss a day and quit the plan instead of the day. What changed was making the habit small enough that missing it felt stupid. Five minutes. Not an hour, just five minutes I can do standing in a kitchen. And the five minutes usually turns into more, but only because it was allowed to be five. And it was it was the point.";
 const WORDS: Word[] = (() => {
   const raw = TRANSCRIPT.match(/[A-Za-z0-9']+/g) ?? [];
   const spaced = TRANSCRIPT.split(/\s+/);

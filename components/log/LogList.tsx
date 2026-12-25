@@ -4,6 +4,7 @@ import { memo, startTransition, useDeferredValue, useEffect, useMemo, useRef, us
 import { LogRow, mid, useOpening } from "@/components/log/LogRow";
 import type { Pool } from "@/content/portfolio";
 import { fetchSaidBetween, heldSaidBetween, type RepSpine } from "@/lib/client-data";
+import { recordingHref } from "@/lib/late-show";
 import type { Said } from "@/lib/life";
 import { byMonth, dayWords, recordingTopic, type Listed, type LogMonth } from "@/lib/log";
 import { curly } from "@/lib/typeset";
@@ -85,7 +86,7 @@ function Recording({ r, of, order, pool, now, best, beaten, dayOne, landed, unde
   const won = beaten.has(r.id);
   return (
     <LogRow
-      href={`/rep/${r.id}`}
+      href={recordingHref(r.id)}
       id={r.id}
       onOpen={onOpen}
       title={title}

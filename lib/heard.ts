@@ -3,9 +3,9 @@
  * show why. The second screen after a recording (components/result/Heard.tsx).
  *
  * The title is the cue they carry (lib/carried-cue.ts), said as tomorrow's recorder will
- * say it. Under it is them doing the other thing, and where that was an um, or a sentence
- * started twice, the same few seconds without it: nobody has to be told what it would be
- * like. Everything that does not lead there is somewhere else: how many there were is on
+ * say it. Under it is them doing the other thing, and then the same few seconds as they could
+ * have been: without the um, said once, in one go, or with a pause where the sentence ended.
+ * Nobody has to be told what it would be like. Everything that does not lead there is somewhere else: how many there were is on
  * the score, what was wrong in a boss is on his page (lib/result-boss.ts), how a round went
  * is on the round's (lib/result-round.ts), and all of the words are in Every number.
  *
@@ -13,12 +13,13 @@
  */
 
 import type { TraitId } from "@/content/traits";
-import { chooseCue, cueDay, cueIsFor, type Cue, type CueAnswer, type CueStep, type CueTake } from "./carried-cue";
+import { chooseCue, cueDay, cueIsFor, holds, measure, type Cue, type CueAnswer, type CueKind, type CueStep, type CueTake } from "./carried-cue";
 import { cueTitle } from "./cue-words";
 import { clock, PACE_ZONE } from "./glance";
 import { isHum } from "./life";
-import { fillerSpans, normalizeWord, restartsIn, type RepMetrics, type Word } from "./metrics";
-import { heldPauses, landedPause, type MarkedPause } from "./pause-mark";
+import { HELD_MIN_S, fillerSpans, type RepMetrics, type Word } from "./metrics";
+import { heldPauses, landedPause, pauseWhy, type MarkedPause } from "./pause-mark";
+import { restartsFrom } from "./restarts";
 import { isExact } from "./result-words";
 import type { Fact } from "./score-view";
 import { stem, transcriptPieces, type TranscriptUnit } from "./transcript-words";
@@ -39,9 +40,15 @@ export interface HeardPart {
   until: number;
   /** when the thing it is about happens */
   at: number;
-  /** what the same few seconds are heard without */
+  /** what the same few seconds are heard without: an um, a first try, or only the quiet they left in the wrong place, or did not leave in the right one */
   cut: { from: number; until: number } | null;
+  /** how long it is quiet in its place, where that is not the short breath an um leaves (lib/result-cut.ts QUIET_S) */
+  quiet?: number;
 }
+/** A sentence said in one go: there is no pause left to hear in the middle of it. */
+const RUN_S = 0.06;
+/** And a pause after a full stop, as long as a clean one is. */
+const HELD_S = 0.9;
 
 export interface Heard {
   /**
@@ -114,19 +121,41 @@ function clearest(w: Where, all: readonly { from: number; until: number }[]): He
   return best?.part ?? (all[0] ? { ...round(w, all[0].from, all[0].until), at: all[0].from, cut: null } : null);
 }
 
-/** A few seconds of the pace they went at: the fastest there was, or the slowest. */
-function atPace({ words, seconds }: Where, fast: boolean): HeardPart | null {
-  let best: { from: number; until: number; n: number } | null = null;
+/** Where one sentence stops and the next begins, and how long they left there. */
+function stopsIn({ units, words }: Where): { end: number; next: number; gap: number }[] {
+  return units.flatMap((u, i) => {
+    const next = units[i + 1];
+    if (!next || next.sentence === u.sentence || u.start === null || next.start === null) return [];
+    const end = words.find((x) => Math.abs(x.start - u.start!) < 0.06)?.end;
+    return end === undefined ? [] : [{ end, next: Math.max(end, next.start), gap: next.start - end }];
+  });
+}
+
+/** A few seconds of the pace they went at: the fastest there was, or the slowest. What would mend it is a stop that was held, or a sentence that kept moving. */
+function atPace(w: Where, fast: boolean): HeardPart | null {
+  const { words, seconds } = w;
+  const stops = fast ? stopsIn(w).filter((x) => x.gap < HELD_MIN_S) : [];
+  /* inside a sentence, long enough to lose somebody */
+  const waits = fast ? [] : words.slice(1).map((x, k) => ({ end: words[k].end, next: x.start, gap: x.start - words[k].end })).filter((x) => x.gap >= 0.5 && !stopsIn(w).some((e) => Math.abs(e.end - x.end) < 0.06));
+  let best: { from: number; until: number; n: number; turn: { end: number; next: number } | null } | null = null;
   for (let i = 0; i < words.length; i++) {
     let k = i;
     while (k + 1 < words.length && words[k + 1].end - words[i].start <= 5) k++;
-    const long = words[k].end - words[i].start;
+    const from = words[i].start, until = words[k].end, long = until - from;
     if (long < 3) continue;
     const n = (k - i + 1) / long;
-    if (!best || (fast ? n > best.n : n < best.n)) best = { from: words[i].start, until: words[k].end, n };
+    /* the one that would mend it, with something said on both sides of it */
+    const turn = [...stops, ...waits].filter((x) => x.end > from + 0.7 && x.next < until - 0.7).sort((a, b) => (fast ? a.gap - b.gap : b.gap - a.gap))[0] ?? null;
+    if (!best || (!!turn && !best.turn) || (!!turn === !!best.turn && (fast ? n > best.n : n < best.n))) best = { from, until, n, turn };
   }
-  return best ? { from: Math.max(0, best.from - IN_S), until: Math.min(seconds, best.until + OUT_S), at: best.from, cut: null } : null;
+  if (!best) return null;
+  const { turn } = best;
+  return { from: Math.max(0, best.from - IN_S), until: Math.min(seconds, best.until + OUT_S), at: turn?.end ?? best.from, ...(turn ? (fast ? held(turn) : run(turn)) : { cut: null }) };
 }
+/** The same with a pause where the sentence stopped. */
+const held = (x: { end: number; next: number }) => ({ cut: { from: x.end, until: Math.max(x.end, x.next) }, quiet: HELD_S });
+/** The same without the quiet in the middle of it: a little is left at each end, so that no word is bitten off. */
+const run = (x: { end: number; next: number }) => ({ cut: { from: x.end + 0.06, until: Math.max(x.end + 0.06, x.next - 0.04) }, quiet: RUN_S });
 
 /** The moment a cue is about. */
 function partFor(cue: Pick<Cue, "kind" | "word">, m: RepMetrics, w: Where): HeardPart | null {
@@ -141,25 +170,24 @@ function partFor(cue: Pick<Cue, "kind" | "word">, m: RepMetrics, w: Where): Hear
       return clearest(w, near) ?? only(held.map((p) => ({ from: p.t, until: p.t + p.len }))[0]);
     }
     case "restarts": {
-      const kept = w.words.map((x) => ({ ...x, key: normalizeWord(x.word) })).filter((x) => x.key);
-      const all = restartsIn(kept.map((x) => x.key)).map((r) => ({ from: kept[r.from].start, until: kept[r.again].start })).sort((a, b) => a.from - b.from);
-      return clearest(w, all);
+      const kept = restartsFrom(w.units).map((r) => ({ from: r.from, until: r.again }));
+      return kept.length ? clearest(w, kept) : null;
     }
     case "searching": {
-      const p = heldPauses(m).filter((x) => !landedPause(x as MarkedPause) && x.verdict !== "filled").sort((a, b) => b.len - a.len)[0];
+      /* the longest that came in the middle of one: a quiet after four words and a full stop is no such thing */
+      const p = heldPauses(m).filter((x) => pauseWhy(x as MarkedPause) === "mid").sort((a, b) => b.len - a.len)[0];
       if (!p) return null;
       /* the words either side of it: the sentence it broke */
       const span = round(w, p.t, p.t + p.len);
       const before = w.words.filter((x) => x.end <= p.t + 0.1 && x.start >= p.t - SIDE_S)[0]?.start ?? span.from;
-      return { from: Math.max(0, Math.min(span.from, before - IN_S)), until: span.until, at: p.t, cut: null };
+      return { from: Math.max(0, Math.min(span.from, before - IN_S)), until: span.until, at: p.t, ...run({ end: p.t, next: p.t + p.len }) };
     }
     case "unheld": {
-      /* the full stop they went through fastest */
-      const ends = w.units.flatMap((u, i) => { const next = w.units[i + 1]; if (!next || next.sentence === u.sentence || u.start === null || next.start === null) return []; const end = w.words.find((x) => Math.abs(x.start - u.start!) < 0.06)?.end ?? u.start; return [{ end, next: next.start, gap: next.start - end }]; });
-      const it = ends.sort((a, b) => a.gap - b.gap)[0];
+      /* the full stop they went through fastest, and only one they did go through */
+      const it = stopsIn(w).filter((x) => x.gap < HELD_MIN_S).sort((a, b) => a.gap - b.gap)[0];
       if (!it) return null;
       const [a, b] = [round(w, it.end - 0.1, it.end), round(w, it.next, it.next + 0.1)];
-      return { from: Math.max(a.from, it.end - SIDE_S - 1), until: Math.min(b.until, it.next + SIDE_S + 1), at: it.end, cut: null };
+      return { from: Math.max(a.from, it.end - SIDE_S - 1), until: Math.min(b.until, it.next + SIDE_S + 1), at: it.end, ...held(it) };
     }
     case "fast":
     case "slow":
@@ -181,8 +209,8 @@ const nextTime = (cue: Pick<Cue, "kind" | "word">): string => { const t = cueTit
 const NOT_ONE = "Not one. I\u00a0listened\u00a0hard.";
 export const YOU_SAID_IT = "You said it";
 const LESS = "The same, without it";
-/** a sentence started twice, once */
-const ONCE = "The same, said once";
+/** What the second one is called. A favourite word has none: only they know the other word for it. */
+const OTHER: Record<CueKind, string | null> = { filler: LESS, filled: LESS, repeat: null, restarts: "The same, said once", searching: "The same, in one go", slow: "The same, in one go", unheld: "The same, with a pause", fast: "The same, with a pause" };
 export const youAt = (part: Pick<HeardPart, "at">): string => `You, at ${clock(part.at)}`;
 
 const nothing = { better: null, struck: null, under: null, part: null, other: null } as const;
@@ -215,6 +243,9 @@ export function leansOn(units: readonly TranscriptUnit[]): { word: string; n: nu
   const filler = top[0].mark === "filler";
   return { word: filler ? (top[0].filler ?? top[0].key) : top[0].display.toLowerCase(), n: top.length, filler, all: top };
 }
+
+/** There is always a fastest few seconds, and a word can be said twice for no reason: whether these were done is asked of the count, and not of whether one can be found. */
+const ANYWHERE = new Set<CueKind>(["unheld", "fast", "slow", "repeat"]);
 
 /** The lesson that finds the word they lean on. */
 const THE_WORD = "the-crutch";
@@ -271,13 +302,15 @@ export function heardOf(p: {
   const take: CueTake = { metrics: m, tier1: p.tier1 ?? {}, transcript: p.transcript, words: p.words };
   const its = chooseCue(take, { today: cueDay(p.today ?? new Date()), practice: trait });
   const taught = !!p.lesson && !!its && cueIsFor(its, trait, take) && (!words.length || partFor(its, m, w) !== null);
-  const kept = p.cue?.cue ?? null;
+  const carried = p.cue?.cue ?? null;
+  /* what they have just done is not the thing to do next time: "pause once after a full sentence", over three clean pauses (two judges, 25 Dec) */
+  const kept = carried && !p.cue?.fresh && ANYWHERE.has(carried.kind) && holds(carried, measure(carried, take)) ? null : carried;
   const there = kept && partFor(kept, m, w);
   const cue = !taught && kept && (there || !words.length) ? kept : its;
   /* ums that were counted and not kept: there is nothing to play, and "not one" would be a lie */
   if (!cue) return trait === "fillers" && m.fillerCount ? null : well(trait, m, w);
   const part = (cue === kept && there) || partFor(cue, m, w);
-  return { ...nothing, kind: "next", title: nextTime(cue), under: p.plateau?.sentence ?? null, part, other: part?.cut ? (cue.kind === "restarts" ? ONCE : LESS) : null };
+  return { ...nothing, kind: "next", title: nextTime(cue), under: p.plateau?.sentence ?? null, part, other: part?.cut ? OTHER[cue.kind] : null };
 }
 
 /**

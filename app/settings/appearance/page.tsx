@@ -70,7 +70,7 @@ export default function AppearancePage() {
         {phone?.still ? <InfoRow label="Fewer moving things" value={`On, by your ${phone.touch ? "phone" : "computer"}`} /> : (
           <Toggle
             label="Fewer moving things"
-            note={guessed ? (phone?.why === "crash" ? "On because Ethos closed by itself here." : "On because the graphics gave out here.") : phone?.camera ? "No video while it’s on." : undefined}
+            note={guessed ? (phone?.why === "crash" ? "On because Ethos closed by itself here." : "On because the pictures gave out here.") : phone?.camera ? "No video while it’s on." : undefined}
             on={fewer}
             onChange={(v) => {
               /* turned off by hand where the phone had turned it on is an answer, and stays one; anywhere else it is as if nobody had touched it */

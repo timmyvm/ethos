@@ -48,7 +48,7 @@ const recordings = (n: number) => (n === 1 ? "1 recording" : `${n.toLocaleString
 /**
  * Privacy and data (#479): what Ethos keeps, said plainly (#452); what somebody said about
  * the two services that score them, and changing it (plan P2b; App Review 5.1.1(ii));
- * everything as one file (in the iPhone app, handed to the share sheet); and every recording
+ * a copy to keep, as one file (in the iPhone app, handed to the share sheet); and every recording
  * deleted with the account kept (app/api/recordings). Deleting the account itself is on the
  * page about the account and nowhere else, and there is a row here that goes to it.
  *
@@ -201,9 +201,9 @@ export default function DataPage() {
 
       <Section title="Your data">
         {native && !shareable ? null : ready ? (
-          <KeyRow label="Your file is ready" note={`${ready.name}, ${sizeLabel(ready.size)}`} wrong={file === "unshared" ? "The share sheet didn’t open." : null} said action="Save" name="Save your file" onClick={() => void shareFile()} />
+          <KeyRow label="Your file is ready" note={`${ready.name}, ${sizeLabel(ready.size)}`} wrong={file === "unshared" ? "That didn’t open. Try again." : null} said action="Save" name="Save your file" onClick={() => void shareFile()} />
         ) : (
-          <KeyRow label="Everything, as one file" note="Your words, numbers, answers and plan. The sound plays on each recording’s page." wrong={file === "unbuilt" ? "Your file didn’t build, so nothing was downloaded." : null} action="Download" name="Download your data" busy={file === "building"} onClick={() => void exportData()} />
+          <KeyRow label="A copy to keep" note="Your words, numbers, answers and plan, but not the sound." wrong={file === "unbuilt" ? "Your file didn’t come, so nothing was downloaded." : null} action="Download" name="Download your data" busy={file === "building"} onClick={() => void exportData()} />
         )}
         {account?.kind === "account" ? <LinkRow href="/settings/account" label={account.guestLogin ? "Delete everything here" : "Delete your account"} /> : null}
         {guest ? (

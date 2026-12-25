@@ -15,6 +15,7 @@ import {
   lessonIdsNewestFirst,
   levelFact,
   MENU,
+  BOSS_LINE,
   NEEDS_NAME,
   NEEDS_NET,
   nextFreeDay,
@@ -196,7 +197,7 @@ describe("the draw's memory from the rounds", () => {
 });
 
 describe("what Games says (COPY-RULES)", () => {
-  const lines = [...Object.values(MENU).flatMap((m) => [m.name, m.line]), UPLOAD_ROW, NEEDS_NET, NEEDS_NAME, freeLine("rush", NOW)!, freeLine("interview", NOW)!];
+  const lines = [...Object.values(MENU).flatMap((m) => [m.name, m.line]), UPLOAD_ROW, NEEDS_NET, NEEDS_NAME, BOSS_LINE, freeLine("rush", NOW)!, freeLine("interview", NOW)!];
   it("has no em dash, no banned word and no full stop at the end of anything", () => {
     for (const l of lines) {
       expect(l).not.toMatch(/\u2014/);
@@ -286,8 +287,10 @@ describe("the page", () => {
     expect(page.match(/<BossKey\b/g)).toHaveLength(1);
   });
   /* "3 rounds left" was said to somebody who could have none. */
-  it("says on every key but the one that keeps nothing that the next one needs a name, to somebody with no account who has had theirs", () => {
-    expect(page.match(/line=\{NEEDS_NAME\} href=\{wall\(/g)).toHaveLength(4);
+  it("says once, on the key over them, that they need an account, to somebody with none who has had theirs, and each of them says what it is", () => {
+    expect(page.match(/line=\{(?:BOSS_LINE|MENU\.\w+\.line|words\.line)\} href=\{wall\(/g)).toHaveLength(4);
+    expect(page.match(/\{NEEDS_NAME\}|\? NEEDS_NAME/g)).toHaveLength(1);
+    expect(readFileSync("components/games/BossKey.tsx", "utf8")).toContain("<span className=\"boss-why\">{GAMES_NEED_NAME}</span>");
     expect(page).toMatch(/\{walled \? <SignKey href=\{signFrom\("\/games"\)\} \/> : <BossKey /);
   });
 });

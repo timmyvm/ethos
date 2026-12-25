@@ -66,13 +66,21 @@ const OLD: readonly [RegExp, string][] = [
   [/\bEthos (?:score|index)\b|\bthe Index\b/i, "the Ethos number"],
   [/\b(?:filler control|verbal tics?|sentence restarts score|restarted sentences)\b/i, "Fillers, Restarts"],
   [/\btraits?\b|\bdimensions?\b/i, "skill"],
+  /* Hostile Q&A keeps its name, and what its opening is called with it */
+  [/(?<!Hostile )\bQ&A\b/i, "Interrupted"],
+  /* a count says what it counted: nobody has been told that a filler is an um */
+  [/(?:\bN|\d|\bno|\bmore)(?: fewer)? fillers?\b/i, "ums and likes"],
+  [/\brun it back\b/i, "Again"],
+  /* what a fault was to them, and not whose machine it was. What the money routes answer in is theirs, and lib/billing-client.ts says it over again */
+  [/\bserver\b(?! (?:page|side))/i, "Ethos didn’t answer"],
+  [/\bscored recordings\b/i, "numbers"],
   /* an opinion is somebody's take: "Give your take" */
   [/(?<!give |-)\b(?:a|the|this|that|your|my|each|every|another|first|second|last|next|new|no|two|three|N|\d+) takes?\b(?! (?:a|an|the|it|on|off|you|your|N|\d)\b)/i, "recording"],
 ];
 
 describe("one name for one thing", () => {
   it("has words to read", () => expect(SAID.length).toBeGreaterThan(2000));
-  for (const [old, name] of OLD) it(`says ${name}`, () => expect(SAID.filter((s) => old.test(s.text)).map((s) => `${s.at} ${s.text.slice(0, 120)}`)).toEqual([]));
+  for (const [old, name] of OLD) it(`says ${name}`, () => expect(SAID.filter((s) => old.test(s.text) && !s.at.startsWith("lib/billing.ts")).map((s) => `${s.at} ${s.text.slice(0, 120)}`)).toEqual([]));
 });
 
 /** Kept with a keyboard's quotes, because they are compared, stored or sent as they are: each is drawn through `curly` (lib/typeset.ts). */

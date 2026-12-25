@@ -58,7 +58,7 @@ const SEEDS: Seed[] = [
   { id: "the-long-one", trait: "pause", title: "The two-second pause", blurb: "Count to two before you go on.", topics: ["t17", "t7", "t3"] },
   // Fillers
   { id: "the-cold-open", trait: "fillers", title: "Your first sentence", blurb: "Plan it, so it isn't an um.", topics: ["t1", "t13", "t8"] },
-  { id: "closed-mouth", trait: "fillers", title: "The closed mouth", blurb: "Shut it between sentences.", topics: ["t5", "t14", "t10"] },
+  { id: "closed-mouth", trait: "fillers", title: "The closed mouth", blurb: "Close it between sentences.", topics: ["t5", "t14", "t10"] },
   { id: "the-crutch", trait: "fillers", title: "The word you overuse", blurb: "Everyone has one. I'll count yours.", topics: ["t19", "t2", "t16"] },
   // Sentence restarts
   { id: "finish-it", trait: "repairs", title: "Finish it anyway", blurb: "Even if a better sentence turns up.", topics: ["t3", "t11", "t7"] },
@@ -99,7 +99,7 @@ const SEEDS: Seed[] = [
  *  - or-rather, 2 (t18): "Pitch yourself as class captain". The same
  *    pitch of yourself; a claim said wrong gets fixed in the next
  *    sentence.
- *  - second-pass, 1 (t18): "Pitch your goal for this year to a sceptic".
+ *  - second-pass, 1 (t18): "Sell your goal for this year to a sceptic".
  *    A sceptic sends you back to the same idea, so the second time needs
  *    new words.
  *

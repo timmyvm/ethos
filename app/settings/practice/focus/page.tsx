@@ -34,7 +34,7 @@ export default function FocusPage() {
       reply={PAINS.find((p) => p.id === said)?.reply ?? null}
       replies={PAINS.map((p) => p.reply)}
       line={workingLine(focus && skillOf(focus).name, on && { name: skillOf(on.skill).name, left: on.left })}
-      foot={now && focus ? <KeyLink href={now} className="rise">Start {skillOf(focus).name} today</KeyLink> : null}
+      foot={now && focus ? <KeyLink href={now} className="rise">Work on {skillOf(focus).name} today</KeyLink> : null}
       onPick={(id) => {
         if (!isPain(id)) return;
         const { answers } = readOnboarding();

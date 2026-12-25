@@ -108,7 +108,7 @@ const SEND_NOW = "Send it now";
 export const RECORD_NEW = "Record a new one";
 export const EMAIL_US = "Email us";
 const PLAY_TAKE = "Play it";
-export const WAITING_FOR_NETWORK = "Waiting for a connection";
+export const WAITING_FOR_NETWORK = "Waiting for a signal";
 /** Where the support mail says it came from (content/settings-help.ts problemMailto). */
 const MAIL_WHERE = { unreadable: "the recorder, a recording that could not be read" } as const;
 
@@ -236,7 +236,7 @@ export function takeOutcome(p: {
       kept: false,
       held: false,
       title: "This one can’t be scored",
-      body: "The file arrived empty or unreadable. Record it again.",
+      body: "It came through empty, or broken. Record it again.",
       tap: record,
       links: [email(MAIL_WHERE.unreadable)],
       play: PLAY_TAKE,
@@ -247,7 +247,7 @@ export function takeOutcome(p: {
   if (!p.online) {
     return kept(
       "offline",
-      held ? "You’re offline. It sends itself when you’re back, then lands in your Log." : `${ONLY_HERE}. It sends when you’re back online.`,
+      held ? `It’s on this ${here}. It sends itself when you’re online.` : `${ONLY_HERE}. It sends when you’re online.`,
       /* Its words are what it waits for, and its name starts with them, as
          Hostile Q&A's does (lib/hostile-view.ts). */
       { kind: "send", label: WAITING_FOR_NETWORK, disabled: true },
@@ -267,8 +267,8 @@ export function takeOutcome(p: {
     return kept(
       "consent",
       held
-        ? "Ethos sends recordings to its AI services only with your yes. This one sends once you agree."
-        : "Ethos sends recordings to its AI services only with your yes. Agree, and it sends from this screen.",
+        ? "OpenAI and Anthropic get your recordings only with your yes. This one sends once you agree."
+        : "OpenAI and Anthropic get your recordings only with your yes. Agree, and it sends from this screen.",
       { kind: "agree", label: "Agree", disabled: false },
       []
     );
@@ -281,16 +281,16 @@ export function takeOutcome(p: {
     const s = typeof p.retryAfterS === "number" ? p.retryAfterS : typeof data?.retryAfterS === "number" ? data.retryAfterS : null;
     const at = reopensAt(s, p.now);
     const day = limitWindow(data) === "day";
-    const lead = day ? "That’s today’s practice limit." : "That’s a lot of practice in one hour.";
+    const lead = day ? "That’s today’s limit." : "That’s a lot of talking in one hour.";
     const when = at ? backAt(at, p.now, clock) : null;
     /* Every guest on one address used theirs (lib/rate-limit.ts addressLimitMessage): an account counts on its own. */
     const account = !!server && server.endsWith(ACCOUNT_WAY);
     const body = when
       ? held
-        ? `${lead} Scoring opens again ${when}.`
+        ? `${lead} I can score again ${when}.`
         : `${lead} ${ONLY_HERE}. It sends ${when}.`
       : held
-        ? `${lead} It sends itself next time Ethos opens.`
+        ? `${lead} It sends itself next time you open Ethos.`
         : `${lead} ${ONLY_HERE} and send it again later.`;
     /* A new take cannot score either, so there is no Record here: Back to Today. */
     return kept(
@@ -308,7 +308,7 @@ export function takeOutcome(p: {
   if (p.status === 503) {
     return kept(
       "down",
-      held ? `Scoring is down right now. It’s on this ${here}, and it sends itself next time you open Ethos.` : `Scoring is down right now. ${stay}`,
+      held ? `I can’t score anything right now. It’s on this ${here}. It sends itself next time you open Ethos.` : `I can’t score anything right now. ${stay}`,
       send(),
       [recordNew]
     );

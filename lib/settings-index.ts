@@ -174,7 +174,7 @@ export interface Consent {
  * now. `none`: there is no recording of theirs. `changes`: there is an answer to change.
  */
 export function consentWords({ yes, at }: Consent, none: boolean, now: Date = new Date()): { title: string; line: string; changes: boolean } {
-  if (yes) return { title: at === null ? "You said yes" : `You said yes on ${dayWords(new Date(at), now)}`, line: "OpenAI turns your voice into words, Anthropic writes the feedback.", changes: true };
+  if (yes) return { title: at === null ? "You agreed" : `You agreed on ${dayWords(new Date(at), now)}`, line: "OpenAI turns your voice into words, Anthropic writes the feedback.", changes: true };
   return { title: "Nothing is sent now", line: "I ask before your next number.", changes: !none };
 }
 

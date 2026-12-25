@@ -7,7 +7,7 @@
  *
  *   hostile-offline   Hostile Q&A's opening sent with no connection: it
  *                     "isn't sent yet" and is only here, playable, the key down
- *                     and saying it waits for a connection; back online it goes
+ *                     and saying it waits for a signal; back online it goes
  *                     by itself, the same recording, once, and the round goes on
  *   hostile-500       the opening answered with a 500: what is so and nobody's
  *                     fault, Send it now live, and Record a new one
@@ -166,11 +166,11 @@ if (want("hostile-offline")) {
   await record(page, 2200, async () => { down = true; await context.setOffline(true); });
   await page.waitForSelector(KEPT, { timeout: 40000 }).catch(() => {});
   const text = await mainText(page);
-  ok(`${what}: it has not gone, and is nowhere else: it says both`, /Your 0:0\d isn't sent yet/.test(text) && /It's only on this screen, so keep it open\. It sends when you're back online\./.test(text), text.slice(0, 200));
+  ok(`${what}: it has not gone, and is nowhere else: it says both`, /Your 0:0\d isn't sent yet/.test(text) && /It's only on this screen, so keep it open\. It sends when you're online\./.test(text), text.slice(0, 200));
   ok(`${what}: never the network's words`, !RAW.test(text), (text.match(RAW) ?? [""])[0]);
   ok(`${what}: it is still here to play`, (await page.locator("main [data-player] .play-key").count()) === 1);
   let tap = await tapOf(page);
-  ok(`${what}: the key is down and says it waits for a connection`, tap.down && tap.words === "Waiting for a connection", JSON.stringify(tap));
+  ok(`${what}: the key is down and says it waits for a signal`, tap.down && tap.words === "Waiting for a signal", JSON.stringify(tap));
   const a11y = await heard(page);
   ok(`${what}: the focus on what happened, and it is said in the live region`, /^H1:Your 0:0\d isn't sent yet$/.test(a11y.focus) && /^Your 0:0\d isn't sent yet\. It's only on this screen/.test(a11y.said), JSON.stringify(a11y));
   ok(`${what}: offline, nobody is offered by email for what is the phone's`, (await page.locator('main a[href^="mailto:"]').count()) === 0);
@@ -470,7 +470,7 @@ if (want("signin")) {
       await fill(page);
       await page.locator('form button[type="submit"]').first().click();
       const line = await formError(page);
-      ok(`${what}: "Ethos's sign-in server failed. Try again in a minute."`, line === "Ethos's sign-in server failed. Try again in a minute.", line);
+      ok(`${what}: "Ethos didn't answer. Try again in a minute."`, line === "Ethos didn't answer. Try again in a minute.", line);
       ok(`${what}: never the server's words`, !RAW.test(await mainText(page)));
       ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
       await context.close();

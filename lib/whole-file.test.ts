@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { ON_ACCOUNT } from "./what-is-kept";
 
 /**
- * "Everything, as one file" is everything, and only theirs. It is read here as the browser
+ * "A copy to keep" is everything, and only theirs. It is read here as the browser
  * reads it: the real tables, as the role a signed-in person has, so a table with no way in,
  * a column that is not there and a row of somebody else's each fail.
  */

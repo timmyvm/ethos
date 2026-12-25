@@ -38,7 +38,7 @@ export function PresenceCard({ metrics, moments, previous = null, premium, video
     return (
       <section className="take-camera" data-presence="door">
         <h2 className="section-head">What the camera saw</h2>
-        <p className="tip" style={{ marginTop: 4, textWrap: "pretty" }}>Your posture, your hands and where you looked, all measured on this device.{moments.length ? ` ${moments.length} moment${moments.length === 1 ? "" : "s"} in it.` : ""}</p>
+        <p className="tip" style={{ marginTop: 4, textWrap: "pretty" }}>Your posture, your hands and where you looked, all measured on this device.{moments.length ? ` It caught ${moments.length} moment${moments.length === 1 ? "" : "s"}.` : ""}</p>
         <Key tone="royal" size="s" style={{ marginTop: 12 }} onClick={onUpgrade}>See it with Premium</Key>
       </section>
     );

@@ -117,7 +117,7 @@ export function OneLesson({ id }: { id: string }) {
                   {number.since ? <span data-good={number.since.good ? "" : undefined}>{number.since.says}</span> : null}
                 </p>
               ) : rows ? <p className="tip">{rows.length ? "Your next recording gets a number for this." : "Talk once and your number goes here."}</p>
-                : failed ? (online ? <ErrorLine onRetry={retry}>{spine ? "Your number didn’t load." : "What you’ve done here didn’t load."}</ErrorLine> : <p role="alert" className="text-body text-pretty text-ink-2">You’re offline. All three still work, and send themselves later.</p>)
+                : failed ? (online ? <ErrorLine onRetry={retry}>{spine ? "Your number didn’t load." : "What you’ve done here didn’t load."}</ErrorLine> : <p role="alert" className="text-body text-pretty text-ink-2">You’re offline. All three still work, and send themselves when you’re online.</p>)
                 : <><Skeleton type="lesson-of" lines={[92]} /><Skeleton type="text-body" lines={["100%", "70%"]} className="mt-2" /></>}
             </div>
           </div>

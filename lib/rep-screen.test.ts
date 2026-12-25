@@ -135,7 +135,7 @@ describe("askOf: the topic, and the one thing to do this time", () => {
         expect(ask.topic, lesson.id).toBe(practice.prompt);
         expect(practice.tips[0].startsWith(ask.tip), lesson.id).toBe(true);
         /* the last one is from memory, and says so before they start */
-        expect(ask.also, lesson.id).toBe(i === 2 ? "The topic disappears when you start." : "");
+        expect(ask.also, lesson.id).toBe(i === 2 ? "The topic hides when you start." : "");
       });
     }
   });
@@ -182,7 +182,7 @@ describe("askOf: the topic, and the one thing to do this time", () => {
     const cue: Cue = { kind: "filler", word: "like", from: 9, last: 9, givenOn: "2026-12-22", answeredOn: null, tries: 0, line: null };
     const ask = askOf(resolveRepConfig({ lesson: "the-landing", q: "1" }), cue);
     expect(ask.tip).toBe(`${warmupLead(cue)}. ${cueTitle(cue)}.`);
-    expect(ask.tip).toBe("Last time, “like” 9 times. Pause where “like” was.");
+    expect(ask.tip).toBe("Last time, “like” 9 times. Pause where the “like” was.");
   });
 
   it("says he will cut in when somebody has stacked that on a practice", () => {
@@ -234,7 +234,7 @@ describe("newsBefore: what they will not get for this one", () => {
     expect(newsBefore({ left: 0, game: false, boss: false })).toBe("This one gets stars, not a number. Numbers are back at midnight.");
   });
   it("tells somebody about to spend their one go at the boss that nobody can check it today", () => {
-    expect(newsBefore({ left: 0, game: false, boss: true })).toBe("No number today, and nobody to check your points. Back at midnight.");
+    expect(newsBefore({ left: 0, game: false, boss: true })).toBe("No number today, and I can’t check your points. Both are back at midnight.");
   });
   it("leaves a round's own rule where it is, and says it over the key", () => {
     expect(newsBefore({ left: 0, game: true, boss: false })).toBeNull();

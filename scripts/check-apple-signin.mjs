@@ -585,7 +585,7 @@ for (const [label, opts, google] of [["a browser", { native: false }, 1], ["a pi
   ok("/settings: a guest has the door to their page, and nothing there signs them out", /Guest login/.test(await page.locator('main a[href="/settings/account"]').first().innerText()) && (await page.getByRole("button", { name: /Sign out/ }).count()) === 0);
   await page.goto(`${BASE}/settings/account`, { waitUntil: "load" });
   await settle(page);
-  const out = page.getByRole("button", { name: "Sign out and delete everything here" });
+  const out = page.getByRole("button", { name: "Sign out and delete it all" });
   await out.waitFor({ timeout: 20000 }).catch(() => {});
   const body = await page.locator("main").innerText();
   ok("/settings/account: the line under it names the App Store plan", /Its App Store plan keeps billing until you cancel it with Apple/.test(body), body.replace(/\s+/g, " ").slice(-260));
@@ -599,7 +599,7 @@ for (const [label, opts, google] of [["a browser", { native: false }, 1], ["a pi
   const { context, page } = await open({ who: "guestLogin", appleRows: [] });
   await page.goto(`${BASE}/settings/account`, { waitUntil: "load" });
   await settle(page);
-  await page.getByRole("button", { name: "Sign out and delete everything here" }).waitFor({ timeout: 20000 }).catch(() => {});
+  await page.getByRole("button", { name: "Sign out and delete it all" }).waitFor({ timeout: 20000 }).catch(() => {});
   ok("no App Store plan: nothing is said of one", !/App Store plan/.test(await page.locator("main").innerText()) && /Nobody can sign in to this account again/.test(await page.locator("main").innerText()));
   await context.close();
 }

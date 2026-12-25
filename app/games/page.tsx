@@ -16,7 +16,7 @@ import { dayKey } from "@/lib/days";
 import { fetchGameRounds, fetchProfile, fetchRepSpine, heldGameRounds, heldPremium, heldSpine, type RepSpine } from "@/lib/client-data";
 import { expectDraw, markDrawn } from "@/lib/first-draw";
 import { askedIdsFrom, drawFresh, gameById, gameOfTheDay, GAMES, needsPremium, type Game } from "@/lib/games";
-import { bossWeek, dayState, hostileKey, lessonIdsNewestFirst, levelFact, MENU, NEEDS_NAME, NEEDS_NET, premiumAsk, premiumKey, UPLOAD_ROW, type BossWeek, type Fact, type Rounds } from "@/lib/games-menu";
+import { BOSS_LINE, bossWeek, dayState, hostileKey, lessonIdsNewestFirst, levelFact, MENU, NEEDS_NAME, NEEDS_NET, premiumAsk, premiumKey, UPLOAD_ROW, type BossWeek, type Fact, type Rounds } from "@/lib/games-menu";
 import { signFrom, wallAt } from "@/lib/games-wall";
 import { forgetProfile, restoreHeld } from "@/lib/held";
 import { BOSS_NAME } from "@/lib/home-modes";
@@ -197,9 +197,9 @@ export default function GamesPage() {
       <section aria-label="All of them" className="game-keys" data-even={stuck ? undefined : ""}>
         {walled ? (
           <>
-            <PictureKey art={art.boss} title={BOSS_NAME} line={NEEDS_NAME} href={wall("/boss") ?? "/boss"} />
-            <PictureKey art={art.qa} title={MENU.qa.name} line={NEEDS_NAME} href={wall("/rep?game=qa") ?? "/rep"} />
-            <PictureKey art={art.horns} title={MENU.hostile.name} line={NEEDS_NAME} href={wall("/hostile") ?? "/hostile"} />
+            <PictureKey art={art.boss} title={BOSS_NAME} line={BOSS_LINE} href={wall("/boss") ?? "/boss"} />
+            <PictureKey art={art.qa} title={MENU.qa.name} line={MENU.qa.line} href={wall("/rep?game=qa") ?? "/rep"} />
+            <PictureKey art={art.horns} title={MENU.hostile.name} line={MENU.hostile.line} href={wall("/hostile") ?? "/hostile"} />
           </>
         ) : (
           <>
@@ -212,7 +212,7 @@ export default function GamesPage() {
         {paid.map(({ g, key }) => {
           const words = MENU[g.id as keyof typeof MENU];
           return walled ? (
-            <PictureKey key={g.id} art={PICTURE[g.id]} title={words.name} line={NEEDS_NAME} href={wall(`/rep?game=${g.id}`) ?? "/rep"} />
+            <PictureKey key={g.id} art={PICTURE[g.id]} title={words.name} line={words.line} href={wall(`/rep?game=${g.id}`) ?? "/rep"} />
           ) : (
             /* which of the two is first is the day's to say, and a server does not know the day: unseen until it is known, so neither changes places under a finger */
             <div key={g.id} style={{ visibility: now ? undefined : "hidden" }}>

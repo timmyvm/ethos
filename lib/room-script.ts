@@ -137,7 +137,7 @@ export const ROOM_COPY = {
   /** The listening cue while the mic is open. */
   yourTurn: "Your turn",
   /** Under it (#501): what to do, and the press that ends it. */
-  turnHint: "Talk out loud, then tap Done.",
+  turnHint: "Talk out loud, then press Done.",
   /** Ends your turn early. */
   done: "Done",
   /** After Demos's last line: what he has just said he would do, and under it the same scene. */

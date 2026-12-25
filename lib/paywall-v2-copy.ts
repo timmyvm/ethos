@@ -128,7 +128,7 @@ export const MONEY_LINES = {
    * took it. Not a payment problem, so never the payment method; the phone's own, so
    * there is nobody to write to.
    */
-  offline: { text: "You’re offline. Try again once you’re back.", alert: true, help: null },
+  offline: { text: "You’re offline. Connect, then try again.", alert: true, help: null },
   /** StoreKit refused the purchase (not a cancel, which says nothing, nor the network). */
   failed: { text: "The App Store didn’t take it.", alert: true, help: null },
   /** The second time: advice, never a cause the phone can't know, and somebody to write to. */
@@ -345,7 +345,7 @@ export function worthAnswer(p: { busy: number | null; trial: string | null; canc
     return `On ${p.busy} of your last ${BUSY_WINDOW_DAYS} days you went past your ${DAILY_GRANT} free numbers.`;
   }
   if (p.trial && p.cancelBy) {
-    return `Use it the way you practise now, then decide by ${p.cancelBy}. Your recordings stay on your account either way.`;
+    return `Find out free. Practise as you do now, then decide by ${p.cancelBy}. Your recordings stay on your account either way.`;
   }
   return `Free gives you ${DAILY_GRANT} numbers a day, and your Log shows day 1 and the last ${FREE_DAYS} days. The list here is what Premium adds.`;
 }

@@ -53,29 +53,37 @@ own words (rep, take, trait, streak, freeze, index); nobody reads them aloud.
 
 | Say | For | Never |
 |---|---|---|
-| recording | what somebody makes by talking. A game has *rounds*; Hostile Q&A has *your opening* and two *answers* | take, rep, session, clip |
-| the Ethos number | the one out of 1000. A recording that has it is *scored*, and "scores" are what come back at midnight. The parts are out of 100 | Ethos score, Index |
+| recording | what somebody makes by talking. A game has *rounds*; Hostile Q&A has *your opening* and two *answers*. Its length may stand for it only after "your": "Your 0:41 is safe" | take, rep, session, clip |
+| a number, the Ethos number | the one out of 1000, and the first time it stands on a page it says so. A free account has three a day: "today's 3 numbers", "More at midnight", and the fourth "gets stars, not a number". The parts are out of 100 | Ethos score, Index, scores left |
 | your usual | what it is held against: the middle one of the last seven | average, your line |
-| Fillers, Pausing, Restarts, Pace, Variety | the five *skills*. Premium adds Structure, Credibility, Engagement, Steadiness: *all nine* | trait, dimension, Filler control |
-| filler, um | A count is of fillers (um, uh, like, you know), and of ums only where every one was an um or an uh: `markWord` decides. "Ums" is also the line that sells it, and what Demos says when he is not counting | verbal tic |
+| Fillers, Pausing, Restarts, Pace, Variety | the five *skills*, and nothing else. A level is said as what got better: "Fewer fillers, level 4". Premium adds Structure, Credibility, Engagement, Steadiness: *all nine* | trait, dimension, Filler control |
+| um; ums and likes | A count says what it counted, because nobody has been told that a filler is an um: "4 ums" where all of them were an um or an uh, "2 um, 1 like, 1 basically" where there is room, "ums and likes" where there is room for one phrase (`markWord`, `umsWord`) | 4 fillers, verbal tic |
+| ums, likes and restarts | what stars are counted in. "Slip" is only the badge's name, which says what it means under it | fillers and restarts, slips, mistakes |
 | sentence restart | one of them: "3 sentences restarted", "got started twice". *Restarts* alone is only the skill | self-correction, starting over |
 | clean pause | after a full sentence, 0.8 to 3.5 seconds, no um beside it | landed, held, composed |
-| fillers and restarts | what stars are counted in: "2 fewer fillers for the next star". "Slip" is one word for the two, and nobody has been told it, so it is only the badge's name, which says what it means under it | slips, mistakes, errors |
+| you told me | what they ticked in the first run. "You said" is only ever about their voice | you said freezing |
 | days in a row, best run | | streak |
 | a day off | what covers a day somebody missed | freeze |
-| record, groove, ring | 45 recordings; one of them; the nine of one skill. A full record *goes gold*, and a filler is a *white mark* on it | path, road, map |
+| record, groove, ring | 45 recordings; one of them; the nine of one skill. A full record *goes gold*, and an um is a *white mark* on it | path, road, map |
 | lesson, practice | one of the fifteen; one of its three | drill, unit, exercise |
 | Today, Games, the Log, You | the four places, always with their capital: "Back to Today". *Your* Log is what is in it | home, history, profile |
-| the weekly boss, Q&A, Hostile Q&A, Speed rush, Interview, Sell me this pen | the games | |
-| Say it better, a saved phrase | the list and what is on it. Said in a recording without being asked, it is *on your own* | swap, upgrade |
+| the weekly boss, Interrupted, Hostile Q&A, Speed rush, Interview, Sell me this pen | the games. The boss has *points* and *spins* and Hostile has *rounds left*, each said on its own page and nowhere else | Q&A by itself |
+| Say it better, a phrase | the list and what is on it: "You say 3 of 10 now" | swap, upgrade, on your own |
+| Again | go round once more | Run it back |
+| offline, online; a signal | "You're offline". What waits "sends itself when you're online", and no other way of saying it. A page "needs a signal" and "opens by itself when you're online" | when you're back, later, a connection |
+| Ethos didn't answer; that didn't go through | what a fault was to them. A second time: "Still nothing. Leave it with me and look again later." | the server, an error |
+| press | what a finger does, but in the steps of a phone's or a browser's own settings | tap, click |
 | mic; this phone, this device | "this device" wherever it may be a laptop | microphone, unless it is a phone's own setting |
 | Demos, he | and from him, I and me | the AI, the coach, the app |
 
-- **The free plan is counted in scored recordings** (#514): "3 scored
-  recordings a day free", "Free plan: 3 a day", "More at midnight". A
-  fourth one still has everything that was counted, so the allowance is
-  never "judged", "analysis" or "reads". The number is `DAILY_GRANT`,
-  written through `lib/allowance-copy.ts`, never typed.
+- **The free plan is counted in numbers**: "3 numbers a day", "Free plan: 3
+  a day", "You've had today's 3 numbers. More at midnight". A fourth one
+  still has everything that was counted, so the allowance is never "judged",
+  "analysis" or "reads". It is `DAILY_GRANT`, written through
+  `lib/allowance-copy.ts`, never typed.
+- **The boss's points are written twice** (`lib/cold-topics.ts`): `told` is
+  what somebody reads, a point the way they would tell a friend, and `truth`
+  is what the check holds it to. A fact in one is in the other.
 - **Quotes are printed ones**: ’ “ ”, never a keyboard's, and a quoted word
   is in double ones. What is also matched, stored or sent to a model
   (topics, tactics, the coach's lines) keeps the keyboard's and goes
@@ -132,7 +140,8 @@ sergeant, a hype man or a therapist.
 stand beside a number, never in its place and never bending it.
 Feedback (anything that says how you did) still traces to a timestamp or
 a number; the play is the frame around it. "Day 7. A whole week of
-talking on purpose." "Last time: 4 fillers in 62 seconds. Fancy 3?"
+talking on purpose." "Last time: 4 ums and likes in 62
+seconds. Fancy 3?"
 
 The toolkit (what Duolingo does well, kept honest):
 

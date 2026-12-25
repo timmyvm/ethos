@@ -42,7 +42,7 @@ describe("the boss says what it asks, not its clocks", () => {
         expect(src, `${where} ${gone}`).not.toMatch(gone);
       }
     }
-    expect(BOSS_RULE).toBe("Read it. Then tell me all of it from memory.");
+    expect(BOSS_RULE).toBe("Read it. Then say all of it from memory.");
     expect(BOSS_RULE).not.toMatch(/\d|second|minute/);
     expect(readFileSync("app/boss/layout.tsx", "utf8")).not.toMatch(/\d+\s*(minutes?|seconds?)/);
   });

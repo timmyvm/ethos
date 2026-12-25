@@ -36,31 +36,31 @@ recordings and every device starts fresh, at the introduction.
 
 A guest account is otherwise an ordinary account: the same limits,
 recording, results, streak, Premium purchase (Apple's sandbox in the
-app), and Delete my account. Settings shows "Guest" where the
-email would be, and its Account page has nothing to change: the address
-is the server's, the password nobody's, and it links nothing.
+app). Settings shows "Guest" where the email would be, and the page under
+that row has nothing to change: the address is the server's, the password
+nobody's, and it links nothing. The only thing on it is the way out.
 
 ## Wiped
 
-- **Signing out deletes it.** Settings' Sign out, and the Account page's,
-  say so in one line under the key, "Signing out deletes this guest
-  account and its recordings.", and pressing it always asks once before
-  anything goes ("Delete and sign out", or "Keep signed in";
-  components/ui/Confirm.tsx). The phone reads the session it
+- **Signing out deletes it.** The guest's own page in Settings (the name
+  at the top) has one red row, "Sign out and delete everything here", and
+  pressing it always asks once before anything goes: "Delete everything
+  here?", "Delete it and sign out" or "Stay signed in"
+  (`GuestLeaving`, components/settings/Leaving.tsx). The phone reads the session it
   holds at the tap (never what the page drew: another tab, a refresh or
   an OAuth return can have put a real account there since) and asks
   `DELETE /api/guest`. The server deletes the account that session names
   only when the auth server says the guest login made it (flag and
-  address), through Delete my account's own path (`lib/account-delete.ts`):
+  address), through the path every account is deleted by (`lib/account-delete.ts`):
   the plan if one was bought on the web, the photo and the stored audio,
   the rate-limit rows, a Sign in with Apple token revoked at Apple (never
   a reason to stop), then the auth user, whose cascade takes every row.
   An App Store plan is Apple's to cancel, so when the guest account has
-  one that still bills, the line under Sign out says so, Manage
-  subscription stands under it, and the asking says it again
+  one that still bills, the line under that row says so, and the asking
+  says it again with the way to Apple's own page beside it
   (plan C2, C10).
   Any other account answers 409 with nothing deleted, and the phone only
-  signs it out. The phone is emptied as after Delete my account
+  signs it out. The phone is emptied as after any account is deleted
   (`lib/device-empty.ts`). A delete that does not go through still signs
   out; nobody can sign in to that account again, and the sweep removes it.
 - **Signing in with the guest login** on a device that is already in an
@@ -271,7 +271,7 @@ Raise it while a build is in review (above).
 - `lib/guest-accounts.ts`: the wipe, the sweep, the guest ids (every
   page of them; when they cannot be read, /active says its counts may
   include guest accounts).
-- `lib/account-delete.ts`: Delete my account's path, shared.
+- `lib/account-delete.ts`: how every account is deleted, shared.
 - `app/api/guest/route.ts`: the route. POST signs in, DELETE signs a
   guest account out.
 - `supabase/migrations/0041_guest_login.sql`: the row, the reservation,

@@ -124,7 +124,7 @@ describe("what stands over the topic", () => {
     expect(askLine({ shape: "explain", seconds: 30 })).toBe("Take 30 seconds to");
     expect(askLine({ shape: "opinion", seconds: 60 })).toBe("Talk for a minute about");
     /* because every one of those two is written as something to do, and none of the others is */
-    for (const t of TOPICS) expect([t.id, /^(Explain|Pitch) /.test(t.prompt)]).toEqual([t.id, t.shape === "explain" || t.shape === "pitch"]);
+    for (const t of TOPICS) expect([t.id, /^(Explain|Pitch|Sell|Make the case for|Talk [^,]+ into) /.test(t.prompt)]).toEqual([t.id, t.shape === "explain" || t.shape === "pitch"]);
   });
   it("says how far, part of the way through two or three minutes", () => {
     expect(askLine({ shape: "story", spoken: 35, minutes: 3 })).toBe("0:35 of 3:00 so far");
@@ -288,7 +288,7 @@ describe("what the row says about anything else", () => {
     expect(`${spentWords().title} ${spentWords().line}`).not.toMatch(/premium|upgrade|plan|scored|\$/i);
   });
   it("no network, and a read that did not come: what is so, and that nothing is lost", () => {
-    expect(offlineWords()).toEqual({ title: "You’re offline", line: "Talk anyway. It sends itself later." });
+    expect(offlineWords()).toEqual({ title: "You’re offline, but talk anyway", line: "It sends itself when you’re online" });
     expect(failedWords(true)).toEqual({ title: "Your record didn’t load", line: "It’s safe." });
     for (const w of [offlineWords(), failedWords(true), failedWords(false)]) readsRow(w);
     /* the way to ask again is a word that is pressed, and is not said by the line as well */

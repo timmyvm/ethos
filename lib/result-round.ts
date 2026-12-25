@@ -69,8 +69,8 @@ function qa(game: Game, round: QaRound, won: boolean): RoundView {
   /* held, every time he got in, and this is what else there is to it */
   if (round.cutIns.some((x) => x.at === null)) return { ...base, title: "You got away before my second", number: clock(stopped), counts: "when you stopped", marks: [...marks, { t: stopped, says: LAST }] };
   const after = fired[fired.length - 1].spokeAfter ?? 0;
-  if (!won && after < SPOKE_AFTER_MIN_S) return { ...base, title: "You held it, then stopped", number: secs(after), counts: `of talking after that. It takes ${SPOKE_AFTER_MIN_S}.`, marks: [{ t: fired[fired.length - 1].at as number, says: CUT }] };
-  if (fired.length > 1) return { ...base, title: "You held them both", number: gap, counts: "before you answered, the shorter time", marks: fired.map((x) => ({ t: x.at as number, says: CUT })) };
+  if (!won && after < SPOKE_AFTER_MIN_S) return { ...base, title: "You held it, then stopped", number: secs(after), counts: `of talking after that. It takes ${SPOKE_AFTER_MIN_S}s.`, marks: [{ t: fired[fired.length - 1].at as number, says: CUT }] };
+  if (fired.length > 1) return { ...base, title: "You held them both", number: gap, counts: "before you answered, the shorter of the two", marks: fired.map((x) => ({ t: x.at as number, says: CUT })) };
   return { ...base, title: "You held it", number: gap, counts: "before you answered" };
 }
 
@@ -80,7 +80,7 @@ function interview(round: InterviewRound, won: boolean): RoundView {
   if (won) return { ...base, title: "Right on time", number: clock(last), counts: `when you finished. ${clock(lo)}\u00a0to\u00a0${clock(round.cap)} is what they like.` };
   if (last < lo) return { ...base, title: "Too short", number: clock(last), counts: `when you finished. It takes ${clock(lo)}.` };
   if (round.stoppedBy === "clock") return { ...base, title: "Too long", number: clock(round.cap), counts: "and you were still going", marks: [{ t: round.cap, says: "time" }] };
-  return { ...base, title: "Too long", number: clockTenth(last), counts: `when you finished. ${clockTenth(hi)} is the last of it.` };
+  return { ...base, title: "Too long", number: clockTenth(last), counts: `when you finished. ${clockTenth(hi)} is the most.` };
 }
 
 export function roundView(game: Game, round: GameRound): RoundView {
@@ -101,6 +101,6 @@ export function whatOpens(p: { before: LadderState | null; now: LadderState; /**
   const left = now.of - now.counted;
   if (now.open === 3) return `${short}${WORD[left]} more ${wins(left)} with three stars${now.countedToday ? (left === 1 ? " on another day" : " on other days") : ""} ${left === 1 ? "masters" : "master"} it.`;
   const next = now.open + 1;
-  if (!now.counted) return `${short}Two wins on two different days open level ${next}.`;
+  if (!now.counted) return `${short}Win on two days to open level ${next}.`;
   return `${short}${WORD[left]} more ${wins(left)}${now.countedToday ? " on another day" : ""} opens level ${next}.`;
 }

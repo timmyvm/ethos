@@ -159,7 +159,7 @@ export function TakeRecord({ take, link, sound, groove, seconds, no = 0, waits =
       </svg>
       {lit || waits ? null
         : link && (link.lost || take.failed) ? <ErrorLine className="tr-none" onRetry={link.ask}>The sound didn’t load.</ErrorLine>
-        : take.failed ? <p className="tr-none" role="status">{sound.failed > 1 ? "Still nothing. Try it again later." : <>The sound didn’t load. <button type="button" className="text-link" onClick={() => sound.play()}>Try again</button></>}</p>
+        : take.failed ? <p className="tr-none" role="status">{sound.failed > 1 ? "Still nothing. Look again later." : <>The sound didn’t load. <button type="button" className="text-link" onClick={() => sound.play()}>Try again</button></>}</p>
         : <p className="tr-none">No sound was kept for this one.</p>}
     </div>
   );

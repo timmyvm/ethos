@@ -87,7 +87,7 @@ When a run fails, the red step has the reason:
 10. On the iPhone, check:
     - The launch screen is Ethos's orange with the name in white, in light and in dark, and it becomes the app's own opening without a flash or a jump: the name stays where it is, a line says something once under it, and it all lifts off the page.
     - Record works, and the mic ask reads "Ethos records your voice and sends each recording to be transcribed and scored for pauses, pace and fillers."
-    - Settings, Profile, take a photo: the camera ask reads "Ethos uses the camera when you take a profile photo or record a video to upload." (the recorder offers no Video on an iPhone).
+    - Settings, your name at the top, the picture, "Your photo", then Take Photo in iOS's own menu: the camera ask reads "Ethos uses the camera when you take a profile photo or record a video to upload." (the recorder offers no Video on an iPhone).
     - Settings, Appearance, Dark: the status bar's clock turns light. Light: dark.
     - Sign in with Google opens a sheet over the app and comes back signed in (needs step 11 first).
     - Settings, Reminder holds the daily reminder's switch; a build without the notification plugin draws no Reminder row.
@@ -136,7 +136,7 @@ Done: 1.0.0 went on sale on 19 December 2026. Kept for its reasons; step 18 is t
     - A **demo account** (email and password) with a few recordings on it, made for review only.
     - "Ethos measures how you speak. Tap Record on Today, speak for a minute, and the app scores your pauses, pace and fillers."
     - Guideline 4.2 (minimum functionality, the rule apps that load a website get rejected under): name what is native. The mic is the app's own permission, sign-in runs in the system browser's sheet, taps and results play the iPhone's own haptics (#571), and the launch screen, the status bar that follows the theme and the offline page are native.
-    - Guideline 5.1.1(v), account deletion: Settings, Privacy and data, **Delete my account** deletes the account and everything in it.
+    - Guideline 5.1.1(v), account deletion: Settings, your name at the top, **Delete your account** deletes the account and everything in it.
     - The privacy policy URL: https://speakethos.com/privacy.
 
 ## Decisions baked in (DECISIONS #570)

@@ -119,7 +119,7 @@ export const COLD_TOPICS: ColdTopic[] = [
     told: [
       "Malcolm McLean made one standard steel box. It first sailed in 1956",
       "Loading got cheap. The big cost had been work on the docks, not distance",
-      "Ports, ships, trucks and trains were all rebuilt around the one box",
+      "Ports, ships, trucks and rail were all rebuilt around the one box",
       "It gets a lot of the credit for globalisation in the late 1900s",
     ],
     // en.wikipedia.org/wiki/Containerization

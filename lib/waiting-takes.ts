@@ -88,8 +88,8 @@ export function waitsSay(state: WaitingState): { line: string; key: string | nul
     /* the server refuses it until the yes to the AI services, and the key opens the question */
     case "consent": return { line: "It needs your yes first.", key: "Look" };
     case "sending": return { line: "Sending it now.", key: null };
-    case "failed": return { line: "It didn’t go. It’s safe here.", key: "Try again" };
-    case "send": return { line: "It goes by itself, or send it now.", key: "Send it" };
+    case "failed": return { line: "It didn’t go through. It’s safe here.", key: "Try again" };
+    case "send": return { line: "It sends itself, or you can send it now.", key: "Send it" };
   }
 }
 

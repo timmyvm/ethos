@@ -6,7 +6,7 @@ import { OG_BASE } from "@/lib/og";
  * name everywhere since #494, "Weekly boss" (it was Cold Topic, #292),
  * so the tab says that. */
 const description =
-  "A topic you’ve never studied. Read it, then explain it from memory.";
+  "Read about something new, then explain it from memory.";
 
 export const metadata: Metadata = {
   title: "Weekly boss · Ethos",

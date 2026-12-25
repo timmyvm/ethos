@@ -16,13 +16,13 @@ const words = (o: TakeOutcome) => [o.title, o.body, o.tap.label, o.tap.ariaLabel
 
 /* "The red Delete is beside Play it, on the page that is there to say it is safe." (25 Dec) */
 describe("a take kept on this device", () => {
-  it("offline: safe, sends itself when back, and the key waits for a connection", () => {
+  it("offline: safe, sends itself when back, and the key waits for a signal", () => {
     const o = out({ status: 0, online: false });
     expect(o.cause).toBe("offline");
     expect(o.kept).toBe(true);
     expect(o.title).toBe("Your 0:41 is safe");
-    expect(o.body).toBe("You’re offline. It sends itself when you’re back, then lands in your Log.");
-    expect(o.tap).toEqual({ kind: "send", label: "Waiting for a connection", disabled: true });
+    expect(o.body).toBe("It’s on this phone. It sends itself when you’re online.");
+    expect(o.tap).toEqual({ kind: "send", label: "Waiting for a signal", disabled: true });
     expect(o.links.map((l) => l.label)).toEqual(["Record a new one"]);
     expect(o.held).toBe(true);
   });
@@ -41,7 +41,7 @@ describe("a take kept on this device", () => {
     const o = out({ status: 503, tries: 4 });
     expect(o.cause).toBe("down");
     expect(o.title).toBe("Your 0:41 is safe");
-    expect(o.body).toBe("Scoring is down right now. It’s on this phone, and it sends itself next time you open Ethos.");
+    expect(o.body).toBe("I can’t score anything right now. It’s on this phone. It sends itself next time you open Ethos.");
     expect(o.tap).toEqual({ kind: "send", label: "Send it now", disabled: false });
     expect(o.links.map((l) => l.label)).toEqual(["Record a new one"]);
   });
@@ -58,7 +58,7 @@ describe("a take kept on this device", () => {
     const o = out({ status: 429, data: { error: "That’s the practice limit for today. It resets in about 40 minutes.", retryAfterS: 2400 }, retryAfterS: 2400 });
     expect(o.cause).toBe("limit-day");
     expect(o.title).toBe("Your 0:41 is safe");
-    expect(o.body).toMatch(/^That’s today’s practice limit\. Scoring opens again at 3:40\spm\.$/);
+    expect(o.body).toMatch(/^That’s today’s limit\. I can score again at 3:40\spm\.$/);
     expect(o.tap.label).toMatch(/^Sends at 3:40\spm$/);
     expect(o.tap.disabled).toBe(true);
     expect(o.links).toEqual([{ kind: "leave", label: "Back to Today", href: "/" }]);
@@ -68,14 +68,14 @@ describe("a take kept on this device", () => {
   it("429, the hour's window, read from the body's retryAfterS", () => {
     const o = out({ status: 429, data: { error: "That’s a lot of practice in one hour. It opens again in about 40 minutes.", retryAfterS: 2400 } });
     expect(o.cause).toBe("limit-hour");
-    expect(o.body).toMatch(/^That’s a lot of practice in one hour\. Scoring opens again at 3:40\spm\.$/);
+    expect(o.body).toMatch(/^That’s a lot of talking in one hour\. I can score again at 3:40\spm\.$/);
     expect(o.tap.label).toMatch(/^Sends at 3:40\spm$/);
     expect(o.links.map((l) => l.label)).toEqual(["Back to Today"]);
   });
 
   it("429 past midnight says tomorrow, never about N hours", () => {
     const o = out({ status: 429, data: { error: "That's the practice limit for today.", retryAfterS: 18 * 3600 + 300 } });
-    expect(o.body).toMatch(/^That’s today’s practice limit\. Scoring opens again tomorrow at 9:05\sam\.$/);
+    expect(o.body).toMatch(/^That’s today’s limit\. I can score again tomorrow at 9:05\sam\.$/);
     expect(o.body).not.toMatch(/about|hours/);
   });
 
@@ -89,7 +89,7 @@ describe("a take kept on this device", () => {
   it("the address's shared limit (lib/rate-limit.ts addressLimitMessage) keeps its way on: Create an account", () => {
     const o = out({ status: 429, data: { error: "That’s a lot of practice in one hour. It opens again in about 40 minutes. Create an account to keep going.", retryAfterS: 2400 } });
     expect(o.cause).toBe("limit-hour");
-    expect(o.body).toMatch(/^That’s a lot of practice in one hour\. Scoring opens again at 3:40\spm\. Create an account to keep going\.$/);
+    expect(o.body).toMatch(/^That’s a lot of talking in one hour\. I can score again at 3:40\spm\. Create an account to keep going\.$/);
     expect(o.tap).toEqual({ kind: "go", label: "Create an account", disabled: false, href: "/signup" });
     expect(o.sendsAt?.getTime()).toBe(new Date(2026, 11, 22, 15, 40).getTime());
   });
@@ -116,7 +116,7 @@ describe("a take kept on this device", () => {
   it("428: the yes to the AI services, then it sends", () => {
     const o = out({ status: 428 });
     expect(o.cause).toBe("consent");
-    expect(o.body).toBe("Ethos sends recordings to its AI services only with your yes. This one sends once you agree.");
+    expect(o.body).toBe("OpenAI and Anthropic get your recordings only with your yes. This one sends once you agree.");
     expect(o.tap).toEqual({ kind: "agree", label: "Agree", disabled: false });
   });
 });
@@ -140,7 +140,7 @@ describe("a take the server will never take", () => {
     const o = out({ status, data: { error: "unreadable" } });
     expect(o.cause).toBe("unreadable");
     expect(o.title).toBe("This one can’t be scored");
-    expect(o.body).toBe("The file arrived empty or unreadable. Record it again.");
+    expect(o.body).toBe("It came through empty, or broken. Record it again.");
     expect(o.tap.kind).toBe("record");
     expect(o.links.map((l) => l.label)).toEqual(["Email us"]);
   });
@@ -175,14 +175,14 @@ describe("a take only this screen holds (the outbox refused it)", () => {
     const o = notHeld({ status: 0, online: false });
     expect(o.held).toBe(false);
     expect(o.title).toBe("Your 0:41 isn’t sent yet");
-    expect(o.body).toBe("It’s only on this screen, so keep it open. It sends when you’re back online.");
-    expect(o.tap).toEqual({ kind: "send", label: "Waiting for a connection", disabled: true });
+    expect(o.body).toBe("It’s only on this screen, so keep it open. It sends when you’re online.");
+    expect(o.tap).toEqual({ kind: "send", label: "Waiting for a signal", disabled: true });
   });
 
   it("failing, unreached, down: keep the screen open and send it again", () => {
     expect(notHeld({ status: 500, tries: 4 }).body).toBe("It’s only on this screen, so keep it open and send it again.");
     expect(notHeld({ status: 0, tries: 2 }).body).toBe("It’s only on this screen, so keep it open and send it again.");
-    expect(notHeld({ status: 503 }).body).toBe("Scoring is down right now. It’s only on this screen, so keep it open and send it again.");
+    expect(notHeld({ status: 503 }).body).toBe("I can’t score anything right now. It’s only on this screen, so keep it open and send it again.");
   });
 
   it("a new one takes its place, so that way on lets it go, and is asked about first", () => {
@@ -192,15 +192,15 @@ describe("a take only this screen holds (the outbox refused it)", () => {
 
   it("a limit: it sends at the time while the screen is open, or the tap is live", () => {
     const o = notHeld({ status: 429, data: { error: "for today", retryAfterS: 2400 } });
-    expect(o.body).toMatch(/^That’s today’s practice limit\. It’s only on this screen, so keep it open\. It sends at 3:40\spm\.$/);
+    expect(o.body).toMatch(/^That’s today’s limit\. It’s only on this screen, so keep it open\. It sends at 3:40\spm\.$/);
     const none = notHeld({ status: 429, data: { error: "one hour" } });
-    expect(none.body).toBe("That’s a lot of practice in one hour. It’s only on this screen, so keep it open and send it again later.");
+    expect(none.body).toBe("That’s a lot of talking in one hour. It’s only on this screen, so keep it open and send it again later.");
     expect(none.tap.disabled).toBe(false);
   });
 
   it("signed out and the yes: never a promise the next screen keeps it", () => {
     expect(notHeld({ status: 401 }).body).toBe("You’re signed out. Sign in, then record it again.");
-    expect(notHeld({ status: 428 }).body).toBe("Ethos sends recordings to its AI services only with your yes. Agree, and it sends from this screen.");
+    expect(notHeld({ status: 428 }).body).toBe("OpenAI and Anthropic get your recordings only with your yes. Agree, and it sends from this screen.");
   });
 
   it("says nothing an outbox would have to keep", () => {

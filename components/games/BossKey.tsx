@@ -4,9 +4,8 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { Demos, type DemosPose } from "@/components/demos/Demos";
 import { comeFrom, isComing, leaveAt } from "@/components/press/carry";
 import { KeyLink } from "@/components/press/Key";
-import { NEXT_ONE } from "@/lib/auth-words";
 import { inSentence, type ColdTopic } from "@/lib/cold-topics";
-import { bossSays, type BossWeek } from "@/lib/games-menu";
+import { bossSays, GAMES_NEED_NAME, type BossWeek } from "@/lib/games-menu";
 import { BOSS_NAME } from "@/lib/home-modes";
 
 /** What it was last time shows on his face: he leans on this week's from behind and means it, and once he is taken he is up on it, sat down laughing, or with his arms folded. */
@@ -64,7 +63,7 @@ export function SignKey({ href }: { href: string }) {
       <span className="boss-him" aria-hidden="true"><Demos pose="listen" size="100%" /></span>
       <KeyLink href={href} className="boss-face">
         <span className="boss-ask">Put your name on it</span>
-        <span className="boss-why">{NEXT_ONE}</span>
+        <span className="boss-why">{GAMES_NEED_NAME}</span>
         <Paw />
       </KeyLink>
     </div>

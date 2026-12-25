@@ -109,7 +109,7 @@ describe("the stars at rest", () => {
     expect(restGoal(m(2, 0, 3))).toEqual({ text: starGoals(62)[2], met: true });
     expect(restGoal(m(5, 0, 2))).toEqual({ text: "2 fewer ums and likes for the next star", met: false });
     expect(restGoal({ ...m(5, 0, 2), fillers: Array.from({ length: 5 }, (_, i) => ({ word: "um", t: i })) })?.text).toBe("2 fewer ums for the next star");
-    expect(restGoal(m(20, 0, 1))).toEqual({ text: "Next star: under 12 ums, likes and restarts", met: false });
+    expect(restGoal(m(20, 0, 1))).toEqual({ text: "Under 12 ums and likes for the next star", met: false });
     /* restarts only where there were not the ums for it */
     expect(restGoal(m(0, 4, 2))?.text).toBe("1 fewer restart for the next star");
     expect(restGoal(m(0, 0, 0, 9))).toBeNull();

@@ -1,5 +1,5 @@
 /**
- * "Everything, as one file" (Settings, Privacy and data): what the account holds about
+ * "A copy to keep" (Settings, Privacy and data): what the account holds about
  * somebody, read with their own rights and nobody else's.
  *
  * One read that fails is no file at all. Half of it, passed off as a backup, is the worst

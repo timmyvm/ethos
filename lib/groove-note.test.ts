@@ -30,7 +30,7 @@ describe("what one more groove means", () => {
     expect(grooveNote(life(17)).line).not.toMatch(/first nine/);
   });
   const at = life(12), HIS = "Side A’s coming along.";
-  const badge = { id: "seven", name: "Ethos 700", line: "A number of 700 or more. You got 706." };
+  const badge = { id: "seven", name: "Ethos 700", line: "700 or more. You got 706." };
   const lesson = { title: "The crutch", counts: "7, then 7, then 4 ums and likes" }, level = { title: "Steadier pace, level 3", line: "7 more like this one for level 4." };
   const gold = { title: "You beat him", line: "All 5 points. This one is cut in gold." }, best = { title: "Your best yet, 706", line: "It was 690 before." };
   it("puts why there is one more to do today before anything they won", () => {

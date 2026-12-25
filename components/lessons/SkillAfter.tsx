@@ -87,7 +87,7 @@ export function SkillAfter({ skill, rows, whole, failed, online, going, onRetry,
               <p className="skill-of">{after.now ? after.of : after.line}{after.now && after.line ? <span className="block">{after.line}</span> : null}</p>
             </>
           ) : failed ? (
-            online ? <ErrorLine onRetry={onRetry} className="skill-of">Your recording is safe, and it’s in your Log.</ErrorLine> : <p role="alert" className="skill-of">You’re offline. Your recording is kept, and the number comes with the connection.</p>
+            online ? <ErrorLine onRetry={onRetry} className="skill-of">Your recording is safe, and it’s in your Log.</ErrorLine> : <p role="alert" className="skill-of">Your recording is safe. It sends itself when you’re online, and the number comes back.</p>
           ) : <><Skeleton type="huge" lines={[132]} /><Skeleton type="skill-of" lines={[236]} /></>}
         </div>
         <div className="skill-room">

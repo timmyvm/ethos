@@ -8,10 +8,10 @@ import { OG_BASE } from "@/lib/og";
  * line to Whisper; the list sends nothing): components/AiConsentGate.tsx. */
 export const metadata: Metadata = {
   title: "Say it better · Ethos",
-  description: "Better ways to say what you said in your recordings, and how many you now say on your own.",
+  description: "Better ways to say what you said in your recordings, and how many of them you say now.",
   openGraph: { ...OG_BASE,
     title: "Say it better · Ethos",
-    description: "Better ways to say what you said in your recordings, and how many you now say on your own.",
+    description: "Better ways to say what you said in your recordings, and how many of them you say now.",
   },
 };
 

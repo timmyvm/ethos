@@ -1,6 +1,6 @@
 /**
  * A phone that has opened Ethos once, and then has no network. It tells somebody there
- * that they can record and that it sends itself later (Today's row, the boss, the strip
+ * that they can record and that it sends itself when they are online (Today's row, the boss, the strip
  * over the tabs), and this is whether it is so, with the real worker (public/sw.js),
  * from the press on Today, a game and the boss to the recording arriving.
  *
@@ -98,14 +98,14 @@ const shoot = async (page, name) => { if (process.env.DIR) await page.screenshot
 /** Each of them: what it says first, and the presses from an app that has just been opened to the recorder. */
 const DOORS = {
   /* first, while nothing is waiting: a recording that is takes the row that says so */
-  today: { says: /You're offline Talk anyway\. It sends itself later/, go: async (page) => { await page.locator(".rc-disc").click(); }, to: /^\/rep\?/ },
+  today: { says: /You're offline, but talk anyway It sends itself when you're online/, go: async (page) => { await page.locator(".rc-disc").click(); }, to: /^\/rep\?/ },
   game: { go: async (page) => { await games(page); await page.getByRole("button", { name: /^Interrupted/ }).click(); }, to: /^\/rep\?.*game=qa/ },
   boss: { go: async (page) => {
     await games(page);
     await page.locator('main a[href="/boss"]').click();
     await page.getByRole("button", { name: "Start reading" }).waitFor({ timeout: 15000 });
     await sleep(2200);
-    ok("boss: it says that it is scored later", /You're offline\. It's scored when you're back\./.test(await words(page)));
+    ok("boss: it says that it sends itself", /You're offline\. It sends itself when you're online\./.test(await words(page)));
     await page.getByRole("button", { name: "Start reading" }).click();
     await sleep(900);
     await page.getByRole("button", { name: "I’m ready" }).click();
@@ -128,7 +128,7 @@ for (const [name, door] of Object.entries(DOORS)) {
     await page.waitForSelector(STOP, { timeout: 10000 });
     await sleep(2400);
     await page.click(STOP);
-    const safe = await page.waitForSelector('main [data-take-outcome="offline"]', { timeout: 20000 }).then(async () => /Your \d:\d\d is safe.*You're offline\. It sends itself when you're back/.test(await words(page)), () => false);
+    const safe = await page.waitForSelector('main [data-take-outcome="offline"]', { timeout: 20000 }).then(async () => /Your \d:\d\d is safe.*It sends itself when you're online/.test(await words(page)), () => false);
     ok(`${name}: it records, and says that it is kept here and sends itself`, safe, (await words(page)).slice(0, 110));
     if (safe) made++;
     await shoot(page, name);

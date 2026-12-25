@@ -68,7 +68,7 @@ describe("the page inside the app, for when it cannot open", () => {
   });
   it("lets the launch screen go, says what is wrong and what to do, and goes back by itself", () => {
     expect(page).toContain('ask("SplashScreen", "hide")');
-    expect(page.replace(/<style>[\s\S]*?<\/style>|<script>[\s\S]*?<\/script>|<!--[\s\S]*?-->|<title>.*?<\/title>/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()).toBe("No signal, and nothing kept here yet It opens by itself when you’re back. Try again");
+    expect(page.replace(/<style>[\s\S]*?<\/style>|<script>[\s\S]*?<\/script>|<!--[\s\S]*?-->|<title>.*?<\/title>/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()).toBe("No signal, and nothing kept here yet It opens by itself when you’re online. Try again");
     /* with a signal it is not the phone's fault, and it does not say it is */
     expect(page).toMatch(/if \(navigator\.onLine\) \{[\s\S]*?"That one’s on me"[\s\S]*?"Ethos isn’t answering\. Give it a minute\."/);
     expect(page).toContain('window.addEventListener("online", go)');

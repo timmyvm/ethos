@@ -205,8 +205,8 @@ export default function Privacy() {
             and the on-device presence numbers described above.
           </li>
           <li>
-            <Lead>Your progress.</Lead> Streaks, days off, XP, coins, the
-            word upgrades pulled from your own transcripts, the words you
+            <Lead>Your progress.</Lead> Days in a row, days off, XP, coins, the
+            better phrases found for what you said, the words you
             saved with the sentence each was said in, and the one sentence
             your next recording warms up on.
           </li>
@@ -485,13 +485,13 @@ export default function Privacy() {
       <Part id="deleting" name="Keeping it, deleting it">
         <P>
           We keep your data until you delete it. A recording’s own page
-          deletes that one, with the upgrade pulled from it and the sentence
+          deletes that one, with the better phrase found in it and the sentence
           around any word you saved from it. Settings, under Privacy and
           data, deletes every recording with its audio, transcript and scores
           and keeps the account. Under Your account it deletes the account.
           Deleting your
           recordings keeps your progress, including the words you saved,
-          without their sentences, and the upgrades pulled from your
+          without their sentences, and the better phrases found in your
           recordings. Take one off the list in Say it better and it is
           deleted there; the recording it came from keeps the feedback it was
           part of. All of it goes with the account.

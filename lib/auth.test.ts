@@ -402,7 +402,7 @@ describe("deleting the account, when the server cannot say what happened", () =>
     });
     const lost = await deleteAccount({ plan: true });
     expect(lost.ok).toBe(false);
-    expect(lost.error).toBe("The server didn’t answer. Your account is still here, but your plan may have ended. Try again.");
+    expect(lost.error).toBe("Ethos didn’t answer. Your account is still here, but your plan may have ended. Try again.");
     vi.stubGlobal("fetch", async () => new Response("<html>gateway</html>", { status: 504 }));
     expect((await deleteAccount({ plan: true })).error).toBe(
       "That didn’t go through. Your account is still here, but your plan may have ended. Try again."
@@ -413,7 +413,7 @@ describe("deleting the account, when the server cannot say what happened", () =>
     vi.stubGlobal("fetch", async () => {
       throw new TypeError("network");
     });
-    expect((await deleteAccount()).error).toBe("The server didn’t answer. Nothing was deleted; try again.");
+    expect((await deleteAccount()).error).toBe("Ethos didn’t answer. Nothing was deleted; try again.");
     vi.stubGlobal("fetch", async () => new Response("", { status: 502 }));
     expect((await deleteAccount()).error).toBe("That didn’t go through. Nothing was deleted.");
   });
@@ -554,7 +554,7 @@ describe("humanise: every failure in Ethos's words", () => {
     online(true);
     expect(humanise({ name: "AuthApiError", message: "Database error querying schema", status: 500 })).toBe(AUTH_SERVER_FAILED);
     expect(humanise({ name: "AuthRetryableFetchError", message: "upstream connect error", status: 503 })).toBe(AUTH_SERVER_FAILED);
-    expect(AUTH_SERVER_FAILED).toBe("Ethos’s sign-in server failed. Try again in a minute.");
+    expect(AUTH_SERVER_FAILED).toBe("Ethos didn’t answer. Try again in a minute.");
   });
 
   it("anything it doesn't know: the default line, with a person to email, never the input", () => {

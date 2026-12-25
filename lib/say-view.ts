@@ -12,7 +12,7 @@ import { curly } from "./typeset";
 /* ----------------------------------------------------------- the line of them */
 
 /** What the line says, over it: how many of them have stood up. There is no line until one has. */
-export const lineSays = ({ n, m }: Pick<SayLists, "n" | "m">): string => `You say ${n === m ? `all ${m}` : `${n} of ${m}`} on your own now`;
+export const lineSays = ({ n, m }: Pick<SayLists, "n" | "m">): string => `You say ${n === m ? `all ${m}` : `${n} of ${m}`} now`;
 
 export interface Place<V extends SwapView = SwapView> {
   /** whose place it is */
@@ -36,8 +36,8 @@ export function placesOf<V extends SwapView>(lists: Pick<SayLists<V>, "nowSay" |
 /** Fewer than this is no line: one bar is a stick, and two side by side are a pause mark. Then the list says it, over its rows. */
 export const LEAST_PLACES = 3;
 
-/** The two halves of the list. Where every one of them is theirs the line has said so, and there is no first half to name. Until they say one of them there is only the other, and it says what it is for. */
-export const nowTitle = ({ n, m }: Pick<SayLists, "n" | "m">): string | null => (n === m && m >= LEAST_PLACES ? null : n === 1 ? "You say this now" : n === m ? "You say both now" : "You say these now");
+/** The two halves of the list. The line over them has said that they say these now, so under it the first half is only theirs; and where every one of them is, there is no first half to name. Until they say one of them there is only the other, and it says what it is for. */
+export const nowTitle = ({ n, m }: Pick<SayLists, "n" | "m">): string | null => (m >= LEAST_PLACES ? (n === m ? null : "Yours now") : n === 1 ? "You say this now" : "You say both now");
 export const notYet = (n: number, m: number): string => (n > 0 ? "Not yet" : m === 1 ? "Next time, say this" : "Next time, say these");
 
 /** The key at the foot: today's few, or where there is none left today, a recording, which is what makes one of them theirs. */

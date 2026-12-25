@@ -55,9 +55,12 @@ export const MENU = {
 export const UPLOAD_ROW = "Score a recording you already have";
 
 /** Needs the server the whole way through, so with no internet it cannot start. */
-export const NEEDS_NET = "Needs the internet";
-/** Somebody with no account who has had the one recording that needs none (lib/games-wall.ts). */
+export const NEEDS_NET = "Needs a signal";
+/** Somebody with no account who has had the one recording that needs none (lib/games-wall.ts). It is said once, on the key over the games, and each of them says what it is; only the file at the foot, which is no game, says it for itself. */
+export const GAMES_NEED_NAME = "Every game but the pen one needs an account.";
 export const NEEDS_NAME = "Needs an account";
+/** The boss, for somebody who has never met him */
+export const BOSS_LINE = "Read it, then say it from memory";
 
 /** The level a game is played at, for its key. Null while unknown. */
 export function levelFact(rounds: Rounds, gameId: string, now: Date | null): Fact | null {

@@ -15,23 +15,19 @@ export const CANCEL_QUESTION = "How do I cancel Premium?";
 
 /** The reminder's answer in the iPhone app: no Home Screen there, and what can stop it is the phone's own Notifications setting (lib/native-reminders.ts). */
 export const NATIVE_REMINDER_ANSWER =
-  "It skips a day you’ve already practised and never comes in quiet hours. Check that notifications are on in Settings, Notifications, Ethos.";
+  "Either you’d already talked that day, or it was in your quiet hours. If it was neither, check notifications are on in Settings, Notifications, Ethos.";
 
+/** In the order they are asked, and each begins with its answer. */
 export const FAQ: readonly { q: string; a: string }[] = [
   {
     // lib/dimension-rows.ts (#471): rows out of 100; lib/index-score.ts: the Ethos number out of 1000; the key under the score (components/result/Every.tsx SHEET_NAME).
     q: "How is my Ethos number worked out?",
-    a: "Ums, pauses, pace and the rest are each scored out of 100. Together they make your number, out of 1000. Press Every number under it to see them.",
+    a: "From your ums, your pauses, your pace and the rest, each out of 100. Together they make one number out of 1000. Press Every number under it to see them.",
   },
   {
-    // app/api/push/cron: never on a day already practised (#143), never in quiet hours; an iPhone tab cannot (#430).
-    q: REMINDER_QUESTION,
-    a: "It skips a day you’ve already practised and never comes in quiet hours. On an iPhone, Ethos has to be on your Home Screen.",
-  },
-  {
-    // lib/shop.ts: the freeze's blurb and MAX_EQUIPPED_FREEZES.
-    q: "What’s a day off?",
-    a: "It covers one day you miss, by itself, and your days in a row go on. You can hold three.",
+    // The privacy page (#452): OpenAI and Anthropic, under terms that keep it out of what they build.
+    q: "Who hears my recordings?",
+    a: "Two companies: OpenAI turns your audio into words, and Anthropic writes the feedback. Neither may use it to build their AI. The privacy policy has the rest.",
   },
   {
     // lib/paywall-v2-copy.ts: true of a plan on the web, one from Apple, a free trial and a code alike.
@@ -39,9 +35,14 @@ export const FAQ: readonly { q: string; a: string }[] = [
     a: CANCEL_HELP,
   },
   {
-    // The privacy page (#452): OpenAI and Anthropic, under terms that keep it out of what they build.
-    q: "Who hears my recordings?",
-    a: "OpenAI turns your audio into words and Anthropic writes the feedback. Neither may use it to build their AI. The privacy policy has the rest.",
+    // app/api/push/cron: never on a day already practised (#143), never in quiet hours; an iPhone tab cannot (#430).
+    q: REMINDER_QUESTION,
+    a: "Either you’d already talked that day, or it was in your quiet hours. On an iPhone, Ethos has to be on your Home Screen too.",
+  },
+  {
+    // lib/shop.ts: the freeze's blurb and MAX_EQUIPPED_FREEZES.
+    q: "What’s a day off?",
+    a: "It covers one day you miss, by itself, and your days in a row go on. You can hold three.",
   },
 ];
 

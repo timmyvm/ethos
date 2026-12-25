@@ -14,7 +14,7 @@ import { SKILLS } from "./life";
 import { computeMetrics, type RepMetrics } from "./metrics";
 import { coachRows, skillRows } from "./numbers";
 import { plainLine } from "@/components/press/Bubble";
-import { MEASURES } from "./lesson-view";
+import { MEASURES } from "./metric-labels";
 import { UNITS } from "./path";
 import { SKILL_STEPS, saysOf } from "./skill-walk";
 import { tipLabel } from "./tip-labels";

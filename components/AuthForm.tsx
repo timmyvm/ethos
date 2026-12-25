@@ -40,7 +40,7 @@ import {
   type SessionState,
 } from "@/lib/auth";
 import { NOTE_EVENT, landAfterAuth, noteFor } from "@/lib/auth-landing";
-import { ASK, GOOGLE_ELSEWHERE, PICKED_IT, WELCOME_BACK, WENT_AGAIN, called, comesWith, plainly, waysWords } from "@/lib/auth-words";
+import { ASK, GOOGLE_ELSEWHERE, PICKED_IT, WELCOME_BACK, WENT_AGAIN, called, comesWith, waysWords } from "@/lib/auth-words";
 import { goBack, pathUnder } from "@/lib/back";
 import { fetchReps, heldReps } from "@/lib/client-data";
 import { emailAsked } from "@/lib/email-asked";
@@ -447,7 +447,7 @@ export function AuthForm({ mode }: { mode: "signup" | "signin" }) {
   const asking = emailOnly && !signingIn;
   const back = place === "" || straight ? leave : goBack;
   const line = error === null ? null : existingLine(error, inApp !== null);
-  const said: ReactNode = line === null ? null : line === SIGN_IN_FAILED ? <SignInFailed /> : line === WRONG_PAIR ? <WrongPair email={email} /> : <Sentences>{curly(plainly(line))}</Sentences>;
+  const said: ReactNode = line === null ? null : line === SIGN_IN_FAILED ? <SignInFailed /> : line === WRONG_PAIR ? <WrongPair email={email} /> : <Sentences>{curly(line)}</Sentences>;
   /* A refusal changes one place: the field it is about, its rim and the words under it. One that is no field's fault (the signal, the server), or is about a field that is not on this page, is said under the last of them, which is nearest to the key that was pressed. */
   const last = asksPassword ? "password" : "email";
   const at = errorField === "email" ? "email" : last;

@@ -4,7 +4,7 @@ import { COLD_TOPICS } from "./cold-topics";
 
 describe("what the boss says before anybody has taken him", () => {
   it("is the order of things, and no clock (#486)", () => {
-    expect(BOSS_RULE).toBe("Read it. Then tell me all of it from memory.");
+    expect(BOSS_RULE).toBe("Read it. Then say all of it from memory.");
     expect(BOSS_RULE).not.toMatch(/\d|second|minute/);
   });
 

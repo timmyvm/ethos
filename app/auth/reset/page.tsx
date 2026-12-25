@@ -14,7 +14,7 @@ import { Field } from "@/components/ui/Field";
 import { Skeleton, SkeletonRegion } from "@/components/ui/Skeleton";
 import { backToApp, resetReady, sessionState, setNewPassword, withEmail, type SessionState } from "@/lib/auth";
 import { INTRO_PATH, finishedWithin } from "@/lib/auth-landing";
-import { called, deadLinkWords, NOT_SAVED, plainly } from "@/lib/auth-words";
+import { called, deadLinkWords, NOT_SAVED } from "@/lib/auth-words";
 import { forgetEmailAsked } from "@/lib/email-asked";
 import { passwordState } from "@/lib/password";
 import { curly } from "@/lib/typeset";
@@ -166,7 +166,7 @@ function ResetScreen() {
       {/* The account this password belongs to, for the password manager that saves it (auth-7). */}
       <input type="email" name="email" autoComplete="username" value={who?.email ?? ""} readOnly hidden />
       <Field id="password" label={first ? "Password" : "New password"} named={first}>
-        <NewPasswordField inputRef={field} value={password} onChange={(v) => { setPassword(v); setError(null); }} email={who?.email ?? ""} error={error ? <Sentences>{curly(plainly(error.line))}</Sentences> : undefined} help={PASSWORD_HELP} />
+        <NewPasswordField inputRef={field} value={password} onChange={(v) => { setPassword(v); setError(null); }} email={who?.email ?? ""} error={error ? <Sentences>{curly(error.line)}</Sentences> : undefined} help={PASSWORD_HELP} />
       </Field>
     </AuthPage>
   );

@@ -12,6 +12,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { withFrom } from "@/lib/back-from";
 import type { RepRow } from "@/lib/client-data";
 import { BAND_WORD, type Band } from "@/lib/dimension-rows";
+import { MEASURES } from "@/lib/metric-labels";
 import { PLACE_FROM } from "@/lib/trait-readings";
 import { FIVE, JUDGED, LINE_BARS, ROW_BARS, UNIT, WORTH, isCounted, placed, practiseHref, practiseLabel, skillLine, skillName, skillRows, type SkillKey, type SkillLine, type SkillRow } from "@/lib/trait-sheet";
 import type { You } from "./useYou";
@@ -69,12 +70,15 @@ export function Five({ you, onSale, onOpen, onPremium }: { you: You; onSale: boo
   );
 }
 
+/** Under a skill's name, what its number is of. “Fillers” is a name somebody meets here first, and nobody has told them that one is an um, so that row says what is counted, on two lines in the height the others have. */
+const under = (key: SkillKey, unit: string): string => (key === "fillers" || key === "pause" ? MEASURES[key].replace("a minute", "a\u00a0minute") : unit);
+
 const Bars = ({ bars, up, hue }: { bars: readonly number[]; up: boolean; hue: SkillRow["hue"] }) => <span className="skill-bars"><Line stands bars={bars} to={up ? bars.length : 0} slots={ROW_BARS} height={36} dot="min(3.5px, 3cqw)" tone={toneOf(hue)} /></span>;
 
 function Row({ row, up, onOpen }: { row: SkillRow; up: boolean; onOpen: (key: SkillKey) => void }) {
   return (
     <button type="button" className="go-row skill" aria-haspopup="dialog" data-skill={row.key} onClick={() => onOpen(row.key)} aria-label={`${row.name}, ${row.value === null ? "no number yet" : `${row.value} ${row.unit}`}${row.band ? `. ${BAND_WORD[row.band]}` : ""}`}>
-      <span className="skill-name">{row.name}<small>{row.value === null ? "Nothing yet" : row.unit}</small></span>
+      <span className="skill-name">{row.name}<small>{row.value === null ? "Nothing yet" : under(row.key, row.unit)}</small></span>
       <Bars bars={row.bars} up={up} hue={row.hue} />
       <span className="skill-n"><b>{row.value}</b>{row.band ? <Went band={row.band} /> : null}</span>
       <Chevron className="flex-none" />
@@ -85,7 +89,7 @@ function Row({ row, up, onOpen }: { row: SkillRow; up: boolean; onOpen: (key: Sk
 /** One with no number: whose it is is known, and its line is the dots it will stand up out of. `coming` is that a number is on its way. */
 const RowToCome = ({ skill, coming }: { skill: SkillKey; coming: boolean }) => (
   <div className="go-row skill" data-still="" aria-hidden={coming || undefined}>
-    <span className="skill-name">{skillName(skill)}<small>{UNIT[skill]}</small></span>
+    <span className="skill-name">{skillName(skill)}<small>{under(skill, UNIT[skill])}</small></span>
     <Bars bars={[]} up={false} hue={null} />
     {coming ? <span className="skill-n"><b><Skeleton className="ml-auto h-6 w-10" /></b></span> : null}
   </div>

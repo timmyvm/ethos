@@ -103,7 +103,7 @@ export default function ActivePage() {
         <ErrorState
           className="arrive mt-5"
           title={failure.title}
-          body={typeof navigator !== "undefined" && navigator.onLine === false ? failure.body : "The server didn’t answer."}
+          body={typeof navigator !== "undefined" && navigator.onLine === false ? failure.body : "Ethos didn’t answer."}
           onRetry={() => void read()}
         />
       ) : load.kind === "loading" ? (

@@ -37,7 +37,7 @@ const STATES = {
   "stopped": { answer: json(STOPPED), says: "No tick in the last hour.", full: true },
   "parts": { answer: json(PARTS), says: "The clock’s record didn’t load.", full: true },
   "reading": { says: "Active" },
-  "failed": { answer: json({ error: "Read failed." }, 502), says: "The server didn’t answer." },
+  "failed": { answer: json({ error: "Read failed." }, 502), says: "Ethos didn’t answer." },
   "stranger": { answer: json({ error: "Not found." }, 404), says: "Nothing here" },
 };
 const names = Object.keys(STATES).filter((n) => !argv.length || argv.some((a) => n.startsWith(a)));

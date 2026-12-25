@@ -104,7 +104,7 @@ describe("with no signal", () => {
     const { ErrorState: Off } = await import("@/components/ui/ErrorState");
     const page = html(createElement(Off, { page: true, title: "Your plan didn’t load", body: "Nothing about it has changed.", onRetry: () => {} }));
     expect(words(page)).toContain("Your plan needs a signal");
-    expect(words(page)).toContain("It opens by itself when you’re back.");
+    expect(words(page)).toContain("It opens by itself when you’re online.");
     expect(words(page)).not.toContain("didn’t load");
     expect(page).toContain('data-says="offline"');
     /* one that broke is not the signal's doing */

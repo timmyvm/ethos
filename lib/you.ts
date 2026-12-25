@@ -43,7 +43,7 @@ export function wonOn(iso: string, now: Date = new Date()): string {
 /* --------------------------------------------------------- the rows at the foot */
 
 /** Say it better's row: how many phrases are on it, and nothing while there are none. */
-export const sayValue = (saved: number): string | undefined => (saved ? `${saved} saved` : undefined);
-/** and under it, what there is to try today, or, before there is anything on it, what it is */
-export const sayNote = (saved: number, due: number): string | null => (saved === 0 ? "Better words for what you said" : due > 0 ? `${due} to try out loud today` : null);
+export const sayValue = (saved: number): string | undefined => (saved ? many(saved, "phrase") : undefined);
+/** and under it, what there is to say today, or, before there is anything on it, what it is */
+export const sayNote = (saved: number, due: number): string | null => (saved === 0 ? "Better words for what you said" : due > 0 ? `${due} to say out loud today` : null);
 export const coinsValue = (n: number): string => (n ? many(n, "coin") : "No coins");

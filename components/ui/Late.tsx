@@ -78,7 +78,7 @@ function Coming({ missing, onAgain, onClose, label, className, coloured }: Ahead
   const title = offline ? "That needs a signal" : "That didn’t open";
   return (
     <SheetPage id="never-came" label={label ?? title} title={title} say={title} cross={false} look="never-came" className={className} coloured={coloured} onClose={onClose} foot={<><Key tone={go} busy={busy} onClick={() => void again()}>Try again</Key><NotNow onClose={onClose} /></>}>
-      <p className="text-body text-ink-2">{offline ? "It opens by itself when you’re back." : "Nothing’s lost."}</p>
+      <p className="text-body text-ink-2">{offline ? "It opens by itself when you’re online." : "Nothing’s lost."}</p>
     </SheetPage>
   );
 }

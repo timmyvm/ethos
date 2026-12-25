@@ -4,7 +4,7 @@
  * the look fixtures, as the iPhone app's web view draws it (the shell's
  * user agent and a stand-in bridge) and as a browser does.
  *
- *   1. AI scoring: an account with the yes reads "You said yes on 22 December",
+ *   1. AI scoring: an account with the yes reads "You agreed on 22 December",
  *      who gets what, and Stop sending. It asks once ("Withdraw your yes?");
  *      its key takes the record off the account (PUT /auth/v1/user with
  *      `ai_consent: null`) and refreshes the session; the row then says nothing
@@ -212,7 +212,7 @@ async function open({ native = false, theme = "light", consent = true, apple = [
 /** Everything it reads has landed: the yes is the last to, and its row says one of the three. */
 async function landed(page) {
   await page.waitForSelector("main h1", { timeout: 20000 });
-  await page.waitForFunction(() => /You said yes|Nothing is sent now|Nothing has been sent/.test(document.querySelector("main")?.textContent ?? "") && document.querySelectorAll("main .skeleton").length === 0, null, { timeout: 12000 }).catch(() => {});
+  await page.waitForFunction(() => /You agreed|Nothing is sent now|Nothing has been sent/.test(document.querySelector("main")?.textContent ?? "") && document.querySelectorAll("main .skeleton").length === 0, null, { timeout: 12000 }).catch(() => {});
   await sleep(700);
 }
 async function openData(page, path = "/settings/data") {
@@ -246,7 +246,7 @@ for (const theme of want("1") ? ["light", "dark"] : []) {
   await openData(page);
   let text = await mainText(page);
   const stop = page.getByRole("button", { name: /^Stop sending your recordings/ });
-  ok(`${theme}: the yes is said back to them with its day, who gets what, and Stop sending`, new RegExp(`You said yes on ${said}`).test(text) && /OpenAI turns your voice into words, Anthropic writes the feedback\./.test(text) && (await stop.count()) === 1, text.slice(0, 260));
+  ok(`${theme}: the yes is said back to them with its day, who gets what, and Stop sending`, new RegExp(`You agreed on ${said}`).test(text) && /OpenAI turns your voice into words, Anthropic writes the feedback\./.test(text) && (await stop.count()) === 1, text.slice(0, 260));
   await shot(page, `app-allowed-${theme}`);
   await stop.click();
   await sleep(700);
@@ -273,8 +273,8 @@ for (const theme of want("1") ? ["light", "dark"] : []) {
     const asks = await sureText(page);
     ok("Change it asks the whole question again", /Before I score anything/.test(asks) && /OpenAI/.test(asks) && /Anthropic/.test(asks), asks.slice(0, 200));
     await sure(page).locator(".key").first().click();
-    await page.waitForFunction(() => /You said yes/.test(document.querySelector("main")?.textContent ?? ""), null, { timeout: 8000 }).catch(() => {});
-    ok("and a yes is on the row at once", /You said yes on/.test(await mainText(page)) && account.meta.ai_consent?.v === VERSION, (await mainText(page)).slice(0, 200));
+    await page.waitForFunction(() => /You agreed/.test(document.querySelector("main")?.textContent ?? ""), null, { timeout: 8000 }).catch(() => {});
+    ok("and a yes is on the row at once", /You agreed on/.test(await mainText(page)) && account.meta.ai_consent?.v === VERSION, (await mainText(page)).slice(0, 200));
   }
   if (theme === "light") {
     // The next recording asks again before anything is scored.
@@ -516,7 +516,7 @@ for (const share of want("4") ? ["none", "text"] : []) {
   const { context, page } = await open({ native: true, share });
   await openData(page);
   const text = await mainText(page);
-  ok(`in the app with ${share === "none" ? "no share sheet" : "a share sheet that takes no files"}, the file is not offered, and deleting still is`, !/as one file/.test(text) && (await page.getByRole("button", { name: "Download your data" }).count()) === 0 && (await page.getByRole("button", { name: /^Delete all \d+ recordings$/ }).count()) === 1, text.slice(0, 260));
+  ok(`in the app with ${share === "none" ? "no share sheet" : "a share sheet that takes no files"}, the file is not offered, and deleting still is`, !/A copy to keep/.test(text) && (await page.getByRole("button", { name: "Download your data" }).count()) === 0 && (await page.getByRole("button", { name: /^Delete all \d+ recordings$/ }).count()) === 1, text.slice(0, 260));
   await context.close();
 }
 if (want("4")) {

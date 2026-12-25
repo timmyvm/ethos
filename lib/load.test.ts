@@ -57,7 +57,7 @@ describe("what a page says when its read did not come", () => {
     expect(readFailure("The Shop", "coins")).toEqual({ title: "The Shop didn’t load", body: "Your coins are safe." });
     expect(readFailure("Your plan", "Nothing about it has changed.")).toEqual({ title: "Your plan didn’t load", body: "Nothing about it has changed." });
     phone(false);
-    expect(readFailure("The Shop", "coins")).toEqual({ title: "The Shop needs a signal", body: "It opens by itself when you’re back." });
+    expect(readFailure("The Shop", "coins")).toEqual({ title: "The Shop needs a signal", body: "It opens by itself when you’re online." });
     expect(readFailure("Your games").title).toBe("Your games need a signal");
   });
 });

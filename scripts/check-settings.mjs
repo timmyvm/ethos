@@ -79,7 +79,7 @@ for (const [at, label, says, is] of [
   ok(`${at}: he answers it`, says.test(reply), reply);
   ok(`${at}: and no answer moved`, (await tops()) === before, `${before} to ${await tops()}`);
   if (at.endsWith("focus")) {
-    const key = page.getByRole("link", { name: /^Start .+ today$/ });
+    const key = page.getByRole("link", { name: /^Work on .+ today$/ });
     ok("Working on: the line says what happens now and what comes next, and the key starts it today", /^\S+ now, then Pace$/.test(line(await page.locator(".asks-line").innerText())) && /^\/rep\?/.test((await key.getAttribute("href")) ?? ""), `${line(await page.locator(".asks-line").innerText())}, ${await key.getAttribute("href")}`);
   }
   await wake(page, at, said, CHOSEN);

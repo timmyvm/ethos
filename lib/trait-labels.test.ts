@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { TRAITS } from "@/content/traits";
 import { sinceDayOneCard } from "@/lib/since-day-one";
 import { openingLine } from "./hostile-view";
-import { MEASURES } from "./lesson-view";
+import { MEASURES } from "./metric-labels";
 import { computeMetrics, type RepMetrics } from "./metrics";
 import { skillRows } from "./numbers";
 import { cameraRows } from "./result-camera";
@@ -27,8 +27,9 @@ function subject(label: string): string {
   return label.replace(RATE, "").trim().toLowerCase();
 }
 
+/** A rate is called by what it is of (MEASURES), and a skill's own label by its name. */
 function traitNamed(label: string) {
-  return TRAITS.find((t) => t.name.toLowerCase() === subject(label));
+  return TRAITS.find((t) => t.name.toLowerCase() === subject(label) || MEASURES[t.id] === label.toLowerCase());
 }
 
 /** Every label the results' Since day one stage draws (lib/since-day-one.ts, #526). */

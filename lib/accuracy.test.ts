@@ -6,6 +6,7 @@ const topic: ColdTopic = {
   id: "t",
   title: "Test topic",
   truth: ["point one", "point two", "point three", "point four"],
+  told: ["one", "two", "three", "four"],
 };
 
 const claim = (

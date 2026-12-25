@@ -28,7 +28,7 @@ describe("the badge it earned", () => {
   const spine = (reps: Row[]): RepSpine[] => reps;
   it("is one this recording won, with what it takes and what they had", () => {
     const reps = [rep("a", 1), rep("b", 2, { ethos_index: 706 })];
-    expect(badgeNow({ id: "b", reps, spine: spine(reps), was: null })).toEqual({ id: "seven", name: "Ethos 700", line: "A number of 700 or more. You got 706.", easy: false });
+    expect(badgeNow({ id: "b", reps, spine: spine(reps), was: null })).toEqual({ id: "seven", name: "Ethos 700", line: "700 or more. You got 706.", easy: false });
   });
   it("is not one an earlier recording had won, and is nothing where there is none", () => {
     const reps = [rep("a", 1, { ethos_index: 720 }), rep("b", 2, { ethos_index: 730 })];

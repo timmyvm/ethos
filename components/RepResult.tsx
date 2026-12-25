@@ -139,7 +139,7 @@ export function RepResult({ result, take, link, groove: cut, no, topic = null, b
     if (!scored) return [];
     const all = foldedRows({ metrics, tier1, scored: !heavy, trend: heavy ? null : trend, coach: heavy ? null : coach?.dimensions, anchors, rules: heavy ? null : rulesNote }).map(measured);
     if (heavy || !accuracy || !topic) return all;
-    const fight = fightOf({ checked: accuracy, truth: topic.truth, words: result.words });
+    const fight = fightOf({ checked: accuracy, truth: topic.told, words: result.words });
     const { points, other } = listedPoints(fight, accuracy.claims);
     return [{ key: "points", name: "Points", count: `${fight.covered} of ${fight.of}`, band: bandOf(accuracy.score), inside: <><b>{accuracy.score} out of 100</b><PointList points={points} other={other} /></> }, ...all];
   }, [scored, heavy, metrics, tier1, trend, coach, anchors, rulesNote, accuracy, topic, result.words]);

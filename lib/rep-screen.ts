@@ -81,7 +81,7 @@ export function askOf(config: RepConfig, cue: Pick<Cue, "kind" | "word" | "last"
   const { topic, heading } = recordingText(config);
   if (config.topic) return { topic: asTitle(topic), tip: bossTip(config.topic.truth.length), also: "" };
   if (config.level !== null) return { topic: asTitle(topic), tip: heading, also: "" };
-  const also = [config.hidePrompt ? "The topic disappears when you start." : "", config.interrupt ? "Demos cuts in once." : ""].filter(Boolean).join(" ");
+  const also = [config.hidePrompt ? "The topic hides when you start." : "", config.interrupt ? "Demos cuts in once." : ""].filter(Boolean).join(" ");
   const said = topic.match(/[^.?!]+[.?!]+/g)?.map((x) => x.trim()) ?? [topic];
   const at = said.length > 1 ? Math.max(0, said.findIndex((x) => x.length > 16)) : 0;
   const rest = said.filter((_, i) => i !== at).join(" ");
@@ -108,7 +108,7 @@ export const bossTip = (points: number): string => `All ${points}, from memory. 
  */
 export function newsBefore(p: { left: number | null; game: boolean; boss: boolean }): string | null {
   if (p.left !== 0 || p.game) return null;
-  return p.boss ? "No number today, and nobody to check your points. Back at midnight." : "This one gets stars, not a number. Numbers are back at midnight.";
+  return p.boss ? "No number today, and I can’t check your points. Both are back at midnight." : "This one gets stars, not a number. Numbers are back at midnight.";
 }
 
 /** Everything the one line over the key could have to say, the first that is true. With nothing to add it is empty: how long is at the end of the line of dots, and Today has just said it. */
@@ -140,7 +140,7 @@ export function overRecord(p: {
   best?: string | null;
 }): OverRecord {
   if (p.waiting) return { kind: "wait", text: p.waiting === "camera" ? "Waiting for the camera" : "Waiting for the mic" };
-  if (p.online === false) return { kind: "offline", text: "You’re offline. It’s kept here and sent when you’re back" };
+  if (p.online === false) return { kind: "offline", text: "You’re offline. It\u00a0sends\u00a0itself\u00a0when\u00a0you’re\u00a0online" };
   if (p.noVideo) return { kind: "no-video", text: "Video couldn’t load. Voice works" };
   if (p.video) return { kind: "video", text: "The video never leaves this device.", privacy: true };
   if (p.news) return { kind: "first", text: "The mic is only on while you record.", privacy: true };

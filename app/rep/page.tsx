@@ -2381,11 +2381,11 @@ function RepScreen() {
      the place it stood says where it is. */
   const topicNow = live && config.hidePrompt ? "From memory now" : !live && config.revealOnRecord ? "The question comes when you press Record" : ask.topic;
 
-  /* A tip yields to Demos: from a second before he may cut in until his line is gone (F1). */
+  /* A tip yields to Demos: from a second before he may cut in until his line is gone (F1). On somebody's very first there are none but the last: they were told to just talk. */
   const cutPlan = live ? (recRef.current?.cutPlan ?? []) : [];
   const tipNow =
     live && !yieldsToCutIn(seconds, cutPlan)
-      ? liveTipAt(seconds, goal, video, liveTipsFor({ game: game?.id, tips: config.tips }))
+      ? liveTipAt(seconds, goal, video, liveTipsFor({ game: game?.id, tips: first ? [] : config.tips }))
       : null;
   const tip = live
     ? liveSays({ seconds, goal, cap: config.maxSeconds, tip: tipNow, line: config.kind === "boss" ? (config.tips[0] ?? ask.tip) : ask.tip })

@@ -441,7 +441,7 @@ const CHECKS = {
     await on({ seed: waiting, routes: { "**/api/analyze": never } }, async (page) => {
       await page.waitForSelector(WAITS, { timeout: 20000 });
       const said = await page.locator(".today-foot").innerText();
-      ok("a recording that has not been sent says that it is one, and safe", /^Your 1:02 recording is safe\s+(It hasn’t been sent yet|Sending it now)$/.test(said.trim()), said.replace(/\n/g, " / "));
+      ok("a recording that has not been sent says that it is one, and safe", /^Your 1:02 recording is safe\s+(It sends itself, or you can send it now|Sending it now)$/.test(said.trim()), said.replace(/\n/g, " / "));
       ok("today is done, and nobody is told that it is on the record", /^That’s today done\s+It goes on the record once it’s sent\.$/.test(await page.locator(".today-ask").innerText()), await page.locator(".today-ask").innerText());
       ok("nothing on the page deletes it", !/delete/i.test(await page.locator("body").innerText()) && (await page.locator(".today [data-danger]").count()) === 0);
       await page.click(WAITS);

@@ -129,7 +129,7 @@ describe("reminderCopy with a carried cue", () => {
       expect(reminderCopy({ hour: 18, onTime: true, last, cue: c }).body).toBe(`${warmupLead(c)}. ${cueTitle(c)}.`);
     }
     expect(EACH.map((c) => reminderCopy({ hour: 18, onTime: true, last, cue: c }).body)).toEqual([
-      "Last time, “like” 9 times. Pause where “like” was.",
+      "Last time, “like” 9 times. Pause where the “like” was.",
       "Last time, 3 pauses mid-sentence. Pause between sentences.",
       "Last time, 2 pauses had an um. Keep each pause silent.",
       "Last time, no pauses between sentences. Pause once after a full sentence.",
@@ -175,7 +175,7 @@ describe("reminderCopy with a carried cue", () => {
 
   it("counts one as one", () => {
     expect(reminderCopy({ hour: 18, onTime: true, last, cue: cue("filler", "um", 1) }).body).toBe(
-      "Last time, “um” once. Pause where “um” was."
+      "Last time, “um” once. Pause where the “um” was."
     );
     expect(reminderCopy({ hour: 18, onTime: true, last, cue: cue("restarts", null, 1) }).body).toBe(
       "Last time, 1 sentence restart. Pause, then finish the sentence."

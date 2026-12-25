@@ -155,8 +155,9 @@ describe("somebody with recordings and no account", () => {
 
 describe("the rows at the foot", () => {
   it("say what each page holds", () => {
-    expect(sayValue(5)).toBe("5 saved");
-    expect(sayNote(5, 3)).toBe("3 to try out loud today");
+    expect(sayValue(5)).toBe("5 phrases");
+    expect(sayValue(1)).toBe("1 phrase");
+    expect(sayNote(5, 3)).toBe("3 to say out loud today");
     expect(sayNote(5, 0)).toBeNull();
     /* before there is anything on it, the row says what it is */
     expect(sayValue(0)).toBeUndefined();

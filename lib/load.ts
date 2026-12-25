@@ -76,11 +76,12 @@ export async function readable<T>(
   }
 }
 
-/** What a page that is waiting for a signal says. */
-export const noSignal = (subject: string): { title: string; body: string } => ({
-  title: `${subject} ${/s$/.test(subject) ? "need" : "needs"} a signal`,
-  body: "It opens by itself when you’re back.",
-});
+/** What a page that is waiting for a signal says, and the line under it: the Shop opens by itself, and the lessons by themselves. */
+export const opensItself = (title: string): string => (/\bneed a signal$/.test(title) ? "They open by themselves when you’re online." : "It opens by itself when you’re online.");
+export const noSignal = (subject: string): { title: string; body: string } => {
+  const title = `${subject} ${/s$/.test(subject) ? "need" : "needs"} a signal`;
+  return { title, body: opensItself(title) };
+};
 
 /**
  * What a page says when its read did not come, by whether the phone has a signal at all. Kept here so

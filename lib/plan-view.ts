@@ -520,7 +520,7 @@ export const CODE_COPY = {
   help: "Exactly as you got it, capitals and all.",
   wants: "Type your code",
   unlock: "Unlock",
-  first: "Do one recording first, then the code has somewhere to land.",
+  first: "Talk once first. Then the code has somewhere to go.",
   failed: "That didn’t go through. Try again.",
 } as const;
 
@@ -752,7 +752,7 @@ export function keepLine(view: PlanView, today: Date): string | null {
  */
 export function cancelAsk(view: PlanView, today: Date, native: boolean): { goes: string; stays: string; again: boolean } {
   const anew = native ? "" : ` A new plan starts at ${aud(FIRST_PRICE_CENTS)}.`;
-  const stays = "Every recording, star and day\u00a0in\u00a0a\u00a0row.";
+  const stays = "Every recording and star, and your days\u00a0in\u00a0a\u00a0row.";
   if (view.declined) return { goes: `Premium, now.${anew}`, stays: `${stays} What was declined is never taken.`, again: false };
   const end = spokenEndOf(view, today);
   return { goes: `Numbers past ${DAILY_GRANT}\u00a0a\u00a0day, and your Log past ${FREE_DAYS}\u00a0days, ${end ? `on ${end}` : "when this month ends"}.${anew}`, stays, again: true };

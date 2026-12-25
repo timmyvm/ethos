@@ -49,5 +49,5 @@ export function OfflineNote() {
   /* they have left the page: what did not load there is opened for the first time again (lib/again.ts) */
   useEffect(() => forgetTries, [path]);
 
-  return shown ? <Strip look="offline" title="You’re offline" line="Talk anyway. It sends itself later." done={done} onGone={() => setShown(false)} /> : null;
+  return shown ? <Strip look="offline" title="You’re offline, but talk anyway" line="It sends itself when you’re online" done={done} onGone={() => setShown(false)} /> : null;
 }

@@ -42,7 +42,7 @@ const TOO_SHORT = took(
 const TOPICS_SRC = readFileSync(new URL("../lib/cold-topics.ts", import.meta.url), "utf8");
 const topicOf = (id) => {
   const it = TOPICS_SRC.slice(TOPICS_SRC.indexOf(`id: "${id}"`));
-  return { title: JSON.parse(it.match(/title: (".*?")/)[1]), truth: JSON.parse(`[${it.slice(it.indexOf("[") + 1, it.indexOf("]")).trim().replace(/,$/, "")}]`) };
+  return { title: JSON.parse(it.match(/title: (".*?")/)[1]), truth: JSON.parse(`[${it.slice(it.indexOf("[", it.indexOf("told: ")) + 1, it.indexOf("]", it.indexOf("told: "))).trim().replace(/,$/, "")}]`) };
 };
 function bossSaid(id, text, points, wrong = [], over = {}) {
   let t = 0.6;

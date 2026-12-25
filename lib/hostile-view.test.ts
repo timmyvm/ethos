@@ -66,7 +66,7 @@ describe("over the key", () => {
   it("is nothing, unless the phone is asking for its mic or an answer will have to wait", () => {
     expect(overKey({ waiting: false, online: true })).toEqual({ text: "" });
     expect(overKey({ waiting: true, online: false }).kind).toBe("wait");
-    expect(overKey({ waiting: false, online: false }).text).toMatch(/kept here and sent/);
+    expect(overKey({ waiting: false, online: false }).text.replace(/\u00a0/g, " ")).toBe("You’re offline. It sends itself when you’re online");
   });
 });
 
@@ -115,7 +115,7 @@ describe("as big as it can be said", () => {
 
 describe("a round that comes to nothing", () => {
   it("none left: that they are had, and when the next one is", () => {
-    expect(todaysRounds("tomorrow at 7:24 am")).toEqual({ title: "That’s today’s rounds", line: "The next one is tomorrow at 7:24 am." });
+    expect(todaysRounds("tomorrow at 7:24 am")).toEqual({ title: "You’ve had today’s rounds", line: "The next one is tomorrow at 7:24 am." });
   });
 
   it("one turned away is said to be lost there and then, and goes only if a round opens while they look at it", () => {
@@ -186,7 +186,7 @@ describe("one that did not go", () => {
     const o = send({ status: 0, data: null, online: false });
     expect(o.kept).toBe(true);
     expect(o.title).toBe("Your 0:41 isn’t sent yet");
-    expect(o.tap).toMatchObject({ label: "Waiting for a connection", disabled: true });
+    expect(o.tap).toMatchObject({ label: "Waiting for a signal", disabled: true });
     expect(o.links.map((l) => l.kind)).toEqual(["record"]);
   });
 
@@ -202,7 +202,7 @@ describe("one that did not go", () => {
     const o = send({ status: 429, data: { error: "That’s a lot of practice in one hour. It opens again in about 40 minutes.", retryAfterS: 2400 } });
     expect(o.sendsAt?.getTime()).toBe(NOW.getTime() + 2_400_000);
     expect(o.tap).toMatchObject({ label: "Sends at 9:40", disabled: true });
-    expect(o.body).toBe("That’s a lot of practice in one hour. It sends at 9:40, if you’re still here.");
+    expect(o.body).toBe("That’s a lot of talking in one hour. It sends at 9:40, if you’re still here.");
     /* and nobody is asked to keep a screen open until tomorrow */
     const day = send({ status: 429, data: { window: "day", error: "x", retryAfterS: 66_000 }, clock: (d) => `${clock(d)} am` });
     expect(day.body).toMatch(/^That’s [^.]+\. It sends [^.]+ am, if you’re still here\.$/);
@@ -238,10 +238,10 @@ describe("one that did not go", () => {
     expect(on).toMatchObject({ kept: true, title: "The verdict didn’t come back", tap: { kind: "send", label: "Get the verdict", disabled: false } });
     expect(on.links).toEqual([]);
     const later = noVerdict({ online: true, status: 429, data: { error: "That’s a lot of practice in one hour.", retryAfterS: 2400 }, now: NOW, clock });
-    expect(later).toMatchObject({ kept: true, body: "That’s a lot of practice in one hour. It comes at 9:40, if you’re still here.", tap: { label: "Comes at 9:40", disabled: true }, links: [] });
+    expect(later).toMatchObject({ kept: true, body: "That’s a lot of talking in one hour. It comes at 9:40, if you’re still here.", tap: { label: "Comes at 9:40", disabled: true }, links: [] });
     expect(later.sendsAt?.getTime()).toBe(NOW.getTime() + 2_400_000);
     const off = noVerdict({ online: false });
-    expect(off.tap).toMatchObject({ label: "Waiting for a connection", disabled: true });
+    expect(off.tap).toMatchObject({ label: "Waiting for a signal", disabled: true });
     expect(off.links).toEqual([]);
   });
 });

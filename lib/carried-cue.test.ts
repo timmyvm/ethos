@@ -214,7 +214,7 @@ describe("its words: what to do instead", () => {
     { kind: "repeat", word: "really" },
   ];
   it("says the filler's replacement is a pause, and names the word every time (plan section 9, idea 5; #493)", () => {
-    expect(cueTitle({ kind: "filler", word: "like" })).toBe("Pause where “like” was");
+    expect(cueTitle({ kind: "filler", word: "like" })).toBe("Pause where the “like” was");
     expect(cueTitle({ kind: "restarts", word: null })).toBe("Pause, then finish the sentence");
   });
   it("every cue is one short sentence, no dash, a title without a stop", () => {

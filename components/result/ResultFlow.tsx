@@ -68,7 +68,7 @@ import { keptCount } from "@/lib/kept-count";
 import { ladderState, type LadderRow } from "@/lib/ladder";
 import { parsePracticeId } from "@/lib/lesson-progress";
 import { closedHere } from "@/lib/lesson-view";
-import { grooveFor, skillFor, type Said as SaidRow } from "@/lib/life";
+import { grooveFor, isOnRecord, skillFor, type Said as SaidRow } from "@/lib/life";
 import { closeGoals, HELD_MIN_S, isCloseGoal } from "@/lib/metrics";
 import { gateMoment, gatesShown, markGateShown } from "@/lib/onboarding";
 import { onRecordNow } from "@/lib/on-record";
@@ -90,7 +90,7 @@ import type { RewardMoment } from "@/lib/rewards";
 import { markOffered, offeredOn, rideOffer, type RideTo } from "@/lib/ride-win";
 import type { GameRound } from "@/lib/round";
 import { ladderView } from "@/lib/round-copy";
-import { RUN_BACK_TAKES } from "@/lib/run-back";
+import { RUN_BACK_TAKES, takenToday } from "@/lib/run-back";
 import { said as saidPieces } from "@/lib/said";
 import { proofIn, type Swap, type SwapStates } from "@/lib/say";
 import { markHeard } from "@/lib/say-store";
@@ -251,7 +251,7 @@ export function Results(p: ResultsProps) {
 
   /* ----------------------------------------------------- the week's boss */
   /* its points, where the fact check came back: with none there is nothing to say about them */
-  const [fight] = useState(() => (boss && scorable && result.accuracy && config.topic ? fightOf({ checked: result.accuracy, truth: config.topic.truth, words: result.words }) : null));
+  const [fight] = useState(() => (boss && scorable && result.accuracy && config.topic ? fightOf({ checked: result.accuracy, truth: config.topic.told, words: result.words }) : null));
   const bossWon = boss && scorable && !heavy && bossBeaten({ index: result.ethosIndex, stars: metrics.stars, last: p.bossBefore, all: !!fight && fight.covered === fight.of });
 
   /*
@@ -524,6 +524,9 @@ export function Results(p: ResultsProps) {
     level: went,
     best: other ? { title: other.headline, line: other.detail } : null,
     earned: presence && premium ? presenceLine({ score: presence.metrics.presenceScore, previous: result.previousPresence ?? null }) : null,
+    /* whose turn it is among his lines: one a day, and the next ones made that day are only counted */
+    day: Math.floor(new Date().setHours(12) / 86_400_000),
+    today: 1 + takenToday(spineNow.filter((r) => r.id !== result.repId && isOnRecord(r)), new Date()),
   }) : null;
   /* what it lands on is what it says */
   const lands: Lands = way.line || !note ? "groove" : note.turned ? ({ badge: "badge", game: "mastered", lesson: "lesson" } as const)[note.turned.kind] : bossWon ? "boss" : went && note.title === went.title ? "level" : "groove";

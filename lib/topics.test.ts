@@ -86,6 +86,9 @@ const year = TOPICS.filter((t) => num(t) > 60);
 /** The most a new topic may run. A proxy: "Explain how to start a conversation with a stranger" (51) ran four lines at 375 and was cut; the camera (scripts/look-topics.mjs fit) is the real check. */
 const NEW_MAX = 48;
 
+/** What a pitch is asked for with. */
+const SELLS = /^(Pitch|Sell|Make the case for|Talk [^,]+ into) /;
+
 describe("the pool", () => {
   it("is one for every day of the year", () => {
     expect(TOPICS.length).toBe(365);
@@ -137,10 +140,16 @@ describe("the pool", () => {
 
   it("says each shape the way the shape asks", () => {
     for (const t of TOPICS) {
-      const lead = t.shape === "explain" ? /^Explain / : t.shape === "pitch" ? /^Pitch / : null;
+      const lead = t.shape === "explain" ? /^Explain / : t.shape === "pitch" ? SELLS : null;
       if (lead) expect([t.id, lead.test(t.prompt)]).toEqual([t.id, true]);
-      else expect([t.id, /^(Explain|Pitch) /.test(t.prompt)]).toEqual([t.id, false]);
+      else expect([t.id, /^Explain /.test(t.prompt) || SELLS.test(t.prompt)]).toEqual([t.id, false]);
     }
+  });
+
+  /* A pitch is what a word like it is on a slide. The first sixty keep the words their recordings show; after them it is one in ten at the most. */
+  it("says “Pitch” once in ten, past the first sixty", () => {
+    const later = TOPICS.slice(60);
+    expect(later.filter((t) => t.prompt.startsWith("Pitch ")).length).toBeLessThanOrEqual(later.length / 10);
   });
 });
 

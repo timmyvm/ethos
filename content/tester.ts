@@ -90,7 +90,7 @@ export const CODE_COPY = {
   /** The server's sentences, kept here so the route and its tests agree. */
   wrong: "That code doesn’t match. Check it and try again.",
   tooMany: "Too many tries. Give it an hour.",
-  offline: "The server didn’t answer. Try again.",
+  offline: "Ethos didn’t answer. Try again.",
   /** Every place in the test is taken (TESTER_LIMIT). */
   full: "Testing is full. Message Timothy.",
 } as const;

@@ -17,8 +17,8 @@ const plain = (line: string) => { expect(line).not.toMatch(/—|–|!/); expect(
 
 describe("what the line of them says", () => {
   it("is how many they now say, of all there are", () => {
-    expect(lineSays({ n: 3, m: 10 })).toBe("You say 3 of 10 on your own now");
-    expect(lineSays({ n: 10, m: 10 })).toBe("You say all 10 on your own now");
+    expect(lineSays({ n: 3, m: 10 })).toBe("You say 3 of 10 now");
+    expect(lineSays({ n: 10, m: 10 })).toBe("You say all 10 now");
   });
   /* a row of dots with nothing standing in it is the riddle Timothy asked about: until one stands there is no line, and the list says what it is for */
   it("and what is under it says what it is for, before there is one of them to say so", () => {
@@ -27,7 +27,7 @@ describe("what the line of them says", () => {
   /* two green sticks side by side and nothing else is a pause mark */
   it("is not there for one phrase or for two, and then the list says it; and it is never said twice", () => {
     const over = [[3, 10], [1, 2], [2, 2], [1, 1], [3, 3]].map(([n, m]) => [m >= LEAST_PLACES ? lineSays({ n, m }) : null, nowTitle({ n, m })]);
-    expect(over).toEqual([["You say 3 of 10 on your own now", "You say these now"], [null, "You say this now"], [null, "You say both now"], [null, "You say this now"], ["You say all 3 on your own now", null]]);
+    expect(over).toEqual([["You say 3 of 10 now", "Yours now"], [null, "You say this now"], [null, "You say both now"], [null, "You say this now"], ["You say all 3 now", null]]);
   });
   it("and the key says what pressing it does, whatever is left of today's", () => {
     expect([3, 2, 1, 0].map(keySays)).toEqual(["Say 3 out loud", "Say 2 out loud", "Say it out loud", "Talk for a minute"]);

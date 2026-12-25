@@ -15,14 +15,14 @@ const said = (v: ReturnType<typeof roundView>) => `${v.title}: ${v.number} ${v.c
 
 const EVERY: [Game, GameRound, string][] = [
   [QA, qa(), "You held it: 1.2s before you answered"],
-  [QA, qa({ cutIns: [fact({ gap: 1.4 }), fact({ at: 30, gap: 1.1 })] }), "You held them both: 1.1s before you answered, the shorter time"],
+  [QA, qa({ cutIns: [fact({ gap: 1.4 }), fact({ at: 30, gap: 1.1 })] }), "You held them both: 1.1s before you answered, the shorter of the two"],
   [QA, qa({ cutIns: [fact({ gap: 0.77, verdict: "breath" })] }), "You were too quick: 0.77s before you answered. It takes 0.8s."],
   [QA, qa({ cutIns: [fact({ gap: 3.9, verdict: "long" })] }), "You left me hanging: 3.9s before you answered. 3.5s is the most."],
   [QA, qa({ cutIns: [fact({ verdict: "filled", fillerWord: "um", fillerAt: 17.6 })] }), "You filled it with an um: 1.2s of quiet, but for that"],
   [QA, qa({ cutIns: [fact({ verdict: "filled", fillerWord: "like", fillerAt: 17.6 })] }), "You filled it with a “like”: 1.2s of quiet, but for that"],
   [QA, qa({ cutIns: [fact({ verdict: "filled", fillerAt: 17.6 })] }), "There was a sound in it: 1.2s of quiet, but for that sound"],
   [QA, qa({ cutIns: [fact({ gap: 0.1, verdict: "through" })] }), "You talked straight over me: 0.1s between me and your next word"],
-  [QA, qa({ cutIns: [fact({ spokeAfter: 3 })] }), "You held it, then stopped: 3.0s of talking after that. It takes 5."],
+  [QA, qa({ cutIns: [fact({ spokeAfter: 3 })] }), "You held it, then stopped: 3.0s of talking after that. It takes 5s."],
   [RUSH, rush(), "You beat the clock: 2.6s left when you finished"],
   [RUSH, rush({ stoppedBy: "clock", landed: false }), "The clock got you: 0:30 and you were still going"],
   [RUSH, rush({ lastWord: 12, spare: 18, landed: false }), "You stopped early: 0:12 when you finished. It counts from halfway."],
@@ -64,7 +64,7 @@ describe("what it opens", () => {
   const at = (o: Partial<LadderState> = {}): LadderState => ({ open: 1, counted: 0, of: 2, countedToday: false, mastered: false, best: { 1: null, 2: null, 3: null }, chain: 0, ...o });
   const opens = (now: LadderState, o: Partial<Parameters<typeof whatOpens>[0]> = {}) => whatOpens({ before: now, now, counted: true, won: true, ...o });
   it("is said once, plainly: how many more, and that they have to be on days of their own", () => {
-    expect(opens(at())).toBe("Two wins on two different days open level 2.");
+    expect(opens(at())).toBe("Win on two days to open level 2.");
     expect(opens(at({ counted: 1, countedToday: true }))).toBe("One more win on another day opens level 2.");
     expect(opens(at({ counted: 1 }))).toBe("One more win opens level 2.");
     expect(opens(at({ open: 3, of: 3, counted: 1, countedToday: true }))).toBe("Two more wins with three stars on other days master it.");
@@ -72,11 +72,11 @@ describe("what it opens", () => {
   });
   it("says a level that this one opened, and only where it is known that it was this one", () => {
     expect(opens(at({ open: 2 }), { before: at({ counted: 1 }) })).toBe("That opens level 2.");
-    expect(opens(at({ open: 2 }), { before: null })).toBe("Two wins on two different days open level 3.");
+    expect(opens(at({ open: 2 }), { before: null })).toBe("Win on two days to open level 3.");
     expect(opens(at({ open: 3, of: 3, mastered: true }), { before: at({ open: 3, of: 3, counted: 2 }) })).toBe("That masters it.");
     expect(opens(at({ open: 3, of: 3, mastered: true }))).toBe("You’ve already mastered it.");
   });
   it("says why a win did not count", () => {
-    expect(opens(at(), { counted: false })).toBe("It takes two stars to count. Two wins on two different days open level 2.");
+    expect(opens(at(), { counted: false })).toBe("It takes two stars to count. Win on two days to open level 2.");
   });
 });

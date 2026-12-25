@@ -391,7 +391,7 @@ export default function BossPage() {
           {done ? null : <p className={topic && !reel.rolling ? "boss-beats" : "boss-beats invisible"}>{beatsHim(points, last).map((s) => <span key={s}>{s} </span>)}</p>}
         </FlowBody>
         <Foot>
-          {!online && !done ? <p role="status" data-says="offline" className="text-caption text-ink-2">You’re offline. It’s scored when you’re back.</p> : null}
+          {!online && !done ? <p role="status" data-says="offline" className="text-caption text-ink-2">You’re offline. It sends itself when you’re online.</p> : null}
           {/* one they have deleted took the week all the same (lib/spent.ts), and there is nothing of it to open */}
           {done
             ? takeId ? <KeyLink href={`/rep/${takeId}?from=boss`}>See how it went</KeyLink> : <Key onClick={leave}>Back to {parent.label}</Key>

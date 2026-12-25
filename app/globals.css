@@ -2794,9 +2794,10 @@ button.tr-disc { --depth: 7px; --face: var(--go); --on-label: #fff; --label-face
   .tail-lies > .skeleton.you-tail-dots { position: absolute; right: 0; height: 4px; }
 
   /* a skill: its name, its line, its number and how that went, and that it opens. The lines stand in one column whatever the words are, and give way before the words do */
-  .skill { min-height: 62px; }
+  .skill { min-height: 62px; padding-block: 3px; }
   .skill[data-still] { cursor: default; }
-  .skill-name { flex: none; width: clamp(106px, 30.5vw, 128px); }
+  .skill-name { flex: none; width: clamp(106px, 30.5vw, 128px); line-height: 22px; }
+  .skill-name > small { line-height: 17px; }
   .skill-bars { flex: 1 1 0; min-width: 0; max-width: 118px; container-type: inline-size; }
   .skill-bars > .line > i { transition-delay: calc(var(--k) * 14ms); }
   @container (max-width: 44px) { .skill-bars > .line { display: none; } }

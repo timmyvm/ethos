@@ -11,9 +11,9 @@ import { SINCE_LINE } from "./since-day-one";
  * the free allowance says the meter's own number.
  */
 describe("the free allowance in words (#514)", () => {
-  it("says 3 scored recordings a day, from the meter's own number", () => {
+  it("says 3 numbers a day, from the meter's own number", () => {
     expect(DAILY_GRANT).toBe(3);
-    expect(CAPPED_REASON).toBe("3 scored recordings a day free");
+    expect(CAPPED_REASON).toBe("3 numbers a day are free");
     expect(SCORED_BENEFIT).toBe("Every recording scored");
   });
 

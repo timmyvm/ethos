@@ -125,20 +125,20 @@ describe("busy days (plan 4.2)", () => {
 
 describe("Is it worth it?", () => {
   it("a busy day or more says their own days", () => {
-    expect(worthAnswer({ busy: 4, trial: "7 days", cancelBy: "Tue 22 Dec" })).toBe(`On 4 of your last 14 days you went past the free ${DAILY_GRANT} scored recordings.`);
+    expect(worthAnswer({ busy: 4, trial: "7 days", cancelBy: "Tue 22 Dec" })).toBe(`On 4 of your last 14 days you went past your ${DAILY_GRANT} free numbers.`);
   });
 
   it("none, or a failed read, with a trial: its cancel-by date, and no length to outrun it", () => {
     // The cancel-by date comes about two days before the trial's end, so "use it for 7 days, then decide by" that date said two things at once.
-    const want = "Use it the way you practise now, then decide by Mon 21 Dec. Your recordings stay on your account either way.";
+    const want = "Find out free. Practise as you do now, then decide by Mon 21 Dec. Your recordings stay on your account either way.";
     for (const busy of [0, null]) expect(worthAnswer({ busy, trial: "7 days", cancelBy: "Mon 21 Dec" })).toBe(want);
     expect(want).not.toMatch(/\d+ days?\b.*decide by/);
   });
 
   it("none, or a failed read, and no trial or no date for one: what free keeps, from the meter's and the Log's own numbers", () => {
-    const want = `Free keeps ${DAILY_GRANT} scored recordings a day, and your Log shows day 1 and the last ${FREE_DAYS} days. The list here is what Premium adds.`;
+    const want = `Free gives you ${DAILY_GRANT} numbers a day, and your Log shows day 1 and the last ${FREE_DAYS} days. The list here is what Premium adds.`;
     for (const busy of [0, null]) for (const trial of ["7 days", null]) expect(worthAnswer({ busy, trial, cancelBy: null })).toBe(want);
-    expect(want).toMatch(/^Free keeps 3 .* the last 7 days\./);
+    expect(want).toMatch(/^Free gives you 3 .* the last 7 days\./);
   });
 });
 
@@ -353,7 +353,7 @@ describe("the money states", () => {
   });
 
   it("says why nothing was bought by its cause, and never blames the payment for the network", () => {
-    expect(MONEY_LINES.offline.text).toBe("You’re offline. Try again once you’re back.");
+    expect(MONEY_LINES.offline.text).toBe("You’re offline. Connect, then try again.");
     for (const why of ["The Internet connection appears to be offline.", "Cannot connect to iTunes Store"]) expect(buyFailedLine(why, true)).toBe(MONEY_LINES.offline);
     expect(buyFailedLine("The App Store is unavailable", false)).toBe(MONEY_LINES.offline);
     expect(buyFailedLine("The App Store is unavailable", true)).toBe(MONEY_LINES.failed);

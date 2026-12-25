@@ -46,7 +46,7 @@ describe("a row", () => {
   });
 
   it("that acts has a small key with the verb on it, whose whole sentence is its name", () => {
-    const html = draw(Rows.KeyRow, { label: "Everything, as one file", note: "Every recording.", action: "Download", name: "Download your data", onClick: () => {} });
+    const html = draw(Rows.KeyRow, { label: "A copy to keep", note: "Every recording.", action: "Download", name: "Download your data", onClick: () => {} });
     expect(html).toMatch(/<button[^>]*aria-label="Download your data"[^>]*>(?:<span[^>]*>)*Download/);
     expect(html).not.toMatch(CHEVRON);
     // The row is not a button round a button.

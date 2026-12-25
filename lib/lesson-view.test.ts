@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { LESSONS, lessonById, lessonFor } from "@/content/lessons";
 import { TRAITS } from "@/content/traits";
-import { ALL_DONE, ALL_FIFTEEN, MEASURES, allLine, closedHere, doneOf, isNewTo, lessonHref, lessonView, measureOf, nextOf, ringsLabel } from "./lesson-view";
+import { MEASURES } from "./metric-labels";
+import { ALL_DONE, ALL_FIFTEEN, allLine, closedHere, doneOf, isNewTo, lessonHref, lessonView, measureOf, nextOf, ringsLabel } from "./lesson-view";
 import { lifeOf, type Filed } from "./life";
 import { resolveRepConfig } from "./rep-config";
 

@@ -179,7 +179,7 @@ export function GuestLeaving() {
   }
   return (
     <>
-      <RedRow look="settings-guest-out" busy={reading} onPress={() => void ask()}>Sign out and delete everything here</RedRow>
+      <RedRow look="settings-guest-out" busy={reading} onPress={() => void ask()}>Sign out and delete it all</RedRow>
       {known ? <p className="go-foot">{APPLE_BILLING.guest}</p> : null}
       {asking ? (
         <Confirm

@@ -527,7 +527,7 @@ function resentToEarlier(
  * failure until then, and the console line is what makes it visible.
  */
 export const SLOW_EMAIL_NOTE =
-  "The email server was slow, so the mail may take a few minutes. Nothing there after that? Send it again.";
+  "The post is slow today. Nothing there in a few minutes? Send it again.";
 
 export function emailTimedOut(message: string): boolean {
   const m = message.toLowerCase();
@@ -1232,7 +1232,7 @@ async function guestSignIn(password: string): Promise<AuthResult> {
       body: JSON.stringify({ email: GUEST_LOGIN_EMAIL, password }),
     });
   } catch {
-    return { ok: false, error: "The server didn’t answer. Try again." };
+    return { ok: false, error: "Ethos didn’t answer. Try again." };
   }
   const body = (await res.json().catch(() => null)) as {
     error?: string;
@@ -1368,7 +1368,7 @@ export async function deleteAccount({ plan = false }: { plan?: boolean } = {}): 
   const token = data.session?.access_token;
   if (!token) {
     /* Nobody there to renew a token that has run out is not signed out. */
-    if (unread && !sessionOver(unread)) return { ok: false, error: "The server didn’t answer. Nothing was deleted; try again." };
+    if (unread && !sessionOver(unread)) return { ok: false, error: "Ethos didn’t answer. Nothing was deleted; try again." };
     return { ok: false, error: "You’re signed out, so nothing was deleted. Sign in, then try again." };
   }
   let res: Response;
@@ -1381,8 +1381,8 @@ export async function deleteAccount({ plan = false }: { plan?: boolean } = {}): 
     return {
       ok: false,
       error: plan
-        ? `The server didn’t answer. ${PLAN_MAY_HAVE_ENDED}`
-        : "The server didn’t answer. Nothing was deleted; try again.",
+        ? `Ethos didn’t answer. ${PLAN_MAY_HAVE_ENDED}`
+        : "Ethos didn’t answer. Nothing was deleted; try again.",
     };
   }
   const body = (await res.json().catch(() => null)) as {
@@ -1412,7 +1412,7 @@ export const APPLE_LINES = {
   /** The auth server has no Apple provider for this app (Supabase, T10). */
   notSetUp: "Sign in with Apple isn’t ready yet. Use your email for now.",
   /** The server never answered. */
-  offline: "The server didn’t answer. Try again.",
+  offline: "Ethos didn’t answer. Try again.",
   /** Anything else Apple's token met on the way in. */
   failed: "Apple didn’t sign you in. Try again.",
 } as const;
@@ -1436,9 +1436,9 @@ export const AUTH_OFFLINE = "You’re offline. Connect, then try again.";
  * online (a captive Wi-Fi, a server down): "You're offline" would be a
  * guess, so it says what is known.
  */
-export const AUTH_NO_ANSWER = "Ethos’s sign-in server didn’t answer. Try again in a minute.";
+export const AUTH_NO_ANSWER = "Ethos didn’t answer. Try again in a minute.";
 /** The auth server answered with a 5xx: its failure, said as one. */
-export const AUTH_SERVER_FAILED = "Ethos’s sign-in server failed. Try again in a minute.";
+export const AUTH_SERVER_FAILED = "Ethos didn’t answer. Try again in a minute.";
 
 /** What the auth server or the network answered, as much of it as humanise reads (supabase-js's AuthError). */
 type AuthFailure = { message: string; name?: string; status?: number; code?: string };
@@ -1537,7 +1537,7 @@ export function humanise(error: string | AuthFailure, provider: "google" | "appl
     // synchronously, and a hung SMTP connection eats its whole 10s
     // budget — the request often completes AFTER this error reached
     // the user, so "check your inbox anyway" is honest advice.
-    return "The email server took too long. Check your inbox anyway: the email often still arrives.";
+    return "That took too long. Check your inbox: it may have gone all the same.";
   }
   if (m.includes("weak") || m.includes("password should be")) {
     return `Use ${MIN_PASSWORD} characters or more.`;

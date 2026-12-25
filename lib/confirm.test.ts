@@ -76,7 +76,7 @@ describe("everything that can't be taken back asks through it", () => {
     expect(everywhere).toMatch(/tone="go"/);
     // Signing out of a guest account deletes it: it is red, it says so on the row and on the key, and the plan that keeps billing is named.
     const [guest] = asks(LEAVING).filter((s) => s.includes("This guest account, and every recording on it."));
-    expect(read(LEAVING)).toMatch(/<RedRow look="settings-guest-out"[^>]*onPress=\{\(\) => void ask\(\)\}>Sign out and delete everything here<\/RedRow>/);
+    expect(read(LEAVING)).toMatch(/<RedRow look="settings-guest-out"[^>]*onPress=\{\(\) => void ask\(\)\}>Sign out and delete it all<\/RedRow>/);
     expect(guest).toMatch(/action="Delete it and sign out"/);
     expect(guest).toMatch(/APPLE_BILLING\.guest/);
     expect(guest).not.toMatch(/tone=/);

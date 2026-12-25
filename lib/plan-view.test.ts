@@ -461,8 +461,8 @@ describe("Cancel Premium?", () => {
   it("says what goes and on what day, what a new plan starts at, and that everything they made stays", () => {
     expect(CANCEL_COPY).toEqual({ title: "Cancel Premium?", action: "Cancel it", keep: "Keep Premium" });
     expect(cancelAsk(view(ROWS.active3), TODAY, false)).toEqual({
-      goes: "Scores past 3\u00a0a\u00a0day, and your Log past 7\u00a0days, on 24 November. A new plan starts at A$12.99.",
-      stays: "Every recording, star and day\u00a0in\u00a0a\u00a0row.",
+      goes: "Numbers past 3\u00a0a\u00a0day, and your Log past 7\u00a0days, on 24 November. A new plan starts at A$12.99.",
+      stays: "Every recording and star, and your days\u00a0in\u00a0a\u00a0row.",
       again: true,
     });
     expect([DAILY_GRANT, FREE_DAYS, formatAud(FIRST_PRICE_CENTS)]).toEqual([3, 7, "A$12.99"]);
@@ -471,12 +471,12 @@ describe("Cancel Premium?", () => {
 
   it("of a declined plan says that Premium goes now, because lib/billing.ts cancelPlan ends it there and then and voids what was being tried, and that this cannot be taken back", () => {
     for (const v of [view(ROWS.pastDue), view(ROWS.unpaid, FREE_PROFILE)]) {
-      expect(cancelAsk(v, TODAY, false)).toEqual({ goes: "Premium, now. A new plan starts at A$12.99.", stays: "Every recording, star and day\u00a0in\u00a0a\u00a0row. What was declined is never taken.", again: false });
+      expect(cancelAsk(v, TODAY, false)).toEqual({ goes: "Premium, now. A new plan starts at A$12.99.", stays: "Every recording and star, and your days\u00a0in\u00a0a\u00a0row. What was declined is never taken.", again: false });
     }
   });
 
   it("names no price in the app", () => {
-    expect(cancelAsk(view(ROWS.active3), TODAY, true).goes).toBe("Scores past 3\u00a0a\u00a0day, and your Log past 7\u00a0days, on 24 November.");
+    expect(cancelAsk(view(ROWS.active3), TODAY, true).goes).toBe("Numbers past 3\u00a0a\u00a0day, and your Log past 7\u00a0days, on 24 November.");
     expect(cancelAsk(view(ROWS.pastDue), TODAY, true).goes).toBe("Premium, now.");
   });
 });

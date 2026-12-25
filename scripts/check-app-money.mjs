@@ -754,7 +754,7 @@ if (want("questions")) for (const notify of ["granted", "prompt", "denied", "abs
     const row = await page.locator(`${at("paywall-q-worth")} button`).first().boundingBox();
     ok(`${what}: a row as tall as a finger`, (row?.height ?? 0) >= 44, JSON.stringify(row));
     const worth = await ask(page, "worth"), refund = await ask(page, "refund");
-    ok(`${what}: what it is worth is their own days, or the day to decide by`, /On \d+ of your last 14 days you went past the free 3 scored recordings\.|then decide by|Free keeps 3 scored recordings a day/.test(worth), worth);
+    ok(`${what}: what it is worth is their own days, or the day to decide by`, /On \d+ of your last 14 days you went past your 3 free numbers\.|then decide by|Free gives you 3 numbers a day/.test(worth), worth);
     ok(`${what}: refunds are Apple's`, refund.includes("refunds go through Apple: reportaproblem.apple.com"), refund);
     if (TRIAL) {
       const forget = await ask(page, "forget");
@@ -841,7 +841,7 @@ if (want("states")) {
   /* what stopped it is one line over the key, and the key is still there */
   for (const s of [
     { name: "it fails", store: { purchase: "fail" }, says: "The App Store didn't take it.", again: "Still no luck. Write to us" },
-    { name: "with no signal", store: { purchase: "offline" }, says: "You're offline. Try again once you're back.", again: "You're offline. Try again once you're back." },
+    { name: "with no signal", store: { purchase: "offline" }, says: "You're offline. Connect, then try again.", again: "You're offline. Connect, then try again." },
     { name: "a test purchase", store: { verify: "testOnly" }, says: "Test purchases only work on test accounts." },
   ]) await leg(`app, ${s.name}`, { app: true, store: { intro: "trial", ...s.store } }, async (it) => {
     const { page } = it, what = `app, ${s.name}`;

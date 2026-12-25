@@ -18,13 +18,13 @@ const LINE: Record<string, (n: number) => string> = {
   minute: (n) => `A whole minute of talking. You did ${Math.floor(n)} seconds.`,
   nolike: (n) => `${Math.floor(n)} seconds, and not one “like” in them.`,
   between: (n) => `A pause between two sentences. Yours was ${n1(n)} seconds.`,
-  under3: (n) => `Under 3 fillers and restarts. You had ${n ? n : "none"}.`,
-  clean: (n) => `Under 3 fillers a minute. You had ${n ? n1(n) : "none"}.`,
+  under3: (n) => `Under 3 ums, likes and restarts. You had ${n ? n : "none"}.`,
+  clean: (n) => `Under 3 ums and likes a minute. You had ${n ? n1(n) : "none"}.`,
   silence: (n) => `5 pauses between sentences. You had ${n}.`,
-  seven: (n) => `A number of 700 or more. You got ${n}.`,
+  seven: (n) => `700 or more. You got ${n}.`,
   zone: () => "5 recordings at 130 to 160 words a minute. That’s the fifth.",
   held: (n) => `8 one-second pauses in one recording. You had ${n}.`,
-  eight: (n) => `A number of 800 or more. You got ${n}.`,
+  eight: (n) => `800 or more. You got ${n}.`,
   thirty: () => "30 recordings. That was the thirtieth.",
 };
 /** These are read off every recording there has been; the rest only off the ones that are to hand. */

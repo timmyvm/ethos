@@ -66,7 +66,7 @@ As written: 3,939 bytes with the placeholders, counted by script as UTF-8 bytes,
 | 48 numbers of loudness, kept | `lib/envelope.ts` `voiceOf`; `supabase/migrations/0044_voice.sql`; Privacy, "What we store" |
 | Local notifications, Settings, Reminder | `lib/native-reminders.ts` (`@capacitor/local-notifications`, P5); `app/settings/notifications/page.tsx` |
 | Core Haptics; Settings, Haptics turns them off | `native/ios/App/App/CapacitorView.swift` `EthosHapticsPlugin` playing the AHAP patterns in `native/www/haptics/`; `app/settings/page.tsx`, the Haptics switch |
-| The share sheet for Download your data | `app/settings/data/page.tsx`, "Everything, as one file", through `navigator.share({ files })` in the app (P2b) |
+| The share sheet for Download your data | `app/settings/data/page.tsx`, "A copy to keep", through `navigator.share({ files })` in the app (P2b) |
 | Launch screen, offline screen | `capacitor.config.ts` SplashScreen; `native/www/index.html` "You're offline", Try again |
 | Log in and Get started on the first screen | `app/welcome/Landing.tsx` (Log in is not drawn for somebody who is in) |
 | Each guest sign-in makes a new account, at the introduction; sign-out deletes it | `docs/guest-login.md`, What it does and Wiped; `app/api/guest/route.ts` |

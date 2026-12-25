@@ -13,6 +13,7 @@ import type { TraitId } from "@/content/traits";
 import { withFrom, type From } from "./back-from";
 import { parsePracticeId } from "./lesson-progress";
 import { isHum, isOnRecord, isWhole, lifeOf, type Filed, type Life, type Said } from "./life";
+import { MEASURES } from "./metric-labels";
 import { lastTopicOf, practiceOf, talkOf, topicIdOf } from "./next-practice";
 import { repHref } from "./rep-config";
 
@@ -132,14 +133,6 @@ export function lessonView(lesson: Lesson, { filed, pool, back }: { filed: reado
 
 /* ------------------------------------------------------------------ the words */
 
-/** What a skill's number is of. The same number as You's (lib/trait-sheet.ts), where the row's own name says the rest; here nothing else does. */
-export const MEASURES: Record<TraitId, string> = {
-  fillers: "ums and likes a minute",
-  pause: "clean pauses a minute",
-  repairs: "sentence restarts a minute",
-  pace: "words a minute",
-  range: "different words",
-};
 
 /** The same of one recording, by the words that were counted in it: ums where every one of them was an um or an uh, and ums and likes where anything else was among them. */
 export const measureOf = (skill: TraitId, r: Pick<Said, "fillers">): string => (skill === "fillers" ? `${(r.fillers ?? []).every((f) => isHum(f.word)) ? "ums" : "ums and likes"} a minute` : MEASURES[skill]);

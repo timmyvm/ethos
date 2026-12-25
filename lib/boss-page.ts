@@ -7,7 +7,7 @@
 import { curly } from "./typeset";
 
 /** What he asks: the order of things, and no clock (#486). */
-export const BOSS_RULE = "Read it. Then tell me all of it from memory.";
+export const BOSS_RULE = "Read it. Then say all of it from memory.";
 
 /** What beats him: all of his points, or a number over the last boss's, where there has been one. */
 export const beatsHim = (of: number, last: number | null | undefined): string[] => [`All ${of} beats him.`, ...(typeof last === "number" ? [`So does more than ${last}.`] : [])];

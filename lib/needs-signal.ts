@@ -28,7 +28,7 @@ const NAMES: readonly (readonly [string, string])[] = [
   ["/history", "The Log needs"],
   ["/games", "Games need"],
   ["/boss", "The boss needs"],
-  ["/interview", "The interview needs"],
+  ["/interview", "Sell me this pen needs"],
   ["/rep", "The recorder needs"],
   ["/you", "Your page needs"],
   ["/auth", "Signing in needs"],

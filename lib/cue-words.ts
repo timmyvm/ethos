@@ -21,7 +21,7 @@ const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 export function cueTitle(cue: Pick<Cue, "kind" | "word">): string {
   switch (cue.kind) {
     case "filler":
-      return `Pause where ${q(cue.word)} was`;
+      return `Pause where the ${q(cue.word)} was`;
     case "searching":
       return "Pause between sentences";
     case "filled":

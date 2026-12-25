@@ -177,7 +177,7 @@ function partFor(cue: Pick<Cue, "kind" | "word">, m: RepMetrics, w: Where): Hear
 /* ---------------------------------------------------------------- the words */
 
 /** The cue as he says it over what it is about. */
-const nextTime = (cue: Pick<Cue, "kind" | "word">): string => { const t = cueTitle(cue).replace("where “", "where the “"); return `Next time, ${t[0].toLowerCase()}${t.slice(1)}`; };
+const nextTime = (cue: Pick<Cue, "kind" | "word">): string => { const t = cueTitle(cue); return `Next time, ${t[0].toLowerCase()}${t.slice(1)}`; };
 const NOT_ONE = "Not one. I\u00a0listened\u00a0hard.";
 export const YOU_SAID_IT = "You said it";
 const LESS = "The same, without it";
@@ -195,7 +195,7 @@ function well(trait: TraitId, m: RepMetrics, w: Where): Heard {
     const span = round(w, good.t, good.t + good.len);
     return { ...nothing, kind: "well", title: held.length === 1 ? "One pause, right after a full sentence" : `${held.length === 2 ? "Both" : `All ${held.length}`} pauses came after a full sentence`, part: w.words.length ? { from: Math.max(0, Math.min(span.from, good.t - SIDE_S)), until: span.until, at: good.t, cut: null } : null };
   }
-  const says: Record<TraitId, string> = { fillers: NOT_ONE, pause: NOT_ONE, repairs: "You finished every sentence you started", pace: `${PACE_ZONE[0]} to ${PACE_ZONE[1]} words a minute. Nobody had to chase you.`, range: "Not one word you leaned on. No favourites." };
+  const says: Record<TraitId, string> = { fillers: NOT_ONE, pause: NOT_ONE, repairs: "You finished every sentence you started", pace: `${PACE_ZONE[0]} to ${PACE_ZONE[1]} words a minute. Nobody had to chase you.`, range: "No word kept coming back. No favourites." };
   return { ...nothing, kind: "well", title: says[trait] };
 }
 

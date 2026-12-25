@@ -43,7 +43,7 @@ export const STORED: {
     { label: "These settings", note: "Theme, sound, text size and the rest." },
     // lib/email-asked.ts keeps the address for a day, while a guest's link is on its way.
     { label: "Your sign-in", note: "What keeps you signed in, and for a day an email you’re confirming." },
-    { label: "A recording still sending", note: "Until it reaches the server." },
+    { label: "A recording still sending", note: "Until it’s sent." },
     { label: "One you left part way", note: "Until midnight, or until you record another." },
     // lib/held.ts, lib/kept-count.ts, lib/cue-keys.ts and lib/words-client.ts: gone at sign-out (lib/clear-phone.ts).
     { label: "A copy of your numbers", note: "With your name and plan, so Ethos opens at once, with no signal too. And your next warm-up, and words you looked up." },

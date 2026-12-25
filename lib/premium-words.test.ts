@@ -113,7 +113,7 @@ describe("the Premium sheet in the iPhone app", () => {
     restoredNone: [...offer("A$79.99 a year", DAYS, NONE), ...TAP],
     failed: [...TRIAL, "The App Store didn’t take it.", "Try again", "Not now"],
     failedAgain: [...TRIAL, "Still no luck. Write to us", "Try again", "Not now"],
-    offline: [...TRIAL, "You’re offline. Try again once you’re back.", "Try again", "Not now"],
+    offline: [...TRIAL, "You’re offline. Connect, then try again.", "Try again", "Not now"],
     testOnly: [...TRIAL, "Test purchases only work on test accounts.", ...TAP],
     /* bought: nothing is for sale any more, and no date is guessed about it */
     pending: ["Waiting for a yes", "It turns on by itself when they say so.", "Done"],
@@ -163,7 +163,7 @@ describe("your plan", () => {
   const MONTH3 = ["Premium", "A$9.99 from 23 January."];
   const STEPS3 = "(img) Month 3. A$10.99 now, A$9.99 from 23 January, A$6.99 from 23 April.";
   const DECLINED = "Your card was declined";
-  const asked = (goes: string, stays = "") => ["Cancel Premium?", "Goes", goes, "Stays", `Every recording, star and day in a row.${stays}`, "Cancel it", "Keep Premium"];
+  const asked = (goes: string, stays = "") => ["Cancel Premium?", "Goes", goes, "Stays", `Every recording and star, and your days in a row.${stays}`, "Cancel it", "Keep Premium"];
   const APPLE = "Manage it with Apple | Change it or cancel it there.";
   holds(PLAN, {
     /* what is paid now stands on its step, which the picture's sentence says; the words say only what comes next */
@@ -177,14 +177,14 @@ describe("your plan", () => {
     pending: ["Your bank is still checking", "Premium turns on by itself when they’re done.", "One moment", STRIPE],
     over: ["Your plan has ended", "Everything you’ve made is still here.", "Done"],
     /* asked once: what goes and when, what a new plan costs, and what stays. A declined one ends now, and that is said first */
-    asking: asked("Scores past 3 a day, and your Log past 7 days, on 23 January. A new plan starts at A$12.99."),
+    asking: asked("Numbers past 3 a day, and your Log past 7 days, on 23 January. A new plan starts at A$12.99."),
     askingDeclined: asked("Premium, now. A new plan starts at A$12.99.", " What was declined is never taken."),
     keeping: ["Cancelled", "It’s on until 23 January.", `${KEEP} | A$9.99 from 23 January, as before`, STRIPE],
     toStripe: [...MONTH3, STEPS3, "Card and receipts | One moment…", OUT],
     failed: [...MONTH3, "Stripe didn’t open. Try again in a minute.", STEPS3, STRIPE, OUT],
     /* in the app, a plan bought on the web: no price and no card, and it can still be cancelled */
     app: ["Premium", "It renews on 23 January. You bought it on the web.", OUT],
-    appAsking: asked("Scores past 3 a day, and your Log past 7 days, on 23 January."),
+    appAsking: asked("Numbers past 3 a day, and your Log past 7 days, on 23 January."),
     appEnding: ["Cancelled", "It’s on until 23 January."],
     /* and nothing here can mend one that was declined: it is only looked for again */
     appDeclined: ["Your payment was declined", "Premium is still on while it’s tried again.", "Look again", OUT],

@@ -69,6 +69,9 @@ export function restGoal(m: Pick<RepMetrics, "fillerCount" | "repairCount" | "du
   const next = m.stars === 1 ? 1 : 2;
   const close = closeGoals({ slips: m.fillerCount + m.repairCount, durationS: m.durationS, stars: m.stars })[next];
   if (isCloseGoal(close)) return { text: `${fewer(Number(close.split(" ")[0]), m)} for the next star`, met: false };
+  /* said as the close ones are, and on one line: a restart is only in it where there was one. The star itself says all of its rule when it is pressed. */
+  const under = /^Under (\d+)/.exec(goals[next])?.[1];
+  if (under && !m.repairCount) return { text: `Under ${under} ${umsWord(m.fillers, 2)} for the next star`, met: false };
   return { text: `Next star: ${goals[next][0].toLowerCase()}${goals[next].slice(1)}`, met: false };
 }
 
@@ -77,6 +80,8 @@ export function against(is: number, was: number, what: string): string {
   return is === was ? `Right on ${what}` : is > was ? `${is - was} over ${what}` : what === USUAL ? `Your usual is ${was}` : `${cap(what)} was ${was}`;
 }
 
+/** This far outside the easy pace, and no further, a recording can still be a strong one. */
+const NEAR_WPM = 15;
 /** The one thing more that was counted, by what the recording was for, and what it means in words anybody has. */
 export function factOf(m: RepMetrics, trait: TraitId): Fact {
   if (trait === "pause") {
@@ -89,7 +94,9 @@ export function factOf(m: RepMetrics, trait: TraitId): Fact {
   }
   if (trait === "range" && m.substance?.distinctRatio) return { value: `${Math.round(m.substance.distinctRatio * 100)}%`, label: "different words", means: "the rest came round again", ink: "violet" };
   const w = Math.round(m.wpm), [lo, hi] = PACE_ZONE;
-  return { value: String(w), label: "words a minute", means: w > hi ? "a lot to keep up with" : w < lo ? "there’s room to speed up" : "easy to follow", ink: "teal" };
+  /* a little outside it is still “Strong” on You and in Every number (lib/index-score.ts paceScore), so nothing here says it was too much */
+  const means = w > hi ? (w - hi <= NEAR_WPM ? "a touch quick" : "a lot to keep up with") : w < lo ? (lo - w <= NEAR_WPM ? "a touch slow" : "there’s room to speed up") : "easy to follow";
+  return { value: String(w), label: "words a minute", means, ink: "teal" };
 }
 
 export function scoreView(p: {

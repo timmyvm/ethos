@@ -5,6 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { KeyLink } from "@/components/press/Key";
 import { PAGE_CLASS } from "@/components/settings/Rows";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { opensItself } from "@/lib/load";
 import { askedFor, needsSignal } from "@/lib/needs-signal";
 
 const useFirst = typeof window === "undefined" ? useEffect : useLayoutEffect;
@@ -42,7 +43,7 @@ export default function Offline() {
   }, [router, open]);
   return (
     <main className={PAGE_CLASS}>
-      {title === null ? null : <ErrorState page title={title} body="It opens by itself when you’re back." onRetry={open} trying={opening} />}
+      {title === null ? null : <ErrorState page title={title} body={opensItself(title)} onRetry={open} trying={opening} />}
     </main>
   );
 }

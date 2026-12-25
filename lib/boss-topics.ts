@@ -42,7 +42,7 @@ const GROUPS: readonly (readonly [name: string, lines: Readonly<Record<string, s
     crispr: "Scissors for DNA",
     "dunning-kruger": "Why beginners think they’re great",
     "hela-cells": "One woman’s cells, still growing",
-    "loss-aversion": "Why losing hurts more than winning",
+    "loss-aversion": "Losing hurts more than winning helps",
     "marshmallow-test": "One sweet now, or two if you wait",
     "placebo-effect": "Feeling better on a pill of nothing",
     prions: "Proteins that turn others bad",

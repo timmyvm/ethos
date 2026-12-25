@@ -6,7 +6,7 @@ import { bySet } from "@/components/auth/Made";
 import { Sentences } from "@/components/auth/Sentences";
 import { AUTH_NO_ANSWER, AUTH_OFFLINE, AUTH_SERVER_FAILED, EXISTING_COPY, FROM_APP_COPY, JUST_SENT_NOTE, ONE_A_MINUTE, SIGN_IN_FAILED, SLOW_EMAIL_NOTE, WRONG_PAIR, emailProblem, humanise, passwordProblem } from "./auth";
 import { APPLE_LINES, GOOGLE_DIDNT_OPEN } from "./auth";
-import { ASK, GOOGLE_ELSEWHERE, LETTER, LINK_LASTS, NEXT_ONE, NOT_SAVED, ONE_LINE, PICKED_IT, WELCOME_BACK, WENT_AGAIN, called, cameWith, comesWith, deadLinkWords, endingWords, inOneLine, plainly, waysWords, type Ending, type Made } from "./auth-words";
+import { ASK, GOOGLE_ELSEWHERE, LETTER, LINK_LASTS, NEXT_ONE, NOT_SAVED, ONE_LINE, PICKED_IT, WELCOME_BACK, WENT_AGAIN, called, cameWith, comesWith, deadLinkWords, endingWords, inOneLine, waysWords, type Ending, type Made } from "./auth-words";
 import { theirMail } from "./their-mail";
 import { RESERVED_LINE } from "./guest-address";
 import { curly } from "./typeset";
@@ -114,12 +114,11 @@ describe("what went wrong in a form", () => {
   it("says what to do, and not only what is wrong", () => {
     for (const s of said) expect(s, s).toMatch(/\b(?:Check|Use|Pick|Try|Connect|Enter|Confirm|Give|reset|Sign in)\b/i);
   });
-  /* 25 Dec: "Ethos's sign-in server failed", under a password. lib/auth.ts says what failed, and the page says what that is to them. */
+  /* 25 Dec: "Ethos's sign-in server failed", under a password. lib/auth.ts says what that is to them. */
   it("tells nobody about a server", () => {
-    for (const s of [...said, SLOW_EMAIL_NOTE, "The server didn’t answer. Try again.", humanise("context deadline exceeded"), ...[inOneLine(AUTH_NO_ANSWER), inOneLine(AUTH_SERVER_FAILED)]]) expect(plainly(s), s).not.toMatch(/server/i);
-    expect(plainly(WRONG_PAIR)).toBe(WRONG_PAIR);
-    const read = (f: string) => readFileSync(f, "utf8");
-    for (const f of ["components/AuthForm.tsx", "components/auth/Inbox.tsx", "app/auth/forgot/page.tsx", "app/auth/reset/page.tsx"]) expect(read(f), f).toMatch(/curly\(plainly\(/);
+    for (const s of [...said, SLOW_EMAIL_NOTE, humanise("context deadline exceeded"), inOneLine(AUTH_NO_ANSWER), inOneLine(AUTH_SERVER_FAILED)]) expect(s, s).not.toMatch(/server/i);
+    /* nor anywhere else in the two files that say it: Settings prints them as they are */
+    for (const f of ["lib/auth.ts", "lib/account-settings.ts"]) expect([...readFileSync(f, "utf8").matchAll(/["`][^"`\n]*\bserver\b[^"`\n]*["`]/g)].map((m) => m[0]).filter((s) => /^["`][A-Z]/.test(s)), f).toEqual([]);
   });
   it("is short enough to stand under its field", () => {
     for (const s of [...said, RESERVED_LINE, EXISTING_COPY.ask]) expect(s.length, s).toBeLessThanOrEqual(90);

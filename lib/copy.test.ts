@@ -360,7 +360,7 @@ describe("the screen template", () => {
    */
   it("gives the recording screen the topic as the hero and one thing to do", () => {
     const page = readFileSync("app/rep/page.tsx", "utf8");
-    expect(page).toMatch(/const ask = askOf\(config, warmCue\);/);
+    expect(page).toMatch(/const ask = first \? \{ \.\.\.askOf\(config\), tip: FIRST_ASK \} : askOf\(config, warmCue\);/);
     expect(page).toMatch(/<Topic\s+tip=\{tip\}/);
     expect(page).not.toMatch(/TipStrip|config\.tips\.map/);
     expect(readFileSync("components/rep/Minute.tsx", "utf8")).toMatch(/<h1 className="topic" data-size=\{size\}/);

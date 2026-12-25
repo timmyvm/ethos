@@ -46,11 +46,11 @@ export const turnSeconds = (turn: number): number => (turn === 0 ? TAKE_SECONDS 
 /** Over the key, and only where there is something to say: the phone is asking about its mic, or an answer will have to wait for the network. */
 export function overKey(p: { waiting: boolean; online: boolean }): { text: string; kind?: "wait" | "offline" } {
   if (p.waiting) return { kind: "wait", text: "Waiting for the mic" };
-  if (!p.online) return { kind: "offline", text: "You’re offline. It’s kept here and sent when you’re back" };
+  if (!p.online) return { kind: "offline", text: "You’re offline. It\u00a0sends\u00a0itself\u00a0when\u00a0you’re\u00a0online" };
   return { text: "" };
 }
 /** A day's rounds, had: what the page says to somebody who got to it all the same. `next` is "tomorrow at 7:24 am". */
-export const todaysRounds = (next: string): { title: string; line: string } => ({ title: "That’s today’s rounds", line: `The next one is ${next}.` });
+export const todaysRounds = (next: string): { title: string; line: string } => ({ title: "You’ve had today’s rounds", line: `The next one is ${next}.` });
 /** One was made that the server had no round for. It is on this screen and nowhere else, and it is said so there and then. */
 export const turnedAway = (next: string): string => `I can’t hear this one until ${next}, and it isn’t kept.`;
 
@@ -169,7 +169,7 @@ export function noVerdict(p: { online: boolean; status?: number; data?: unknown;
       kept: true,
       held: false,
       title: "The verdict didn’t come back",
-      body: `${day ? "That’s today’s practice limit." : "That’s a lot of practice in one hour."} It comes ${when}, if you’re still here.`,
+      body: `${day ? "That’s today’s limit." : "That’s a lot of talking in one hour."} It comes ${when}, if you’re still here.`,
       tap: { kind: "send", label: `Comes ${when}`, disabled: true },
       links: [],
       play: SEND_AGAIN,

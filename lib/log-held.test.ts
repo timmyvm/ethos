@@ -17,7 +17,7 @@ describe("a read that did not come", () => {
   });
   it("is a page waiting for a signal where the phone has none, and never blames a server", () => {
     vi.stubGlobal("navigator", { onLine: false });
-    expect(wentWrong("The Shop")).toEqual({ title: "The Shop needs a signal", body: "It opens by itself when you’re back." });
+    expect(wentWrong("The Shop")).toEqual({ title: "The Shop needs a signal", body: "It opens by itself when you’re online." });
     expect(wentWrong("Your coins").title).toBe("Your coins need a signal");
     vi.unstubAllGlobals();
     expect(JSON.stringify(wentWrong("Your Log"))).not.toMatch(/server/i);

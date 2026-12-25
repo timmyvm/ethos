@@ -8,7 +8,7 @@
  *   short         stopped at a second: nothing is sent, the recorder is ready
  *                 again and says so under its topic, and Record has the focus
  *   offline       the network gone at Stop: "Your 0:02 is safe", the key down
- *                 on "Waiting for a connection"; back online it sends by itself
+ *                 on "Waiting for a signal"; back online it sends by itself
  *   lapsed        the same on a phone put away for more than an hour, so their token has
  *                 run out as well: the phone has it at once all the same, under their name
  *   500, 503      through the ladder, four sends: a live Send it now
@@ -226,8 +226,8 @@ const LEG = {
     await take(page, 2500, drop(it));
     await settled(page);
     const r = await read(page);
-    kept(at, r, { body: "You’re offline. It sends itself when you’re back, then lands in your Log.", can: false });
-    ok(`${at}: the key waits for a connection`, r.tap.text === "Waiting for a connection" && r.tap.disabled, JSON.stringify(r.tap));
+    kept(at, r, { body: "It’s on this phone. It sends itself when you’re online.", can: false });
+    ok(`${at}: the key waits for a signal`, r.tap.text === "Waiting for a signal" && r.tap.disabled, JSON.stringify(r.tap));
     ok(`${at}: Record a new one`, r.quiet === "Record a new one", r.quiet);
     wire.off = false; await context.setOffline(false);
     ok(`${at}: back online it sends by itself and lands`, (await scored(page)) && wire.sends === 1, `${wire.sends} sends`);
@@ -241,13 +241,13 @@ const LEG = {
     ok(`${at}: the phone has it at once, and it is theirs`, Date.now() - by < 3000 && JSON.stringify(has) === JSON.stringify([F.session.user.id]), `${Date.now() - by} ms, ${JSON.stringify(has)}`);
     await settled(page, "main [data-take-outcome]", 40000);
     const said = Date.now() - by; const r = await read(page);
-    ok(`${at}: and says so as soon as anybody else's would`, said < 6000 && SAFE.test(r.about) && /You’re offline/.test(r.body), `${said} ms, ${r.about}, ${r.body}`);
+    ok(`${at}: and says so as soon as anybody else's would`, said < 6000 && SAFE.test(r.about) && /when you’re online/.test(r.body), `${said} ms, ${r.about}, ${r.body}`);
     return it;
   },
   async "500"(at, theme) { return ladder(at, theme, (r) => r.fulfill({ status: 500, contentType: "text/html", body: "<html>bad gateway</html>" }), "It’s on this phone. It sends itself next time you open Ethos."); },
-  async "503"(at, theme) { return ladder(at, theme, json(503, { error: "Scoring is offline" }), "Scoring is down right now. It’s on this phone, and it sends itself next time you open Ethos."); },
-  async "429-day"(at, theme) { return limit(at, theme, "That’s the practice limit for today. It resets in about 40 minutes.", "That’s today’s practice limit."); },
-  async "429-hour"(at, theme) { return limit(at, theme, "That’s a lot of practice in one hour. It opens again in about 40 minutes.", "That’s a lot of practice in one hour."); },
+  async "503"(at, theme) { return ladder(at, theme, json(503, { error: "Scoring is offline" }), "I can’t score anything right now. It’s on this phone. It sends itself next time you open Ethos."); },
+  async "429-day"(at, theme) { return limit(at, theme, "That’s the practice limit for today. It resets in about 40 minutes.", "That’s today’s limit."); },
+  async "429-hour"(at, theme) { return limit(at, theme, "That’s a lot of practice in one hour. It opens again in about 40 minutes.", "That’s a lot of talking in one hour."); },
   async "401"(at, theme) {
     const it = await start(theme, { answer: json(401, { error: "Unauthorized" }), init: (c) => c.route("http://supabase.local/auth/v1/token**", json(400, { error: "invalid_grant", error_description: "Refresh Token Not Found" })) });
     await take(it.page, 2500); await settled(it.page);
@@ -263,7 +263,7 @@ const LEG = {
     await page.waitForSelector("[data-ai-consent-not-now]", { timeout: 15000 }); await sleep(700);
     await page.click("[data-ai-consent-not-now]"); await settled(page); await sleep(400);
     const r = await read(page);
-    kept(at, r, { body: "Ethos sends recordings to its AI services only with your yes. This one sends once you agree." });
+    kept(at, r, { body: "OpenAI and Anthropic get your recordings only with your yes. This one sends once you agree." });
     ok(`${at}: still in the outbox`, (await outbox(page))?.length === 1);
     await page.click("main [data-take-tap]"); await sleep(700);
     ok(`${at}: Agree asks again`, r.tap.text === "Agree" && (await page.locator("[data-ai-consent]").count()) === 1, JSON.stringify(r.tap));
@@ -273,12 +273,12 @@ const LEG = {
   async "413-guest"(at, theme) { return account(at, theme, 413, { error: "Without an account, a recording can be up to 4 MB. Create an account to send a longer one.", tooBig: true }, "Too long to send without an account"); },
   async unheard(at, theme) { const [it, r] = await refused(at, theme, 422, { error: "unheard", unheard: true }, { title: /^[2-4] seconds of nothing$/, line: "Is something covering the mic?" }); ok(`${at}: what the mic caught can be heard`, /^Play /.test(r.play ?? ""), r.play); return it; },
   async "413"(at, theme) { const [it, r] = await refused(at, theme, 413, { error: "too large" }, { title: "Too long to score", line: "It’s over 25 MB. Record a shorter one." }); ok(`${at}: no person to email: the file's size is no fault`, r.mail === null, r.mail); return it; },
-  async "400"(at, theme) { const [it, r] = await refused(at, theme, 400, { error: "unreadable" }, { title: "This one can’t be scored", line: "The file arrived empty or unreadable. Record it again." }); ok(`${at}: Email us`, r.mail === "Email us", r.mail); return it; },
+  async "400"(at, theme) { const [it, r] = await refused(at, theme, 400, { error: "unreadable" }, { title: "This one can’t be scored", line: "It came through empty, or broken. Record it again." }); ok(`${at}: Email us`, r.mail === "Email us", r.mail); return it; },
   async "idb-blocked"(at, theme) {
     const it = await start(theme, { noStore: true });
     await take(it.page, 2500, drop(it)); await settled(it.page);
     const r = await read(it.page);
-    kept(at, r, { title: /^Your 0:0\d isn’t sent yet$/, body: "It’s only on this screen, so keep it open. It sends when you’re back online.", can: false });
+    kept(at, r, { title: /^Your 0:0\d isn’t sent yet$/, body: "It’s only on this screen, so keep it open. It sends when you’re online.", can: false });
     ok(`${at}: nothing said of a later open`, !/next time Ethos opens|lands in your Log|is safe/i.test(r.main), r.main);
     /* a new one takes its place, so that is asked about, and so is the cross */
     const { page } = it;
@@ -597,7 +597,7 @@ async function limit(at, theme, error, lead) {
   /* when it opens again, on the phone's own clock, up to the next minute */
   const times = await page.evaluate(() => [0, 60, 120].map((s) => new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date(Math.ceil((Date.now() + 2_400_000 - s * 1000) / 60000) * 60000)).replace(/\s/g, " ")));
   kept(at, r, { body: lead, can: false });
-  ok(`${at}: when it opens`, times.some((t) => r.body.replace(/\s/g, " ") === `${lead} Scoring opens again at ${t}.`), `${r.body} ${times}`);
+  ok(`${at}: when it opens`, times.some((t) => r.body.replace(/\s/g, " ") === `${lead} I can score again at ${t}.`), `${r.body} ${times}`);
   ok(`${at}: a waiting "Sends at"`, r.tap.disabled && times.some((t) => r.tap.text.replace(/\s/g, " ") === `Sends at ${t}`), JSON.stringify(r.tap));
   ok(`${at}: Back to Today, and no Record`, r.quiet === "Back to Today" && r.quietHref === "/" && !/Record/.test(r.main), r.quiet);
   return it;

@@ -63,13 +63,13 @@ export function lastTake(rows: { filler_count?: number | null; duration_s?: numb
 }
 
 /**
- * "Last time: 4 fillers in 62 seconds. Fancy 3?" or the first-time line.
+ * "Last time: 4 ums and likes in 62 seconds. Fancy 3?" or the first-time line. A stored count does not say which they were.
  * The ask is one under their own count, so the dare is a number they can
  * hit; at zero it asks for the same again.
  */
 export function takeLine(last: LastTake | null): string {
   if (!last) return FIRST_BODY;
-  const f = last.fillers === 1 ? "1 filler" : `${last.fillers} fillers`;
+  const f = last.fillers === 1 ? "1 um or like" : last.fillers ? `${last.fillers} ums and likes` : "not one um";
   const ask = last.fillers === 0 ? "Twice in a row?" : `Fancy ${last.fillers - 1 || "none"}?`;
   return `Last time: ${f} in ${last.seconds} seconds. ${ask}`;
 }

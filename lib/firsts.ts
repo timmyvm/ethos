@@ -62,7 +62,7 @@ export function firstOf(prior: readonly RepRow[], take: TakeNow): { id: FirstId;
   }
   const slips = take.fillerCount + take.repairCount;
   if (slips < UNDER_SLIPS && !before.some((r) => slipsOf(r) < UNDER_SLIPS)) {
-    return { id: "under3", text: `First time under ${UNDER_SLIPS} fillers and restarts: ${slips}` };
+    return { id: "under3", text: `First time under ${UNDER_SLIPS} ums, likes and restarts: ${slips}` };
   }
   const landed = take.pauses.find((p) => p.verdict === "landing");
   /* A stored pause before a sentence is never below the ones that landed on it (lib/rewards.ts). */
@@ -111,9 +111,9 @@ export function plateauLine(
   /* What moved, across the five: the first of them against this one. */
   const first = scored[last];
   const fillersDown = Math.round(perMinute(first) - take.fillersPerMin);
-  if (fillersDown >= 1) return { sentence: `Fillers down ${fillersDown} a minute over your last ${PLATEAU_TAKES}.`, cue: null };
+  if (fillersDown >= 1) return { sentence: `Ums and likes, down ${fillersDown} a minute over your last ${PLATEAU_TAKES}.`, cue: null };
   const pausesUp = between(take.pauses) - between(first.pauses);
-  if (pausesUp >= 2) return { sentence: `Pauses between sentences up ${pausesUp} over your last ${PLATEAU_TAKES}.`, cue: null };
+  if (pausesUp >= 2) return { sentence: `Pauses between sentences, up ${pausesUp} over your last ${PLATEAU_TAKES}.`, cue: null };
 
   const line = yourLine(scored) as number;
   const within = Math.max(...takes.slice(last).map((t) => Math.abs(line - t.ethos_index)));

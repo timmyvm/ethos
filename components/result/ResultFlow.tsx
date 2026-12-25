@@ -26,6 +26,7 @@ import { PresenceCard } from "@/components/PresenceCard";
 import { arriveStep, crossTo, leaveStep, type Stays } from "@/components/press/carry";
 import { Flow, Foot, Go, TOP } from "@/components/press/Flow";
 import { Key } from "@/components/press/Key";
+import { hushFloor } from "@/components/press/playing";
 import { Stand } from "@/components/press/Stand";
 import { still } from "@/components/press/still";
 import { RepResult } from "@/components/RepResult";
@@ -36,6 +37,7 @@ import { Groove, type Lands } from "@/components/result/Groove";
 import { Heard } from "@/components/result/Heard";
 import { BossRound, Round } from "@/components/result/Round";
 import { aBest, aTail, SEND_IT, TAIL_FROM, useSendIt } from "@/components/result/send-it";
+import { useUms } from "@/components/result/use-ums";
 import { useWithout } from "@/components/result/use-without";
 import { Score } from "@/components/result/Score";
 import { safeBack, type MicLost } from "@/components/result/shared";
@@ -299,6 +301,7 @@ export function Results(p: ResultsProps) {
   /* the ums as something to hear, where each is on the line, and where they went quiet */
   const clips = useMemo(() => umClips(metrics.fillers, result.words, metrics.durationS), [metrics, result]);
   const places = useMemo(() => umPlaces(clips.map((c) => c.t), metrics.durationS), [clips, metrics]);
+  const ums = useUms(take, clips);
   const held = useMemo(() => heldPauses(metrics), [metrics]);
   const quiets = useMemo(() => new Map(quietPlaces(metrics.pauses, metrics.durationS, bars, HELD_MIN_S).map((i) => [i, "var(--quiet)"] as const)), [metrics, bars]);
   const record = useMemo(() => {
@@ -328,15 +331,19 @@ export function Results(p: ResultsProps) {
 
   const timer = useRef(0);
   useEffect(() => () => window.clearTimeout(timer.current), []);
+  /** Nothing of theirs sounds, and nothing is about to: between two of their ums there is no sound to stop, only the next one on its way. */
+  const quiet = () => { ums.stop(); hushFloor(); };
   /** What is here goes, and then `next`. The key stays down through it. */
   const turn = (next: () => void, stays: Stays = "him") => {
-    take.pause();
+    quiet();
     silenceAll();
     if (still()) return next();
     leaveStep(flow.current, stays);
     setGoing(stays);
     timer.current = window.setTimeout(() => { next(); setGoing(null); }, GOES_MS);
   };
+  /** Every number comes up over this one. The recording goes on if it is sounding, because its words light there as they are said and its record stops it. The ums going by do not, and nor does the one without its um: nothing there could stop them. */
+  const pull = (at: "top" | "said") => { ums.stop(); if (take.ref.current?.paused !== false) hushFloor(); setSheet(at); };
   const show = (b: Beat) => turn(() => { setOffers((b === "groove" ? sendBest : b === "stripe" ? sendTail : null) !== null); if (isStep(b)) { setStep(b); setBeat(null); } else setBeat(b); }, b === "name" ? "record" : "him");
   /* Every piece of the next one has measured itself by the time this runs, and none of it has been painted. */
   const on = beat ?? step;
@@ -431,8 +438,8 @@ export function Results(p: ResultsProps) {
   const advance = () => goOn(beat ?? step);
   const leave = (href: string) => {
     if (going || out.current.gone) return;
+    quiet();
     silenceAll();
-    take.pause();
     /* Today is a way out too, and it would ask on its way in. */
     if (heavy) letRest();
     out.current.href = href;
@@ -440,8 +447,8 @@ export function Results(p: ResultsProps) {
   };
   const act = (does: Does) => {
     if (does.do === "leave") return leave(does.href);
+    quiet();
     if (does.do === "premium") return game ? p.onUpgrade(premiumAsk(game, new Date())) : undefined;
-    take.pause();
     silenceAll();
     if (does.do === "again") return p.onRetake();
     if (does.do === "go") return go(does.href);
@@ -534,7 +541,7 @@ export function Results(p: ResultsProps) {
   /* one and the same for as long as it is this recording: its words are worked out from it, and light as they are said */
   const all = useMemo(() => ({ ...result, scorable, capped, day: "today" }), [result, scorable, capped]);
   const every = sheet ? (
-    <Every at={sheet === "said" ? "said" : null} onClose={() => { take.pause(); setSheet(null); }}>
+    <Every at={sheet === "said" ? "said" : null} onClose={() => { quiet(); setSheet(null); }}>
       <RepResult
         result={all}
         take={take}
@@ -575,16 +582,16 @@ export function Results(p: ResultsProps) {
             </Fragment>
           )
           : step === "round" && boss ? <BossRound key="round" topic={config.topic?.title ?? name} fight={fight} of={fight?.of ?? config.topic?.truth.length ?? 0} listed={fight && result.accuracy ? listedPoints(fight, result.accuracy.claims) : null} index={result.ethosIndex} last={p.bossBefore} beaten={bossWon} repId={result.repId} busy={!!waiting} go={goes} />
-          : step === "round" && roundIs ? <Round key="round" view={roundIs} next={opens} take={take} clips={clips} places={places} bars={bars} seconds={metrics.durationS} quiets={held} busy={!!waiting} go={goes} />
-          : step === "heard" && heard ? <Heard key="heard" heard={heard} take={take} pieces={pieces} fillers={metrics.fillers} pauses={metrics.pauses} without={without} onSeen={showsProof} busy={!!waiting} go={goes} under={aside ?? <Key tone="quiet" data-all-door="" aria-haspopup="dialog" onClick={() => setSheet("said")}>Read all of it</Key>} />
+          : step === "round" && roundIs ? <Round key="round" view={roundIs} next={opens} take={take} ums={ums} clips={clips} places={places} bars={bars} seconds={metrics.durationS} quiets={held} busy={!!waiting} go={goes} />
+          : step === "heard" && heard ? <Heard key="heard" heard={heard} take={take} pieces={pieces} fillers={metrics.fillers} pauses={metrics.pauses} without={without} onSeen={showsProof} busy={!!waiting} go={goes} under={aside ?? <Key tone="quiet" data-all-door="" aria-haspopup="dialog" onClick={() => pull("said")}>Read all of it</Key>} />
           : step === "groove" && record && note ? <Groove key="groove" recordings={record.recordings} grooves={record.grooves} golds={record.golds} note={note} lands={lands} coins={owed || out.current.stripe ? null : coins} plain={heavy} go={goes} under={sends(sendBest) ?? aside} />
           /* nothing is counted out loud under the support line: the show starts when that sheet is closed */
           : p.support ? <div key="hush" className="flex-1" />
-          : <Score key="score" view={view} bars={bars} places={heavy ? NONE : places} quiets={quiets} clips={clips} take={take} said={said} gold={p.gold} seconds={metrics.durationS} reads={scorable && !heavy && !facts.round} plain={heavy} name={name}
+          : <Score key="score" view={view} bars={bars} places={heavy ? NONE : places} quiets={quiets} clips={clips} take={take} ums={ums} said={said} gold={p.gold} seconds={metrics.durationS} reads={scorable && !heavy && !facts.round} plain={heavy} name={name}
               win={heavy ? { stars: 0 } : { stars: scorable ? metrics.stars : 0, best: scorable && !!best }}
               pose={heavy ? "neutral" : !scorable ? "think" : cheers ? "celebrate" : result.ethosIndex === null || rough ? "neutral" : "pleased"}
               busy={!!waiting} go={goes}
-              under={heavy ? null : !scorable ? aside : !capped ? <Key tone="quiet" data-glance-door="" aria-haspopup="dialog" onClick={() => setSheet("top")}>{SHEET_NAME}</Key> : onSale ? <Key tone="quiet" aria-haspopup="dialog" onClick={() => p.onUpgrade({ reason: CAPPED_REASON })}>{SEE_PREMIUM}</Key> : null} />}
+              under={heavy ? null : !scorable ? aside : !capped ? <Key tone="quiet" data-glance-door="" aria-haspopup="dialog" onClick={() => pull("top")}>{SHEET_NAME}</Key> : onSale ? <Key tone="quiet" aria-haspopup="dialog" onClick={() => { quiet(); p.onUpgrade({ reason: CAPPED_REASON }); }}>{SEE_PREMIUM}</Key> : null} />}
       </Flow>
       {take.element}
       {every}

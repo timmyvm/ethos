@@ -65,10 +65,10 @@ describe("a label that names a trait prints that trait's unit", () => {
     expect(WORDS_A_MINUTE.toLowerCase()).toBe(MEASURES.pace);
   });
 
-  it("calls the rate Fillers a minute, everywhere it is printed", () => {
+  it("calls the rate Ums and likes a minute, everywhere it is printed", () => {
     // Timothy, 31 October (E32): one label wherever the rate is printed. It was
     // "All fillers" while You's number was um and uh alone; every filler counts now.
-    expect(FILLERS_A_MINUTE).toBe("Fillers a minute");
+    expect(FILLERS_A_MINUTE).toBe("Ums and likes a minute");
     expect(traitNamed(FILLERS_A_MINUTE)?.id).toBe("fillers");
     expect(readFileSync("lib/since-day-one.ts", "utf8").match(/fillers: FILLERS_A_MINUTE,/g)?.length).toBe(1);
     expect(comparisonCardLabels()).toContain(FILLERS_A_MINUTE);

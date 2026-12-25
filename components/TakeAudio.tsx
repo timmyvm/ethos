@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { setAudioSession } from "@/lib/audio-session";
+import { setAudioSession, takePlaying } from "@/lib/audio-session";
 
 /** A stretch of the take being played, start and stop on its clock. */
 interface TakeSpan {
@@ -76,9 +76,10 @@ export function useTakeAudio(src: string | null | undefined, durationS: number):
   }, []);
   /* The take has stopped sounding: the phone's audio session goes back
      to the browser's own choice, so the next recording gets its mic
-     (lib/audio-session.ts). */
+     (lib/audio-session.ts). Not when another player has taken over: this
+     is told after that one has asked for the speaker, and would take it back. */
   const stopped = useCallback(() => {
-    setAudioSession("auto");
+    if (!takePlaying()) setAudioSession("auto");
     endSpan();
   }, [endSpan]);
 
@@ -107,7 +108,7 @@ export function useTakeAudio(src: string | null | undefined, durationS: number):
          recorded would play this through the earpiece (#458). */
       setAudioSession("playback");
       a.play().catch((e: unknown) => {
-        setAudioSession("auto");
+        if (!takePlaying()) setAudioSession("auto");
         if (e instanceof DOMException && e.name === "NotSupportedError" && src) setFailed(src);
         endSpan();
       });

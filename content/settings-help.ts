@@ -27,7 +27,7 @@ export const STORED: {
     { label: "Your recordings", note: "The audio of each one." },
     { label: "Your words", note: "Each recording’s transcript, and the feedback written about it." },
     // The loudness is 48 numbers a recording (lib/envelope.ts `voiceOf`, 0044_voice.sql): the groove it cuts is drawn from it.
-    { label: "Your numbers", note: "Pace, fillers, pauses, how loud each part was, scores and stars." },
+    { label: "Your numbers", note: "Ums and likes, pauses, pace, how loud each part was, scores and stars." },
     { label: "Your progress", note: "Days in a row, days off, XP, coins, the phrases saved from your recordings, and the sentence you warm up on next." },
     { label: "Your answers", note: "What you told the introduction, and the plan built from it." },
     // "Your picture", not "the pose you wear": since #488 it is a photo or a pose, and a photo is kept in the private avatars bucket (app/api/avatar).

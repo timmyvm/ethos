@@ -366,7 +366,7 @@ describe("Best round yet (M4)", () => {
   it("names the beaten best in the game's own unit", () => {
     expect(bestMoment({ gameId: "qa", level: 2, before: 22, now: 31 })).toEqual({
       headline: "Best round yet",
-      detail: "31s clean after the cut-in, past your 22s",
+      detail: "31\u00a0seconds without an um after I cut in, past your 22",
     });
     expect(bestMoment({ gameId: "rush", level: 1, before: 4, now: 5 })?.detail).toBe("5 in a row, past your 4");
     expect(bestMoment({ gameId: "interview", level: 2, before: 712, now: 741 })?.detail).toBe(
@@ -382,7 +382,7 @@ describe("Best round yet (M4)", () => {
 
   it("tells two close runs apart by their tenths", () => {
     expect(bestMoment({ gameId: "qa", level: 1, before: 22.1, now: 22.4 })?.detail).toBe(
-      "22.4s clean after the cut-in, past your 22.1s"
+      "22.4\u00a0seconds without an um after I cut in, past your 22.1"
     );
   });
 });

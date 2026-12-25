@@ -70,8 +70,8 @@ const browser = await chromium.launch({ args: ["--font-render-hinting=none", "--
 
 const PAYWALL = '[role="dialog"] [data-sheet-scroll]';
 const SLIDER = '[role="dialog"] [role="slider"]';
-/** Games' door to it. */
-const DOOR = 'main section[aria-label="Premium"] [aria-haspopup="dialog"]';
+/** Games' door to it: the Premium game that is not today's free one. */
+const DOOR = 'main .game-keys [aria-haspopup="dialog"]';
 
 /** A phone: a context, its page, real touches, and the frame recorder. */
 async function phone(W, H, { reduced = false, plan = "free" } = {}) {
@@ -274,6 +274,9 @@ async function paywall(p) {
     await page.waitForSelector('[role="dialog"]', { state: "detached", timeout: 4000 }).catch(() => {});
     await sleep(150);
   }
+  /* a forced click lands where the key is, so it is brought clear of the tabs first */
+  await page.$eval(DOOR, (el) => el.scrollIntoView({ block: "center" }));
+  await sleep(150);
   await page.locator(DOOR).first().click({ force: true });
   await page.waitForSelector(SLIDER, { timeout: 8000 });
   await sleep(1000);
@@ -912,7 +915,10 @@ if (section(6)) {
         await page.waitForSelector('[role="dialog"]', { state: "detached", timeout: 4000 }).catch(() => {});
         await sleep(300);
       }
-      await page.locator(DOOR).first().click({ force: true });
+      /* a forced click lands where the key is, so it is brought clear of the tabs first */
+  await page.$eval(DOOR, (el) => el.scrollIntoView({ block: "center" }));
+  await sleep(150);
+  await page.locator(DOOR).first().click({ force: true });
       await page.waitForSelector(PAYWALL);
       await setScroll(page, 100);
       const st0 = (await scrollOf(page)).top;

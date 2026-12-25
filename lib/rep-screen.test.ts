@@ -158,7 +158,7 @@ describe("askOf: the topic, and the one thing to do this time", () => {
     /* how many there are to cover, no clock (#486), and that a wrong one owned up to costs less, which is the check's own rule (lib/rep-config.ts) */
     expect(BOSS_RULE).toMatch(/Say so/);
     expect(bossPrompt(boss.topic!)).toContain(BOSS_RULE);
-    expect(bossTip(5)).toBe("All 5, from memory. Not sure of one? Say so, and getting it wrong costs less.");
+    expect(bossTip(5)).toBe("All 5, from memory. Not sure of one? Say so, and a wrong one costs less.");
     expect(bossTip(5)).not.toMatch(/second|minute/);
     expect(askOf(resolveRepConfig({ game: "qa", q: "qa2" }))).toEqual({ topic: "Would you rather be respected or liked?", tip: "When Demos cuts in, hold a second.", also: "" });
   });
@@ -267,10 +267,10 @@ describe("a repair carried from take to take on one screen", () => {
     wayOn({ repair, scorable: true, heavy: false, guest: false, game: null, boss: false, close: false, ride: null, walk: null, from: null }).key.label;
 
   it("asks for one more after the first, and for nothing after the second, with no read between", () => {
-    expect(line(open).text).toBe("Two recordings of 20+ words keep your 5 days in a row");
+    expect(line(open).text).toBe("Two recordings today keep your 5\u00a0days");
     const first = repairAfterTake(open, { scorable: true, stored: true, at });
     expect(key(first)).toBe(ONE_MORE);
-    expect(line(first).text).toBe("One more of 20+ words keeps your 5 days in a row");
+    expect(line(first).text).toBe("One more today keeps your 5\u00a0days");
     // The second take is judged from what the first left, not the opening state.
     const second = repairAfterTake(first, { scorable: true, stored: true, at });
     expect(second).toBeNull();
@@ -392,7 +392,7 @@ describe("recordsBroken, a game round's best (M4)", () => {
     });
     expect(broken[0]).toEqual({
       headline: "Best round yet",
-      detail: "31s clean after the cut-in, past your 22s",
+      detail: "31\u00a0seconds without an um after I cut in, past your 22",
     });
   });
 

@@ -13,7 +13,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import { setAudioSession } from "@/lib/audio-session";
+import { setAudioSession, takePlaying } from "@/lib/audio-session";
 import { playTalk } from "@/lib/intro-sound";
 import type { PlayedWord } from "@/lib/player-line";
 import { hushOthers, type TakeAudio } from "@/components/TakeAudio";
@@ -103,16 +103,17 @@ export function useRecording(src: string | null | (() => Promise<string | null>)
   stop.current = () => {
     const el = a.current;
     if (el && heard.current) place.current = Math.max(0, el.currentTime - from);
-    /* over: the next press is from the top */
-    if (place.current >= seconds - END_S) place.current = 0;
+    /* over: the next press is from the top. It knows that itself, and may be a little shorter than it was said to be. */
+    if (el?.ended || place.current >= seconds - END_S) place.current = 0;
     rest();
     if (el && !el.paused) el.pause();
-    setAudioSession("auto");
+    /* another one that has taken over has asked for the speaker, and keeps it */
+    if (!takePlaying()) setAudioSession("auto");
     leaveFloor(quit);
   };
   const quit = useRef(() => stop.current()).current;
   /* a link that had to be asked for may have run out: the next press asks for another */
-  const lost = useCallback(() => { setFailed((n) => n + 1); if (typeof get.current === "function") setAsked(null); setAudioSession("auto"); leaveFloor(quit); rest(); }, [quit, rest]);
+  const lost = useCallback(() => { setFailed((n) => n + 1); if (typeof get.current === "function") setAsked(null); if (!takePlaying()) setAudioSession("auto"); leaveFloor(quit); rest(); }, [quit, rest]);
 
   /** It is here: from the place, out of the speaker, and nothing else sounds. Every start names its second: an iPhone's recording that was never sought can sit at 0 and play nothing (#406). */
   const start = useCallback(() => {
@@ -196,6 +197,7 @@ export function useTakeSound(take: TakeAudio, seconds: number, part?: Part): Pla
   const [sounds, setSounds] = useState(false);
   const [coming, setComing] = useState(false);
   const [failed, setFailed] = useState(0);
+  /** Put somewhere else while nothing sounds, by something other than whoever holds this. Whoever moves it by hand draws that themselves: a finger moves it sixty times a second, and the page that holds it may have a key for every word. */
   const [, moved] = useState(0);
   const place = useRef(0);
   const mine = useRef(false);
@@ -216,7 +218,7 @@ export function useTakeSound(take: TakeAudio, seconds: number, part?: Part): Pla
       setComing(false);
       setSounds(false);
     };
-    const events = [["play", go], ["playing", here], ["waiting", wait], ["pause", off], ["ended", off], ["seeked", () => { if (whole && a.paused) place.current = has(); moved((n) => n + 1); }]] as const;
+    const events = [["play", go], ["playing", here], ["waiting", wait], ["pause", off], ["ended", off], ["seeked", () => { if (whole && a.paused) { place.current = has(); moved((n) => n + 1); } }]] as const;
     if (!a.paused && !a.ended) go();
     for (const [e, f] of events) a.addEventListener(e, f);
     return () => { window.clearTimeout(late); for (const [e, f] of events) a.removeEventListener(e, f); };
@@ -249,7 +251,7 @@ export function useTakeSound(take: TakeAudio, seconds: number, part?: Part): Pla
       takeFloor(stop, el.current);
       playTake(from + place.current, until);
     },
-    to: (at) => { place.current = Math.min(seconds, Math.max(0, at)); const a = el.current; if (a && on) a.currentTime = from + place.current; moved((n) => n + 1); },
+    to: (at) => { place.current = Math.min(seconds, Math.max(0, at)); const a = el.current; if (a && on) a.currentTime = from + place.current; },
   }), [seconds, on, coming, failed, take.failed, take.playable, stop, el, from, until, playTake, retry]);
 }
 

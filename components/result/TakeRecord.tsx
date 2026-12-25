@@ -7,7 +7,7 @@
  * turns it goes through it. Press again and the needle lifts and it runs down.
  *
  * Where no sound was kept the deck is grey and flat and the label is paper: it is a picture,
- * and it says so under it.
+ * and it says so under it. One whose sound is only out of reach says that, and can be tried again.
  *
  * The groove is the one it is on their big record (lib/record.ts): a gap is a pause, a white
  * mark is an um, its colour is the skill it was for. It is laid the way a record is, against the
@@ -19,6 +19,7 @@ import { still } from "@/components/press/still";
 import { useAlong, type Playable } from "@/components/press/Player";
 import { useTurn } from "@/components/record/use-turn";
 import type { TakeAudio } from "@/components/TakeAudio";
+import { ErrorLine } from "@/components/ui/ErrorState";
 import { TapTick } from "@/components/ui/TapTick";
 import { clock } from "@/lib/glance";
 import { CUT, pressedFor } from "@/lib/groove";
@@ -49,8 +50,17 @@ const SEEN = 0.25;
 /** what a needle says as it lands: seven specks of dust */
 const CRACKLE = [0, 0.017, 0.029, 0.052, 0.066, 0.089, 0.108].map((at, i) => { const freq = [1900, 2500, 1500, 2300, 1700, 2600, 2100][i]; return { type: "triangle" as const, freq, endFreq: freq * 0.6, peak: [0.05, 0.02, 0.034, 0.016, 0.028, 0.014, 0.02][i], attackS: 0.001, decayS: 0.007, at }; });
 
-export function TakeRecord({ take, sound, groove, seconds, no = 0, waits = false }: {
+/** A stored recording is played from a link that is asked for, and is good for an hour. */
+export interface SoundLink {
+  /** there is a sound, and the link to it did not come */
+  lost: boolean;
+  /** ask for another */
+  ask: () => Promise<unknown>;
+}
+
+export function TakeRecord({ take, link, sound, groove, seconds, no = 0, waits = false }: {
   take: TakeAudio;
+  link?: SoundLink;
   /** the whole of it, which the words on the same page play as well */
   sound: Playable;
   groove: Groove;
@@ -147,7 +157,10 @@ export function TakeRecord({ take, sound, groove, seconds, no = 0, waits = false
         </g>
         <circle cx={PIVOT[0]} cy={PIVOT[1]} r="9" fill="#3b4653" />
       </svg>
-      {lit || waits ? null : take.failed ? <p className="tr-none" role="status">{sound.failed > 1 ? "Still nothing. Try it again later." : <>The sound didn’t load. <button type="button" className="text-link" onClick={() => sound.play()}>Try again</button></>}</p> : <p className="tr-none">No sound was kept for this one.</p>}
+      {lit || waits ? null
+        : link && (link.lost || take.failed) ? <ErrorLine className="tr-none" onRetry={link.ask}>The sound didn’t load.</ErrorLine>
+        : take.failed ? <p className="tr-none" role="status">{sound.failed > 1 ? "Still nothing. Try it again later." : <>The sound didn’t load. <button type="button" className="text-link" onClick={() => sound.play()}>Try again</button></>}</p>
+        : <p className="tr-none">No sound was kept for this one.</p>}
     </div>
   );
 }

@@ -44,10 +44,10 @@ export const daysWords = (run: number, today: boolean, held = false): string => 
 /** "0:31" */
 export const clock = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s)) % 60).padStart(2, "0")}`;
 
-/** Seconds spoken so far on this day, on the person's own calendar. */
+/** Seconds spoken so far on this day, on the person's own calendar. Each as long as its own page says it is: cut to the second, and never rounded up. */
 export function spokenOn(rows: readonly { created_at: string; duration_s: number; scorable?: boolean | null }[], now: Date): number {
   const today = dayKey(now);
-  return Math.round(rows.filter((r) => isOnRecord(r) && dayKey(new Date(r.created_at)) === today).reduce((n, r) => n + (r.duration_s || 0), 0));
+  return rows.filter((r) => isOnRecord(r) && dayKey(new Date(r.created_at)) === today).reduce((n, r) => n + Math.floor(r.duration_s || 0), 0);
 }
 
 /* ---------------------------------------------------- what is left of today */
@@ -149,7 +149,9 @@ export function lessonWords(life: Pick<Life, "recordings" | "round" | "skills" |
 export function todayWords(newest: Said, first: Said | null, alone: boolean): RowWords & { better: boolean } {
   const n = newest.fillers?.length ?? 0, then = first && first.id !== newest.id ? (first.fillers?.length ?? 0) : 0;
   const better = !!first && n < then && n / Math.max(1, newest.duration_s) < then / Math.max(1, first.duration_s);
-  const title = `${n || "No"} ${markWord(better ? [newest, first!] : [newest], n)} ${alone ? "today" : "last time"}`;
+  const words = markWord(better ? [newest, first!] : [newest], n || 1), when = alone ? "today" : "last time";
+  /* the longer name leaves no room for when, and the first count is always the newest */
+  const title = `${n || "Not one"} ${words}${better && words.length > 4 ? "" : ` ${when}`}`;
   return { better, title: better ? `${title}, ${then} on day 1` : title, line: n ? "Hear them back" : "Hear it back" };
 }
 
@@ -163,7 +165,7 @@ export const spentWords = (): RowWords => ({ title: `You’ve had today’s ${DA
 /** What a recording does with no network (scripts/check-offline.mjs holds that it is so). */
 export const offlineWords = (): RowWords => ({ title: "You’re offline", line: "Talk anyway. It sends itself later." });
 /** The line has the way to ask again after it, but for somebody with no network: then it asks by itself once there is one. */
-export const failedWords = (online: boolean): RowWords => ({ title: "Your record didn’t load", line: online ? "It’s safe." : "It’s safe. It loads when you’re online." });
+export const failedWords = (online: boolean): RowWords => ({ title: "Your record didn’t load", line: online ? "It’s safe." : "It’s safe. It loads when you’re back." });
 /** One they left: that it is a recording, whose, and until when. */
 export const keptWords = (seconds: number): RowWords => ({ title: `Your ${clock(seconds)} recording is still here`, line: "Score it by midnight and it counts for today" });
 /** One that has not been sent: that it is safe, and what is so. Its key is in the Log, where this goes. */

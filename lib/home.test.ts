@@ -110,7 +110,8 @@ describe("what is left of today", () => {
 describe("what stands over the topic", () => {
   it("counts what was said today, on their own calendar, without the ones too short to score", () => {
     const rows = [said("a", { duration_s: 31.4 }), said("b", { created_at: at(8, 23), duration_s: 50 }), said("c", { duration_s: 6, scorable: false }), said("d", { created_at: at(9, 0), duration_s: 20.2 })];
-    expect(spokenOn(rows, NOW)).toBe(52);
+    // each cut to the second, as its own page has it, and never rounded up between them
+    expect(spokenOn(rows, NOW)).toBe(51);
     expect(spokenOn([], NOW)).toBe(0);
     expect([0, 31, 60, 605, -3].map(clock)).toEqual(["0:00", "0:31", "1:00", "10:05", "0:00"]);
   });
@@ -224,10 +225,10 @@ describe("once they have spoken: today's recording, and the marks in it beside t
   it("says so when there are truly fewer, and that it is better", () => {
     expect(todayWords(said("now", { fillers: ums(4) }), first, true)).toEqual({ better: true, title: "4 ums today, 7 on day 1", line: "Hear them back" });
     expect(todayWords(said("now", { fillers: ums(1) }), first, true).title).toBe("1 um today, 7 on day 1");
-    expect(todayWords(said("now"), first, true)).toEqual({ better: true, title: "No ums today, 7 on day 1", line: "Hear it back" });
+    expect(todayWords(said("now"), first, true)).toEqual({ better: true, title: "Not one um today, 7 on day 1", line: "Hear it back" });
     /* a "like" among them, in either, and they are not all ums (lib/life.ts markWord) */
-    expect(todayWords(said("now", { fillers: ums(4, "like") }), first, true).title).toBe("4 fillers today, 7 on day 1");
-    expect(todayWords(said("now", { fillers: ums(4) }), said("first", { fillers: ums(7, "like") }), true).title).toBe("4 fillers today, 7 on day 1");
+    expect(todayWords(said("now", { fillers: ums(4, "like") }), first, true).title).toBe("4 ums and likes, 7 on day 1");
+    expect(todayWords(said("now", { fillers: ums(4) }), said("first", { fillers: ums(7, "like") }), true).title).toBe("4 ums and likes, 7 on day 1");
     for (const [n, then, word] of [[38, 41, "like"], [138, 141, "um"], [0, 141, "like"]] as const) { const { title, line } = todayWords(said("now", { fillers: ums(n, word) }), said("first", { fillers: ums(then, word) }), true); readsRow({ title, line }); }
   });
   it("says last time, not today, when there have been two today", () => {
@@ -240,8 +241,8 @@ describe("once they have spoken: today's recording, and the marks in it beside t
     /* 4 in 20 seconds is more than 7 in a minute */
     expect(alone(said("now", { fillers: ums(4), duration_s: 20 }), first)).toBe("4 ums today");
     expect(alone(first, first)).toBe("7 ums today");
-    expect(alone(said("now"), null)).toBe("No ums today");
-    expect(alone(said("now", { fillers: ums(3, "like") }), said("first", { fillers: [] }))).toBe("3 fillers today");
+    expect(alone(said("now"), null)).toBe("Not one um today");
+    expect(alone(said("now", { fillers: ums(3, "like") }), said("first", { fillers: [] }))).toBe("3 ums and likes today");
   });
 });
 

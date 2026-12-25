@@ -342,12 +342,12 @@ export function forgetAnswer(cancelBy: string, reach: ReminderReach, hour: strin
  */
 export function worthAnswer(p: { busy: number | null; trial: string | null; cancelBy: string | null }): string {
   if (p.busy !== null && p.busy > 0) {
-    return `On ${p.busy} of your last ${BUSY_WINDOW_DAYS} days you went past the free ${DAILY_GRANT} scored recordings.`;
+    return `On ${p.busy} of your last ${BUSY_WINDOW_DAYS} days you went past your ${DAILY_GRANT} free numbers.`;
   }
   if (p.trial && p.cancelBy) {
     return `Use it the way you practise now, then decide by ${p.cancelBy}. Your recordings stay on your account either way.`;
   }
-  return `Free keeps ${DAILY_GRANT} scored recordings a day, and your Log shows day 1 and the last ${FREE_DAYS} days. The list here is what Premium adds.`;
+  return `Free gives you ${DAILY_GRANT} numbers a day, and your Log shows day 1 and the last ${FREE_DAYS} days. The list here is what Premium adds.`;
 }
 
 /** One of the three days of a trial. */

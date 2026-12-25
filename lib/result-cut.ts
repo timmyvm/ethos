@@ -67,9 +67,10 @@ export interface Stretch { from: number; until: number }
 
 /**
  * A stretch of a recording with a piece of it left out. All of the seconds that come in are the
- * recording's, and `quietAt` in what goes out is counted from the start of the stretch.
+ * recording's, and `quietAt` in what goes out is counted from the start of the stretch. `cut` is
+ * what was really left out, on the recording's own clock.
  */
-export function without(x: Float32Array, rate: number, { part, cut, pauses = [], quiet = QUIET_S }: { part: Stretch; cut: Stretch; pauses?: readonly { t: number; len: number }[]; quiet?: number }): { samples: Float32Array; seconds: number; quietAt: number } {
+export function without(x: Float32Array, rate: number, { part, cut, pauses = [], quiet = QUIET_S }: { part: Stretch; cut: Stretch; pauses?: readonly { t: number; len: number }[]; quiet?: number }): { samples: Float32Array; seconds: number; quietAt: number; cut: Stretch } {
   const clamp = (t: number) => Math.min(x.length / rate, Math.max(0, t));
   const from = at(clamp(part.from), rate), until = Math.max(from, at(clamp(part.until), rate));
   const a = Math.min(until, Math.max(from, at(quietNear(x, rate, clamp(cut.from)), rate)));
@@ -88,7 +89,7 @@ export function without(x: Float32Array, rate: number, { part, cut, pauses = [],
   }
   /* and neither end of it begins or stops in the middle of a sound */
   for (let i = 0; i < Math.min(fade, out.length); i++) { const v = (i + 1) / fade; out[i] *= v; out[out.length - 1 - i] *= v; }
-  return { samples: out, seconds: out.length / rate, quietAt: head / rate };
+  return { samples: out, seconds: out.length / rate, quietAt: head / rate, cut: { from: a / rate, until: b / rate } };
 }
 
 /** As a file any phone plays: 16 bits, one channel. */

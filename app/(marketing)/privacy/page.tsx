@@ -200,7 +200,7 @@ export default function Privacy() {
             written about them.
           </li>
           <li>
-            <Lead>Your numbers.</Lead> Pace, fillers, pauses, scores, stars,
+            <Lead>Your numbers.</Lead> Ums, likes and other fillers, pauses, pace, scores, stars,
             how loud each part of a recording was (48 numbers from 0 to 100),
             and the on-device presence numbers described above.
           </li>

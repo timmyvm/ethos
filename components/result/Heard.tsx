@@ -21,7 +21,7 @@ import type { TakeAudio } from "@/components/TakeAudio";
 import { hapticAt } from "@/lib/haptics";
 import { youAt, type Heard as Says, type HeardPart } from "@/lib/heard";
 import { partOf, type PlayedWord } from "@/lib/player-line";
-import { QUIET_S } from "@/lib/result-cut";
+import { QUIET_S, type Stretch } from "@/lib/result-cut";
 import type { SaidPiece } from "@/lib/said";
 import { playSound } from "@/lib/sound";
 import { curly } from "@/lib/typeset";
@@ -43,14 +43,14 @@ function cutOut(words: readonly PlayedWord[]): PlayedWord[] {
   });
 }
 
-/** The same few seconds, with the quiet where the um was: every word after it is said that much sooner or later. */
-function quietThere(all: Played, cut: { from: number; until: number }): Played {
-  const by = QUIET_S - (cut.until - cut.from), gone = (t: number) => t >= cut.from - 0.05 && t < cut.until - 0.02;
+/** The same few seconds, with the quiet where the um was: every word after it is said that much sooner or later. `cut` is the um, and `out` what was left out with it. */
+function quietThere(all: Played, cut: Stretch, out: Stretch): Played {
+  const by = QUIET_S - (out.until - out.from), gone = (t: number) => t >= cut.from - 0.05 && t < cut.until - 0.02;
   const move = (t: number) => (t >= cut.until - 0.05 ? t + by : t);
   const words = all.words.filter((w) => !gone(w.at)).map((w) => ({ ...w, at: move(w.at) }));
   const i = words.findIndex((w) => w.at > cut.from);
-  words.splice(i < 0 ? words.length : i, 0, { text: "", at: cut.from, len: QUIET_S, kind: "quiet" });
-  return { seconds: all.seconds + by, words, ums: all.ums.filter((t) => !gone(t)).map(move), quiets: [...all.quiets.filter((q) => !gone(q.at)).map((q) => ({ ...q, at: move(q.at) })), { at: cut.from, len: QUIET_S }] };
+  words.splice(i < 0 ? words.length : i, 0, { text: "", at: out.from, len: QUIET_S, kind: "quiet" });
+  return { seconds: all.seconds + by, words, ums: all.ums.filter((t) => !gone(t)).map(move), quiets: [...all.quiets.filter((q) => !gone(q.at)).map((q) => ({ ...q, at: move(q.at) })), { at: out.from, len: QUIET_S }] };
 }
 
 export function Heard({ heard, take, pieces, fillers, pauses, without, onSeen, busy = false, go, under = null }: {
@@ -105,8 +105,8 @@ export function Heard({ heard, take, pieces, fillers, pauses, without, onSeen, b
 function Sounds({ part, other, take, pieces, fillers, pauses, without, onHeard }: { part: HeardPart; other: string | null; take: TakeAudio; pieces: readonly SaidPiece[]; fillers: readonly { t: number }[]; pauses: readonly { t: number; len: number }[]; without: Without; /** they have heard the second of them to its end */ onHeard: () => void }) {
   /* a pause that is still going as it stops is not between two of the words they can read */
   const first = useMemo(() => { const whole = (p: { t: number; len: number }) => p.t + p.len < part.until; const all = partOf({ from: part.from, until: part.until, pieces, fillers, pauses: pauses.filter(whole), chips: whole }); return { ...all, words: cutOut(all.words) }; }, [part, pieces, fillers, pauses]);
-  const cut = part.cut;
-  const second = useMemo(() => (cut ? quietThere(first, { from: cut.from - part.from, until: cut.until - part.from }) : null), [first, cut, part]);
+  const { cut } = part, out = without.cut ?? cut;
+  const second = useMemo(() => { const here = (s: Stretch) => ({ from: s.from - part.from, until: s.until - part.from }); return cut && out ? quietThere(first, here(cut), here(out)) : null; }, [first, cut, out, part]);
   const mine = useTakeSound(take, first.seconds, { from: part.from, until: part.until });
   const then = useRecording(second ? without.link : null, second?.seconds ?? 0);
   /* stopped by itself, at the end of it */

@@ -215,6 +215,17 @@ describe("the record it is", () => {
     expect(words(html)).toContain("The sound didn’t load. Try again");
     expect(html).toMatch(/role="status"[\s\S]*<button/);
   });
+  it("one that is only out of reach never says it was not kept: its link is asked for again, and so is one whose hour is up", () => {
+    const ask = () => Promise.resolve();
+    for (const [take, lost] of [[still, true], [{ ...still, failed: true }, false]] as const) {
+      const html = draw(take, { link: { lost, ask } });
+      expect(words(html)).toContain("The sound didn’t load. Try again");
+      expect(words(html)).not.toContain("No sound");
+      expect(html).toContain("data-error-line");
+    }
+    /* and one that never had any says so, with nothing to press */
+    expect(words(draw(still, { link: { lost: false, ask } }))).toContain("No sound was kept for this one.");
+  });
 });
 
 describe("what he heard, drawn", () => {
@@ -228,6 +239,11 @@ describe("what he heard, drawn", () => {
     const second = html.slice(html.indexOf("The same, without it"));
     expect(words(second)).toContain("0.5s");
     expect(words(second)).not.toMatch(/\bum\b/);
+  });
+  it("has all of their words in the second one however far the cuts moved to be somewhere quiet", () => {
+    const { cut } = heard.part!, second = (html: string) => words(html.slice(html.indexOf("The same, without it")));
+    const wide = { from: cut!.from - 0.08, until: cut!.until + 0.08 };
+    expect(second(draw({ without: { ...without, cut: wide } }))).toBe(second(draw()));
   });
   it("a piece cut out of a longer sentence says so, and a whole one does not", () => {
     expect(words(draw())).not.toContain("…");

@@ -1780,6 +1780,44 @@ The build had a critic and a fix round of 16 items. It passed 2478 tests and the
 
 928. 2026-12-25 · **A small sheet over a big one is the one that moves** · a judge pulled a word's sheet down off Every number: it stood still, and the big one behind it moved and closed. A sheet hears only a finger that is on it (`components/ui/Overlay.tsx`; `check-sheet-touch` has a section for it, which the old build fails).
 
+929. 2026-12-25 · **Ethos answers the thumb** · Timothy, 25 Dec: a polish swarm, until "someone who opens it wants to press things just because it feels good". Three judges who had never seen the code used it, one head of design gave the direction, fifteen makers built it, one part each. The idea: each tab is one thing of ours, as big as the page allows, and it answers a thumb (Today the record, Games Demos, the Log the line, You his tail). Eight things are pressed for the pleasure of it and no ninth is added without one going (`DESIGN.md` section 8). They cut before they added: two walkthrough pages, a picker, a card or a caption went from nearly every flow.
+
+930. 2026-12-25 · **A record scratches** · a finger on any record hears what it is doing: a band of noise that gets brighter and louder with speed and is gone 45ms after the finger stands still (`lib/sound.ts` SCRATCH, `components/record/use-turn.ts`). Never over a recording or an open mic. How loud has only been measured, not heard on a phone.
+
+931. 2026-12-25 · **Demos answers when he is pressed** · he goes down under the finger, comes up with one of his own blips, and the second, third and fifth press each get something else (`components/demos/poke.ts`). One picture of him means one thing: asleep nothing yet or resting, unplugged something did not reach him, arms folded still standing, sat down with his paws up beaten. The pen man is drawn in the same hand; the stock city behind him is gone.
+
+932. 2026-12-25 · **Today has a morning and an evening** · once a day the orange runs round the deck as they first look, and once they have talked there is no orange left on the page or its tab. A finger that rests on the record is told which recording a ring is. The number opens the Log and the tail opens the days. A new boss is said the first time they are here in its week, not only on Mondays.
+
+933. 2026-12-25 · **The Log is a line a thumb goes along** · Timothy: the big orange score and its bars "aren't following that rule". The number is ink at 92 and the line is the page: a bar a recording in the colour of its skill, and under a thumb each is its number, day and topic, with a tick and a soft note as high as it. A free account reads the number and the day of its older ones there too and still cannot open them: nothing is taken from anybody, and it says what the whole Log is.
+
+934. 2026-12-25 · **Say it better explains itself** · Timothy: "I'm not sure people will get what the dotted lines mean." They are gone. The old words are grey and struck, the better ones green, the first line says which is which, and the bars came back only as phrases they say by themselves now, each to be heard. Every phrase can be heard however old it is and on any plan, as #507 has it: a round of the polish had tied that to Premium by accident, and a reader of the code found it.
+
+935. 2026-12-25 · **The Shop is a mirror** · Timothy: Account, Shop and Hostile "feel unfinished". Press a thing and he ducks out of a big round glass and comes up wearing it; bought, the coins go down one at a time and the glass turns over. "Try again" after a lost answer reads the ledger first, so nothing is ever bought twice.
+
+936. 2026-12-25 · **Your account is one page, and one place to leave it from** · Account and Profile were two half empty pages. The name is written where it stands. One door each to signing out and to deleting. Help reads nothing, so nothing on it can fail. The reminder's hour is a thumb along a line of the day, and his watch follows it. "Fewer moving things" is one switch for what were Reduced motion and Lite graphics. Haptics is called "Buzz when I press".
+
+937. 2026-12-25 · **Hostile Q&A is one screen that never leaves** · one of him, one line and one claim go from place to place, from the two keys to his notes. He leans on the two keys, lands on the one they left him, and is pushed back along their own voice at the end. The last round stays on the page, in memory only, until another begins, and goes with any recording that is deleted.
+
+938. 2026-12-25 · **Google, Apple and email are one set of keys** · Timothy: "Google's button looks like it's from a different set." All three are our own plain key and only the mark is theirs. That gives up Google's own outline, which their brand rules would rather we kept; the words and the mark are theirs to the letter.
+
+939. 2026-12-25 · **Fourteen presses to the first word** · the first run went from nineteen. Every page asks for something, he answers every answer, and how long a day is one page of records. After the first score the name is written on the record's own label. Under 16 stands last and does what it did.
+
+940. 2026-12-25 · **Where nothing is for sale, nothing sells** · in a browser there is no violet, no price and no word Premium but on Settings, Plan, while Checkout is off (`lib/use-on-sale.ts`). In the app nothing opens the sheet by itself any more, after a free round or anywhere: Continue only continues. The offer is the title, with what it costs afterwards as big as what is free. A declined card, a slow payment and a parent's yes are pages of their own.
+
+941. 2026-12-25 · **The boss is read like a story and faced** · his points leave the floor and become the bullets, he watches from the key, and "I'm ready" is one move into the microphone. Q&A is called Interrupted, because that is what he does; Hostile Q&A keeps its name.
+
+942. 2026-12-25 · **Heard, not read** · What Demos heard plays the moment and then "The same, without it", cut from their own recording on the phone and never kept. A skill is told two ways in his voice and they say which was better. A recording's page is a record that plays. The pause is taught with "I moved here for the weather. I stayed for the food."
+
+943. 2026-12-25 · **When something fails, it is a page of ours** · one sentence that is true of that page, him unplugged on "Try again", then "Write to us". With no signal a page says what it needs and opens by itself, also one this phone never kept (`/offline?for=`). News is one strip out from behind the tabs, one at a time. Waiting is rows of dots where the words will be; the shimmer is gone. Nothing they recorded is said to be gone when it only waits.
+
+944. 2026-12-25 · **What is said before anything is deleted** · one question everywhere, with what goes and what stays. One recording can be taken back until they leave the Log, so the ones that cannot say "There's no undo." Undo goes with the offer: it stood after the server had been asked, and brought back a row with nothing behind it.
+
+945. 2026-12-25 · **After the support line nothing is asked** · a guest who had just been shown it met "Sign it" on Today and "Needs an account" on six keys in Games. Both hold their tongue now for the rest of that visit (`resting`, `lib/account-gate.ts`), and `check-gate` looks for it.
+
+946. 2026-12-25 · **Nobody's voice is played to somebody who has not said it is theirs** · "Was this you?" had a player on it, and a phone is lent. The topic, the day and the length are enough to answer by. It asks about a recording that was left part way as well.
+
+947. 2026-12-25 · **Half a minute to think has no notes** · the box to type in is gone: three reminders and him thinking. Nobody writes three words down in thirty seconds with a phone in their hand, and nothing typed there was ever kept.
+
 ## Open queue (research-once, decide, move up)
 - **From the Apple HIG pass (#440 to #448), Timothy's calls.** Each touches a call already logged, needs an account only he has, or is a taste decision; none is built.
   - ~~Sign in with Apple beside Google~~: **BUILT 14 Dec (#705)**, in the app only, above Google. Timothy, 11 Nov, "ill add a sign in with apple once we move to native".

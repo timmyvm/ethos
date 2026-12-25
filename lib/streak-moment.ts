@@ -265,7 +265,7 @@ export const FREEZE_CHIP = "+1 day off";
 /* What he says about it. He is the one wearing it, so it is about his tail and never about the person, and the count is over it, as big as it goes, so it is not said again. */
 const OWN: Readonly<Record<number, string>> = {
   1: "That gold stripe’s yours.\nTalk tomorrow, get another.",
-  2: "It’s a habit starting.",
+  2: "Two stripes.\nThat’s a pattern now.",
   3: "That’s another stripe.\nHeavier than it looks.",
   /* he has four of his own, the pale ones (components/demos/tail.ts) */
   4: "That’s one for every stripe\nI was born with.",
@@ -289,7 +289,7 @@ const OWN: Readonly<Record<number, string>> = {
 const ROUND = [
   "It’s lovely and warm\nin here.",
   "Somebody’s going to trip\nover this.",
-  "Today’s spoken for.\nSomewhere, an um is nervous.",
+  "Somewhere, an um\nis getting nervous.",
   "I’ve had to learn\nto sleep in a circle.",
   "Another one on the end.\nThe end’s getting far away.",
   "It has its own seat\non the bus now.",

@@ -52,6 +52,12 @@ describe("the same, without the um", () => {
     expect(note(late.samples, VOICE, late.quietAt - 0.2, late.quietAt - FADE_S - 0.05)).toBeGreaterThan(0.2);
     expect(note(late.samples, VOICE, late.quietAt + QUIET_S + FADE_S + 0.08, late.quietAt + QUIET_S + 0.4)).toBeGreaterThan(0.2);
   });
+  it("says what was really left out, so the words under it can go by with what is heard", () => {
+    expect(got.cut.from).toBeGreaterThan(2);
+    expect(got.cut.until).toBeLessThan(2.47 + 0.01);
+    expect(got.seconds).toBeCloseTo(PART.until - PART.from - (got.cut.until - got.cut.from) + QUIET_S, 3);
+    expect(got.quietAt).toBeCloseTo(got.cut.from - PART.from, 3);
+  });
   it("keeps the quiet as quiet as their own room, and never dead", () => {
     const hush = rms(got.samples, got.quietAt + 0.05, got.quietAt + QUIET_S - 0.05), room = rms(X, 4.4, 5.2);
     expect(hush).toBeGreaterThan(room * 0.7);

@@ -358,7 +358,7 @@ export function bestMoment(p: {
   }
   const detail =
     p.gameId === "qa"
-      ? `${a} clean after the cut-in, past your ${b}`
+      ? `${a.replace("s", "\u00a0seconds")} without an um after I cut in, past your ${b.replace("s", "")}`
       : p.gameId === "rush"
         ? `${a} in a row, past your ${b}`
         : `${a}, past your ${p.before}`;

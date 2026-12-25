@@ -98,18 +98,20 @@ function round({ words, units, seconds }: Where, from: number, until: number, wh
 /** Everywhere a filler is, from the start of its first word to the end of its last. */
 const saidAt = (words: readonly Word[], word: string | null) => fillerSpans(words as Word[]).filter((s) => !word || s.label === word).map((s) => ({ from: words[s.index].start, until: words[s.index + s.length - 1].end }));
 
-/** The one that shows it best: with words on both sides, and with no other um in the same few seconds, because that one would still be there. */
+/** The word list can hold one that takes no time at all, and with that left out nothing is. */
+const CAN_GO_S = 0.08;
+/** The one that shows it best: with words on both sides, and with no other um in the same few seconds, because that one would still be there. Where not one of them can be left out, the first is there to be heard, once. */
 function clearest(w: Where, all: readonly { from: number; until: number }[]): HeardPart | null {
   const others = saidAt(w.words, null);
   let best: { part: HeardPart; marks: number } | null = null;
-  for (const it of all) {
+  for (const it of all.filter((x) => x.until - x.from >= CAN_GO_S)) {
     const span = round(w, it.from, it.until, TWICE_S);
     const crowd = others.filter((o) => o.from !== it.from && o.from >= span.from && o.from < span.until).length;
     const lone = Number(it.from - span.from < 0.7) + Number(span.until - it.until < 0.7);
     const marks = crowd * 3 + lone * 2;
     if (!best || marks < best.marks) best = { part: { ...span, at: it.from, cut: it }, marks };
   }
-  return best?.part ?? null;
+  return best?.part ?? (all[0] ? { ...round(w, all[0].from, all[0].until), at: all[0].from, cut: null } : null);
 }
 
 /** A few seconds of the pace they went at: the fastest there was, or the slowest. */

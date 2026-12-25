@@ -103,7 +103,7 @@ describe("a life of recordings", () => {
   it("calls the marks what they are", () => {
     expect(markWord([{ fillers: [{ word: "um", t: 1 }, { word: "Uh", t: 2 }] }], 2)).toBe("ums");
     expect(markWord([{ fillers: [{ word: "um", t: 1 }] }], 1)).toBe("um");
-    expect(markWord([{ fillers: [{ word: "um", t: 1 }, { word: "like", t: 2 }] }], 2)).toBe("fillers");
+    expect(markWord([{ fillers: [{ word: "um", t: 1 }, { word: "like", t: 2 }] }], 2)).toBe("ums and likes");
     expect(markWord([], 0)).toBe("ums");
   });
 

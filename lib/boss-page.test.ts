@@ -44,7 +44,7 @@ describe("and once he is taken", () => {
 
 it("never parts a number in a fact from what it is a number of, and changes nothing else in it", () => {
   expect(asRead("The satellites carry atomic clocks; a nanosecond of error is about 30 cm on the ground")).toContain("30\u00a0cm");
-  for (const t of COLD_TOPICS) for (const fact of t.truth) {
+  for (const t of COLD_TOPICS) for (const fact of t.told) {
     expect(asRead(fact).replace(/\u00a0/g, " ").replace(/[‘’]/g, "'").replace(/[“”]/g, '"')).toBe(fact.replace(/[‘’]/g, "'").replace(/[“”]/g, '"'));
   }
 });

@@ -28,7 +28,7 @@ export const metadata: Metadata = {
 /** What each plan gives, row for row, every figure from the code that keeps it (lib/metering.ts, lib/hostile.ts, lib/games.ts, app/boss, app/history). */
 const PLANS: readonly [what: string, free: string, premium: string][] = [
   ["Lessons", `All ${LESSONS.length}`, `All ${LESSONS.length}`],
-  ["Recordings scored", `${DAILY_GRANT} a day`, "Every one"],
+  ["Recordings with a number", `${DAILY_GRANT} a day`, "Every one"],
   ["Your Log", `Last ${FREE_DAYS}\u00a0days, and\u00a0day\u00a01`, "All of it"],
   ["Interrupted", "Any time", "Any time"],
   ["Hostile Q&A", `${HOSTILE_FREE_ROUNDS} rounds a day`, "More rounds"],

@@ -622,7 +622,7 @@ if (want("help")) for (const [name, opts, row] of [["web", { plan: "active3" }, 
     const q = page.getByText("How do I cancel Premium?").first();
     await q.click({ timeout: 4000 }).catch(() => {});
     await sleep(400);
-    ok(`help, ${name}: how it is cancelled`, (await read(page, "main")).includes("Settings, Plan. The last row there is Cancel Premium, or Manage it with Apple if Apple bills you."), words.slice(0, 200));
+    ok(`help, ${name}: how it is cancelled`, (await read(page, "main")).includes("Settings, Plan, then Cancel Premium, or Manage it with Apple. It stays on until what you've paid for runs out. After a declined payment, it ends at once."), words.slice(0, 200));
     if (opts.app) ok(`help, ${name}: no price and no code anywhere in it`, !/A\$|\$\s?\d/.test(words) && !CODE.test(words), (words.match(/.{0,40}(\$\s?\d|\bcode\b).{0,30}/i) ?? [""])[0]);
     await go("/settings/plan");
     const last = await page.locator("main .plan-rows > *").last().evaluate((el) => (el.matches("[data-look]") ? el : el.querySelector("[data-look]"))?.getAttribute("data-look")).catch(() => null);

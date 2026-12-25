@@ -1947,12 +1947,13 @@ button.up-next { cursor: pointer; }
 /* A recording as a record that plays (components/result/TakeRecord.tsx). The deck is lit where there is a sound and grey and flat where there is none. */
 .take-record { position: relative; width: min(184px, 51cqw); }
 .tr-disc { --depth: 0px; --face: var(--off); --on-label: var(--paper-ink); --label-face: var(--paper); position: relative; display: block; width: 100%; aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; background: var(--face); box-shadow: 0 var(--depth) 0 var(--go-lip); color: var(--on-label); -webkit-tap-highlight-color: transparent; }
-button.tr-disc { --depth: 7px; --face: var(--go); --on-label: #fff; --label-face: var(--go); margin-bottom: 7px; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; transition: transform var(--let-go-ms) var(--let-go), box-shadow var(--let-go-ms) var(--let-go); }
+button.tr-disc { --depth: 7px; --face: var(--go); --on-label: #fff; --label-face: var(--go); margin-bottom: 7px; cursor: pointer; touch-action: pan-y; user-select: none; -webkit-user-select: none; transition: transform var(--let-go-ms) var(--let-go), box-shadow var(--let-go-ms) var(--let-go); }
 .tr-disc[data-down] { opacity: 1; transform: translateY(var(--depth)); box-shadow: 0 0 0 var(--go-lip); transition: none; }
 .tr-disc[data-turning] { transform: none; box-shadow: 0 var(--depth) 0 var(--go-lip); cursor: grabbing; }
 .tr-disc::before { content: ""; position: absolute; inset: 0 0 calc(var(--depth) * -1); border-radius: 50%; }
 .tr-disc > * { pointer-events: none; }
-.tr-disc > .tap-tick { border-radius: 50%; pointer-events: auto; touch-action: none; }
+/* it is where a right thumb scrolls: up and down is the page's, and a finger that sets off sideways has the record */
+.tr-disc > .tap-tick { border-radius: 50%; pointer-events: auto; touch-action: pan-y; }
 .tr-disc > svg, .tr-disc > .rc-spin, .tr-disc > .rc-spin > svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .tr-label { position: absolute; inset: 0; width: var(--label); height: var(--label); margin: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 50%; background: var(--label-face); font: 800 20px/24px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.005em; }
 .tr-label::after { content: ""; position: absolute; inset: 4.5%; border-radius: 50%; border: 1.5px solid color-mix(in srgb, currentColor 36%, transparent); }

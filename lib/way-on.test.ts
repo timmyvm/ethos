@@ -46,7 +46,7 @@ describe("the last key on a result", () => {
   });
 
   it("offers a close finish again, and a win somewhere harder, never both", () => {
-    expect(wayOn({ ...day, close: true, ride })).toMatchObject({ key: { label: "Continue" }, quiet: { label: "Run it back", does: { do: "again" } } });
+    expect(wayOn({ ...day, close: true, ride })).toMatchObject({ key: { label: "Continue" }, quiet: { label: "Again", does: { do: "again" } } });
     expect(wayOn({ ...day, ride })).toMatchObject({ key: { label: "Continue" }, quiet: { label: ride.tap, does: { do: "leave", href: ride.href } } });
   });
 

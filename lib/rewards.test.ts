@@ -44,14 +44,12 @@ describe("repairCue", () => {
   it("says what keeps the run, before the first and before the second", () => {
     const first = repairCue({ run: 5, counted: 0 });
     const second = repairCue({ run: 5, counted: 1 });
-    expect(first).toBe("Two recordings of 20+ words keep your 5 days in a row");
-    expect(second).toBe("One more of 20+ words keeps your 5 days in a row");
+    expect(first).toBe("Two recordings today keep your 5\u00a0days");
+    expect(second).toBe("One more today keeps your 5\u00a0days");
     for (const line of [first, second]) {
       expect(line).not.toMatch(/[\u2014\u2013]|lose|lost|before midnight|hours? left/i);
-      // Both name the condition: a take under 20 words is stored unscorable
-      // and keeps nothing (lib/streak.ts repairAfterTake), so neither line
-      // promises a keep that take would not give (the psych review).
-      expect(line).toMatch(/20\+ words/);
+      // Neither says "This one keeps", which any recording earns on a plain day: it takes two.
+      expect(line).not.toMatch(/this one/i);
     }
   });
 });
@@ -101,7 +99,7 @@ describe("personalBests", () => {
       metrics({ fillersPerMin: 1 }),
       null
     );
-    expect(out.map((b) => b.detail)).toContain("1 filler a minute, under your 3");
+    expect(out.map((b) => b.detail)).toContain("1 um or like a minute, under your 3");
     // Nothing measured before it: nothing to beat, and no "past -Infinity".
     expect(personalBests([rep({ transcript: "Hi." })], metrics({ heldPauses: 4 }), null)).toEqual([]);
   });

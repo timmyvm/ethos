@@ -37,7 +37,7 @@ import { BossRow } from "./BossRow";
 import { PointList } from "./PointList";
 import { TakeLine } from "./TakeLine";
 import { useRoom } from "./use-room";
-import { useUms } from "./use-ums";
+import type { Ums } from "./use-ums";
 
 type Next = { label: string; onClick: () => void };
 const his = (el: RefObject<HTMLElement | null>) => (el.current?.querySelector(".demos") as HTMLElement | null) ?? null;
@@ -46,11 +46,12 @@ const his = (el: RefObject<HTMLElement | null>) => (el.current?.querySelector(".
 const AT = [340, 780, 1120, 1560] as const;
 const WON: readonly Cue[] = [{ sound: "round", atMs: AT[1], slot: "head" }];
 
-export function Round({ view, next, take, clips, places, bars, seconds, quiets, busy = false, go }: {
+export function Round({ view, next, take, ums, clips, places, bars, seconds, quiets, busy = false, go }: {
   view: RoundView;
   /** what opens next, said plainly */
   next: string | null;
   take: TakeAudio;
+  ums: Ums;
   clips: readonly UmClip[];
   /** the seconds of the ums, and where they went quiet, on the recording's own clock */
   places: readonly number[];
@@ -73,7 +74,6 @@ export function Round({ view, next, take, clips, places, bars, seconds, quiets, 
   const cues = view.won ? (hurried ? WON.map((c) => ({ ...c, atMs: 0 })) : [...WON]) : null;
   useSoundCues(cues);
   useHapticCues(cues ? hapticsForCues(cues) : null);
-  const ums = useUms(take, clips);
 
   const { long } = view;
   const line = useMemo(() => lineWithin(bars, seconds, long), [bars, seconds, long]);
@@ -87,7 +87,7 @@ export function Round({ view, next, take, clips, places, bars, seconds, quiets, 
     return all;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [quiets, line, view, told]);
-  const leave = () => { ums.stop(); leaveAt("line", row.current); leaveAt("him", his(him)); go.onClick(); };
+  const leave = () => { leaveAt("line", row.current); leaveAt("him", his(him)); go.onClick(); };
   const pops = hurried ? "" : "land";
   return (
     <>

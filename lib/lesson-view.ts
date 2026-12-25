@@ -134,7 +134,7 @@ export function lessonView(lesson: Lesson, { filed, pool, back }: { filed: reado
 
 /** What a skill's number is of. The same number as You's (lib/trait-sheet.ts), where the row's own name says the rest; here nothing else does. */
 export const MEASURES: Record<TraitId, string> = {
-  fillers: "fillers a minute",
+  fillers: "ums and likes a minute",
   pause: "clean pauses a minute",
   repairs: "sentence restarts a minute",
   pace: "words a minute",

@@ -1,6 +1,6 @@
 # STATE.md, Ethos on one page (25 December 2026)
 
-What there is, where it lives and the rule that must hold. When a line stops being true, change it the same day, and keep the page under 25 kB: history goes in `DECISIONS.md`, how a thing works at the top of its file, what is still to do in `future.md`. The look before this one: `docs/archive/STATE-2026-12-22.md`, to search and never to read through.
+What there is, where it lives and the rule that must hold. When a line stops being true, change it the same day, and keep the page under 25 kB: history goes in `DECISIONS.md`, how a thing works at the top of its file, what is still to do in `future.md`. The look before this one: `docs/archive/STATE-2026-12-22.md`, to search only.
 
 ## 1. What Ethos is now
 
@@ -8,15 +8,11 @@ What there is, where it lives and the rule that must hold. When a line stops bei
 - Demos, a red panda, does the counting. Nothing is said that has no second or number under it.
 - **Live is the old look.** speakethos.com serves `main` (`d678a490`) to everybody. So does the iPhone app (1.0.0, App Store, Australia, since 19 December), because it loads the site.
 - **The new look is on the branch `claude/adoring-faraday-s6l31x`.** It goes to `main` when Timothy says push, and not before. A push to `main` is a release, the app included.
-- Why it is as it is: `docs/duo/plan.md`, and #852 onwards in `DECISIONS.md`. What is owed before and after that push: the first section of `future.md`.
+- Why it is as it is: `docs/duo/plan.md`, and #852 onwards in `DECISIONS.md`. What is owed round that push: the first section of `future.md`.
 
 ## 2. The look
 
-`DESIGN.md` is the rulebook and has the look loop. `COPY-RULES.md` is for the words. In three lines:
-
-- What has a lip goes down when you press it, and something happens here. All else lies flat: no shadow, blur or gradient, and no box round words.
-- One thing on a screen, orange for what you press, Demos at moments only.
-- The kit is `components/press/` and `components/ui/`, its sizes and colours are `app/globals.css`, every press is one listener (`components/press/engine.ts`), and Demos is drawn in code (`components/demos/`).
+`DESIGN.md` is the rulebook and has the look loop. `COPY-RULES.md` is for the words. The kit is `components/press/` and `components/ui/`, its sizes and colours are `app/globals.css`, every press is one listener (`components/press/engine.ts`), and Demos is drawn in code (`components/demos/`).
 
 ## 3. The screens
 
@@ -24,40 +20,41 @@ The tabs are Today, Games, Log, You (`lib/tabs.ts`, `components/Nav.tsx`). Camer
 
 | Route | What it is for | Drawn by | Camera | Reached from |
 |---|---|---|---|---|
-| `/` | Today. The record of all they have said is the key that starts the next practice; one row under it says the one thing worth knowing | `components/home/`, `components/record/Disc.tsx`; words and order `lib/home.ts` | today | tab. `/lessons` and `/path` open it with the fifteen lessons up |
+| `/` | Today. The record of all they have said is the key that starts the next practice; one row under it says the one thing worth knowing. Once the day is done there is no orange left on it | `components/home/`, `components/record/Disc.tsx`; words and order `lib/home.ts` | today | tab. `/lessons` and `/path` open it with the fifteen lessons up |
 | `/rep` | The recorder | `app/rep/page.tsx`, `components/rep/`, `lib/rep-config.ts` | recorder | Talk, a lesson, a skill, a game, the boss, the end of the first run |
-| (after Stop) | One thing a screen: a boss's points, the score, what Demos heard, the groove, the day's stripe, then at most one thing asked. Where Today is next the groove is the last of them, because it is on the record that is there | `components/result/ResultFlow.tsx`, order `lib/result-steps.ts` | results | a recording that landed |
+| (after Stop) | One thing a screen: a boss's points, the score, what Demos heard, the groove, the day's stripe, then at most one thing asked | `components/result/ResultFlow.tsx`, order `lib/result-steps.ts` | results | a recording that landed |
 | `/rep/[id]` | A stored recording: hear it, its numbers, its words, delete it | `app/rep/[id]/page.tsx`, `components/RepResult.tsx` | results (`stored`) | the Log |
-| `/lessons/[id]` | One of 15 lessons, three practices each | `components/lessons/OneLesson.tsx`, `content/lessons.ts` | lessons | a stored recording, ⌘K |
-| `/practice/[trait]` | One of the five skills, told and played two ways: they say which was better, then talk, and it ends on the number that made | `components/lessons/SkillWalk.tsx`, `content/traits.ts` | lessons | You ("Hear the difference"), ⌘K |
-| `/games` | Every game; one round of one of the two Premium ones is free each day | `app/games/page.tsx`, `lib/games-menu.ts`, `lib/games.ts` | games | tab |
-| `/boss` | The week's topic, a dot for each of its points, and the one number to beat: read it, then explain it from memory | `app/boss/page.tsx`; the week `lib/boss.ts`, what beats it `lib/boss-fight.ts` | games (`boss`) | Games; Today on Mondays |
-| `/hostile` | Hostile Q&A: take a side, two questions back, a verdict | `app/hostile/page.tsx`, `components/hostile/`, `app/api/hostile` | hostile | Games |
+| `/lessons/[id]` | One of 15 lessons, three practices each: a record of its own, with a ring for each | `components/lessons/OneLesson.tsx`, `content/lessons.ts` | lessons | a stored recording, ⌘K |
+| `/practice/[trait]` | One of the five skills, told and played two ways, then talked, and it ends on the number that made | `components/lessons/SkillWalk.tsx`, `content/traits.ts` | lessons | You ("Hear the difference"), ⌘K |
+| `/games` | Every game: the boss, Interrupted (`qa` in the code), Hostile Q&A, the pen, Speed rush, Interview. One round of one of the last two is free each day | `app/games/page.tsx`, `lib/games-menu.ts`, `lib/games.ts` | games | tab |
+| `/boss` | The week's topic, a dot for each of its points, and the one number to beat: read it, then explain it from memory | `app/boss/page.tsx`; the week `lib/boss.ts`, what beats it `lib/boss-fight.ts` | games (`boss`) | Games; Today, the first time they open it in a week |
+| `/hostile` | Hostile Q&A: take a side, two questions back, a verdict. One screen that never leaves, and the last round stays on it until another begins | `app/hostile/page.tsx`, `components/hostile/`, `app/api/hostile` | hostile | Games |
 | `/interview` | "Sell me this pen", a scripted interview. Keeps and sends nothing | `components/room/Room.tsx`, `lib/room-script.ts` | room | Games |
 | `/upload` | Score a file made elsewhere | `app/upload/page.tsx`, `lib/upload.ts` | games (`upload`) | Games |
 | `/history` | The Log: every recording, and the games' side (`?view=games`) | `components/log/`, `lib/log.ts` | log | tab; Games |
-| `/you` | Name, level, skills, what is earned, the plan | `app/you/page.tsx`, `components/you/`, `lib/you.ts` | you | tab |
+| `/you` | Their name, his tail for the days in a row, the five skills, what is earned | `app/you/page.tsx`, `components/you/`, `lib/you.ts` | you | tab |
 | `/shop` | Coins for days off and pictures of Demos | `app/shop/page.tsx`, `lib/shop.ts` | you (`shop`) | You |
 | `/say`, `/say/test` | Say it better: better phrases for what they said, a few said aloud each day | `app/say/`, `components/say/`, `lib/say.ts` | say-it-better | You; a recording |
-| `/settings/…` | One page and what it opens. Every switch keeps itself | `app/settings/`, `lib/settings-index.ts` | settings | You |
-| `/welcome` | The first run: six questions, then a recording | `app/welcome/FirstRun.tsx`, order `lib/welcome-steps.ts` | welcome | a phone that has never opened Ethos |
+| `/settings/…` | One page and what it opens. Every switch keeps itself. Your name at the top is the account, and the one place it is deleted from; Plan is the one page that says Premium in a browser | `app/settings/`, `lib/settings-index.ts` | settings | You |
+| `/welcome` | The first run: six questions, then a recording. Fourteen presses to the microphone | `app/welcome/FirstRun.tsx`, order `lib/welcome-steps.ts` | welcome | a phone that has never opened Ethos |
 | `/welcome/name` | "Put your name on it": the account, asked for after the first score | `components/account/` | auth | the first result; a second recording |
 | `/signin`, `/signup`, `/auth/…` | Signing in, and what a link or another company answered | `components/AuthForm.tsx`, `components/auth/`, `app/auth/` | auth | the landing; Sign out; the emails |
 | `/tester`, `/active` | A friend's test and its consent; who is active, for Timothy alone | `app/tester/page.tsx`, `app/active/page.tsx` | testers, presence, active | Settings, for a tester; no door |
 | `/about`, `/privacy`, `/terms` | Public pages | `app/(marketing)/` | none: `peek` | the landing, Settings |
-| `/calibrate`, `/workbench/…` | What the camera measures; benches for the sounds and the room, which the app answers with a 404 | `app/calibrate/`, `app/workbench/` | games (`camera`) | the address only |
+| `/offline?for=…` | A page this phone never kept, with no signal: it says so, and opens the real one when there is a signal | `app/offline/page.tsx`, `public/sw.js` | shell | the worker sends them |
+| `/calibrate`, `/workbench/…` | What the camera measures; benches for the parts, the sounds, the pictures and everything that goes wrong, which the app answers with a 404 | `app/calibrate/`, `app/workbench/` | games (`camera`) | the address only |
 
-Over any of them: the Premium sheet (`components/Paywall.tsx`, camera premium), the sheet that asks about the AI services (`components/AiConsentGate.tsx`), the strips that say a recording landed or the network went (`components/OutboxRetry.tsx`, `components/OfflineNote.tsx`), and the 404 and the crash (`app/not-found.tsx`, `components/Broken.tsx`).
+Over any of them: the Premium sheet (`components/Paywall.tsx`, camera premium), the sheet that asks about the AI services (`components/AiConsentGate.tsx`), the one strip over the tabs, for what happened without them and what can be taken back (`components/ui/Strip.tsx`), and the 404 and the crash (`app/not-found.tsx`, `components/Broken.tsx`).
 
 What there is to talk about: 365 topics (`lib/topics.ts`), the 45 practices' own (`content/lessons.ts`), 52 for the boss (`lib/cold-topics.ts`), the games' questions (`lib/games.ts`).
 
 ## 4. From Record to the Log
 
 1. **Record.** The mic opens at the press (`lib/speech-recorder.ts`), and loudness is noted twenty times a second (`lib/envelope.ts`). A minute is the goal, 90 seconds the end. The camera's picture never leaves the phone. What becomes of a recording whatever happens (a late mic, a call, the cross, Back) is one table, `lib/take-state.ts`.
-2. **Left half way.** The cross pauses it, and so does Start over from ten seconds on; a round's clock goes on. Ten seconds or more is kept on the phone until midnight or the next recording (`lib/kept-take.ts`), and Today offers it to whoever made it.
+2. **Left half way.** The cross pauses it, and so does Start over from ten seconds on; a round's clock goes on. Ten seconds or more is kept on the phone until midnight or the next recording (`lib/kept-take.ts`), and Today offers it to whoever made it. Nothing of theirs that is playing goes on into an open microphone (`hushFloor`, `components/press/playing.tsx`).
 3. **Stop.** Under 1.5 seconds nothing is sent. Anything else is written to the phone first (`lib/rep-outbox.ts`, IndexedDB `ethos-outbox`) under a key, so one recording is never stored twice (`reps.client_id`).
 4. **Consent.** Nothing reaches an AI service before a yes. Without one the server answers 428 and has stored nothing (`lib/ai-consent-server.ts`).
-5. **The upload.** Four tries, 2, 8 and 30 seconds apart; a send that hears nothing for 90 seconds is cut. A page reloaded on the wait opens on it again (`lib/on-wait.ts`). Somebody with no session gets a guest's (`ensureSession`); where the sign-in server refuses one, nothing is sent and the recording waits on the phone.
+5. **The upload.** Four tries, 2, 8 and 30 seconds apart, each cut after 90 seconds of nothing. A page reloaded on the wait opens on it again (`lib/on-wait.ts`). Somebody with no session gets a guest's (`ensureSession`); where the sign-in server refuses one, nothing is sent and the recording waits on the phone.
 6. **`app/api/analyze`.** Limits first (`lib/rate-limit.ts`, table `rate_limits`; guests' minutes, `lib/guest-minutes.ts`). Then, side by side, the audio goes to the private bucket `audio` and the words come back with their times (`lib/transcribe.ts`). Nobody talking is a 422, and nothing is kept.
 7. **Counting.** Pauses, fillers, restarts, pace, variety and stars are arithmetic (`lib/metrics.ts`, `lib/pause-quality.ts`). No AI touches them.
 8. **The meter and the coach.** A free account has three scored recordings a day (`lib/metering.ts`, `profiles.judged_*`); one is given back if the coach fails. The coach (`lib/coach.ts`) judges four qualities and must cite a moment for each, or it is asked again.
@@ -93,17 +90,17 @@ What there is to talk about: 365 topics (`lib/topics.ts`), the 45 practices' own
 | The guest login | An account App Review can use: new at each sign-in, deleted at sign-out (`docs/guest-login.md`) |
 
 - **Consent** to the AI services is version 1 in the sign-in record (`lib/ai-consent.ts`), withdrawn in Settings, Privacy and data.
-- **Deleting:** one recording from its page; all of them, or the account, in Settings. What each takes, and signing out, is one table, `lib/what-is-kept.ts`; a test fails on anything kept that it does not name. A deleted one is off every screen at once, and owed until the server has done it (`lib/going.ts`). `lib/account-delete.ts` ends a web plan first; it cannot cancel Apple's, and says so. **Export** is all the account holds but the audio (`lib/whole-file.ts`).
+- **Deleting:** one recording from its page; all of them, or the account, in Settings. What each takes, and signing out, is one table, `lib/what-is-kept.ts`; a test fails on anything kept that it does not name. A deleted one is off every screen at once, offered back on the Log until they leave it, and then owed until the server has done it (`lib/going.ts`). `lib/account-delete.ts` ends a web plan first; it cannot cancel Apple's, and says so. **Export** is all the account holds but the audio (`lib/whole-file.ts`).
 - **Where things are:** recordings in `reps`, their audio in the bucket `audio`, a photo in `avatars`, answers in `onboarding`, plans in `billing` (web) and `apple_subscriptions`. On the phone: the copy in section 4, what is still waiting to send, and choices (`ethos.prefs`).
 - Recordings by somebody who never makes an account are kept until they delete them.
 - **The link in an email opens somewhere else**, from the app always in Safari, and a password picked there ends every other session. So the phone that asked keeps the address (`lib/email-asked.ts`) and asks what came of it each time it is looked at (`lib/email-news.ts`).
-- **Signing in to an account they already have** brings all the guest had, and the empty guest is deleted: `lib/left-guest.ts` keeps the guest's session aside, `lib/bring.ts` asks until the server has it, `lib/bring-guest.ts` moves it, down the same table. Where the account came in a link, they are asked first (`components/auth/FromBefore.tsx`).
+- **Signing in to an account they already have** brings all the guest had, and the empty guest is deleted: `lib/left-guest.ts` keeps the guest's session aside, `lib/bring.ts` asks until the server has it, `lib/bring-guest.ts` moves it, down the same table. Where the account came in a link, they are asked first, by the topic, the day and the length and never by the sound (`components/auth/FromBefore.tsx`).
 - **Signing out** takes the session off the phone whatever the network does (`lib/end-session.ts`).
 
 ## 7. Money
 
-- **Web:** one plan through Stripe, A$12.99 in month 1 and a dollar less each month to A$6.99 (`lib/pricing.ts`, `lib/billing.ts`, `components/premium/WebSheet.tsx`). `NEXT_PUBLIC_CHECKOUT_OPEN=1` opens it. **It is off in production**, so the sheet's key asks for an invite code (`app/api/redeem`).
-- **iPhone app:** weekly, monthly and yearly, sold by Apple, with a two-week trial where Apple offers it (`components/premium/AppSheet.tsx`, `lib/native-store.ts`, `lib/premium-plans.ts`, `app/api/billing/apple/`). **It is live.** `PREMIUM_IN_APP` in `lib/app-money.ts` takes it out. A purchase is kept outside its sheet (`lib/bought.ts`), so what came of it is said however long Apple takes (`components/premium/Owed.tsx`).
+- **Web:** one plan through Stripe, A$12.99 in month 1 and a dollar less each month to A$6.99 (`lib/pricing.ts`, `lib/billing.ts`, `components/premium/WebSheet.tsx`). `NEXT_PUBLIC_CHECKOUT_OPEN=1` opens it. **It is off in production**, so in a browser there is no sheet, no price and no word Premium but on Settings, Plan, which takes an invite code (`lib/use-on-sale.ts`, `app/api/redeem`).
+- **iPhone app:** weekly, monthly and yearly, sold by Apple, with a two-week trial where Apple offers it (`components/premium/AppSheet.tsx`, `lib/native-store.ts`, `lib/premium-plans.ts`, `app/api/billing/apple/`). **It is live.** `PREMIUM_IN_APP` in `lib/app-money.ts` takes it out. A purchase is kept outside its sheet (`lib/bought.ts`), so what came of it is said however long Apple takes (`components/premium/Owed.tsx`). Nothing opens it by itself.
 - The app never shows a web price, a code or Stripe (`lib/app-money.ts`; App Review 3.1.1). Money buys no coin, no star, no day in a row and no higher number.
 - Every Premium door asks `lib/entitlement.ts` (`EVERYTHING_FREE` is false). A plan that could not be read is unknown, never free.
 
@@ -152,11 +149,11 @@ node scripts/peek.mjs /games "/you :: click text=Plan" --size 320x568,393x852   
 npx tsc --noEmit && npm test
 ```
 
-With that address the cameras and gates answer for the database themselves (`scripts/look-fixtures.mjs`): nobody's data, no key. The top of each file in `scripts/` says what it does and how to run it. Run one at a time: on a busy machine they fail for no reason. **Always** run the camera of the screen you touched, both themes, 320 and 393 wide, look at the picture, and press everything with `check-press`. Then what you touched:
+With that address the cameras and gates answer for the database themselves (`scripts/look-fixtures.mjs`): nobody's data, no key. The top of each file in `scripts/` says what it does and how to run it. One at a time: on a busy machine they fail for no reason. **Always** run the camera of the screen you touched, both themes, 320 and 393 wide, look at it, and press everything with `check-press`. Then:
 
 | Gate (`scripts/check-….mjs`) | What it holds |
 |---|---|
-| `check-today`, `check-log`, `check-lessons`, `check-settings` | That the page does what it promises, at every size |
+| `check-today`, `check-log`, `check-lessons`, `check-settings` | That the page does what it promises, at every size. |
 | `check-back` | The phone's own back shuts the top sheet, then the next, then leaves the page; `--webkit` is Safari's engine |
 | `check-carry` | Going to the recorder and home again, through what comes after a recording, to the boss and back, a frame at a time: one of him, one record, nothing jumps, and a double tap is one press |
 | `check-computer`, `check-command` | On a laptop: the rail, the dialogs, a mouse, a keyboard, ⌘K |
@@ -167,7 +164,7 @@ With that address the cameras and gates answer for the database themselves (`scr
 | `check-onboarding`, `check-auth-onboard`, `check-signup-existing`, `check-apple-signin`, `check-social-signup` | The first run, and every way on to an account |
 | `check-gate`, `check-letter` | Who is asked for an account; a guest's email, opened in another browser |
 | `check-offline` (a production build) | With no network: the recorder from anywhere, and each recording sent once it is back |
-| `check-app-money` (a production build) | Prices, plans, and nothing of the web's in the app |
+| `check-app-money`, `check-sheet-touch` (a production build, and one with `NEXT_PUBLIC_CHECKOUT_OPEN=1`) | Prices, plans, nothing of the web's in the app; a finger on the sheets |
 | `check-native-reminders`, `check-reminder-ask` | Who is asked, and what rings |
 | `check-testers-sql`, `check-apple-sql` | Every migration, run on Postgres: who can read and write what |
 
@@ -180,7 +177,7 @@ With that address the cameras and gates answer for the database themselves (`scr
 5. **A day is the person's own.** Use `dayKey` (`lib/days.ts`), never a UTC date. Tests that read the real clock fail at midnight: `ETHOS_TEST_NOW` finds them.
 6. **`public/sw.js` serves files from the phone first, on localhost too.** A file changed at its old path reaches nobody until `CACHE` goes up. The cameras block it; in a browser of your own, use a private window.
 7. **The app is the site, on whatever build that phone still has.** Ask the shell what it can do before calling anything native.
-8. **`next dev` is not the app.** Speed, a tab's first paint under a swipe and `check-app-money` are only true on a production build.
+8. **`next dev` is not the app.** Speed, a tab nobody has opened yet coming in whole under a thumb (`components/TabPictures.tsx`), everything about `public/sw.js`, and `check-app-money` are only true on a production build.
 9. **Headless Chromium says notifications are denied, and has no voice.** Give a page its state before it opens (`scripts/phone.mjs`).
 10. **What the layout puts in the head must come from a plain module**, never a "use client" one: that broke one load in fifty (`lib/theme-boot.ts`). Code fetched late may never come: a sheet goes through `late` (`components/ui/Late.tsx`), and anything in the layout falls back to nothing.
 11. **`localStorage` can throw at its own name**, `typeof` included, where a browser blocks a site's data. Keep things through `phoneStore`, `tabStore` and `openStore` (`lib/store.ts`), which hold what a browser refuses while the page stands. `lib/store.test.ts` finds what goes round them.

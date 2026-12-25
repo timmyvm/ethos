@@ -340,7 +340,7 @@ export default function BossPage() {
           <div className="flow-stands-words">
             <h1 className="topic" data-boss="" data-long={longTopic(topic.title)}><span className="keeps"><span>{topic.title}</span></span></h1>
             <ul ref={facts} className="facts">
-              {topic.truth.map((t, i) => <li key={t}><i aria-hidden="true" /><span className="rise" style={{ "--i": i + 5 } as CSSProperties}>{asRead(t)}</span></li>)}
+              {topic.told.map((t, i) => <li key={t}><i aria-hidden="true" /><span className="rise" style={{ "--i": i + 5 } as CSSProperties}>{asRead(t)}</span></li>)}
             </ul>
           </div>
           <StandsOn pose="focused"><Go key="ready" onClick={takeTheFloor}>I’m ready</Go></StandsOn>

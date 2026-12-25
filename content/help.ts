@@ -21,7 +21,7 @@ export const FAQ: readonly { q: string; a: string }[] = [
   {
     // lib/dimension-rows.ts (#471): rows out of 100; lib/index-score.ts: the Ethos number out of 1000; the key under the score (components/result/Every.tsx SHEET_NAME).
     q: "How is my Ethos number worked out?",
-    a: "Each part is scored out of 100: fillers, pauses, pace and the rest. Together they make your number, out of 1000. Press Every number under it to see them.",
+    a: "Ums, pauses, pace and the rest are each scored out of 100. Together they make your number, out of 1000. Press Every number under it to see them.",
   },
   {
     // app/api/push/cron: never on a day already practised (#143), never in quiet hours; an iPhone tab cannot (#430).

@@ -52,7 +52,7 @@ import { INK } from "./ink";
 import { PlayMark } from "./PlayMark";
 import { TakeLine } from "./TakeLine";
 import { useRoom } from "./use-room";
-import { useUms, type Ums } from "./use-ums";
+import type { Ums } from "./use-ums";
 
 /** where a star comes from: over his left paw, over his head, over his right paw, as parts of his own size */
 const FROM: readonly [number, number][] = [[0.1, 0.14], [0.46, -0.16], [0.74, 0.02]];
@@ -81,7 +81,7 @@ function Star({ i, him, quick }: { i: number; him: RefObject<HTMLDivElement | nu
   return <span ref={el} className={quick ? "lit land" : "lit"} data-star={i + 1}><Rays />{art.star}</span>;
 }
 
-export function Score({ view, bars, places, quiets, clips, take, said, gold, seconds, reads, plain = false, win, pose, name, busy = false, go, under }: {
+export function Score({ view, bars, places, quiets, clips, take, ums, said, gold, seconds, reads, plain = false, win, pose, name, busy = false, go, under }: {
   view: ScoreView;
   /** the line they made, the place of each um on it in the order they were said, and where they went quiet */
   bars: readonly number[];
@@ -89,6 +89,8 @@ export function Score({ view, bars, places, quiets, clips, take, said, gold, sec
   quiets: ReadonlyMap<number, string>;
   clips: readonly UmClip[];
   take: TakeAudio;
+  /** the ones that can be heard, one or all of them (./use-ums.ts) */
+  ums: Ums;
   /** what they said, for him to go through */
   said: Spoken;
   /** how much of the line is the minute they reached: it is still gold while he goes through it */
@@ -122,7 +124,6 @@ export function Score({ view, bars, places, quiets, clips, take, said, gold, sec
   useEffect(() => { head.current?.focus({ preventScroll: true }); preloadHaptics(["starLand", "threeStars", "ding", "newBest", "bossBeaten", "roundWon"]); }, []);
 
   const [over] = useState(titleWas);
-  const ums = useUms(take, clips);
 
   /* once through it */
   const [pass] = useState(() => reads && !still());

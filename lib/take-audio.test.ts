@@ -69,9 +69,12 @@ describe("one sound on the screen at a time", () => {
     expect(play).toMatch(/hushOthers\(document\.querySelectorAll<HTMLMediaElement>\("audio, video"\), a\);\s*(\/\*[\s\S]*?\*\/\s*)?(setAudioSession\("playback"\);\s*)?a\.play\(\)/);
     // And asks the phone for its speaker first, giving it back whenever
     // the take stops sounding (#458, lib/audio-session.ts): a session
-    // left on "playback" has no microphone for the next recording.
-    expect(play).toMatch(/setAudioSession\("playback"\);\s*a\.play\(\)\.catch\(\(e: unknown\) => \{\s*setAudioSession\("auto"\);/);
-    expect(hook).toMatch(/const stopped = useCallback\(\(\) => \{\s*setAudioSession\("auto"\);\s*endSpan\(\);/);
+    // left on "playback" has no microphone for the next recording. But
+    // never when another player has taken over: it has asked for the
+    // speaker by then, and this one's stopping is told after that.
+    expect(play).toMatch(/setAudioSession\("playback"\);\s*a\.play\(\)\.catch\(\(e: unknown\) => \{\s*if \(!takePlaying\(\)\) setAudioSession\("auto"\);/);
+    expect(hook).toMatch(/const stopped = useCallback\(\(\) => \{\s*if \(!takePlaying\(\)\) setAudioSession\("auto"\);\s*endSpan\(\);/);
+    for (const f of ["components/TakeAudio.tsx", "components/press/playing.tsx"]) expect(src(f).match(/(?<!if \(!takePlaying\(\)\) )setAudioSession\("auto"\)/g), f).toBeNull();
     expect(hook).toMatch(/onPause=\{stopped\}\s*onEnded=\{stopped\}/);
     for (const file of ["app/rep/page.tsx", "components/hostile/use-take.ts"]) {
       expect(src(file), file).toMatch(/setAudioSession\("auto"\);[\s\S]{0,120}getUserMedia\(/);
@@ -128,7 +131,7 @@ describe("every screen that holds the take renders it, and the walk stops it", (
   it("that page plays it from the record and from the words, which are the one sound", () => {
     const page = src("components/RepResult.tsx");
     expect(page).toMatch(/const sound = useTakeSound\(take, seconds\);/);
-    expect(page).toMatch(/<TakeRecord take=\{take\} sound=\{sound\} /);
+    expect(page).toMatch(/<TakeRecord take=\{take\} link=\{link\} sound=\{sound\} /);
     expect(page).toMatch(/<Words [^>]*take=\{take\} sound=\{sound\} /);
   });
 
@@ -142,13 +145,17 @@ describe("every screen that holds the take renders it, and the walk stops it", (
 
   /* #427: whatever is sounding stops as its screen goes. Opening Every number does
      not stop it, so a second started on what he heard keeps playing with the words
-     open; closing it does, because nothing behind it could. */
+     open; closing it does, because nothing behind it could. Between two of their ums
+     nothing sounds and the next is on its way, so the ums are ended by name: under the
+     sheet as well, where nothing could stop them. */
   it("a screen going stops it, opening the sheet does not, and closing the sheet does", () => {
-    expect(flow).toMatch(/const turn = \(next: \(\) => void, stays: Stays = "him"\) => \{\s*take\.pause\(\);/);
-    expect(flow).toMatch(/const leave = \(href: string\) => \{\s*if \(going \|\| out\.current\.gone\) return;\s*silenceAll\(\);\s*take\.pause\(\);/);
-    expect(flow).toMatch(/onClick=\{\(\) => setSheet\("said"\)\}/);
-    expect(flow).toMatch(/onClick=\{\(\) => setSheet\("top"\)\}/);
-    expect(flow).toMatch(/onClose=\{\(\) => \{ take\.pause\(\); setSheet\(null\); \}\}/);
+    expect(flow).toMatch(/const ums = useUms\(take, clips\);/);
+    expect(flow).toMatch(/const quiet = \(\) => \{ ums\.stop\(\); hushFloor\(\); \};/);
+    expect(flow).toMatch(/const turn = \(next: \(\) => void, stays: Stays = "him"\) => \{\s*quiet\(\);/);
+    expect(flow).toMatch(/const leave = \(href: string\) => \{\s*if \(going \|\| out\.current\.gone\) return;\s*quiet\(\);/);
+    expect(flow).toMatch(/const pull = \(at: "top" \| "said"\) => \{ ums\.stop\(\); if \(take\.ref\.current\?\.paused !== false\) hushFloor\(\); setSheet\(at\); \};/);
+    expect(flow.match(/setSheet\("(said|top)"\)/g)).toBeNull();
+    expect(flow).toMatch(/onClose=\{\(\) => \{ quiet\(\); setSheet\(null\); \}\}/);
   });
 
   it("nothing is handed a take it cannot play", () => {

@@ -169,12 +169,12 @@ describe("saveWallLine: what the save wall says lives only in this browser", () 
 describe("sinceName: every number in the row's name, and the way it went in words", () => {
   const card = sinceDayOneCard([day1, day26])!;
   it("names both numbers, both days, up or down, and better in words where it is green (DESIGN 10)", () => {
-    expect(sinceName(card.rows[1], card.days)).toBe("Fillers a minute: 9.3 on day 1, down to 2.8 on day 26, better");
+    expect(sinceName(card.rows[1], card.days)).toBe("Ums and likes a minute: 9.3 on day 1, down to 2.8 on day 26, better");
     expect(sinceName(card.rows[0], card.days)).toBe("Ethos: 611 on day 1, up to 662 on day 26, better");
     // Words a minute is better nearer 145, which no direction says: the word does.
     expect(sinceName(card.rows[2], card.days)).toBe("Words a minute: 128 on day 1, up to 155 on day 26, better");
     const worse = { ...card.rows[1], b: "11.1", went: "up" as const, better: false };
-    expect(sinceName(worse, 26)).toBe("Fillers a minute: 9.3 on day 1, up to 11.1 on day 26");
+    expect(sinceName(worse, 26)).toBe("Ums and likes a minute: 9.3 on day 1, up to 11.1 on day 26");
     // Up and no nearer the aim: not better, so no word.
     const level = { ...card.rows[2], a: "115", b: "175", went: "up" as const, better: null };
     expect(sinceName(level, 26)).toBe("Words a minute: 115 on day 1, up to 175 on day 26");
@@ -183,7 +183,7 @@ describe("sinceName: every number in the row's name, and the way it went in word
     const held = { ...card.rows[0], b: "611", went: "held" as const, better: null };
     expect(sinceName(held, 26)).toBe("Ethos: 611 on day 1, the same on day 26");
     const unknown = { ...card.rows[1], b: DASH, to: null, went: null, better: null };
-    expect(sinceName(unknown, 26)).toBe("Fillers a minute: 9.3 on day 1, no number on day 26");
+    expect(sinceName(unknown, 26)).toBe("Ums and likes a minute: 9.3 on day 1, no number on day 26");
   });
 });
 

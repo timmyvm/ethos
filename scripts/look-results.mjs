@@ -170,6 +170,8 @@ const STORED = {
   empty: rowOf({ ...TOO_SHORT, transcript: "", words: [], metrics: { ...TOO_SHORT.metrics, fillerCount: 0, fillers: [] } }, { ...KEPT, id: "s-empty", voice: null }),
   /* the file is there and will not play */
   broken: rowOf(A, { ...KEPT, id: "s-broken" }),
+  /* and the link to it does not come: the server is having a moment */
+  lost: rowOf(A, { ...KEPT, id: "s-lost" }),
   loading: null, failed: null, missing: null, deleted: rowOf(A, { ...KEPT, id: "s-deleted" }),
   /* words the support line comes up for (#562), opened from the Log on another day */
   support: rowOf(WALKS.support.body, { ...KEPT, id: "s-support" }),
@@ -427,7 +429,8 @@ async function stored(name, { w, h, theme, at }) {
   const shot = async (n, fullPage = false) => { const file = `${DIR}${name}-${w}-${theme}-${String(shots.length).padStart(3, "0")}-${n}.png`; await page.screenshot({ path: file, fullPage }); shots.push({ file, name: `${at} ${n}` }); };
   const hold = (ok, what) => { if (!ok) wrong.push(`${at}: ${what}`); };
   const wav = sound();
-  await context.route("**/api/audio**", (r) => (/\/sound$/.test(r.request().url()) ? r.fulfill({ body: which === "broken" ? "not a sound" : wav, contentType: "audio/wav" }) : r.fulfill(F.json({ url: `${BASE}/api/audio/sound` }))));
+  let away = which === "lost";
+  await context.route("**/api/audio**", (r) => (away ? r.fulfill(F.json({ error: "The recording didn’t load. Try again." }, 502)) : /\/sound$/.test(r.request().url()) ? r.fulfill({ body: which === "broken" ? "not a sound" : wav, contentType: "audio/wav" }) : r.fulfill(F.json({ url: `${BASE}/api/audio/sound` }))));
   await context.route("**/api/recordings/**", (r) => r.fulfill(F.json({ ok: true })));
   if (which === "failed" && kind === "stored") await context.route("**/rest/v1/reps**", (r) => r.abort());
   if (which === "loading" && kind === "stored") await context.route("**/rest/v1/reps**", async (r) => { await sleep(15_000); await r.abort().catch(() => {}); });
@@ -457,6 +460,13 @@ async function stored(name, { w, h, theme, at }) {
     }
     /* the record is lit until it is asked for its sound, and then it says what became of it, with a way to ask again */
     if (which === "broken") { await page.locator(".take-record .tr-disc").click(); await page.waitForSelector(".take-record .tr-none", { timeout: 9000 }).catch(() => {}); await sleep(300); await shot("pressed"); hold(/didn’t load. Try again/.test(await page.locator(".take-record").innerText()) && (await page.locator(".take-record button.tr-disc").count()) === 0, "a sound that will not play has a key that does nothing"); }
+    /* one that is only out of reach is never said to have no sound, and it is lit once its link is there */
+    if (which === "lost") {
+      const under = () => page.locator(".take-record").innerText();
+      hold(/didn’t load. Try again/.test(await under()) && !/No sound/.test(await under()), `a link that did not come says “${(await under()).replace(/\s+/g, " ")}”`);
+      await page.locator(".take-record .try-again").click(); await sleep(900); await shot("still nothing"); hold(/Still nothing/.test(await under()), "tried twice, it says the same again");
+      away = false; await page.evaluate(() => window.dispatchEvent(new Event("online"))); await sleep(1400); await shot("there"); hold((await page.locator(".take-record button.tr-disc").count()) === 1, "its link is there and the record cannot be pressed");
+    }
     if (which === "deleted") {
       await page.locator("[data-delete]").scrollIntoViewIfNeeded(); await page.locator("[data-delete] button").click(); await sleep(600); await shot("asked");
       await page.locator("[role=alertdialog] .key, [role=dialog] .key").first().click();
@@ -471,7 +481,7 @@ async function stored(name, { w, h, theme, at }) {
       if (["saved", "unsaved"].includes(which)) { await page.locator("[role=dialog] [aria-pressed=false]").first().click(); await sleep(900); await shot(`${which} pressed`); hold(which === "saved" ? (await page.locator("[role=dialog] [aria-pressed=true]").count()) === 1 : (await page.locator("[role=dialog] [role=alert]").count()) === 1, `a save that ${which === "saved" ? "worked does not say so" : "failed does not say so"}`); }
     }
   } catch (e) { hold(false, e.message.split("\n")[0]); await shot("stuck").catch(() => {}); }
-  for (const x of new Set(said)) if (!(kind === "word" && /500|api\/words|RSC payload/.test(x))) wrong.push(`${at}: ${x}`);
+  for (const x of new Set(said)) if (!(kind === "word" && /500|api\/words|RSC payload/.test(x)) && !(which === "lost" && /502/.test(x))) wrong.push(`${at}: ${x}`);
   await context.close();
 }
 

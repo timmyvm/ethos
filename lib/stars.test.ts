@@ -57,7 +57,7 @@ describe("the stars", () => {
 
 describe("the goals under the stars", () => {
   it("name each star's goal in words anybody knows, on one line of the smallest phone", () => {
-    expect(starGoals(62)).toEqual([`${MIN_WORDS_TO_SCORE}+ words`, "Under 12 fillers and restarts", "Under 4 fillers and restarts"]);
+    expect(starGoals(62)).toEqual([`${MIN_WORDS_TO_SCORE}+ words`, "Under 12 ums, likes and restarts", "Under 4 ums, likes and restarts"]);
     for (const g of [...starGoals(62), ...starGoals(15), ...starGoals(240)]) {
       expect(g.length, g).toBeLessThanOrEqual(30);
       expect(g, g).not.toMatch(/slip/);
@@ -65,7 +65,7 @@ describe("the goals under the stars", () => {
     }
   });
   it("say none where none are allowed", () => {
-    expect(starGoals(15)).toEqual(["20+ words", "Under 3 fillers and restarts", "No fillers or restarts"]);
+    expect(starGoals(15)).toEqual(["20+ words", "Under 3 ums, likes and restarts", "No ums, likes or restarts"]);
   });
   /* The goal under a star and the star can never disagree: for every
      length and count, a star is lit exactly when the count is under the

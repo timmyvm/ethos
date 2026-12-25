@@ -12,7 +12,7 @@ import type { RepairState } from "./streak";
  * it goes to already has the next one on it, and nothing here has to name it.
  *
  * Another recording is the quiet one under it:
- *   a close finish        Run it back, inside the day's first three.
+ *   a close finish        Again, inside the day's first three.
  *   a win                 somewhere harder, once a day (lib/ride-win.ts).
  *   a game                Another round, while there is one; once the day's free one is
  *                         spent, with Premium, where there is Premium to have.

@@ -9,13 +9,13 @@ describe("a close finish under the next star (#533)", () => {
   });
 
   it("never softens a bigger gap", () => {
-    expect(closeGoals({ slips: 5, durationS: 60, stars: 2 })[2]).toBe("Under 3 fillers and restarts");
+    expect(closeGoals({ slips: 5, durationS: 60, stars: 2 })[2]).toBe("Under 3 ums, likes and restarts");
   });
 
   it("speaks for the second star the same way", () => {
     // 60s: the second star wants under 11.
     expect(closeGoals({ slips: 11, durationS: 60, stars: 1 })[1]).toBe("1 slip away");
-    expect(closeGoals({ slips: 11, durationS: 60, stars: 1 })[2]).toBe("Under 3 fillers and restarts");
+    expect(closeGoals({ slips: 11, durationS: 60, stars: 1 })[2]).toBe("Under 3 ums, likes and restarts");
   });
 
   it("leaves three stars, and a take with none, as they were", () => {

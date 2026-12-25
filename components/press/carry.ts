@@ -94,7 +94,7 @@ function footOf(flow: HTMLElement): Foot | null {
   const { backgroundColor: face, color: ink } = getComputedStyle(key);
   return { top: boxOf(shelf).top + (key.offsetTop - (key.offsetParent === shelf ? 0 : shelf.offsetTop)) * scaleOf(flow), left: is.left, width: is.width, face, ink };
 }
-/** Everything round it goes, and it does not. (The boss's points have their line stay as well: app/globals.css, `data-points`.) */
+/** Everything round it goes, and it does not. (What the boss and a round draw keeps its own line as well: app/globals.css, `.flow[data-going] > .round`.) */
 function standOut(kept: Element | null | undefined, flow: HTMLElement) {
   if (!kept || !flow.contains(kept) || kept.closest("[data-points]")) return;
   let at: Element = kept;

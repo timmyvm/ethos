@@ -227,7 +227,7 @@ for (const [w, h] of SIZES) for (const theme of THEMES) {
 /* ---- every topic, in the title's own place and in its own size, and then where the reading and the recorder have it; all of its facts; and its line in the sheet they are picked from ---- */
 if (!argv.length || argv.includes("fit")) {
   const file = (name) => readFileSync(new URL(`../lib/${name}.ts`, import.meta.url), "utf8");
-  const written = [...file("cold-topics").matchAll(/^\s*title: (".*?"),?\s[^]*?truth: \[([^]*?)\]/gm)].map((m) => ({ title: JSON.parse(m[1]), truth: JSON.parse(`[${m[2].trim().replace(/,$/, "")}]`) }));
+  const written = [...file("cold-topics").matchAll(/^\s*title: (".*?"),?\s[^]*?told: \[([^]*?)\]/gm)].map((m) => ({ title: JSON.parse(m[1]), truth: JSON.parse(`[${m[2].trim().replace(/,$/, "")}]`) }));
   const topics = written.map((t) => t.title), lines = [...file("boss-topics").matchAll(/^ {4}"?[\w-]+"?: "(.*?)",$/gm)].map((m) => m[1]);
   if (lines.length !== topics.length) { bad++; console.log(`✗ ${topics.length} topics and ${lines.length} lines to go with them`); }
   for (const [w, h] of [[430, 932], [393, 852], [375, 667], [360, 640], [320, 568]]) {

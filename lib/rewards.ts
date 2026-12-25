@@ -18,18 +18,17 @@ export interface RewardMoment {
 }
 
 /**
- * The line over Record on the day after a miss (lib/rep-screen.ts overRecord): "Two recordings of 20+
- * words keep your 5 days in a row" before the first, "One more of 20+
- * words keeps your 5 days in a row" before the second. Both name the 20
- * words: a shorter take is stored unscorable and keeps nothing
- * (lib/streak.ts repairAfterTake), so "This one keeps", which any take
- * earns on a plain day, would promise a keep it does not give (the psych
- * review, 26 Nov). "One more" is the results' own word for the second.
+ * The line over Record on the day after a miss (lib/rep-screen.ts overRecord): "Two recordings
+ * today keep your 5 days" before the first, "One more today keeps your 5 days" before the
+ * second. One under twenty words keeps nothing (lib/streak.ts repairAfterTake), and that is
+ * not said here: a recording that short is told so by itself, "Too short to score", and is
+ * asked for again. It never says "This one keeps", because one does not. "One more" is the
+ * results' own word for the second.
  */
 export function repairCue(repair: Pick<RepairState, "run" | "counted">): string {
   return repair.counted === 0
-    ? `Two recordings of 20+ words keep your ${repair.run} days in a row`
-    : `One more of 20+ words keeps your ${repair.run} days in a row`;
+    ? `Two recordings today keep your ${repair.run}\u00a0days`
+    : `One more today keeps your ${repair.run}\u00a0days`;
 }
 
 /**
@@ -86,7 +85,7 @@ export function personalBests(
   if (Number.isFinite(bestFpm) && current.fillersPerMin < bestFpm) {
     out.push({
       headline: "Cleanest recording yet",
-      detail: `${current.fillersPerMin} ${current.fillersPerMin === 1 ? "filler" : "fillers"} a minute, under your ${Math.round(bestFpm * 100) / 100}`,
+      detail: `${current.fillersPerMin} ${current.fillersPerMin === 1 ? "um or like" : "ums and likes"} a minute, under your ${Math.round(bestFpm * 100) / 100}`,
     });
   }
 

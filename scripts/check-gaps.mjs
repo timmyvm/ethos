@@ -381,12 +381,12 @@ for (const theme of ["light", "dark"]) {
       await page.waitForSelector("main h1", { timeout: 20000 });
       await sleep(3000);
       /* where nothing is for sale there is no sheet (lib/use-on-sale.ts): a build with NEXT_PUBLIC_CHECKOUT_OPEN=1 has one */
-      if (!(await page.locator('main section[aria-label="Premium"] [aria-haspopup="dialog"]').count())) { lines.push(`SKIP  paywall (${theme}): nothing is for sale on this build`); throw null; }
+      if (!(await page.locator('main .game-keys [aria-haspopup="dialog"]').count())) { lines.push(`SKIP  paywall (${theme}): nothing is for sale on this build`); throw null; }
       /* The Premium card is server-rendered (D31), so Unlock exists
          before React has hydrated it; a tap that early does nothing.
          Wait as check-sheet-touch does, and tap once more if the sheet
          has still not opened. */
-      const DOOR = 'main section[aria-label="Premium"] [aria-haspopup="dialog"]';
+      const DOOR = 'main .game-keys [aria-haspopup="dialog"]';
       await page.waitForSelector(DOOR, { timeout: 20000 });
       await sleep(600);
       const slider = '[role="dialog"] [role="slider"]';

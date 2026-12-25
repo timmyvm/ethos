@@ -12,7 +12,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { HeardPart } from "@/lib/heard";
-import { wavOf, without } from "@/lib/result-cut";
+import { wavOf, without, type Stretch } from "@/lib/result-cut";
 
 /** The number has landed by now, and his line with it. */
 const SOON_MS = 1200;
@@ -37,6 +37,8 @@ export interface Without {
   link: () => Promise<string | null>;
   /** it was tried, and this phone could not: there is only the one to hear */
   off: boolean;
+  /** what was really left out, once it has been: a few hundredths either side of what was asked for, and every word after it is said that much sooner or later */
+  cut: Stretch | null;
 }
 
 /** `audio` is the recording itself and not its address: a page of ours may play an address like that and may not read it back (lib/security-headers.ts, connect-src). */
@@ -46,12 +48,14 @@ export function useWithout(audio: Blob | null, part: HeardPart | null, pauses: r
   const live = useRef(true);
   const cut = part?.cut ?? null;
   const [off, setOff] = useState(!audio);
+  const [went, setWent] = useState<Stretch | null>(null);
   const link = useCallback(() => {
     made.current ??= (async () => {
       if (!audio || !part || !cut) return null;
       const got = await samplesOf(audio).catch(() => null);
       if (!got || !live.current) { setOff(true); return null; }
-      const { samples } = without(got.x, got.rate, { part, cut, pauses });
+      const { samples, cut: out } = without(got.x, got.rate, { part, cut, pauses });
+      setWent(out);
       return (url.current = URL.createObjectURL(new Blob([wavOf(samples, got.rate)], { type: "audio/wav" })));
     })();
     return made.current;
@@ -66,5 +70,5 @@ export function useWithout(audio: Blob | null, part: HeardPart | null, pauses: r
   }, []);
   /* a page that is drawn twice as it opens has left nothing by then */
   useEffect(() => () => { if (url.current) { URL.revokeObjectURL(url.current); url.current = null; made.current = null; } }, []);
-  return { link, off };
+  return { link, off, cut: went };
 }

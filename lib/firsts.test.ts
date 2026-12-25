@@ -61,7 +61,7 @@ describe("firsts (#538)", () => {
   });
 
   it("names the first take under 3 slips with its count, restarts counted", () => {
-    expect(firstOf([rep()], take({ fillerCount: 1, repairCount: 1 }))?.text).toBe("First time under 3 fillers and restarts: 2");
+    expect(firstOf([rep()], take({ fillerCount: 1, repairCount: 1 }))?.text).toBe("First time under 3 ums, likes and restarts: 2");
     expect(firstOf([rep()], take({ fillerCount: 1, repairCount: 2 }))).toBeNull();
     expect(firstOf([rep({ filler_count: 2 })], take({ fillerCount: 1 }))).toBeNull();
   });
@@ -96,7 +96,7 @@ describe("the plateau line (#538)", () => {
     /* A line of 700, then four under it at 10 fillers a minute, and this one at 7. */
     const prior = run([700, 700, 700, 680, 682, 684, 686], (i) => ({ filler_count: i >= 3 ? 10 : 6, duration_s: 60 }));
     expect(plateauLine(prior, take({ ethosIndex: 684, fillersPerMin: 7 }))).toEqual({
-      sentence: "Fillers down 3 a minute over your last 5.",
+      sentence: "Ums and likes, down 3 a minute over your last 5.",
       cue: null,
     });
   });

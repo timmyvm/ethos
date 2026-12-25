@@ -20,7 +20,7 @@ describe("the boss's topics, to choose from", () => {
       expect(line, topic.title).not.toMatch(/\.$|\u2014|'|"/);
       expect(line).not.toMatch(/\b(gym|workout|drill|reps?|training)\b/i);
       expect(line.toLowerCase()).not.toContain(topic.title.toLowerCase().replace(/^the /, ""));
-      for (const fact of topic.truth) expect(fact.toLowerCase()).not.toContain(line.toLowerCase());
+      for (const fact of [...topic.truth, ...topic.told]) expect(fact.toLowerCase()).not.toContain(line.toLowerCase());
     }
     expect(new Set(rows.map((r) => r.line)).size).toBe(rows.length);
   });

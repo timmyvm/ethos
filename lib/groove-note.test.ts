@@ -9,9 +9,9 @@ const life = (n: number, a = 8, b = 2) => { const each = Array.from({ length: n 
 
 describe("what one more groove means", () => {
   it("explains the first one, with the marks called what they are", () => {
-    expect(grooveNote(life(1))).toEqual({ title: "That’s on the record", line: "Your first groove. The gaps are your pauses and the white marks are your ums. 45 of these fill a record." });
-    expect(grooveNote({ recordings: 1, grooves: [groove(2)], rows: [row(2, "like")] }).line).toMatch(/your fillers/);
-    expect(grooveNote({ recordings: 1, grooves: [groove(0)], rows: [row(0)] }).line).toBe("Your first groove. The gaps are your pauses. 45 of these fill a record.");
+    expect(grooveNote(life(1))).toEqual({ title: "That’s on the record", line: "Your first groove. The gaps are pauses and the white marks are ums. 45 of these fill a record." });
+    expect(grooveNote({ recordings: 1, grooves: [groove(2)], rows: [row(2, "like")] }).line).toMatch(/the white marks are ums and likes/);
+    expect(grooveNote({ recordings: 1, grooves: [groove(0)], rows: [row(0)] }).line).toBe("Your first groove. The gaps are pauses. 45 of these fill a record.");
   });
   it("goes gold on the forty fifth, with its first nine against its last", () => {
     const n = grooveNote(life(PER_RECORD));
@@ -31,7 +31,7 @@ describe("what one more groove means", () => {
   });
   const at = life(12), HIS = "Side A’s coming along.";
   const badge = { id: "seven", name: "Ethos 700", line: "A number of 700 or more. You got 706." };
-  const lesson = { title: "The crutch", counts: "7, 7 and 4 fillers" }, level = { title: "Steadier pace, level 3", line: "7 more like this one for level 4." };
+  const lesson = { title: "The crutch", counts: "7, then 7, then 4 ums and likes" }, level = { title: "Steadier pace, level 3", line: "7 more like this one for level 4." };
   const gold = { title: "You beat him", line: "All 5 points. This one is cut in gold." }, best = { title: "Your best yet, 706", line: "It was 690 before." };
   it("puts why there is one more to do today before anything they won", () => {
     expect(grooveNote({ ...at, repair: "One more keeps your 5 days", badge, lesson, level })).toEqual({ title: "One more keeps your 5 days", line: "You missed one yesterday. A second today covers it." });
@@ -40,8 +40,8 @@ describe("what one more groove means", () => {
     const won = { badge, mastered: { id: "qa", name: "Q&A" }, lesson, gold, level, best };
     expect(grooveNote({ ...at, ...won })).toEqual({ title: "Ethos 700", line: badge.line, turned: { kind: "badge", id: "seven" } });
     expect(grooveNote({ ...at, ...won, badge: null })).toEqual({ title: "Q&A, mastered", line: "Three days at level 3, three stars every time.", turned: { kind: "game", id: "qa" } });
-    expect(grooveNote({ ...at, lesson, gold, level, best })).toEqual({ title: "That’s a lesson done", line: "“The crutch”, all three of them: 7, 7 and 4 fillers.", turned: { kind: "lesson" } });
-    expect(grooveNote({ ...at, lesson: { title: "The crutch", counts: null } }).line).toBe("“The crutch”, all three of them.");
+    expect(grooveNote({ ...at, lesson, gold, level, best })).toEqual({ title: "That’s a lesson done", line: "“The crutch”, all three: 7, then 7, then 4 ums and likes.", turned: { kind: "lesson" } });
+    expect(grooveNote({ ...at, lesson: { title: "The crutch", counts: null } }).line).toBe("“The crutch”, all three.");
     expect(grooveNote({ ...at, gold, level, best })).toEqual(gold);
     expect(grooveNote({ ...at, level, best })).toEqual(level);
     expect(grooveNote({ ...at, best })).toEqual(best);
@@ -77,14 +77,22 @@ describe("what one more groove means", () => {
   });
 });
 
+it("has a line of his own for each of twelve days, and counts the next ones made on a day", () => {
+  const on = (day: number, today = 1) => grooveNote({ ...life(13, 2, 8), day, today }).line;
+  const lines = Array.from({ length: 12 }, (_, d) => on(20_000 + d));
+  expect(new Set(lines).size).toBe(12);
+  expect(on(20_012)).toBe(lines[0]);
+  expect([2, 3, 11].map((k) => on(20_000, k))).toEqual(["That’s two today.", "That’s three today.", "That’s 11 today."]);
+});
+
 it("reads three counts of the same thing in the order they were done, or not at all", () => {
-  expect(threeCounts("fillers", [4, 4, 3])).toBe("4, 4 and 3 fillers");
-  expect(threeCounts("pause", [2, 5, 6])).toBe("2, 5 and 6 clean pauses");
+  expect(threeCounts("fillers", [4, 4, 3])).toBe("4, then 4, then 3 ums and likes");
+  expect(threeCounts("pause", [2, 5, 6])).toBe("2, then 5, then 6 clean pauses");
   expect(threeCounts("fillers", [4, null, 3])).toBeNull();
   expect(threeCounts("fillers", [4])).toBeNull();
 });
 it("never calls a score a count: a lesson nothing stored counts is told by its scores", () => {
-  expect(threeCounts("repairs", [612, 640, 665])).toBe("scores of 612, 640 and 665");
-  expect(threeCounts("range", [612, 640, 665])).toBe("scores of 612, 640 and 665");
-  expect(grooveNote({ ...life(12), lesson: { title: "Finish it", counts: threeCounts("repairs", [612, 640, 665]) } }).line).toBe("“Finish it”, all three of them: scores of 612, 640 and 665.");
+  expect(threeCounts("repairs", [612, 640, 665])).toBe("scores of 612, then 640, then 665");
+  expect(threeCounts("range", [612, 640, 665])).toBe("scores of 612, then 640, then 665");
+  expect(grooveNote({ ...life(12), lesson: { title: "Finish it", counts: threeCounts("repairs", [612, 640, 665]) } }).line).toBe("“Finish it”, all three: scores of 612, then 640, then 665.");
 });

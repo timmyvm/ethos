@@ -163,8 +163,8 @@ export function groovesOf(ids: readonly string[], rows: readonly Said[], beaten?
 
 const HUMS = new Set(["um", "uh", "er", "erm", "umm", "uhh", "ah", "hm", "hmm", "mm"]);
 export const isHum = (word: string): boolean => HUMS.has(word.toLowerCase());
-/** What to call the white marks on some recordings: ums if that is all they are, and fillers if a "like" is among them. */
+/** What to call the white marks on some recordings: ums if that is all they are, and ums and likes if anything else is among them. Nobody has been told that a filler is an um, so a count never says it. */
 export function markWord(rows: readonly Pick<Said, "fillers">[], n: number): string {
-  const all = rows.flatMap((r) => r.fillers ?? []);
-  return `${all.every((f) => isHum(f.word)) ? "um" : "filler"}${n === 1 ? "" : "s"}`;
+  if (rows.every((r) => (r.fillers ?? []).every((f) => isHum(f.word)))) return n === 1 ? "um" : "ums";
+  return n === 1 ? "um or like" : "ums and likes";
 }

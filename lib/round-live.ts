@@ -155,14 +155,15 @@ export function secondsLabel(s: number): string {
 /**
  * The one line under the direction before Record, once a best exists at
  * this level (M4). Null with no best.
- *   Q&A        "Your best at level 2: 31s clean after the cut-in."
- *   Speed rush "Your best at level 2: 4 in a row. You’re on 2."
- *   Interview  "Your best at level 2: 712."
+ *   Interrupted "Your best: 31 seconds without an um after Demos cut in."
+ *   Speed rush  "Your best: 4 in a row. You’re on 2."
+ *   Interview   "Your best: 712."
+ * Which level it is at stands on the key at the top, and this changes with it.
  */
 export function bestLine(snap: GameBestSnapshot | null): string | null {
   if (!snap || snap.best === null || !Number.isFinite(snap.best)) return null;
-  const head = `Your best at level ${snap.level}:`;
-  if (snap.game === "qa") return `${head} ${secondsLabel(snap.best)} clean after the cut-in.`;
+  const head = "Your best:";
+  if (snap.game === "qa") return `${head} ${secondsLabel(snap.best).replace("s", "\u00a0seconds")} without an um after Demos cut in.`;
   if (snap.game === "rush") {
     const on = snap.chain > 0 ? ` You’re on ${snap.chain}.` : "";
     return `${head} ${Math.round(snap.best)} in a row.${on}`;

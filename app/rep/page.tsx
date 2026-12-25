@@ -69,7 +69,7 @@ import type { RewardMoment } from "@/lib/rewards";
 import { rulesNoteForAnswer, rulesNoteTold, type RulesNote } from "@/lib/pause-rules";
 import { heardIn, type Swap, type SwapStates } from "@/lib/say";
 import { fetchSwapsForProof } from "@/lib/say-store";
-import { LATE_S, askOf, backLabel, defaultBack, goalOf, leaveSays, liveSays, lostAsked, micLostLine, newsBefore, overRecord, overSays, recordsBroken, slipSays, tipRooms, tooShort, withoutDone, type AboutMinute } from "@/lib/rep-screen";
+import { FIRST_ASK, LATE_S, askOf, backLabel, defaultBack, goalOf, leaveSays, liveSays, lostAsked, micLostLine, newsBefore, overRecord, overSays, recordsBroken, slipSays, tipRooms, tooShort, withoutDone, type AboutMinute } from "@/lib/rep-screen";
 import { yourLine } from "@/lib/your-line";
 import { lineOf } from "@/lib/voice-line";
 import { holdAwake as holdSoundAwake, silenceAll, unlockSound } from "@/lib/sound";
@@ -2375,7 +2375,7 @@ function RepScreen() {
     setWarmupGone(true);
     keyEl.current?.focus({ preventScroll: true });
   };
-  const ask = askOf(config, warmCue);
+  const ask = first ? { ...askOf(config), tip: FIRST_ASK } : askOf(config, warmCue);
   /* A question kept back until Record (Interview, levels 2 and 3), and a topic
      that goes when they start (no notes): the condition is the whole point, so
      the place it stood says where it is. */

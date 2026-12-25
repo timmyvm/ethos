@@ -169,7 +169,7 @@ describe("the boss says what it asks, not its clocks", () => {
   /* #182: the facts used to sit on the screen before the clock, which was
      unlimited free study before a boss whose whole point is not having it. */
   it("shows the facts on the reading and nowhere before it", () => {
-    expect(reading).toContain("topic.truth.map(");
+    expect(reading).toContain("topic.told.map(");
     expect(first).not.toMatch(/\.truth\b/);
   });
 

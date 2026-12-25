@@ -90,8 +90,14 @@ export function askOf(config: RepConfig, cue: Pick<Cue, "kind" | "word" | "last"
   const tip = cue ? `${warmupLead(cue)}. ${cueTitle(cue)}.` : oneLine(rest || (config.tips[0] ?? "")).replace(/^(?:sixty|60)(?= seconds\b)/i, (n) => (goal === 60 ? n : String(goal)));
   return { topic: asTitle(said.length > 1 ? said[at] : topic), tip, also };
 }
+/**
+ * Over somebody's very first recording, in the place of the lesson's own advice. "Close your mouth
+ * between sentences" is good advice on the second day, and a telling off to somebody who has never
+ * done this. There is one thing to do on the first, and it is his job to count.
+ */
+export const FIRST_ASK = "Just talk. I’ll do the counting.";
 /** The boss's: how many there are to cover, because that is what beats him, and the check's own rule, because nobody may be marked down for what the screen never said (lib/rep-config.ts). */
-export const bossTip = (points: number): string => `All ${points}, from memory. Not sure of one? Say so, and getting it wrong costs less.`;
+export const bossTip = (points: number): string => `All ${points}, from memory. Not sure of one? Say so, and a wrong one costs less.`;
 
 /**
  * What they will not get for this one, said in the place of the advice before they talk,

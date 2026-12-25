@@ -8,8 +8,8 @@
  * pauses between sentences are counted over one recording here, where a skill
  * counts them a minute, so they say no rate.
  */
-/** Every filler there was, um, uh, like, you know and the rest, by the minute. */
-export const FILLERS_A_MINUTE = "Fillers a minute";
+/** Every filler there was, um, uh, like, you know and the rest, by the minute. A count never says filler: nobody has been told that one is an um (COPY-RULES.md, Vocabulary). */
+export const FILLERS_A_MINUTE = "Ums and likes a minute";
 
 /** Pace is the Pace trait's own number, in the trait's own unit. */
 export const WORDS_A_MINUTE = "Words a minute";

@@ -41,6 +41,14 @@ describe("what he heard is the one thing to do, over them not doing it", () => {
     const two = talk("It is, um, a plan and, um, a good one. We begin in May and finish it by June. The best part of it is, um, the garden.");
     expect(inside(hears(two)!.part!, two.words)).toContain("The best part of it is, um, the garden.");
   });
+  it("never cuts one the word list gave no time to, because then nothing would be gone: the other one, or only them", () => {
+    const flat = (of: Said, which: (i: number) => boolean) => { let n = 0; return { ...of, words: of.words.map((w) => (w.word === "um," && which(n++) ? { ...w, end: w.start } : w)) }; };
+    const two = talk("The plan is, um, a good one and we begin in May. The best part of it is, um, the garden behind the house.");
+    const [one, other] = two.words.filter((w) => w.word === "um,");
+    expect(hears(two)!.part!.at).toBe(one.start);
+    expect(hears(flat(two, (i) => i === 0))!.part).toMatchObject({ at: other.start, cut: { from: other.start, until: other.end } });
+    expect(hears(flat(two, () => true))).toMatchObject({ title: "Next time, pause where the “um” was", other: null, part: { at: one.start, cut: null } });
+  });
   it("of a sentence nobody could sit through plays only what is round it, and never from the middle of a word", () => {
     const long = talk(`${"we went on and on about the river and the road ".repeat(4)}and then, um, we sat down ${"and talked about the river and the road ".repeat(4)}for once.`);
     const { part } = hears(long)!;

@@ -8,7 +8,7 @@ import { OG_BASE } from "@/lib/og";
  * A stored recording (/rep/[id]) asks through the same gate when a word is
  * looked up. */
 const title = "Talk for a minute · Ethos";
-const description = "One topic, for about a minute. Ethos counts your fillers, your pauses and your pace.";
+const description = "One topic, for about a minute. Ethos counts your ums, your pauses and your pace.";
 
 export const metadata: Metadata = {
   title,

@@ -14,7 +14,7 @@ import { art } from "@/components/press/art";
 import { useTakeSound } from "@/components/press/Player";
 import { PointList } from "@/components/result/PointList";
 import { FoldRows, measured, type Folds } from "@/components/result/Rows";
-import { TakeRecord } from "@/components/result/TakeRecord";
+import { TakeRecord, type SoundLink } from "@/components/result/TakeRecord";
 import { Words } from "@/components/result/Words";
 import { SupportSheet } from "@/components/SupportSheet";
 import type { TakeAudio } from "@/components/TakeAudio";
@@ -87,10 +87,12 @@ export function Came({ result, topic = null, best = false, beaten = false, plain
   );
 }
 
-export function RepResult({ result, take, groove: cut, no, topic = null, best = false, beaten = false, trend = null, rulesNote = null, where = "The Log", doorToWords = true, again = null, verdict = null, camera = null, under = null }: {
+export function RepResult({ result, take, link, groove: cut, no, topic = null, best = false, beaten = false, trend = null, rulesNote = null, where = "The Log", doorToWords = true, again = null, verdict = null, camera = null, under = null }: {
   result: ResultView;
   /** the one way it is played (components/TakeAudio.tsx); whoever draws this puts its element on the page */
   take: TakeAudio;
+  /** the link it is played from, where there is one to ask for again (components/result/TakeRecord.tsx) */
+  link?: SoundLink;
   /** its groove, as it is on their record; without one it is cut from what was counted */
   groove?: Groove;
   /** which recording of theirs it is, from nought */
@@ -146,7 +148,7 @@ export function RepResult({ result, take, groove: cut, no, topic = null, best = 
   return (
     <>
       {support && heavy ? <SupportSheet onClose={() => setSupport(false)} /> : null}
-      <Came result={result} topic={topic} best={best} beaten={beaten} plain={heavy} again={again} record={<TakeRecord take={take} sound={sound} groove={groove} seconds={seconds} no={no} />} />
+      <Came result={result} topic={topic} best={best} beaten={beaten} plain={heavy} again={again} record={<TakeRecord take={take} link={link} sound={sound} groove={groove} seconds={seconds} no={no} />} />
       <section className="take-said" data-said="">
         {words.some((w) => w.kind !== "text") ? (
           <>

@@ -280,9 +280,9 @@ describe("the recording each was won on", () => {
     const said = (id: string, n: number, at = new Date(2026, 11, 14, 9).toISOString()) => earnedLine(id, { rep: "r", at, n }, now).replace(/(December 14|14 December)/, "DAY");
     expect(said("zone", 148.4)).toBe("Earned on DAY, at 148 words a minute");
     expect(said("minute", 64.7)).toBe("Earned on DAY, at 64 seconds");
-    expect(said("clean", 1.94)).toBe("Earned on DAY, at 1.9 fillers a minute");
+    expect(said("clean", 1.94)).toBe("Earned on DAY, at 1.9 ums and likes a minute");
     expect(said("under3", 1)).toBe("Earned on DAY, with 1 slip");
-    expect(said("clean", 0)).toBe("Earned on DAY, without a filler");
+    expect(said("clean", 0)).toBe("Earned on DAY, without one um");
     expect(earnedLine("first", { rep: "r", at: new Date(2025, 10, 3).toISOString(), n: 41 }, now)).toMatch(/2025.*with your first 41 seconds$/);
     for (const a of shelf([])) {
       const line = said(a.id, 7);

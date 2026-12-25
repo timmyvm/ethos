@@ -22,8 +22,8 @@ export const FREE_DAYS = 7;
 /** What Premium gives over the allowance. What free keeps of it stands beside it on the sheet (lib/paywall-gives.ts `FREE_A_DAY`). */
 export const SCORED_BENEFIT = "Every recording scored";
 
-/** What a capped take's door names as the sheet's opener: "3 scored recordings a day free". */
-export const CAPPED_REASON = `${DAILY_GRANT} scored recordings a day free`;
+/** What a capped take's door names as the sheet's opener: "3 numbers a day are free". */
+export const CAPPED_REASON = `${DAILY_GRANT} numbers a day are free`;
 
 /**
  * At the cap, when the score comes back: the meter tops up at the

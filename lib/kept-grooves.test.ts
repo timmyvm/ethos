@@ -55,10 +55,10 @@ describe("the record, kept between opens", () => {
     expect(text.length, "a year of it is still small").toBeLessThan(60_000);
   });
 
-  it("still says what the white marks are: ums, or fillers where one of them was a word", () => {
+  it("still says what the white marks are: ums, or ums and likes where one of them was a word", () => {
     const back = (r: RepRow[]) => unpackGrooves(JSON.parse(JSON.stringify(packGrooves({ rows: r, weakest: [] }))))!.rows;
     expect(markWord(back([row(1)]), 2)).toBe("ums");
-    expect(markWord(back([row(1), row(3, { fillers: [{ word: "like", t: 1 }] as RepRow["fillers"] })]), 2)).toBe("fillers");
+    expect(markWord(back([row(1), row(3, { fillers: [{ word: "like", t: 1 }] as RepRow["fillers"] })]), 2)).toBe("ums and likes");
     expect(markWord(back([row(1, { fillers: [] })]), 1)).toBe("um");
   });
 

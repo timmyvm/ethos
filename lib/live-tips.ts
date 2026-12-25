@@ -39,7 +39,7 @@ interface LiveTip {
 export const TIP_HOLD_S = 6;
 
 /** Said on every one of them, near the end. */
-const CLOSING: LiveTip = { at: 0.85, text: "Last line is the one they keep." };
+const CLOSING: LiveTip = { at: 0.85, text: "The last line is the one they keep." };
 /** The camera's own, where the camera is on. */
 const HANDS: LiveTip = { at: 0.7, text: "Let your hands finish the sentence.", video: true };
 

@@ -122,7 +122,8 @@ export function useTurn({ onTurn, onGrab, onLet, slack = DRIFT, under = false, h
   const onPointerDown = (e: PointerEvent<HTMLElement>) => {
     if (!e.isPrimary || e.button !== 0) return;
     const c = s.current;
-    const caught = c.running;
+    /* put down on it while it is really going round, a finger stops it, and that is all the press was. Slower than a quarter of a turn a second nobody sees it move, and it is a press like any other. */
+    const caught = c.running && Math.abs(c.v * TURNS) > 0.25;
     el.current = e.currentTarget;
     stop();
     /* what it lies in, and not the record: that is down under the finger now, and comes back up the moment it turns */

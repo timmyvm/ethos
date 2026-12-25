@@ -18,7 +18,7 @@ import { ErrorState, useStuck } from "@/components/ui/ErrorState";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { Skeleton, SkeletonRegion } from "@/components/ui/Skeleton";
 import { StandsOn } from "@/components/ui/StandsOn";
-import { fetchProfile, fetchRep, fetchRepSpine, heldReps, heldSpine, repAudioUrl, type RepRow, type StoredRep } from "@/lib/client-data";
+import { fetchProfile, fetchRep, fetchRepSpine, heldGameRounds, heldPremium, heldReps, heldSpine, repAudioUrl, type RepRow, type StoredRep } from "@/lib/client-data";
 import type { CoachOutput } from "@/lib/coach";
 import { dayKey } from "@/lib/days";
 import { backRetraces, goBack } from "@/lib/back";
@@ -36,6 +36,7 @@ import { plainRead } from "@/lib/plain-read";
 import { poolHere } from "@/lib/pool";
 import { fromRow } from "@/lib/presence";
 import { againHref, topicFromLessonId } from "@/lib/rep-config";
+import { canSayAgain } from "@/lib/say-again";
 import { needsSupport } from "@/lib/support-line";
 import { pausedTester, scoreSnapshot, showsMatchCheck, storedSnapshotInput } from "@/lib/tester";
 import { useTester } from "@/lib/tester-client";
@@ -55,18 +56,22 @@ const BACK_YOU = { href: "/you", label: "You" };
 const BACK_KEY: Record<string, string> = { "/": "Back to Today", "/boss": "Back to the boss", "/you": "Back to You" };
 const PAGE = "px-4 pb-[var(--nav-clear)] pt-7";
 
-interface Stored { rep: StoredRep | null; audio: string | null; place: ReturnType<typeof placeOf> }
+interface Stored { rep: StoredRep | null; audio: string | null; /** its sound was kept, and the link to it did not come */ lost: boolean; place: ReturnType<typeof placeOf> }
 /** How long the page waits to be told which of theirs this is. The phone has usually kept the answer (lib/client-data.ts). */
 const PLACE_MS = 1500;
+/** And for the link to its sound: half of what the whole page has. */
+const LINK_MS = 4000;
+const linkTo = (id: string) => withTimeout(repAudioUrl(id), LINK_MS).catch(() => null);
 /**
  * The playback link is asked for in the same read, so the page lands once: a
  * player that came after it would push the words they had started on. A link that
- * fails is no player, never a failed page: the recording is still all here.
+ * fails is no player, never a failed page: the recording is still all here. And it is
+ * said to have failed, because one that never had a sound looks the same.
  */
 async function readStored(id: string): Promise<Stored> {
   const [rep, spine] = await Promise.all([fetchRep(id), withTimeout(fetchRepSpine(), PLACE_MS).catch(() => null)]);
-  const audio = rep?.audio_path ? await repAudioUrl(rep.id).catch(() => null) : null;
-  return { rep, audio, place: placeOf(spine, id) };
+  const audio = rep?.audio_path ? await linkTo(rep.id) : null;
+  return { rep, audio, lost: !!rep?.audio_path && !audio, place: placeOf(spine, id) };
 }
 
 /** What the phone had of it before its page was opened: the Log's own row. */
@@ -164,6 +169,11 @@ export default function RepDetail({ params, searchParams }: { params: Promise<{ 
     if (read.ok) setStored(read.data);
     else setFailed(true);
   }, [id]);
+  /* The link alone, once more: it did not come, or the hour it is good for has gone by. The rest of the page is here, and stays as it is. */
+  const linkAgain = useCallback(async () => {
+    const audio = await linkTo(id);
+    if (audio) setStored((s) => s && { ...s, audio, lost: false });
+  }, [id]);
   const readPlan = useCallback(() => fetchProfile().then((p) => setPremium(p?.premium ?? false)).catch(() => setPlanFailed(true)), []);
   useEffect(() => {
     void load();
@@ -255,11 +265,12 @@ export default function RepDetail({ params, searchParams }: { params: Promise<{ 
         result={view}
         topic={topicFromLessonId(rep.lesson_id)}
         take={take}
+        link={{ lost: stored.lost, ask: linkAgain }}
         groove={groove}
         no={stored.place?.no}
         best={!heavy && !!stored.place?.best}
         beaten={beaten}
-        again={<KeyLink tone="plain" size="s" href={againHref(rep.lesson_id)}>Say it again</KeyLink>}
+        again={canSayAgain(rep.lesson_id, { premium: premium ?? heldPremium(), rounds: heldGameRounds() ?? heldReps() ?? [] }) ? <KeyLink tone="plain" size="s" href={againHref(rep.lesson_id)}>Say it again</KeyLink> : null}
         verdict={round ? <StoredVerdict record={round} id={rep.id} /> : null}
         camera={
           /* The clip lived in the tab that made it and nowhere else: what is left is its moments, which the sound still has, and its numbers. */
@@ -278,7 +289,7 @@ export default function RepDetail({ params, searchParams }: { params: Promise<{ 
           </>
         }
       />
-      {asks ? <Confirm title="Delete this recording?" line="Its sound, its words and its number go, and its groove comes off your record." action="Delete it" onYes={remove} onClose={() => setAsks(false)} /> : null}
+      {asks ? <Confirm title="Delete this recording?" line="Its sound, its words and its number go, and its groove comes off your record. If it was your only one that day, the day goes too. You keep the XP and coins." action="Delete it" onYes={remove} onClose={() => setAsks(false)} /> : null}
       {/* once they are in, what the camera saw is right behind the sheet before it goes */}
       {paywall ? <Paywall {...paywall} onIn={() => { forgetProfile(); void readPlan(); }} onUnlocked={() => setPaywall(null)} onClose={() => setPaywall(null)} /> : null}
     </main>

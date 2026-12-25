@@ -449,10 +449,10 @@ export function starsFor(p: {
 
 /**
  * The three goals in words, one under each star, for a take this long:
- * "20+ words", "Under 12 fillers and restarts", "Under 4 fillers and restarts" at 62 seconds.
+ * "20+ words", "Under 12 ums, likes and restarts", "Under 4 ums, likes and restarts" at 62 seconds.
  */
 export function starGoals(durationS: number): [string, string, string] {
-  const under = (n: number) => (n <= 1 ? "No fillers or restarts" : `Under ${n} fillers and restarts`);
+  const under = (n: number) => (n <= 1 ? "No ums, likes or restarts" : `Under ${n} ums, likes and restarts`);
   return [
     `${MIN_WORDS_TO_SCORE}+ words`,
     under(slipLimit(STAR_TWO_SLIPS_PER_MIN, durationS)),

@@ -1,9 +1,13 @@
 "use client";
 
 import { useEffect } from "react";
+import { hearBacks } from "@/lib/back-closes";
 import { pressFelt, pressLet, type Moment } from "@/lib/haptics";
 import { attachPress } from "./engine";
 import { watchTaps } from "./second-tap";
+
+/* as this loads, and so before the router listens: a back that only shuts a sheet is not its business */
+hearBacks();
 
 /** What a press feels like, by what is pressed. An element that means something else says so in `data-haptic`; "none" is a control that plays its own. */
 function momentOf(el: HTMLElement): Moment | null {

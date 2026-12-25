@@ -26,13 +26,18 @@ const pathOf = (url: string, base = "http://x"): string | null => {
   }
 };
 
-/** The path of the history entry under the current one, or null where the browser cannot say or there is none. */
+/**
+ * The path of the history entry under the current one, or null where the browser cannot say or there is none.
+ * The same page again is not under it: that is where a sheet was opened over it (lib/back-closes.ts), and a back goes past.
+ */
 export function pathUnder(nav: Nav | null | undefined = (globalThis as { navigation?: Nav }).navigation): string | null {
   try {
-    const at = nav?.currentEntry?.index;
+    let at = nav?.currentEntry?.index;
     if (typeof at !== "number" || at < 1) return null;
-    const under = nav?.entries?.()[at - 1];
-    return under?.url ? pathOf(under.url) : null;
+    const entries = nav?.entries?.() ?? [], here = nav?.currentEntry?.url;
+    while (at > 1 && here && entries[at - 1]?.url === here) at--;
+    const under = entries[at - 1];
+    return under?.url && under.url !== here ? pathOf(under.url) : null;
   } catch {
     return null;
   }

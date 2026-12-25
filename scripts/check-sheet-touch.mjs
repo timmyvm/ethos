@@ -36,21 +36,25 @@
  *    the finger from where it crossed the slop, so a first move that lands
  *    30px in moves it 20px and a one-move flick scrolls and glides; a glide
  *    that meets the top with speed bounces, and a finger run past the
- *    content's end gives with resistance and springs back.
+ *    content's end gives with resistance and springs back;
+ *  - a sheet on a sheet (25 Dec: a judge pulled the word's sheet down off
+ *    Every number, and the big one behind it moved instead and closed): the
+ *    small one goes with the finger, closes alone, and the big one has
+ *    not moved a pixel.
  *
  *   NEXT_PUBLIC_SUPABASE_URL=http://supabase.local \
  *   NEXT_PUBLIC_SUPABASE_ANON_KEY=anon npx next dev -p 3123
  *   PLAYWRIGHT_MODULE=/opt/node22/lib/node_modules/playwright/index.mjs \
  *     node scripts/check-sheet-touch.mjs
  *
- *   SECTIONS=2,6 node scripts/check-sheet-touch.mjs   # some of the six
+ *   SECTIONS=2,6 node scripts/check-sheet-touch.mjs   # some of the seven
  *
  * Frames are read in the page every animation frame: where the finger
  * is (the last touchmove), the scrolled content's scrollTop, and the
  * panel's translateY.
  */
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
-import { billingApiRoute, json, resetPlan, seed, session, supabaseRoute } from "./look-fixtures.mjs";
+import { analyzeBody, billingApiRoute, json, resetPlan, seed, session, supabaseRoute } from "./look-fixtures.mjs";
 
 const BASE = process.env.LOOK_BASE ?? process.env.BASE ?? "http://localhost:3123";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -60,9 +64,9 @@ const ok = (name, pass, detail = "") => {
   console.log(`${pass ? "PASS" : "FAIL"}  ${name}${detail ? `  (${detail})` : ""}`);
 };
 const started = Date.now();
-const SECTIONS = process.env.SECTIONS ? process.env.SECTIONS.split(",").map(Number) : [1, 2, 3, 4, 5, 6];
+const SECTIONS = process.env.SECTIONS ? process.env.SECTIONS.split(",").map(Number) : [1, 2, 3, 4, 5, 6, 7];
 const section = (n) => SECTIONS.includes(n);
-const browser = await chromium.launch({ args: ["--font-render-hinting=none"] });
+const browser = await chromium.launch({ args: ["--font-render-hinting=none", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] });
 
 const PAYWALL = '[role="dialog"] [data-sheet-scroll]';
 const SLIDER = '[role="dialog"] [role="slider"]';
@@ -1153,6 +1157,45 @@ if (section(6)) {
     );
   }
   await p.context.close();
+}
+
+if (section(7)) {
+  const p = await phone(393, 852);
+  const { page, context, touch, drag } = p;
+  await context.grantPermissions(["microphone"]).catch(() => {});
+  await context.route("**/api/analyze", (route) => route.fulfill(json(analyzeBody)));
+  await context.route("**/api/words", (route) => route.fulfill(json({ v: 2, verdict: "keep", replaces: "habits", alternatives: [], note: "It's already the precise word.", source: "model" })));
+  await page.goto(`${BASE}/rep?lesson=the-cold-open&q=1`, { timeout: 90000 });
+  await page.waitForSelector("[data-record=start]", { timeout: 60000 });
+  for (let k = 0; k < 9 && !(await page.$("[data-record=stop]")); k++) { await page.evaluate(() => document.querySelector("[data-record=start]")?.click()); await sleep(900); }
+  await sleep(3200);
+  await page.evaluate(() => document.querySelector("[data-record=stop]").click());
+  const numbers = page.getByRole("button", { name: "Every number" });
+  await numbers.waitFor({ timeout: 20000 });
+  await sleep(1500);
+  await numbers.click();
+  const word = page.locator('[role="dialog"] [data-word-key]').first();
+  await word.waitFor({ timeout: 8000 });
+  await sleep(700);
+  await word.scrollIntoViewIfNeeded();
+  await sleep(300);
+  await word.click();
+  await page.waitForFunction(() => document.querySelectorAll('[role="dialog"]').length === 2, null, { timeout: 8000 });
+  await sleep(900);
+  /* the big one, then the small one it opened */
+  const at = () => page.evaluate(() => [...document.querySelectorAll('[role="dialog"] > div')].map((el) => Math.round(new DOMMatrixReadOnly(getComputedStyle(el).transform).m42)));
+  const grab = await page.evaluate(() => { const b = [...document.querySelectorAll('[role="dialog"] > div')].at(-1).getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + 8 }; });
+  await touch("touchStart", grab.x, grab.y);
+  await drag(grab.x, grab.y, 60, 500);
+  await sleep(60);
+  const [big, small] = await at();
+  ok("a sheet on a sheet: the small one goes with the finger, and the big one behind it does not move", big === 0 && small > 35, `the big one ${big}px, the small one ${small}px, of 60`);
+  await drag(grab.x, grab.y + 60, 190, 1400);
+  await touch("touchEnd");
+  await sleep(900);
+  const left = await page.locator('[role="dialog"]').count(), [still] = await at();
+  ok("a sheet on a sheet: pulled away, only the small one goes", left === 1 && still === 0 && (await page.locator('[role="dialog"]').innerText()).includes("Every number"), `${left} left, at ${still}px`);
+  await context.close();
 }
 
 await browser.close();

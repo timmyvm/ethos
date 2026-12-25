@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { backCloses } from "@/lib/back-closes";
 import { openLayer } from "@/lib/overlay-layers";
 import { haptic } from "@/lib/haptics";
 import { prefersReducedMotion } from "@/lib/prefs";
@@ -349,6 +350,8 @@ function Sheet({ label, onClose, onLeave, felt = true, className = "", children 
   const leaveRef = useRef(onLeave);
   leaveRef.current = onLeave;
   const leaving = useRef(false);
+  /** Back is the page's again from the moment it starts to leave. */
+  const unback = useRef<() => void>(() => {});
   const closed = useRef(false);
 
   /**
@@ -359,6 +362,7 @@ function Sheet({ label, onClose, onLeave, felt = true, className = "", children 
   const startLeaving = useCallback(() => {
     if (leaving.current) return;
     leaving.current = true;
+    unback.current();
     drag.current = null;
     caught.current = false;
     stopGlide();
@@ -506,6 +510,8 @@ function Sheet({ label, onClose, onLeave, felt = true, className = "", children 
     }
 
     document.addEventListener("keydown", onKey, true);
+    /* the phone's own back shuts it, as its cross does (lib/back-closes.ts) */
+    unback.current = backCloses(() => requestCloseRef.current());
 
     // Focus the panel itself rather than its first control: a sheet that
     // opens with the paywall's "Start at A$12.99" already focused is one
@@ -522,6 +528,7 @@ function Sheet({ label, onClose, onLeave, felt = true, className = "", children 
 
     return () => {
       document.removeEventListener("keydown", onKey, true);
+      unback.current();
       closeLayer();
       if (--locks <= 0) {
         locks = 0;
@@ -613,6 +620,15 @@ function Sheet({ label, onClose, onLeave, felt = true, className = "", children 
   }, []);
 
   /**
+   * Whether the finger is on this sheet and not on one it opened. A sheet on a sheet is drawn beside
+   * it on the page and is still its child to React, which hands a parent everything its children feel:
+   * a small sheet pulled down stood still, and the big one behind it moved and closed (25 Dec).
+   */
+  function onThisSheet(e: React.PointerEvent<HTMLDivElement>): boolean {
+    return panel.current?.contains(e.target as Node) ?? false;
+  }
+
+  /**
    * A press stops a glide where it is, the way a grabbed spring stops
    * (#388). On the gliding content it is the glide's: as on a scroll
    * view, the control under it never hears the press (it stops here, on
@@ -624,6 +640,7 @@ function Sheet({ label, onClose, onLeave, felt = true, className = "", children 
    * second after every flick (handoff review).
    */
   function onPointerDownCapture(e: React.PointerEvent<HTMLDivElement>) {
+    if (!onThisSheet(e)) return;
     const content = glideEl.current;
     pressStoppedGlide.current = false;
     if (!stopGlide() || !content || !content.contains(e.target as Node)) return;
@@ -633,7 +650,7 @@ function Sheet({ label, onClose, onLeave, felt = true, className = "", children 
   }
 
   function onPointerDown(e: React.PointerEvent<HTMLDivElement>) {
-    if (closing || leaving.current) return;
+    if (closing || leaving.current || !onThisSheet(e)) return;
     const el = panel.current;
     if (!el) return;
     // A second finger while the first has the sheet is nobody's: the

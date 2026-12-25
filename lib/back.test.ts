@@ -19,6 +19,11 @@ describe("the entry under this screen", () => {
     expect(pathUnder(nav(["https://e.app/?splash", "https://e.app/lessons"], 1))).toBe("/");
   });
 
+  it("is never the same page again: a sheet was opened over it there, and a back goes past", () => {
+    expect(pathUnder(nav(["https://e.app/you", "https://e.app/settings", "https://e.app/settings"], 2))).toBe("/you");
+    expect(pathUnder(nav(["https://e.app/you", "https://e.app/you"], 1))).toBeNull();
+  });
+
   it("is nothing on the first entry, or where the browser cannot say", () => {
     expect(pathUnder(nav(["https://e.app/lessons/the-cold-open"], 0))).toBeNull();
     expect(pathUnder(null)).toBeNull();

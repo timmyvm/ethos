@@ -19,7 +19,9 @@
  *   d. The route back to 200 and the network back: the row goes, and on the
  *      Log, where the recording has just come in, nothing says it again.
  *   f. A take held for the yes reads "It needs your yes first", and pressing
- *      the row asks for it and sends it. Its score is on the strip.
+ *      the row asks for it and sends it from the recorder, with its whole show.
+ *   n. One that landed by itself on Today: the strip has its score, and pressing that
+ *      is its show, once; after that the recording opens on its own page.
  *   g. Supabase 500 on Today: the record is still the key, and its row
  *      says it didn't load; no days in a row and no number are made up.
  *   h. A stored row too short to score says so in the Log, with no number.
@@ -600,14 +602,49 @@ if (want("f")) {
   ok(`f. pressing it opens the question`, (await page.locator("[data-ai-consent]").count()) === 1);
   const before = wire.sends.length;
   await page.locator("[data-ai-consent-agree]").click();
-  await page.waitForSelector(STRIP, { timeout: 15000 }).catch(() => {});
+  await page.waitForSelector("[data-results]", { timeout: 30000 }).catch(() => {});
   ok(
-    `f. and Agree there sends the take, which lands`,
-    wire.sends.length > before && consented(wire.sends.at(-1)?.auth) && (await page.locator(STRIP).count()) === 1,
-    `${wire.sends.length - before} sends`
+    `f. and Agree there sends it, once, from the recorder, where its whole show is (three judges had only small print, 25 Dec)`,
+    wire.sends.length === before + 1 && consented(wire.sends.at(-1)?.auth) && new URL(page.url()).pathname === "/rep" && (await page.locator("[data-glance]").count()) === 1,
+    `${wire.sends.length - before} sends, on ${new URL(page.url()).pathname}`
   );
-  await sleep(800);
-  ok(`f. the row has gone`, (await page.locator(WAITS).count()) === 0);
+  await today(page);
+  await sleep(1200);
+  ok(`f. the row has gone, and nothing says it again`, (await page.locator(WAITS).count()) === 0 && (await page.locator(STRIP).count()) === 0);
+  await context.close();
+}
+
+/* ---------------------------------------------------------------- n. its show, late */
+if (want("n")) {
+  F.extraReps.length = 0;
+  let net = "off";
+  const { context, page, wire } = await open("light", {
+    analyze: (route) => {
+      if (net === "off") return route.abort("internetdisconnected");
+      F.extraReps.length = 0;
+      F.extraReps.push({ ...F.reps[F.reps.length - 1], id: F.analyzeBody.repId, client_id: "k-late", created_at: new Date().toISOString(), ethos_index: F.analyzeBody.ethosIndex });
+      return route.fulfill(F.json(F.analyzeBody));
+    },
+  });
+  await take(page, 12);
+  await page.waitForSelector("main [data-take-outcome]", { timeout: 60000 }).catch(() => {});
+  await page.click("main .flow-bar .ico");
+  await page.waitForURL((u) => new URL(u).pathname === "/", { timeout: 10000 }).catch(() => {});
+  await sleep(21_000);
+  net = "on";
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await page.waitForSelector(STRIP, { timeout: 25000 }).catch(() => {});
+  const sent = wire.sends.length;
+  await page.locator(STRIP).click({ timeout: 5000 }).catch(() => {});
+  await page.waitForSelector("[data-glance]", { timeout: 20000 }).catch(() => {});
+  await sleep(6000);
+  const told = await page.evaluate(() => document.querySelector("[data-glance]")?.textContent ?? "");
+  ok("n. the strip opens its show, and nothing is sent again", new URL(page.url()).pathname === "/rep" && told.includes(String(F.analyzeBody.ethosIndex)) && wire.sends.length === sent, `${new URL(page.url()).pathname}, ${wire.sends.length - sent} sent again`);
+  await page.goBack();
+  await page.waitForURL((u) => new URL(u).pathname === "/", { timeout: 10000 }).catch(() => {});
+  await sleep(1500);
+  const links = await page.evaluate(() => [...document.querySelectorAll("main a")].map((a) => a.getAttribute("href")).filter((h) => /late=|^\/rep\/[\w-]+/.test(h ?? "")));
+  ok("n. once: after that it is a recording like any other", links.length > 0 && links.every((h) => !/late=/.test(h)), links.join(" "));
   await context.close();
 }
 

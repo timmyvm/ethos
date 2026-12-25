@@ -6,6 +6,7 @@ import { Strip } from "@/components/ui/Strip";
 import { newsNow, noNews, onNews, said, sayingOf } from "@/lib/landed";
 import { comingOfAge, flushOutbox as flush } from "@/lib/outbox-flush";
 import { outboxAll, type Landing } from "@/lib/rep-outbox";
+import { watchSignal } from "@/lib/signal-watch";
 
 /**
  * Mounts the quiet half of the outbox (lib/outbox-flush.ts): on app load
@@ -66,8 +67,11 @@ export function OutboxRetry() {
     // hours, three more seconds cost nothing.
     const t = setTimeout(run, 3_000);
     window.addEventListener("online", run);
+    /* and somebody tells it so where the phone does not (lib/signal-watch.ts) */
+    const unwatch = watchSignal();
     return () => {
       gone = true;
+      unwatch();
       clearTimeout(t);
       for (const l of later) clearTimeout(l);
       window.removeEventListener("online", run);

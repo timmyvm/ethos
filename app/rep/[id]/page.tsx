@@ -35,6 +35,7 @@ import { placeOf } from "@/lib/on-record";
 import { plainRead } from "@/lib/plain-read";
 import { poolHere } from "@/lib/pool";
 import { fromRow } from "@/lib/presence";
+import { restartRulesOf } from "@/lib/restarts";
 import { topicFromLessonId } from "@/lib/rep-config";
 import { againHref } from "@/lib/rep-href";
 import { canSayAgain } from "@/lib/say-again";
@@ -127,6 +128,7 @@ function viewOf(rep: StoredRep): ResultView {
     /* A stored pair shows only while it still passes the checks any pair must (#429), and what the coach said of each of the four keeps its text with the app's own names for a pause in plain words (#484). */
     coach: rep.focus && dims?.tier2 ? { focus: rep.focus, strength: "", supply: shownSupply(rep.supply, rep.transcript), coachLine: "", dimensions: inPlainWords(dims.tier2) } : null,
     ethosIndex: rep.ethos_index,
+    restartRules: restartRulesOf(dims),
     accuracy: rep.accuracy,
     capped: dims?.capped === true,
     day: dayKey(new Date(rep.created_at)) === dayKey(new Date()) ? "today" : "that day",

@@ -22,7 +22,7 @@ const screen = (id: string) => { const at = src.indexOf(`case "${id}": return`);
 describe("the age", () => {
   it("has no way past it: the key waits for an answer, and there is no other key", () => {
     /* a question is ready when he has something to say to its answer, and never before */
-    expect(src).toMatch(/const q = [\s\S]{0,260}ready: reply !== null, wants: "Pick one", \.\.\.step/);
+    expect(src).toMatch(/const q = [\s\S]{0,260}ready: reply !== null, wants: "Pick one", whole: id !== "goal", \.\.\.step/);
     expect(screen("age")).toContain("young ? FLOOR_REPLY : answers.ageBand ? AGE_REPLY : null");
     expect(screen("age")).not.toMatch(/\b(other|skip|ready)\b/i);
   });
@@ -60,7 +60,38 @@ describe("the reminder", () => {
   });
 });
 
+describe("how long a day", () => {
+  it("opens on one minute, with what it comes to and the key up, and going on from there is saying so", () => {
+    expect(screen("daily")).toContain("minutes={daily ?? DAILY_DEFAULT}");
+    expect(screen("daily")).toContain("ready: true, wants: undefined, cta: aDay(daily ?? DAILY_DEFAULT)");
+    expect(src).toContain('if (id === "daily" && !daily) { setDaily(DAILY_DEFAULT); saveDaily(DAILY_DEFAULT); }');
+  });
+});
+
+describe("the yes to the two services", () => {
+  it("is asked as they press on to talk, so before there is anything to send, and either answer goes on", () => {
+    expect(src).toMatch(/if \(id === "start"\) \{[\s\S]{0,220}return void beforeTheyTalk\(\)\.then\(\(\) => \{[\s\S]{0,420}router\.push\(recorder\);/);
+    expect(src).toMatch(/if \(await m\.askAiConsent\("first"\)\) \{/);
+    expect(src).toContain('<AiConsentGate place="first" />');
+    /* no answer in time about whether it is owed is not waited for: after Stop it is asked, as it always was */
+    expect(src).toMatch(/Promise\.race\(\[owed\.current, new Promise<boolean>/);
+  });
+  it("is on the guest their recording will be, or they would be asked it a second time", () => {
+    expect(src).toMatch(/db\.ensureSession\(\)\)\.then\(async \(made\) => \{ if \(made && !\(await m\.aiConsentHere\(\)\)\) await m\.agreeAiConsent\(\); \}\)/);
+  });
+  it("is not carried by the page that everybody sees first", () => {
+    expect(src).not.toMatch(/^import (?!type)[^\n]*(?:ai-consent|AiConsentGate|supabase-browser)/m);
+  });
+});
+
 describe("going back", () => {
+  it("is the other way about, from one question to the next too: what comes and what goes both turn on which way they went", () => {
+    const css = readFileSync(path.resolve(__dirname, "../app/globals.css"), "utf8");
+    const far = (name: string) => Number(new RegExp(`@keyframes ${name} \\{.*?translateX\\(calc\\(var\\(--way, 1\\) \\* (-?\\d+)px\\)\\)`).exec(css)![1]);
+    expect(far("scene-in")).toBeGreaterThan(0);
+    expect(far("scene-out")).toBeLessThan(0);
+    expect(readFileSync(path.join(__dirname, "../components/press/Walk.tsx"), "utf8")).toContain('"--way": out?.way ?? way.current');
+  });
   it("is the other way about: it comes from the left and leaves to the right", () => {
     const css = readFileSync(path.resolve(__dirname, "../app/globals.css"), "utf8");
     const to = (name: string) => Number(new RegExp(`@keyframes ${name} \\{ (?:from|to) \\{ transform: translateX\\((-?\\d+)px\\)`).exec(css)![1]);

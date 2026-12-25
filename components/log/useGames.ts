@@ -11,7 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fetchGameRounds, fetchPracticeTakes, heldGameRounds, heldPracticeTakes } from "@/lib/client-data";
 import { whenIdle } from "@/lib/first-draw";
 import { readable } from "@/lib/load";
-import { everyGame, playedGames, type GameTake } from "@/lib/log-games";
+import { gamesPlayed, type GameTake } from "@/lib/log-games";
 import { LANDED_EVENT } from "@/lib/rep-outbox";
 import { useRevalidate } from "@/lib/use-revalidate";
 import { useWarm } from "@/lib/use-warm";
@@ -54,7 +54,7 @@ export function useGames(/** they are looking at it */ on: boolean) {
   /* Looked at again after a while, or back on the network: read again, quietly. */
   useRevalidate(() => { if (asked.current) void load(); });
 
-  const games = useMemo(() => (rows ? playedGames(rows) : []), [rows]);
-  const played = useMemo(() => everyGame(games), [games]);
-  return { reading: rows === null && !failed, failed, known: rows !== null, games, played, retry: load };
+  /** the newest first */
+  const played = useMemo(() => (rows ? gamesPlayed(rows) : []), [rows]);
+  return { reading: rows === null && !failed, failed, known: rows !== null, played, retry: load };
 }

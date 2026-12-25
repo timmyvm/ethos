@@ -23,12 +23,13 @@ export const STORED: {
   services: readonly { label: string; note: string }[];
 } = {
   account: [
-    { label: "Your camera", note: "Video never leaves the phone. Seven numbers measured from it are kept." },
+    // lib/pose-metrics.ts and the privacy page's own part about it: the seven, by name, because "seven numbers" by itself was enough for somebody to want the app off their phone.
+    { label: "Your camera", note: "The video never leaves the phone. What is kept is seven numbers: how often your hands move, how your posture drifts, how steady your head is, where you look, how your head lifts, the gap at your neck, and the score they make. With them go short notes of when, like “0:42, hands still for 9 seconds”." },
     { label: "Your recordings", note: "The audio of each one." },
     { label: "Your words", note: "Each recording’s transcript, and the feedback written about it." },
     // The loudness is 48 numbers a recording (lib/envelope.ts `voiceOf`, 0044_voice.sql): the groove it cuts is drawn from it.
     { label: "Your numbers", note: "Ums and likes, pauses, pace, how loud each part was, scores and stars." },
-    { label: "Your progress", note: "Days in a row, days off, XP, coins, the phrases saved from your recordings, and the sentence you warm up on next." },
+    { label: "Your progress", note: "Days in a row, days off, coins, points for each recording, the phrases saved from your recordings, and the sentence you warm up on next." },
     { label: "Your answers", note: "What you told the introduction, and the plan built from it." },
     // "Your picture", not "the pose you wear": since #488 it is a photo or a pose, and a photo is kept in the private avatars bucket (app/api/avatar).
     { label: "Your account", note: "Your email, your name, your picture and your plan." },
@@ -65,16 +66,18 @@ export const STORED: {
 };
 
 /**
- * The same, as somebody would ask it: five things that open (app/settings/data/stored), each with a
+ * The same, as somebody would ask it: six things that open (app/settings/data/stored), each with a
  * sentence that can be read without opening it. Every line above is in one of them and in no other
- * (lib/what-is-kept.test.ts), so nothing is left out for being hard to place.
+ * (lib/what-is-kept.test.ts), so nothing is left out for being hard to place. The camera is by
+ * itself, and last: it is off until somebody turns it on, and most never have.
  */
 export const KEPT: readonly { label: string; says: string; holds: readonly { label: string; note: string }[] }[] = [
-  { label: "Your voice", says: "The audio, until you delete it.", holds: lines("Your recordings", "Your camera", "OpenAI") },
+  { label: "Your voice", says: "The audio, until you delete it.", holds: lines("Your recordings", "OpenAI") },
   { label: "Your words and numbers", says: "What you said, and what it scored.", holds: lines("Your words", "Your numbers", "Your progress", "Your answers", "Anthropic", "Request times") },
   { label: "Your account", says: "Your email, your name and your picture.", holds: lines("Your account", "Where you came from", "Reminders", "Supabase", "Vercel") },
   { label: "Your plan", says: "Which plan, and never your card.", holds: lines("Stripe", "Apple") },
   { label: "This phone", says: "A copy, so Ethos opens at once.", holds: STORED.phone },
+  { label: "Your camera", says: "Only when you turn it on.", holds: lines("Your camera") },
 ];
 function lines(...labels: string[]) {
   const all = [...STORED.account, ...STORED.services];

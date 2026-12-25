@@ -1,11 +1,8 @@
 /**
- * What two or three screens share about a recording that is not scored yet, and the boss's
- * name. What each of them says of one that waits is its own: Today's row is lib/home.ts, and
- * the Log's box lib/waiting-takes.ts.
+ * What two or three screens share about a recording that is not scored yet. What each of
+ * them says of one that waits is its own: Today's row is lib/home.ts, and the Log's box
+ * lib/waiting-takes.ts.
  */
-
-/** The weekly boss's one name (#494), as /boss, Games, the Log and the tab's title say it. */
-export const BOSS_NAME = "Weekly boss";
 
 /**
  * One they left part way (#551, lib/kept-take.ts): the screen it was said on, which

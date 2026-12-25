@@ -6,6 +6,7 @@
  * claim when another came before it on the same day or the same screen.
  */
 
+import { saidYes } from "./ai-consent";
 import type { Cue } from "./carried-cue";
 import type { RepRow } from "./client-data";
 import { cueTitle, warmupLead } from "./cue-words";
@@ -127,6 +128,8 @@ export function overRecord(p: {
   /** the phone is being asked for its mic, and it is taking a moment */
   waiting?: "mic" | "camera" | null;
   online?: boolean;
+  /** they have said yes to the two services, so with no signal it does send itself. Asked of the phone where nobody says (lib/ai-consent.ts) */
+  sends?: boolean;
   /** half a minute to think, under a topic that says already that the mic is off */
   thinking?: boolean;
   /** they asked for the camera and what reads it would not load */
@@ -145,7 +148,7 @@ export function overRecord(p: {
   best?: string | null;
 }): OverRecord {
   if (p.waiting) return { kind: "wait", text: p.waiting === "camera" ? "Waiting for the camera" : "Waiting for the mic" };
-  if (p.online === false) return { kind: "offline", text: "You’re offline. It\u00a0sends\u00a0itself\u00a0when\u00a0you’re\u00a0online" };
+  if (p.online === false) return { kind: "offline", text: `You’re offline. ${(p.sends ?? saidYes()) ? "It\u00a0sends\u00a0itself\u00a0when\u00a0you’re\u00a0online" : "It’s\u00a0kept\u00a0safe\u00a0here"}` };
   if (p.thinking) return { kind: "none", text: "" };
   if (p.noVideo) return { kind: "no-video", text: "Video couldn’t load. Voice works" };
   if (p.video) return { kind: "video", text: "The video never leaves this device.", privacy: true };
@@ -307,5 +310,3 @@ export function backLabel(href: string): string {
 
 /** What stands over the wait, from Stop to the score: that he heard it, and nothing a recording could contradict. */
 export const waitTitle = (): string => "Got all of that";
-/** And over one that has not gone through yet: it has not gone anywhere else either. */
-export const GOT_IT = "I’ve got it";

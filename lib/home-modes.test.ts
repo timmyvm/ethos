@@ -1,17 +1,9 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { BOSS_NAME, waitingState } from "./home-modes";
+import { waitingState } from "./home-modes";
 
 const src = (f: string) => readFileSync(path.resolve(__dirname, "..", f), "utf8");
-
-describe("the weekly boss's one name", () => {
-  /* #494: it had three names on four screens. #486: "they don't need to know any time frame". */
-  it("is the tab's title and the Log's from here. On Games and on Today he is this week's, because a new boss is a new manager to somebody at work", () => {
-    expect(BOSS_NAME).toBe("Weekly boss");
-    expect(src("components/games/BossKey.tsx")).toMatch(/\bBOSS_HERE\b/);
-  });
-});
 
 /*
  * The row's boss, guest, freeze and spent states depend on the clock. It is read after

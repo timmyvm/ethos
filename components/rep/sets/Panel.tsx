@@ -9,7 +9,7 @@
  * last third of its face is green. That is all there is to say about when to finish.
  */
 
-import { useRef, useState, type CSSProperties } from "react";
+import { useRef } from "react";
 import { Demos } from "@/components/demos/Demos";
 import { LEANS } from "@/components/demos/rig";
 import { faceDown, GREEN_S, handAt, NEARLY_S, panelIn, TURN_S } from "@/lib/game-sets";
@@ -26,12 +26,12 @@ export function Panel({ set, w, h }: Placed) {
   const he = !live && set.state === "ready" ? "you" : set.cutIn ? "him" : live && set.seconds >= NEARLY_S ? "clock" : "paper";
   const hand = useRef<HTMLDivElement>(null);
   useTimed(hand, (s) => `rotate(${handAt(s)}deg)`, set, `${w} ${h}`);
-  /* a question that is kept back lies on the table until they begin */
-  const [kept] = useState(() => faceDown(set.game, set.level));
+  /* a question that is kept back is a card in front of him until they begin; the level can be changed on this very page */
+  const kept = faceDown(set.game, set.level);
   const { x, y, r } = p.clock, k = p.size;
   const his = { width: p.him, left: p.cx - p.him * (208 / 420), bottom: -p.him * ((450 - LEANS.edge) / 420) } as const;
   return (
-    <div className="panel" data-green={green ? "" : undefined} style={{ "--k": k } as CSSProperties}>
+    <div className="panel" data-green={green ? "" : undefined}>
       <svg className="panel-draws" width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden="true">{p.pane.w ? <Window {...p.pane} /> : null}</svg>
       <div className="panel-clock" style={{ left: x - r, top: y - r, width: r * 2, height: r * 2 }}>
         <Face />

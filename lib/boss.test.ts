@@ -14,7 +14,7 @@ import {
 } from "./boss";
 import * as boss from "./boss";
 import { COLD_TOPICS, inSentence, longTopic, weeklyTopic } from "./cold-topics";
-import { playedGames } from "./log-games";
+import { gamesPlayed } from "./log-games";
 import { recordingName } from "./log";
 import { BOSS_RULE } from "./boss-page";
 import { MENU, bossSays, type BossWeek } from "./games-menu";
@@ -88,9 +88,9 @@ describe("the boss says what it asks, not its clocks", () => {
     expect(page).toMatch(/gone\.current = true;\s*crossTo\("\/rep"\);\s*router\.push\(repHref\(\{ boss: topic\.id \}\)\);/);
   });
 
-  /* Its picture was the watch he used to hold: over the Log's list, in what Premium gives and on Today's row, which has him twice already and now has none. */
-  it("has his own face for its picture wherever it has one, and never a clock", () => {
-    for (const f of ["components/log/GamesList.tsx", "components/premium/Gives.tsx"]) expect(readFileSync(f, "utf8"), f).toMatch(/art\.boss\b/);
+  /* Its picture was the watch he used to hold: over the Log's list, and on Today's row, which has him twice already and now has none. What Premium gives is a crate of names, with no pictures on it. */
+  it("has his own face for its picture where it has one, and never a clock", () => {
+    expect(readFileSync("components/log/GamesList.tsx", "utf8")).toMatch(/art\.boss\b/);
     const art = readFileSync("components/press/art.tsx", "utf8");
     expect(art).toMatch(/  boss: <Face size="100%" mean \/>,/);
     expect(art).not.toMatch(/^  (?:watch|clock|stopwatch):/m);
@@ -305,7 +305,7 @@ describe("the topic the boss's card names", () => {
     expect(bossCardTopic(rows, NOW).id).toBe(week.id);
     expect(bossCardTopic([row(16, other.id)], NOW).id).toBe(other.id);
     expect(bossCardTopic([row(16, other.id)], NOW).id).toBe(takeThisWeek([row(16, other.id)], NOW)?.lesson_id?.slice(5));
-    const [logRow] = playedGames([{ id: "x", ...row(16, other.id) }], NOW)[0].rows;
+    const [logRow] = gamesPlayed([{ id: "x", ...row(16, other.id) }]);
     expect(bossCardTopic([row(16, other.id)], NOW).title).toBe(logRow.title);
   });
 

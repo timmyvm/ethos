@@ -18,7 +18,7 @@ import { fetchRepSpine, heldSpine, type RepSpine } from "./client-data";
 import { READ_TIMEOUT_MS, withTimeout } from "./load";
 import { DAILY_GRANT } from "./metering";
 import { own } from "./own-rows";
-import { FREE_A_DAY, type SpineFacts } from "./paywall-gives";
+import type { SpineFacts } from "./paywall-gives";
 import { CANCEL_PATH, MANAGE_COPY } from "./plan-view";
 import { currentSession, supabaseBrowser } from "./supabase-browser";
 import type { PlanOutcome, StoreProduct, TrialFacts } from "./native-store";
@@ -36,16 +36,13 @@ export const SHEET_V2_COPY = {
   /**
    * The title where the opener brings none and there is no trial: what Premium does, in
    * five words, true for an account with no recordings and one with hundreds. Every
-   * recording gets its Ethos number; free scores 3 a day (lib/allowance-copy.ts).
+   * recording gets its score; free scores 3 a day (lib/allowance-copy.ts).
    */
   headline: "Every recording scored, every day",
-  /** Under it, what free keeps beside it, so a new account can tell what it lacks. */
-  allowance: FREE_A_DAY,
   /** The first words of what the key agrees to: a trial charges nothing at the purchase (Apple bills at its end). */
   noPaymentNow: "No payment due now",
-  /** The picker's head and its radio group's name: the subscription's title (3.1.2). */
+  /** The subscription's title (3.1.2), painted on the crate over its plans, and the name of the group they are. */
   plans: "Ethos Premium",
-  gives: "What it opens",
   questions: "Questions",
   worth: "Is it worth it?",
   refund: "Can I get a refund?",
@@ -54,20 +51,6 @@ export const SHEET_V2_COPY = {
   refundAnswer: "Apple takes every payment in the app, so refunds go through Apple: reportaproblem.apple.com, then Request a refund.",
   restore: "Restore purchases",
   notificationsOff: "Notifications are off for Ethos on this phone.",
-  /** A trial's three days (Timothy, 17 Dec): their name, for a screen reader. */
-  timelineLabel: "How your free trial works",
-  today: "Today",
-  opens: "Everything opens",
-  /** The day to cancel by, where the phone rings the reminder booked after the purchase (lib/native-reminders.ts, id 4390). */
-  remindStep: "I remind you",
-  /** The same where iOS has not been asked yet: it is asked on "You’re in", and only a yes books it. */
-  remindAskStep: "I can remind you",
-  /** Where nothing will ring. Never "the last day": Apple's limit is 24 hours before the end. */
-  cancelStep: "Cancel by then",
-  startsStep: "It starts",
-  /** the rest of those two, where the phone has the room */
-  cancelMore: ", pay nothing",
-  startsMore: ", unless you stop it",
   /** Settings, Plan: the reminder's row, and what it says once it is set. */
   remind: "Remind me that morning",
   reminded: "Reminder set",
@@ -238,7 +221,7 @@ export function perMonthLine(yearly: Pick<StoreProduct, "price" | "displayPrice"
 export type SheetKind = "sell" | "account" | "other" | "have" | "pending" | "kept" | "refused" | "inPaid" | "inTrial";
 
 /**
- * The trial's dates as the sheet says them (the three days, "Is it worth it?" and "What
+ * The trial's dates as the sheet says them (under the crate, "Is it worth it?" and "What
  * if I forget to cancel?"): only while it can still start one, on the sheet that sells
  * or the account it asks for on the way. A purchase that is out may have been a
  * trial or not, and started when Apple says (#775); one already made, or somebody
@@ -342,35 +325,27 @@ export function forgetAnswer(cancelBy: string, reach: ReminderReach, hour: strin
  */
 export function worthAnswer(p: { busy: number | null; trial: string | null; cancelBy: string | null }): string {
   if (p.busy !== null && p.busy > 0) {
-    return `On ${p.busy} of your last ${BUSY_WINDOW_DAYS} days you went past your ${DAILY_GRANT} free numbers.`;
+    return `On ${p.busy} of your last ${BUSY_WINDOW_DAYS} days you went past your ${DAILY_GRANT} free scores.`;
   }
   if (p.trial && p.cancelBy) {
     return `Find out free. Practise as you do now, then decide by ${p.cancelBy}. Your recordings stay on your account either way.`;
   }
-  return `Free gives you ${DAILY_GRANT} numbers a day, and your Log shows day 1 and the last ${FREE_DAYS} days. The list here is what Premium adds.`;
-}
-
-/** One of the three days of a trial. */
-export interface TimelineStep {
-  key: "start" | "cancel" | "charge";
-  when: string;
-  what: string;
-  /** the end of the sentence, which a short phone only says out loud */
-  more?: string;
+  return `Free gives you ${DAILY_GRANT} scores a day, and your Log shows day 1 and the last ${FREE_DAYS} days. What’s in the crate is what Premium adds.`;
 }
 
 /**
- * A trial in three days side by side: today, the day it can still be cancelled by for
- * nothing, and the day it starts. The dates are lib/trial.ts's, and the reminder is
- * named only where the phone can ring one.
+ * A trial's dates in one breath, under the crate (Timothy, 17 Dec: the day it can still be
+ * stopped by has to be there before the press): how long it is free, what the phone can do
+ * about reminding them, and that stopping it by that day costs nothing. The dates are
+ * lib/trial.ts's. The one to stop it by is that day itself and never the last one, because
+ * Apple's limit is 24 hours before the end; and a reminder is only named where the phone
+ * can ring one, booked after the purchase (lib/native-reminders.ts, id 4390) or, where iOS
+ * has not been asked yet, once a yes books it.
  */
-export function timelineSteps(p: { cancelBy: string; endShort: string; reach: ReminderReach }): TimelineStep[] {
-  const rings = p.reach === "granted" ? SHEET_V2_COPY.remindStep : p.reach === "prompt" ? SHEET_V2_COPY.remindAskStep : null;
-  return [
-    { key: "start", when: SHEET_V2_COPY.today, what: SHEET_V2_COPY.opens },
-    { key: "cancel", when: p.cancelBy, ...(rings ? { what: rings } : { what: SHEET_V2_COPY.cancelStep, more: SHEET_V2_COPY.cancelMore }) },
-    { key: "charge", when: p.endShort, what: SHEET_V2_COPY.startsStep, more: SHEET_V2_COPY.startsMore },
-  ];
+export function trialDates(p: { cancelBy: string; endShort: string; reach: ReminderReach }): string {
+  const free = `Free until ${p.endShort}.`;
+  const rings = p.reach === "granted" ? "I’ll" : p.reach === "prompt" ? "I can" : null;
+  return rings ? `${free} ${rings} remind you on ${p.cancelBy}. Cancel by then and it costs nothing.` : `${free} Cancel by ${p.cancelBy} and it costs nothing.`;
 }
 
 /* ---- which "You're in" ---------------------------------------------------- */

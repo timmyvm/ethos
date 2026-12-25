@@ -205,8 +205,8 @@ export function Score({ view, bars, places, quiets, clips, take, ums, said, gold
                 </div>
                 {/* it says one of four things, and has the room of the longest of them from the start: nothing under it moves when it changes */}
                 <div className="score-goals">
-                  {[view.rest?.text ?? "\u00a0", ...view.goals].map((t, i) => <p key={i} className="score-goal" aria-hidden="true" style={{ visibility: "hidden" }}>{t}</p>)}
-                  <p key={asked ? `asked${asked.n}` : goal?.met ? "met" : "next"} className={`score-goal ${asked ? "rise" : comes(!!goal && !goal.met, "rise")}`} data-asked={asked ? "" : undefined} data-met={goal?.met ? "" : undefined}>{goal?.text ?? "\u00a0"}</p>
+                  {[view.rest?.text ?? "\u00a0", ...view.goals].map((t, i) => <p key={i} className="score-goal" aria-hidden="true" style={{ visibility: "hidden" }}><Parts of={t} /></p>)}
+                  <p key={asked ? `asked${asked.n}` : goal?.met ? "met" : "next"} className={`score-goal ${asked ? "rise" : comes(!!goal && !goal.met, "rise")}`} data-asked={asked ? "" : undefined} data-met={goal?.met ? "" : undefined}><Parts of={goal?.text ?? "\u00a0"} /></p>
                 </div>
               </div>
             ) : null}
@@ -216,8 +216,8 @@ export function Score({ view, bars, places, quiets, clips, take, ums, said, gold
                 : big.kind === "score" ? <p aria-hidden="true" className="huge" data-long={digits > 3 ? "" : undefined}>{plain ? big.value : <Reel to={big.value} />}</p> : null}
               {/* never read before the score it is about */}
               <div key={underIn ? "said" : "rolling"} className={comes(underIn && digits > 0, view.tone === "won" ? "land" : "rise")} style={{ visibility: underIn ? undefined : "hidden", transformOrigin: "0 0" }}>
-                {view.under ? <p className="score-under" data-tone={view.tone ?? undefined}>{curly(view.under)}</p> : null}
-                {view.more ? <p className="score-more" data-glance-more="">{curly(view.more)}</p> : null}
+                {view.under ? <p className="score-under" data-tone={view.tone ?? undefined}><Parts of={curly(view.under)} /></p> : null}
+                {view.more ? <p className="score-more" data-glance-more=""><Parts of={curly(view.more)} /></p> : null}
               </div>
             </div>
           </div>
@@ -227,7 +227,7 @@ export function Score({ view, bars, places, quiets, clips, take, ums, said, gold
               <TheirWords said={said} caught={them} pass={{ ms: READ_MS, seconds }} />
             </div>
           )}
-          <div ref={him} className="score-him"><Demos ref={demos} pose={!done ? "listen" : counts ? "count" : factsIn || !starsIn ? pose : "celebrate"} count={last} size="var(--him)" /></div>
+          <div ref={him} className="score-him"><Demos ref={demos} bare={plain} pose={!done ? "listen" : counts ? "count" : factsIn || !starsIn ? pose : "celebrate"} count={last} size="var(--him)" /></div>
         </div>
         <div style={{ position: "relative" }}>
           <TakeLine ref={row} take={take} ums={ums} clips={clips} places={places} seconds={seconds} bars={bars} hues={done ? quiets : undefined} pins={pins} hang={HIS_FEET} shown={them} height="var(--tall-line)" gold={!done ? gold : view.tone === "won" && underIn ? SLOTS : 0} tone={done ? "var(--voice-2)" : undefined} className={view.tone === "won" ? "gilds" : ""} label={`Your recording, ${clock(seconds)}`} ready={done && !plain} />
@@ -247,6 +247,8 @@ export function Score({ view, bars, places, quiets, clips, take, ums, said, gold
   );
 }
 
+/** A line that is too long for its place breaks after a comma or a full stop, and inside one of its parts only where that alone is too long: “Your best score yet,” and then “past 660”. */
+const Parts = ({ of }: { of: string }) => (of.trim() ? (of.match(/.+?(?:[,.](?= )|$)/g) ?? [of]).map((part, i) => <Fragment key={i}>{i ? " " : null}<span style={{ display: "inline-block" }}>{part.trim()}</span></Fragment>) : of);
 /** How many ums, on the key that plays every one of them, and beside it which they were, and the restarts, which the stars count as well. */
 function Counted({ ums, n, which, restarts, plays }: { ums: Ums; plays: boolean } & NonNullable<ScoreView["ums"]>) {
   const again = restarts ? <span className="score-again">{restarts}</span> : null;

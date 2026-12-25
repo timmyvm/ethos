@@ -15,9 +15,13 @@ import { PREMIUM_WEEKLY } from "./premium-plans";
  * people are told about money. Read it as one.
  */
 const CLOSING = "Money never buys a star, a day in a row or a higher score.";
-const SCORED = "Every recording scored | Free plan: 3 a day";
-const GAMES = "Every game, every day | Speed rush, Interview, more Hostile Q&A";
-const LOG = "Your whole Log | Every recording, back to day 1";
+/* a sleeve says its name; the rest of it is heard once it has been pressed (lib/premium-sheet.test.ts) */
+const SCORED = "Every recording scored", GAMES = "Every game, every day", LOG = "Your whole Log", SKILLS = "Four more skills", BOSS = "The weekly boss, any day";
+/** The crate, and what is painted on it: the subscription's own title (3.1.2). */
+const crate = (...sleeves: string[]) => [...sleeves, "Ethos Premium"];
+/** Under the plans, a line each. The first is only there where the crate has three (app/globals.css `data-fourth`). */
+const under = (fourth: string, ...rest: string[]) => [fourth, ...rest].map((s) => `And ${s[0].toLowerCase()}${s.slice(1)}`);
+const FREE = "Free: 3 scores a day, 7 days of your Log";
 
 /** Every state is described, and nothing is described that is not a state. */
 function holds(states: Record<string, Parameters<typeof read>[0]>, said: Record<string, string[]>) {
@@ -26,29 +30,27 @@ function holds(states: Record<string, Parameters<typeof read>[0]>, said: Record<
 }
 
 describe("the Premium sheet on the web", () => {
-  const TITLE = "Premium opens everything";
+  /* what it costs is the title, and it is in the small print: the key only starts it */
+  const TITLE = "A$12.99 a month, and less each month";
   const PRICE = [
     "Your price drops every month you stay",
     "Month 1 A$12.99, month 2 A$11.99, month 3 A$10.99, month 4 A$9.99, month 5 A$8.99, month 6 A$7.99, month 7 on A$6.99.",
     "(slider) Your price by month: Month 1, today, A$12.99",
   ];
-  const MORE = (n: string) => [`And ${n} more`, "I have an invite code", CLOSING];
-  const OFFER = [SCORED, GAMES, LOG, ...PRICE, ...MORE("three")];
+  const MORE = [FREE, "I have a code", CLOSING];
+  const OFFER = [TITLE, ...crate(SCORED, GAMES, LOG, SKILLS), ...PRICE, ...under(SKILLS, BOSS, "What the camera saw"), ...MORE];
   const AGREE = "Renews monthly until you cancel in the app. If a plan ends, the next starts at A$12.99.";
-  const START = [AGREE, "Start at A$12.99 a month", "Not now"];
+  const START = [AGREE, "Start Premium", "Not now"];
   const DECLINED = ["Your card was declined", "Put another one in and Premium comes straight back. Everything you’ve made is still here."];
   const CODE = ["Invite code", "Invite code", "Exactly as you got it, capitals and all."];
   holds(WEB, {
-    rest: [TITLE, ...OFFER, ...START],
-    /* opened by something Premium: what they pressed, and still what is being sold */
-    asked: ["Your first recording is still here", `${TITLE}.`, ...OFFER, ...START],
-    tasted: ["Interview, any day", "With Premium, or play it free tomorrow.", ...OFFER, ...START],
+    rest: [...OFFER, ...START],
     /* what they pressed is the first of them, and this phone cannot film them */
-    pressedSkills: [TITLE, "Four more skills | Structure, credibility, engagement, steadiness", SCORED, GAMES, ...PRICE, ...MORE("two"), ...START],
-    busy: [TITLE, ...OFFER, ...START],
+    pressedSkills: [TITLE, ...crate(SKILLS, SCORED, GAMES, LOG), ...PRICE, ...under(LOG, BOSS), ...MORE, ...START],
+    busy: [...OFFER, ...START],
     /* on the one line over the key, which says what to do about it */
-    error: [TITLE, ...OFFER, AGREE, "It didn’t open. Nothing was charged.", "Try again", "Not now"],
-    opening: [TITLE, ...OFFER, AGREE, "You already have a plan. Opening your card.", "Start at A$12.99 a month", "Not now"],
+    error: [...OFFER, AGREE, "It didn’t open. Nothing was charged.", "Try again", "Not now"],
+    opening: [...OFFER, AGREE, "You already have a plan. Opening your card.", "Start Premium", "Not now"],
     /* a plan that is held is told so: no list, no price, and never a second plan */
     unpaid: [...DECLINED, "Update card", "Not now"],
     unpaidFailed: [...DECLINED, "Stripe didn’t open. Try again in a minute.", "Try again", "Not now"],
@@ -64,13 +66,12 @@ describe("the Premium sheet on the web", () => {
     inGoes: ["You’re in", "Everything’s open.", "Play Interview"],
   });
 
-  it("at another month: its price, the day it starts, and what a screen reader hears; the key still says what month 1 costs", () => {
+  it("at another month: the day it starts, and what a screen reader hears; the title still says what month 1 costs, because that is what Start starts", () => {
     const el = web({ month: 4 });
     expect(read(el)).toContain("(slider) Your price by month: Month 4, from 23 March, A$9.99");
-    expect(read(el)).toContain("Start at A$12.99 a month");
+    expect(read(el)[0]).toBe(TITLE);
     const seen = read(el, true).join(" ");
-    expect(seen).toMatch(/A\$9\.99/);
-    expect(seen).toContain("From 23 Mar | Month 4");
+    expect(seen).toContain("Month 4, from 23 Mar");
     /* every month's price is on its step, whichever is picked, and the last says that it goes on */
     for (const price of ["12.99", "11.99", "10.99", "9.99", "8.99", "7.99", "6.99"]) expect(seen).toContain(price);
     expect(seen).toContain("Jun on");
@@ -78,18 +79,20 @@ describe("the Premium sheet on the web", () => {
 });
 
 describe("the Premium sheet in the iPhone app", () => {
-  const OPENS = "Every recording scored, every game, your whole Log.";
-  const PLANS = ["Ethos Premium", "Yearly | Save 48% | A$79.99 a year | A$6.67 a month", "Monthly | A$12.99 a month", "Weekly | A$4.99 a week"];
+  const PLANS = ["Yearly | Save 48% | A$79.99 a year | A$6.67 a month", "Monthly | A$12.99 a month", "Weekly | A$4.99 a week"];
   const ASKS = ["Questions", "Is it worth it?", "Can I get a refund?"];
   /* what the key agrees to is over it, with the licence and the policy it is under in the same breath (3.1.2) */
   const agree = (terms: string) => `${terms} Renews automatically until you cancel in Settings, Plan. Terms of Use, Privacy`;
-  const DAYS = ["Today Everything opens", "4 Jan I remind you", "6 Jan It starts, unless you stop it"];
-  const under = (cancel: string, restored?: string) => ["And two more", ...ASKS, cancel, `Restore purchases${restored ? ` | ${restored}` : ""}`, CLOSING];
+  const WHEN = "Free until 6 Jan. I’ll remind you on 4 Jan. Cancel by then and it costs nothing.";
+  const further = (cancel: string, restored?: string) => [...ASKS, cancel, `Restore purchases${restored ? ` | ${restored}` : ""}`, CLOSING];
+  const FOUR = crate(SCORED, GAMES, LOG, SKILLS), REST = [...under(SKILLS, BOSS), FREE];
   /* the title is the offer: how long it is free and, in the same size, what it costs after (3.1.2), of the plan that is picked */
-  const offer = (then: string, days = DAYS, restored?: string) => [`2 weeks free, then ${then}`, OPENS, ...days, ...PLANS, "What it opens", SCORED, GAMES, LOG, ...under("What if I forget to cancel?", restored), agree(`No payment due now. Ethos Premium, 2 weeks free, then ${then}.`)];
+  const offer = (then: string, { when = WHEN, restored, four = FOUR }: { when?: string; restored?: string; four?: string[] } = {}) => [`2 weeks free, then ${then}`, ...four, when, ...PLANS, ...REST, ...further("What if I forget to cancel?", restored), agree(`No payment due now. Ethos Premium, 2 weeks free, then ${then}.`)];
   const TRIAL = offer("A$79.99 a year");
   const TAP = ["Start 2 weeks free", "Not now"];
-  const PLAIN = [...PLANS, ...under("How do I cancel?"), agree("Ethos Premium, A$79.99 a year."), "Subscribe", "Not now"];
+  const PLAIN = [...further("How do I cancel?"), agree("Ethos Premium, A$79.99 a year."), "Subscribe", "Not now"];
+  /* no trial for this Apple Account: the title has said the first thing it gives, so the crate has the boss for it, and what free gives stands where the dates would */
+  const NAMED = ["Every recording scored, every day", ...crate(GAMES, LOG, SKILLS, BOSS), FREE, ...PLANS, ...under(BOSS), ...PLAIN];
   const NONE = "Nothing to restore on this Apple Account. If another one paid, sign in to it in the Settings app, then try again.";
   const KEPT = ["Your money is safe", "Apple has it and I can’t see it yet.", "Look again", "Write to us"];
   const IN = ["You’re in", "Everything’s open."];
@@ -98,19 +101,20 @@ describe("the Premium sheet in the iPhone app", () => {
     /* every price about the trial is the picked plan's */
     monthly: [...offer("A$12.99 a month"), ...TAP],
     /* a phone that will not ring says the day to keep, never that it will */
-    trialSilent: [...offer("A$79.99 a year", [DAYS[0], "4 Jan Cancel by then, pay nothing", DAYS[2]]), ...TAP],
-    /* no trial for this Apple Account, or the trial taken back: no word about one, and the title has said the first thing it gives */
-    noTrial: ["Every recording scored, every day", "Free plan: 3 a day", GAMES, LOG, ...PLAIN],
-    trialOff: ["Every recording scored, every day", "Free plan: 3 a day", GAMES, LOG, ...PLAIN],
-    tasted: ["Interview, any day", "With Premium, or play it free tomorrow.", SCORED, GAMES, LOG, ...PLAIN],
+    trialSilent: [...offer("A$79.99 a year", { when: "Free until 6 Jan. Cancel by 4 Jan and it costs nothing." }), ...TAP],
+    /* somebody with ten or more, the oldest of them behind the free Log */
+    counted: [...offer("A$79.99 a year", { four: crate(SCORED, GAMES, `${LOG}, 82 recordings`, SKILLS) }), ...TAP],
+    noTrial: NAMED,
+    trialOff: NAMED,
+    tasted: ["Interview, any day", ...FOUR, "With Premium, or play it free tomorrow.", ...PLANS, ...REST, ...PLAIN],
     /* StoreKit has not answered: no price and no trial is said */
-    loading: [OPENS, "Ethos Premium", "What it opens", SCORED, GAMES, LOG, ...under("How do I cancel?"), "Subscribe", "Not now"],
+    loading: [...FOUR, ...REST, ...further("How do I cancel?"), "Subscribe", "Not now"],
     /* and where it has nothing, that is the page: nothing is for sale on it */
     lost: ["Premium didn’t load", "The App Store didn’t answer.", "Try again"],
     lostAgain: ["Premium didn’t load", "Still nothing from the App Store. Look again later, or write to us.", "Try again", "Write to us"],
     busy: [...TRIAL, ...TAP],
     restoring: [...TRIAL, ...TAP],
-    restoredNone: [...offer("A$79.99 a year", DAYS, NONE), ...TAP],
+    restoredNone: [...offer("A$79.99 a year", { restored: NONE }), ...TAP],
     failed: [...TRIAL, "The App Store didn’t take it.", "Try again", "Not now"],
     failedAgain: [...TRIAL, "Still no luck. Write to us", "Try again", "Not now"],
     offline: [...TRIAL, "You’re offline. Connect, then try again.", "Try again", "Not now"],
@@ -160,7 +164,8 @@ describe("your plan", () => {
   const STRIPE = "Card and receipts | Opens Stripe, then brings you back.";
   const KEEP = "Keep Premium after all";
   const OUT = "Cancel Premium";
-  const MONTH3 = ["Premium", "A$9.99 from 23 January."];
+  /* why the picture under it goes down, for as long as it does */
+  const MONTH3 = ["Premium", "Your price drops a little every month you stay.", "A$9.99 from 23 January."];
   const STEPS3 = "(img) Month 3. A$10.99 now, A$9.99 from 23 January, A$6.99 from 23 April.";
   const DECLINED = "Your card was declined";
   const asked = (goes: string, stays = "") => ["Cancel Premium?", "Goes", goes, "Stays", `Every recording and star, and your days in a row.${stays}`, "Cancel it", "Keep Premium"];
@@ -177,14 +182,14 @@ describe("your plan", () => {
     pending: ["Your bank is still checking", "Premium turns on by itself when they’re done.", "One moment", STRIPE],
     over: ["Your plan has ended", "Everything you’ve made is still here.", "Done"],
     /* asked once: what goes and when, what a new plan costs, and what stays. A declined one ends now, and that is said first */
-    asking: asked("Numbers past 3 a day, and your Log past 7 days, on 23 January. A new plan starts at A$12.99."),
+    asking: asked("Scores past 3 a day, and your Log past 7 days, on 23 January. A new plan starts at A$12.99."),
     askingDeclined: asked("Premium, now. A new plan starts at A$12.99.", " What was declined is never taken."),
     keeping: ["Cancelled", "It’s on until 23 January.", `${KEEP} | A$9.99 from 23 January, as before`, STRIPE],
     toStripe: [...MONTH3, STEPS3, "Card and receipts | One moment…", OUT],
     failed: [...MONTH3, "Stripe didn’t open. Try again in a minute.", STEPS3, STRIPE, OUT],
     /* in the app, a plan bought on the web: no price and no card, and it can still be cancelled */
     app: ["Premium", "It renews on 23 January. You bought it on the web.", OUT],
-    appAsking: asked("Numbers past 3 a day, and your Log past 7 days, on 23 January."),
+    appAsking: asked("Scores past 3 a day, and your Log past 7 days, on 23 January."),
     appEnding: ["Cancelled", "It’s on until 23 January."],
     /* and nothing here can mend one that was declined: it is only looked for again */
     appDeclined: ["Your payment was declined", "Premium is still on while it’s tried again.", "Look again", OUT],

@@ -300,7 +300,7 @@ const streak_freezes = [{ used_on: dateOnly(11) }];
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
 const exp = Math.floor(Date.now() / 1000) + 3600 * 24;
 const jwt = `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: "u1", aud: "authenticated", role: "authenticated", exp, is_anonymous: false, session_id: "s1" })}.sig`;
-const user = { id: "u1", aud: "authenticated", role: "authenticated", email: "tim@example.com", is_anonymous: false, app_metadata: {}, user_metadata: {}, created_at: iso(30), updated_at: iso(0) };
+const user = { id: "u1", aud: "authenticated", role: "authenticated", email: "tim@example.com", is_anonymous: false, app_metadata: {}, user_metadata: { ai_consent: { v: 1, at: iso(29) } }, created_at: iso(30), updated_at: iso(0) };
 /*
  * LOOK_GUEST=1: the account is one the guest login made
  * (docs/guest-login.md): its own address on the guest domain and the
@@ -311,7 +311,11 @@ if (GUEST) {
   user.email = `guest-${user.id}@guest.speakethos.com`;
   user.app_metadata = { provider: "email", providers: ["email"], guest_login: true };
 }
+/* they have said yes to the two services, as everybody whose recordings are scored has: with no signal it is this that says whether one sends itself (lib/ai-consent.ts `saidYes`) */
 const session = { access_token: jwt, token_type: "bearer", expires_in: 3600 * 24, expires_at: exp, refresh_token: "r1", user };
+/** The same person before they were asked, for a scene that is about being asked: what `phone` or a scene's `set` takes. */
+const unaskedToken = JSON.stringify({ ...session, user: { ...user, user_metadata: {} } });
+export const UNASKED = { "sb-supabase-auth-token": unaskedToken, "sb-supabase.local-auth-token": unaskedToken };
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "GET,POST,PATCH,PUT,DELETE,OPTIONS", "Access-Control-Expose-Headers": "*" };
 const json = (body, status = 200) => ({ status, headers: { ...cors, "Content-Type": "application/json" }, body: JSON.stringify(body) });
 /*

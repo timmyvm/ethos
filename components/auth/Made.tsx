@@ -130,10 +130,25 @@ export function bySet(name: string): { px: number; lines: readonly string[] } {
   return best ? { px: [23, 20, 17].find((px) => best.widest * px <= ACROSS) ?? 14, lines: best.lines } : { px: 17, lines: [all] };
 }
 
-/** It, as it is printed; `writing` is with a pen at the end of it. */
-export function By({ name, writing = false }: { name: string; writing?: boolean }) {
+/** Where a pen that is so many letters into the name stands in the lines it is set in: which of them, and how far along it. */
+export function penAt(name: string, pen: number, lines: readonly string[]): readonly [line: number, at: number] {
+  const before = name.slice(0, pen), spaced = /\s$/.test(before);
+  let left = before.replace(/\s/g, "").length;
+  for (let n = 0; n < lines.length; n++) {
+    for (let i = n ? 0 : "by ".length; i <= lines[n].length; i++) {
+      /* after a space it is with the word that comes, and not with the one before it */
+      if (left === 0 && !(spaced && (lines[n][i] === " " || (i === lines[n].length && n < lines.length - 1)))) return [n, i];
+      if (i < lines[n].length && lines[n][i] !== " ") left--;
+    }
+  }
+  return [lines.length - 1, lines[lines.length - 1].length];
+}
+
+/** It, as it is printed; and while it is being written, a pen after so many letters of the name. */
+export function By({ name, pen = null }: { name: string; pen?: number | null }) {
   const { px, lines } = bySet(name);
-  return <span className="signed-by" data-lines={lines.length} data-writing={writing ? "" : undefined} style={{ "--by": px } as CSSProperties}>{lines.map((line, i) => <span key={i}>{line}</span>)}</span>;
+  const at = pen === null ? null : penAt(name, pen, lines);
+  return <span className="signed-by" data-lines={lines.length} data-writing={at ? "" : undefined} style={{ "--by": px } as CSSProperties}>{lines.map((line, n) => <span key={n}>{at?.[0] === n ? <>{line.slice(0, at[1])}<i />{line.slice(at[1])}</> : line}</span>)}</span>;
 }
 
 /** The record with nothing on its label: its one groove, their first recording, close up. */

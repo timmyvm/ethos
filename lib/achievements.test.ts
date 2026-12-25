@@ -278,10 +278,15 @@ describe("the recording each was won on", () => {
   it("is said in a line, in the words of what it took", () => {
     const now = new Date(2026, 11, 23);
     const said = (id: string, n: number, at = new Date(2026, 11, 14, 9).toISOString()) => earnedLine(id, { rep: "r", at, n }, now).replace(/(December 14|14 December)/, "DAY");
-    expect(said("zone", 148.4)).toBe("Earned on DAY, at 148 words a minute");
-    expect(said("minute", 64.7)).toBe("Earned on DAY, at 64 seconds");
+    expect(said("zone", 148.4)).toBe("Earned on DAY, your 5th, at 148 words a minute");
+    expect(said("minute", 64.7)).toBe("Earned on DAY, with 64 seconds of talking");
+    expect(said("nolike", 62)).toBe("Earned on DAY, with 62 seconds and not one “like”");
+    expect(said("seven", 712)).toBe("Earned on DAY, with a score of 712");
     expect(said("clean", 1.94)).toBe("Earned on DAY, at 1.9 ums and likes a minute");
-    expect(said("under3", 1)).toBe("Earned on DAY, with 1 slip");
+    /* its name says what they were, and nobody has been told what a slip is */
+    expect(said("under3", 1)).toBe("Earned on DAY, with 1 in all");
+    expect(said("under3", 0)).toBe("Earned on DAY, with none at all");
+    expect(shelf([]).map((a) => `${a.name} ${a.requirement} ${a.rule}`).join(" ")).not.toMatch(/\bslips?\b|Ethos \d/);
     expect(said("clean", 0)).toBe("Earned on DAY, without one um");
     expect(earnedLine("first", { rep: "r", at: new Date(2025, 10, 3).toISOString(), n: 41 }, now)).toMatch(/2025.*with your first 41 seconds$/);
     for (const a of shelf([])) {

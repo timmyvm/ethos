@@ -229,7 +229,7 @@ const CASES = {
       for (const ms of [0, 34, 67, 100]) {
         await at(page, ms);
         const [name, disc] = await page.evaluate(() => [".last-page [data-carries]", ".today .rc-disc"].map((s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r && [r.left, r.top, r.width, r.height]; }));
-        ok(`${ms} ms: it is one record`, apart(name, disc) < 1.5, `${apart(name, disc)} px apart`);
+        ok(`${ms} ms: it is one record`, apart(name, disc) < 1.5, `${JSON.stringify(name)} over ${JSON.stringify(disc)}`);
       }
       await letGo(page); await sleep(1500); await whole(page, "/");
     },

@@ -8,9 +8,9 @@
  * gold. It is a picture and not a promise about anybody: what is on it is a minute like any
  * other (lib/welcome-record.ts).
  *
- * Before there is an answer it is one record with nothing on it. Press one and it is cut,
- * and the gold ones slide out from behind it, one after another with a tick each; press
- * another and they slide on, or back, to that. So people press all three.
+ * One minute is chosen as the page opens, so what it comes to is there from the first frame.
+ * Press another and the gold ones slide on from behind it, or back, one after another with a
+ * tick each. So people press all three.
  *
  * What moves is only where things are, on sheets the phone has drawn already, and with less
  * motion asked for they are simply there.
@@ -34,7 +34,7 @@ const MOST = 5;
 /** from one gold record setting out to the next */
 const APART_MS = 60;
 
-export function Minutes({ label, minutes, skill, now, onPick }: { label: string; minutes: Daily | null; /** what they said they notice first, which is what a record of theirs starts with */ skill: TraitId; now: Date; onPick: (minutes: Daily) => void }) {
+export function Minutes({ label, minutes, skill, now, onPick }: { label: string; /** null for the moment Settings does not know yet (app/settings/practice/daily) */ minutes: Daily | null; /** what they said they notice first, which is what a record of theirs starts with */ skill: TraitId; now: Date; onPick: (minutes: Daily) => void }) {
   const { getItemProps } = useRovingRadio({ values: EACH.map(String), value: minutes ? String(minutes) : null, onChange: (v) => onPick(Number(v) as Daily) });
   return (
     <div className="minutes">
@@ -51,18 +51,18 @@ export function Minutes({ label, minutes, skill, now, onPick }: { label: string;
 function Records({ minutes, skill, now }: { minutes: Daily | null; skill: TraitId; now: Date }) {
   const { minutes: all, records } = minutes ? inThreeMonths(minutes, now) : { minutes: 0, records: 1 };
   const gold = records - 1;
-  /** how many were out before this answer: they set out, or come back, one after another from there */
+  /** how many were out before this answer: they set out, or come back, one after another from there. The first of them anybody sees are simply there. */
   const was = useRef(gold);
   const from = was.current;
   useEffect(() => {
-    const steps = still() ? 0 : Math.abs(gold - was.current);
+    const steps = still() || !was.current ? 0 : Math.abs(gold - was.current);
     was.current = gold;
     const ticks = Array.from({ length: steps }, (_, i) => window.setTimeout(() => haptic("detent"), i * APART_MS + 40));
     return () => ticks.forEach((t) => window.clearTimeout(t));
   }, [gold]);
   return (
     <div className="records-room" data-gap-stage="">
-      <div className="records" data-cut={minutes ? "" : undefined} style={{ "--gold": gold } as CSSProperties} role="img" aria-label={minutes ? `${records} records, ${all} minutes` : "A record with nothing on it yet"}>
+      <div className="records" style={{ "--gold": gold } as CSSProperties} role="img" aria-label={all ? `${all} minutes` : "A record"}>
         {Array.from({ length: MOST }, (_, i) => {
           const k = MOST - i;
           /* on the way out the nearest goes first, and on the way back the furthest */
@@ -71,7 +71,7 @@ function Records({ minutes, skill, now }: { minutes: Daily | null; skill: TraitI
         })}
         <span className="record-front">
           <Vinyl skill={skill} />
-          <span className="record-label">{minutes ? <><b><RollNumber text={String(all)} value={all} /></b><span>minutes</span></> : null}</span>
+          <span className="record-label">{all ? <><b><RollNumber text={String(all)} value={all} /></b><span>minutes</span></> : null}</span>
         </span>
       </div>
     </div>
@@ -87,23 +87,17 @@ const Gold = () => (
   </svg>
 );
 
-/** The one in front, full, in its five colours; and over it, until there is an answer, a sheet of the same with nothing cut in it, which draws in to the label. */
+/** The one in front, full, in its five colours. */
 function Vinyl({ skill }: { skill: TraitId }) {
   const cut = useMemo(() => aRecord(skill), [skill]);
-  const places = lay(PER_RECORD).at, box = `${200 - R.vinyl} ${200 - R.vinyl} ${R.vinyl * 2} ${R.vinyl * 2}`;
+  const places = lay(PER_RECORD).at;
   return (
-    <>
-      <svg viewBox={box} aria-hidden="true" fill="none">
-        <circle cx="200" cy="200" r={R.vinyl} fill="var(--vinyl)" />
-        {cut.map((g, i) => {
-          const { r, wide } = places[i], { at } = swing(r);
-          return <g key={i}><path d={line(g, r, at)} stroke={CUT[g.hue]} strokeWidth={wide} /><path d={marks(g, r, at)} stroke="#fff" strokeWidth="1.9" /></g>;
-        })}
-      </svg>
-      <svg className="record-bare" viewBox={box} aria-hidden="true" fill="none">
-        <circle cx="200" cy="200" r={R.vinyl} fill="var(--vinyl)" />
-        {places.map(({ r }) => <circle key={r} cx="200" cy="200" r={r} stroke="var(--ghost)" strokeWidth="0.7" />)}
-      </svg>
-    </>
+    <svg viewBox={`${200 - R.vinyl} ${200 - R.vinyl} ${R.vinyl * 2} ${R.vinyl * 2}`} aria-hidden="true" fill="none">
+      <circle cx="200" cy="200" r={R.vinyl} fill="#2a2523" />
+      {cut.map((g, i) => {
+        const { r, wide } = places[i], { at } = swing(r);
+        return <g key={i}><path d={line(g, r, at)} stroke={CUT[g.hue]} strokeWidth={wide} /><path d={marks(g, r, at)} stroke="#fff" strokeWidth="1.9" /></g>;
+      })}
+    </svg>
   );
 }

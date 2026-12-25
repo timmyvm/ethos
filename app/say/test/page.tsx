@@ -294,7 +294,6 @@ function Aloud({ queue, takes, online, onLeave }: { queue: SayItem[] | null; tak
           title="Stop here?"
           line="This phrase stays on your list."
           go="Stop"
-          goes={false}
           stay="Keep going"
           settled={leaving === "yes"}
           onStay={() => { if (leaving === "asked") window.setTimeout(take.goOn, 80); }}

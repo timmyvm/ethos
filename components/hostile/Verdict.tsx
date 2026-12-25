@@ -38,7 +38,7 @@ const [FIRST, EACH, NUMBER, NOTES, KEY] = [560, 400, 420, 900, 380];
 /** how much of him is on their side of where it has got to (`.tug-him`) */
 const STANDS = 0.2;
 
-export function Verdict({ verdict, claim, sides, bars, said, past, bank, onBankAgain, seen = false, foot }: {
+export function Verdict({ verdict, claim, sides, bars, said, past, bank, onBankAgain, seen = false, bare, foot }: {
   verdict: HostileVerdict;
   /** what they were pushing about, and who was on which side of it, until it is settled */
   claim: string;
@@ -52,6 +52,8 @@ export function Verdict({ verdict, claim, sides, bars, said, past, bank, onBankA
   onBankAgain: () => void;
   /** they have watched it already, and have come back to it: it stands as it ended */
   seen?: boolean;
+  /** nothing on him of what they have bought (Demos.tsx) */
+  bare?: boolean;
   /** the way on, and the way out under it, as soon as it is `ready` */
   foot: (ready: boolean) => ReactNode;
 }) {
@@ -135,11 +137,11 @@ export function Verdict({ verdict, claim, sides, bars, said, past, bank, onBankA
       {/* it goes down as he gets off it */}
       {seen ? null : (
         <div className="tug" data-out={told ? "" : undefined} style={{ "--ground": ground / 100 } as CSSProperties}>
-          {told ? null : <div ref={him} className="tug-him" aria-hidden="true"><span ref={body} className="block" style={{ transformOrigin: "50% 96%" }}><Demos pose={!over ? "focused" : won ? "beaten" : "smug"} size="100%" /></span></div>}
+          {told ? null : <div ref={him} className="tug-him" aria-hidden="true"><span ref={body} className="block" style={{ transformOrigin: "50% 96%" }}><Demos pose={!over ? "focused" : won ? "beaten" : "smug"} size="100%" bare={bare} /></span></div>}
           <Line ref={row} bars={bars} to={to} height="var(--bars)" tone={over && won ? "var(--good-ink)" : undefined} label={`${score} of 100 is still yours`} />
         </div>
       )}
-      <div ref={key} className="stands-room" data-gap-stage="">{told ? <span className="stands-him"><Demos pose="leaning" size="100%" /></span> : null}</div>
+      <div ref={key} className="stands-room" data-gap-stage="">{told ? <span className="stands-him"><Demos pose="leaning" size="100%" bare={bare} /></span> : null}</div>
       {foot(ready)}
     </div>
   );

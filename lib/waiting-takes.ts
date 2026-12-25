@@ -17,7 +17,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { aiConsentHere, aiConsentMissing, askAiConsent } from "./ai-consent";
+import { askAiConsent, saidYes, waitsForYes } from "./ai-consent";
 import { parseEnvelope, voiceOf } from "./envelope";
 import type { WaitingState } from "./home-modes";
 import { sendHref } from "./late-show";
@@ -81,17 +81,18 @@ export function waitingFrom(
 
 /**
  * What will happen to one, in the box it has on the Log, and the one thing that can be
- * done about it there: no key where nothing would come of pressing it. The line and the
- * key never say each other.
+ * done about it there: no key where nothing would come of pressing it. That it is safe is
+ * the box's title. The line and the key never say each other, and neither does the `title`,
+ * which is what the page says of it where there is nothing else on the Log: what it needs.
  */
-export function waitsSay(state: WaitingState): { line: string; key: string | null } {
+export function waitsSay(state: WaitingState): { title: string; line: string; key: string | null } {
   switch (state) {
-    case "offline": return { line: "It sends itself when you’re online.", key: null };
+    case "offline": return { title: "It needs a signal", line: "It sends itself when you’re online.", key: null };
     /* the server refuses it until the yes to the AI services, and the key opens the question */
-    case "consent": return { line: "It needs your yes first.", key: "Look" };
-    case "sending": return { line: "Sending it now.", key: null };
-    case "failed": return { line: "It didn’t go through. It’s safe here.", key: "Try again" };
-    case "send": return { line: "It sends itself, or you can send it now.", key: "Send it" };
+    case "consent": return { title: "It needs your yes", line: "It goes once you agree.", key: "Read and agree" };
+    case "sending": return { title: "Your first score’s on its way", line: "Sending it now.", key: null };
+    case "failed": return { title: "One press from your first score", line: "It didn’t go through.", key: "Try again" };
+    case "send": return { title: "One press from your first score", line: "It sends itself, or you can send it now.", key: "Send it" };
   }
 }
 
@@ -104,32 +105,23 @@ export async function waitingSound({ id, seconds }: Pick<WaitingTake, "id" | "se
   return { url: URL.createObjectURL(rep.audio), bars: voice?.map((v) => v / 100) ?? null };
 }
 
-/**
- * Whether takes wait on the yes to the AI services: the page holds no
- * yes and the server says it would refuse (lib/ai-consent.ts). Unknown
- * (offline, an error) is no: the line then says what the network does.
- */
-async function waitingOnConsent(): Promise<boolean> {
-  if (await aiConsentHere()) return false;
-  return aiConsentMissing();
-}
-
-/** What the server last said about the yes. */
-let missing = false;
+/** Whether they wait on the yes to the AI services, as it was last answered; null until it has been. */
+let missing: boolean | null = null;
 
 /**
  * The takes waiting to send for the account `me` (null signed out), the newest first. That
- * they wait is the phone's own to know, and it is said at once: whether they wait on the yes
- * is a question to a server, on the kind of signal that has recordings waiting, so it is said
- * when it is answered, if it is not what was said before.
+ * they wait is the phone's own to know, and it is said at once, with what the phone knows of
+ * the yes (lib/ai-consent.ts `saidYes`): whether they really wait on one is a question to a
+ * server, on the kind of signal that has recordings waiting, so it is said when it is
+ * answered, if it is not what was said before.
  */
 export async function waitingTakes(me: string | null, pool: Pool | undefined, say: (takes: WaitingTake[]) => void): Promise<void> {
   const mine = ownedBy(await outboxAll(), me);
   const as = (consent: boolean) => waitingFrom(mine, me, { consent, pool, inFlight: isInFlight });
-  const first = missing;
+  const first = missing ?? !saidYes();
   say(as(first));
   if (mine.length === 0) return;
-  const consent = await waitingOnConsent();
+  const consent = await waitsForYes();
   missing = consent;
   /* against what this read said, and not against what is known by now: another read may have learnt it meanwhile, and its answer was not for this screen */
   if (consent !== first) say(as(consent));
@@ -208,6 +200,8 @@ export function useSendWaiting(after: () => void): {
           const yes = await askAiConsent("recorder");
           // Not now: the take stays waiting, and its row already says so.
           if (!yes) return;
+          /* A yes said with no signal is kept here and goes on the account when there is one: so then it does send itself, and the box says that. */
+          if (navigator.onLine === false) return;
         }
         setFailed(null);
         /* they asked for it, so they are there for it: the wait, the count and the stars, as if they had just stopped talking */

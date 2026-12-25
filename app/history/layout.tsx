@@ -5,8 +5,8 @@ import { OG_BASE } from "@/lib/og";
  * place to declare it. Renders nothing of its own. */
 export const metadata: Metadata = {
   title: "Log · Ethos",
-  description: "Your Ethos number since you started, and every recording.",
-  openGraph: { ...OG_BASE, title: "Log · Ethos", description: "Your Ethos number since you started, and every recording." },
+  description: "Your score since day 1, and every recording.",
+  openGraph: { ...OG_BASE, title: "Log · Ethos", description: "Your score since day 1, and every recording." },
 };
 
 export default function Layout({ children }: { children: React.ReactNode }) {

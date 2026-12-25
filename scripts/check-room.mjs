@@ -7,13 +7,15 @@
  *              a screen reader once; your two turns open the mic (and only they
  *              do), stand the line up and end on silence; the phone's tilt moves
  *              the room; Demos says "That was alright." and "What if that was
- *              real?", the key under it is the next recording and is up from
- *              his first word, and Go again plays it again with two other lines
- *              in the middle. Nothing is sent anywhere, and the cross is there
- *              from the first frame to the last, a turn or not
+ *              real?", and under it is how long they kept him; the key is the
+ *              next recording and is up from his first word, and Go again plays
+ *              it again with two other lines in the middle. Nothing is sent
+ *              anywhere, and the cross is there from the first frame to the last,
+ *              a turn or not
  *   silent     the same scene entered from the keyboard, on the smallest phone,
  *              with a silent mic: he waits, and never says that somebody who said
- *              nothing makes no sense; "You didn't say a word.", and the cross to Games
+ *              nothing makes no sense; "Everybody freezes on this one. Open with a
+ *              question.", with Go again as the key, and the cross to Games
  *   denied     he says his first line and none of the others: nobody is turned
  *              down for a turn they never had. The page is the one the whole app has
  *              for a mic that is blocked; motion denied says nothing

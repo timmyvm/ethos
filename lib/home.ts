@@ -163,15 +163,15 @@ export const frozenWords = (days: number, run: number): RowWords => ({
 
 /** The row goes to the microphone, because it says that they can. */
 export const spentWords = (): RowWords => ({ title: `You’ve had today’s ${DAILY_GRANT} scores`, line: "Talk anyway, it gets stars" });
-/** What a recording does with no network (scripts/check-offline.mjs holds that it is so), and the row opens the microphone. */
-export const offlineWords = (): RowWords => ({ title: "You’re offline, but talk anyway", line: "It sends itself when you’re online" });
+/** What a recording does with no network (scripts/check-offline.mjs holds that it is so), and the row opens the microphone. It only `sends` itself for somebody who has said yes to the two services (lib/ai-consent.ts `saidYes`). */
+export const offlineWords = (sends: boolean): RowWords => ({ title: "You’re offline, but talk anyway", line: sends ? "It sends itself when you’re online" : "It’s kept safe here" });
 /** The line has the way to ask again after it, but for somebody with no network: then it asks by itself once there is one. */
 export const failedWords = (online: boolean): RowWords => ({ title: "Your record didn’t load", line: online ? "It’s safe." : "It’s safe. It loads when you’re online." });
 /** One they left: that it is a recording, whose, and until when. */
 export const keptWords = (seconds: number): RowWords => ({ title: `Your ${clock(seconds)} recording is still here`, line: "Score it by midnight and it counts for today" });
 /** One that has not been sent: that it is safe, and what is so. Its key is in the Log, where this goes. */
 export function waitingWords(seconds: number | null, state: WaitingState): RowWords {
-  const line = { offline: "It sends itself when you’re online", send: "It sends itself next time you open Ethos", sending: "Sending it now", failed: "It didn’t go through", consent: "It needs your yes first" }[state];
+  const line = { offline: "It sends itself when you’re online", send: "It sends itself next time you open Ethos", sending: "Sending it now", failed: "It didn’t go through", consent: "It needs your yes before it can go" }[state];
   return { title: `Your ${seconds === null ? "" : `${clock(seconds)} `}recording is safe`, line };
 }
 /** One the server heard nobody in. It is gone, and what it was about is still to say. */

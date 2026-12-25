@@ -57,6 +57,8 @@ export interface ResultView {
   previousIndex?: number | null;
   accuracy?: AccuracyResult | null;
   scorable?: boolean;
+  /** which rules counted its restarts (lib/restarts.ts): what is marked in the words is what was counted */
+  restartRules?: number;
   /** Past that day's scored recordings (#514): its line says so (#542). */
   capped?: boolean;
   /** When it was made, "today" or "that day". An upload that has just been read has none. */
@@ -134,7 +136,7 @@ export function RepResult({ result, take, link, groove: cut, no, topic = null, b
   const groove = useMemo(() => cut ?? grooveFor({ id: result.repId ?? "now", created_at: "", lesson_id: "", duration_s: seconds, fillers: metrics.fillers, pauses: metrics.pauses }), [cut, result, metrics, seconds]);
 
   /* what was started twice: marked in their words, and quoted in its row */
-  const restarts = useMemo(() => (heavy ? [] : restartsSaid(result.words, result.transcript)), [result, heavy]);
+  const restarts = useMemo(() => (heavy ? [] : restartsSaid(result.words, result.transcript, result.restartRules)), [result, heavy]);
   const words = useMemo(() => (heavy ? [] : spoken(said({ transcript: result.transcript, words: result.words, fillers: metrics.fillers, pauses: metrics.pauses }), { pair: scored ? coach?.supply : null, clips: umClips(metrics.fillers, result.words, seconds), restarts })), [result, metrics, coach, scored, heavy, seconds, restarts]);
   /* one that kept no times has words to read, and the record to play them from */
   const plays = take.playable && words.some((w) => w.kind === "word" && w.at !== null);

@@ -17,11 +17,14 @@
  *    (lib/age-gate.ts).
  *  - Each screen is a step in the phone's own history: its back goes one
  *    question back, never out of the door.
+ *  - The yes to the two services that score them is asked as they press on to talk, and not
+ *    between Stop and their score (lib/ai-consent.ts). Either answer goes on: after a no the
+ *    recording waits on this phone, and it is asked once more when there is one to send.
  *  - Then it goes straight to the recorder, and that is one move: the dots on the
  *    topic they picked roll into the recorder's line, he walks over to stand on it, and
  *    the key draws in to the one they talk with (components/press/carry.ts). The account
- *    comes after they have heard themselves (lib/account-gate.ts,
- *    components/account/PutYourName.tsx).
+ *    comes after they have heard themselves, and the last page before that says so
+ *    (lib/account-gate.ts, components/account/PutYourName.tsx).
  */
 
 import dynamic from "next/dynamic";
@@ -39,14 +42,14 @@ import { readGuest, walkedAlready } from "@/lib/account-gate";
 import { AGE_FLOOR, markUnderAge, readUnderAge } from "@/lib/age-gate";
 import { EMPTY_ANSWERS, MAX_PAINS, forgetWalk, isAgeBand, isGoal, isLevel, isPain, readOnboarding, writeOnboarding, type Answers, type StartId } from "@/lib/answers";
 import { setAudioSession } from "@/lib/audio-session";
-import { chosenDaily, forgetDaily, saveDaily, type Daily } from "@/lib/daily-goal";
+import { DAILY_DEFAULT, chosenDaily, forgetDaily, saveDaily, type Daily } from "@/lib/daily-goal";
 import { inAppBrowser } from "@/lib/in-app";
 import { closeIntroSound, playPick, unlockIntroSound } from "@/lib/intro-sound";
 import { isNativeApp } from "@/lib/native";
 import { landingDue, markWelcomed, storedAccount } from "@/lib/onboarding";
 import { readPrefs, writePrefs } from "@/lib/prefs";
 import { dropWalkFromAddress, takeWalkElsewhere, walkForElsewhere } from "@/lib/walk-carry";
-import { ASKS, KNOCK_HOUR, PICKED, QUICK, backward, barAt, firstRecordingHref, firstSkill, hisPick, inThreeMonths, knock, onward, openAt, startsFor, stepNo, type WalkId } from "@/lib/welcome-steps";
+import { ASKS, FREE_ONE, KNOCK_HOUR, PICKED, QUICK, aDay, backward, barAt, firstRecordingHref, firstSkill, hisPick, inThreeMonths, knock, onward, openAt, startsFor, stepNo, type WalkId } from "@/lib/welcome-steps";
 import { KNOCK_WAIT_MS, canKnock, sayYes } from "@/lib/welcome-knock";
 import { Knock } from "./Knock";
 import { Landing } from "./Landing";
@@ -55,6 +58,8 @@ import { Posters } from "./Posters";
 
 /** Only for a phone that has said it is under 16. */
 const Shut = dynamic(() => import("@/components/auth/Shut").then((m) => m.Shut), { ssr: false });
+/** And only on the last page: the sheet that asks for the yes (lib/ai-consent.ts). */
+const AiConsentGate = dynamic(() => import("@/components/AiConsentGate").then((m) => m.AiConsentGate), { ssr: false });
 
 /* ------------------------------------------------------------- the pictures beside the words */
 
@@ -85,6 +90,10 @@ function note(id: WalkId, how: "push" | "replace") {
 
 /** The words go first, and the key stays down while the next thing arrives. */
 const LEAVE_MS = 190;
+/** How long "Let's hear it" waits to be told whether there is something to ask first. */
+const ASKS_IN_MS = 1200;
+/** The landing does not carry the accounts, which are most of this. */
+const yesToThem = () => import("@/lib/ai-consent");
 
 export function FirstRun() {
   const router = useRouter();
@@ -288,6 +297,27 @@ export function FirstRun() {
   }, [awake, phone.inside, id, start]);
   const recorder = firstRecordingHref(answers, start) + (phone.inside && id === "start" ? `&${walkForElsewhere()}` : "");
   useEffect(() => { if (id === "start") router.prefetch(recorder); }, [id, recorder, router]);
+  /*
+   * The yes to the two services. Whether it is owed is found out as the page opens, so that the
+   * sheet is there on the press; an answer that has not come by then is not waited for long, and
+   * it is asked after they have talked, as it is of whoever says Not now.
+   */
+  const owed = useRef<Promise<boolean>>(Promise.resolve(false));
+  useEffect(() => {
+    if (id === "start" && !stopped) owed.current = yesToThem().then(async (m) => !(await m.aiConsentHere()) && m.aiConsentMissing()).catch(() => false);
+  }, [id, stopped]);
+  const beforeTheyTalk = async () => {
+    const asks = await Promise.race([owed.current, new Promise<boolean>((done) => window.setTimeout(() => done(false), ASKS_IN_MS))]);
+    if (!asks) return;
+    const m = await yesToThem();
+    if (await m.askAiConsent("first")) {
+      owed.current = Promise.resolve(false);
+      /* Nobody has a session here yet, so that yes is only this device's, and once there is a guest only the guest's own counts (lib/ai-consent-server.ts). So the guest the recording will be is made now, and has it before there is anything to send. */
+      void import("@/lib/supabase-browser").then((db) => db.ensureSession()).then(async (made) => { if (made && !(await m.aiConsentHere())) await m.agreeAiConsent(); }).catch(() => {});
+    }
+    /* the sheet is out of the way before the key goes anywhere */
+    for (const from = performance.now(); document.querySelector("[data-ai-consent]") && performance.now() - from < 800;) await new Promise((next) => requestAnimationFrame(next));
+  };
   /* here before it is pressed: with the signal gone by then, "I’m under 16" would have opened the page for things that break */
   useEffect(() => { if (id === "age") void import("@/components/auth/Shut").catch(() => {}); }, [id]);
   /* Whoever is signed in here when it stops: an account they have only just made goes too, and nothing they said is sent. */
@@ -308,11 +338,16 @@ export function FirstRun() {
     if (id === "start") {
       const tries = (opening?.tries ?? 0) + 1;
       if (navigator.onLine === false) return setOpening({ at: "offline", tries });
-      setOpening({ at: "going", tries });
-      /* the recorder is this screen gone on. On a computer, where this is wider than that, it is a page like any other */
-      if (!window.matchMedia("(min-width: 900px)").matches) crossTo("/rep");
-      return router.push(recorder);
+      return void beforeTheyTalk().then(() => {
+        if (hereIn(window.history.state)?.id !== "start") return;
+        setOpening({ at: "going", tries });
+        /* the recorder is this screen gone on. On a computer, where this is wider than that, it is a page like any other */
+        if (!window.matchMedia("(min-width: 900px)").matches) crossTo("/rep");
+        router.push(recorder);
+      });
     }
+    /* one minute was chosen as the page opened, and going on from there is saying so */
+    if (id === "daily" && !daily) { setDaily(DAILY_DEFAULT); saveDaily(DAILY_DEFAULT); }
     go(onward(id, !!knockable));
   };
 
@@ -364,7 +399,7 @@ export function FirstRun() {
   /* ------------------------------------------------------------------ the screens */
 
   /** a question: he leans on the answers, the line has got as far as they have, and the key says what it waits for */
-  const q = (say: string, reply: string | null, replies: readonly string[], step: Partial<WalkStep>): WalkStep => ({ id, at: "corner", pose: "neutral", say, reply, replies, bar: barAt(id, reply !== null), ready: reply !== null, wants: "Pick one", ...step });
+  const q = (say: string, reply: string | null, replies: readonly string[], step: Partial<WalkStep>): WalkStep => ({ id, at: "corner", pose: "neutral", say, reply, replies, bar: barAt(id, reply !== null), ready: reply !== null, wants: "Pick one", whole: id !== "goal", ...step });
   const said = <T extends { id: string; reply: string }>(list: readonly T[], one: string | null | undefined) => list.find((o) => o.id === one)?.reply ?? null;
   const replies = (list: readonly { reply: string }[]) => list.map((o) => o.reply);
   const full = answers.pains.length >= MAX_PAINS;
@@ -388,14 +423,16 @@ export function FirstRun() {
         cta: mine(young ? AGE_FLOOR.label : AGE_BANDS.find((b) => b.id === answers.ageBand)?.label ?? ""),
       });
       case "daily": return q(ASKS.daily, daily && inThreeMonths(daily, now).say, ([1, 2, 3] as const).map((n) => inThreeMonths(n, now).say), {
-        body: <Minutes label={ASKS.daily} minutes={daily} skill={firstSkill(answers.pains)} now={now} onPick={(n) => { setDaily(n); saveDaily(n); click(); }} />,
-        cta: "Count me in",
+        body: <Minutes label={ASKS.daily} minutes={daily ?? DAILY_DEFAULT} skill={firstSkill(answers.pains)} now={now} onPick={(n) => { setDaily(n); saveDaily(n); click(); }} />,
+        ready: true, wants: undefined, cta: aDay(daily ?? DAILY_DEFAULT),
       });
       /* In the app, and nothing of ours with a way out stands in front of the phone's own question (App Review 5.1.1(iv)): no arrow back, and no Not now. */
-      case "remind": return { id, at: "middle", pose: "clock", bar: barAt(id), say: reminder?.say, note: reminder ? <Knock {...reminder} /> : null, cta: "Go on then", busy: asking, last: true };
+      case "remind": return { id, at: "middle", pose: "clock", bar: barAt(id), say: reminder?.say, whole: true, note: reminder ? <Knock line={reminder.line} title={reminder.title} body={reminder.body} /> : null, cta: "Go on then", busy: asking, last: true };
       case "start": return q(ASKS.start, (opening && OPENING[opening.at]) ?? (start && PICKED), [PICKED, OPENING.offline, OPENING.stuck], {
         body: (
           <Posters label={ASKS.start.replace("\n", " ")} starts={startsFor(answers.goal)} his={hisPick(answers.level)} picked={start} onPick={(s) => { setOpening(null); setStart(s); writeOnboarding({ start: s }); click(); }}>
+            {/* said before the first one and not after it: nobody likes a wall they were not told of */}
+            {account ? null : <p className="posters-free"><Sentences>{FREE_ONE}</Sentences></p>}
             {phone.inside
               ? <p><b>Better in your own browser.</b> Open it from the •••&nbsp;menu, and your answers come too. A machine scores it, not a person. You can delete it.</p>
               /* three of them run on, two of them have a line each */
@@ -415,8 +452,11 @@ export function FirstRun() {
   if (away) return <Flow>{null}</Flow>;
   if (stopped) return <Shut />;
   return (
-    <Flow ref={stage} data-wide="" data-going={going ? "" : undefined} data-step={id}>
-      <Walk step={screen()} beat={beat} way={way} onNext={id === "remind" ? knockYes : next} onBack={back} />
-    </Flow>
+    <>
+      <Flow ref={stage} data-wide="" data-halves="" data-going={going ? "" : undefined} data-step={id}>
+        <Walk step={screen()} beat={beat} way={way} halves onNext={id === "remind" ? knockYes : next} onBack={back} />
+      </Flow>
+      {id === "start" || id === "daily" ? <AiConsentGate place="first" /> : null}
+    </>
   );
 }

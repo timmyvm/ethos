@@ -1,7 +1,7 @@
 /**
  * Everything about money, in every state it can be in (docs/duo/audit/CHECKLIST.md,
- * section L): a browser while Checkout is shut, which is one page in Settings and a
- * code; the Premium sheet on the web once it is open; the iPhone app's, on the App
+ * section L): a browser while Checkout is shut, which is what the free plan gives, on a
+ * sheet over Settings, and a code, at the foot of Help; the Premium sheet on the web once it is open; the iPhone app's, on the App
  * Store stub scripts/check-app-money.mjs asserts against; "You’re in"; your plan, on
  * its page in Settings and on You; a payment on its way; the month's price drop; Terms.
  *
@@ -12,7 +12,7 @@
  *
  * Needs the dev server (scripts/peek.mjs says how to start one). It shoots the
  * light and the dark one of each scene side by side, lays them all on one sheet,
- * and says aloud whatever the page threw, and how much of what is for sale the foot cuts. A scene that never got where it was
+ * and says aloud whatever the page threw, and what the foot's edge cuts through. A scene that never got where it was
  * going is said, and the run exits 1.
  *
  * The web's launch switch is read at build time (NEXT_PUBLIC_CHECKOUT_OPEN). A dev
@@ -46,10 +46,15 @@ const said = async (page) => { await page.waitForSelector(`${look("paywall-store
 const start = async (page) => { await at(page, SHEET); await press(page, look("paywall-start")); };
 /** On a short phone the staircase is further down the sheet: pressed where it was, the press was the key's under it, and the sheet had gone. */
 const month = (n) => async (page) => { await at(page, SHEET); const bar = page.locator(`${SHEET} [role="slider"] [data-month="${n}"]`); await bar.scrollIntoViewIfNeeded(); await sleep(300); const box = await bar.boundingBox(); await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2); await page.waitForSelector(`${SHEET} [role="slider"][aria-valuenow="${n}"]`, { timeout: 4000 }); await sleep(700); };
-/** The code's sheet: from its row in Settings, Plan, or from the row on the sheet that sells. */
+/** The code's sheet: from the last row of Settings, Help, or from the row on the sheet that sells. */
 const code = (words, door = "premium-code-door") => async (page) => { const row = page.locator(`[data-look="${door}"]`).first(); await row.waitFor({ timeout: 25000 }); await sleep(700); await row.scrollIntoViewIfNeeded(); await row.click({ timeout: 6000 }); await at(page, "#premium-code"); if (words) await page.locator("#premium-code").fill(words); };
+/** The free plan: a sheet over Settings, which its row opens and /settings/plan goes to. */
+const FREE = '[data-look="free-plan"]';
+const free = async (page) => { await at(page, FREE); };
 const redeem = (words) => async (page) => { await code(words)(page); await page.locator(`${SHEET} button`, { hasText: /^Unlock$/ }).click({ timeout: 6000 }); await sleep(1000); };
 const question = (which) => async (page) => { await at(page, look("paywall-terms")); const row = page.locator(`${look(`paywall-q-${which}`)} button`).first(); await row.scrollIntoViewIfNeeded(); await row.click({ timeout: 6000 }); await sleep(500); await row.evaluate((el) => el.scrollIntoView({ block: "center" })); };
+/** A sleeve, up out of the crate. */
+const sleeve = (which) => async (page) => { await at(page, look("paywall-terms")); await sleep(700); await press(page, `${look("paywall-crate")} [data-give="${which}"] button`); await sleep(700); };
 const youreIn = async (page) => { await subscribe(page); await at(page, look("paywall-youre-in")); await sleep(1400); };
 /* put away while our server still has it, and back up by itself to say what it came to (lib/bought.ts) */
 const putAway = async (page) => { await subscribe(page); await sleep(700); await page.keyboard.press("Escape"); await page.waitForSelector(SHEET, { state: "detached", timeout: 6000 }); };
@@ -67,14 +72,16 @@ const terms = async (page) => { await page.evaluate(() => { document.querySelect
 /* ---- what there is ---- */
 const web = (go, more = {}) => ({ path: "/settings/plan?paywall=1", go, checkout: "slow", ...more });
 const app = (store, go, more = {}) => ({ path: "/settings/plan?paywall=1", store: { storefront: "AU", notify: "granted", intro: "trial", ...store }, go, ...more });
-const shut = (go, more = {}) => ({ path: "/settings/plan", go, ...more });
+const shut = (go, more = {}) => ({ path: "/settings/help", go, ...more });
 const sheet = (name, go = manage, more = {}) => ({ path: "/you", plan: name, go, ...more });
 const page = (name, more = {}) => ({ path: "/settings/plan", plan: name, go: page_, ...more });
 
 export const SCENES = {
-  /* a browser while Checkout is shut, which is every browser today: one page says Premium, and a code opens it */
+  /* a browser while Checkout is shut, which is every browser today: nothing says Premium, and a code opens it */
   shut: {
-    "page-free": page("free"),
+    "row-free": { path: "/settings", plan: "free", go: async (p) => { await p.locator('[data-look="settings-plan"] .aside', { hasText: "Free" }).waitFor({ timeout: 25000 }); await p.locator('[data-look="settings-plan"]').evaluate((el) => el.scrollIntoView({ block: "center" })); await sleep(400); } },
+    "page-free": page("free", { go: free }),
+    "row-code-door": shut(async (p) => { const row = p.locator('[data-look="premium-code-door"]'); await row.waitFor({ timeout: 25000 }); await row.scrollIntoViewIfNeeded(); await sleep(500); }),
     "web-code": shut(code("")),
     "web-code-wrong": shut(redeem("not-a-code"), { redeem: "wrong" }),
     "web-code-busy": shut(redeem("friday"), { redeem: "slow" }),
@@ -92,7 +99,7 @@ export const SCENES = {
     "web-month-4": web(month(4)),
     "web-month-7": web(month(7)),
     "web-key": web(async (p) => { await rest(p); await p.locator(`${SHEET} [role="slider"]`).focus(); await p.keyboard.press("ArrowRight"); await p.keyboard.press("ArrowRight"); await sleep(700); }),
-    "web-more": web(async (p) => { await rest(p); const more = p.locator(`${look("paywall-more")} button`); await more.scrollIntoViewIfNeeded(); await more.click(); await sleep(600); await foot(p); await sleep(400); }),
+    "web-sleeve": web(async (p) => { await rest(p); await press(p, `${look("paywall-crate")} [data-give="games"] button`); await sleep(700); }),
     "web-foot": web(async (p) => { await rest(p); await foot(p); await sleep(400); }),
     "web-open-code": web(code("fri", "paywall-code")),
     "web-busy": web(async (p) => { await start(p); await sleep(700); }),
@@ -100,14 +107,18 @@ export const SCENES = {
     "web-account": web(async (p) => { await start(p); await sleep(1200); }, { checkout: "account" }),
     "web-unpaid": web(async (p) => { await at(p, look("paywall-held")); }, { plan: "unpaid" }),
     "web-pending": web(async (p) => { await at(p, look("paywall-held")); }, { plan: "incomplete" }),
-    "page-free-open": page("free", { checkout: "slow" }),
+    "page-free-open": page("free", { checkout: "slow", go: free }),
   },
   app: {
     /* a build of the app with no store in it */
-    "app-closed": page("free", { shell: true }),
-    "page-free-app": page("free", { store: { storefront: "AU", notify: "granted" } }),
+    "app-closed": page("free", { shell: true, go: free }),
+    "page-free-app": page("free", { store: { storefront: "AU", notify: "granted" }, go: free }),
+    /* and from it to what is for sale, on the one sheet */
+    "page-free-sell": page("free", { store: { storefront: "AU", notify: "granted", intro: "trial" }, go: async (p) => { await free(p); await press(p, `${FREE} [data-look="premium-door"]`); await at(p, look("paywall-terms")); } }),
     "app-loading": app({ products: "hang" }, async (p) => { await rest(p); }),
     "app-trial": app({}, rest),
+    "app-sleeve": app({}, sleeve("games")),
+    "app-sleeve-last": app({}, sleeve("skills")),
     "app-foot": app({}, async (p) => { await rest(p); await foot(p); await sleep(400); }),
     "app-more": app({}, async (p) => { await rest(p); await p.evaluate(() => { document.querySelector('[role="dialog"] [data-sheet-scroll]').scrollTop = 300; }); await sleep(400); }),
     "app-no-trial": app({ intro: "used" }, rest),
@@ -146,7 +157,7 @@ export const SCENES = {
     "app-in-absent": app({ trial: "free_trial", notify: "absent" }, youreIn),
     "app-back-in": app({ trial: "free_trial", trialEnv: "Production", verifyAfter: 2500 }, back("paywall-youre-in")),
     "app-back-refused": app({ verify: "refused", verifyAfter: 2500 }, back("paywall-refused")),
-    "app-out-again": app({ trial: "free_trial", verifyAfter: 60000 }, async (p) => { await putAway(p); await press(p, '[data-look="premium-door"]'); await at(p, look("paywall-terms")); }),
+    "app-out-again": app({ trial: "free_trial", verifyAfter: 60000 }, async (p) => { await putAway(p); await free(p); await press(p, '[data-look="premium-door"]'); await at(p, look("paywall-terms")); }),
   },
   /* somebody's own plan: the page in Settings, the row and the sheet on You */
   plan: {
@@ -169,7 +180,7 @@ export const SCENES = {
     "settings-trial-over": page("free", { apple: "trialEnding", shell: true, store: { notify: "granted" } }),
     /* "Remind me that morning", pressed */
     "settings-trial-set": page("free", { apple: "trialRenews", shell: true, store: { notify: "granted" }, go: async (p) => { await page_(p); const key = p.locator('[data-look="plan-trial-remind"] .key').first(); await key.scrollIntoViewIfNeeded(); await key.click({ timeout: 6000 }); await p.waitForSelector('[data-look="paywall-reminder-set"]', { timeout: 8000 }); await sleep(500); } }),
-    "page-restored": { path: "/settings/plan", plan: "free", store: { notify: "granted", owned: false }, go: async (p) => { await page_(p); await press(p, '[data-look="restore"]'); await p.waitForSelector('[data-look="restore-line"]:not(:empty)', { timeout: 8000 }); await sleep(400); } },
+    "page-restored": { path: "/settings/plan", plan: "free", store: { notify: "granted", owned: false }, go: async (p) => { await free(p); await press(p, '[data-look="restore"]'); await p.waitForSelector('[data-look="restore-line"]:not(:empty)', { timeout: 8000 }); await sleep(400); } },
     "page-sure": page("active3", { go: sure }),
     "page-sure-declined": page("pastdue", { go: sure }),
     "page-loading": page("free", { hang: true, go: async () => sleep(1500) }),
@@ -262,12 +273,18 @@ async function shoot(name, w, h, theme, again = 1) {
     went = false;
     heard.push(`NEVER GOT THERE ${e.message.split("\n")[0]}`);
   }
-  /* what is for sale is whole on the first screen: whatever of it goes under the foot is said */
-  const under = () => page.evaluate(() => { const part = document.querySelector('[role="dialog"] [data-sheet-scroll]'), sell = part?.querySelector(".sell"); return sell && part.scrollTop === 0 ? sell.getBoundingClientRect().bottom - part.getBoundingClientRect().bottom : 0; }).catch(() => 0);
+  /* the foot's edge falls between two rows: whatever it cuts through is said */
+  const under = () => page.evaluate(() => {
+    const part = document.querySelector('[role="dialog"] [data-sheet-scroll]');
+    if (!part?.querySelector(".sell") || part.scrollTop > 0) return null;
+    const edge = part.getBoundingClientRect().bottom;
+    const cut = [...part.querySelectorAll(".sell h2, .crate, .sell-says, .sell .choice, .sell-line, .sell-more h3, .sell-more button")].find((el) => { const b = el.getBoundingClientRect(), lip = el.matches(".choice") ? 4 : 0; return b.height && b.top < edge - 1 && b.bottom + lip > edge + 1; });
+    return cut ? `${cut.textContent.trim().slice(0, 40)}, ${Math.round(edge - cut.getBoundingClientRect().top)} of ${Math.round(cut.getBoundingClientRect().height)}` : null;
+  }).catch(() => null);
   let cut = await under();
   /* a sheet whose code came late is still growing into its room */
-  if (cut > 1) { await sleep(900); cut = await under(); }
-  if (cut > 1) heard.push(`CUT ${Math.round(cut)}px of what is for sale is under the foot`);
+  if (cut) { await sleep(900); cut = await under(); }
+  if (cut) heard.push(`CUT by the foot's edge: ${cut}`);
   if (!went && again > 0) { await context.close(); await sleep(4000); return shoot(name, w, h, theme, again - 1); }
   if (!went) missed++;
   await page.screenshot({ path: `${DIR}${file}.png` }).catch(() => {});

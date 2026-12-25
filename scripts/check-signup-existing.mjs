@@ -10,7 +10,7 @@
  *     answers 422 `email_exists`. The form keeps the email and asks for
  *     that account's password in place; the right one signs in and lands
  *     where a sign-in lands, and what they had recorded comes with them; a
- *     wrong one says so and offers Sign in and Forgot? there.
+ *     wrong one says so and offers Sign in and a new one there.
  *   No session (email and password): `POST /signup` answers 200 with an
  *     obfuscated user, `identities: []`, when the email is confirmed and
  *     confirmations are on; the same password signs in at once. A wrong
@@ -283,7 +283,7 @@ if (run("guest")) {
   ok("guest: the password field is where the cursor is", await passwordField(page).evaluate((el) => el === document.activeElement, null, { timeout: 2000 }).catch(() => false));
   const forgot = page.getByRole("link", { name: /Forgot/ });
   const forgotHref = (await forgot.count()) ? await forgot.first().getAttribute("href", { timeout: 2000 }).catch(() => null) : null;
-  ok("guest: Forgot? is on the password row with the email filled", !!forgotHref && forgotHref.includes(encodeURIComponent(EMAIL)), String(forgotHref));
+  ok("guest: Forgot your password? is under the password, with the email filled", !!forgotHref && forgotHref.includes(encodeURIComponent(EMAIL)), String(forgotHref));
   await shot(page, "guest-asked-light");
   await fillSoft(passwordField(page), PASSWORD);
   await clickSoft(submit(page));

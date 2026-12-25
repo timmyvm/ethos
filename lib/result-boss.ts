@@ -13,20 +13,9 @@ import type { Cue, SoundId } from "./sound-recipes";
 /** where he is in his row of points: behind them, in front of them, or at the one with this number */
 export type BossAt = "behind" | "front" | number;
 
-const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
-
-/** The verdict. Where the check of the points did not come back it says that first, and what stands is the line under it. */
+/** The verdict. Where the check of the points did not come back it says that first, and what stands is the line under it (lib/boss-page.ts wentLine). */
 export const bossVerdict = ({ beaten, checked = true }: { beaten: boolean; /** the points came back */ checked?: boolean }): string =>
   checked ? (beaten ? "You beat him" : "He’s still standing") : "I couldn’t check your points this time";
-
-/** Under it: how many, and what beat him, or what would. */
-export function bossLine(p: { covered: number | null; of: number; index: number | null; /** the last boss's number: null on a first */ last: number | null | undefined; beaten: boolean }): string {
-  const { covered, of, index, last, beaten } = p;
-  if (covered === null) return index === null ? "What you said is kept." : beaten ? `Your ${index} counts, and it beats him.` : `Your ${index} counts.`;
-  const points = covered === of ? `all ${of} points` : covered ? `${covered} of ${of} points` : `none of the ${of} points`;
-  if (beaten) return covered === of ? `${cap(points)}.` : `${cap(points)}, and ${index} is more than last time’s ${last}.`;
-  return `${cap(points)}. All ${of} beats him${typeof last === "number" ? `, and so does more than ${last}` : ""}.`;
-}
 
 /* ------------------------------------------------------------ point by point */
 

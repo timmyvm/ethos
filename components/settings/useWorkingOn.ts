@@ -6,7 +6,7 @@ import { heldGrooves, weakestOf } from "@/lib/kept-grooves";
 import { readOnboarding, type PainId } from "@/lib/answers";
 import { isOnRecord, lifeOf } from "@/lib/life";
 import { focusOf } from "@/lib/next-practice";
-import { startNow } from "@/lib/working-on";
+import { workingLine } from "@/lib/working-on";
 import type { TraitId } from "@/content/traits";
 
 interface WorkingOn {
@@ -14,10 +14,10 @@ interface WorkingOn {
   said: PainId | null;
   /** and the skill that is */
   focus: TraitId | null;
-  /** the skill their record is on, and how many more finish it. Null until their recordings are known. */
-  on: { skill: TraitId; left: number } | null;
-  /** where what they picked can be started today, when it is not what they are on (lib/working-on.ts) */
-  now: string | null;
+  /** the skill their record is on. Null until their recordings are known. */
+  on: TraitId | null;
+  /** what that comes to, in full (lib/working-on.ts) */
+  says: string;
 }
 
 /**
@@ -45,5 +45,5 @@ export function useWorkingOn(): WorkingOn & { ready: boolean; /** there is somet
   }, []);
   const focus = focusOf(said ? [said] : null);
   const life = rows && lifeOf(rows.spine, { focus, weakest: rows.weakest });
-  return { said: said ?? null, focus, on: life && { skill: life.next.skill, left: life.next.left }, now: startNow(focus, life), ready: said !== undefined, recorded: !!rows?.spine.some(isOnRecord), repick };
+  return { said: said ?? null, focus, on: life && life.next.skill, says: workingLine(focus, life), ready: said !== undefined, recorded: !!rows?.spine.some(isOnRecord), repick };
 }

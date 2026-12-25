@@ -1,5 +1,6 @@
 "use client";
 
+import { CodeRow } from "@/components/premium/Code";
 import { FoldRow, LinkRow, PAGE_CLASS, Section } from "@/components/settings/Rows";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { faqFor } from "@/content/help";
@@ -33,6 +34,8 @@ export default function HelpPage() {
 
       <Section>
         <LinkRow href="/about?from=settings-help" label="What Ethos is" />
+        {/* for the few who have one, and nothing at all in the app or for whoever has Premium */}
+        <CodeRow />
       </Section>
     </main>
   );

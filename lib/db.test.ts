@@ -231,11 +231,13 @@ describe("saveRep, the XP of a take of no stars (#510)", () => {
    */
   it("keeps the pause rules that scored the take beside its scores", async () => {
     const { PAUSE_RULES, pauseRulesOf } = await import("./pause-rules");
-    await saveRep(params({ pauseRules: PAUSE_RULES }));
+    const { RESTART_RULES, restartRulesOf } = await import("./restarts");
+    await saveRep(params({ pauseRules: PAUSE_RULES, restartRules: RESTART_RULES }));
     const dims = inserts.find((i) => i.table === "reps")!.row.dimensions as Record<string, unknown>;
     expect(dims.pauseRules).toBe(476);
     expect(pauseRulesOf(dims)).toBe(PAUSE_RULES);
-    expect(Object.keys(dims)).toEqual(["tier1", "anchors", "tier2", "pauseRules"]);
+    expect(restartRulesOf(dims)).toBe(RESTART_RULES);
+    expect(Object.keys(dims)).toEqual(["tier1", "anchors", "tier2", "pauseRules", "restartRules"]);
     inserts = [];
     await saveRep(params());
     const bare = inserts.find((i) => i.table === "reps")!.row.dimensions as Record<string, unknown>;

@@ -293,9 +293,11 @@ describe("what the row says about anything else", () => {
     expect(`${spentWords().title} ${spentWords().line}`).not.toMatch(/premium|upgrade|plan|number|\$/i);
   });
   it("no network, and a read that did not come: what is so, and that nothing is lost", () => {
-    expect(offlineWords()).toEqual({ title: "You’re offline, but talk anyway", line: "It sends itself when you’re online" });
+    expect(offlineWords(true)).toEqual({ title: "You’re offline, but talk anyway", line: "It sends itself when you’re online" });
+    /* without their yes to the two services it waits for them, so it is not promised */
+    expect(offlineWords(false)).toEqual({ title: "You’re offline, but talk anyway", line: "It’s kept safe here" });
     expect(failedWords(true)).toEqual({ title: "Your record didn’t load", line: "It’s safe." });
-    for (const w of [offlineWords(), failedWords(true), failedWords(false)]) readsRow(w);
+    for (const w of [offlineWords(true), offlineWords(false), failedWords(true), failedWords(false)]) readsRow(w);
     /* the way to ask again is a word that is pressed, and is not said by the line as well */
     for (const online of [true, false]) expect(failedWords(online).line).not.toMatch(/try/i);
   });

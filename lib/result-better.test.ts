@@ -1,14 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { computeMetrics, type Pause, type RepMetrics } from "./metrics";
 import { gotBetter, type Now } from "./result-better";
+import { RESTART_RULES } from "./restarts";
 
 type Before = Parameters<typeof gotBetter>[0]["before"][number];
 const MIN = 60;
 /** a stored one of a minute, `ago` recordings back */
-const was = (ago: number, o: Partial<{ ums: number; pauses: number; wpm: number; different: number; marks: number; repairs: number; scorable: boolean }> = {}): Before => ({
+const was = (ago: number, o: Partial<{ ums: number; pauses: number; wpm: number; different: number; marks: number; repairs: number; scorable: boolean; /** from before restarts were counted as they are now */ old: boolean }> = {}): Before => ({
   id: `r${ago}`, created_at: new Date(Date.UTC(2026, 11, 20) - ago * 86_400_000).toISOString(), duration_s: MIN, wpm: o.wpm ?? 145, filler_count: o.ums ?? 4, fillers: [], transcript: "", scorable: o.scorable ?? true, distinct_words: Math.round(1.5 * (o.different ?? 60)), word_count: 150,
   pauses: Array.from({ length: o.pauses ?? 3 }, (_, t) => ({ t, len: 1, kind: "pre", verdict: "landing" })),
-  dimensions: { tier1: { repairs: o.repairs ?? 100 }, tier2: Object.fromEntries(["structure", "credibility", "engagement", "confidence"].map((k) => [k, { score: o.marks ?? 70 }])) },
+  dimensions: { restartRules: o.old ? undefined : RESTART_RULES, tier1: { repairs: o.repairs ?? 100 }, tier2: Object.fromEntries(["structure", "credibility", "engagement", "confidence"].map((k) => [k, { score: o.marks ?? 70 }])) },
 }) as unknown as Before;
 const now = (o: Partial<{ ums: number; pauses: number; wpm: number; different: number; restarts: number; judged: Now["judged"] }> = {}): Now => ({
   metrics: { ...computeMetrics([], MIN), durationS: MIN, wpm: o.wpm ?? 145, fillerCount: o.ums ?? 4, repairCount: o.restarts ?? 0, pauses: Array.from({ length: o.pauses ?? 3 }, (_, t) => ({ t, len: 1, kind: "pre", verdict: "landing" })) as unknown as Pause[], substance: { wordCount: 150, distinctRatio: (o.different ?? 60) / 100, repeatShare: 0 } } as RepMetrics,
@@ -28,6 +29,11 @@ describe("a skill that got better", () => {
     expect(gotBetter({ now: now({ ums: 0 }), before: [], all: true })).toBeNull();
     /* steadiness went from 80 to 62, and a judge was congratulated on it */
     expect(gotBetter({ now: now({ judged: { confidence: { score: 62 } } }), before: same.map((_, i) => was(i + 1, { marks: 80 })), all: true })).toBeNull();
+  });
+  it("never holds restarts against ones that were counted another way: that is a new count, and nobody's progress", () => {
+    const three = { repairs: 0 };
+    expect(gotBetter({ now: now({ restarts: 0 }), before: same.map((_, i) => was(i + 1, { ...three, old: true })), all: false })).toBeNull();
+    expect(gotBetter({ now: now({ restarts: 0 }), before: same.map((_, i) => was(i + 1, three)), all: false })).toMatchObject({ key: "repairs", title: "Fewer restarts" });
   });
   it("has to beat the one before it and their usual, both", () => {
     /* one bad one, and back to where they always are */

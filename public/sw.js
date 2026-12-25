@@ -205,8 +205,8 @@ async function letGo(c, loaded) {
 self.addEventListener("push", (e) => {
   // The fallback says what lib/reminder-copy.ts says with no take to quote.
   let payload = {
-    title: "Demos saved you a topic",
-    body: "About a minute. Demos does the counting.",
+    title: "I’ve saved you a topic",
+    body: "About a minute. I’ll do the counting.",
     url: "/",
   };
   try {

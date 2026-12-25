@@ -268,8 +268,8 @@ export function countHedges(transcript: string): number {
  */
 const CORRECTION_MARKERS = ["i mean", "wait no", "sorry"];
 
-export function countRestarts(words: Word[], transcript: string): number {
-  let count = detectRepairs(words);
+export function countRestarts(words: Word[], transcript: string, /** counted already, by lib/restarts.ts */ restarts?: number): number {
+  let count = restarts ?? detectRepairs(words);
   const t = ` ${transcript.toLowerCase().replace(/[^a-z' ]/g, " ")} `;
   for (const marker of CORRECTION_MARKERS) {
     count += t.split(` ${marker} `).length - 1;
@@ -277,10 +277,10 @@ export function countRestarts(words: Word[], transcript: string): number {
   return count;
 }
 
-export function tier2Anchors(words: Word[], transcript: string): Tier2Anchors {
+export function tier2Anchors(words: Word[], transcript: string, restarts?: number): Tier2Anchors {
   return {
     hedgeCount: countHedges(transcript),
-    restartCount: countRestarts(words, transcript),
+    restartCount: countRestarts(words, transcript, restarts),
   };
 }
 

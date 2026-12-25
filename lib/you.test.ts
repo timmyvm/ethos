@@ -4,7 +4,7 @@ import { tailRun } from "@/components/demos/tail-days";
 import { EARNED, EDGE } from "@/components/you/pictures";
 import { achievements, tallyOf, type Achievement } from "./achievements";
 import type { RepRow } from "./client-data";
-import { coinsValue, earnedFirst, sayNote, sayValue, stillToCome, tailSays, wonOn } from "./you";
+import { coinsValue, earnedFirst, recordedSince, sayNote, sayValue, stillToCome, tailSays, wonOn } from "./you";
 
 /*
  * You, worked out (lib/you.ts): what each number on it is, and that it is the one
@@ -34,7 +34,7 @@ describe("his tail", () => {
     expect(src("components/you/useYou.ts")).toMatch(/spine && run \? tailRun\(\{ spine, rows, frozenDays: run\.frozenDays, keptDays: run\.keptDays, best: run\.streak\.longest, premium \}\) : null/);
   });
   it("is as tall as it will be in the first frame of a tab that comes in under a thumb", () => {
-    expect(src("components/you/Tail.tsx")).toMatch(/useState<[^>]*>\(\(\) => \(warm && isShort\(\) \? SHORT : TALL\)\)/);
+    expect(src("components/you/Tail.tsx")).toMatch(/useState<Size>\(\(\) => \(warm \? sizeHere\(\) : TALL\)\)/);
   });
   it("is one thing to press and opens whole; one that is not known is dots, and never a tail with nothing on it", () => {
     const tail = src("components/you/Tail.tsx");
@@ -109,9 +109,9 @@ describe("what they have earned", () => {
     expect(all).toMatch(/rest\.map\(\(a\) => <ToCome /);
   });
 
-  it("has names that stand on one line under a picture, and rules on one line of a row", () => {
+  it("has names that stand on one line under a picture, but for the one that has to say what it counted, and rules on one line of a row", () => {
     for (const a of achievements(null)) {
-      expect(a.name.length, a.name).toBeLessThanOrEqual(13);
+      if (a.id !== "under3") expect(a.name.length, a.name).toBeLessThanOrEqual(13);
       expect(a.rule.length, a.rule).toBeLessThanOrEqual(31);
     }
   });
@@ -123,16 +123,39 @@ describe("what they have earned", () => {
   });
 });
 
-/* The level is said in one place in the whole app, and that is where it changes. */
-describe("a level reached", () => {
-  const who = src("components/you/Who.tsx");
-  it("rolls over on its own line, once, when nothing is over the page, and no sheet comes up for it", () => {
-    expect(who).toMatch(/if \(level === null \|\| !free \|\| owedLevelFrom\(level\) === null\) return;/);
-    expect(who).toMatch(/if \(!claimLevel\(level\)\) return;\s*setWon\(true\);\s*playSound\("ding"\);\s*haptic\("ding"\);/);
-    expect(src("app/you/page.tsx")).toMatch(/<Level xp=\{you\.xp\} free=\{clear && money\.clear && you\.guest === false\} \/>/);
+/* "Level 4, 190 XP to level 5": nobody knew what it was for, and pressed it opened a box for another name. */
+describe("under their name", () => {
+  const now = new Date(2026, 11, 25);
+  const from = (n: number, first: Date) => Array.from({ length: n }, (_, i) => ({ created_at: new Date(first.getTime() + i * 3_600_000).toISOString() }));
+  const says = (n: number, first: Date) => recordedSince(from(n, first), now).replace(/\u00a0/g, " ");
+  it("says how much they have recorded and since when, and the year where it was not this one", () => {
+    expect(says(82, new Date(2026, 9, 16, 9))).toBe("82 recordings since 16 October");
+    expect(says(1, new Date(2026, 11, 25, 9))).toBe("1 recording since 25 December");
+    expect(says(1366, new Date(2025, 1, 3, 9))).toBe("1,366 recordings since 3 February 2025");
+    expect(recordedSince([], now)).toBe("Nothing recorded yet");
   });
-  it("is there at once with motion off", () => {
-    expect(who).toMatch(/if \(level !== null && free && !still\(\)\) setWas\(owedLevelFrom\(level\)\);/);
+  it("turns after the count and nowhere else, on a phone where it is two lines", () => {
+    expect(recordedSince(from(82, new Date(2026, 9, 16, 9)), now).match(/ /g)).toHaveLength(1);
+  });
+  it("is only read: the pencil beside the name is the way to change that, and no level and no XP is on the page", () => {
+    const who = src("components/you/Who.tsx");
+    expect(who).toMatch(/<p className="you-line" data-look="you-since">\{recordedSince\(spine\)\}<\/p>/);
+    for (const f of ["app/you/page.tsx", "app/you/layout.tsx", ...["Avatar", "Earned", "Five", "Tail", "Who"].map((n) => `components/you/${n}.tsx`), "components/you/useYou.ts"]) expect(src(f), f).not.toMatch(/\bXP\b|\bxp\b|[Ll]evel/);
+  });
+});
+
+/* A designer used the app for an hour and never found the lessons: they were one row on Today, on some days. */
+describe("the lessons", () => {
+  const five = src("components/you/Five.tsx");
+  it("are the first row under Your skills, whatever else there is, and open the sheet Today opens", () => {
+    expect(five).toMatch(/<Lessons life=\{life\} onOpen=\{onLessons\} \/>\s*\{rows && !none/);
+    expect(src("app/you/page.tsx")).toMatch(/sheet\?\.is === "lessons" && life \? <LessonsSheet life=\{life\}/);
+  });
+  it("say how many are done of how many there are, and before any is, how many there are", () => {
+    expect(five).toMatch(/done \? `\$\{done\} of \$\{LESSONS\.length\}` : LESSONS\.length/);
+  });
+  it("say no where there is nothing to open yet, and are never dead under a thumb", () => {
+    expect(five).toMatch(/aria-disabled=\{life \? undefined : true\} data-no=\{life \? undefined : ""\}/);
   });
 });
 
@@ -174,16 +197,15 @@ describe("You", () => {
   const who = src("components/you/Who.tsx");
   const hook = src("components/you/useYou.ts");
 
-  it("counts nothing a second way: the record's own reading, the streak the days off have been into, and one level curve", () => {
+  it("counts nothing a second way: the record's own reading, and the streak the days off have been into", () => {
     expect(hook).toMatch(/lifeOf\(spine, \{ focus: me\.focus, weakest: weakestOf\(rows \?\? \[\]\) \}\)/);
     expect(hook).toMatch(/syncFreezes\(all\)/);
-    expect(who).toMatch(/xpStanding\(/);
   });
 
   it("draws nothing it has not read: what did not come keeps its place as dots, and no nought", () => {
     expect(hook).toMatch(/if \(!drawn\.current\) setFailed\(true\);/);
     expect(page).not.toMatch(/\?\? 0/);
-    expect(who).toMatch(/if \(!now\) return <p className="you-line" aria-hidden="true"><Skeleton /);
+    expect(who).toMatch(/if \(!spine\) return <p className="you-line" aria-hidden="true"><Skeleton /);
     /* the coins are paid from the recordings, so with those unread they are not known either */
     expect(hook).toMatch(/if \(!read\.ok\) \{\s*setCoins\(\(was\) => was \?\? "failed"\);/);
     expect(page).toMatch(/value=\{typeof you\.coins === "number" \? coinsValue\(you\.coins\) : null\}/);

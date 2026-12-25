@@ -18,7 +18,7 @@ import { syncOnboarding } from "@/lib/answers-sync";
  * once, because every screen reads it from here, and the account hears it next
  * (lib/answers-sync.ts). Only where that did not work is anything said about it.
  */
-export function AskedPage<T extends string | number>({ title, back, say, pose = "neutral", reply, replies, line, foot, onPick, children }: {
+export function AskedPage<T extends string | number>({ title, back, say, pose = "neutral", reply, replies, line, onPick, children }: {
   /** what the page is called: in the bar once the question has gone up under it, and for somebody who cannot see him ask */
   title: string;
   back: { href: string; label: string };
@@ -28,10 +28,8 @@ export function AskedPage<T extends string | number>({ title, back, say, pose = 
   reply: string | null;
   /** everything he may say: there is room for the longest of it before anybody has answered, so no answer moves under a finger */
   replies: readonly string[];
-  /** what the answer comes to, in a line under what he says */
-  line?: ReactNode;
-  /** what stands under the answers. Its room is there whether it is or not. */
-  foot?: ReactNode;
+  /** what the answer comes to, under what he says. Its room is there from the start, so no answer moves under a finger. */
+  line?: string;
   /** keeps it on this phone */
   onPick: (id: T) => void;
   /** the answers, given what to do with one */
@@ -63,18 +61,20 @@ export function AskedPage<T extends string | number>({ title, back, say, pose = 
       <h1 className="sr-only">{title}. {over}</h1>
       <p className="sr-only" aria-live="polite">{said ? plainLine(said) : ""}</p>
       <div className="asks">
-        <span className="asks-him"><Demos ref={him} pose={pose} size="100%" talking={talking} /></span>
+        {/* without his tail: it stood out past the edge of the answer he leans on */}
+        <span className="asks-him"><Demos ref={him} pose={pose} size="100%" talking={talking} days={-1} /></span>
         <div className="walk-says">
-          <div className="walk-room" aria-hidden="true"><SaidWords say={say} />{replies.map((r) => <div key={r}><p className="walk-asked">{over}</p><SaidWords say={r} /></div>)}</div>
+          <div className="walk-room" aria-hidden="true" data-line={line === undefined ? undefined : ""}><SaidWords say={say} />{replies.map((r) => <div key={r}><p className="walk-asked">{over}</p><SaidWords say={r} /></div>)}</div>
           <div className="walk-now">
             {said ? <><p className="walk-asked">{over}</p><div className="walk-was" aria-hidden="true"><SaidWords say={say} /></div></> : null}
-            <Bubble key={said ?? ""} told say={said ?? say} from={said ? 90 : 120} onTalk={setTalking} bare />
+            {/* they have heard him ask it, in the first run: here it stands there whole, and only his answer is said */}
+            <Bubble key={said ?? ""} told say={said ?? say} said={!said} from={90} onTalk={setTalking} bare />
+            {line === undefined ? null : <p key={`line ${said ?? ""}`} className="asks-line" role="status" data-answers={said ? "" : undefined}>{line}</p>}
           </div>
         </div>
-        {line === undefined ? null : <p className="asks-line" role="status">{line}</p>}
       </div>
       {children(pick)}
-      {failed ? <ErrorLine className="mt-4" onRetry={() => void push()}>Kept on this phone. It didn’t reach your account.</ErrorLine> : foot === undefined ? null : <div className="asks-foot">{foot}</div>}
+      {failed ? <ErrorLine className="mt-4" onRetry={() => void push()}>Kept on this phone. It didn’t reach your account.</ErrorLine> : null}
     </main>
   );
 }

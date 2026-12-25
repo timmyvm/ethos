@@ -6,9 +6,10 @@
  * (lib/clear-phone.ts).
  */
 import { withoutDeleted } from "./going";
+import type { Caption } from "./log";
 import { phoneAccount } from "./phone-session";
 
-export interface LastInLog { id: string; number: string; caption: string }
+export interface LastInLog { id: string; number: string; caption: Caption }
 
 let last: (LastInLog & { of: string | null }) | null = null;
 export const holdLast = (it: LastInLog): void => { last = { ...it, of: phoneAccount() }; };

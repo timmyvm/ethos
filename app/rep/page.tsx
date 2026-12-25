@@ -2260,9 +2260,13 @@ function RepScreen() {
     return () => clearInterval(t);
   }, [phase, happens, config.maxSeconds]);
 
-  /* The screen has gone, and the mic with it, whatever it was doing. React does this once more than it happens in development, and then nobody has left. */
+  /* The screen has gone, and the mic with it, whatever it was doing. React does this once more than it happens in development, and then nobody has left: a recording that was let go of there is not drawn as one that still runs. */
   useEffect(() => {
-    if (takeState.current.at === "gone") takeState.current = { ...TAKE_START, go: takeState.current.go };
+    if (takeState.current.at === "gone") {
+      takeState.current = { ...TAKE_START, go: takeState.current.go };
+      lieDown(rowEl.current);
+      setPhase((p) => (p === "recording" ? "idle" : p));
+    }
     return () => { happens("left"); };
   }, [happens]);
 

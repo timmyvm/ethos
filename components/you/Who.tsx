@@ -5,8 +5,6 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type Reac
 import { Counting } from "@/components/auth/Inbox";
 import { Key, KeyLink } from "@/components/press/Key";
 import { GearIcon, PencilIcon } from "@/components/press/icons";
-import { still } from "@/components/press/still";
-import { RollNumber } from "@/components/premium/RollNumber";
 import { Address } from "@/components/settings/Address";
 import { useKeysHeight } from "@/components/ui/Confirm";
 import { Field } from "@/components/ui/Field";
@@ -17,15 +15,11 @@ import { NAME_PAGE } from "@/lib/account-gate";
 import { MAX_NAME, NAME_OFFLINE, cleanName } from "@/lib/answers";
 import { createAccount } from "@/lib/auth";
 import { NEXT_ONE } from "@/lib/auth-words";
-import type { XpRead } from "@/lib/client-data";
+import type { RepSpine } from "@/lib/client-data";
 import type { EmailAsked } from "@/lib/email-asked";
-import { haptic } from "@/lib/haptics";
-import { claimLevel, owedLevelFrom } from "@/lib/owed-once";
-import { playSound } from "@/lib/sound";
 import { useOnline } from "@/lib/use-online";
 import { AGAIN_MS, useSecondsLeft } from "@/lib/use-seconds-left";
-import { xpStanding } from "@/lib/xp";
-import type { Told } from "./useYou";
+import { recordedSince } from "@/lib/you";
 
 /**
  * Who am I here: their picture, their name as big as the names of the other tabs,
@@ -72,39 +66,10 @@ function OneLine({ children }: { children: string }) {
   return <span ref={el} className="one-line">{children}</span>;
 }
 
-/** They see the page they came to first. */
-const SETTLE_MS = 600;
-/**
- * The level and what the next one takes, and the only place either is said. One reached
- * since this phone last showed them one rolls over to it here, once, when nothing is over
- * the page (lib/owed-once.ts): an account's first look is only written down, because
- * whatever level that is, it was not reached just now.
- */
-export function Level({ xp, free }: { xp: Told<XpRead>; /** nothing is up over the page, and this is somebody's own */ free: boolean }) {
-  const total = xp && xp !== "failed" ? xp.total : null;
-  const now = total === null ? null : xpStanding(total);
-  const level = now?.level ?? null;
-  /** the one they last saw, until it has rolled on */
-  const [was, setWas] = useState<number | null>(null);
-  /** and it did, on this page: it is gold for as long as they are here */
-  const [won, setWon] = useState(false);
-  useLayoutEffect(() => { if (level !== null && free && !still()) setWas(owedLevelFrom(level)); }, [level, free]);
-  useEffect(() => {
-    if (level === null || !free || owedLevelFrom(level) === null) return;
-    const id = window.setTimeout(() => {
-      setWas(null);
-      if (!claimLevel(level)) return;
-      setWon(true);
-      playSound("ding");
-      haptic("ding");
-    }, SETTLE_MS);
-    return () => window.clearTimeout(id);
-  }, [level, free]);
-  if (!now) return <p className="you-line" aria-hidden="true"><Skeleton type="text-caption" lines={[172]} /></p>;
-  /* as it stood the moment before: nothing to go */
-  const at = was === null ? now : { level: was, toNext: 0, next: was + 1 };
-  const n = (value: number) => <RollNumber text={value.toLocaleString("en-AU")} value={value} />;
-  return <p className="you-line" data-look="you-level"><span data-won={won ? "" : undefined}>Level {n(at.level)}</span>, <span className="inline-block">{n(at.toNext)} XP to level {n(at.next)}</span></p>;
+/** Under their name, and only to be read: how much they have said here, and since when (lib/you.ts). Dots until it is known, and where it could not be read. */
+export function Since({ spine }: { spine: readonly RepSpine[] | null }) {
+  if (!spine) return <p className="you-line" aria-hidden="true"><Skeleton type="text-caption" lines={[196]} /></p>;
+  return <p className="you-line" data-look="you-since">{recordedSince(spine)}</p>;
 }
 
 /* ---------------------------------------------------------- somebody with no account */
@@ -173,7 +138,7 @@ export function NameSheet({ name, onSave, onClose }: { name: string | null; onSa
           name="displayName"
           label="Your name"
           named
-          help={online || busy ? "What Demos calls you." : NAME_OFFLINE}
+          help={online || busy ? "What I call you." : NAME_OFFLINE}
           error={wrong && online ? "That didn’t save. Try again." : undefined}
           autoFocus
           autoComplete="nickname"

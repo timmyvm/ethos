@@ -20,6 +20,9 @@ vi.mock("./supabase-browser", () => ({
   sessionToken: async () => me?.token ?? (ensureSession.mock.calls.length ? "minted-token" : null),
 }));
 
+/** What the phone knows of their yes to the AI services: they have said it, but where a test says otherwise. */
+let unasked = false;
+vi.mock("./ai-consent", async (real) => ({ ...(await real<typeof import("./ai-consent")>()), waitsForYes: async () => unasked }));
 vi.mock("./phone-session", async (real) => ({ ...(await real<typeof import("./phone-session")>()), phoneAccount: () => me?.userId ?? lapsed }));
 vi.mock("./rep-outbox", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./rep-outbox")>()),
@@ -53,6 +56,7 @@ beforeEach(() => {
   store = [];
   me = null;
   lapsed = null;
+  unasked = false;
   calls.length = 0;
   ensureSession.mockClear();
   vi.stubGlobal(
@@ -210,7 +214,21 @@ describe("a take too young for the flush is flushed when it comes of age", () =>
 });
 
 describe("the outbox flush and the yes to the AI services", () => {
-  it("stops at a 428, counts no try and keeps every take, however old", async () => {
+  /* "Nothing goes until you agree." */
+  it("sends nothing at all of somebody's who has not said yes, and it goes the next time once they have", async () => {
+    me = { userId: "user-a", token: "token-a" };
+    unasked = true;
+    store = [held("a", "user-a"), held("b", "user-a")];
+    await flushOutbox();
+    expect(calls).toEqual([]);
+    expect(store).toHaveLength(2);
+    expect(store.every((r) => r.attempts === undefined && r.lastTriedAt === undefined)).toBe(true);
+    unasked = false;
+    await flushOutbox();
+    expect(store).toEqual([]);
+  });
+
+  it("told so only by the server, it stops at the first 428, counts no try and keeps every take, however old", async () => {
     me = { userId: "user-a", token: "token-a" };
     const old = 30 * 86_400_000;
     store = [{ ...held("a", "user-a", old), attempts: 9 }, held("b", "user-a", old)];

@@ -79,6 +79,8 @@ export interface FloorProps {
   mic: { state: "ready" | "opening" | "live"; over: string; kind?: string; stops: string; onRecord: () => void; onStop: () => void; onOver: () => void; key: Ref<HTMLButtonElement> };
   row: RefObject<HTMLDivElement | null>;
   him: RefObject<DemosHandle | null>;
+  /** nothing on him of what they have bought (Demos.tsx) */
+  bare?: boolean;
   heading: RefObject<HTMLHeadingElement | null>;
   onLeave: () => void;
   leaveLabel: string;
@@ -139,7 +141,7 @@ export function Floor(p: FloorProps) {
             <Line ref={p.row} bars={p.voice ?? NOTHING} to={p.stands ?? 0} live={at === "live"} height="100%" label={at === "thinks" ? "What you said" : undefined} />
           </Goes>
         )}
-        <Him at={place} pose={at === "thinks" || (at === "again" && p.silent) ? "think" : at === "lean" ? "leaning" : "focused"} talking={talking && (at === "hopped" || at === "asks")} him={p.him} row={p.row} lifts={at === "live" || at === "thinks" ? at : at === "again" && p.last ? at : null} bars={at === "again" ? p.last?.bars : at === "thinks" ? p.voice?.slice(0, p.stands) : undefined} />
+        <Him at={place} pose={at === "thinks" || (at === "again" && p.silent) ? "think" : at === "lean" ? "leaning" : "focused"} talking={talking && (at === "hopped" || at === "asks")} him={p.him} bare={p.bare} row={p.row} lifts={at === "live" || at === "thinks" ? at : at === "again" && p.last ? at : null} bars={at === "again" ? p.last?.bars : at === "thinks" ? p.voice?.slice(0, p.stands) : undefined} />
         {at === "hopped" && side ? <div ref={leaves} className="hq-says"><Bubble told say={takesOther(side).replace("m ", "m\n")} tail={on === "a" ? "left" : "right"} from={still() ? 0 : SAYS_MS} onTalk={setTalking} /></div> : null}
       </div>
 
@@ -239,7 +241,7 @@ const UNDER = { live: [36, 42], thinks: [19, 28], again: [32, 40] } as const;
 type Lifts = keyof typeof UNDER;
 
 /** Him, wherever he is. On the line he stands on it: what stands up under his feet lifts him. */
-function Him({ at, pose, talking, him, row, lifts, bars }: { at: string; pose: DemosPose; talking: boolean; him: Ref<DemosHandle>; row: RefObject<HTMLDivElement | null>; lifts: Lifts | null; /** the line, where the mic is not writing it */ bars?: readonly number[] }) {
+function Him({ at, pose, talking, him, bare, row, lifts, bars }: { at: string; pose: DemosPose; talking: boolean; him: Ref<DemosHandle>; bare?: boolean; row: RefObject<HTMLDivElement | null>; lifts: Lifts | null; /** the line, where the mic is not writing it */ bars?: readonly number[] }) {
   const body = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const el = body.current;
@@ -260,7 +262,7 @@ function Him({ at, pose, talking, him, row, lifts, bars }: { at: string; pose: D
   }, [lifts, row, bars]);
   return (
     <Goes at={at} className="hq-him" how={(el, from, was) => (at === "lean" ? lean : was === "lean" && at.startsWith("hopped") ? hop : walk)(el, from)}>
-      <span ref={body} className="hq-body"><Demos ref={him} pose={pose} size="100%" talking={talking} /></span>
+      <span ref={body} className="hq-body"><Demos ref={him} pose={pose} size="100%" talking={talking} bare={bare} /></span>
     </Goes>
   );
 }

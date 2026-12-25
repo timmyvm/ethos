@@ -119,7 +119,7 @@ export const TIMES = [
 export const PLAN_LINES = {
   dayOne: "Day 1: The baseline. Sixty seconds, measured.",
   firstNumber: (line: string) => `First number: ${line}`,
-  firstNumberDefault: "First number: your Ethos number, out of 1000.",
+  firstNumberDefault: "First number: your score, out of 1000.",
   firstUnit: (unit: string, said: string) => `${unit} first. Every lesson in it targets ${said}.`,
   laterUnit: (unit: string, said: string, place: UnitPlace) => `Then ${unit}, unit ${place.n} of ${place.of}, for ${said}.`,
   road: "Then the road, one unit at a time.",

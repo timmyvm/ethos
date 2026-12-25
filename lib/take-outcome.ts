@@ -30,8 +30,13 @@
  *             recorder again, and these words are where the clock is:
  *             trying again is pressing Record.
  *
- * Whose fault it was is not said, nor how often it was tried: neither is
- * anything they can use, and "server" is a word of ours.
+ * Whose fault it was is said once and in two words, "My end": somebody who was only told
+ * that it was tried again wondered whether it was theirs. How often it was tried is nothing
+ * they can use, and "server" is a word of ours.
+ *
+ * Nothing says that it sends itself until it can. With no yes to the two AI services it waits
+ * for them and not for a signal, so that is what it says, with a signal or without, and its key
+ * is the way to it. `then` is what it is once they have said it and there is still no signal.
  *
  * Writing to somebody about a held one and deleting it are on its sheet in the
  * Log, and not on a page that is there to say it is safe. "Record a new one"
@@ -41,6 +46,7 @@
 import { problemMailto } from "@/content/settings-help";
 import { backAt, clockTime, onKey } from "./time-label";
 import { withEmail } from "./auth";
+import { saidYes } from "./ai-consent";
 import { ACCOUNT_WAY, GUEST_TOO_BIG_COPY } from "./account-way";
 
 type TakeCause =
@@ -62,7 +68,7 @@ export interface TakeTap {
   /** send: resend the held take; record: a new take; agree: the AI yes, then resend; go: a link. */
   kind: "send" | "record" | "agree" | "go";
   label: string;
-  /** Cannot work yet: drawn as DISABLED_CLASS, aria-disabled, never pressed. */
+  /** There is nothing to press, only something to wait for, and these are the words for it: news, never drawn as a key. */
   disabled: boolean;
   /** The name a screen reader says when it differs from the words (a disabled tap says why). */
   ariaLabel?: string;
@@ -91,24 +97,33 @@ export interface TakeOutcome {
   play: string;
   /** When a limit lets it send (the timer's moment); null otherwise. */
   sendsAt: Date | null;
+  /** It waits for their yes, and this is what it is once it has it. */
+  then?: TakeOutcome;
 }
 
 /** "Your 0:41 is safe": the title of one the phone holds, and of one it does not (IndexedDB blocked or full), which lives only as long as this screen. */
-const keptTitle = (seconds: number | undefined, held: boolean): string => `${seconds && seconds >= 1 ? `Your ${takeClock(seconds)}` : "Your recording"} ${held ? "is safe" : "isn’t sent yet"}`;
+export const keptTitle = (seconds: number | undefined, held: boolean): string => `${seconds && seconds >= 1 ? `Your ${takeClock(seconds)}` : "Your recording"} ${held ? "is safe" : "isn’t sent yet"}`;
 /** What there is to lose, and how not to. What gets it there comes after. */
 export const ONLY_HERE = "It’s only on this screen, so keep it open";
 /** Asked before one that only this screen has is let go. */
 export const LET_IT_GO = { title: "Leave without this one?", line: "It’s only on this screen, so it goes.", action: "Let it go", keep: "Keep it" } as const;
 /** The undo toast's line once it is deleted (components/ui/Toast.tsx UndoToast). */
 export const TAKE_DELETED = "Recording deleted";
-/** On the recorder once "Record a new one" leaves a held one to send itself, where the clock is. */
-export const FIRST_STILL_SENDS = { title: "Your last one still sends", line: "It waits on Today until then." } as const;
+/** On the recorder once "Record a new one" leaves a held one behind, whatever it is that one waits for. */
+export const FIRST_STILL_SENDS = { title: "Your last one is safe", line: "It’s on Today until it’s sent." } as const;
 export const SEND_AGAIN = "Send it again";
 const SEND_NOW = "Send it now";
 export const RECORD_NEW = "Record a new one";
 export const EMAIL_US = "Email us";
 const PLAY_TAKE = "Play it";
 export const WAITING_FOR_NETWORK = "Waiting for a signal";
+/** Whose trouble it is, on the wait while it is tried again (components/rep/Reading.tsx) and here once it has been. */
+export const MY_END = "My end is having trouble.";
+/** An answer that never came may have been their signal as well as my end, so it is nobody's fault. */
+export const NOT_THROUGH = "That didn’t go through.";
+/** What it waits for where nobody has said yes to the two services, and the key that opens the question (components/AiConsentGate.tsx). */
+const NEEDS_YES = "It needs your yes before it can go.";
+const READ_AND_AGREE: TakeTap = { kind: "agree", label: "Read and agree", disabled: false };
 /** Where the support mail says it came from (content/settings-help.ts problemMailto). */
 const MAIL_WHERE = { unreadable: "the recorder, a recording that could not be read" } as const;
 
@@ -162,19 +177,17 @@ export function takeOutcome(p: {
   clock?: (d: Date) => string;
   /** The outbox holds the take (outboxPut answered yes); false when only this screen's memory does. True by default. */
   held?: boolean;
-  /** what this is: "phone", or "device" where it is a laptop. Asked of the screen where nobody says. */
-  here?: "phone" | "device";
+  /** They have said yes to the two services. Asked of the phone where nobody says. */
+  yes?: boolean;
 }): TakeOutcome {
   const held = p.held !== false;
   const leave = p.leave ?? { href: "/", label: "Today" };
   const clock = p.clock ?? ((d: Date) => clockTime(d));
   const data = (p.data ?? null) as { unheard?: unknown; guestFull?: unknown; tooBig?: unknown; error?: unknown; retryAfterS?: unknown } | null;
-  const here = p.here ?? (typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches ? "phone" : "device");
   const send = (disabled = false, ariaLabel?: string): TakeTap => ({ kind: "send", label: SEND_NOW, disabled, ...(ariaLabel ? { ariaLabel } : {}) });
   /* one only this screen holds goes for a new one, and that is a thing to ask about */
   const recordNew: TakeLink = { kind: held ? "record" : "delete", label: RECORD_NEW };
   const email = (where: string): TakeLink => ({ kind: "email", label: EMAIL_US, href: problemMailto(where) });
-  const back: TakeLink = { kind: "leave", label: `Back to ${leave.label}`, href: leave.href };
   const kept = (cause: TakeCause, body: string, tap: TakeTap, links: TakeLink[], sendsAt: Date | null = null): TakeOutcome => ({
     cause,
     kept: true,
@@ -186,6 +199,8 @@ export function takeOutcome(p: {
     play: PLAY_TAKE,
     sendsAt,
   });
+  /** Nothing of it goes without their yes, whatever else is in its way. */
+  const onceAgreed = (o: TakeOutcome): TakeOutcome => ((p.yes ?? (typeof window === "undefined" || saidYes())) ? o : { ...kept("consent", held ? NEEDS_YES : `${ONLY_HERE}. ${NEEDS_YES}`, READ_AND_AGREE, []), then: o });
   const record: TakeTap = { kind: "record", label: "Record", disabled: false };
   /* Not held, a line ends on what this screen does with it, never on what a later open will. */
   const stay = `${ONLY_HERE} and send it again.`;
@@ -245,14 +260,12 @@ export function takeOutcome(p: {
   }
 
   if (!p.online) {
-    return kept(
+    return onceAgreed(kept(
       "offline",
-      held ? `It’s on this ${here}. It sends itself when you’re online.` : `${ONLY_HERE}. It sends when you’re online.`,
-      /* Its words are what it waits for, and its name starts with them, as
-         Hostile Q&A's does (lib/hostile-view.ts). */
+      held ? "You’re offline. It sends itself when you’re online." : `${ONLY_HERE}. It sends when you’re online.`,
       { kind: "send", label: WAITING_FOR_NETWORK, disabled: true },
       [recordNew]
-    );
+    ));
   }
   if (p.status === 401) {
     /* Sign in leaves this screen: a take only it holds goes with it. */
@@ -263,20 +276,11 @@ export function takeOutcome(p: {
       href: withEmail("/signin", p.email),
     }, []);
   }
-  if (p.status === 428) {
-    return kept(
-      "consent",
-      held
-        ? "OpenAI and Anthropic get your recordings only with your yes. This one sends once you agree."
-        : "OpenAI and Anthropic get your recordings only with your yes. Agree, and it sends from this screen.",
-      { kind: "agree", label: "Agree", disabled: false },
-      []
-    );
-  }
+  if (p.status === 428) return kept("consent", held ? NEEDS_YES : `${ONLY_HERE}. ${NEEDS_YES}`, READ_AND_AGREE, []);
   if (p.status === 429) {
     if (data?.guestFull === true) {
       const line = typeof data.error === "string" && data.error ? data.error : "Ethos is full of guests right now.";
-      return kept("guest-full", line, { kind: "go", label: "Create an account", disabled: false, href: "/signup" }, [back]);
+      return kept("guest-full", line, { kind: "go", label: "Create an account", disabled: false, href: "/signup" }, []);
     }
     const s = typeof p.retryAfterS === "number" ? p.retryAfterS : typeof data?.retryAfterS === "number" ? data.retryAfterS : null;
     const at = reopensAt(s, p.now);
@@ -287,32 +291,26 @@ export function takeOutcome(p: {
     const account = !!server && server.endsWith(ACCOUNT_WAY);
     const body = when
       ? held
-        ? `${lead} I can score again ${when}.`
+        ? account ? `${lead} I can score again ${when}.` : lead
         : `${lead} ${ONLY_HERE}. It sends ${when}.`
       : held
         ? `${lead} It sends itself next time you open Ethos.`
         : `${lead} ${ONLY_HERE} and send it again later.`;
-    /* A new take cannot score either, so there is no Record here: Back to Today. */
+    /* A new take cannot score either, so there is no Record here, and the way out is the cross. */
     return kept(
       day ? "limit-day" : "limit-hour",
       account ? `${body} ${ACCOUNT_WAY}` : body,
       account
         ? { kind: "go", label: "Create an account", disabled: false, href: "/signup" }
         : when
-          ? { kind: "send", label: `Sends ${onKey(when)}`, disabled: true }
+          /* when is said once: on the news, which is the line they look at */
+          ? { kind: "send", label: held ? `It sends itself ${when}` : `Sends ${onKey(when)}`, disabled: true }
           : send(held),
-      [back],
+      [],
       at
     );
   }
-  if (p.status === 503) {
-    return kept(
-      "down",
-      held ? `I can’t score anything right now. It’s on this ${here}. It sends itself next time you open Ethos.` : `I can’t score anything right now. ${stay}`,
-      send(),
-      [recordNew]
-    );
-  }
-  /* A 5xx through the ladder, an empty body, no answer while online, or any other refusal. */
-  return kept("server", held ? `It’s on this ${here}. It sends itself next time you open Ethos.` : stay, send(), [recordNew]);
+  /* a 503 is scoring switched off, which to them is the same as a 5xx through the whole of the ladder */
+  const why = p.status >= 500 ? MY_END : NOT_THROUGH;
+  return onceAgreed(kept(p.status === 503 ? "down" : "server", held ? `${why} It sends itself next time you open Ethos.` : `${why} ${stay}`, send(), [recordNew]));
 }

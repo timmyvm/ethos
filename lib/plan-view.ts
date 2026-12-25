@@ -455,6 +455,11 @@ export function hasPlan(view: PlanView): boolean {
   return ["active", "floor", "ending", "pastDue", "unpaid", "incomplete", "apple"].includes(view.kind);
 }
 
+/** Somebody on the free plan, once that is known: no plan, no code, and no paid Premium whose plan is still catching up (`settledPlan`). */
+export const onFree = (view: PlanView, settled: SettledPlan): boolean => view.kind !== "unknown" && !hasPlan(view) && settled.kind !== "settling" && view.kind !== "code";
+/** Where that is said: over Settings, on a sheet of its own (components/premium/FreeSheet.tsx), which this address opens. */
+export const FREE_PLAN_HREF = "/settings?plan";
+
 /** An account whose plan is held: its card failed for good, or its first payment is still with the bank. It is told that and offered its card, never a second plan. */
 export const heldPlan = (view: PlanView): boolean => view.kind === "unpaid" || view.kind === "incomplete";
 
@@ -488,14 +493,14 @@ const monthWord = (month: number) => `Month ${Math.max(1, Math.floor(month))}`;
 // The Premium sheet on the web ----------------------------------------
 
 export const PAYWALL_COPY = {
-  /** What Premium is, in three words: the web sheet's title, and the line under an opener's own. */
+  /** What Premium is, in three words: the line under what somebody pressed, where that is what the sheet is called. */
   title: "Premium opens everything",
+  /** The web sheet's title: what it costs, and that it goes down. It is month 1's price whichever month is being looked at, because that is what Start starts. */
+  offer: { price: `${aud(FIRST_PRICE_CENTS)}\u00a0a\u00a0month,`, then: "and less each\u00a0month" },
   head: "Your price drops every month you stay",
   // Over the key that agrees to it (D40), so two lines at most at 320.
   caption: `Renews monthly until you cancel in the app. If a plan ends, the next starts at ${aud(FIRST_PRICE_CENTS)}.`,
-  // The key names the period it commits to (D40). It is month 1's price, so
-  // looking at another month never changes what Start says.
-  start: `Start at ${aud(FIRST_PRICE_CENTS)} a month`,
+  start: "Start Premium",
   // Money buys more scored recordings (#514's first row), never a higher
   // score: Presence is outside the Index's weights and a mod multiplies
   // XP, never stars. "or scores" said the opposite of the row above it.
@@ -514,7 +519,7 @@ export const IN_COPY = { title: "You’re in", line: "Everything’s open.", don
 
 /** Premium by invite code: the row that opens it, and the sheet. */
 export const CODE_COPY = {
-  row: "I have an invite code",
+  row: "I have a code",
   head: "Invite code",
   /* true: the code is compared as it was typed (app/api/redeem) */
   help: "Exactly as you got it, capitals and all.",
@@ -524,7 +529,7 @@ export const CODE_COPY = {
   failed: "That didn’t go through. Try again.",
 } as const;
 
-/** What the readout and the slider say for step `n` of a plan starting today. */
+/** What the line under the staircase's name and the slider say for step `n` of a plan starting today. */
 export function paywallStep(n: number, today: Date) {
   const step = stepOf(n);
   const cents = LADDER_CENTS[step - 1];
@@ -533,10 +538,8 @@ export function paywallStep(n: number, today: Date) {
   return {
     step,
     cents,
-    /** "Today", or "From 24 Jan". */
-    dateLine: step === 1 ? "Today" : `From ${shortDate(starts, today)}`,
-    /** "Month 1", or "Month 7 on". */
-    monthLine,
+    /** "Month 1, today", or "Month 4, from 24 Jan". */
+    line: step === 1 ? "Month 1, today" : `${monthLine}, from ${shortDate(starts, today)}`,
     /** The slider's aria-valuetext: "Month 4, from 24 January, A$9.99". */
     valueText: step === 1 ? `Month 1, today, ${aud(cents)}` : `${monthLine}, from ${longDate(starts, today)}, ${aud(cents)}`,
   };
@@ -655,6 +658,8 @@ function runsLine(view: PlanView, today: Date): string {
   return `${aud(nextCents(view))} ${day ? `from ${day}` : "next month"}.`;
 }
 const FLOOR_LINE = "Your lowest price, for as long as you stay.";
+/** Over the staircase, for as long as there is a lower step on it: a picture of a price going down does not say why. */
+export const DROPS_LINE = "Your price drops a little every month you stay.";
 
 /** An App Store plan: when it renews or ends, and that Apple bills it. Never a price of ours, and never a month of the price line. */
 function appleSays(view: PlanView, today: Date): PlanSays {
@@ -755,7 +760,7 @@ export function cancelAsk(view: PlanView, today: Date, native: boolean): { goes:
   const stays = "Every recording and star, and your days\u00a0in\u00a0a\u00a0row.";
   if (view.declined) return { goes: `Premium, now.${anew}`, stays: `${stays} What was declined is never taken.`, again: false };
   const end = spokenEndOf(view, today);
-  return { goes: `Numbers past ${DAILY_GRANT}\u00a0a\u00a0day, and your Log past ${FREE_DAYS}\u00a0days, ${end ? `on ${end}` : "when this month ends"}.${anew}`, stays, again: true };
+  return { goes: `Scores past ${DAILY_GRANT}\u00a0a\u00a0day, and your Log past ${FREE_DAYS}\u00a0days, ${end ? `on ${end}` : "when this month ends"}.${anew}`, stays, again: true };
 }
 export const CANCEL_COPY = { title: "Cancel Premium?", action: "Cancel it", keep: "Keep Premium" } as const;
 
@@ -768,11 +773,9 @@ export const CANCEL_COPY = { title: "Cancel Premium?", action: "Cancel it", keep
 export const CODE_LINE = "Yay! You’ve got Premium 🎉";
 export const CODE_EXPLORE = "Explore";
 
-/** Settings, Plan, where there is no plan that runs. */
+/** Settings, Plan, where there is no plan that runs (on the free one it is a sheet, components/premium/FreeSheet.tsx). */
 export const PLAN_PAGE = {
   free: "You’re on the free plan",
-  /** Where nothing is for sale: every browser while Checkout is shut, and an app with no store. */
-  shut: "Premium isn’t open yet.",
   name: NAME,
   code: "It came with an invite code. It’s yours to keep, and nothing renews.",
   games: "Go to Games",

@@ -15,7 +15,6 @@ import {
   testerDoor,
   themeWord,
   withFocus,
-  workingLine,
 } from "./settings-index";
 import { CANCEL_QUESTION, FAQ, NATIVE_REMINDER_ANSWER, faqFor } from "@/content/help";
 import { KEPT, STORED, problemMailto } from "@/content/settings-help";
@@ -65,32 +64,24 @@ describe("what the index's rows say", () => {
     expect(canEverRing({ ...here, app: true, plugin: "yes", notifications: false })).toBe(true);
   });
 
-  it("says when it rings under the hour it is set to, and never that it is on the hour where it is not", () => {
+  it("says when it comes in words anybody would use, and never that it is on the hour where it is not", () => {
     const clock = (h: number) => `${h % 12 || 12} ${h < 12 ? "am" : "pm"}`;
-    expect(ringsWords("server", 18, [18, 19, 20], clock)).toBe("It rings between 6 and 8 pm, once, and only if you haven’t talked.");
-    expect(ringsWords("phone", 11, [11, 12, 13], clock)).toBe("It rings between 11 and 1 pm, once, and only if you haven’t talked.");
-    expect(ringsWords("server", 21, [21], clock)).toBe("It rings at 9 pm, once, and only if you haven’t talked.");
-    expect(ringsWords("server", 18, [18, 19, 20], (h) => `${h}:00`)).toBe("It rings between 18:00 and 20:00, once, and only if you haven’t talked.");
+    const says = (...hours: number[]) => ringsWords("server", hours[0], hours, clock);
+    expect(says(20, 21, 22)).toBe("One a day, between 8 and 10 in the evening, and only if you haven’t talked.");
+    expect(says(7, 8, 9)).toBe("One a day, between 7 and 9 in the morning, and only if you haven’t talked.");
+    // "Between 10 and 12 pm" was the middle of the night to somebody.
+    expect(says(10, 11, 12)).toBe("One a day, between 10 in the morning and noon, and only if you haven’t talked.");
+    expect(says(11, 12, 13)).toContain("between 11 in the morning and 1 in the afternoon");
+    expect(says(12, 13, 14)).toContain("between noon and 2 in the afternoon");
+    expect(says(16, 17, 18)).toContain("between 4 in the afternoon and 6 in the evening");
+    expect(says(21)).toBe("One a day, at 9 in the evening, and only if you haven’t talked.");
+    expect(says(21, 22, 23)).toContain("between 9 in the evening and 11 at night");
+    // A clock that says 20 is answered in its own way of saying it.
+    expect(ringsWords("phone", 18, [18, 19, 20], (h) => `${h}`)).toBe("One a day, between 18:00 and 20:00, and only if you haven’t talked.");
     // A tab of a browser rings itself, on the hour, and only while it is there.
-    expect(ringsWords("tab", 18, [18, 19, 20], clock)).toBe("It rings at 6 pm, if Ethos is open in a tab and you haven’t talked.");
+    expect(ringsWords("tab", 18, [18, 19, 20], clock)).toBe("One a day, at 6 in the evening, if Ethos is open in a tab and you haven’t talked.");
     expect(ringsWords("server", 23, [], clock)).toMatch(/quiet hours, so nothing comes/);
-  });
-
-  it("says what a pick does, and never promises it before the skill they are on is finished (lib/life.ts)", () => {
-    const on = { name: "Fillers", left: 4 };
-    expect(workingLine("Fillers", on)).toBe("Fillers, 4 recordings to go");
-    expect(workingLine("Fillers", { ...on, left: 1 })).toBe("Fillers, 1 recording to go");
-    expect(workingLine("Pace", on)).toBe("Fillers now, then Pace");
-    expect(workingLine(null, on)).toBe("Fillers, 4 recordings to go");
-    // Their recordings not read yet: what they picked, or nothing at all.
-    expect(workingLine("Pace", null)).toBe("Pace first");
-    expect(workingLine(null, null)).toBe("");
-    for (const line of [workingLine("Fillers", on), workingLine("Pace", on), workingLine(null, on)]) {
-      expect(gymWord(line), line).toBeNull();
-      expect(line).not.toMatch(/\u2014|\u2013/);
-      // It is one line of 17 beside him on the narrowest phone he stands on (app/globals.css .asks-line).
-      expect(line.length, line).toBeLessThanOrEqual(30);
-    }
+    for (let h = 0; h < 24; h++) expect(ringsWords("server", h, [h], clock), String(h)).not.toMatch(/\b[ap]m\b/);
   });
 
   it("says what they said about the two services and when, and never that something was not allowed", () => {
@@ -98,8 +89,8 @@ describe("what the index's rows say", () => {
     expect(consentWords({ yes: true, at: Date.parse("2026-12-03T10:00:00Z") }, false, now)).toEqual({ title: "You agreed on 3\u00a0December", line: "OpenAI turns your voice into words, Anthropic writes the feedback.", changes: true });
     expect(consentWords({ yes: true, at: Date.parse("2025-12-03T10:00:00Z") }, false, now).title).toBe("You agreed on 3\u00a0December 2025");
     // With no recordings there may be nobody who was ever asked, or somebody who took a yes back and deleted them all: it never says that nothing has been sent.
-    expect(consentWords({ yes: false, at: null }, true, now)).toEqual({ title: "Nothing is sent now", line: "I ask before your next number.", changes: false });
-    expect(consentWords({ yes: false, at: null }, false, now)).toEqual({ title: "Nothing is sent now", line: "I ask before your next number.", changes: true });
+    expect(consentWords({ yes: false, at: null }, true, now)).toEqual({ title: "Nothing is sent now", line: "I ask before your next score.", changes: false });
+    expect(consentWords({ yes: false, at: null }, false, now)).toEqual({ title: "Nothing is sent now", line: "I ask before your next score.", changes: true });
     for (const c of [{ yes: true, at: null }, { yes: true, at: Date.parse("2025-12-03T10:00:00Z") }, { yes: false, at: null }]) for (const none of [true, false]) {
       const { title, line } = consentWords(c, none, now);
       expect(`${title}. ${line}`).not.toMatch(/allowed|\u2014/i);

@@ -78,6 +78,19 @@ describe("where it lies", () => {
       expect(whole(n, w, 296).h, `${n} short`).toBeLessThanOrEqual(300);
     }
   });
+  it("never bends so sharply that its stripes would fold over each other, on a strip as wide as a phone or as a laptop", () => {
+    for (const w of [288, 361, 560, 700, 900]) for (const n of [12, 71, 314]) {
+      const { way, wide } = strip(n, w, 156, 120).shape;
+      for (let i = 1; i < way.pts.length - 1; i++) {
+        const [a, b, c] = [way.pts[i - 1], way.pts[i], way.pts[i + 1]];
+        const [p, q] = [Math.atan2(b[1] - a[1], b[0] - a[0]), Math.atan2(c[1] - b[1], c[0] - b[0])];
+        const turn = Math.abs(Math.atan2(Math.sin(q - p), Math.cos(q - p)));
+        const long = (Math.hypot(b[0] - a[0], b[1] - a[1]) + Math.hypot(c[0] - b[0], c[1] - b[1])) / 2;
+        /* where it leaves him it is thin, and behind him */
+        if (way.s[i] > wide && turn > 0.01) expect(long / turn, `${n} days, ${w} wide, ${Math.round(way.s[i])} along`).toBeGreaterThan(wide * 0.5);
+      }
+    }
+  });
   it("on the strip keeps a day at three across and a band at eighteen, and the oldest go in behind him: thirteen at the most", () => {
     for (const w of [288, 361]) for (const n of lengths.filter((n) => n >= 28)) {
       const { shape } = strip(n, w, 156, 120);

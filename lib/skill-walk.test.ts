@@ -157,7 +157,8 @@ describe("every one of these there has been", () => {
     const line = soFar("fillers", many, true)!;
     expect(line.bars).toHaveLength(13);
     expect(line).toMatchObject({ of: 88, first: "90", last: printed("fillers", 3) });
-    line.bars.forEach((b, i) => { if (i) expect(b).toBeLessThan(line.bars[i - 1]); });
+    /* fewer ums every time, and up is good on every line */
+    line.bars.forEach((b, i) => { if (i) expect(b).toBeGreaterThan(line.bars[i - 1]); });
   });
   it("says when the first of them was, and calls it day 1 only when it is", () => {
     const rows = [ums(6), ums(4)];

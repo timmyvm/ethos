@@ -111,7 +111,7 @@ for (const [name, width, height] of [["390", 390, 844], ["320", 320, 568]]) {
 
   const at = await ask();
   ok(`${name}: the confirm opens whole: what goes, the field and both keys`, at.whole, JSON.stringify(at.keys.map((k) => [k.text, Math.round(k.top), k.seen])));
-  ok(`${name}: it says what goes before the key that does it`, /^Goes Every recording, transcript and number on it, and the account\./.test(at.says), at.says.slice(0, 120));
+  ok(`${name}: it says what goes before the key that does it`, /^Goes Every recording, transcript and score on it, and the account\./.test(at.says), at.says.slice(0, 120));
   /* the field does not ask for the keyboard: it would come up over what they are about to lose */
   ok(`${name}: nothing is pressed or typed in for them`, at.on === "div", at.on);
   const [red, back] = at.keys;

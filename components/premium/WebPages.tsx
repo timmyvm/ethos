@@ -5,15 +5,15 @@ import type { PaywallAsk } from "@/components/Paywall";
 import { Chevron } from "@/components/press/icons";
 import { Key, KeyLink } from "@/components/press/Key";
 import type { Given } from "@/lib/paywall-gives";
-import { CODE_COPY, MANAGE_COPY, PAYWALL_COPY, calendarFromToday, ladderSentence, paywallStep, planSays, stepLabels, type PlanView } from "@/lib/plan-view";
+import { SHEET_V2_COPY } from "@/lib/paywall-v2-copy";
+import { CODE_COPY, MANAGE_COPY, PAYWALL_COPY, calendarFromToday, ladderSentence, paywallStep, planSays, stepLabels, wholeDates, type PlanView } from "@/lib/plan-view";
 import { authHref } from "@/lib/use-paywall-return";
 import { CodePage, type Code } from "./Code";
-import { Gives, MoreGives } from "./Gives";
-import { HisKey, NotNow, PremiumSheet } from "./PremiumSheet";
-import { Price } from "./Price";
+import { Crate } from "./Crate";
+import { ForSale, HisKey, NotNow, PremiumSheet } from "./PremiumSheet";
 import { PriceLine } from "./PriceLine";
+import { Rest } from "./Rest";
 import { Said } from "./Said";
-import { sheetTitle, underTitle } from "./title";
 import { YoureIn } from "./YoureIn";
 
 /**
@@ -21,17 +21,19 @@ import { YoureIn } from "./YoureIn";
  * that reads and asks Stripe; this half is only words and their order, so every state it
  * can be in is drawn, and held, by handing it the facts (lib/premium-words.test.ts).
  *
- * Three things Premium gives, big, then the price and how it goes down. At the foot,
- * whatever is scrolled: that it renews until it is cancelled and what a new plan starts
- * at, a line of its own for whatever went wrong, the key that agrees to it, and the way
- * out. Further down are the rest of what it gives, and the row for a code.
+ * The title is the price, what Premium opens is a crate of records (Crate.tsx), and under
+ * it is how the price goes down. All of that goes by whole under a thumb. At the foot,
+ * whatever is scrolled: that it renews until it is cancelled and what a new plan starts at,
+ * a line of its own for whatever went wrong, the key that agrees to it, and the way out. The
+ * price is in the title and in the small print, and nowhere else but on its own step.
+ * Further down are what free gives, what did not fit in the crate, and the row for a code.
  *
  * Somebody whose plan is held is told what is the matter, and there is no list and no
  * price on that page at all.
  */
 export type Phase = "ready" | "busy" | "error" | "needsAccount" | "code";
 
-export interface WebFacts extends Pick<PaywallAsk, "headline" | "taste" | "go"> {
+export interface WebFacts extends Pick<PaywallAsk, "go"> {
   today: Date;
   gives: Given;
   /** The month being looked at, 1 to 7. */
@@ -62,7 +64,7 @@ interface WebActs {
 /** The steps stand up once the sheet has nearly landed. */
 const STAND_MS = 260;
 
-export function WebPages({ headline, taste, go, today, gives, month, phase, opening, error, held, taken, code, here, onClose, onLeave, onDone, onGo, onMonth, onCode, start, openCard }: WebFacts & WebActs) {
+export function WebPages({ go, today, gives, month, phase, opening, error, held, taken, code, here, onClose, onLeave, onDone, onGo, onMonth, onCode, start, openCard }: WebFacts & WebActs) {
   const readout = paywallStep(month, today);
   const [names] = useState(() => stepLabels(calendarFromToday(today)));
   const frame = { onClose, onLeave };
@@ -116,13 +118,11 @@ export function WebPages({ headline, taste, go, today, gives, month, phase, open
     );
   }
 
-  const under = underTitle(headline, taste);
   return (
-    <PremiumSheet
+    <ForSale
       {...frame}
-      id="sell"
       look="paywall-web"
-      title={sheetTitle(headline)}
+      title={<span data-look="paywall-price"><span className="block">{PAYWALL_COPY.offer.price}</span> <span className="block">{PAYWALL_COPY.offer.then}</span></span>}
       foot={
         <>
           {/* The renewal and the reset, over the key that agrees to them (D40). */}
@@ -132,28 +132,24 @@ export function WebPages({ headline, taste, go, today, gives, month, phase, open
           <NotNow onClose={onClose} />
         </>
       }
+      more={
+        <>
+          <Rest {...gives} />
+          <button type="button" data-look="paywall-code" className="go-row mt-3" onClick={() => onCode(true)}>
+            <span className="min-w-0 flex-1">{CODE_COPY.row}</span>
+            <Chevron className="flex-none" />
+          </button>
+          <p data-look="paywall-closing" className="mt-3 text-caption text-ink-2">{PAYWALL_COPY.closing}</p>
+        </>
+      }
     >
-      <div className="sell">
-        {under ? <p className="text-body text-ink-2">{under}</p> : null}
-        <Gives rows={gives.three} />
-        <section aria-labelledby="paywall-price-head">
-          <h3 id="paywall-price-head" className="text-row">{PAYWALL_COPY.head}</h3>
-          {/* The slider says all of this itself (its valuetext). */}
-          <div aria-hidden="true" data-look="paywall-price" className="readout">
-            <Price cents={readout.cents} roll />
-            <p><b key={readout.dateLine}>{readout.dateLine}</b><small key={readout.monthLine}>{readout.monthLine}</small></p>
-          </div>
-          <PriceLine at={month} onPick={onMonth} names={names} late={STAND_MS} label={PAYWALL_COPY.sliderLabel} valueText={(n) => paywallStep(n, today).valueText} summary={ladderSentence()} />
-        </section>
-      </div>
-      <div className="sell-more">
-        <MoreGives rows={gives.more} />
-        <button type="button" data-look="paywall-code" className="go-row" onClick={() => onCode(true)}>
-          <span className="min-w-0 flex-1">{CODE_COPY.row}</span>
-          <Chevron className="flex-none" />
-        </button>
-        <p data-look="paywall-closing" className="mt-3 text-caption text-ink-2">{PAYWALL_COPY.closing}</p>
-      </div>
-    </PremiumSheet>
+      <Crate rows={gives.crate} title={SHEET_V2_COPY.plans} id="paywall-crate-head" />
+      <section aria-labelledby="paywall-price-head">
+        <h3 id="paywall-price-head" className="text-row">{PAYWALL_COPY.head}</h3>
+        {/* The slider says this itself (its valuetext), and the price is on the step it is on. */}
+        <p aria-hidden="true" key={readout.line} data-look="paywall-month" className="sell-says month-is">{wholeDates(readout.line)}</p>
+        <PriceLine at={month} onPick={onMonth} names={names} late={STAND_MS} label={PAYWALL_COPY.sliderLabel} valueText={(n) => paywallStep(n, today).valueText} summary={ladderSentence()} />
+      </section>
+    </ForSale>
   );
 }

@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { CAPPED_REASON, SCORED_BACK, SCORED_BENEFIT, SEE_PREMIUM } from "./allowance-copy";
+import { FREE_PLAN } from "@/components/premium/FreeSheet";
+import { LESSONS } from "@/content/lessons";
+import { CAPPED_REASON, FREE_DAYS, SCORED_BACK, SCORED_BENEFIT, SEE_PREMIUM } from "./allowance-copy";
 import { DAILY_GRANT, meter, type MeterState } from "./metering";
 import { webGives } from "./paywall-gives";
 import { SINCE_LINE } from "./since-day-one";
@@ -46,7 +48,7 @@ describe("no surface states the old one-a-day rule", () => {
     "components/Paywall.tsx",
     "components/RepResult.tsx",
     "components/you/PlanPlace.tsx",
-    "components/premium/FreePlan.tsx",
+    "components/premium/FreeSheet.tsx",
     "app/rep/page.tsx",
     "app/page.tsx",
     "app/you/page.tsx",
@@ -69,10 +71,10 @@ describe("no surface states the old one-a-day rule", () => {
   });
 
   it("the paywall's first benefit is built from the meter's number", () => {
-    expect(webGives(true).three[0]).toMatchObject({ name: "Every recording scored", more: `Free plan: ${DAILY_GRANT} a day` });
+    expect(webGives(true).crate[0]).toMatchObject({ name: "Every recording scored", more: `The free plan scores ${DAILY_GRANT} a\u00a0day` });
     expect(readFileSync("components/premium/WebSheet.tsx", "utf8")).toMatch(/webGives\(videoOffered\(false\), first\)/);
-    /* and the free plan's own page says it from the same number */
-    expect(readFileSync("components/premium/FreePlan.tsx", "utf8")).toMatch(/\{ n: DAILY_GRANT, what: "numbers a day"/);
+    /* and the free plan's own sheet says it from the same number */
+    expect(FREE_PLAN.map((line) => line.replaceAll("\u00a0", " "))).toEqual([`${DAILY_GRANT} scores a day, and stars after that.`, `The last ${FREE_DAYS} days of your Log, and day 1.`, `All ${LESSONS.length} lessons, and games every day.`]);
   });
 });
 

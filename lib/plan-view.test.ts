@@ -294,20 +294,17 @@ describe("the paywall's words", () => {
   it("reads each step today, with its date and its spoken value", () => {
     expect(paywallStep(1, TODAY)).toMatchObject({
       cents: 1299,
-      dateLine: "Today",
-      monthLine: "Month 1",
+      line: "Month 1, today",
       valueText: "Month 1, today, A$12.99",
     });
     expect(paywallStep(4, TODAY)).toMatchObject({
       cents: 999,
-      dateLine: "From 25 Jan",
-      monthLine: "Month 4",
+      line: "Month 4, from 25 Jan",
       valueText: "Month 4, from 25 January, A$9.99",
     });
     expect(paywallStep(7, TODAY)).toMatchObject({
       cents: 699,
-      dateLine: "From 25 Apr",
-      monthLine: "Month 7 on",
+      line: "Month 7 on, from 25 Apr",
       valueText: "Month 7 on, from 25 April, A$6.99",
     });
   });
@@ -319,9 +316,11 @@ describe("the paywall's words", () => {
   });
 
   it("keeps the spec's lines", () => {
-    expect(PAYWALL_COPY.start).toBe("Start at A$12.99 a month");
-    expect(PAYWALL_COPY.start).toContain(formatAud(FIRST_PRICE_CENTS));
-    expect(PAYWALL_COPY.start).toMatch(/ a month$/);
+    /* the price is the title's, in month 1's own figure whichever month is looked at, and the small print's */
+    expect(`${PAYWALL_COPY.offer.price} ${PAYWALL_COPY.offer.then}`.replaceAll("\u00a0", " ")).toBe("A$12.99 a month, and less each month");
+    expect(PAYWALL_COPY.offer.price).toContain(formatAud(FIRST_PRICE_CENTS));
+    expect(PAYWALL_COPY.caption).toContain(formatAud(FIRST_PRICE_CENTS));
+    expect(PAYWALL_COPY.start).toBe("Start Premium");
     expect(PAYWALL_COPY.caption).toBe(
       "Renews monthly until you cancel in the app. If a plan ends, the next starts at A$12.99."
     );
@@ -461,7 +460,7 @@ describe("Cancel Premium?", () => {
   it("says what goes and on what day, what a new plan starts at, and that everything they made stays", () => {
     expect(CANCEL_COPY).toEqual({ title: "Cancel Premium?", action: "Cancel it", keep: "Keep Premium" });
     expect(cancelAsk(view(ROWS.active3), TODAY, false)).toEqual({
-      goes: "Numbers past 3\u00a0a\u00a0day, and your Log past 7\u00a0days, on 24 November. A new plan starts at A$12.99.",
+      goes: "Scores past 3\u00a0a\u00a0day, and your Log past 7\u00a0days, on 24 November. A new plan starts at A$12.99.",
       stays: "Every recording and star, and your days\u00a0in\u00a0a\u00a0row.",
       again: true,
     });
@@ -476,7 +475,7 @@ describe("Cancel Premium?", () => {
   });
 
   it("names no price in the app", () => {
-    expect(cancelAsk(view(ROWS.active3), TODAY, true).goes).toBe("Numbers past 3\u00a0a\u00a0day, and your Log past 7\u00a0days, on 24 November.");
+    expect(cancelAsk(view(ROWS.active3), TODAY, true).goes).toBe("Scores past 3\u00a0a\u00a0day, and your Log past 7\u00a0days, on 24 November.");
     expect(cancelAsk(view(ROWS.pastDue), TODAY, true).goes).toBe("Premium, now.");
   });
 });
@@ -611,7 +610,7 @@ const sayings = (v: PlanView, native: boolean) => {
 
 describe("every string", () => {
   const strings: string[] = [
-    ...[PAYWALL_COPY, MANAGE_COPY, CANCEL_COPY, CODE_COPY, IN_COPY, NEWS_COPY, PLAN_PAGE, STORE_COPY].flatMap((o) => Object.values(o)),
+    ...[{ ...PAYWALL_COPY, offer: Object.values(PAYWALL_COPY.offer).join(" ") }, MANAGE_COPY, CANCEL_COPY, CODE_COPY, IN_COPY, NEWS_COPY, PLAN_PAGE, STORE_COPY].flatMap((o) => Object.values(o)),
     CODE_LINE,
     CODE_EXPLORE,
     DELETE_ANY_PLAN,
@@ -672,13 +671,13 @@ describe("the app's words", () => {
 });
 
 describe("Settings, Plan, where there is no plan that runs", () => {
-  it("has a line for each: the free plan, nothing for sale, a code, and one that is catching up", () => {
+  it("has a line for each: the free plan, a code, and one that is catching up, and no word about what is not for sale", () => {
     expect(PLAN_PAGE.free).toBe("You’re on the free plan");
-    expect(PLAN_PAGE.shut).toBe("Premium isn’t open yet.");
+    expect(Object.values(PLAN_PAGE).join(" ")).not.toMatch(/open yet|soon/i);
     expect(PLAN_PAGE.code).toBe("It came with an invite code. It’s yours to keep, and nothing renews.");
     expect(PLAN_PAGE.settling).toBe("Your plan is being updated. It’s right again in a minute.");
     /* a code is compared as it was typed (app/api/redeem) */
-    expect(CODE_COPY).toMatchObject({ row: "I have an invite code", head: "Invite code", help: "Exactly as you got it, capitals and all." });
+    expect(CODE_COPY).toMatchObject({ row: "I have a code", head: "Invite code", help: "Exactly as you got it, capitals and all." });
   });
 });
 

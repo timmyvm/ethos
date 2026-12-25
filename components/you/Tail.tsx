@@ -13,8 +13,11 @@ import { tailSays } from "@/lib/you";
 const TALL = { height: 156, him: 120 } as const;
 /** on a short phone, where the first of the skills has to be seen under it */
 const SHORT = { height: 116, him: 90 } as const;
+/** and on a computer, where it goes right across and there is the room for it */
+const WIDE = { height: 208, him: 160 } as const;
 
-const isShort = () => window.innerHeight < 640;
+type Size = { height: number; him: number };
+const sizeHere = (): Size => (window.innerHeight < 640 ? SHORT : window.innerWidth >= 1100 && window.innerHeight >= 860 ? WIDE : TALL);
 
 /**
  * The days in a row, and nothing else on the page is as big: all of his tail, across it,
@@ -29,8 +32,15 @@ const isShort = () => window.innerHeight < 640;
 export function Tail({ run, failed, onOpen }: { /** null is not known */ run: TailRun | null; failed: boolean; onOpen: () => void }) {
   /* taken as it is drawn where the page is not the server's, so a tab that comes in under a thumb is as tall as it will be */
   const warm = useWarm();
-  const [size, setSize] = useState<{ height: number; him: number }>(() => (warm && isShort() ? SHORT : TALL));
-  useLayoutEffect(() => { if (isShort()) setSize(SHORT); }, []);
+  const [size, setSize] = useState<Size>(() => (warm ? sizeHere() : TALL));
+  useLayoutEffect(() => {
+    let wide = 0;
+    /* a phone that is only shorter than it was has its keyboard up */
+    const fit = () => { if (window.innerWidth === wide && wide < 1100) return; wide = window.innerWidth; setSize(sizeHere()); };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, []);
   if (!run) {
     const { him } = strip(0, 361, size.height, size.him);
     return (

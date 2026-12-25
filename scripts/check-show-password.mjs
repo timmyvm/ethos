@@ -5,6 +5,10 @@
  * or moving the caret, says Hide, hides again, and sending the form puts
  * the dots back so a password manager sees a password field.
  *
+ * And signing in with nothing but a keyboard: from the email, Tab goes to the
+ * password, to Show, to the key and only then to the way to a new one, though
+ * that is drawn right under the password; and Enter in either field signs in.
+ *
  *   NEXT_PUBLIC_SUPABASE_URL=http://supabase.local \
  *   NEXT_PUBLIC_SUPABASE_ANON_KEY=anon npx next dev -p 3123
  *   PLAYWRIGHT_MODULE=/opt/node22/lib/node_modules/playwright/index.mjs \
@@ -55,6 +59,32 @@ for (const theme of ["light", "dark"]) for (const path of ["/signup", "/signin"]
   await page.waitForTimeout(300);
   const sent = await field.getAttribute("type", { timeout: 1500 }).catch(() => "no field");
   ok(`${theme} ${path}: sending the form puts the dots back`, shown === "text" && sent === "password", `${shown}, then ${sent}`);
+  await context.close();
+}
+/* A keyboard and nothing else, as on a laptop. The way to a new password was between the two fields, so what was typed after Tab went nowhere, and Enter opened its page. */
+for (const [w, h] of [[393, 852], [1280, 800]]) for (const from of ["email", "password"]) {
+  const context = await browser.newContext({ viewport: { width: w, height: h }, serviceWorkers: "block" });
+  const sent = [];
+  await context.addInitScript(() => { const c = document.createElement("style"); c.textContent = "nextjs-portal{display:none!important}"; document.addEventListener("DOMContentLoaded", () => document.head.appendChild(c)); });
+  await context.route("http://supabase.local/**", async (route) => { const r = route.request(); if (/\/token\?grant_type=password/.test(r.url())) sent.push(r.postDataJSON()); return supabaseRoute(route).catch(() => {}); });
+  const page = patient(await context.newPage());
+  await page.goto(`${BASE}/signin`);
+  await (await byEmail(page)).focus();
+  const on = () => page.evaluate(() => { const el = document.activeElement; return el.id || el.getAttribute("aria-label") || (el.querySelector(".key-now") ?? el).textContent.trim(); });
+  const at = `${w} wide, Enter in the ${from}`;
+  await page.keyboard.type("tim@example.com");
+  await page.keyboard.press("Tab");
+  ok(`${at}: Tab goes from the email to the password`, (await on()) === "password", await on());
+  await page.keyboard.type("my red bike");
+  const went = [];
+  for (let i = 0; i < 3; i++) { await page.keyboard.press("Tab"); went.push(await on()); }
+  ok(`${at}: then to Show, to the key, and last to the way to a new one`, went.join(" > ") === "Show password > Sign in > Forgot your password?", went.join(" > "));
+  const under = await page.evaluate(() => { const box = document.querySelector("#password").getBoundingClientRect(), way = [...document.querySelectorAll("a")].find((a) => /^Forgot/.test(a.textContent)).getBoundingClientRect(), key = document.querySelector("[type=submit]").getBoundingClientRect(); return { below: Math.round(way.top - box.bottom), left: Math.round(way.left - box.left), over: Math.round(key.top - way.bottom) }; });
+  ok(`${at}: which is drawn under the password's box, at its left, and over the key`, under.below >= 4 && under.below <= 16 && Math.abs(under.left) <= 1 && under.over > 8, JSON.stringify(under));
+  await page.locator(`#${from}`).focus();
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(1500);
+  ok(`${at}: signs in with what was typed`, sent.length === 1 && sent[0].email === "tim@example.com" && sent[0].password === "my red bike", `${sent.length} sent, at ${page.url()}`);
   await context.close();
 }
 /* Settings' Password page (#479): the password now and the new one, each with Show. */

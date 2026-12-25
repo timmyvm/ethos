@@ -252,7 +252,6 @@ if (want("shut")) {
   await page.keyboard.press("Control+k");
   await sleep(700);
   ok("the recorder keeps the keyboard: no menu", (await menu(page)) === null);
-  ok("and no hint", !(await page.locator(".command-hint").isVisible()));
   await page.keyboard.press("1");
   await sleep(400);
   ok("and no tab by number", path(page) === "/rep");
@@ -277,44 +276,21 @@ if (want("shut")) {
   await go(page, "/welcome", ".landing");
   await page.keyboard.press("Control+k");
   await sleep(700);
-  ok("the introduction keeps the keyboard: no menu, no hint", (await menu(page)) === null && !(await page.locator(".command-hint").isVisible()));
+  ok("the introduction keeps the keyboard: no menu", (await menu(page)) === null);
   await context.close();
 }
 
-// ---- 4. the hint ---------------------------------------------------------------
-if (want("hint")) {
-  const { context, page } = await open();
-  await go(page, "/");
-  const hint = await page.evaluate(() => {
-    const h = document.querySelector(".command-hint");
-    const key = h?.querySelector("button.key");
-    if (!key) return null;
-    const r = key.getBoundingClientRect();
-    const column = document.querySelector("main").getBoundingClientRect();
-    /* A small key is drawn shorter than it is heard (globals.css `.key[data-size="s"]::after`). */
-    let heard = 0;
-    for (let y = Math.floor(r.top) - 10; y < r.bottom + 10; y++) if (key.contains(document.elementFromPoint((r.left + r.right) / 2, y))) heard++;
-    /* at the foot of the rail, over neither the page nor a tab */
-    const tabs = [...document.querySelectorAll("nav.tabs .tab")].map((t) => t.getBoundingClientRect());
-    const clear = [column, ...tabs].every((t) => r.right <= t.left || r.left >= t.right || r.bottom <= t.top || r.top >= t.bottom);
-    return { shown: getComputedStyle(h).display !== "none", text: key.textContent, heard, clear, keys: key.getAttribute("aria-keyshortcuts") };
-  });
-  ok("a desktop window shows the hint: a small key over neither the page nor a tab, heard 44px tall, naming its shortcut", !!hint?.shown && hint.clear && hint.heard >= 44 && /Search/.test(hint.text) && /K/.test(hint.text) && /\+K$/.test(hint.keys ?? ""), JSON.stringify(hint));
-  await page.locator(".command-hint .key").click();
-  await page.waitForSelector(".command-sheet", { timeout: 8000 }).catch(() => {});
-  ok("and a click on it opens the menu", (await menu(page)) !== null);
-  await context.close();
-}
-if (want("hint")) {
-  const { context, page } = await open({ phone: true });
-  await go(page, "/");
-  const shown = await page.evaluate(() => {
-    const h = document.querySelector(".command-hint");
-    return h ? getComputedStyle(h).display !== "none" : false;
-  });
-  const fetched = await page.evaluate(() => performance.getEntriesByType("resource").some((r) => /CommandSheet/.test(r.name)));
-  ok("a phone draws no hint and never fetches the sheet", !shown && !fetched);
-  await context.close();
+// ---- 4. nothing says it is there ------------------------------------------------
+if (want("quiet")) {
+  /* four places to go, all of them in the rail: a box to search them in at the foot of it was one more way to do the same thing (25 Dec) */
+  for (const phone of [false, true]) {
+    const { context, page } = await open(phone ? { phone } : {});
+    await go(page, "/");
+    const says = await page.evaluate(() => [...document.querySelectorAll("button, a, input, kbd")].filter((e) => /search|(ctrl|⌘) ?k/i.test(`${e.textContent} ${e.getAttribute("aria-label") ?? ""} ${e.getAttribute("placeholder") ?? ""}`)).map((e) => e.outerHTML.slice(0, 80)));
+    ok(`${phone ? "a phone" : "a computer"} has nothing on it that says Search`, says.length === 0, says.join());
+    if (phone) ok("and never fetches the sheet", !(await page.evaluate(() => performance.getEntriesByType("resource").some((r) => /CommandSheet/.test(r.name)))));
+    await context.close();
+  }
 }
 
 await browser.close();

@@ -370,7 +370,7 @@ export function Disc({ grooves, gold = NONE, cutting = false, hush = false, fres
     /* the arm, the microphone at the top of it and the paw that has hold of it. The other paw is on the edge, and stays there. */
     for (const part of rc.querySelectorAll("[data-arm]")) part.animate([{ translate: "0 -17px" }, { translate: "0 1.5px", offset: 0.7 }, { translate: "0 0" }], { id: CARRIED, duration: CUT_MS.down, easing: "cubic-bezier(0.5, 0, 0.9, 0.6)" });
     /* he comes up from behind it, once the one of him on the page before has gone */
-    rc.querySelector(".rc-him")?.animate([{ translate: "0 64%" }, { translate: "0 64%", offset: 0.24, easing: "cubic-bezier(0.2, 0.7, 0.3, 1)" }, { translate: "0 -5%", offset: 0.72, easing: "ease-in-out" }, { translate: "0 0" }], { id: CARRIED, duration: 460 });
+    rc.querySelector(".rc-him")?.animate([{ translate: "0 84%" }, { translate: "0 84%", offset: 0.24, easing: "cubic-bezier(0.2, 0.7, 0.3, 1)" }, { translate: "0 -5%", offset: 0.72, easing: "ease-in-out" }, { translate: "0 0" }], { id: CARRIED, duration: 460 });
     haptic("detent");
     /* where the needle is, and he looks at it */
     const { left, top: high, width } = el.getBoundingClientRect(), [x, y] = polar(laid.current.r, laid.current.at);

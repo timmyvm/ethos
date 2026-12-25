@@ -83,8 +83,6 @@ const PLAY = { label: "Play Interview", href: "/games/interview" };
 /** Every state of the web's sheet, by name. */
 export const WEB: Record<string, ReactElement> = {
   rest: web(),
-  asked: web({ headline: "Your first recording is still here" }),
-  tasted: web({ headline: "Interview, any day", taste: "With Premium, or play it free tomorrow." }),
   pressedSkills: web({ gives: webGives(false, "skills") }),
   busy: web({ phase: "busy" }),
   error: web({ phase: "error", error: "It didn’t open. Nothing was charged." }),
@@ -108,6 +106,7 @@ export const APP: Record<string, ReactElement> = {
   trial: app(),
   monthly: app({ picked: PREMIUM_MONTHLY }),
   trialSilent: app({ reach: "denied" }),
+  counted: app({ spine: { n: 82, first: new Date(2026, 9, 16) } }),
   noTrial: app({ plans: plans(false) }),
   trialOff: app({ copyOn: false }),
   tasted: app({ plans: plans(false), headline: "Interview, any day", taste: "With Premium, or play it free tomorrow." }),

@@ -87,7 +87,7 @@ export default function ForgotPage() {
   return (
     <AuthPage
       title="Forgot your password?"
-      line="We’ll send you a link to set a new one."
+      line="I’ll send you a link to set a new one."
       onBack={() => (pathUnder() ? goBack() : router.push("/signin"))}
       onSubmit={submit}
       foot={<Key type="submit" wants="Write your email" disabled={email.trim() === ""} busy={busy}>Send me the link</Key>}

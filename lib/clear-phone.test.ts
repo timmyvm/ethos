@@ -177,7 +177,7 @@ describe("what a page was still holding", () => {
     expect(let_go).toHaveBeenCalledTimes(4);
   });
   it("the number that stood in the Log last goes with all of them, and stays when one goes", () => {
-    holdLast({ id: "r-9", number: "662", caption: "out of 1000" });
+    holdLast({ id: "r-9", number: "662", caption: { is: "your last score, out of 1000", news: null } });
     clearPhone("recording");
     expect(lastInLog()?.number).toBe("662");
     clearPhone("recordings");

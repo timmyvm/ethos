@@ -19,6 +19,8 @@ const edge = (id: string, more?: CSSProperties) => ({ "--ink-at": EDGE[id], ...m
 
 /** as many as stand on the page itself */
 const ON_PAGE = 3;
+/** letters of a name that are one line under a picture on every phone: one says what it counted, and takes three */
+const ONE_LINE = 13;
 
 /**
  * What they have earned: the newest three on the page, and under them the one that is
@@ -73,7 +75,7 @@ function Won({ a, here = "is", at = false, onOpen }: { a: Achievement; here?: "w
     <li>
       <button type="button" className="you-thing" data-press="" data-badge={a.id} data-at={at ? "" : undefined} aria-haspopup="dialog" onClick={() => onOpen(a)}>
         <span aria-hidden="true" className={here === "lands" ? "land" : undefined} style={edge(a.id, here === "waits" ? { opacity: 0 } : undefined)}>{EARNED[a.id]}</span>
-        <b>{a.name}</b>
+        <b data-long={a.name.length > ONE_LINE ? "" : undefined}>{a.name}</b>
         <small><span className="sr-only">Earned </span>{wonOn(a.won!.at)}</small>
       </button>
     </li>

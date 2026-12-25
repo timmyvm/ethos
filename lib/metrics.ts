@@ -311,11 +311,10 @@ export function detectPauses(words: Word[], segments?: Segment[]): Pause[] {
  * verbatim repeats separately (Bortfeld 1.94 and 1.47 per 100 words),
  * and this function returns their sum.
  *
- * The narrower reading — the run-up repeats and the LANDING changes —
- * is the one the copy and the lesson describe, and it is the one worth
- * having. Changing it moves every score already in the log, so it is on
- * the list in docs/percentiles.md rather than done here, and until then
- * the norm describes what the code does instead of what it should do.
+ * This was the count until 25 December 2026, and a recording from before
+ * then is still read back with it. A recording made since is counted by
+ * lib/restarts.ts, which takes these and keeps the ones somebody would
+ * hear: "at the end of the day" is in here, and is not a restart.
  *
  * Only near-adjacent repeats count either way. Saying the same phrase
  * again a paragraph later is a vocabulary question, and `rangeScore`
@@ -547,7 +546,9 @@ export function isScorable(s: Substance): boolean {
 export function computeMetrics(
   words: Word[],
   durationS: number,
-  segments?: Segment[]
+  segments?: Segment[],
+  /** How many sentences were started twice, from whoever has what was said as it is written, full stops and all (lib/restarts.ts). Without it they are counted off the bare words, which takes in plenty that are not. */
+  restarts?: number
 ): RepMetrics {
   const dur =
     durationS > 0 ? durationS : words.length ? words[words.length - 1].end : 0;
@@ -559,7 +560,7 @@ export function computeMetrics(
   const fillerCount = fillers.length;
   const fillersPerMin = minutes > 0 ? fillerCount / minutes : 0;
   const filledPauseCount = fillers.filter((f) => FILLED_PAUSES.has(f.word)).length;
-  const repairCount = detectRepairs(words);
+  const repairCount = restarts ?? detectRepairs(words);
   const unvoicedHesitations = countUnvoicedHesitations(pauses);
   const repairsPerMin = minutes > 0 ? repairCount / minutes : 0;
   const disfluenciesPerMin =

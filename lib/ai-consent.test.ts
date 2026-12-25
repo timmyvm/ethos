@@ -18,6 +18,7 @@ const h = vi.hoisted(() => ({
 }));
 vi.mock("./supabase-browser", () => ({ supabaseBrowser: () => h.client }));
 
+const { sessionKey } = await import("./phone-session");
 const {
   AI_CONSENT_COPY,
   AI_CONSENT_HEADER,
@@ -36,6 +37,8 @@ const {
   watchAsking,
   isAiConsentRefusal,
   onAiConsentAsk,
+  saidYes,
+  waitsForYes,
   withdrawAiConsent,
 } = await import("./ai-consent");
 
@@ -54,9 +57,9 @@ function memoryStorage(): Storage {
   };
 }
 
-/** A signed-in session whose metadata is `meta`, and the writes made to it. */
-function signedIn(meta: Record<string, unknown> = {}, fail: { update?: boolean; refresh?: boolean } = {}) {
-  const user = { id: "u1", user_metadata: { ...meta } };
+/** A signed-in session whose metadata is `meta`, and the writes made to it. `who` is another account, or a guest's. */
+function signedIn(meta: Record<string, unknown> = {}, fail: { update?: boolean; refresh?: boolean } = {}, who: { id?: string; is_anonymous?: boolean } = {}) {
+  const user = { id: "u1", is_anonymous: false, ...who, user_metadata: { ...meta } };
   const writes: Record<string, unknown>[] = [];
   let refreshes = 0;
   h.client = {
@@ -74,10 +77,14 @@ function signedIn(meta: Record<string, unknown> = {}, fail: { update?: boolean; 
       },
     },
   };
+  /* and the phone's own copy of it, which is all there is to read with no signal */
+  window.localStorage.setItem(sessionKey()!, JSON.stringify({ access_token: "t", user }));
   return { user, writes, refreshes: () => refreshes };
 }
+const signal = (on: boolean) => vi.stubGlobal("navigator", { onLine: on });
 
 beforeEach(() => {
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://supabase.local");
   h.client = null;
   const [localStorage, sessionStorage] = [memoryStorage(), memoryStorage()];
   vi.stubGlobal("window", { localStorage, sessionStorage });
@@ -85,6 +92,7 @@ beforeEach(() => {
   vi.stubGlobal("sessionStorage", sessionStorage);
 });
 afterEach(() => {
+  vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -266,13 +274,86 @@ describe("Agree and Withdraw", () => {
   });
 });
 
+/*
+ * "It said 'It sends itself when you're back'. It did not. It was waiting for me." (somebody with a small old iPhone, 25 Dec)
+ * What the phone says of a recording with no signal has to be so, and a yes said with none has to count.
+ */
+describe("with no signal", () => {
+  it("knows at once, from the phone, whether they have said yes, and asks no server", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    signal(false);
+    expect([saidYes(), await waitsForYes()]).toEqual([false, true]);
+    signedIn({});
+    expect([saidYes(), await waitsForYes()]).toEqual([false, true]);
+    signedIn({ [AI_CONSENT_KEY]: { v: AI_CONSENT_VERSION, at: "t" } });
+    expect([saidYes(), await waitsForYes()]).toEqual([true, false]);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("a yes waits on the phone, for the account it was said in and no other, and goes on it the first time there is a signal", async () => {
+    signal(false);
+    const s = signedIn();
+    expect(await agreeAiConsent()).toBe(true);
+    expect(s.writes).toEqual([]);
+    expect([saidYes(), await aiConsentHere(), await waitsForYes()]).toEqual([true, true, false]);
+    const said = (await aiConsentSaid()).at;
+    expect(said).not.toBeNull();
+    /* it is not sent as anybody's who has no session */
+    expect(deviceConsentHeaders()).toEqual({});
+    signedIn({}, {}, { id: "u2" });
+    expect([saidYes(), await aiConsentHere()]).toEqual([false, false]);
+    signal(true);
+    const back = signedIn();
+    expect(await aiConsentHere()).toBe(true);
+    expect(back.writes).toHaveLength(1);
+    /* the day they said it, not the day there was a signal */
+    expect(Date.parse((back.writes[0][AI_CONSENT_KEY] as { at: string }).at)).toBe(said);
+    expect(window.localStorage.getItem("ethos.aiConsent")).toBeNull();
+    expect(await aiConsentHere()).toBe(true);
+    expect(back.writes).toHaveLength(1);
+  });
+
+  it("one that could not be put on the account goes on waiting, and is no yes to a server until it is", async () => {
+    signal(false);
+    signedIn();
+    await agreeAiConsent();
+    signal(true);
+    signedIn({}, { update: true });
+    expect(await aiConsentHere()).toBe(false);
+    expect(window.localStorage.getItem("ethos.aiConsent")).not.toBeNull();
+  });
+
+  it("said before there was anybody, it is the guest's whose recording it was said for: they are not asked again, and the next guest on that phone is", async () => {
+    signal(false);
+    expect(await agreeAiConsent()).toBe(true);
+    expect(deviceConsentHeaders()).toEqual({ [AI_CONSENT_HEADER]: String(AI_CONSENT_VERSION) });
+    signal(true);
+    const account = signedIn({}, {}, { id: "a1" });
+    expect([saidYes(), await aiConsentHere()]).toEqual([false, false]);
+    expect(account.writes).toEqual([]);
+    const guest = signedIn({}, {}, { id: "g1", is_anonymous: true });
+    expect(saidYes()).toBe(true);
+    expect(await aiConsentHere()).toBe(true);
+    expect(guest.writes).toHaveLength(1);
+    const next = signedIn({}, {}, { id: "g2", is_anonymous: true });
+    expect([saidYes(), await aiConsentHere()]).toEqual([false, false]);
+    expect(next.writes).toEqual([]);
+  });
+
+  it("taken back, it is gone from the phone as well", async () => {
+    signal(false);
+    signedIn();
+    await agreeAiConsent();
+    await withdrawAiConsent();
+    expect(saidYes()).toBe(false);
+  });
+});
+
 describe("the sheet's words (COPY-RULES)", () => {
   const all = [
     ...Object.values(AI_CONSENT_COPY.title),
     ...AI_PROCESSORS.map((p) => p.line),
-    AI_CONSENT_COPY.word,
-    AI_CONSENT_COPY.wordToo,
-    AI_CONSENT_COPY.wordNo,
     AI_CONSENT_COPY.first,
     AI_CONSENT_COPY.close,
     AI_CONSENT_COPY.privacy,
@@ -304,10 +385,8 @@ describe("the sheet's words (COPY-RULES)", () => {
     expect(help).toContain(AI_CONSENT_COPY.close);
   });
 
-  /* There is one yes, kept once: agreeing to a sentence is agreeing to be scored, and the sheet a word is in says so. */
-  it("before a better word says what that one sends, and that it is the same yes", () => {
-    expect(AI_CONSENT_COPY.word).toMatch(/this sentence to Anthropic\.$/);
-    for (const { name } of AI_PROCESSORS) expect(AI_CONSENT_COPY.wordToo).toContain(name);
-    expect(AI_CONSENT_COPY.wordToo).toMatch(/^The same yes/);
+  it("is called for where it is asked, and before the first recording it is “Before you talk”", () => {
+    expect(AI_CONSENT_COPY.title.first).toBe("Before you talk");
+    expect(AI_CONSENT_COPY.title.recorder).toBe("Before I score this");
   });
 });

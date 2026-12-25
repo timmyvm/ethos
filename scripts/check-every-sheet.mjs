@@ -57,7 +57,7 @@ export const DOORS = {
   /* by its address, which every link back to it is: what is in the row under the record is not always the lessons */
   "lessons": { file: "components/lessons/LessonsSheet.tsx", at: "/?lessons", rows: () => F.lifeRows(12), by: true, go: () => {} },
   "gold": { file: "components/home/ShelfSheet.tsx", at: "/", rows: () => F.lifeRows(82), go: async (page) => { await page.locator("button.rc-gold").waitFor({ timeout: 25_000 }); await sleep(500); await page.evaluate(() => { const b = document.querySelector("button.rc-gold"); b.focus(); b.click(); }); } },
-  "consent": { file: "components/AiConsentGate.tsx", at: "/", seed: waiting, context: asksForAYes, set: { "ethos.aiConsent": "" }, rows: () => F.lifeRows(12), go: press("[data-row=waiting]", 1500) },
+  "consent": { file: "components/AiConsentGate.tsx", at: "/", seed: waiting, context: asksForAYes, set: F.UNASKED, rows: () => F.lifeRows(12), go: press("[data-row=waiting]", 1500) },
   "every-number": { file: "components/result/Every.tsx", at: "/rep?lesson=the-cold-open&q=1", context: analysed(), go: async (page) => { await scored(page); await whole(page); await press("[data-glance-door]")(page); } },
   "word-in-every-number": { file: "components/WordSheet.tsx", at: "/rep?lesson=the-cold-open&q=1", context: async (c) => { await analysed()(c); await words(c); }, over: 2, go: async (page) => { await DOORS["every-number"].go(page); await sleep(900); await page.locator(`[data-look=every-number] ${WORD}`).first().scrollIntoViewIfNeeded(); await press(`[data-look=every-number] ${WORD}`)(page); } },
   "word-in-a-stored-one": { file: "components/WordSheet.tsx", at: "/rep/s-kept", extra: () => [KEPT], context: words, go: async (page) => { await page.locator(WORD).first().scrollIntoViewIfNeeded({ timeout: 25_000 }); await press(WORD)(page); } },
@@ -71,8 +71,9 @@ export const DOORS = {
   "level": { file: "components/rep/LevelKey.tsx", at: "/rep?game=qa&level=2", games: true, go: press("main [data-level]") },
   "topic": { file: "components/games/TopicSheet.tsx", at: "/boss", plan: "code", go: named("Pick a topic") },
   /* Premium's: a browser has nothing for sale while Checkout is shut, so its sheet is opened there on the two things it says all the same, a code and that it is theirs */
+  "free-plan": { file: "components/premium/FreeSheet.tsx", at: "/settings", go: press("[data-look=settings-plan]") },
   "cancel-premium": { file: "app/settings/plan/page.tsx", at: "/settings/plan", plan: "active3", go: named("Cancel Premium") },
-  "code": { file: "components/premium/Code.tsx", at: "/settings/plan", go: press("[data-look=premium-code-door]") },
+  "code": { file: "components/premium/Code.tsx", at: "/settings/help", go: press("[data-look=premium-code-door]") },
   /* its own bench: the one sheet that comes late today is Premium's, and in a browser nothing is for sale */
   "never-came": { file: "components/ui/Late.tsx", at: "/workbench/wrong?of=never", go: press("main .key") },
   "youre-in": { file: "components/premium/YoureIn.tsx", at: "/you?checkout=done", plan: "month1", by: true, go: () => {} },
@@ -155,7 +156,7 @@ async function check(browser, name, look, dir, ok) {
     await sleep(250);
     const now = await page.evaluate(() => {
       const top = [...document.querySelectorAll(".sheet-scrim")].at(-1) ?? null; const e = document.activeElement; const on = e && e !== document.body ? (e.getAttribute("aria-label") ?? e.textContent ?? "").trim().slice(0, 40) || e.tagName : null;
-      return { sheets: document.querySelectorAll(".sheet-scrim").length, inert: document.querySelectorAll("body > [inert]:not(.command-hint)").length, top: !top?.hasAttribute("inert"), locked: document.body.style.overflow === "hidden", on, inTop: !top || top.contains(e) };
+      return { sheets: document.querySelectorAll(".sheet-scrim").length, inert: document.querySelectorAll("body > [inert]").length, top: !top?.hasAttribute("inert"), locked: document.body.style.overflow === "hidden", on, inTop: !top || top.contains(e) };
     });
     ok(`${at}: Escape puts ${left ? "only the top one" : "it"} away`, gone && now.sheets === left, JSON.stringify(now));
     ok(`${at}: and what is under it is as it was`, left ? now.top && now.inTop && now.locked : !now.inert && !now.locked, JSON.stringify(now));

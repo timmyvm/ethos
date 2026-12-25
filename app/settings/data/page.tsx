@@ -1,9 +1,8 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { AiConsentGate } from "@/components/AiConsentGate";
-import { AllGone } from "@/components/settings/Leaving";
+import { AllGone, DeleteAccount, GuestLeaving } from "@/components/settings/Leaving";
 import { InfoRow, KeyRow, LinkRow, PAGE_CLASS, Section } from "@/components/settings/Rows";
 import { Confirm, NO_UNDO, RedRow } from "@/components/ui/Confirm";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
@@ -43,23 +42,26 @@ function sizeLabel(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+/** How long the key that saved the file says so, before it can save another. */
+const SAID_MS = 2000;
+
 const recordings = (n: number) => (n === 1 ? "1 recording" : `${n.toLocaleString("en-AU")} recordings`);
 
 /**
  * Privacy and data (#479): what Ethos keeps, said plainly (#452); what somebody said about
  * the two services that score them, and changing it (plan P2b; App Review 5.1.1(ii));
- * a copy to keep, as one file (in the iPhone app, handed to the share sheet); and every recording
- * deleted with the account kept (app/api/recordings). Deleting the account itself is on the
- * page about the account and nowhere else, and there is a row here that goes to it.
+ * a copy to keep, as one file (in the iPhone app, handed to the share sheet); every recording
+ * deleted with the account kept (app/api/recordings); and the account itself, asked about here
+ * and now, by the same row that is at the foot of the page about it
+ * (components/settings/Leaving.tsx `DeleteAccount`).
  *
- * Somebody with no account has no such page, so the last row here takes all of it: what they
- * recorded, what they told the first run, and the session it is under.
+ * For somebody with no account the last row takes all of it: what they recorded, what they
+ * told the first run, and the session it is under.
  *
  * A sheet can be put away while its answer is still coming, so how it went is said on the
  * page it came from as well.
  */
 export default function DataPage() {
-  const router = useRouter();
   const { account } = useAccount();
   const native = useNativeApp();
   const guest = account?.kind === "guest";
@@ -72,6 +74,14 @@ export default function DataPage() {
   /* In the app: whether the share sheet can take a file (null until read), and the built file. */
   const [shareable, setShareable] = useState<boolean | null>(null);
   const [ready, setReady] = useState<File | null>(null);
+  /** The name of the one that has been handed over, and whether that was only just now. */
+  const [saved, setSaved] = useState<string | null>(null);
+  const [just, setJust] = useState(false);
+  useEffect(() => {
+    if (!just) return;
+    const id = window.setTimeout(() => { setJust(false); setReady(null); }, SAID_MS);
+    return () => window.clearTimeout(id);
+  }, [just]);
 
   /** How many recordings there are: null while it is read, undefined where it can't be. */
   const [count, setCount] = useState<number | null | undefined>(null);
@@ -79,16 +89,15 @@ export default function DataPage() {
   const [waiting, setWaiting] = useState(0);
   /** What came of deleting them, or why it did not. */
   const [wiped, setWiped] = useState<{ says: string; wrong: boolean } | null>(null);
-  const [gone, setGone] = useState(false);
+  const [gone, setGone] = useState<{ plan: boolean; bills: boolean } | null>(null);
+  /** An old link, and the App Store's notes, come here to delete the account: it is asked about as the page opens. */
+  const [came, setCame] = useState(false);
 
   useLayoutEffect(() => {
     setShareable(filesShareable());
     setCount(heldSpine()?.length ?? null);
+    setCame(new URLSearchParams(window.location.search).get("delete") === "1");
   }, []);
-  /* Where deleting the account was asked for once: an old link, and the App Store's notes. */
-  useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("delete") === "1") router.replace("/settings/account");
-  }, [router]);
 
   const readConsent = useCallback(() => aiConsentSaid().then(setConsent), []);
   useEffect(() => {
@@ -115,13 +124,13 @@ export default function DataPage() {
   /** Everything the account holds about you, as one JSON file (lib/whole-file.ts). */
   async function exportData() {
     setFile("building");
-    let came: "idle" | "unbuilt" = "unbuilt";
+    let went: "idle" | "unbuilt" = "unbuilt";
     try {
       const read = await readable(wholeFile, 30_000);
       if (!read.ok) return;
       const blob = new Blob([JSON.stringify(read.data, null, 2)], { type: "application/json" });
       const name = `ethos-export-${new Date().toISOString().slice(0, 10)}.json`;
-      came = "idle";
+      went = "idle";
       if (native) {
         /* The share sheet opens only from a tap, and building took the
            tap's moment: the file waits on its own row, whose key opens it. */
@@ -134,8 +143,10 @@ export default function DataPage() {
       a.download = name;
       a.click();
       URL.revokeObjectURL(url);
+      setSaved(name);
+      setJust(true);
     } finally {
-      setFile(came);
+      setFile(went);
     }
   }
 
@@ -145,7 +156,8 @@ export default function DataPage() {
     setFile("idle");
     try {
       await navigator.share({ files: [ready] });
-      setReady(null);
+      /* it went somewhere they chose, and the phone does not say where */
+      setJust(true);
     } catch (e) {
       // Closed without choosing: the file stays ready on its row.
       if ((e as { name?: string } | null)?.name === "AbortError") return;
@@ -169,11 +181,11 @@ export default function DataPage() {
   async function everything() {
     const r = await deleteAccount();
     if (!r.ok) return r.error ?? "That didn’t go through. Try again.";
-    setGone(true);
+    setGone({ plan: false, bills: false });
     return null;
   }
 
-  if (gone) return <AllGone plan={false} bills={false} />;
+  if (gone) return <AllGone {...gone} />;
 
   const said = consent && consentWords(consent, count === 0 && waiting === 0);
   const them = count === 1 ? "it" : "them";
@@ -201,20 +213,19 @@ export default function DataPage() {
 
       <Section title="Your data">
         {native && !shareable ? null : ready ? (
-          <KeyRow label="Your file is ready" note={`${ready.name}, ${sizeLabel(ready.size)}`} wrong={file === "unshared" ? "That didn’t open. Try again." : null} said action="Save" name="Save your file" onClick={() => void shareFile()} />
+          <KeyRow label="Your file is ready" note={`${ready.name}, ${sizeLabel(ready.size)}`} wrong={file === "unshared" ? "That didn’t open. Try again." : null} said action="Save" done={just ? "Saved" : null} name="Save your file" onClick={() => void shareFile()} />
         ) : (
-          <KeyRow label="A copy to keep" note="Your words, numbers, answers and plan, but not the sound." wrong={file === "unbuilt" ? "Your file didn’t come, so nothing was downloaded." : null} action="Download" name="Download your data" busy={file === "building"} onClick={() => void exportData()} />
+          <KeyRow label="A copy to keep" note={saved ? <>It’s in your downloads, as <span className="inline-block">{saved}</span></> : "Your words, scores, answers and plan, but not the sound."} said={saved !== null} wrong={file === "unbuilt" ? "Your file didn’t come, so nothing was downloaded." : null} action="Download" or="Try again" done={just ? "Saved" : null} name="Download your data" busy={file === "building"} onClick={() => void exportData()} />
         )}
-        {account?.kind === "account" ? <LinkRow href="/settings/account" label={account.guestLogin ? "Delete everything here" : "Delete your account"} /> : null}
         {guest ? (
-          <RedRow look="settings-wipe" ask={{ title: "Delete everything here?", goes: "What you recorded, what you told me, and every number.", action: "Delete everything", final: NO_UNDO, onYes: everything }}>Delete everything here</RedRow>
+          <RedRow look="settings-wipe" ask={{ title: "Delete everything here?", goes: "What you recorded, what you told me, and every score.", action: "Delete everything", final: NO_UNDO, onYes: everything }}>Delete everything here</RedRow>
         ) : count === 0 && waiting === 0 ? null : (
           <RedRow
             look="settings-wipe"
             ask={{
               title: !count ? "Delete every recording?" : count === 1 ? "Delete your one recording?" : `Delete all ${recordings(count)}?`,
-              goes: `${count === 1 ? "Its" : "Their"} sound, words and numbers. Your record goes blank, and your days in a row, stars and Ethos number start again.`,
-              stays: "Your account, XP, coins and saved phrases.",
+              goes: `${count === 1 ? "Its" : "Their"} sound, words and scores. Your record goes blank, and your days in a row and your stars start again.`,
+              stays: "Your account, coins, points and saved phrases.",
               action: count === 1 ? "Delete it" : "Delete them all",
               keep: `Keep ${them}`,
               final: NO_UNDO,
@@ -224,14 +235,16 @@ export default function DataPage() {
             {!count ? "Delete every recording" : count === 1 ? "Delete your one recording" : `Delete all ${recordings(count)}`}
           </RedRow>
         )}
+        {/* it is known whose it is by the time it is drawn, so it opens asking where that is what they came for */}
+        {account?.kind !== "account" ? null : account.guestLogin ? <GuestLeaving>Delete everything here</GuestLeaving> : <DeleteAccount onGone={setGone} asked={came} />}
         {wiped ? <p role={wiped.wrong ? "alert" : "status"} className={`pt-1 text-caption text-pretty ${wiped.wrong ? "text-bad-ink" : "text-ink-2"}`}>{wiped.says}</p> : null}
       </Section>
 
       {withdrawing !== "no" ? (
         <Confirm
           title="Withdraw your yes?"
-          goes="New numbers. What you record next waits on this phone until you say yes again."
-          stays="Every recording and number you have."
+          goes="New scores. What you record next waits on this phone until you say yes again."
+          stays="Every recording and score you have."
           action="Stop sending"
           keep="Keep sending"
           tone="go"

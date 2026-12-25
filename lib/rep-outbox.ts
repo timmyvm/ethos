@@ -94,11 +94,13 @@ interface Ladder {
   tries: number;
   /** When the next try goes, while the ladder waits for it; null otherwise. */
   nextAt: number | null;
+  /** What the last try came to: the server's own answer, or 0 where nobody answered, which may as well have been their signal. */
+  status: number;
   /** A request is out now. */
   sending: boolean;
 }
 
-const LADDER_IDLE: Ladder = { attempt: 0, tries: RETRY_DELAYS_MS.length + 1, nextAt: null, sending: false };
+const LADDER_IDLE: Ladder = { attempt: 0, tries: RETRY_DELAYS_MS.length + 1, nextAt: null, status: 0, sending: false };
 let ladderNow: Ladder = LADDER_IDLE;
 const ladderHeard = new Set<() => void>();
 /** Ends the wait for the next try, while one runs. */
@@ -548,7 +550,7 @@ export async function sendWithRetry(
         return last;
       }
       if (i < attempts - 1 && i < RETRY_DELAYS_MS.length) {
-        step({ sending: false, nextAt: Date.now() + RETRY_DELAYS_MS[i] });
+        step({ sending: false, nextAt: Date.now() + RETRY_DELAYS_MS[i], status: last.status });
         await waitForNext(RETRY_DELAYS_MS[i], watched);
       }
     }

@@ -124,7 +124,7 @@ if (want("bench")) {
   {
     const { context, page } = await open({ app: false, ua: VIDEO_WEB });
     const got = await bench(page);
-    ok("browser that offers Video: no camera bench there either, and Half a minute to think is", !got.link && !got.words && got.switches.includes("Half a minute to think"), JSON.stringify(got));
+    ok("browser that offers Video: no camera bench there either, and Think first is", !got.link && !got.words && got.switches.some((s) => s.startsWith("Think first")), JSON.stringify(got));
     await context.close();
   }
 }

@@ -13,8 +13,9 @@ import { AGE_STOP } from "@/lib/age-gate";
  */
 export function Shut({ onBack }: { onBack?: () => void }) {
   return (
-    <Flow data-wide="">
+    <Flow data-wide="" data-halves="">
       <Walk
+        halves
         step={{ id: "young", at: "middle", pose: "hello", last: !onBack, say: `**${AGE_STOP.title}.**\n${AGE_STOP.line.replace(". ", ".\n")}`, note: <Slipped />, cta: AGE_STOP.action, href: `mailto:${AGE_STOP.write}` }}
         onNext={() => {}}
         onBack={() => onBack?.()}

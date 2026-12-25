@@ -30,7 +30,7 @@ import {
   restoreSays,
   saveLine,
   sheetDates,
-  timelineSteps,
+  trialDates,
   trialLine,
   trialTap,
   trialTitle,
@@ -71,11 +71,6 @@ describe("the headline (Timothy, 18 Dec)", () => {
     expect(h.split(/\s+/).length).toBeLessThanOrEqual(6);
     expect(h).not.toMatch(/\.\s*$/);
     expect(h).not.toMatch(/free|trial|week/i);
-  });
-
-  it("stands over the free plan's allowance, so what Premium adds reads against what free keeps", () => {
-    expect(SHEET_V2_COPY.allowance).toBe(`Free plan: ${DAILY_GRANT} a day`);
-    expect(SHEET_V2_COPY.allowance).not.toMatch(/trial|\.$/i);
   });
 });
 
@@ -125,7 +120,7 @@ describe("busy days (plan 4.2)", () => {
 
 describe("Is it worth it?", () => {
   it("a busy day or more says their own days", () => {
-    expect(worthAnswer({ busy: 4, trial: "7 days", cancelBy: "Tue 22 Dec" })).toBe(`On 4 of your last 14 days you went past your ${DAILY_GRANT} free numbers.`);
+    expect(worthAnswer({ busy: 4, trial: "7 days", cancelBy: "Tue 22 Dec" })).toBe(`On 4 of your last 14 days you went past your ${DAILY_GRANT} free scores.`);
   });
 
   it("none, or a failed read, with a trial: its cancel-by date, and no length to outrun it", () => {
@@ -136,7 +131,7 @@ describe("Is it worth it?", () => {
   });
 
   it("none, or a failed read, and no trial or no date for one: what free keeps, from the meter's and the Log's own numbers", () => {
-    const want = `Free gives you ${DAILY_GRANT} numbers a day, and your Log shows day 1 and the last ${FREE_DAYS} days. The list here is what Premium adds.`;
+    const want = `Free gives you ${DAILY_GRANT} scores a day, and your Log shows day 1 and the last ${FREE_DAYS} days. What’s in the crate is what Premium adds.`;
     for (const busy of [0, null]) for (const trial of ["7 days", null]) expect(worthAnswer({ busy, trial, cancelBy: null })).toBe(want);
     expect(want).toMatch(/^Free gives you 3 .* the last 7 days\./);
   });
@@ -169,21 +164,20 @@ describe("the trial's words", () => {
     expect(SHEET_V2_COPY.noPaymentNow).toBe("No payment due now");
   });
 
-  const STEP = { cancelBy: "29 Dec", endShort: "31 Dec" };
-  it("its three days: today, the day it can still be stopped by, and the day it starts, each a word or two", () => {
-    expect(timelineSteps({ ...STEP, reach: "granted" })).toEqual([
-      { key: "start", when: "Today", what: "Everything opens" },
-      { key: "cancel", when: "29 Dec", what: "I remind you" },
-      { key: "charge", when: "31 Dec", what: "It starts", more: ", unless you stop it" },
-    ]);
-    for (const reach of ["granted", "prompt"] as const) for (const s of timelineSteps({ ...STEP, reach })) expect(s.what.split(/\s+/).length, s.what).toBeLessThanOrEqual(4);
+  const DATES = { cancelBy: "29 Dec", endShort: "31 Dec" };
+  it("its dates in one breath: how long it is free, the day to stop it by, and that this costs nothing", () => {
+    expect(trialDates({ ...DATES, reach: "granted" })).toBe("Free until 31 Dec. I’ll remind you on 29 Dec. Cancel by then and it costs nothing.");
+    for (const reach of ["granted", "prompt", "denied", "absent"] as const) {
+      const said = trialDates({ ...DATES, reach });
+      expect(said).toMatch(/^Free until 31 Dec\. .*29 Dec.* costs nothing\.$/);
+      /* Apple's own limit is 24 hours before the end: the day to stop it by is never said to be the last */
+      expect(said).not.toMatch(/last day|last safe|final day|before the 31|by 31 Dec|[$€£¥]/i);
+    }
   });
 
   it("promises a reminder only as this phone can keep it", () => {
-    expect(timelineSteps({ ...STEP, reach: "prompt" })[1].what).toBe("I can remind you");
-    for (const reach of ["denied", "absent"] as const) expect(timelineSteps({ ...STEP, reach })[1]).toMatchObject({ what: "Cancel by then", more: ", pay nothing" });
-    /* Apple's own limit is 24 hours before the end, a day or more later */
-    for (const reach of ["granted", "prompt", "denied", "absent"] as const) expect(timelineSteps({ ...STEP, reach }).map((s) => `${s.what}${s.more ?? ""}`).join(" ")).not.toMatch(/last day|last safe|final day|[$€£¥]/i);
+    expect(trialDates({ ...DATES, reach: "prompt" })).toContain("I can remind you on 29 Dec.");
+    for (const reach of ["denied", "absent"] as const) expect(trialDates({ ...DATES, reach })).toBe("Free until 31 Dec. Cancel by 29 Dec and it costs nothing.");
   });
 
   it("What if I forget to cancel? by what the phone can do, and the way there always whole, by the names that stand on it", () => {
@@ -398,7 +392,7 @@ describe("the copy's rules (COPY-RULES.md)", () => {
     trialTap({ unit: "day", count: 14 }),
     saveLine(48),
     cancelByLine("Sat 19 Dec"),
-    ...(["granted", "prompt", "denied", "absent"] as const).flatMap((reach) => [forgetAnswer("Sat 19 Dec", reach, "9 am"), ...timelineSteps({ cancelBy: "29 Dec", endShort: "31 Dec", reach }).flatMap((x) => [x.when, x.what])]),
+    ...(["granted", "prompt", "denied", "absent"] as const).flatMap((reach) => [forgetAnswer("Sat 19 Dec", reach, "9 am"), trialDates({ cancelBy: "29 Dec", endShort: "31 Dec", reach })]),
     worthAnswer({ busy: 2, trial: null, cancelBy: null }),
     worthAnswer({ busy: 0, trial: "7 days", cancelBy: "Sat 19 Dec" }),
     worthAnswer({ busy: 0, trial: null, cancelBy: null }),

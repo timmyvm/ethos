@@ -619,20 +619,21 @@ export function demosLayers(name: DemosPose, uid: string, { days, crop = "full",
   const trunk = `<g class="d-body">${form(pose.deep ? BODY_DEEP : BODY, "coat", { shade: [-11, -5], marks: belly })}${collar}</g>`;
   const his = pose.tail === false || days !== undefined ? null : pose.tail ?? TAIL_UP;
   const himself = hit(blob(200, 148, 172, 156) + "M104 236V430H296V236Z" + (his ? blob(...cubic(his, 0.6), 50) + blob(...his.d, 44) : "") + reach);
+  /* what hangs from his neck stops where the floor is, and so does he */
+  const floored = (drawn: string) => { const k = id(); return `<clipPath id="${k}"><path d="M-600-600H1000V429H-600Z"/></clipPath><g clip-path="url(#${k})">${drawn}</g>`; };
   if (pose.sat) {
     const sole = (x: number, turn: number) =>
       `<g transform="translate(${x} 402) rotate(${turn})">${dark(SOLE)}<g fill="${BASE.coat}"><ellipse cx="0" cy="8" rx="13.5" ry="10.5"/><circle cx="-17" cy="-7" r="5.6"/><circle cx="-6.2" cy="-16.5" r="5.8"/><circle cx="6.2" cy="-16.5" r="5.8"/><circle cx="17" cy="-7" r="5.6"/></g></g>`;
     const down = (drawn: string) => `<g transform="translate(0 ${SAT})">${drawn}</g>`;
-    /* what hangs from his neck stops where the floor is, and so does he */
-    const floor = id();
-    return { back: behind(TAIL_FLOOR), legs: "", up: `${down(arm(arms.l, "l") + arm(arms.r, "r"))}<clipPath id="${floor}"><path d="M-600-600H1000V429H-600Z"/></clipPath><g clip-path="url(#${floor})">${down(trunk)}</g>${dark(SHIN_L)}${dark(SHIN_R)}${sole(110, -14)}${sole(290, 14)}${down(face + himself)}`, over: late.over ?? "" };
+    return { back: behind(TAIL_FLOOR), legs: "", up: `${down(arm(arms.l, "l") + arm(arms.r, "r"))}${floored(down(trunk))}${dark(SHIN_L)}${dark(SHIN_R)}${sole(110, -14)}${sole(290, 14)}${down(face + himself)}`, over: late.over ?? "" };
   }
   const up = `${shoulder(late.l)}${shoulder(late.r)}${arm(arms.l, "l")}${arm(arms.r, "r")}${trunk}${wired(pose.over ?? "", pose.over === LEAD ? on.ears : "")}${face}${wired(late.under ?? "", pose.crown === PHONES ? on.ears : "")}${arm(late.l, "l")}${arm(late.r, "r")}${alive && pose.over === COUNTER ? `<g class="d-cover" display="none">${arm(COVERS, "c")}</g>` : ""}${himself}`;
-  const leg = (d: string, x: number) => (throws ? `<g transform="translate(${x * throws.feet} 0)">${form(d, "dark", { shade: [-8, -4] })}</g>` : form(d, "dark", { shade: [-8, -4] }));
+  /* thrown to one side he stands with his feet apart, and each leg still comes out from under him */
+  const leg = (d: string, x: 1 | -1) => (throws ? `<g transform="translate(${x * throws.feet} 430) skewX(${x * 14}) translate(0 -430)">${form(d, "dark", { shade: [-8, -4] })}</g>` : form(d, "dark", { shade: [-8, -4] }));
   return {
     back: behind(TAIL_UP),
     legs: pose.deep ? "" : leg(LEG_L, -1) + leg(LEG_R, 1),
-    up: throws ? `<g transform="rotate(${throws.by} 200 396)">${up}</g>` : up,
+    up: throws ? floored(`<g transform="rotate(${throws.by} 200 396)">${up}</g>`) : up,
     over: late.over ?? "",
   };
 }

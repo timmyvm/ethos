@@ -14,6 +14,7 @@ import type { RepNumbers } from "./client-data";
 import type { RepMetrics } from "./metrics";
 import { heldPauseMarks } from "./pause-mark";
 import type { SubstanceRow } from "./rep-substance";
+import { RESTART_RULES, restartRulesOf } from "./restarts";
 import { FIVE, JUDGED, isCounted, printed, readingOf, sinceDayOne, type SkillKey } from "./trait-sheet";
 import { measured } from "./trait-readings";
 
@@ -57,7 +58,8 @@ export function gotBetter({ now, before, all }: { now: Now; before: readonly Row
   for (const key of all ? [...FIVE, ...JUDGED] : FIVE) {
     const is = readingNow(key, now);
     if (is === null) continue;
-    const were = rows.map((r) => readingOf(key, r)).filter((v): v is number => v !== null).slice(0, USUAL_OF);
+    /* restarts are held only against ones that were counted the same way (lib/restarts.ts): a new count is nobody's progress */
+    const were = (key === "repairs" ? rows.filter((r) => restartRulesOf(r.dimensions) >= RESTART_RULES) : rows).map((r) => readingOf(key, r)).filter((v): v is number => v !== null).slice(0, USUAL_OF);
     if (!were.length || !enough(key, is, were[0]) || !enough(key, is, middle(were))) continue;
     const [from, to] = [printed(key, were[0]), printed(key, is)], how = far(is, were[0]);
     if (from !== to && (!best || how > best.far)) best = { key, title: SAYS[key][0], line: `${from} to ${to}${SAYS[key][1]}`, far: how };

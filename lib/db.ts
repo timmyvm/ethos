@@ -412,6 +412,8 @@ export async function saveRep(params: {
    * stored is touched (#422).
    */
   pauseRules?: number;
+  /** And the ones that counted its restarts (lib/restarts.ts RESTART_RULES), kept as `dimensions.restartRules`. Only ever written with a new row. */
+  restartRules?: number;
   /**
    * A free account's take past the day's scored recordings (#514),
    * measured in full and stored with no Ethos number, kept as
@@ -450,6 +452,7 @@ export async function saveRep(params: {
       anchors,
       tier2: coach?.dimensions ?? null,
       ...(params.pauseRules ? { pauseRules: params.pauseRules } : {}),
+      ...(params.restartRules ? { restartRules: params.restartRules } : {}),
       ...(params.capped ? { capped: true } : {}),
     },
     audio_path: audioPath,

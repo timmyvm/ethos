@@ -578,7 +578,7 @@ describe("the reminder cron, #430", () => {
       vi.setSystemTime(new Date("2026-11-08T10:16:26Z"));
       subs = [{ ...due(1), reminder_hour: 12, tz: "Australia/Melbourne", quiet_from: 22, quiet_to: 7 }];
       expect((await (await tick()).json()).sent).toBe(1);
-      expect(payloads[0]).toEqual({ title: "Demos saved you a topic", body: "About a minute. Demos does the counting.", url: "/" });
+      expect(payloads[0]).toEqual({ title: "I’ve saved you a topic", body: "About a minute. I’ll do the counting.", url: "/" });
     } finally {
       vi.useRealTimers();
     }
@@ -760,7 +760,7 @@ describe("the reminder cron, the carried cue", () => {
     } finally {
       vi.useRealTimers();
     }
-    expect(payloads[0]).toEqual({ title: "Demos saved you a topic", body: "Last time, “like” 9 times. Pause where the “like” was.", url: "/" });
+    expect(payloads[0]).toEqual({ title: "I’ve saved you a topic", body: "Last time, “like” 9 times. Pause where the “like” was.", url: "/" });
   });
 
   it("reads 'today' on the subscriber's calendar, not the server's (lib/push.ts localDayKey)", async () => {
@@ -821,11 +821,11 @@ describe("the reminder cron, the carried cue", () => {
   it("no take left to have said it (recordings deleted), or a takes read that fails, is no cue", async () => {
     cueRead = { data: state(like()), error: null };
     await ring([]);
-    expect(payloads[0].body).toBe("About a minute. Demos does the counting.");
+    expect(payloads[0].body).toBe("About a minute. I’ll do the counting.");
     payloads.length = 0;
     recentError = { message: "canceling statement due to statement timeout" };
     expect((await ring()).sent).toBe(1);
-    expect(payloads[0].body).toBe("About a minute. Demos does the counting.");
+    expect(payloads[0].body).toBe("About a minute. I’ll do the counting.");
   });
 
   it("a take whose time cannot be read is not proof the cue is the newest", async () => {

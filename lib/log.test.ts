@@ -5,6 +5,7 @@ import { ComparisonCard } from "@/components/ComparisonCard";
 import { LESSONS } from "@/content/lessons";
 import type { RepRow } from "./client-data";
 import { DRILLS } from "./drills";
+import { lastScore } from "./home";
 import { hostileRecord } from "./hostile";
 import {
   bestRecording,
@@ -16,6 +17,7 @@ import {
   lineSaid,
   logCaption,
   logLine,
+  madeFor,
   logList,
   placesFor,
   recordingName,
@@ -255,8 +257,9 @@ describe("recordingTopic", () => {
 });
 
 /*
- * The line of it all: every bar is a recording, as tall as its number and in the
- * colour of what it was for, so a climb is seen to climb and any of them can be opened.
+ * The line of it all: every bar is a recording, as tall as its score, so a climb is seen
+ * to climb and any of them can be opened. The page has it in one ink, and needs to know two of
+ * them: the best, which is gold, and the one the number over it is about.
  */
 describe("logLine", () => {
   const rows = (n: readonly (number | null)[], lesson: (i: number) => string | null = () => null) => n.map((ethos_index, i) => ({ id: `r${i}`, created_at: new Date(Date.UTC(2026, 10, 1 + i)).toISOString(), lesson_id: lesson(i), ethos_index }));
@@ -271,8 +274,8 @@ describe("logLine", () => {
 
   it("is one bar as tall as the line for one recording, and no best to beat", () => {
     const one = logLine(rows([604]))!;
-    expect(one).toMatchObject({ first: 604, last: 604, top: null, of: 1, places: 7 });
-    expect(one.bars).toMatchObject([{ r: { id: "r0" }, n: 604, h: 1, hue: null }]);
+    expect(one).toMatchObject({ first: 604, last: 604, top: null, best: null, now: 0, of: 1, places: 7 });
+    expect(one.bars).toMatchObject([{ r: { id: "r0" }, n: 604, h: 1 }]);
   });
 
   it("has seven places at first, then always one more than they have filled, and never more than a record holds", () => {
@@ -281,16 +284,26 @@ describe("logLine", () => {
     expect(LINE_MOST).toBe(45);
   });
 
-  it("says the numbers at its two ends, and the best is gold and as tall as the line", () => {
+  it("says the scores at its two ends, and which is the best, as tall as the line", () => {
     const line = logLine(rows(WEEKS))!;
-    expect(line).toMatchObject({ first: 611, last: 662, top: 690, of: 22 });
+    expect(line).toMatchObject({ first: 611, last: 662, top: 690, of: 22, now: 21, best: 19 });
     expect(line.bars).toHaveLength(22);
-    expect(line.bars.filter((b) => b.hue === "gold")).toMatchObject([{ n: 690, h: 1 }]);
+    expect(line.bars[19]).toMatchObject({ n: 690, h: 1 });
   });
 
-  it("is in the colour of the skill each was for, as its record in the list is, and has none where it was for none", () => {
-    const { bars } = logLine(rows([600, 610, 620, 630, 900], (i) => ["lesson:the-cold-open:1", "topic:t4", "lesson:the-landing:2", "boss:crispr", "lesson:the-landing:1"][i]))!;
-    expect(bars.map((b) => b.hue)).toEqual(["pink", null, "blue", null, "gold"]);
+  /* Today says "658, last score" and opens this page: it has to be the same one. */
+  it("is at their last score as Today has it: a topic's or a lesson's, and not what they have played since", () => {
+    const ids = ["lesson:the-cold-open:1", "topic:t4", "lesson:the-landing:2", "boss:crispr", "game:rush:ru1", "hostile-take"];
+    const all = rows([600, 610, 658, 651, 640, 700], (i) => ids[i]);
+    expect(logLine(all)).toMatchObject({ now: 2, last: 658, best: 5, top: 700, of: 6 });
+    expect(logLine(all)!.last).toBe(lastScore(all));
+    /* with nothing but games there is only what they came to */
+    expect(logLine(rows([651, 640], (i) => ids[3 + i]))).toMatchObject({ now: 1, last: 640 });
+    /* and it has a bar of its own in the longest line there is */
+    const year = rows(Array.from({ length: 300 }, (_, i) => (i === 290 ? 611 : 700 + (i % 7))), (i) => (i > 290 ? "boss:crispr" : "topic:t4"));
+    const line = logLine(year)!;
+    expect(line.bars[line.now]).toMatchObject({ r: { id: "r290" }, n: 611 });
+    expect(line.last).toBe(611);
   });
 
   it("stands a taller bar on a higher number and the same bar on the same one, whatever is between", () => {
@@ -327,12 +340,12 @@ describe("logLine", () => {
   it("stands the middle one of a few for all of them, and the best always for itself", () => {
     const n = Array.from({ length: 200 }, (_, i) => (i === 70 ? 900 : i % 5 === 2 ? 700 : 600));
     const line = logLine(rows(n))!;
-    expect(line.bars.filter((b) => b.hue === "gold")).toMatchObject([{ r: { id: "r70" }, n: 900, h: 1 }]);
+    expect(line.bars[line.best!]).toMatchObject({ r: { id: "r70" }, n: 900, h: 1 });
     /* one good day in five is not what the week was */
     expect(line.bars.filter((b) => b.n === 700).length).toBeLessThan(4);
     /* one that is day 1's, or the newest, is at that end */
-    expect(logLine(rows([900, ...Array(60).fill(600)]))!.bars[0]).toMatchObject({ n: 900, hue: "gold" });
-    expect(logLine(rows([...Array(60).fill(600), 900]))!.bars[LINE_MOST - 1]).toMatchObject({ n: 900, hue: "gold" });
+    expect(logLine(rows([900, ...Array(60).fill(600)]))).toMatchObject({ best: 0, now: LINE_MOST - 1 });
+    expect(logLine(rows([...Array(60).fill(600), 900]))).toMatchObject({ best: LINE_MOST - 1, now: LINE_MOST - 1, last: 900 });
   });
 
   it("shares every one of them out once, in order, and as evenly as it can", () => {
@@ -349,29 +362,42 @@ describe("logLine", () => {
 
   it("says in words what a bar is", () => {
     const said = (n: number[]) => lineSaid(logLine(rows(n))!);
-    expect(said([604])).toBe("One bar, for your first Ethos number");
-    expect(said([611, 690, 662])).toBe("A bar for each of your 3 recordings, from 611 to 662. The best is 690");
-    expect(said(Array.from({ length: 372 }, (_, i) => 500 + i))).toBe("372 recordings in 45 bars, day 1 to now, from 500 to 871. The best is 871");
+    expect(said([604])).toBe("One bar, for your first score");
+    expect(said([611, 690, 662])).toBe("A bar for each of your 3 scores, from 611 to 662. The best is 690");
+    expect(said(Array.from({ length: 372 }, (_, i) => 500 + i))).toBe("372 scores in 45 bars, day 1 to now, from 500 to 871. The best is 871");
   });
 });
 
-/* What stands under the number: how far they have come, and where they have not, the best they have done. */
+/* What stands under the score: what it is, and then how far they have come, or where they have not, the best they have done. */
 describe("logCaption", () => {
   const says = (n: number[]) => logCaption(logLine(n.map((ethos_index, i) => ({ id: `r${i}`, created_at: new Date(Date.UTC(2026, 10, 1 + i)).toISOString(), lesson_id: null, ethos_index })))!);
-  it("says how far up they are", () => {
-    expect(says([611, 690, 662])).toBe("out of 1000, up 51 since day\u00a01");
+  it("says what it is, and how far up they are", () => {
+    expect(says([611, 690, 662])).toEqual({ is: "your last score, out of 1000", news: "Up 51 since day\u00a01" });
+  });
+  it("says in gold that the last one is their best, and how far up that is", () => {
+    expect(says([611, 640, 690])).toEqual({ is: "your last score, out of 1000", news: "Your best, up 79 since day\u00a01", gold: true });
+    expect(says([640, 610, 640])).toEqual({ is: "your last score, out of 1000", news: "That’s your best", gold: true });
+    expect(says([611, 690, 662]).gold).toBeUndefined();
   });
   it("says their best where they are not up, and never that they are down", () => {
-    expect(says([690, 684, 655])).toBe("out of 1000. Your best is 690.");
-    expect(says([640, 655, 640])).toBe("out of 1000. Your best is 655.");
-    expect(says([640, 610, 640])).toBe("out of 1000. That’s your best.");
+    expect(says([690, 684, 655]).news).toBe("Your best is 690");
+    expect(says([640, 655, 640]).news).toBe("Your best is 655");
     /* up since day 1, under a line that has come down off a cliff since */
-    expect(says([611, 858, 662])).toBe("out of 1000. Your best is 858.");
-    expect(says([600, 640, 610])).toBe("out of 1000. Your best is 640.");
-    for (const n of [[690, 655], [640, 640], [500, 900, 499], [500, 900, 510]]) expect(says(n)).not.toMatch(/down|under|fell|-\d|−/);
+    expect(says([611, 858, 662]).news).toBe("Your best is 858");
+    expect(says([600, 640, 610]).news).toBe("Your best is 640");
+    for (const n of [[690, 655], [640, 640], [500, 900, 499], [500, 900, 510]]) expect(says(n).news).not.toMatch(/down|under|fell|-\d|−/);
   });
   it("gives a first one something to beat", () => {
-    expect(says([604])).toBe("out of 1000. This is the one to beat.");
+    expect(says([604])).toEqual({ is: "your first score, out of 1000", news: "This is the one to beat" });
+  });
+});
+
+/* What a bar says once it is pressed: the judges could not tell what its colour meant, so it has none, and says it. */
+describe("madeFor", () => {
+  it("is the skill, the game, or that it was a topic, as it is said after a day", () => {
+    const says = (lesson_id: string | null, mode = "daily") => madeFor({ lesson_id, mode });
+    expect(["lesson:the-landing:2", "lesson:the-cold-open:1", "practice:trait-pace", "topic:t4", null].map((id) => says(id))).toEqual(["Pausing", "Fillers", "Pace", "a topic", "a topic"]);
+    expect([says("boss:crispr", "boss"), says("game:rush:ru1"), says("game:qa:qa2"), says("hostile-take"), says("upload")]).toEqual(["the boss", "Speed rush", "Interrupted", "Hostile Q&A", "an upload"]);
   });
 });
 

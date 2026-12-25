@@ -14,8 +14,6 @@
 
 import { COILED, at, fits, half, longOf, on, side, tailMarkup, through, weave, worth, wound, type Shape } from "./tail";
 
-export { stripeOf } from "./tail";
-
 /** him standing: how much of his drawing is him, and where the middle of him and his feet are in it, of 420 by 450 */
 const HIM = { wide: 420, tall: 450, middle: 208, feet: 430, left: 50 } as const;
 
@@ -39,7 +37,10 @@ export function strip(days: number, w: number, h: number, tall: number, hollow: 
   const up = 34 * k;
   /* down from his hip, along the floor with a little life in it, and up */
   const [from, to] = [cx + 104 * k, w - 112 * k];
-  const way = through([[cx + 2, floor - 66 * k], [cx + 44 * k, floor - 47 * k], [from, floor - up], [from + (to - from) * 0.5, floor - up - 7 * k], [to, floor - up - 2 * k], [w - 52 * k, floor - 68 * k], [w - up, floor - 128 * k], [w - up - 5 * k, floor - 178 * k], [w - up - 13 * k, 34 * k]]);
+  /* On a computer there is a long way between the two bends. The places it goes through are as far apart there as they are in a bend, or the bend is pulled out of shape. */
+  const n = Math.max(1, Math.round((to - from) / (120 * k)) - 1);
+  const straight = Array.from({ length: n }, (_, i): [number, number] => { const t = (i + 1) / (n + 1); return [from + (to - from) * t, floor - up - 2 * k * t - 6 * k * Math.sin(Math.PI * t)]; });
+  const way = through([[cx + 2, floor - 66 * k], [cx + 44 * k, floor - 47 * k], [from, floor - up], ...straight, [to, floor - up - 2 * k], [w - 52 * k, floor - 68 * k], [w - up, floor - 128 * k], [w - up - 5 * k, floor - 178 * k], [w - up - 13 * k, 34 * k]]);
   const root = 66 * k;
   const tip = 62 * k;
   const cuts = weave(days, hollow);

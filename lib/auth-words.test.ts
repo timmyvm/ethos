@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { bySet } from "@/components/auth/Made";
+import { bySet, penAt } from "@/components/auth/Made";
 import { Sentences } from "@/components/auth/Sentences";
 import { AUTH_NO_ANSWER, AUTH_OFFLINE, AUTH_SERVER_FAILED, EXISTING_COPY, FROM_APP_COPY, JUST_SENT_NOTE, ONE_A_MINUTE, SIGN_IN_FAILED, SLOW_EMAIL_NOTE, WRONG_PAIR, emailProblem, humanise, passwordProblem } from "./auth";
 import { APPLE_LINES, GOOGLE_DIDNT_OPEN } from "./auth";
@@ -160,6 +160,11 @@ describe("the name on the label", () => {
   it("is as big as it can be, and broken where the longer line is shortest", () => {
     expect(bySet("Sam")).toEqual({ px: 27, lines: ["by Sam"] });
     expect(bySet("Timothy van Mourik").lines).toEqual(["by Timothy", "van Mourik"]);
+    /* and the pen is where it is in the name, whichever line that is on */
+    const drawn = (name: string, pen: number) => { const { lines } = bySet(name), [n, at] = penAt(name, pen, lines); return lines.map((l, i) => (i === n ? `${l.slice(0, at)}|${l.slice(at)}` : l)).join(" / "); };
+    expect([0, 2, 3].map((at) => drawn("Sam", at))).toEqual(["by |Sam", "by Sa|m", "by Sam|"]);
+    expect([drawn("", 0), drawn("Sam ", 4)]).toEqual(["by |", "by Sam |"]);
+    expect([7, 8, 9, 18].map((at) => drawn("Timothy van Mourik", at))).toEqual(["by Timothy| / van Mourik", "by Timothy / |van Mourik", "by Timothy / v|an Mourik", "by Timothy / van Mourik|"]);
     expect(bySet("Al Bo").lines).toEqual(["by Al Bo"]);
   });
 });

@@ -201,7 +201,7 @@ export function Stripe({ moment, coins = null, under, onContinue }: { moment: St
           </div>
         ) : (
           <div aria-hidden="true">
-            <p>{count(digits > 1 ? "min(150px, 18cqh)" : "min(190px, 23cqh)")}</p>
+            <p>{count(digits > 3 ? "min(120px, 15cqh)" : digits > 1 ? "min(150px, 18cqh)" : "min(190px, 23cqh)")}</p>
             {/* of the number that is up: yesterday's until it turns over */}
             <p className="under" style={{ marginTop: 6 }}>{unit}</p>
           </div>

@@ -46,7 +46,7 @@ describe("the last key on a result", () => {
   });
 
   it("offers a close finish again, and a win somewhere harder, never both", () => {
-    expect(wayOn({ ...day, close: true, ride })).toMatchObject({ key: { label: "Continue" }, quiet: { label: "Talk again", does: { do: "again" }, further: true } });
+    expect(wayOn({ ...day, close: true, ride })).toMatchObject({ key: { label: "Continue" }, quiet: { label: "Say it again", does: { do: "again" }, further: true } });
     expect(wayOn({ ...day, ride })).toMatchObject({ key: { label: "Continue" }, quiet: { label: ride.tap, does: { do: "leave", href: ride.href }, further: true } });
     /* grey words are only ever a way out or a no */
     for (const p of [{ ...day, scorable: false }, { ...day, repair: { counted: 1, run: 5 } as never }, { ...day, walk: { lesson: "the-landing", of: 3, next: 2, back: "/lessons/the-landing" } }]) expect(wayOn(p).quiet).toMatchObject({ label: expect.stringMatching(/^(Leave it|Done for)/) });

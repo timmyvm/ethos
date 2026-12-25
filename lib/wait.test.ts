@@ -141,11 +141,13 @@ describe("the wait on screen (#472 review)", () => {
     for (const s of [WAIT_START, run({ stage: "received" }), landed, nextWait(landed, { stage: "saving" }), resendWait(landed)]) expect(title(html(s))).toBe("Got all of that");
   });
 
-  it("says he has it, and when he tries again, when it did not go through", () => {
+  /* "It never says what went wrong or what it is trying. This one made me wonder if it was my fault." (the designer, 25 Dec) */
+  it("says that it is safe, that it did not go through, and that it is tried again", () => {
     const out = html(WAIT_START, { attempt: 1 });
     expect(out).toContain('data-in-transit="again"');
-    expect(text(out)).toContain("I’ve got it");
-    expect(text(out.split('class="wait-says"')[1])).toBe(">Trying again");
+    expect(text(out)).toMatch(/Your \d:\d\d is safe/);
+    /* whose trouble it was is only said once a server has answered so (lib/rep-outbox.ts `ladder`) */
+    expect(text(out.split('class="wait-says"')[1])).toBe(">That didn’t go through. Trying again");
     /* he stands there with his lead in his hand, and nothing goes along the line */
     expect(out).toMatch(/data-pose="unplugged"/);
     expect(out).not.toContain('class="reads"');

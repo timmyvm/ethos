@@ -67,7 +67,10 @@ describe("over the key", () => {
   it("is nothing, unless the phone is asking for its mic or an answer will have to wait", () => {
     expect(overKey({ waiting: false, online: true })).toEqual({ text: "" });
     expect(overKey({ waiting: true, online: false }).kind).toBe("wait");
-    expect(overKey({ waiting: false, online: false }).text.replace(/\u00a0/g, " ")).toBe("You’re offline. It sends itself when you’re online");
+    const offline = (sends: boolean) => overKey({ waiting: false, online: false, sends }).text.replace(/\u00a0/g, " ");
+    expect(offline(true)).toBe("You’re offline. It sends itself when you’re online");
+    /* without their yes to the two services nothing sends itself, and here it is kept nowhere else */
+    expect(offline(false)).toBe("You’re offline. It stays on this screen");
   });
 });
 
@@ -384,7 +387,8 @@ describe("what is written in what room", () => {
     expect("a junior who sits next to somebody hears forty conversations a week and picks up").toContain(long.slice(0, -1));
   });
 
-  it("the opening in a row: how long it was, and where it is", () => {
+  it("the opening in a row: how long it was, and what it scored, or where it is where there was no score left for it", () => {
+    expect(openingLine(62, 746)).toBe("1:02, scored 746");
     expect(openingLine(62)).toBe("1:02, in your Log");
   });
 });

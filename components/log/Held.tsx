@@ -5,7 +5,7 @@ import { Key } from "@/components/press/Key";
 import { Player, useRecording } from "@/components/press/Player";
 import { still } from "@/components/press/still";
 import { useOverlayClose } from "@/components/ui/Overlay";
-import { OnItsWay } from "@/components/ui/OnItsWay";
+import { News, OnItsWay } from "@/components/ui/OnItsWay";
 import { RedRow } from "@/components/ui/Confirm";
 import { SheetPage } from "@/components/ui/SheetPage";
 import type { WaitingState } from "@/lib/home-modes";
@@ -18,15 +18,16 @@ const ROOM_MS = 280;
 
 /**
  * A recording that has not gone yet. There is nothing on the Log that matters more for as long as
- * it is there, so it is the first thing on it: that it is waiting, what will happen to it, and one
+ * it is there, so it is the first thing on it: that it is safe, what will happen to it, and one
  * key if there is anything to be done. The rest of what can be done with it (hear it, delete it) is
  * on its sheet, behind a press on the box: a red key beside "Send it" was the last thing somebody
- * wanted next to a recording they were afraid of losing.
+ * wanted next to a recording they were afraid of losing. Where it is `alone`, and the Log has
+ * nothing else on it, the page's own key is that key (components/log/LogSides.tsx).
  *
  * It makes its own room as it comes and gives it back as it goes, so the number under it is never
  * somewhere else from one frame to the next. In pixels, which every phone can do.
  */
-export function Held({ take, state, here, gone, onGone, onSend, onDelete }: { take: WaitingTake; state: WaitingState; /** it was there when the page was drawn */ here: boolean; /** it has been sent or deleted: what is left is to close up */ gone: boolean; onGone: () => void; onSend: () => void; onDelete: () => void }) {
+export function Held({ take, state, alone = false, here, gone, onGone, onSend, onDelete }: { take: WaitingTake; state: WaitingState; alone?: boolean; /** it was there when the page was drawn */ here: boolean; /** it has been sent or deleted: what is left is to close up */ gone: boolean; onGone: () => void; onSend: () => void; onDelete: () => void }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const comes = useRef(!here);
@@ -46,11 +47,11 @@ export function Held({ take, state, here, gone, onGone, onSend, onDelete }: { ta
   const { line, key } = waitsSay(state);
   const called = take.seconds === null ? "Your recording" : `Your ${keptClock(take.seconds)}`;
   return (
-    <div ref={box} className="log-waits" inert={gone} data-log-waiting={gone ? undefined : ""} data-state={state} data-says={state === "offline" ? "offline" : undefined}>
+    <div ref={box} className="log-waits" data-alone={alone ? "" : undefined} inert={gone} data-log-waiting={gone ? undefined : ""} data-state={state} data-says={state === "offline" ? "offline" : undefined}>
       <OnItsWay
-        title={`${called} is waiting`}
+        title={`${called} is safe`}
         line={line}
-        right={state === "sending" ? "dots" : key ? <Key size="s" onClick={onSend}>{key}</Key> : undefined}
+        right={state === "sending" ? "dots" : key && !alone ? <Key size="s" onClick={onSend}>{key}</Key> : undefined}
         onPress={() => setOpen(true)}
         opens={`${called}, ${curly(take.topic)}. Open it`}
       />
@@ -90,5 +91,7 @@ function Hear({ take }: { take: WaitingTake }) {
 function Send({ state, send, onSend, onClose }: { state: WaitingState; send: string | null; onSend: () => void; onClose: () => void }) {
   const close = useOverlayClose(onClose);
   if (state === "sending") return <Key busy>Send it</Key>;
-  return <Key disabled={!send} wants="Waiting for a signal" onClick={() => { close(); onSend(); }}>{send ?? "Send it"}</Key>;
+  /* there is nothing to press for a signal, so there is no key: it is news, and it is told */
+  if (!send) return <News>Waiting for a signal</News>;
+  return <Key onClick={() => { close(); onSend(); }}>{send}</Key>;
 }

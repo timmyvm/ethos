@@ -2,7 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
-import { AiConsentGate, AskHere, useAskHere } from "@/components/AiConsentGate";
+import { AiConsentGate } from "@/components/AiConsentGate";
 import { AiReport } from "@/components/AiReport";
 import { MicBlocked, useMicBlock, type MicBlock } from "@/components/PermissionHelp";
 import { Flow } from "@/components/press/Flow";
@@ -124,10 +124,9 @@ const BENCH: Record<string, () => ReactNode> = {
   report: () => <Report />,
   /* one sheet that goes from a short thing to a long one, and back */
   grows: () => <Grows />,
-  /* the question about the two services, over a page and in a sheet */
+  /* the question about the two services, over a page; `&at=` is where it is asked, which names it */
   consent: () => <Consent />,
-  "consent-word": () => <ConsentWord />,
-  /* a recording that did not get through: `&status=` is what came back, `&off`, `&loose` is one that is only on this screen */
+  /* a recording that did not get through: `&status=` is what came back, `&off`, `&loose` is one that is only on this screen, `&unasked` somebody who has not said yes */
   kept: () => <Safe />,
   one: () => <Asks title="Delete this recording?" line="Its sound, its words and its number." action="Delete it" />,
   both: () => <Asks title="Delete all 22 recordings?" goes="Their sound, words and numbers. Your record goes blank, and your days in a row and stars start again." stays="Your account, coins and saved phrases." action="Delete them" keep="Keep them" />,
@@ -188,21 +187,9 @@ function Report() {
   return <main className={PAGE_CLASS}><ScreenHeader title="Every number" /><p className="tip mt-4" style={{ fontSize: 14, lineHeight: "20px" }}>AI-generated feedback. <AiReport where="The bench" id="6f1d2c3a" /></p></main>;
 }
 function Consent() {
-  useEffect(() => { void askAiConsent("recorder"); }, []);
-  return <main className={PAGE_CLASS}><ScreenHeader title="Got all of that" /><AiConsentGate place="recorder" stay /></main>;
-}
-function ConsentWord() {
-  return (
-    <main className={PAGE_CLASS}>
-      <ScreenHeader title="What you said" />
-      <SheetPage id="word" label="mistake" title="mistake" onClose={() => {}}><WordAsks /></SheetPage>
-    </main>
-  );
-}
-function WordAsks() {
-  const question = useAskHere();
-  useEffect(() => { void askAiConsent("words"); }, []);
-  return <><p className="text-read text-ink-2">Um, the <b className="font-semibold text-ink">mistake</b> people make is waiting to feel ready.</p><div className="mt-5">{question ? <AskHere {...question} /> : null}</div></>;
+  const at = (useSearchParams().get("at") ?? "recorder") as Parameters<typeof askAiConsent>[0];
+  useEffect(() => { void askAiConsent(at); }, [at]);
+  return <main className={PAGE_CLASS}><ScreenHeader title="Got all of that" /><AiConsentGate place="recorder" /></main>;
 }
 
 /** Three quarters of a minute of something: what a voice's loudness does, and a hum as loud. */
@@ -221,8 +208,8 @@ function Safe() {
   useEffect(() => { setUrl(hum(41)); setNow(new Date()); }, []);
   if (!now) return null;
   const status = Number(q.get("status") ?? 500);
-  const o = takeOutcome({ status, data: status === 429 ? { error: "for today", retryAfterS: 2400 } : status === 413 ? { tooBig: true } : null, online: !q.has("off"), now, seconds: 41, held: !q.has("loose") });
-  return <Flow><Kept outcome={o} levels={VOICE} seconds={41} audioUrl={q.has("silent") ? null : url} asks onLeave={() => {}} leaveLabel="Today" onTap={() => {}} onLink={() => {}} /></Flow>;
+  const o = takeOutcome({ status, data: status === 429 ? { error: "for today", retryAfterS: 2400 } : status === 413 ? { tooBig: true } : null, online: !q.has("off"), now, seconds: 41, held: !q.has("loose"), yes: !q.has("unasked") });
+  return <Flow><AiConsentGate place="recorder" /><Kept outcome={o} levels={VOICE} seconds={41} audioUrl={q.has("silent") ? null : url} asks onLeave={() => {}} leaveLabel="Today" onTap={() => {}} onLink={() => {}} /></Flow>;
 }
 
 /** Refused every time, as quickly as a browser does it. `?as=` is another browser, `&video`, `&missing`. */

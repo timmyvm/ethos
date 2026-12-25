@@ -36,11 +36,11 @@ describe("the topic's words on Record", () => {
     for (const now of ["From memory now", long]) {
       const [, room = "", seen = ""] = /<div class="invisible" aria-hidden="true">(.*?)<\/div>(<div.*)$/.exec(drawn(now)) ?? [];
       /* everything that can come to stand there is in the room that is kept, out of sight and out of the page's reading */
-      for (const could of [now, long, "One thing", minute]) expect(room, `${now}: ${could}`).toContain(could);
+      const words = room.replace(/<[^>]*>/g, "");
+      for (const could of [now, long, "One thing", minute]) expect(words, `${now}: ${could}`).toContain(could);
       /* and what is there now is there once */
       expect(seen.match(new RegExp(now, "g")), now).toHaveLength(1);
       expect(seen).not.toContain(minute);
-      expect(seen).toMatch(/data-size="m"/);
     }
   });
 });

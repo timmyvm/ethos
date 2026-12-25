@@ -93,11 +93,21 @@ describe("Settings and the privacy page say what the table says", () => {
     /* what was said and what was counted are in a recording's own row, which the table calls "Your recordings" */
     for (const l of account) if (l !== "Your camera" && l !== "Your words" && l !== "Your numbers") expect(said, l).toContain(l);
   });
-  it("each line is inside one of the five things Settings opens, and in no other", () => {
+  it("each line is inside one of the six things Settings opens, and in no other", () => {
     const inside = KEPT.flatMap((k) => k.holds.map((h) => `${h.label}: ${h.note}`));
     const every = [...STORED.account, ...STORED.phone, ...STORED.services].map((s) => `${s.label}: ${s.note}`);
     expect([...inside].sort()).toEqual([...every].sort());
-    expect(KEPT.map((k) => k.label)).toEqual(["Your voice", "Your words and numbers", "Your account", "Your plan", "This phone"]);
+    expect(KEPT.map((k) => k.label)).toEqual(["Your voice", "Your words and numbers", "Your account", "Your plan", "This phone", "Your camera"]);
+  });
+  /* "Seven numbers measured from it are kept", under Your voice, to somebody who had never been offered a camera: enough to take the app off the phone. */
+  it("the camera is by itself, says that it is off until they turn it on, and names the seven the privacy page has", () => {
+    const camera = KEPT.find((k) => k.label === "Your camera")!;
+    expect(camera.says).toBe("Only when you turn it on.");
+    const [{ note }] = camera.holds;
+    expect(note).toMatch(/^The video never leaves the phone\./);
+    const seven = privacy.match(/seven numbers worked out from them \(([^)]*)\)/)![1].split(/, | and /);
+    expect(seven).toHaveLength(7);
+    expect(note.match(/seven numbers: (.*?)\. /)![1].split(/, (?:and )?/)).toHaveLength(7);
   });
   it("and on the privacy page", () => {
     for (const says of new Set([...ON_ACCOUNT, ...ON_PHONE].map((k) => k.says))) {

@@ -28,7 +28,7 @@ const line = (text) => text.replace(/\s+/g, " ").trim();
 
 /* ------------------------------------------------------------- the switches */
 for (const [at, label, key, ...wears] of [
-  ["/settings", "Half a minute to think", "frameStep"],
+  ["/settings", "Think first", "frameStep"],
   ["/settings", "Sounds", "sound"],
   ["/settings", "Buzz when I press", "haptics"],
   /* one switch for two things: nothing travels, and he holds still */
@@ -64,7 +64,7 @@ for (const [label, theme] of [["Dark", "dark"], ["System", "system"], ["Light", 
 
 /* ------------------------------------------------------------ the questions */
 for (const [at, label, says, is] of [
-  ["/settings/practice/daily", /^3/, /^3 minutes a day\. That.s 6 records of you by /, async () => String(await kept("ethos.daily")) === "3"],
+  ["/settings/practice/daily", /^3/, /^That.s four and a half hours of you talking by /, async () => String(await kept("ethos.daily")) === "3"],
   /* the one picked goes first, and what they had said before stays behind it (lib/next-practice.ts withFocus) */
   ["/settings/practice/focus", /I rush/, /^I.ll clock your words a minute\.$/, async () => JSON.stringify((await kept("ethos.onboarding")).answers.pains) === '["rushing","fillers"]'],
   ["/settings/practice/goal", /Hold a room/, /^The slides are the easy half\.$/, async () => (await kept("ethos.onboarding")).answers.goal === "present"],
@@ -79,16 +79,18 @@ for (const [at, label, says, is] of [
   ok(`${at}: he answers it`, says.test(reply), reply);
   ok(`${at}: and no answer moved`, (await tops()) === before, `${before} to ${await tops()}`);
   if (at.endsWith("focus")) {
-    const key = page.getByRole("link", { name: /^Work on .+ today$/ });
-    ok("Working on: the line says what happens now and what comes next, and the key starts it today", /^\S+ now, then Pace$/.test(line(await page.locator(".asks-line").innerText())) && /^\/rep\?/.test((await key.getAttribute("href")) ?? ""), `${line(await page.locator(".asks-line").innerText())}, ${await key.getAttribute("href")}`);
+    const says = line(await page.locator(".asks-line").innerText()), keys = await page.locator("main .key").count();
+    ok("Working on: the line says what comes first, why, and what comes then, and nothing on the page starts a recording", /^\S+ first, because you.ve begun (it|them)\. Then pace\.$/.test(says) && !keys && !(await page.locator('main a[href^="/rep"]').count()), `${says}, ${keys} keys`);
   }
   await wake(page, at, said, CHOSEN);
   ok(`${at}: "${words}" is kept as it is pressed, and still chosen when the page is opened again`, saved && line(await page.locator(CHOSEN).first().innerText()) === words, saved ? "" : "not kept");
 }
-/* On a small phone the six run under the tabs: the way back is still where it was. */
+/* On a small phone the six run under the tabs: the way back is still where it was, and the last of them comes clear of the tabs. */
 await page.setViewportSize({ width: 320, height: 520 });
 await wake(page, "/settings/practice/focus", said, CHOSEN);
 await sleep(700);
+const six = await page.evaluate(() => { scrollTo(0, 9999); const all = [...document.querySelectorAll("main [role=radio]")].map((e) => { const r = e.getBoundingClientRect(); return { tall: Math.round(r.height + (parseFloat(getComputedStyle(e).getPropertyValue("--depth")) || 0)), foot: r.bottom }; }), nav = document.querySelector("nav.tabs").getBoundingClientRect().top; scrollTo(0, 0); return { least: Math.min(...all.map((x) => x.tall)), clear: Math.round(nav - all.at(-1).foot) }; });
+ok("Working on: each of the six is 56 tall on a small phone, and the last one ends clear of the tabs", six.least >= 56 && six.clear >= 8, JSON.stringify(six));
 const arrow = page.getByRole("link", { name: /Settings/ }).first(), stood = (await arrow.boundingBox()).y;
 await page.evaluate(() => scrollTo(0, 400));
 await sleep(400);

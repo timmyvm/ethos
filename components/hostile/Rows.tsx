@@ -75,5 +75,5 @@ export function Opening({ bank, onAgain }: { bank: Bank | null; onAgain: () => v
   if (bank.state === "going") return <div className="go-row"><span className="go-words"><span>Your opening</span><small><Skeleton type="" lines={["7.5rem"]} /></small></span></div>;
   const { take } = bank.stored ?? {};
   if (!take?.repId) return null;
-  return <LinkRow href={`/rep/${take.repId}`} label="Your opening" note={openingLine(take.metrics.durationS)} />;
+  return <LinkRow href={`/rep/${take.repId}`} label="Your opening" note={openingLine(take.metrics.durationS, take.ethosIndex)} />;
 }

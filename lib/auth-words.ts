@@ -85,7 +85,7 @@ export const NEXT_ONE = "The next one needs an account. It keeps your first one 
 export const GOOGLE_ELSEWHERE = "Google only works in your own browser. Open the\u00a0•••\u00a0menu and choose it.";
 
 /** Their email, asked for on its own: a guest's sign-up has no password yet (lib/auth.ts createAccount). */
-export const ASK = { title: "What’s your email?", line: "We’ll send a link to it." } as const;
+export const ASK = { title: "What’s your email?", line: "I’ll send a link to it." } as const;
 
 /** A sign-in on the phone somebody gave their email on, once they have picked a password in the browser its link opened in (lib/email-news.ts). */
 export const PICKED_IT = "Use the password you just picked. Everything you’ve recorded is here.";
@@ -134,7 +134,7 @@ export function endingWords(at: Ending, landing: SettingsLanding, made: Made | n
         ? { title: "That Google account has its own Ethos", line: "Nothing changed on this one. Link another Google account, or keep signing in with your email." }
         : { title: "That Google account already has Ethos", line: m ? `Sign in with it, and ${m.your} ${m.comes} with you.` : "Sign in with it." };
     case "half":
-      return { title: "One more link", line: "One of your two emails has said yes. Open the link we sent to the other, and your email changes." };
+      return { title: "One more link", line: "One of your two emails has said yes. Open the link I sent to the other, and your email changes." };
     case "stale":
       return { title: "That link has expired", line: `Links work once and last an hour. ${m ? `${m.Your} ${m.is} still here.` : !here ? "If you’ve already confirmed, sign in." : landing ? "Account shows the email you have now." : "You’re signed in already."}` };
   }

@@ -17,7 +17,7 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
 
 /** Their own picture on the ledge at the left, while the camera is on (the recorder's): how wide it is and how tall, and how big the figures are that go over it. */
 const THEIRS = { w: 84, h: 112 } as const;
-export const SEEN_SIZE = 40;
+const SEEN_SIZE = 40;
 /** Where the figures go then, from the ledge up and from the edge of the page: over it, or beside it where the room is too short for that. */
 export const pastThem = (h: number) => (h >= THEIRS.h + SEEN_SIZE + 6 ? { bottom: THEIRS.h + 10, left: 16, size: SEEN_SIZE } : { bottom: 18, left: 16 + THEIRS.w + 8, size: 28 });
 
@@ -50,8 +50,8 @@ export interface DoorAt {
 }
 /** out of the door, from his feet to his higher ear, in parts of how wide he is (`bargesin`, components/demos/rig.ts) */
 export const OUT_TALL = 1.115;
-/** where our eyes are, from the top of the door */
-export const EYES = 0.45;
+/** where our eyes are, from the top of the door (`.door-hangs`, app/globals.css, has the same) */
+const EYES = 0.45;
 /** `free` is how much empty wall there is over the room while he is out, under his own words. */
 export function doorIn(w: number, h: number, free = 40): DoorAt {
   const tall = Math.max(56, h - OVER - FRAME);
@@ -101,7 +101,7 @@ export interface GlassAt {
   unit: number;
 }
 /** half of the neck */
-export const NECK = 6;
+const NECK = 6;
 export function glassIn(w: number, h: number): GlassAt {
   const tall = h - OVER;
   const cut = tall < 188;
@@ -199,8 +199,7 @@ export interface PanelAt {
 }
 /** how far the head under the clock is over the table */
 const HEAD = 160;
-/** Out of the way as there is less room: first the two people, then the window. The clock and he are the last to go. */
-/** `seen`: their own picture is where the one at the left sits. */
+/** Out of the way as there is less room: first the two people, then the window. The clock and he are the last to go. `seen`: their own picture is where the one at the left sits. */
 export function panelIn(w: number, h: number, seen = false): PanelAt {
   const people = h >= 170 && w >= 340;
   const size = clamp(Math.min((h - 4) / 256, w / 393), 0.62, 1.16);

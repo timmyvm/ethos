@@ -1,13 +1,11 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { Paywall } from "@/components/LazyPaywall";
-import { CodeSheet } from "@/components/premium/Code";
-import { FreePlan } from "@/components/premium/FreePlan";
 import { PlanBody, askCancel, mends } from "@/components/premium/PlanBody";
 import { useLooks, usePlanActs } from "@/components/premium/plan-acts";
 import { Restore } from "@/components/premium/Restore";
-import { Chevron } from "@/components/press/icons";
 import { Key, KeyLink } from "@/components/press/Key";
 import { PAGE_CLASS } from "@/components/settings/Rows";
 import { Confirm, type ConfirmProps } from "@/components/ui/Confirm";
@@ -15,31 +13,28 @@ import { ErrorState, useStuck } from "@/components/ui/ErrorState";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { StandsOn } from "@/components/ui/StandsOn";
-import { SEE_PREMIUM } from "@/lib/allowance-copy";
-import { carriesStore, codeHere, premiumOffered } from "@/lib/app-money";
+import { carriesStore, premiumOffered } from "@/lib/app-money";
 import { fetchProfile, heldProfile } from "@/lib/client-data";
 import { forgetProfile } from "@/lib/held";
 import { restorePlan } from "@/lib/native-store";
 import { restoreSays } from "@/lib/paywall-v2-copy";
 import { keepPlanHint, readPlanHint } from "@/lib/plan-hint";
-import { CODE_COPY, CODE_LINE, PLAN_PAGE, hasPlan, planSays, wholeDates } from "@/lib/plan-view";
+import { CODE_LINE, FREE_PLAN_HREF, PLAN_PAGE, onFree, planSays, wholeDates } from "@/lib/plan-view";
 import { useNativeApp } from "@/lib/use-native";
-import { useOnSale } from "@/lib/use-on-sale";
 import { usePaywallReturn } from "@/lib/use-paywall-return";
 import { usePlan, useStripeReturn, useStripeReturns, type ProfileRead } from "@/lib/use-plan";
 
 const BACK = { href: "/settings", label: "Settings" };
 
 /**
- * Plan: what somebody is on, and the one page in the app that says Premium where nothing
- * is for sale (lib/app-money.ts `onSaleHere`).
+ * Plan: the page of somebody who has one. It is the plan itself: its price on its staircase,
+ * its card, and cancelling (components/premium/PlanBody.tsx); and where a card was declined or
+ * a payment is still with the bank, that is the page. Premium from a code says what Timothy
+ * wrote for it.
  *
- * On the free plan it is what that gives, in three numbers, and under them the way to
- * Premium: the sheet where it is sold, and "Premium isn’t open yet." where it is not, with
- * the row for an invite code in a browser. A plan is itself, on the page: its price on its
- * staircase, its card, and cancelling (components/premium/PlanBody.tsx); and where a card
- * was declined or a payment is still with the bank, that is the page. Premium from a code
- * says what Timothy wrote for it.
+ * Somebody on the free plan has no page: what that gives is three facts on a sheet over
+ * Settings, and this address goes there (components/premium/PlanLink.tsx). It is still where
+ * the doors of an account and Checkout's back arrow bring them, with the Premium sheet open.
  *
  * Restore purchases is here only inside the app, on a build that carries the App Store's
  * purchase (lib/app-money.ts `carriesStore`): on the web Stripe and the account hold the
@@ -49,13 +44,15 @@ const BACK = { href: "/settings", label: "Settings" };
  */
 export default function PlanPage() {
   const native = useNativeApp();
-  const onSale = useOnSale();
+  const router = useRouter();
   const [profileRead, setProfileRead] = useState<ProfileRead>("loading");
   const plan = usePlan(profileRead);
   const from = useStripeReturn();
   useStripeReturns(from === "portal" ? "portal" : null, plan);
-  const [sheet, setSheet] = useState<"code" | "sell" | null>(null);
-  usePaywallReturn(() => setSheet("sell"));
+  const [selling, setSelling] = useState(false);
+  /** The Premium sheet has been up here: whoever puts it away has no wish for another one. */
+  const sold = useRef(false);
+  usePaywallReturn(() => { sold.current = true; setSelling(true); });
   /** "Cancel Premium?", as it was asked. It is the page's, so it goes down over what the plan has become. */
   const [asking, setAsking] = useState<Omit<ConfirmProps, "onClose"> | null>(null);
   /** What this phone last knew, for the first frame: that there was a plan, or that there was none. */
@@ -103,6 +100,12 @@ export default function PlanPage() {
     void plan.reread();
   }
 
+  /* on the free one there is nothing here to see */
+  const free = known ? onFree(view, settled) : last === "free";
+  useEffect(() => {
+    if (free && !selling) router.replace(sold.current ? BACK.href : FREE_PLAN_HREF);
+  }, [free, selling, router]);
+
   if (stuck) {
     return (
       <main className={PAGE_CLASS}>
@@ -118,31 +121,14 @@ export default function PlanPage() {
       {/* in the app it is always here, whatever has been read: App Review looks for it, and so does somebody on a new phone */}
       {store ? <Restore busy={restoring} off={false} said={restored} onRestore={() => void restore()} /> : null}
       {asking ? <Confirm {...asking} onClose={() => setAsking(null)} /> : null}
-      {sheet === "code" ? <CodeSheet onIn={() => void nowOn()} onClose={() => setSheet(null)} /> : null}
-      {sheet === "sell" ? <Paywall reason="Plan" onIn={() => void nowOn()} onUnlocked={() => setSheet(null)} onClose={() => setSheet(null)} /> : null}
+      {selling ? <Paywall reason="Plan" onIn={() => void nowOn()} onUnlocked={() => setSelling(false)} onClose={() => setSelling(false)} /> : null}
     </main>
   );
 
-  const free = known ? !hasPlan(view) && settled.kind !== "settling" && view.kind !== "code" : last === "free";
-  if (free) {
+  if (free || !known) {
     return page(
-      PLAN_PAGE.free,
-      <>
-        <FreePlan />
-        {onSale ? <Key tone="royal" data-look="premium-door" onClick={() => setSheet("sell")}>{SEE_PREMIUM}</Key> : <p className="text-body text-ink-2">{PLAN_PAGE.shut}</p>}
-        {codeHere(native) ? (
-          <button type="button" data-look="premium-code-door" aria-haspopup="dialog" className="go-row" onClick={() => setSheet("code")}>
-            <span className="min-w-0 flex-1">{CODE_COPY.row}</span>
-            <Chevron className="flex-none" />
-          </button>
-        ) : null}
-      </>
-    );
-  }
-  if (!known) {
-    return page(
-      last === "plan" ? PLAN_PAGE.name : <Skeleton type="large-title" lines={[232]} />,
-      <div aria-busy="true" className="mt-1"><Skeleton type="text-body" lines={last === "plan" ? [210] : ["88%", "64%"]} /></div>
+      last === "plan" && !free ? PLAN_PAGE.name : <Skeleton type="large-title" lines={[232]} />,
+      <div aria-busy="true" className="mt-1"><Skeleton type="text-body" lines={last === "plan" && !free ? [210] : ["88%", "64%"]} /></div>
     );
   }
   if (settled.kind === "settling") {

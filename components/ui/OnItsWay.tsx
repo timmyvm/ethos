@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, type ReactNode } from "react";
+import { useId, type HTMLAttributes, type ReactNode } from "react";
 import { Chevron } from "@/components/press/icons";
 import { useSecondTap } from "@/components/press/second-tap";
 
@@ -42,4 +42,14 @@ export function OnItsWay({ title, line, right, onPress, opens, className = "", l
       {right === "dots" ? <span className="dots" aria-hidden="true"><i /><i /><i /></span> : right ? <div className="on-its-way-right">{right}</div> : onPress ? <Chevron className="flex-none" /> : null}
     </div>
   );
+}
+
+/**
+ * What is going on, where there is nothing about it to press: "Waiting for a signal", "Sends at 3:40 pm".
+ * It is the line somebody needs most on that page, so it is ink, with the three dots of something that
+ * goes on by itself, and it is never drawn as a key: a grey one that said this was the faintest thing
+ * there, and looked like something to press.
+ */
+export function News({ children, className = "", ...rest }: { children: ReactNode } & HTMLAttributes<HTMLParagraphElement>) {
+  return <p role="status" {...rest} className={`news ${className}`}>{children}<span className="dots" aria-hidden="true"><i /><i /><i /></span></p>;
 }

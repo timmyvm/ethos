@@ -1,13 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { HOSTILE_TAKE_LESSON } from "./client-data";
 import { COLD_TOPICS, weeklyTopic } from "./cold-topics";
-import { GAMES, gameById, type Game } from "./games";
+import { gameById, type Game } from "./games";
 import { HOSTILE_TAKE_ID, hostileRecord } from "./hostile";
-import { bossWeeks, everyGame, gamesCaption, gamesLine, playedGames, roundWent, type GameTake } from "./log-games";
+import { bossWeeks, gamesCaption, gamesLine, gamesPlayed, roundWent, type GameTake } from "./log-games";
 import type { InterviewRound, QaRound, RushRound } from "./round";
 import { roundReveal } from "./round-copy";
 
-const NOW = new Date(2026, 11, 20, 9);
 const at = (m: number, d: number, h = 9) => new Date(2026, m, d, h).toISOString();
 const take = (over: Partial<GameTake> & { id: string; created_at: string }): GameTake => ({ lesson_id: null, ethos_index: null, ...over });
 const POINTS = COLD_TOPICS.find((t) => t.id === "great-vowel-shift")!.truth.length;
@@ -27,27 +26,36 @@ describe("how a round went", () => {
   const cut = qa.cutIns[0];
   const held = (over: Partial<typeof cut>) => roundWent(G.qa, { ...qa, cutIns: [{ ...cut, ...over }] });
 
-  it("says it in words and in the game's own number, and the number is never the Ethos one", () => {
-    expect(roundWent(G.rush, rush)).toEqual({ verdict: "Beat the clock", number: "5.0s", won: true });
-    expect(roundWent(G.qa, qa)).toEqual({ verdict: "Held it", number: "1.2s", won: true });
-    expect(roundWent(G.interview, iv)).toEqual({ verdict: "Right on time", number: "1:13", won: true });
+  it("says it in words and in the game's own number, and that is never the score", () => {
+    expect(roundWent(G.rush, rush)).toMatchObject({ verdict: "Beat the clock", number: "5.0s", won: true });
+    expect(roundWent(G.qa, qa)).toMatchObject({ verdict: "Held it", number: "1.2s", won: true });
+    expect(roundWent(G.interview, iv)).toMatchObject({ verdict: "Right on time", number: "1:13", won: true });
+  });
+
+  it("is as much of what the game asks for as they had, for the bar it is", () => {
+    /* forty of the forty five seconds, seventy four of the ninety, and 1.2 seconds of the longest pause that counts */
+    expect(roundWent(G.rush, rush).much).toBeCloseTo(40 / 45);
+    expect(roundWent(G.interview, iv).much).toBeCloseTo(73.4 / 90);
+    expect(roundWent(G.qa, qa).much).toBeCloseTo(1.2 / 3.5);
+    expect(held({ verdict: "long", gap: 6 }).much).toBe(1);
+    expect(held({ verdict: "through", gap: null }).much).toBe(0);
   });
 
   it("says every way one is lost, and which it was", () => {
-    expect(roundWent(G.rush, { ...rush, stoppedBy: "clock", lastWord: 45, spare: 0, landed: false })).toEqual({ verdict: "The clock got you", number: "0:45", won: false });
-    expect(roundWent(G.rush, { ...rush, lastWord: 15, spare: 30, landed: false })).toEqual({ verdict: "Stopped too early", number: "30.0s", won: false });
-    expect(roundWent(G.rush, { ...rush, lastWord: 44.7, spare: 0.3, landed: false })).toEqual({ verdict: "Cut it too fine", number: "0.3s", won: false });
-    expect(held({ verdict: "breath", gap: 0.5 })).toEqual({ verdict: "Came back too soon", number: "0.5s", won: false });
-    expect(held({ verdict: "long", gap: 4.1 })).toEqual({ verdict: "Paused too long", number: "4.1s", won: false });
-    expect(held({ verdict: "filled", gap: 1.4, fillerAt: 8.2, fillerWord: "um" })).toEqual({ verdict: "Filled it with an um", number: "1.4s", won: false });
+    expect(roundWent(G.rush, { ...rush, stoppedBy: "clock", lastWord: 45, spare: 0, landed: false })).toMatchObject({ verdict: "The clock got you", number: "0:45", won: false });
+    expect(roundWent(G.rush, { ...rush, lastWord: 15, spare: 30, landed: false })).toMatchObject({ verdict: "Stopped too early", number: "30.0s", won: false });
+    expect(roundWent(G.rush, { ...rush, lastWord: 44.7, spare: 0.3, landed: false })).toMatchObject({ verdict: "Cut it too fine", number: "0.3s", won: false });
+    expect(held({ verdict: "breath", gap: 0.5 })).toMatchObject({ verdict: "Came back too soon", number: "0.5s", won: false });
+    expect(held({ verdict: "long", gap: 4.1 })).toMatchObject({ verdict: "Paused too long", number: "4.1s", won: false });
+    expect(held({ verdict: "filled", gap: 1.4, fillerAt: 8.2, fillerWord: "um" })).toMatchObject({ verdict: "Filled it with an um", number: "1.4s", won: false });
     expect(held({ verdict: "filled", gap: 1.4, fillerAt: 8.2, fillerWord: "like" }).verdict).toBe("Filled it with “like”");
     expect(held({ verdict: "filled", gap: 1.4, fillerAt: 8.2, fillerWord: null }).verdict).toBe("Filled it with a sound");
-    expect(held({ verdict: "through", gap: null })).toEqual({ verdict: "Talked over Demos", number: "0s", won: false });
-    expect(held({ at: null })).toEqual({ verdict: "Stopped before he cut in", number: null, won: false });
-    expect(held({ spokeAfter: 2 })).toEqual({ verdict: "Held it, then stopped", number: "1.2s", won: false });
-    expect(roundWent(G.interview, { ...iv, inWindow: false, lastWord: 48 })).toEqual({ verdict: "Too short", number: "0:48", won: false });
-    expect(roundWent(G.interview, { ...iv, inWindow: false, lastWord: 89.7 })).toEqual({ verdict: "Too long", number: "1:29.7", won: false });
-    expect(roundWent(G.interview, { ...iv, inWindow: false, stoppedBy: "clock", lastWord: 89.9 })).toEqual({ verdict: "Too long", number: "1:30", won: false });
+    expect(held({ verdict: "through", gap: null })).toMatchObject({ verdict: "Talked over me", number: "0s", won: false });
+    expect(held({ at: null })).toMatchObject({ verdict: "Stopped before I cut in", number: null, won: false });
+    expect(held({ spokeAfter: 2 })).toMatchObject({ verdict: "Held it, then stopped", number: "1.2s", won: false });
+    expect(roundWent(G.interview, { ...iv, inWindow: false, lastWord: 48 })).toMatchObject({ verdict: "Too short", number: "0:48", won: false });
+    expect(roundWent(G.interview, { ...iv, inWindow: false, lastWord: 89.7 })).toMatchObject({ verdict: "Too long", number: "1:29.7", won: false });
+    expect(roundWent(G.interview, { ...iv, inWindow: false, stoppedBy: "clock", lastWord: 89.9 })).toMatchObject({ verdict: "Too long", number: "1:30", won: false });
   });
 
   it("is won where the result said so, and nowhere else", () => {
@@ -61,7 +69,7 @@ describe("how a round went", () => {
   });
 
   it("says nothing about one it cannot read, and never something wrong", () => {
-    for (const r of [null, undefined, "x", { game: "rush" }, { game: "qa" }, { game: "qa", cutIns: null }]) expect(roundWent(G.qa, r)).toEqual({ verdict: null, number: null, won: false });
+    for (const r of [null, undefined, "x", { game: "rush" }, { game: "qa" }, { game: "qa", cutIns: null }]) expect(roundWent(G.qa, r)).toEqual({ verdict: null, number: null, much: 0, won: false });
   });
 });
 
@@ -79,19 +87,20 @@ describe("the boss", () => {
   });
 
   it("says how many of his points, and whether he was beaten: on all of them, or over the last one's number", () => {
-    const [game] = playedGames([boss("a", at(9, 5), 600, 2), boss("b", at(9, 13), 612, 3), boss("c", at(9, 20), 590, 3), boss("d", at(9, 27), 580, POINTS)], NOW);
-    expect(game).toMatchObject({ id: "boss", name: "Weekly boss", fact: null });
-    expect(game.rows.map((r) => [r.id, r.verdict, r.number, r.won])).toEqual([
+    const rows = gamesPlayed([boss("a", at(9, 5), 600, 2), boss("b", at(9, 13), 612, 3), boss("c", at(9, 20), 590, 3), boss("d", at(9, 27), 580, POINTS)]);
+    expect(rows.every((r) => r.game === "boss" && r.name === "The boss")).toBe(true);
+    expect(rows.map((r) => [r.id, r.verdict, r.number, r.won])).toEqual([
       ["d", "Beat him", `${POINTS} of ${POINTS}`, true],
       ["c", "He’s still standing", `3 of ${POINTS}`, false],
       ["b", "Beat him", `3 of ${POINTS}`, true],
       ["a", "He’s still standing", `2 of ${POINTS}`, false],
     ]);
-    expect(game.rows.filter((r) => r.best).map((r) => r.id)).toEqual(["d"]);
+    expect(rows.filter((r) => r.best).map((r) => r.id)).toEqual(["d"]);
+    expect(rows.map((r) => Math.round(r.much * 100))).toEqual([100, 75, 75, 50]);
   });
 
   it("has only its own number where nobody checked the points, and none where it was too short", () => {
-    const rows = playedGames([boss("a", at(9, 5), 600), boss("b", at(9, 13), null)], NOW)[0].rows;
+    const rows = gamesPlayed([boss("a", at(9, 5), 600), boss("b", at(9, 13), null)]);
     expect(rows).toMatchObject([{ id: "b", verdict: "Too short to count", number: null, won: false }, { id: "a", number: "600" }]);
   });
 
@@ -99,8 +108,8 @@ describe("the boss", () => {
   it("is called what its recording was about, and never what the week's topic would be now", () => {
     const monday = new Date(2026, 10, 2, 9);
     const stored = COLD_TOPICS.find((t) => t.id !== weeklyTopic(monday).id)!;
-    expect(playedGames([boss("x", monday.toISOString(), 640, 1, stored.id)], NOW)[0].rows[0].title).toBe(stored.title);
-    expect(playedGames([boss("x", at(10, 3), 600, 1, "gone-topic")], NOW)[0].rows[0].title).toBe("Weekly boss");
+    expect(gamesPlayed([boss("x", monday.toISOString(), 640, 1, stored.id)])[0].title).toBe(stored.title);
+    expect(gamesPlayed([boss("x", at(10, 3), 600, 1, "gone-topic")])[0].title).toBe("Weekly boss");
   });
 });
 
@@ -115,75 +124,67 @@ describe("the games they have played", () => {
     take({ id: "d", created_at: at(10, 9), lesson_id: "topic:t1", ethos_index: 700 }),
   ];
 
-  it("has them in the order Games does, leaves out one nobody has played, and nothing that is not a game", () => {
-    const games = playedGames(all, NOW);
-    expect(games.map((g) => g.id)).toEqual(["boss", "qa", "hostile", "rush"]);
-    expect(games.flatMap((g) => g.rows.map((r) => r.id))).not.toContain("d");
-    expect(games.find((g) => g.id === "qa")!.name).toBe(GAMES.find((g) => g.id === "qa")!.name);
+  it("has all of them in one list, the newest first, and nothing that is not a game", () => {
+    expect(gamesPlayed(all).map((r) => r.id)).toEqual(["r2", "h2", "h1", "b", "q", "r1"]);
+    expect(gamesPlayed([])).toEqual([]);
   });
 
-  it("calls each one what they talked about, newest first, whatever the game is called", () => {
-    const games = playedGames(all, NOW);
-    expect(games.find((g) => g.id === "rush")!.rows.map((r) => [r.id, r.title])).toEqual([["r2", "Give the plot of the last film you watched"], ["r1", "Explain what you do all day"]]);
-    for (const g of games) for (const r of g.rows) expect(r.title).not.toBe(g.name);
+  it("calls each one what they talked about, and says which game it was", () => {
+    const by = Object.fromEntries(gamesPlayed(all).map((r) => [r.id, r]));
+    expect([by.r2.title, by.r1.title]).toEqual(["Give the plot of the last film you watched", "Explain what you do all day"]);
+    expect([by.q.name, by.r1.name, by.h1.name, by.b.name]).toEqual(["Interrupted", "Speed rush", "Hostile Q&A", "The boss"]);
+    for (const r of Object.values(by)) expect(r.title).not.toBe(r.name);
   });
 
+  /* "I beat him in an argument about zoos and it's not written down anywhere that I did, or that it was about zoos." */
   it("has Hostile Q&A under the claim they held, with how well they held it", () => {
-    const hostile = playedGames(all, NOW).find((g) => g.id === "hostile")!;
-    expect(hostile.rows).toMatchObject([
-      { id: "h2", title: "Zoos should exist", verdict: "Held your ground", number: "74", won: true, best: true },
-      { id: "h1", title: "Zoos should exist", verdict: "Gave some ground", number: "58", won: false, best: false },
+    expect(gamesPlayed(all).filter((r) => r.game === "hostile")).toMatchObject([
+      { id: "h2", title: "Zoos should exist", verdict: "Held your ground", number: "74", much: 0.74, won: true, best: true },
+      { id: "h1", title: "Zoos should exist", verdict: "Gave some ground", number: "58", much: 0.58, won: false, best: false },
     ]);
     expect(HOSTILE_TAKE_LESSON).toBe(HOSTILE_TAKE_ID);
   });
 
-  it("says which level is open, and nothing about games that have none", () => {
-    const day = (d: number, id: string) => take({ id, created_at: at(10, d), lesson_id: "game:rush:ru1", ethos_index: 640, round: rush });
-    expect(playedGames([day(1, "a")], NOW)[0].fact).toBe("Level 1");
-    expect(playedGames([day(1, "a"), day(2, "b")], NOW)[0].fact).toBe("Level 2");
-    expect(playedGames(all, NOW).filter((g) => g.fact === null).map((g) => g.id)).toEqual(["boss", "hostile"]);
-  });
-
   it("marks no best where one round cannot be better than another by its number, or where there is only the one", () => {
-    const games = playedGames(all, NOW);
-    expect(games.filter((g) => g.rows.some((r) => r.best)).map((g) => g.id)).toEqual(["hostile"]);
+    expect(gamesPlayed(all).filter((r) => r.best).map((r) => r.id)).toEqual(["h2"]);
   });
 
   it("counts a row that came in both reads once", () => {
-    expect(playedGames([...all, ...all], NOW).find((g) => g.id === "rush")!.rows).toHaveLength(2);
+    expect(gamesPlayed([...all, ...all]).filter((r) => r.game === "rush")).toHaveLength(2);
   });
 
   it("has one from before there were rounds by what it was about, and says nothing about how it went", () => {
-    expect(playedGames([take({ id: "o", created_at: at(10, 1), lesson_id: "game:qa:qa2", ethos_index: 600 })], NOW)[0].rows[0]).toMatchObject({ title: "Would you rather be respected or liked?", verdict: null, number: null, won: false });
+    expect(gamesPlayed([take({ id: "o", created_at: at(10, 1), lesson_id: "game:qa:qa2", ethos_index: 600 })])[0]).toMatchObject({ title: "Would you rather be respected or liked?", verdict: null, number: null, won: false });
   });
 
   it("says everything in the copy rules' words", () => {
-    for (const g of playedGames(all, NOW)) for (const r of g.rows) {
+    for (const r of gamesPlayed(all)) {
       const said = `${r.title} ${r.verdict} ${r.number}`;
-      expect(said).not.toMatch(/\u2014|\btake\b|\brep\b|\bscore\b/i);
+      expect(said).not.toMatch(/\u2014|\btake\b|\brep\b|\bnumber\b/i);
       expect(r.verdict ?? "").not.toMatch(/\.$/);
     }
   });
 });
 
 describe("the line over them", () => {
-  const some = (won: boolean[]) => won.map((w, i) => take({ id: `g${i}`, created_at: at(10, 1 + i), lesson_id: "game:rush:ru1", ethos_index: 600, round: w ? rush : { ...rush, landed: false, stoppedBy: "clock" as const } }));
-  const played = (won: boolean[]) => everyGame(playedGames(some(won), NOW));
+  const some = (won: boolean[]) => gamesPlayed(won.map((w, i) => take({ id: `g${i}`, created_at: at(10, 1 + i), lesson_id: "game:rush:ru1", ethos_index: 600, round: w ? rush : { ...rush, landed: false, lastWord: 15, spare: 30 } })));
 
-  it("is every time they played, the oldest first, tall where they won", () => {
-    const { bars, places } = gamesLine(played([false, true, false, true]));
+  it("is every time they played, the oldest first, each as tall as its own number", () => {
+    const { bars, places } = gamesLine(some([false, true, false, true]));
     expect(bars.map((b) => b.r.id)).toEqual(["g0", "g1", "g2", "g3"]);
-    expect(bars.map((b) => b.h === 1)).toEqual([false, true, false, true]);
     expect(places).toBe(7);
-    expect(bars.every((b) => b.r.game === "Speed rush")).toBe(true);
+    const [lost, won] = [1 / 3 + (2 / 3) * (15 / 45), 1 / 3 + (2 / 3) * (40 / 45)];
+    for (const [i, b] of bars.entries()) expect(b.h).toBeCloseTo(i % 2 ? won : lost);
+    /* and one that came to nothing is there all the same */
+    expect(gamesLine(gamesPlayed([take({ id: "o", created_at: at(10, 1), lesson_id: "game:qa:qa2" })])).bars[0].h).toBeCloseTo(1 / 3);
   });
 
-  it("says how many there are and how many were won, and never a nought", () => {
-    const says = (w: boolean[]) => `${w.length} ${gamesCaption(w.map((won) => ({ won })))}`;
-    expect(says([true])).toBe("1 game. You won it.");
-    expect(says([false])).toBe("1 game so far");
-    expect(says([false, false])).toBe("2 games so far");
-    expect(says([true, false, true])).toBe("3 games. You won 2.");
-    expect(says([true, true])).toBe("2 games. You won them all.");
+  it("says how many they won, and where that is none how many there have been, and never a nought", () => {
+    const says = (w: boolean[]) => { const { number, is, back } = gamesCaption(w.map((won) => ({ won }))); return [`${number} ${is}`, back]; };
+    expect(says([true, false, true])).toEqual(["2 won of 3 games", "2 won"]);
+    expect(says([true])).toEqual(["1 game, and you won it", "1 won"]);
+    expect(says([true, true])).toEqual(["2 games, and you won them all", "2 won"]);
+    expect(says([false])).toEqual(["1 game so far", "1 game"]);
+    expect(says([false, false])).toEqual(["2 games so far", "all 2"]);
   });
 });

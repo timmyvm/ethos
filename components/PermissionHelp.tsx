@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { FlowBar } from "@/components/press/Flow";
 import { Key } from "@/components/press/Key";
 import { UNPLUGGED } from "@/components/ui/ErrorState";
 import { StandsOn } from "@/components/ui/StandsOn";
 import { openAppSettings } from "@/lib/open-settings";
-import { browserFamily, micFix, permissionSteps, type BrowserBar, type BrowserFamily } from "@/lib/permission-help";
+import { browserFamily, micBar, permissionSteps, type BrowserBar, type BrowserFamily } from "@/lib/permission-help";
 import { askPlatform } from "@/lib/reminder-ask";
 
 /** The key is seen to have asked, however fast the phone said no. */
@@ -36,11 +36,12 @@ export function useMicBlock(blocked: MicBlock | null, opening: boolean): { block
 /**
  * The mic is blocked: the whole of what is on a flow meanwhile, its bar and its key too.
  *
- * A blocked permission is a setting and not a failing, and it takes one press to put right if somebody
- * shows them where. In the iPhone app the key opens that very page of the phone's Settings. In a
- * browser there is a drawing of its own bar with the one place to press ringed, and one sentence. The
- * steps are there for whoever asks, which they are offered once trying again has failed: then the page
- * says so, and he shakes his head, because a key that comes up on the same page was never heard.
+ * A blocked permission is a setting and not a failing, and it takes a press or three to put right if
+ * somebody shows them where. In the iPhone app the key opens that very page of the phone's Settings. In
+ * a browser the steps are here from the start, with that browser's own bar drawn at the first of them
+ * and the one place to press ringed: they used to come after two tries, to somebody who had by then
+ * pressed the drawing. Once trying again has failed the page says so, he shakes his head, because a key
+ * that comes up on the same page was never heard, and what else it can be comes in under the steps.
  */
 export function MicBlocked({ block, asking, times, onAgain, onLeave, leaveLabel, as }: {
   block: MicBlock;
@@ -59,9 +60,9 @@ export function MicBlocked({ block, asking, times, onAgain, onLeave, leaveLabel,
     return { family, phone: window.matchMedia("(pointer: coarse)").matches };
   });
   const app = here.family === "ios-app" && !missing;
-  const fix = micFix(here.family, video, here.phone);
   const [held, setHeld] = useState(false);
-  const [steps, setSteps] = useState(false);
+  /* its own page in Settings never came, so this one says how to get there */
+  const [byHand, setByHand] = useState(false);
   const busy = held || asking;
   const again = () => {
     setHeld(true);
@@ -70,7 +71,7 @@ export function MicBlocked({ block, asking, times, onAgain, onLeave, leaveLabel,
   };
   const settings = async () => {
     setHeld(true);
-    if (!(await openAppSettings())) setSteps(true);
+    if (!(await openAppSettings())) setByHand(true);
     setHeld(false);
   };
   /* it is said once the key has been seen to ask, and not over its dots */
@@ -81,24 +82,21 @@ export function MicBlocked({ block, asking, times, onAgain, onLeave, leaveLabel,
   const them = video ? "them" : "it";
   const title = missing ? "I can’t find a microphone" : still ? "Still blocked" : video ? "The mic and camera are blocked" : "The mic is blocked";
   const line = missing ? (here.phone ? "Close whatever else might be using it, then try again." : "Plug one in or switch it on, then try again.") : `Without ${them} I’m just a red panda.`;
-  const quiet = app && !steps
-    ? <Key tone="quiet" disabled={busy} onClick={again}>Try again</Key>
-    : <Key tone="quiet" data-mic-steps="" onClick={() => setSteps(true)}>Show me every step</Key>;
+  const { steps, more } = permissionSteps(here.family, video, here.phone);
+  const shows = missing || (app && !byHand) ? null : still ? [...steps, ...more] : steps;
 
   return (
     <>
       <FlowBar onClose={onLeave} label={leaveLabel} />
-      <div className="flow-stands" data-look="mic-help" data-mic-blocked={missing ? "missing" : steps ? "steps" : still ? "still" : ""}>
+      <div className="flow-stands" data-look="mic-help" data-mic-blocked={missing ? "missing" : still ? "still" : ""}>
         <Words>
           <h1 className="head">{title}</h1>
           <p className="mt-1 text-body text-pretty text-ink-2">{line}</p>
-          {missing ? null : steps
-            ? <Steps of={permissionSteps(here.family, video)} />
-            : fix.line ? <Place bar={fix.bar} line={fix.line} /> : null}
-          <p role="status" className="sr-only">{`${title}. ${line} ${missing || steps ? "" : fix.line ?? ""}`}</p>
+          {shows ? <Steps of={shows} bar={micBar(here.family, here.phone)} /> : null}
+          <p role="status" className="sr-only">{`${title}. ${line}`}</p>
         </Words>
-        <StandsOn pose={UNPLUGGED} no={still ? said - 1 : 0} says={missing ? null : quiet} open={!steps && (app || still)}>
-          {app && !steps ? <Key busy={busy} onClick={() => void settings()}>Open Settings</Key> : <Key data-mic-again="" busy={busy} onClick={again}>Try again</Key>}
+        <StandsOn pose={UNPLUGGED} no={still ? said - 1 : 0} says={app && !byHand ? <Key tone="quiet" disabled={busy} onClick={again}>Try again</Key> : null}>
+          {app && !byHand ? <Key busy={busy} onClick={() => void settings()}>Open Settings</Key> : <Key data-mic-again="" busy={busy} onClick={again}>Try again</Key>}
         </StandsOn>
       </div>
     </>
@@ -123,19 +121,11 @@ function Words({ children }: { children: ReactNode }) {
   return <div ref={el} className="flow-stands-words" data-under={under ? "" : undefined} onScroll={look} onAnimationEnd={look}>{children}</div>;
 }
 
-function Steps({ of }: { of: string[] }) {
-  return (
-    <ol className="rise mt-5 grid gap-2.5 pb-3">
-      {of.map((step, i) => <li key={step} className="flex gap-3 text-body"><span className="w-3.5 flex-none font-extrabold tabular-nums" aria-hidden="true">{i + 1}</span><span className="min-w-0">{step}</span></li>)}
-    </ol>
-  );
-}
-
 /** How long he says that this is only a drawing. */
 const DRAWN_MS = 2800;
 
-/** The one place to press: their browser's own bar, drawn, with it ringed, and one sentence. It is a picture, and people press it. */
-function Place({ bar, line }: { bar: BrowserBar | null; line: string }) {
+/** What to do, in that browser's own words, with its bar drawn at the first. It is a picture, and people press it: then he says so, in its own place, and nothing round it moves. */
+function Steps({ of, bar }: { of: string[]; bar: BrowserBar | null }) {
   const [poked, setPoked] = useState(0);
   useEffect(() => {
     if (!poked) return;
@@ -143,10 +133,19 @@ function Place({ bar, line }: { bar: BrowserBar | null; line: string }) {
     return () => window.clearTimeout(id);
   }, [poked]);
   return (
-    <div className="mt-5">
-      {bar ? <div className="mic-bar" onClick={() => setPoked((n) => n + 1)}><Bar key={poked} of={bar} /></div> : null}
-      <p key={poked > 0 ? "drawn" : "says"} className={`text-body text-pretty ${bar ? "mt-3" : ""} ${poked ? "rise" : ""}`}>{poked ? "That’s only my drawing of it. Press the real one." : line}</p>
-    </div>
+    <ol className="mic-steps">
+      {of.map((step, i) => (
+        <li key={step}>
+          <b aria-hidden="true">{i + 1}</b>
+          {i === 0 && bar ? (
+            <div>
+              <p>{step}</p>
+              <div className="mic-bar" data-poked={poked ? "" : undefined} onClick={() => setPoked((n) => n + 1)}><Bar key={poked ? "says" : "drawn"} of={bar} />{poked ? <p key={poked} role="status">That’s only my drawing of it. Press the real one.</p> : null}</div>
+            </div>
+          ) : <p>{step}</p>}
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -174,22 +173,5 @@ function Bar({ of }: { of: BrowserBar }) {
       {of === "firefox" ? <><Back x={24} /><Reload x={60} />{field(88, 261, 9)}<NoMic x={113} />{text(143, SITE)}{ring(113)}</> : null}
       {of === "safari-menu" ? <><circle cx="24" cy="28" r="6" fill="var(--ink-3)" />{text(54, "Safari", { fill: "var(--ink)", style: { font: "800 15.5px var(--font-lexend), system-ui, sans-serif" } })}{["File", "Edit", "View", "History"].map((w, i) => <g key={w}>{text([128, 172, 217, 268][i], w)}</g>)}<rect className="mic-ring" x="41" y="11" width="74" height="34" rx="17" pathLength="1" /></> : null}
     </svg>
-  );
-}
-
-/**
- * The old way of saying it: under the mic's own page, over a Record key that asks again. It goes on
- * working until each of its three pages has `MicBlocked`.
- */
-export function PermissionHelp({ video, missing }: { video: boolean; missing: boolean }) {
-  const [standalone, setStandalone] = useState(false);
-  useEffect(() => setStandalone(askPlatform().standalone), []);
-  const steps = useMemo(() => permissionSteps(browserFamily(typeof navigator === "undefined" ? "" : navigator.userAgent, standalone), video), [video, standalone]);
-  return (
-    <div className="w-full text-left" data-look="mic-help">
-      <h2 role="alert" className="min-w-0 pb-1 text-title">{missing ? "I can’t find a microphone" : video ? "The mic and camera are blocked" : "The mic is blocked"}</h2>
-      <p className="mt-1 text-body text-ink-2">{missing ? "Close whatever else might be using it, then try again." : `Without ${video ? "them" : "it"} I’m just a red panda.`}</p>
-      {missing ? null : <Steps of={steps} />}
-    </div>
   );
 }

@@ -8,11 +8,11 @@ import { StandsOn } from "@/components/ui/StandsOn";
  * where they are on every page of the Log, so turning from one half to the other moves
  * nothing but this.
  */
-export function LogEmpty({ title, body, pose, children }: { title: string; body: string; pose: DemosPose; /** the key */ children: ReactNode }) {
+export function LogEmpty({ title, body, pose, children }: { title: string; /** a line, or the one recording there is, which waits */ body: ReactNode; pose: DemosPose; /** the key */ children: ReactNode }) {
   return (
     <div className="log-empty" data-look="log-empty">
       <h2 className="text-title">{title}</h2>
-      <p className="mt-1 text-body text-ink-2">{body}</p>
+      {typeof body === "string" ? <p className="mt-1 text-body text-ink-2">{body}</p> : body}
       <StandsOn pose={pose}>{children}</StandsOn>
     </div>
   );

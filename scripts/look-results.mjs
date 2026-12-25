@@ -68,8 +68,11 @@ function saying(text, { stop = 1.1, wpm = 142, tier1 = {} } = {}) {
     if (ends && stop >= 0.8) pauses.push({ t: r(t + 0.3), len: r(stop), kind: "pre", verdict: "landing", note: "" });
     t += 0.35 + (ends ? stop : 0);
   }
-  return { ...took({ durationS: Math.round(t), wpm, fillerCount: 0, fillers: [], fillerCounts: {}, repairCount: 0, pauses, stars: 2 }, { transcript: text.replace(/ \([\d.]+\)/g, ""), words }), tier1: { pause: 52, fillers: 100, repairs: 100, pace: 92, range: 88, ...tier1 } };
+  return { ...took({ durationS: Math.round(t), wpm, fillerCount: 0, fillers: [], fillerCounts: {}, repairCount: 0, pauses, stars: 3 }, { transcript: text.replace(/ \([\d.]+\)/g, ""), words }), tier1: { pause: 52, fillers: 100, repairs: 100, pace: 92, range: 88, ...tier1 } };
 }
+/* a day ago, with nothing in it to count: whatever a clean one wins is won already */
+const ONE = F.lifeRows(12).at(-1);
+const CLEAN = { ...ONE, id: "life-clean", client_id: "look-life-clean", filler_count: 0, fillers: [], dimensions: { ...ONE.dimensions, anchors: { ...ONE.dimensions?.anchors, restartCount: 0 } }, pauses: Array.from({ length: 9 }, (_, i) => ({ t: 4 + i * 6, len: 1.6, kind: "pre", verdict: "landing" })) };
 const PAUSING = { rows: F.lifeRows(9), path: "/rep?lesson=the-landing&q=1&back=%2Flessons%2Fthe-landing", lesson: "lesson:the-landing:1", lastKey: "Practice 2 of 3" };
 const PACING = { rows: F.lifeRows(9), path: "/rep?lesson=room-to-land&q=1&back=%2Flessons%2Froom-to-land", lesson: "lesson:room-to-land:1", lastKey: "Practice 2 of 3" };
 const MARKET = "The part of the city I love most is (1.6) the market on a Saturday. You can get breakfast there for three dollars and nobody minds at all. I go every single week with my brother.";
@@ -117,7 +120,7 @@ const WALKS = {
   "boss-older": { ...bossSaid("gps", NINO, [true, true, null, true, true]), rows: LAST_BOSS(700) },
   game: { path: "/rep?game=qa&level=1", lesson: "game:qa:q1", body: { ...A, round: HELD, xp: 10, xpMultiplier: 1 } },
   /* and one he has nothing to add to, so the score is the last of it: the way in to what made it, and another round, side by side */
-  "game-plain": { path: "/rep?game=qa&level=1", lesson: "game:qa:q1", body: { ...saying(MARKET), round: HELD, xp: 10, xpMultiplier: 1 } },
+  "game-plain": { path: "/rep?game=qa&level=1", rows: [...F.lifeRows(11), CLEAN], lesson: "game:qa:q1", body: { ...saying(MARKET), round: HELD, xp: 10, xpMultiplier: 1 } },
   "game-lost": { path: "/rep?game=qa&level=1", lesson: "game:qa:q1", body: { ...A, round: BROKE, xp: 10, xpMultiplier: 1 } },
   "game-rush": { path: "/rep?game=rush&q=ru3", lesson: "game:rush:ru3", premium: true, body: { ...A, round: RUSH, xp: 15, xpMultiplier: 1.5 } },
   "game-interview": { path: "/rep?game=interview&q=iv9", lesson: "game:interview:iv9", premium: true, body: { ...A, round: INTERVIEW, xp: 10, xpMultiplier: 1 } },
@@ -127,7 +130,7 @@ const WALKS = {
   /* the first of a lesson's three, walked from its own page: the next one is on the key */
   "lesson-one": { rows: F.lifeRows(9), path: "/rep?lesson=the-landing&q=1&back=%2Flessons%2Fthe-landing", lesson: "lesson:the-landing:1", lastKey: "Practice 2 of 3" },
   /* the last of a lesson's three, and the forty-fifth of a record */
-  "lesson-better": { wins: true, rows: F.lifeRows(11), path: "/rep?lesson=the-landing&q=3", lesson: "lesson:the-landing:3", body: saying(`${MARKET.replace("(1.6) ", "")} We sit on the kerb and eat. Then he rides home. I walk back the long way. It is the best hour of the week.`) },
+  "lesson-better": { wins: true, rows: F.lifeRows(11), path: "/rep?lesson=the-landing&q=3", lesson: "lesson:the-landing:3", body: took({ pauses: [9, 20, 33, 41, 55].map((t) => ({ t, len: 1.2, kind: "pre", verdict: "landing", note: "" })) }) },
   lesson: { wins: true, rows: F.lifeRows(11), path: "/rep?lesson=the-landing&q=3", lesson: "lesson:the-landing:3" },
   gold: { wins: true, rows: F.lifeRows(44), path: "/rep?lesson=second-pass&q=3", lesson: "lesson:second-pass:3" },
   /* a day like any other, but for how many of them there are now: a week, a hundred, and the first after four with nothing */
@@ -360,7 +363,7 @@ async function walk(name, { w, h, theme, at }) {
           hold(is.wrongs.length === s.wrong.length && s.wrong.every((x) => is.wrongs.some((w) => w.includes(x.quote.slice(0, 20)) && w.includes(x.why.slice(0, 20)))), `what was wrong reads “${is.wrongs.join(" / ")}”`);
         }
       }
-      if (step === "round" && !s.topic) { const won = !!body.round && /game(-rush|-interview|-up|-mastered)?$/.test(name); hold(is.round.how === (won ? "won" : "lost") && is.round.title.length > 0, `the round is ${is.round.how}: “${is.round.title}”`); }
+      if (step === "round" && !s.topic) { const won = !!body.round && /game(-rush|-interview|-up|-mastered|-plain)?$/.test(name); hold(is.round.how === (won ? "won" : "lost") && is.round.title.length > 0, `the round is ${is.round.how}: “${is.round.title}”`); }
       if (step === "score" && s.asked) hold(is.fact === s.answers, `yesterday's one thing is answered with “${is.fact}”`);
       /* and after a round he has nothing more to say, unless they said a phrase they had saved */
       if (step === "heard" && (s.say || body.round)) hold(is.line === "You said it", `a phrase they had saved is met with “${is.line}”`);

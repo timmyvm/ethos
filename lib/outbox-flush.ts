@@ -17,6 +17,7 @@
  * as its row on Today says it will.
  */
 
+import { waitsForYes } from "./ai-consent";
 import { SCORED_LEFT_KEY, keepScoredLeft, type JudgedReply } from "./scored-left";
 import { holdLate } from "./late-show";
 import { phoneStore } from "./store";
@@ -162,6 +163,9 @@ export async function flushOutbox(): Promise<void> {
   // Without a session, only recordings made with no session at all are
   // here; this device's session, made now, is the only owner they had.
   if (!me) await ensureSession();
+  // They have been told that nothing goes until they agree, so nothing is
+  // sent to be refused. A yes said with no signal is put on the account here.
+  if (await waitsForYes()) return;
   for (const rep of mine) {
     if (isInFlight(rep.id)) continue;
     // Tried within the hour and failed: its turn comes on a later visit.

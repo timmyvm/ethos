@@ -20,9 +20,9 @@ export const NATIVE_REMINDER_ANSWER =
 /** In the order they are asked, and each begins with its answer. */
 export const FAQ: readonly { q: string; a: string }[] = [
   {
-    // lib/dimension-rows.ts (#471): rows out of 100; lib/index-score.ts: the Ethos number out of 1000; the key under the score (components/result/Every.tsx SHEET_NAME).
-    q: "How is my Ethos number worked out?",
-    a: "From your ums, your pauses, your pace and the rest, each out of 100. Together they make one number out of 1000. Press Every number under it to see them.",
+    // lib/dimension-rows.ts (#471): rows out of 100; lib/index-score.ts: the score out of 1000; the small key under it (components/result/Every.tsx).
+    q: "How is my score worked out?",
+    a: "From your ums, your pauses, your pace and the rest, each out of 100. Together they make one score out of 1000. The small key under it shows them all.",
   },
   {
     // The privacy page (#452): OpenAI and Anthropic, under terms that keep it out of what they build.

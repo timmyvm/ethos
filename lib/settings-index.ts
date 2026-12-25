@@ -44,18 +44,31 @@ export const SETTINGS_FOLDED = [
   { href: "/settings/accessibility", into: "/settings/appearance" },
 ] as const;
 
+/** The part of the day an hour is in, as anybody would say it. Ten in the evening is still that. */
+const partOf = (h: number): string => (h < 12 ? "in the morning" : h < 18 ? "in the afternoon" : h < 23 ? "in the evening" : "at night");
+/** An hour in a sentence: "8 in the evening", and noon, which nobody calls 12 pm. */
+const inWords = (h: number): string => (h === 12 ? "noon" : h % 24 === 0 ? "midnight" : `${h % 12} ${partOf(h)}`);
+/** "between 8 and 10 in the evening", "between 10 in the morning and noon": two hours in the same part of the day say it once. */
+function betweenWords(a: number, b: number): string {
+  const same = partOf(a) === partOf(b) && a !== 12 && b !== 12;
+  return `between ${same ? a % 12 : inWords(a)} and ${inWords(b)}`;
+}
+
 /**
- * What a reminder does, under the hour it is set to (app/settings/notifications). It comes at the hour
+ * What a reminder does, under its switch (app/settings/notifications). It comes at the hour
  * in the two after theirs when they are likeliest to be home (lib/send-time.ts), so what is promised is
  * the window and never an hour. One of a browser's own rings on the very hour, and only while there is a
- * tab to ring it. `hours` is the window less quiet hours: with nothing left of it nothing comes.
+ * tab to ring it. `hours` is the window less quiet hours: with nothing left of it nothing comes. On a
+ * phone whose clock says 20 they are said as its clock says them.
  */
 export function ringsWords(rings: "server" | "phone" | "tab", hour: number, hours: readonly number[], say: (h: number) => string): string {
   if (hours.length === 0) return "That’s inside your quiet hours, so nothing comes. Pick another.";
-  if (rings === "tab") return `It rings at ${say(hour)}, if Ethos is open in a tab and you haven’t talked.`;
-  /* the hour itself is over these words with its am or pm, so between two hours only the second says one */
-  const when = hours.length === 1 ? `at ${say(hours[0])}` : `between ${say(hours[0]).replace(/\s?[ap]m$/i, "")} and ${say(hours[hours.length - 1])}`;
-  return `It rings ${when}, once, and only if you haven’t talked.`;
+  const by24 = say(13).includes("13");
+  const at = (h: number) => (by24 ? `${h}:00` : inWords(h));
+  if (rings === "tab") return `One a day, at ${at(hour)}, if Ethos is open in a tab and you haven’t talked.`;
+  const [first, last] = [hours[0], hours[hours.length - 1]];
+  const when = first === last ? `at ${at(first)}` : by24 ? `between ${at(first)} and ${at(last)}` : betweenWords(first, last);
+  return `One a day, ${when}, and only if you haven’t talked.`;
 }
 
 /** Each day's row: the minutes they said they would talk. */
@@ -121,18 +134,6 @@ export function testerDoor({
   return testOver(now) ? null : { label: DOOR_COPY.settingsCode };
 }
 
-/**
- * What their pick does, over the six things to pick from. A skill that has been
- * begun is finished before the next one (lib/life.ts), so the one they pick is
- * where they are, or where they go next, and this says which. `on` is null until
- * their recordings have been read.
- */
-export function workingLine(picked: string | null, on: { name: string; left: number } | null): string {
-  if (!on) return picked ? `${picked} first` : "";
-  if (picked && picked !== on.name) return `${on.name} now, then ${picked}`;
-  return `${on.name}, ${on.left} ${on.left === 1 ? "recording" : "recordings"} to go`;
-}
-
 /** The theme's row: the word on its segment. */
 export function themeWord(theme: Theme): string {
   return `${theme[0].toUpperCase()}${theme.slice(1)}`;
@@ -175,7 +176,7 @@ export interface Consent {
  */
 export function consentWords({ yes, at }: Consent, none: boolean, now: Date = new Date()): { title: string; line: string; changes: boolean } {
   if (yes) return { title: at === null ? "You agreed" : `You agreed on ${dayWords(new Date(at), now)}`, line: "OpenAI turns your voice into words, Anthropic writes the feedback.", changes: true };
-  return { title: "Nothing is sent now", line: "I ask before your next number.", changes: !none };
+  return { title: "Nothing is sent now", line: "I ask before your next score.", changes: !none };
 }
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];

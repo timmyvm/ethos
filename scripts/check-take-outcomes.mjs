@@ -7,15 +7,16 @@
  *
  *   short         stopped at a second: nothing is sent, the recorder is ready
  *                 again and says so under its topic, and Record has the focus
- *   offline       the network gone at Stop: "Your 0:02 is safe", the key down
- *                 on "Waiting for a signal"; back online it sends by itself
+ *   offline       the network gone at Stop: "Your 0:02 is safe", and "Waiting for a signal"
+ *                 as news, which is never a key; back online it sends by itself
  *   lapsed        the same on a phone put away for more than an hour, so their token has
  *                 run out as well: the phone has it at once all the same, under their name
  *   500, 503      through the ladder, four sends: a live Send it now
- *   429-day       the day's limit, 429-hour the hour's: a waiting "Sends at 3:40 pm",
+ *   429-day       the day's limit, 429-hour the hour's: "It sends itself at 3:40 pm" as news,
  *                 no way to record another that could not be scored either
  *   401           signed out after the outbox's refresh: Sign in, with the address
- *   consent       the yes refused, and Today slow to come: kept, and Agree asks again
+ *   consent       Not now: it is safe, it needs their yes, and Read and agree asks again.
+ *                 With no signal, and nobody asked: scripts/check-in-transit.mjs o
  *   guest-full    recording without an account is full: Create an account
  *   413-guest     a guest's file over 4 MB: kept, the server's line, /signup
  *   unheard       nobody was heard: "3 seconds of nothing", Play it, on the
@@ -105,8 +106,9 @@ const read = (page) => page.evaluate(() => {
     over: text("[data-record-cue]"), spent: text("[data-news=spent]"),
     outcome: document.querySelector("main [data-take-outcome]")?.getAttribute("data-take-outcome") ?? null,
     about: text("[data-take-about] h1"), body: text("[data-take-about] p"),
-    tap: tap ? { text: tap.textContent.trim(), disabled: tap.getAttribute("aria-disabled") === "true", href: tap.getAttribute("href") } : null,
-    quiet: text("[data-take-links]"), quietHref: document.querySelector("main [data-take-links]")?.getAttribute("href") ?? null,
+    /* what it waits for is ink words, and only what can be pressed is a key */
+    tap: tap ? { text: tap.textContent.trim(), news: !tap.matches("button, a") && tap.matches("[role=status]"), href: tap.getAttribute("href") } : null,
+    quiet: text("[data-take-links]"),
     play: document.querySelector("main [data-player] .play-key")?.getAttribute("aria-label") ?? null,
     mail: document.querySelector('main a[href^="mailto:"]')?.textContent?.trim() ?? null,
     said: document.querySelector("main [data-recorder-said]")?.textContent ?? null,
@@ -228,8 +230,8 @@ const LEG = {
     await take(page, 2500, drop(it));
     await settled(page);
     const r = await read(page);
-    kept(at, r, { body: "It’s on this phone. It sends itself when you’re online.", can: false });
-    ok(`${at}: the key waits for a signal`, r.tap.text === "Waiting for a signal" && r.tap.disabled, JSON.stringify(r.tap));
+    kept(at, r, { body: "You’re offline. It sends itself when you’re online.", can: false });
+    ok(`${at}: what it waits for is news, and not a key`, r.tap.text === "Waiting for a signal" && r.tap.news, JSON.stringify(r.tap));
     ok(`${at}: Record a new one`, r.quiet === "Record a new one", r.quiet);
     wire.off = false; await context.setOffline(false);
     ok(`${at}: back online it sends by itself and lands`, (await scored(page)) && wire.sends === 1, `${wire.sends} sends`);
@@ -246,8 +248,8 @@ const LEG = {
     ok(`${at}: and says so as soon as anybody else's would`, said < 6000 && SAFE.test(r.about) && /when you’re online/.test(r.body), `${said} ms, ${r.about}, ${r.body}`);
     return it;
   },
-  async "500"(at, theme) { return ladder(at, theme, (r) => r.fulfill({ status: 500, contentType: "text/html", body: "<html>bad gateway</html>" }), "It’s on this phone. It sends itself next time you open Ethos."); },
-  async "503"(at, theme) { return ladder(at, theme, json(503, { error: "Scoring is offline" }), "I can’t score anything right now. It’s on this phone. It sends itself next time you open Ethos."); },
+  async "500"(at, theme) { return ladder(at, theme, (r) => r.fulfill({ status: 500, contentType: "text/html", body: "<html>bad gateway</html>" }), "My end is having trouble. It sends itself next time you open Ethos."); },
+  async "503"(at, theme) { return ladder(at, theme, json(503, { error: "Scoring is offline" }), "My end is having trouble. It sends itself next time you open Ethos."); },
   async "429-day"(at, theme) { return limit(at, theme, "That’s the practice limit for today. It resets in about 40 minutes.", "That’s today’s limit."); },
   async "429-hour"(at, theme) { return limit(at, theme, "That’s a lot of practice in one hour. It opens again in about 40 minutes.", "That’s a lot of talking in one hour."); },
   async "401"(at, theme) {
@@ -259,16 +261,15 @@ const LEG = {
     return it;
   },
   async consent(at, theme) {
-    /* Not now goes to Today and says so there (scripts/check-in-transit.mjs f). This is what is here when Today is slow to come. */
-    const it = await start(theme, { answer: json(428, { error: "x", aiConsent: true }), init: (c) => c.route((u) => u.pathname === "/" && u.searchParams.has("_rsc"), () => {}) }); const { page } = it;
+    const it = await start(theme, { answer: json(428, { error: "x", aiConsent: true }), set: F.UNASKED }); const { page } = it;
     await take(page, 2500);
     await page.waitForSelector("[data-ai-consent-not-now]", { timeout: 15000 }); await sleep(700);
     await page.click("[data-ai-consent-not-now]"); await settled(page); await sleep(400);
     const r = await read(page);
-    kept(at, r, { body: "OpenAI and Anthropic get your recordings only with your yes. This one sends once you agree." });
-    ok(`${at}: still in the outbox`, (await outbox(page))?.length === 1);
-    await page.click("main [data-take-tap]"); await sleep(700);
-    ok(`${at}: Agree asks again`, r.tap.text === "Agree" && (await page.locator("[data-ai-consent]").count()) === 1, JSON.stringify(r.tap));
+    kept(at, r, { body: "It needs your yes before it can go." });
+    ok(`${at}: still in the outbox, and still here`, (await outbox(page))?.length === 1 && new URL(page.url()).pathname === "/rep", page.url());
+    await page.click("main [data-take-tap]"); await sleep(1500);
+    ok(`${at}: Read and agree asks again`, r.tap.text === "Read and agree" && (await page.locator("[data-ai-consent]").count()) === 1, JSON.stringify(r.tap));
     return it;
   },
   async "guest-full"(at, theme) { return account(at, theme, 429, { error: "Ethos is full of guests right now. Create an account to keep going.", guestFull: true, retryAfterS: 3600 }); },
@@ -608,7 +609,7 @@ async function ladder(at, theme, answer, body) {
   const r = await read(page);
   kept(at, r, { body });
   ok(`${at}: four sends`, wire.sends === 4, `${wire.sends}`);
-  ok(`${at}: a live Send it now`, r.tap.text === "Send it now" && !r.tap.disabled, JSON.stringify(r.tap));
+  ok(`${at}: a live Send it now`, r.tap.text === "Send it now" && !r.tap.news, JSON.stringify(r.tap));
   ok(`${at}: Record a new one, and nobody to write to: that is on its sheet in the Log`, r.mail === null && r.quiet === "Record a new one", JSON.stringify([r.mail, r.quiet]));
   return it;
 }
@@ -619,9 +620,8 @@ async function limit(at, theme, error, lead) {
   /* when it opens again, on the phone's own clock, up to the next minute */
   const times = await page.evaluate(() => [0, 60, 120].map((s) => new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date(Math.ceil((Date.now() + 2_400_000 - s * 1000) / 60000) * 60000)).replace(/\s/g, " ")));
   kept(at, r, { body: lead, can: false });
-  ok(`${at}: when it opens`, times.some((t) => r.body.replace(/\s/g, " ").replace("again tomorrow at", "again at") === `${lead} I can score again at ${t}.`), `${r.body} ${times}`);
-  ok(`${at}: a waiting "Sends at"`, r.tap.disabled && times.some((t) => r.tap.text.replace(/\s/g, " ") === `Sends at ${t}`), JSON.stringify(r.tap));
-  ok(`${at}: Back to Today, and no Record`, r.quiet === "Back to Today" && r.quietHref === "/" && !/Record/.test(r.main), r.quiet);
+  ok(`${at}: when it goes, once, as news`, r.body === lead && r.tap.news && times.some((t) => r.tap.text.replace(/\s/g, " ").replace("itself tomorrow at", "itself at") === `It sends itself at ${t}`), `${r.body} ${JSON.stringify(r.tap)} ${times}`);
+  ok(`${at}: no Record, and no second way out beside the cross`, r.quiet === null && !/Record/.test(r.main), r.quiet);
   return it;
 }
 async function account(at, theme, status, body, title) {

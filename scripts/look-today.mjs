@@ -18,7 +18,7 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { at, crossed, hold, holdable } from "./carried.mjs";
 import { LAUNCH, phone, playwright, sleep } from "./phone.mjs";
-import { analyzeBody, json, lifeRows, repsMode, session } from "./look-fixtures.mjs";
+import { UNASKED, analyzeBody, json, lifeRows, repsMode, session } from "./look-fixtures.mjs";
 import { BASE, BUSY, REST, arrive, awake, forgetChunks, kept, never, older, quietly, refuse, seeded, settle, waiting } from "./today-kit.mjs";
 
 const argv = process.argv.slice(2);
@@ -120,8 +120,8 @@ const STATES = {
   waiting: { life: 12, ...after(waiting) },
   "waiting-sending": { life: 12, routes: { "**/api/analyze": never }, ...after(older), wait: 4200 },
   "waiting-offline": { life: 12, ...after(waiting, async (page, context) => { await context.setOffline(true); await page.evaluate(() => window.dispatchEvent(new Event("offline"))); await sleep(6400); }) },
-  "waiting-needs-a-yes": { life: 12, routes: { "**/api/ai-consent*": refuse(200, { required: true, consent: false, version: 1 }) }, set: { "ethos.aiConsent": "" }, ...after(waiting) },
-  "waiting-asks-for-the-yes": { life: 12, routes: { "**/api/ai-consent*": refuse(200, { required: true, consent: false, version: 1 }) }, set: { "ethos.aiConsent": "" }, ...after(waiting, press(".up-next", 1500)) },
+  "waiting-needs-a-yes": { life: 12, routes: { "**/api/ai-consent*": refuse(200, { required: true, consent: false, version: 1 }) }, set: UNASKED, ...after(waiting) },
+  "waiting-asks-for-the-yes": { life: 12, routes: { "**/api/ai-consent*": refuse(200, { required: true, consent: false, version: 1 }) }, set: UNASKED, ...after(waiting, press(".up-next", 1500)) },
   landed: { life: 12, routes: { "**/api/analyze": refuse(200, analyzeBody) }, ...after(older), wait: 4600 },
   "landed-two": { life: 12, routes: { "**/api/analyze": refuse(200, analyzeBody) }, seed: async (page) => { await older(page); await sleep(1100); await older(page); }, wait: 6500 },
   "landed-unscored": { life: 12, routes: { "**/api/analyze": refuse(200, { ...analyzeBody, scores: null, ethosIndex: null, scorable: false }) }, ...after(older), wait: 4600 },

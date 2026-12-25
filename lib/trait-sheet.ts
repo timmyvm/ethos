@@ -1,17 +1,22 @@
 /**
  * A skill on You: its row, and the sheet behind it (components/you/Five.tsx).
  *
- * One number a skill, off the newest recording that measured anything, by the
- * minute: fillers, good pauses and restarts a minute, words a minute, and the share
- * of their words that were different. A minute is what every recording is about, so
- * these are the numbers they saw when it was scored (lib/numbers.ts counts the same
- * things), and a short one and a long one can still stand beside each other. The
- * four the coach judges are out of 100, as they are everywhere.
+ * The row says what the skill is (lib/numbers.ts `WHAT_IT_IS`), how the last one went, and
+ * how far they have come, as a line. It has no number on it: "3.8 a minute" stood on two
+ * rows, one better for falling and one for rising. So on the line up is good, whatever is
+ * counted (`barsOf`), and the number is in one sentence on the sheet, which says which way
+ * is better (`saysOf`).
+ *
+ * That number is off the newest recording that measured anything, by the minute: fillers,
+ * good pauses and restarts a minute, words a minute, and the share of their words that were
+ * new ones. A minute is what every recording is about, so these are the numbers they saw when
+ * it was scored (lib/numbers.ts counts the same things), and a short one and a long one can
+ * still stand beside each other. The four the coach judges are out of 100, as they are
+ * everywhere.
  *
  * How it went is one of three words, and they are the ones its recording's own page has
- * for it (lib/dimension-rows.ts), so the two never disagree. Beside it is the number it
- * was on day one, in green once it has gone the right way and in grey until then: nobody
- * is ever told that they got worse.
+ * for it (lib/dimension-rows.ts), so the two never disagree. What it was on day one is said
+ * where it has got better since, and nobody is ever told that they got worse.
  */
 
 import { LESSONS, type Lesson } from "@/content/lessons";
@@ -25,6 +30,7 @@ import { lastTopicOf, practiceOf, talkOf } from "./next-practice";
 import { heldPauseMarks } from "./pause-mark";
 import { rowSubstance } from "./rep-substance";
 import { repHref } from "./rep-href";
+import { restartRulesOf } from "./restarts";
 import { mean, shareOut } from "./log";
 import { saidOn } from "./say";
 import { fmtRaw, measured, placeWords, readTraitsFromRow } from "./trait-readings";
@@ -72,18 +78,18 @@ export function printed(key: SkillKey, v: number): string {
   return key === "fillers" || key === "pause" || key === "repairs" ? fmtRaw(v) : String(Math.round(v));
 }
 
-/** What the number is of, under it. The row's name says the rest. */
-export const UNIT: Record<SkillKey, string> = {
-  fillers: "a minute",
-  pause: "a minute",
-  repairs: "a minute",
-  pace: "words a minute",
-  range: "different words",
-  structure: "out of 100",
-  credibility: "out of 100",
-  engagement: "out of 100",
-  confidence: "out of 100",
-};
+/** The number in one sentence, and which way is better, because nobody can tell that from the number. One that cannot get any better says what that was. */
+export function saysOf(key: SkillKey, v: number): string {
+  const n = printed(key, v);
+  switch (key) {
+    case "fillers": return n === "0" ? "Not one um or like last time." : `${n} ums and likes a\u00a0minute. Fewer is better.`;
+    case "repairs": return n === "0" ? "Last time you finished every sentence you started." : `${n} sentence restarts a\u00a0minute. Fewer is better.`;
+    case "pause": return n === "0" ? "No clean pauses last time. More is better." : `${n} clean pauses a\u00a0minute. More is better.`;
+    case "pace": return `${n} words a\u00a0minute. ${PACE_ZONE.lo} to ${PACE_ZONE.hi} is easy to follow.`;
+    case "range": return `${Math.round(v)} of every 100 words were new ones. More is better.`;
+    default: return `${n} out of 100.`;
+  }
+}
 
 const outOfZone = (wpm: number) => (wpm < PACE_ZONE.lo ? PACE_ZONE.lo - wpm : wpm > PACE_ZONE.hi ? wpm - PACE_ZONE.hi : 0);
 /**
@@ -91,12 +97,10 @@ const outOfZone = (wpm: number) => (wpm < PACE_ZONE.lo ? PACE_ZONE.lo - wpm : wp
  * another: a restart more or fewer in a minute that was a few seconds longer.
  */
 const ENOUGH: Record<SkillKey, number> = { fillers: 0.5, pause: 0.5, repairs: 0.5, pace: 3, range: 2, structure: 3, credibility: 3, engagement: 3, confidence: 3 };
+/** The same number as one that only ever gets better by going up: how far it is under none at all, and for pace how far out of the stretch that is easy to follow. */
+const upOf = (key: SkillKey, v: number): number => (key === "fillers" || key === "repairs" ? -v : key === "pace" ? -outOfZone(v) : v);
 /** How much better `now` is than `then`, in the skill's own unit. */
-function gain(key: SkillKey, now: number, then: number): number {
-  if (key === "fillers" || key === "repairs") return then - now;
-  if (key === "pace") return outOfZone(then) - outOfZone(now);
-  return now - then;
-}
+const gain = (key: SkillKey, now: number, then: number): number => upOf(key, now) - upOf(key, then);
 
 /** "Down from 9.2 on day 1", and nothing at all where it is no better. */
 export function sinceDayOne(key: SkillKey, now: number, then: number): string | null {
@@ -116,14 +120,15 @@ export interface SkillRow {
   hue: Hue | null;
   /** its last number as it is printed, or null where no recording has one */
   value: string | null;
-  unit: string;
+  /** and in a sentence, with which way is better */
+  says: string | null;
   /** how that one went, or null where it was not scored for it */
   band: Band | null;
   /** what it was on day one, and whether it has gone the right way since; null until there is another one to hold against it */
   since: { says: string; good: boolean } | null;
   /** the same as one sentence, and only when it is better */
   better: string | null;
-  /** its line on the page: how tall each one is, the oldest first */
+  /** its line on the page: how tall each one is, the oldest first, and taller is always better */
   bars: number[];
 }
 
@@ -136,13 +141,15 @@ export interface SkillRow {
 export function skillRows(keys: readonly SkillKey[], rows: readonly RepRow[], dayOne: RepRow | null, ways: Ways | null = null): SkillRow[] {
   const kept = rows.filter(measured);
   return keys.map((key) => {
-    const said = { key, name: skillName(key), hue: skillHue(key), unit: UNIT[key] };
+    const said = { key, name: skillName(key), hue: skillHue(key) };
     const read = readingsOf(key, kept);
     const last = read.at(-1);
-    if (!last) return { ...said, value: null, band: null, since: null, better: null, bars: [] };
-    const then = dayOne && dayOne.id !== last.id ? readingOf(key, dayOne) : null;
+    if (!last) return { ...said, value: null, says: null, band: null, since: null, better: null, bars: [] };
+    /* one counted by other rules is not what it was on day one (lib/restarts.ts) */
+    const alike = !!dayOne && (key !== "repairs" || restartRulesOf(dayOne.dimensions) === restartRulesOf(kept.find((r) => r.id === last.id)?.dimensions));
+    const then = dayOne && alike && dayOne.id !== last.id ? readingOf(key, dayOne) : null;
     const better = then === null ? null : sinceDayOne(key, last.v, then);
-    return { ...said, value: printed(key, last.v), band: bandIn(key, kept.find((r) => r.id === last.id)!), since: then === null ? null : { says: `${printed(key, then)} on day 1`, good: better !== null }, better, bars: barsOf(key, stepsOf(ways?.[key]?.n ?? read.slice(-ROW_BARS).map((r) => r.v), ROW_BARS)) };
+    return { ...said, value: printed(key, last.v), says: saysOf(key, last.v), band: bandIn(key, kept.find((r) => r.id === last.id)!), since: then === null ? null : { says: `${printed(key, then)} on day 1`, good: better !== null }, better, bars: barsOf(key, ways?.[key]?.n ?? read.slice(-ROW_BARS).map((r) => r.v), ROW_BARS) };
   });
 }
 
@@ -150,32 +157,50 @@ export const FIVE: readonly TraitId[] = SKILLS.map((k) => k.id);
 
 /* --------------------------------------------------------- its line over time */
 
-/** As many as the line has places for (components/press/Line.tsx), and as many as there is room for in a row, between a name and its number. */
+/** As many as the line has places for on the sheet, and as many as there is room for in a row, between what the skill is and how it went. With fewer than half of them there the sheet's has half the places, twice as wide. */
 export const LINE_BARS = 48;
-export const ROW_BARS = 22;
+export const ROW_BARS = 14;
+export const placesOf = (n: number): number => (n > LINE_BARS / 2 ? LINE_BARS : LINE_BARS / 2);
 /**
  * How much of a change is as tall as the whole line, in the skill's own unit: less than
  * that is drawn as the small change it is, and never stretched into a big one.
  */
 const REACH: Record<SkillKey, number> = { fillers: 5, pause: 4, repairs: 2.5, pace: 40, range: 20, structure: 40, credibility: 40, engagement: 40, confidence: 40 };
+/** The three there is a best of: none at all, and right where a talk is easy to follow. */
+const HAS_BEST = new Set<SkillKey>(["fillers", "repairs", "pace"]);
+/** How far under the lowest of them the floor is, and how low a bar may be before it is a dot again. */
+const UNDER = 0.35;
+const LEAST = 0.09;
 
 interface Reading { id: string; at: string; v: number }
 /** What each recording says of a skill, leaving out the ones that cannot. `kept` measured something, all of it. */
 const readingsOf = (key: SkillKey, kept: readonly RepNumbers[]): Reading[] => kept.flatMap((r) => { const v = readingOf(key, r); return v === null ? [] : [{ id: r.id, at: r.created_at, v }]; });
-/** All of it in as many places as there are, as the Log has it (lib/log.ts `shareOut`): the longer somebody has practised, the more of how far they have come is in each. */
-const stepsOf = (n: readonly number[], places: number): number[] => shareOut(n, places).map(mean);
 /**
- * How tall each is, 0 to 1. They stand on a floor a little under the lowest of them, and
- * never under nothing at all, so what is seen is what changed: twenty two recordings at
- * 60 to 64 different words in a hundred were one block of the same bar. One by itself has
- * nothing to be held against, and is half way up.
+ * How tall each is, 0 to 1, and taller is better whatever is counted: ums and restarts are
+ * the other way up, and pace is how near it is to the stretch that is easy to follow. So every
+ * line in the app climbs as somebody gets better. Past `places` it is all of them in as many
+ * steps, as the Log has it (lib/log.ts `shareOut`): the longer somebody has practised, the
+ * more of how far they have come is in each.
+ *
+ * Where there is a best, the top is that: a bar that touches it is a recording without one
+ * um. The rest stand on a floor a little under the lowest of them, and never under nothing at
+ * all, so what is seen is what changed: twenty two recordings at 60 to 64 new words in a
+ * hundred were one block of the same bar. One of those by itself has nothing to be held
+ * against, and is half way up.
  */
-export function barsOf(key: SkillKey, shown: readonly number[]): number[] {
-  if (shown.length < 2) return shown.map(() => 0.5);
-  const lo = Math.min(...shown);
-  const span = Math.max(REACH[key], Math.max(...shown) - lo);
-  const floor = Math.max(0, lo - span * 0.35);
-  return shown.map((v) => Math.min(1, (v - floor) / (lo + span - floor)));
+export function barsOf(key: SkillKey, all: readonly number[], places = Math.max(all.length, 2)): number[] {
+  /* each is turned the right way up before some of them are put together: one far too fast and one far too slow are not a good one between them */
+  const ups = shareOut(all.map((v) => upOf(key, v)), places).map(mean);
+  if (!ups.length) return [];
+  const lo = Math.min(...ups);
+  const span = Math.max(REACH[key], Math.max(...ups) - lo);
+  if (HAS_BEST.has(key)) {
+    const floor = Math.min(lo - span * UNDER, -REACH[key] * (1 + UNDER));
+    return ups.map((u) => Math.max(LEAST, 1 - u / floor));
+  }
+  if (ups.length < 2) return [0.5];
+  const floor = Math.max(0, lo - span * UNDER);
+  return ups.map((u) => Math.max(LEAST, Math.min(1, (u - floor) / (lo + span - floor))));
 }
 
 /** One skill all the way: what every recording there has been says of it, the oldest first, and when the first of those was. */
@@ -194,11 +219,11 @@ export function waysOf(rows: readonly RepNumbers[], was: Ways = {}): Ways {
 }
 
 export interface SkillLine {
-  /** how tall each one is, 0 to 1, the oldest first */
+  /** how tall each one is, 0 to 1, the oldest first: taller is better */
   bars: number[];
-  /** the number each one is, for one that goes along with the line: as it is printed, and always with its decimal, so what stands beside it stays where it is */
-  said: string[];
-  /** the numbers at its two ends, and whether every recording is on it */
+  /** how many places it has */
+  places: number;
+  /** the numbers at its two ends, for somebody who cannot see it, and whether every recording is on it */
   first: string;
   last: string;
   whole: boolean;
@@ -207,21 +232,20 @@ export interface SkillLine {
 }
 
 /**
- * A bar a recording, each as tall as its number, and past forty eight the whole way in
- * as many steps, as at the top of the Log. Without `ways` the first of them could not be
- * read, so it is the last forty eight, and says so. Null under two: a line of one is
- * only the number again.
+ * A bar a recording, and past forty eight the whole way in as many steps, as at the top of
+ * the Log. Without `ways` the first of them could not be read, so it is the last forty
+ * eight, and says so. Null under two: a line of one is only the number again.
  */
 export function skillLine(key: SkillKey, rows: readonly RepRow[], dayOne: RepRow | null, ways: Ways | null = null, now: Date = new Date()): SkillLine | null {
   const read = readingsOf(key, rows.filter(measured));
   const last = read.at(-1);
   const way = ways?.[key];
-  const shown = way ? stepsOf(way.n, LINE_BARS) : read.slice(-LINE_BARS).map((r) => r.v);
+  const shown = way?.n ?? read.slice(-LINE_BARS).map((r) => r.v);
   if (!last || shown.length < 2) return null;
   const from = way?.at ?? read[read.length - shown.length].at;
   return {
-    bars: barsOf(key, shown),
-    said: shown.map((v) => (UNIT[key] === "a minute" && v < 9.95 ? v.toFixed(1) : printed(key, v))),
+    bars: barsOf(key, shown, LINE_BARS),
+    places: placesOf(shown.length),
     first: printed(key, shown[0]),
     last: printed(key, last.v),
     whole: !!way,

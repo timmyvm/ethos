@@ -16,19 +16,25 @@
  * /api/hostile, /api/say and /api/words answer 428 to a caller without
  * the current version, before Whisper or Claude is asked anything. The
  * page asks at the moment something would go (components/AiConsentGate.tsx):
- *  - the recorder: after Stop. The take is already safe in the outbox; the
- *    server's 428 raises the sheet over the scoring screen, Agree sends the
- *    take again, Not now keeps it on the phone (lib/rep-outbox.ts);
+ *  - the first run: on the way from the topic to the microphone, so that nothing
+ *    stands between Stop and somebody's first score;
+ *  - the recorder: after Stop, of whoever said Not now to that. The take is already
+ *    safe in the outbox; the server's 428 raises the sheet over the scoring screen,
+ *    Agree sends the take again, Not now keeps it on the phone (lib/rep-outbox.ts);
  *  - Hostile Q&A, Say it better's test and Upload: on entry, once the
  *    server has said the yes is missing (`/api/ai-consent`), and in the app
  *    only after iOS's mic prompt has been answered, so nothing of ours
  *    stands right before it (C11);
- *  - a word tapped in a stored recording: when /api/words says 428.
+ *  - Settings, where somebody who took it back can give it again.
  * A session holds the yes in its token, so Agree refreshes the session.
- * With no session at all (anonymous sign-in failed), the yes is this
- * device's, sent as a header the server reads only then.
+ *
+ * Said where there is no session to keep it, or no signal to keep it with, the yes
+ * waits on this device and goes on the account the first time it can (`aiConsentHere`).
+ * With no session at all (anonymous sign-in failed) it is sent as a header, which the
+ * server reads only then.
  */
 
+import { sessionKey } from "./phone-session";
 import { phoneStore } from "./store";
 import { supabaseBrowser } from "./supabase-browser";
 
@@ -59,11 +65,12 @@ export const AI_PROCESSORS = [
 ] as const;
 
 /**
- * Where the yes is asked, which names the sheet: the recorder, a round's
- * first question, an upload, a word looked up in a stored recording, or
- * Settings, where somebody who took it back can give it again.
+ * Where the yes is asked, which names the sheet: the first run, on the way
+ * from the topic to the microphone, the recorder, a round's first question,
+ * an upload, a word looked up in a stored recording, or Settings, where
+ * somebody who took it back can give it again.
  */
-export type AiConsentPlace = "recorder" | "hostile" | "say" | "upload" | "words" | "settings";
+export type AiConsentPlace = "first" | "recorder" | "hostile" | "say" | "upload" | "words" | "settings";
 
 /** What the four routes answer without the yes: 428, Precondition Required. */
 export const AI_CONSENT_STATUS = 428;
@@ -71,7 +78,7 @@ export const AI_CONSENT_STATUS = 428;
 /** A take sent with no session carries this device's yes here: the version agreed to. */
 export const AI_CONSENT_HEADER = "x-ethos-ai-consent";
 
-/** This device's yes, for a take sent with no session (localStorage). */
+/** The yes that waits on this device (localStorage). */
 const DEVICE_KEY = "ethos.aiConsent";
 
 /**
@@ -84,6 +91,7 @@ const DEVICE_KEY = "ethos.aiConsent";
  */
 export const AI_CONSENT_COPY = {
   title: {
+    first: "Before you talk",
     recorder: "Before I score this",
     upload: "Before I score this",
     hostile: "Before your first round",
@@ -91,12 +99,6 @@ export const AI_CONSENT_COPY = {
     words: "Before I look this up",
     settings: "Before I score anything",
   } satisfies Record<AiConsentPlace, string>,
-  /** Before a better word, in the word's own sheet, where the better words will be: what this one is for. */
-  word: "To find a better one, Ethos sends this sentence to Anthropic.",
-  /** And, because there is one yes for all of it, what else it is a yes to. */
-  wordToo: "The same yes lets me score you: OpenAI gets your voice, Anthropic gets the words and your numbers.",
-  /** where the better words would be, after Not now */
-  wordNo: "No better words without your yes.",
   first: "Nothing goes until you agree.",
   close: "Neither may use it to build their AI.",
   privacy: "Privacy",
@@ -134,19 +136,65 @@ export function isAiConsentRefusal(status: number, data: unknown): boolean {
 
 // ---- This device ----------------------------------------------------------
 
-/** This device said yes to the current version (used only for a send with no session). */
-export function deviceAiConsent(): boolean {
-  return phoneStore.getItem(DEVICE_KEY) === String(AI_CONSENT_VERSION);
+/**
+ * A yes that waits here, and whose it is: the account they were in as they said it, or nobody's where
+ * there was none. That one is the guest's who is made next, by the very recording it was said for, and
+ * never an account's that somebody signs in to later.
+ */
+interface OnDevice {
+  at: string | null;
+  who: string | null;
+}
+type Someone = { id?: unknown; is_anonymous?: unknown; user_metadata?: unknown };
+
+function onDevice(): OnDevice | null {
+  const raw = phoneStore.getItem(DEVICE_KEY);
+  /* as it was kept when it could only be nobody's */
+  if (raw === String(AI_CONSENT_VERSION)) return { at: null, who: null };
+  try {
+    const it = JSON.parse(raw ?? "null") as { v?: unknown; at?: unknown; who?: unknown } | null;
+    if (it?.v !== AI_CONSENT_VERSION) return null;
+    return { at: typeof it.at === "string" ? it.at : null, who: typeof it.who === "string" ? it.who : null };
+  } catch {
+    return null;
+  }
+}
+const keepOnDevice = (record: AiConsentRecord, who: string | null): void => phoneStore.setItem(DEVICE_KEY, JSON.stringify({ ...record, who }));
+
+/** The one that waits here for whoever is in. */
+function waitsFor(user: Someone): OnDevice | null {
+  const it = onDevice();
+  return it && (it.who === null ? user.is_anonymous === true : it.who === user.id) ? it : null;
 }
 
-function setDeviceConsent(yes: boolean): void {
-  if (yes) phoneStore.setItem(DEVICE_KEY, String(AI_CONSENT_VERSION));
-  else phoneStore.removeItem(DEVICE_KEY);
+/** This device said yes to the current version with nobody in (used only for a send with no session). */
+export function deviceAiConsent(): boolean {
+  return onDevice()?.who === null;
 }
 
 /** The header a send with no session carries, once this device said yes; empty otherwise. */
 export function deviceConsentHeaders(): Record<string, string> {
   return deviceAiConsent() ? { [AI_CONSENT_HEADER]: String(AI_CONSENT_VERSION) } : {};
+}
+
+const noSignal = (): boolean => typeof navigator !== "undefined" && navigator.onLine === false;
+/** Who the phone's own copy of the session says is in: no network and no wait (lib/phone-session.ts). */
+function someoneHere(): Someone | null {
+  try {
+    const user = (JSON.parse(phoneStore.getItem(sessionKey() ?? "") ?? "null") as { user?: Someone } | null)?.user;
+    return user && typeof user.id === "string" ? user : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Whether they have said yes, as far as this phone knows, at once and with no signal. It is what may be
+ * said of a recording while there is none: "It sends itself" is only true of somebody who has.
+ */
+export function saidYes(): boolean {
+  const user = someoneHere();
+  return user ? hasAiConsent(user.user_metadata) || waitsFor(user) !== null : deviceAiConsent();
 }
 
 // ---- What the page knows --------------------------------------------------
@@ -160,17 +208,45 @@ function client(): ReturnType<typeof supabaseBrowser> {
   }
 }
 
+type Db = NonNullable<ReturnType<typeof supabaseBrowser>>;
+
+/** On the account, and in a session whose token says so: the routes read the account, and the page its session. */
+async function put(db: Db, record: AiConsentRecord): Promise<boolean> {
+  try {
+    const { error } = await db.auth.updateUser({ data: { [AI_CONSENT_KEY]: record } });
+    if (error) return false;
+    const refreshed = await db.auth.refreshSession();
+    return !refreshed.error && !!refreshed.data.session;
+  } catch {
+    return false;
+  }
+}
+
+/** One at a time: an open, the outbox and a page may all ask in the same second. */
+let putting: Promise<boolean> | null = null;
+/** The yes that waits here for them goes on their account and off this device. With no signal it goes on waiting, and is a yes all the same. */
+async function settles(db: Db, user: Someone): Promise<boolean> {
+  const it = waitsFor(user);
+  if (!it) return false;
+  if (noSignal()) return true;
+  putting ??= put(db, { v: AI_CONSENT_VERSION, at: it.at ?? new Date().toISOString() }).finally(() => { putting = null; });
+  const kept = await putting;
+  if (kept) phoneStore.removeItem(DEVICE_KEY);
+  return kept;
+}
+
 /**
  * The yes as this page holds it: the session's metadata when there is a
- * session (refreshed by Agree), this device's own when there is none. A
+ * session (refreshed by Agree), this device's own when there is none. One that
+ * waited here for a signal, or for a guest to be made, is put where it belongs. A
  * fast path only: the server decides, and a no here is asked of it.
  */
 export async function aiConsentHere(): Promise<boolean> {
   const db = client();
   if (db) {
     try {
-      const { data } = await db.auth.getSession();
-      if (data.session) return hasAiConsent(data.session.user?.user_metadata);
+      const user = (await db.auth.getSession()).data.session?.user;
+      if (user) return hasAiConsent(user.user_metadata) || (await settles(db, user));
     } catch {
       // Unreadable: as no session.
     }
@@ -180,8 +256,8 @@ export async function aiConsentHere(): Promise<boolean> {
 
 /**
  * What they have said, and when, as this page holds it: Settings says it back
- * to them. `at` is null where nobody was ever asked, and where the yes is only
- * this device's, which has no day on it.
+ * to them. `at` is null where nobody was ever asked, and where nobody was in when
+ * they said it.
  */
 export async function aiConsentSaid(): Promise<{ yes: boolean; at: number | null }> {
   const db = client();
@@ -189,9 +265,9 @@ export async function aiConsentSaid(): Promise<{ yes: boolean; at: number | null
     try {
       const { data } = await db.auth.getSession();
       if (data.session) {
-        const meta = data.session.user?.user_metadata;
-        const at = hasAiConsent(meta) ? Date.parse((meta as Record<string, AiConsentRecord>)[AI_CONSENT_KEY].at) : NaN;
-        return { yes: hasAiConsent(meta), at: Number.isFinite(at) ? at : null };
+        const meta = data.session.user?.user_metadata, waits = waitsFor(data.session.user);
+        const at = Date.parse((hasAiConsent(meta) ? (meta as Record<string, AiConsentRecord>)[AI_CONSENT_KEY].at : waits?.at) ?? "");
+        return { yes: hasAiConsent(meta) || waits !== null, at: Number.isFinite(at) ? at : null };
       }
     } catch {
       // Unreadable: as no session.
@@ -220,6 +296,16 @@ export async function aiConsentMissing(): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/**
+ * Whether what is on this phone and has not gone is waiting for them to say yes. With no signal nobody
+ * can be asked, and what this phone holds is what is known: a recording that waited for a yes used to
+ * say that it sends itself, for as long as they were offline.
+ */
+export async function waitsForYes(): Promise<boolean> {
+  if (noSignal()) return !saidYes();
+  return !(await aiConsentHere()) && aiConsentMissing();
 }
 
 // ---- Asking ---------------------------------------------------------------
@@ -268,33 +354,33 @@ export async function askAiConsent(where: AiConsentPlace): Promise<boolean> {
 
 /**
  * Agree: the record on the account, then a refreshed session so the next
- * token carries it (the routes read the token). With no session, the
- * device's yes is the record. False when it did not save, so the sheet
- * stays and says so.
+ * token carries it (the routes read the token). With no session, or no
+ * signal to reach the account with, it is kept on this device until it can
+ * be. False when it did not save, so the sheet stays and says so.
  */
 export async function agreeAiConsent(): Promise<boolean> {
   const record: AiConsentRecord = { v: AI_CONSENT_VERSION, at: new Date().toISOString() };
-  const db = client();
-  let session = null;
-  if (db) {
-    try {
-      session = (await db.auth.getSession()).data.session;
-    } catch {
-      session = null;
-    }
-  }
-  if (!db || !session) {
-    setDeviceConsent(true);
+  if (noSignal()) {
+    const id = someoneHere()?.id;
+    keepOnDevice(record, typeof id === "string" ? id : null);
     return true;
   }
-  try {
-    const { error } = await db.auth.updateUser({ data: { [AI_CONSENT_KEY]: record } });
-    if (error) return false;
-    const refreshed = await db.auth.refreshSession();
-    return !refreshed.error && !!refreshed.data.session;
-  } catch {
-    return false;
+  const db = client();
+  let user: Someone | null = null;
+  if (db) {
+    try {
+      user = (await db.auth.getSession()).data.session?.user ?? null;
+    } catch {
+      user = null;
+    }
   }
+  if (!db || !user) {
+    keepOnDevice(record, null);
+    return true;
+  }
+  const kept = await put(db, record);
+  if (kept && waitsFor(user)) phoneStore.removeItem(DEVICE_KEY);
+  return kept;
 }
 
 /**
@@ -303,7 +389,7 @@ export async function agreeAiConsent(): Promise<boolean> {
  * routes see it at once. The next recording asks again.
  */
 export async function withdrawAiConsent(): Promise<boolean> {
-  setDeviceConsent(false);
+  phoneStore.removeItem(DEVICE_KEY);
   const db = client();
   if (!db) return true;
   try {

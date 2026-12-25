@@ -27,7 +27,6 @@ import {
   micLostLine,
   micLostSaid,
   tooShort,
-  GOT_IT,
   bossTip,
   newsBefore,
   oneLine,
@@ -447,10 +446,8 @@ describe("the wait's heading", () => {
   const take = { levels: [0.2, 0.5], seconds: 62 };
 
   it("keeps the copy rules: no number, no stop on a title, nothing a recording could contradict", () => {
-    for (const l of [waitTitle(), GOT_IT]) {
-      expect(l).not.toMatch(/\.$|\d|—|–/);
-      expect(l.length).toBeLessThanOrEqual(28);
-    }
+    expect(waitTitle()).not.toMatch(/\.$|\d|—|–/);
+    expect(waitTitle().length).toBeLessThanOrEqual(28);
   });
 
   /* It was three more titles in turn over a small line that said something else (A90). */
@@ -459,9 +456,10 @@ describe("the wait's heading", () => {
     expect(heading({ ...take, cuts: [14.5] })).toBe("Got all of that");
   });
 
-  it("does not say he has all of one the phone stopped hearing, and says he has it when it did not get through", () => {
+  it("does not say he has all of one the phone stopped hearing, and says it is safe when it did not get through, where it is", () => {
     expect(heading({ ...take, lost: micLostLine({ at: 41.6, why: "mic" }) })).toBe("The mic cut out at 0:41");
-    expect(heading({ ...take, attempt: 1 })).toBe(GOT_IT);
+    expect(heading({ ...take, attempt: 1 })).toBe("Your 1:02 is safe");
+    expect(heading({ ...take, attempt: 1, held: false })).toBe("Your 1:02 isn’t sent yet");
     /* the server has it: the try before is over */
     expect(heading({ ...take, attempt: 1, wait: { stage: "received", early: null } })).toBe("Got all of that");
   });

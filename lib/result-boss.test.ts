@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Checked, Fight } from "./boss-fight";
 import { glanceFindings, hapticsForCues } from "./haptic-cues";
-import { bossCues, bossLine, bossShow, bossVerdict, listedPoints } from "./result-boss";
+import { bossCues, bossShow, bossVerdict, listedPoints } from "./result-boss";
 
 const point = (covered: boolean, from?: number) => ({ truth: "x", covered, said: null, at: from === undefined ? null : { from, until: from + 2 } });
 const fight = (...points: ReturnType<typeof point>[]): Pick<Fight, "points"> => ({ points });
@@ -11,16 +11,6 @@ describe("what the boss came to", () => {
     expect(bossVerdict({ beaten: true })).toBe("You beat him");
     expect(bossVerdict({ beaten: false })).toBe("He’s still standing");
     for (const beaten of [true, false]) expect(bossVerdict({ beaten, checked: false })).toBe("I couldn’t check your points this time");
-  });
-  it("then how many points, and what beat him or what would: never how far under anything they were", () => {
-    const line = (o: Partial<Parameters<typeof bossLine>[0]>) => bossLine({ covered: 3, of: 5, index: 640, last: 700, beaten: false, ...o });
-    expect(line({ covered: 5, beaten: true })).toBe("All 5 points.");
-    expect(line({ beaten: true, index: 712 })).toBe("3 of 5 points, and 712 is more than last time’s 700.");
-    expect(line({})).toBe("3 of 5 points. All 5 beats him, and so does more than 700.");
-    expect(line({ covered: 0, last: null })).toBe("None of the 5 points. All 5 beats him.");
-    expect(line({ covered: null })).toBe("Your 640 counts.");
-    expect(line({ covered: null, index: null })).toBe("What you said is kept.");
-    for (const covered of [0, 2, 5, null]) for (const last of [null, undefined, 700]) expect(line({ covered, last })).not.toMatch(/short|under|only|lost|fail/i);
   });
   it("puts what was wrong under the point it was about, and what was about none of them after", () => {
     const claim = (quote: string, verdict: string, about: number | null | undefined) => ({ quote, verdict, hedged: false, why: "Because.", point: about });

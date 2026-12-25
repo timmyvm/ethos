@@ -44,16 +44,12 @@ const KeepsBilling = ({ line }: { line: string }) => <span data-apple-bills="">{
 
 /**
  * The ways out of an account, in the order of how much they take: out of this phone, out
- * of every phone, and all of it gone. The last is the only one in the app that deletes an
- * account, and Privacy and data has a row that comes here (App Review 5.1.1(v)).
+ * of every phone, and all of it gone.
  *
  * `onGone`: the server holds nothing of theirs any more. `onOut`: this phone had been
  * signed out already, so it could not end the others, and they may still be in.
  */
-export function Leaving({ email, onGone, onOut }: { email: string | null; onGone: (left: { plan: boolean; bills: boolean }) => void; onOut: () => void }) {
-  const native = useNativeApp();
-  const plan = usePlan();
-  const bills = useAppleBilling();
+export function Leaving({ email, onGone, onOut }: { email: string | null; onGone: (left: Left) => void; onOut: () => void }) {
   const [going, setGoing] = useState(false);
   const [asking, setAsking] = useState<"everywhere" | null>(null);
   /** Why they are still in, everywhere. Here as well as on the sheet, which can be put away while the answer is on its way. Once it has been read there and put away it is not said again here. */
@@ -75,33 +71,12 @@ export function Leaving({ email, onGone, onOut }: { email: string | null; onGone
     return why;
   }
 
-  /*
-   * What becomes of a plan is said before anybody types DELETE. A web plan ends at once, with
-   * no refund for the rest of its month; in the app that line names no price. An App Store plan
-   * is Apple's, and goes on: the plan as this page reads it says so as soon as it lands,
-   * whichever of the two reads answers first (lib/apple-plan.ts `appleMayRenew`).
-   */
-  const planKnown = plan.today !== null && plan.view.kind !== "unknown";
-  const webPlan = planKnown && WEB_PLAN_KINDS.includes(plan.view.kind);
-  const apple = bills === true || (planKnown && plan.view.kind === "apple" && plan.view.apple !== null && plan.view.apple.state !== "ending");
-  const planLine = apple && !webPlan ? null : planKnown ? (native ? appDeletePlanLine : deletePlanLine)(plan.view, plan.today as Date) : DELETE_ANY_PLAN;
-
   return (
     <Section title="Leaving" look="settings-leaving">
       <ActionRow label="Sign out" busy={going} onClick={() => void here()} />
       <ActionRow label="Sign out everywhere" asks onClick={() => setAsking("everywhere")} />
       {stayed && !asking ? <p role="alert" className="pb-2 text-caption text-pretty text-bad-ink">{stayed}</p> : null}
-      <DeleteAccount
-        planLine={planLine}
-        apple={apple}
-        onYes={async () => {
-          const r = await deleteAccount({ plan: planKnown ? webPlan : true });
-          if (!r.ok) return r.error ?? "That didn’t go through. Try again.";
-          onGone({ plan: webPlan, bills: apple });
-          return null;
-        }}
-      />
-      {apple ? <p className="go-foot">{APPLE_BILLING.account}</p> : null}
+      <DeleteAccount onGone={onGone} />
       {asking === "everywhere" ? (
         <Confirm
           title="Sign out everywhere?"
@@ -117,26 +92,59 @@ export function Leaving({ email, onGone, onOut }: { email: string | null; onGone
   );
 }
 
-/** All of it, for good: typed out first, because there is nothing to put back. */
-function DeleteAccount({ planLine, apple, onYes }: { planLine: string | null; apple: boolean; onYes: () => Promise<string | null> }) {
-  const [asking, setAsking] = useState(false);
+/** What is left behind once an account is gone: whether a plan of theirs ended with it, and whether Apple goes on billing one. */
+type Left = { plan: boolean; bills: boolean };
+
+/**
+ * All of it, for good: typed out first, because there is nothing to put back. The one row in
+ * the app that deletes an account, its question and what it says of a plan with it. It is the
+ * last row of the page about the account, and of Privacy and data (App Review 5.1.1(v)),
+ * and in both it asks at once: somebody who wants to leave and is shown another page first
+ * takes it that they are being put off. `asked` is that they came here for this.
+ */
+export function DeleteAccount({ onGone, asked = false }: { onGone: (left: Left) => void; asked?: boolean }) {
+  const native = useNativeApp();
+  const plan = usePlan();
+  const bills = useAppleBilling();
+  const [asking, setAsking] = useState(asked);
   const [typed, setTyped] = useState("");
   const [undeleted, setUndeleted] = useState<string | null>(null);
+
+  /*
+   * What becomes of a plan is said before anybody types DELETE. A web plan ends at once, with
+   * no refund for the rest of its month; in the app that line names no price. An App Store plan
+   * is Apple's, and goes on: the plan as this page reads it says so as soon as it lands,
+   * whichever of the two reads answers first (lib/apple-plan.ts `appleMayRenew`).
+   */
+  const planKnown = plan.today !== null && plan.view.kind !== "unknown";
+  const webPlan = planKnown && WEB_PLAN_KINDS.includes(plan.view.kind);
+  const apple = bills === true || (planKnown && plan.view.kind === "apple" && plan.view.apple !== null && plan.view.apple.state !== "ending");
+  const planLine = apple && !webPlan ? null : planKnown ? (native ? appDeletePlanLine : deletePlanLine)(plan.view, plan.today as Date) : DELETE_ANY_PLAN;
+
+  async function all() {
+    setUndeleted(null);
+    const r = await deleteAccount({ plan: planKnown ? webPlan : true });
+    if (r.ok) { onGone({ plan: webPlan, bills: apple }); return null; }
+    const why = r.error ?? "That didn’t go through. Try again.";
+    setUndeleted(why);
+    return why;
+  }
   return (
     <>
       <RedRow look="settings-delete" onPress={() => { setTyped(""); setAsking(true); }}>Delete your account</RedRow>
       {/* the sheet can be put away while the answer is on its way; one that was read on it is not said again here */}
       {undeleted && !asking ? <p role="alert" className="pb-2 text-caption text-pretty text-bad-ink">{undeleted}</p> : null}
+      {apple ? <p className="go-foot">{APPLE_BILLING.account}</p> : null}
       {asking ? (
         <Confirm
           title="Delete your account?"
-          goes={<>Every recording, transcript and number on it, and the account.{planLine ? <span className="mt-2 block">{planLine}</span> : null}</>}
+          goes={<>Every recording, transcript and score on it, and the account.{planLine ? <span className="mt-2 block">{planLine}</span> : null}</>}
           stays={apple ? <KeepsBilling line={APPLE_BILLING.account} /> : undefined}
           action="Delete everything"
           ready={typed.trim() === "DELETE"}
           wants="Type DELETE"
           final={NO_UNDO}
-          onYes={async () => { setUndeleted(null); const why = await onYes(); setUndeleted(why); return why; }}
+          onYes={all}
           onClose={() => { setAsking(false); setUndeleted(null); }}
         >
           <Field
@@ -166,7 +174,7 @@ function DeleteAccount({ planLine, apple, onYes }: { planLine: string | null; ap
  * An account the guest login made for this phone (docs/guest-login.md). Nobody can sign in
  * to it again, so signing out of it deletes it, and there is one way out and not three.
  */
-export function GuestLeaving() {
+export function GuestLeaving({ children = "Sign out and delete it all" }: { /** what the row is called where it stands */ children?: string }) {
   const known = useAppleBilling();
   const [reading, setReading] = useState(false);
   const [asking, setAsking] = useState<{ bills: boolean } | null>(null);
@@ -179,7 +187,7 @@ export function GuestLeaving() {
   }
   return (
     <>
-      <RedRow look="settings-guest-out" busy={reading} onPress={() => void ask()}>Sign out and delete it all</RedRow>
+      <RedRow look="settings-guest-out" busy={reading} onPress={() => void ask()}>{children}</RedRow>
       {known ? <p className="go-foot">{APPLE_BILLING.guest}</p> : null}
       {asking ? (
         <Confirm

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { clockTime } from "./time-label";
 import { GUEST_TOO_BIG_COPY } from "./account-way";
-import { LET_IT_GO, limitWindow, reopensAt, takeClock, takeOutcome, type TakeOutcome } from "./take-outcome";
+import { FIRST_STILL_SENDS, LET_IT_GO, MY_END, limitWindow, reopensAt, takeClock, takeOutcome, type TakeOutcome } from "./take-outcome";
 
 /*
  * The recorder after Stop (the premium-states plan, S2): every outcome
@@ -10,40 +10,57 @@ import { LET_IT_GO, limitWindow, reopensAt, takeClock, takeOutcome, type TakeOut
  */
 const now = new Date(2026, 11, 22, 15, 0, 0);
 const au = (d: Date) => clockTime(d, "en-AU");
-const base = { online: true, now, seconds: 41, leave: { href: "/", label: "Today" }, clock: au, here: "phone" as const };
+const base = { online: true, now, seconds: 41, leave: { href: "/", label: "Today" }, clock: au, yes: true };
 const out = (o: Partial<Parameters<typeof takeOutcome>[0]> & { status: number }) => takeOutcome({ data: null, ...base, ...o });
 const words = (o: TakeOutcome) => [o.title, o.body, o.tap.label, o.tap.ariaLabel ?? "", o.play, ...o.links.map((l) => l.label)];
 
 /* "The red Delete is beside Play it, on the page that is there to say it is safe." (25 Dec) */
 describe("a take kept on this device", () => {
-  it("offline: safe, sends itself when back, and the key waits for a signal", () => {
+  it("offline: safe, why, and that it sends itself; what it waits for is news, and there is nothing to press for it", () => {
     const o = out({ status: 0, online: false });
     expect(o.cause).toBe("offline");
     expect(o.kept).toBe(true);
     expect(o.title).toBe("Your 0:41 is safe");
-    expect(o.body).toBe("It’s on this phone. It sends itself when you’re online.");
+    expect(o.body).toBe("You’re offline. It sends itself when you’re online.");
     expect(o.tap).toEqual({ kind: "send", label: "Waiting for a signal", disabled: true });
     expect(o.links.map((l) => l.label)).toEqual(["Record a new one"]);
     expect(o.held).toBe(true);
   });
 
-  it("whatever failed, it is safe, and where: nobody is told whose fault it was or how often it was tried", () => {
-    for (const o of [out({ status: 500, tries: 4 }), out({ status: 200, tries: 1 }), out({ status: 0, tries: 4 })]) {
-      expect(o.cause).toBe("server");
+  /* "It says I've got it and Trying again in 6. This one made me wonder if it was my fault." (the designer, 25 Dec) */
+  it("whatever failed, it is safe, and whose trouble it was where that is known: never the word server, nor how often it was tried", () => {
+    for (const status of [500, 502, 503]) {
+      const o = out({ status, tries: 4 });
+      expect(o.cause).toBe(status === 503 ? "down" : "server");
       expect(o.title).toBe("Your 0:41 is safe");
-      expect(o.body).toBe("It’s on this phone. It sends itself next time you open Ethos.");
+      expect(o.body).toBe("My end is having trouble. It sends itself next time you open Ethos.");
       expect(o.tap).toEqual({ kind: "send", label: "Send it now", disabled: false });
+      expect(o.links.map((l) => l.label)).toEqual(["Record a new one"]);
     }
-    expect(out({ status: 500, here: "device" }).body).toBe("It’s on this device. It sends itself next time you open Ethos.");
+    /* nobody answered: that may as well have been their signal */
+    for (const o of [out({ status: 200, tries: 1 }), out({ status: 0, tries: 4 })]) {
+      expect(o.cause).toBe("server");
+      expect(o.body).toBe("That didn’t go through. It sends itself next time you open Ethos.");
+      expect(o.body).not.toContain(MY_END);
+    }
   });
 
-  it("503: scoring is down, the same tap and the same way on", () => {
-    const o = out({ status: 503, tries: 4 });
-    expect(o.cause).toBe("down");
-    expect(o.title).toBe("Your 0:41 is safe");
-    expect(o.body).toBe("I can’t score anything right now. It’s on this phone. It sends itself next time you open Ethos.");
-    expect(o.tap).toEqual({ kind: "send", label: "Send it now", disabled: false });
-    expect(o.links.map((l) => l.label)).toEqual(["Record a new one"]);
+  /* "I would put the phone away and wait for something that is waiting for me." (somebody with a small old iPhone, 25 Dec) */
+  it("without their yes nothing says that it sends itself, with a signal or without, and the key is the way to the yes", () => {
+    for (const o of [out({ status: 0, online: false, yes: false }), out({ status: 500, yes: false }), out({ status: 503, yes: false }), out({ status: 428 }), out({ status: 428, yes: false })]) {
+      expect(o.cause).toBe("consent");
+      expect(o.title).toBe("Your 0:41 is safe");
+      expect(o.body).toBe("It needs your yes before it can go.");
+      expect(o.tap).toEqual({ kind: "agree", label: "Read and agree", disabled: false });
+      expect(words(o).join(" ")).not.toMatch(/sends itself/);
+    }
+    /* and what it is once they have said it, there and then, with still no signal */
+    expect(out({ status: 0, online: false, yes: false }).then).toEqual(out({ status: 0, online: false }));
+    expect(out({ status: 0, online: false }).then).toBeUndefined();
+  });
+
+  it("the recorder says of the one left behind only what is so of any of them", () => {
+    expect(`${FIRST_STILL_SENDS.title}. ${FIRST_STILL_SENDS.line}`).toBe("Your last one is safe. It’s on Today until it’s sent.");
   });
 
   it("there is one thing in quiet words under the key at the most, and never a delete or a letter: those are on its sheet in the Log", () => {
@@ -54,31 +71,29 @@ describe("a take kept on this device", () => {
     }
   });
 
-  it("429, the day's window: when it opens, a waiting tap, Back to Today and no Record", () => {
+  it("429, the day's window: when it goes, said once, and no way to record another that would not go either", () => {
     const o = out({ status: 429, data: { error: "That’s the practice limit for today. It resets in about 40 minutes.", retryAfterS: 2400 }, retryAfterS: 2400 });
     expect(o.cause).toBe("limit-day");
     expect(o.title).toBe("Your 0:41 is safe");
-    expect(o.body).toMatch(/^That’s today’s limit\. I can score again at 3:40\spm\.$/);
-    expect(o.tap.label).toMatch(/^Sends at 3:40\spm$/);
+    expect(o.body).toBe("That’s today’s limit.");
+    expect(o.tap.label).toMatch(/^It sends itself at 3:40\spm$/);
     expect(o.tap.disabled).toBe(true);
-    expect(o.links).toEqual([{ kind: "leave", label: "Back to Today", href: "/" }]);
+    /* the way out is the cross */
+    expect(o.links).toEqual([]);
     expect(o.sendsAt?.getTime()).toBe(new Date(2026, 11, 22, 15, 40).getTime());
   });
 
   it("429, the hour's window, read from the body's retryAfterS", () => {
     const o = out({ status: 429, data: { error: "That’s a lot of practice in one hour. It opens again in about 40 minutes.", retryAfterS: 2400 } });
     expect(o.cause).toBe("limit-hour");
-    expect(o.body).toMatch(/^That’s a lot of talking in one hour\. I can score again at 3:40\spm\.$/);
-    expect(o.tap.label).toMatch(/^Sends at 3:40\spm$/);
-    expect(o.links.map((l) => l.label)).toEqual(["Back to Today"]);
+    expect(o.body).toBe("That’s a lot of talking in one hour.");
+    expect(o.tap.label).toMatch(/^It sends itself at 3:40\spm$/);
   });
 
   it("429 past midnight says tomorrow, never about N hours", () => {
     const o = out({ status: 429, data: { error: "That's the practice limit for today.", retryAfterS: 18 * 3600 + 300 } });
-    expect(o.body).toMatch(/^That’s today’s limit\. I can score again tomorrow at 9:05\sam\.$/);
-    /* and the key under that is one line on the smallest phone */
-    expect(o.tap.label).toMatch(/^Sends at 9:05\sam$/);
-    expect(o.body).not.toMatch(/about|hours/);
+    expect(o.tap.label).toMatch(/^It sends itself tomorrow at 9:05\sam$/);
+    expect(`${o.body} ${o.tap.label}`).not.toMatch(/about|hours/);
   });
 
   it("a guest's full 429 keeps the server's line, with Create an account", () => {
@@ -113,13 +128,6 @@ describe("a take kept on this device", () => {
     expect(o.body).toBe("You’re signed out. This recording sends once you sign in again.");
     expect(o.tap).toEqual({ kind: "go", label: "Sign in", disabled: false, href: "/signin?email=tim%40example.com" });
     expect(out({ status: 401 }).tap.href).toBe("/signin");
-  });
-
-  it("428: the yes to the AI services, then it sends", () => {
-    const o = out({ status: 428 });
-    expect(o.cause).toBe("consent");
-    expect(o.body).toBe("OpenAI and Anthropic get your recordings only with your yes. This one sends once you agree.");
-    expect(o.tap).toEqual({ kind: "agree", label: "Agree", disabled: false });
   });
 });
 
@@ -182,9 +190,8 @@ describe("a take only this screen holds (the outbox refused it)", () => {
   });
 
   it("failing, unreached, down: keep the screen open and send it again", () => {
-    expect(notHeld({ status: 500, tries: 4 }).body).toBe("It’s only on this screen, so keep it open and send it again.");
-    expect(notHeld({ status: 0, tries: 2 }).body).toBe("It’s only on this screen, so keep it open and send it again.");
-    expect(notHeld({ status: 503 }).body).toBe("I can’t score anything right now. It’s only on this screen, so keep it open and send it again.");
+    for (const status of [500, 503]) expect(notHeld({ status, tries: 4 }).body).toBe("My end is having trouble. It’s only on this screen, so keep it open and send it again.");
+    expect(notHeld({ status: 0, tries: 2 }).body).toBe("That didn’t go through. It’s only on this screen, so keep it open and send it again.");
   });
 
   it("a new one takes its place, so that way on lets it go, and is asked about first", () => {
@@ -202,7 +209,8 @@ describe("a take only this screen holds (the outbox refused it)", () => {
 
   it("signed out and the yes: never a promise the next screen keeps it", () => {
     expect(notHeld({ status: 401 }).body).toBe("You’re signed out. Sign in, then record it again.");
-    expect(notHeld({ status: 428 }).body).toBe("OpenAI and Anthropic get your recordings only with your yes. Agree, and it sends from this screen.");
+    expect(notHeld({ status: 428 }).body).toBe("It’s only on this screen, so keep it open. It needs your yes before it can go.");
+    expect(notHeld({ status: 0, online: false, yes: false }).body).toBe(notHeld({ status: 428 }).body);
   });
 
   it("says nothing an outbox would have to keep", () => {

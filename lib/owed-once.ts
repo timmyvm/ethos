@@ -3,9 +3,6 @@
  * a later screen, not at the take, sounds and is felt once, on the
  * phone that sees it, and never again for the same rise.
  *
- *  - the account's level, on You (`ethos.level.heard`: the level this
- *    phone last heard). It comes up on a sheet of its own, so it is seen
- *    whatever the phone can sound, and that is enough;
  *  - a badge earned, on You's shelf (`ethos.badges.seen`: the earned
  *    badges this phone has seen);
  *  - a skill's reading risen, on its page (`ethos.trait.heard`: each
@@ -21,10 +18,10 @@
  *    could be felt (the app, or a Vibration API the page may use). A
  *    visit before any tap, or with both switches off, leaves it owed.
  *  - What was heard is one account's: signing in to another on this phone
- *    is an empty store, and never a level or a badge reached long ago.
+ *    is an empty store, and never a badge won long ago.
  *  - Every read and write is caught: no storage, no moment, no error.
  *
- * The decisions are pure (`levelOwed`, `badgesOwed`, `traitOwed`) and
+ * The decisions are pure (`badgesOwed`, `traitOwed`) and
  * read a store handed to them, so a test runs them on a Map.
  */
 
@@ -35,7 +32,6 @@ import { readPrefs } from "./prefs";
 import { canSound } from "./sound";
 import { phoneStore } from "./store";
 
-export const LEVEL_HEARD = "ethos.level.heard";
 export const BADGES_SEEN = "ethos.badges.seen";
 export const TRAIT_HEARD = "ethos.trait.heard";
 
@@ -115,50 +111,6 @@ export function canDeliver(): boolean {
   } catch {
     return false;
   }
-}
-
-/* ------------------------------------------------------------------ */
-/* The account's level                                                 */
-/* ------------------------------------------------------------------ */
-
-/**
- * The level against the one this phone last heard: "seed" (nothing
- * heard yet: keep it, play nothing), "play" (a rise), "quiet".
- */
-export function levelOwed(level: number, heard: number | null): "seed" | "play" | "quiet" {
-  if (heard === null) return "seed";
-  return level > heard ? "play" : "quiet";
-}
-
-/** The level this phone last heard, or null. */
-function heardLevel(store: HeardStore = deviceStore): number | null {
-  return read(store, LEVEL_HEARD, isNumber);
-}
-
-/**
- * Looked at, not claimed: the level this phone last heard when a rise is
- * owed, else null. An empty store is seeded here, silently.
- */
-export function owedLevelFrom(level: number, store: HeardStore = deviceStore): number | null {
-  if (!(level > 0)) return null;
-  const heard = heardLevel(store);
-  const owed = levelOwed(level, heard);
-  if (owed === "seed") {
-    write(store, LEVEL_HEARD, level);
-    return null;
-  }
-  if (owed === "quiet") {
-    if (heard !== level) write(store, LEVEL_HEARD, level);
-    return null;
-  }
-  return heard;
-}
-
-/** The level's moment, claimed as its sheet comes up: true when it is owed, and then it is marked heard. */
-export function claimLevel(level: number, store: HeardStore = deviceStore): boolean {
-  if (levelOwed(level, heardLevel(store)) !== "play") return false;
-  write(store, LEVEL_HEARD, level);
-  return true;
 }
 
 /* ------------------------------------------------------------------ */

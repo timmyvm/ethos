@@ -7,20 +7,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * Today, once drawn, asks for You's reads into what the visit holds, and
  * You reads its guest flag from the session the phone holds.
  */
-const calls = vi.hoisted(() => ({ xp: 0, lexicon: 0, session: 0, say: 0, coins: [] as Date[][], guest: true as boolean | null, photo: 0, choice: null as string | null }));
+const calls = vi.hoisted(() => ({ lexicon: 0, session: 0, say: 0, coins: [] as Date[][], guest: true as boolean | null, photo: 0, choice: null as string | null }));
 
 vi.mock("./client-data", async () => {
   const held = await import("./held");
   return {
-    fetchXp: vi.fn(async () => {
-      calls.xp += 1;
-      return held.hold("xp", { total: 10, week: 5, today: 0 });
-    }),
     fetchLexicon: vi.fn(async () => {
       calls.lexicon += 1;
       return held.hold("lexicon:100", []);
     }),
-    heldXp: () => held.held("xp") ?? null,
     heldReps: () => held.held("reps") ?? null,
     heldLexicon: () => held.held("lexicon:100") ?? null,
   };
@@ -80,20 +75,20 @@ const src = (f: string) => readFileSync(path.join(root, f), "utf8");
 describe("Today warms You's reads", () => {
   beforeEach(() => {
     resetHeld();
-    calls.xp = calls.lexicon = calls.session = calls.say = 0;
+    calls.lexicon = calls.session = calls.say = 0;
     calls.coins = [];
     calls.guest = true;
     calls.photo = 0;
     calls.choice = null;
   });
 
-  it("asks for the XP, Say it better and the guest flag into what the visit holds", async () => {
+  it("asks for Say it better and the guest flag into what the visit holds, and not for the XP, which no screen draws", async () => {
     warmYou();
     await flush();
     await flush();
-    expect(held("xp")).toEqual({ total: 10, week: 5, today: 0 });
     expect(held("say")).toEqual({ items: [], takes: new Map() });
     expect(held(GUEST_KEY)).toBe(true);
+    expect(src("lib/warm-you.ts")).not.toMatch(/fetchXp|heldXp/);
   });
 
   it("works the coins out from the recordings Today read, once, so the Shop's row opens on its number", async () => {
@@ -132,12 +127,12 @@ describe("Today warms You's reads", () => {
     warmYou();
     await flush();
     await flush();
-    expect([calls.xp, calls.say, calls.session]).toEqual([1, 1, 1]);
-    forgetRecordings(); // a recording landed: XP and Say it better's count are read again
+    expect([calls.say, calls.session]).toEqual([1, 1]);
+    forgetRecordings(); // a recording landed: Say it better's count is read again
     warmYou();
     await flush();
     await flush();
-    expect([calls.xp, calls.say]).toEqual([2, 2]);
+    expect(calls.say).toBe(2);
   });
 
   /* The first thing on You was an empty coin for as long as the photo took to be read. */
@@ -182,7 +177,7 @@ describe("the screens", () => {
 
   it("You reads Say it better on its own mount, never waiting on a draw: a direct open, or You before Today drew", () => {
     const you = src("components/you/useYou.ts");
-    expect(you).toMatch(/useEffect\(\(\) => \{\s*void load\(\);\s*void loadXp\(\);\s*void loadSay\(\);/);
+    expect(you).toMatch(/useEffect\(\(\) => \{\s*void load\(\);\s*void loadSay\(\);/);
     expect(you).not.toMatch(/onDrawn|afterFirstScreen|whenIdle/);
     // A tab from Today draws what Today warmed, in its first frame.
     expect(you).toMatch(/useState<Told<SayRead>>\(\(\) => \(warm \? heldSay\(\) : null\)\)/);

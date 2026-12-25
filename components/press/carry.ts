@@ -82,10 +82,13 @@ export function comeFrom(name: Thing, el: HTMLElement | null, how?: { duration: 
 let shelf: { scrolled: number; bar: Element | null } | null = null;
 let grown = false;
 const GROWS_MS = 320;
+/** It ends a little bigger than the window: a spring takes a hundred milliseconds over its last hundredth, and all there was to see of that was a white line down two sides of the room. */
+const PAST = 0.04;
 /** Its corners are the card's, whatever it is stretched by on its way: round at the left, where the card is, and square at the right, where the words were. */
 function grow(wall: HTMLElement, from: Box, to: Box, k: number) {
   const [x, y] = [(12 * to.width) / from.width / k, (12 * to.height) / from.height / k];
-  ride(wall, between(from, to, k), { duration: GROWS_MS });
+  const [start] = between(from, to, k), end = { transformOrigin: "0 0", transform: `translate(${(-to.width * PAST) / 2 / k}px, ${(-to.height * PAST) / 2 / k}px) scale(${1 + PAST})` };
+  ride(wall, [start, end], { duration: GROWS_MS });
   ride(wall, [{ borderRadius: `${x}px 0 0 ${x}px / ${y}px 0 0 ${y}px` }, { borderRadius: "0 0 0 0 / 0 0 0 0" }], { duration: GROWS_MS });
   document.documentElement.dataset.crossing = "cover";
   grown = true;

@@ -68,6 +68,11 @@ describe("a game's level", () => {
 });
 
 describe("the boss's key", () => {
+  /* "New boss" is a new manager to somebody at work, and "Weekly boss" is a name nobody asked for. */
+  it("calls him this week's", () => {
+    expect(BOSS_HERE).toBe("This week’s boss");
+    expect(readFileSync("components/games/BossKey.tsx", "utf8")).toContain("<span>{BOSS_HERE}</span>");
+  });
   const free = { asks: "Explain El Niño", premium: false };
   it("is what he asks, and the number to beat where there is one: no countdown, no days left (#486)", () => {
     expect(bossSays("open", { ...free, last: 621 })).toEqual({ says: "Explain El Niño", fact: "621 to beat" });
@@ -184,7 +189,7 @@ describe("what the Premium sheet says over a game that is not free today", () =>
     expect(premiumAsk(game("rush"), NOW, "/rep?game=rush").go).toEqual({ label: "Play Speed rush", href: "/rep?game=rush" });
   });
   it("has the row that was pressed first, and all of the others", () => {
-    const ids = (g: ReturnType<typeof webGives>) => [...g.three, ...g.more].map((x) => x.id);
+    const ids = (g: ReturnType<typeof webGives>) => Object.values(g).flat().map((x) => x.id);
     for (const first of ["games", "boss", "log"] as const) {
       expect(ids(webGives(false, first))[0]).toBe(first);
       expect(ids(appGives(null, NOW, first))[0]).toBe(first);

@@ -21,27 +21,28 @@ const text = (html: string) => html.replace(/<svg[\s\S]*?<\/svg>/g, "").replace(
 const rolled = (html: string) => html.replace(/<[^>]+>/g, "");
 const row = (i: number, over: Partial<RepSpine> = {}): RepSpine => ({ id: `r${i}`, created_at: new Date(2026, 10, 1 + i, 18).toISOString(), lesson_id: "lesson:the-cold-open:1", stars: 1, ethos_index: 600 + i, mode: "daily", ...over });
 
-/** The top of the Log: a number, and the line of it all. */
+/** The top of the Log: a score, and the line of it all. */
 describe("the top of the Log", () => {
   const top = (n: readonly number[], over: Partial<ComponentProps<typeof LogTop>> = {}) => {
     const line = logLine(n.map((v, i) => row(i, { ethos_index: v })))!;
     return renderToStaticMarkup(createElement(LogTop, {
       number: String(line.last), caption: logCaption(line), back: `${line.last} now`,
-      line: { bars: line.bars.map((b) => ({ id: b.r.id, h: b.h, tone: b.hue ?? undefined })), places: line.places },
-      tell: (i: number) => ({ number: String(line.bars[i].n), day: "Mon 2 Nov", about: "A rule you live by", href: `/rep/${line.bars[i].r.id}` }), ...over,
+      line: { bars: line.bars.map((b) => ({ id: b.r.id, h: b.h })), places: line.places, now: line.now, best: line.best },
+      tell: (i: number) => ({ number: String(line.bars[i].n), when: "Mon 2 Nov, Pausing" }), ...over,
     }));
   };
   const number = (html: string) => rolled(html.slice(html.indexOf('class="log-wheels"') - 6).split("</button>")[0]);
 
-  it("says the number they are on, and what stands under it, once", () => {
+  it("says their last score, what it is, and the one thing there is to say about it, once", () => {
     const html = top([611, 690, 662]);
     expect(number(html)).toBe("662");
-    expect(text(html).replace(/\s/g, " ")).toContain("out of 1000, up 51 since day 1");
+    expect(text(html).replace(/\s/g, " ")).toContain("your last score, out of 1000 Up 51 since day 1");
   });
 
   it("has a place for each of them, and for the next one", () => {
-    expect(top([611, 690, 662]).match(/<i style="--h/g)).toHaveLength(7);
-    expect(top(Array.from({ length: 12 }, (_, i) => 600 + i)).match(/<i style="--h/g)).toHaveLength(13);
+    const places = (html: string) => html.match(/<i (?:data-best="" )?style="--h/g);
+    expect(places(top([611, 690, 662]))).toHaveLength(7);
+    expect(places(top(Array.from({ length: 12 }, (_, i) => 600 + i)))).toHaveLength(13);
   });
 
   it("stands on a floor, has no numbers under it, and keeps a sideways thumb to itself", () => {
@@ -52,33 +53,45 @@ describe("the top of the Log", () => {
     expect(readFileSync("app/globals.css", "utf8")).toMatch(/\.log-line \{[^}]*touch-action: pan-y/);
   });
 
-  it("is a slider to somebody who cannot see it, with a day and a topic at every step", () => {
-    const html = top([611, 690, 662], { said: "A bar for each of your 3 recordings" });
-    expect(html).toMatch(/role="slider"[^>]*aria-label="A bar for each of your 3 recordings"[^>]*aria-valuemax="3"[^>]*aria-valuenow="3"[^>]*aria-valuetext="662, Mon 2 Nov, A rule you live by"/);
+  /* All three judges: the colours looked as if they meant something, and nobody could say what. */
+  it("is one ink: dark for the one the number is about, gold for their best, and no colour of a skill anywhere in it", () => {
+    const css = readFileSync("app/globals.css", "utf8");
+    expect(css).toMatch(/\.log-line \.line > i\[data-up\] \{ background: var\(--voice-2\); \}/);
+    expect(css).toMatch(/\.log-line \.line > i\[data-up\]\[data-best\] \{ background: var\(--gold\); \}/);
+    expect(css).toMatch(/\.log-line \.line > i\[data-this\]:not\(\[data-best\]\) \{ background: var\(--ink\) !important; \}/);
+    for (const f of ["components/log/LogTop.tsx", "components/log/LogSides.tsx"]) expect(readFileSync(f, "utf8")).not.toMatch(/var\(--(?:pink|blue|amber|teal|violet)\)/);
+    expect(top([611, 690, 662])).not.toContain("background:");
   });
 
-  it("says the one that was chosen when they come back from it: its number, its day, the way to it, and where they are now", () => {
-    const html = top([611, 690, 662], { chosen: "r1" });
+  it("is a slider to somebody who cannot see it, with a day and what it was for at every step", () => {
+    const html = top([611, 690, 662], { said: "A bar for each of your 3 scores" });
+    expect(html).toMatch(/role="slider"[^>]*aria-label="A bar for each of your 3 scores"[^>]*aria-valuemax="3"[^>]*aria-valuenow="3"[^>]*aria-valuetext="662, Mon 2 Nov, Pausing"/);
+  });
+
+  it("says the one that was chosen when they come back from it: its score, its day, what it was for, and where they are now", () => {
+    const html = top([611, 690, 662], { chosen: "r1", tell: () => ({ number: "690", when: "Mon 2 Nov, Pausing", more: { says: "Your best", tone: "gold" } }) });
     expect(number(html)).toMatch(/^690.*662 now$/);
-    expect(html).toMatch(/href="\/rep\/r1"[^>]*>Open it</);
-    expect(text(html)).toContain("Mon 2 Nov. A rule you live by. Open it");
+    expect(text(html)).toContain("Mon 2 Nov, Pausing Your best");
     expect(html).not.toContain("out of 1000");
+    /* the list under it begins with that one, so there is no second way to it here */
+    expect(html).not.toContain("href=");
   });
 
   it("does not offer the way back to now where they are at now", () => {
     expect(top([611, 690, 662], { chosen: "r2" })).not.toContain("log-now");
-    /* a number that is about all of them is not the newest one's */
-    expect(top([611, 690, 662], { chosen: "r2", sums: true })).toContain("log-now");
+    /* a number that is about all of them is nobody's own */
+    const bars = [0, 1, 2].map((i) => ({ id: `r${i}`, h: 1 }));
+    expect(top([611, 690, 662], { chosen: "r2", line: { bars, places: 7, now: null, best: null } })).toContain("log-now");
   });
 
-  it("says when one the free plan holds back was, and not what it was", () => {
-    const html = top([611, 690, 662], { chosen: "r0", tell: () => ({ number: "611", day: "Sun 1 Nov", shut: { says: "Not open yet" } }) });
-    expect(text(html)).toContain("Sun 1 Nov. Not open yet.");
+  it("says when one the free plan holds back was, and that it is safe", () => {
+    const html = top([611, 690, 662], { chosen: "r0", tell: () => ({ number: "611", when: "Sun 1 Nov, Fillers", more: { says: "Kept safe" } }) });
+    expect(text(html)).toContain("Sun 1 Nov, Fillers Kept safe");
     expect(html).not.toContain("href=");
   });
 
   it("is a row of dots, and says nothing, while it is read", () => {
-    const html = renderToStaticMarkup(createElement(LogTop, { number: null, caption: null, line: null, tell: () => ({ number: "", day: "" }) }));
+    const html = renderToStaticMarkup(createElement(LogTop, { number: null, caption: null, line: null, tell: () => ({ number: "", when: "" }) }));
     expect(html).not.toContain("data-up");
     expect(html).not.toMatch(/role="slider"|<button/);
     expect(html.match(/<i style="--h/g)).toHaveLength(7);
@@ -130,13 +143,15 @@ describe("the list", () => {
     expect(list(rows.slice(0, 20), { deep: false }).match(/href="\/rep\//g)).toHaveLength(20);
   });
 
-  it("marks day one, and says one is too short in place of its number, and never as a zero", () => {
-    const html = list([row(0), row(1, { scorable: false, ethos_index: null }), row(2, { ethos_index: null })]);
+  it("marks day one, says one is too short, and shows the stars of one made after the day's scores, and never a zero", () => {
+    const html = list([row(0), row(1, { scorable: false, ethos_index: null }), row(2, { ethos_index: null, stars: 0 }), row(3, { ethos_index: null, stars: 2 })]);
     const labels = [...html.matchAll(/aria-label="([^"]+)"/g)].map((m) => m[1]).filter((l) => l.includes(", "));
-    expect(labels).toHaveLength(3);
-    expect(labels[0]).toMatch(/, not scored$/);
-    expect(labels[1]).toMatch(/, too short to score$/);
-    expect(labels[2]).toMatch(/, Day 1, [^,]+, Ethos 600$/);
+    expect(labels).toHaveLength(4);
+    expect(labels[0]).toMatch(/, 2 of 3 stars, no score$/);
+    expect(labels[1]).toMatch(/, not scored$/);
+    expect(labels[2]).toMatch(/, too short to score$/);
+    expect(labels[3]).toMatch(/, Day 1, [^,]+, score 600$/);
+    expect(html.match(/class="log-stars"/g)).toHaveLength(1);
     expect(text(html)).toMatch(/Day 1, [^,]+ 600$/);
     expect(html).not.toMatch(/log-n">0</);
   });
@@ -146,7 +161,7 @@ describe("the list", () => {
     const at = new Date(one.created_at);
     const html = list([one], { now: at });
     expect(text(html)).toMatch(/Day 1, today 600$/);
-    expect(html).toMatch(/aria-label="[^"]+, Day 1, today, Ethos 600"/);
+    expect(html).toMatch(/aria-label="[^"]+, Day 1, today, score 600"/);
     expect(mid("Yesterday")).toBe("yesterday");
     expect(mid("Sat 28 Nov")).toBe("Sat 28 Nov");
   });
@@ -178,7 +193,9 @@ describe("the list", () => {
     expect(rowOf("r2")).toContain('fill="var(--good)"');
     expect(rowOf("r1")).toContain(CUT.cream);
     expect(rowOf("r1")).toContain('fill="var(--paper)"');
-    expect(html).toMatch(/aria-label="CRISPR, [^"]+, Ethos 602, beaten"/);
+    expect(html).toMatch(/aria-label="CRISPR, [^"]+, the boss, score 602, beaten"/);
+    /* and it is the only kind of row that says what it was made for: every other one is a day's talking */
+    expect(text(html).match(/the boss/g)).toHaveLength(2);
   });
 
   it("draws no groove for one that is far away", () => {
@@ -193,11 +210,11 @@ describe("the list", () => {
 });
 
 describe("a row", () => {
-  const one = (over = {}) => renderToStaticMarkup(createElement(LogRow, { id: "a", href: "/rep/a", title: "A rule you live by", under: "Yesterday", proud: "your best", number: "690", best: true, of: null, label: "A rule you live by, Yesterday, Ethos 690, your best", ...over }));
+  const one = (over = {}) => renderToStaticMarkup(createElement(LogRow, { id: "a", href: "/rep/a", title: "A rule you live by", under: "Yesterday", proud: "your best", number: "690", best: true, of: null, label: "A rule you live by, Yesterday, score 690, your best", ...over }));
   it("is flat, has no lip, and says all of itself once to a screen reader", () => {
     const html = one();
     expect(html).toMatch(/^<a [^>]*class="go-row log-row"/);
-    expect(html).toContain('aria-label="A rule you live by, Yesterday, Ethos 690, your best"');
+    expect(html).toContain('aria-label="A rule you live by, Yesterday, score 690, your best"');
     expect(text(html)).toBe("A rule you live by Yesterday, your best 690");
     expect(html).not.toMatch(/class="[^"]*\bkey\b/);
   });
@@ -206,8 +223,15 @@ describe("a row", () => {
     expect(one({ best: false, won: true })).toContain('fill="var(--good)"');
     expect(one({ best: false })).toContain('fill="var(--paper)"');
   });
+  it("of a game is half out of that game's sleeve, says which it was and how it went, and that it was won", () => {
+    const html = one({ title: "Zoos should exist", went: "Hostile Q&A, held your ground", number: "74", best: false, won: true, proud: null, sleeve: createElement("i", { "data-cover": "" }) });
+    expect(html).toMatch(/class="log-sleeve"><span class="groove[^>]*>[^]*<span class="log-cover"><i data-cover="">/);
+    expect(text(html)).toBe("Zoos should exist Hostile Q&amp;A, held your ground Yesterday 74 Won");
+    expect(text(one({ went: "Interrupted, talked over me", number: "0s", won: false, proud: null, sleeve: "x" }))).not.toContain("Won");
+  });
 });
 
+const sides = () => readFileSync("components/log/LogSides.tsx", "utf8");
 describe("a side with nothing on it", () => {
   it("says what will be there, has Demos on the key, and only the one key", () => {
     const html = renderToStaticMarkup(createElement(LogEmpty, { title: "T", body: "B", pose: "asleep", children: createElement("a", { className: "key" }, "Talk for a minute") }));
@@ -215,8 +239,14 @@ describe("a side with nothing on it", () => {
     expect(html.match(/class="key"/g)).toHaveLength(1);
   });
   it("is never what somebody with recordings sees because a read failed", () => {
-    const sides = readFileSync("components/log/LogSides.tsx", "utf8");
-    expect(sides.indexOf("if (stuckGames)")).toBeLessThan(sides.indexOf('title="No games yet"'));
-    expect(sides.indexOf("if (stuck)")).toBeLessThan(sides.indexOf('title="Nothing here yet"'));
+    expect(sides().indexOf("if (stuckGames)")).toBeLessThan(sides().indexOf('title="No games yet"'));
+    expect(sides().indexOf("if (stuck)")).toBeLessThan(sides().indexOf('title="Nothing here yet"'));
+  });
+  /* "4 older recordings. Not open yet." read as if they were lost, or still coming, and a press on it gave nothing at all. */
+  it("says of what the free plan holds back that it is safe and what is open, and answers a press", () => {
+    const older = sides().slice(sides().indexOf("function Older("));
+    expect(older).toMatch(/data-why="">Kept safe\. The free plan opens the last \{FREE_DAYS\}/);
+    expect(older).toMatch(/data-no="" aria-disabled="true"/);
+    expect(sides()).not.toMatch(/[Nn]ot open yet/);
   });
 });

@@ -7,8 +7,9 @@
  * There are three places Premium can be, and all three are walked:
  *
  *   nothing for sale   a browser while Checkout is shut, and a build of the app without the
- *                      App Store in it. No page opens a sheet or says the word but Settings,
- *                      Plan, which says it isn’t open yet, and in a browser takes a code.
+ *                      App Store in it. No page opens the sheet or says the word: Settings,
+ *                      Plan says what the free plan gives, on a sheet of its own, and in a
+ *                      browser the last row of Help takes a code.
  *   the iPhone app     the App Store’s three plans at StoreKit’s prices: never a price of
  *                      ours, a code or a way to pay outside it, and no press in it reaches
  *                      Stripe or /api/redeem. A plan bought on the web is said without its
@@ -74,6 +75,8 @@ const OUTSIDE = /\/api\/billing\/(checkout|portal|resume)|\/api\/redeem|stripe\.
 const SHEET = '[role="dialog"][aria-label="Premium"]';
 const PLAN = '[role="dialog"][aria-label="Your plan"]';
 const DROP = '[role="dialog"][aria-label="Your price dropped"]';
+/** What the free plan gives, over Settings: /settings/plan goes there for somebody who has no plan. */
+const FREE = '[role="dialog"] [data-look="free-plan"]';
 const at = (name, root = SHEET) => `${root} [data-look="${name}"]`;
 const here = (name) => `main [data-look="${name}"]`;
 
@@ -204,13 +207,14 @@ const said = (what, words) => {
   ok(`${what}: said the way the app says things`, !hit, hit?.[0]);
 };
 
-/** Whether this build’s website sells Premium: its own page says so. */
+/** Whether this build’s website sells Premium: the free plan has a key to it. */
 let sells = null;
 async function webSells() {
   if (sells !== null) return sells;
   const it = await open({});
   await it.go("/settings/plan");
-  sells = await has(it.page, here("premium-door"));
+  await up(it.page, FREE);
+  sells = await has(it.page, `${FREE} [data-look="premium-door"]`);
   await it.context.close();
   console.log(`(the website ${sells ? "sells" : "does not sell"} Premium here)`);
   return sells;
@@ -262,12 +266,15 @@ const measure = (page, insets) =>
     const buttons = [...root.querySelectorAll("button, a")];
     const notNow = buttons.find((b) => b.textContent.trim() === "Not now");
     const list = {
-      /* where there is a trial its three days stand here, and what it opens is further down */
-      title: root.querySelector("[data-sheet-head] h2"), "the three days": q("paywall-timeline"), "what it opens": q("paywall-timeline") ? null : q("paywall-benefits"),
+      title: root.querySelector(".sell [data-sheet-head] h2") ?? root.querySelector("[data-sheet-head] h2"), "the trial's dates": q("paywall-timeline"), "what it opens": q("paywall-crate"),
       ...Object.fromEntries([...root.querySelectorAll('[role="radio"]')].map((r) => [r.getAttribute("data-look"), r])),
       "the staircase": root.querySelector('[role="slider"]'), "the law": q("paywall-terms"), "the two documents": q("paywall-links"), "the key": q("paywall-subscribe") ?? q("paywall-done") ?? q("paywall-start"), "the line": q("paywall-in-line"), "Not now": notNow ?? null,
     };
+    /* the foot’s edge falls between two rows: whatever it goes through */
+    const edge = root.querySelector("[data-sheet-scroll]")?.getBoundingClientRect().bottom ?? Infinity;
+    const through = Object.entries(list).filter(([, el]) => shown(el) && el.closest("[data-sheet-scroll]")).filter(([, el]) => { const r = el.getBoundingClientRect(); return r.top < edge - 1 && r.bottom > edge + 1; }).map(([k]) => k);
     return {
+      through,
       whole: Object.fromEntries(Object.entries(list).filter(([, el]) => el).map(([k, el]) => [k, whole(el)])),
       keyTall: Math.round(list["the key"]?.getBoundingClientRect().height ?? 0),
       law: px(q("paywall-terms") ?? root), free: sizeOf(/\bfree\b/i), money: sizeOf(/\$\s?\d|\d\.\d\d\b/),
@@ -303,7 +310,7 @@ async function ask(page, name) {
 
 /* ==========================================================================
  * Nothing for sale: every browser while Checkout is shut, and the app with no
- * App Store in it. One page says the word, and it says it isn’t open.
+ * App Store in it. No page says the word, and a code is asked for at the foot of Help.
  * ======================================================================== */
 const PAGES = ["/", "/games", "/history", "/you", "/boss", "/hostile", "/say", "/shop"];
 if (want("shut")) for (const app of [true, false]) {
@@ -320,12 +327,14 @@ if (want("shut")) for (const app of [true, false]) {
   });
   await leg(`${where}, Settings, Plan`, { app }, async ({ page, go }) => {
     await go("/settings/plan?paywall=1");
+    await up(page, FREE);
     await sleep(900);
-    const words = await read(page, "main");
-    ok(`${where}, Settings, Plan: the free plan, and that Premium isn't open yet`, words.includes("You're on the free plan") && words.includes("Premium isn't open yet."), words);
-    ok(`${where}, Settings, Plan: no sheet and no key to one`, !(await has(page, SHEET)) && !(await has(page, here("premium-door"))));
-    ok(`${where}, Settings, Plan: ${app ? "no word of a code" : "and the row for a code"}`, app ? !(await has(page, here("premium-code-door"))) && !CODE.test(words) : await has(page, here("premium-code-door")), words);
-    ok(`${where}, Settings, Plan: nothing to restore from a store that is not there`, !(await has(page, here("restore"))));
+    const words = await read(page, FREE), page_ = await read(page, "main", true);
+    ok(`${where}, Settings, Plan: what the free plan gives, on a sheet over Settings, and nothing else`, words === "You're on the free plan 3 scores a day, and stars after that. The last 7 days of your Log, and day 1. All 15 lessons, and games every day." && (await page.evaluate(() => location.pathname + location.search)) === "/settings", words);
+    ok(`${where}, Settings, Plan: no sheet that sells, no key to one, and no word of it`, !(await has(page, SHEET)) && !(await has(page, '[data-look="premium-door"]')) && !/premium|open yet|A\$|US\$/i.test(`${words} ${page_}`) && !CODE.test(`${words} ${page_}`), words);
+    ok(`${where}, Settings, Plan: nothing to restore from a store that is not there`, !(await has(page, '[data-look="restore"]')));
+    await go("/settings/help");
+    ok(`${where}, Help: ${app ? "no word of a code" : "and its last row is for a code"}`, app ? !(await has(page, here("premium-code-door"))) && !CODE.test(await read(page, "main", true)) : await page.evaluate((door) => { const rows = [...document.querySelectorAll("main .go-row")]; return !!rows.length && rows.at(-1).matches(door); }, '[data-look="premium-code-door"]'));
     await go("/about");
     await sleep(600);
     const about = await read(page, "main", true);
@@ -356,12 +365,13 @@ if (want("openers")) for (const app of [true, false]) {
       } else {
         const law = await read(page, at("paywall-terms"));
         ok(`${what}: seven months, a price each, and what the key agrees to`, (await count(page, `${SHEET} [role="slider"] [data-month]`)) === 7 && /A\$12\.99/.test(all) && /A\$6\.99/.test(all) && /^Renews monthly until you cancel/.test(law), law);
-        ok(`${what}: three things, and a row for the rest and for a code`, (await count(page, `${at("paywall-benefits")} > li`)) === 3 && (await has(page, at("paywall-more"))) && (await has(page, at("paywall-code"))));
+        ok(`${what}: four things in the crate, a line for the rest, and a row for a code`, (await count(page, `${at("paywall-benefits")} > li`)) === 4 && (await has(page, at("paywall-more"))) && (await has(page, at("paywall-code"))));
+        ok(`${what}: what it costs is the title`, (await read(page, at("paywall-price"))) === "A$12.99 a month, and less each month", await read(page, at("paywall-price")));
         if (name === "You") {
           const key = await read(page, at("paywall-start"));
           await press(page, at("paywall-start"));
           await sleep(1500);
-          ok(`${what}: "${key}" asks Checkout`, key === "Start at A$12.99 a month" && it.outside.some((p) => p.endsWith("/checkout")), it.outside.join());
+          ok(`${what}: "${key}" asks Checkout`, key === "Start Premium" && it.outside.some((p) => p.endsWith("/checkout")), it.outside.join());
         }
       }
       if (!it.outside.length) {
@@ -373,11 +383,11 @@ if (want("openers")) for (const app of [true, false]) {
 }
 
 /* ==========================================================================
- * An invite code, in a browser: from Settings, Plan down to “You’re in”.
+ * An invite code, in a browser: from the foot of Help down to “You’re in”.
  * ======================================================================== */
 if (want("code")) {
   const YAY = "Yay! You've got Premium 🎉";
-  const codeSheet = async ({ page, go }) => { await go("/settings/plan"); await press(page, here("premium-code-door")); await up(page, "#premium-code"); await sleep(900); };
+  const codeSheet = async ({ page, go }) => { await go("/settings/help"); await press(page, here("premium-code-door")); await up(page, "#premium-code"); await sleep(900); };
   /* while it is down it says what it wants, so it is found by being the one that is white */
   const unlock = `${SHEET} .key[data-tone="card"]`;
   const down = (page) => page.locator(unlock).first().getAttribute("aria-disabled");
@@ -426,10 +436,13 @@ if (want("code")) {
     await oneOfHim("web, a code that works", page);
     await press(page, at("paywall-done"));
     await gone(page, SHEET);
-    ok("web, a code that works: the page behind is his line for it, and it was never loaded again", (await until(page, "main", YAY)) && loads.length === 0, `${loads.length} loads; ${await read(page, "main")}`);
-    await page.reload();
-    await settle(page);
-    ok("web, a code that works: and it still is", (await read(page, "main")).includes(YAY) && !(await has(page, here("premium-code-door"))));
+    ok("web, a code that works: the page behind was never loaded again", loads.length === 0, `${loads.length} loads`);
+    await it.go("/settings/plan");
+    ok("web, a code that works: and their plan is his line for it", await until(page, "main", YAY), await read(page, "main"));
+    await it.go("/you");
+    await it.go("/settings/help");
+    await sleep(900);
+    ok("web, a code that works: nobody who has it is asked for one", !(await has(page, here("premium-code-door"))));
   });
 
   /* Put away while it is still out: the page it was over has it by itself, and one they have gone on to is left alone. */
@@ -447,9 +460,11 @@ if (want("code")) {
       if (on) { await press(page, 'nav.tabs a[href="/games"]'); await page.waitForFunction(() => location.pathname === "/games", null, { timeout: 10000 * SLOW }).catch(() => {}); }
       loads.length = 0;
       say(true);
-      if (!on) ok(`${what}: the page has it by itself`, await until(page, "main", YAY), await read(page, "main"));
       await sleep(1800);
       ok(`${what}: nothing was loaded again under them, and nothing came up`, loads.length === 0 && !(await has(page, "[role=dialog]")), `${loads.length} loads`);
+      if (on) return;
+      await it.go("/settings/plan");
+      ok(`${what}: and it is on their plan`, await until(page, "main", YAY), await read(page, "main"));
     });
   }
 }
@@ -657,15 +672,24 @@ if (want("settings")) {
       }
     });
   }
-  for (const [name, store, line] of [["it finds it", { owned: true }, "Found it. Premium is on."], ["it finds nothing", { owned: false }, "Nothing to restore on this Apple Account. If another one paid, sign in to it in the Settings app, then try again."]]) await leg(`app, Restore purchases, ${name}`, { app: true, store, w: 320, h: 568 }, async ({ page, go }) => {
+  for (const [name, store, line] of [["it finds it", { owned: true, remembers: true }, null], ["it finds nothing", { owned: false }, "Nothing to restore on this Apple Account. If another one paid, sign in to it in the Settings app, then try again."]]) await leg(`app, Restore purchases, ${name}`, { app: true, store, w: 320, h: 568 }, async ({ page, go }) => {
+    const row = `${FREE} [data-look="restore"]`, said = `${FREE} [data-look="restore-line"]`;
     await go("/settings/plan");
+    await up(page, row);
+    await sleep(700);
     ok(`app, Restore purchases, ${name}: Apple is not asked until it is pressed`, (await npCalls(page, "restorePurchases")).length === 0);
-    await press(page, here("restore"));
-    ok(`app, Restore purchases, ${name}: said under its own name`, await until(page, here("restore-line"), line), await read(page, here("restore-line")));
+    await press(page, row);
+    if (line) ok(`app, Restore purchases, ${name}: said under its own name`, await until(page, said, line), await read(page, said));
+    else ok(`app, Restore purchases, ${name}: You're in, in the place of the free plan`, (await up(page, at("paywall-youre-in"))) && !(await has(page, FREE)));
     ok(`app, Restore purchases, ${name}: Apple asked once`, (await npCalls(page, "restorePurchases")).length === 1);
     await sleep(700);
-    const under = await page.evaluate((line) => { const it = document.querySelector(line), tabs = document.querySelector("nav.tabs"); return it && tabs ? it.getBoundingClientRect().bottom - tabs.getBoundingClientRect().top : 0; }, here("restore-line"));
-    ok(`app, Restore purchases, ${name}: and all of it over the tabs on the smallest phone`, under <= 0, `${Math.round(under)}px of it is under them`);
+    if (!line) {
+      await press(page, at("paywall-done"));
+      ok(`app, Restore purchases, ${name}: and then their plan`, await page.waitForFunction(() => location.pathname === "/settings/plan", null, { timeout: 8000 * SLOW }).then(() => true, () => false));
+      return;
+    }
+    const under = await page.evaluate(([line, key]) => { const it = document.querySelector(line), foot = document.querySelector(key); return it && foot ? it.getBoundingClientRect().bottom - foot.getBoundingClientRect().top : 0; }, [said, `${FREE} [data-look="premium-door"]`]);
+    ok(`app, Restore purchases, ${name}: and all of it over the key on the smallest phone`, under <= 0, `${Math.round(under)}px of it is under it`);
   });
 }
 
@@ -700,8 +724,9 @@ if (want("apple")) for (const [state, is] of Object.entries({
       }
     }
     await go("/settings/plan");
+    if (!is.row) await up(page, FREE);
     await sleep(500);
-    const words = await read(page, "main");
+    const words = await read(page, is.row ? "main" : FREE);
     ok(`${what}: Settings, Plan says the same`, words.includes(is.title) && (app ? !PRICED.test(words) : !/A\$/.test(words)), words.slice(0, 200));
   });
 }
@@ -729,15 +754,19 @@ if (want("offers")) for (const intro of ["trial", "used", "unknown", "none", "pa
       ok(`${what}: nothing says free in a bigger size than the price`, m.free.length > 0 && m.free.every((x) => x.px <= paid), JSON.stringify({ paid, free: m.free }));
       ok(`${what}: nothing is due now, and then what it renews into`, (await read(page, at("paywall-no-payment"))) === "No payment due now." && law === `2 weeks free, then ${PRICE.year}. ${RENEWS}`, law);
       ok(`${what}: the key says how long is free`, key === "Start 2 weeks free", key);
-      const days = await read(page, at("paywall-timeline"));
-      ok(`${what}: the trial in three days`, trialsAt(t0, Date.now()).some((d) => days.startsWith(`Today Everything opens ${short(d.by)} I remind you ${short(d.ends)} It starts`)), days);
+      const when = await read(page, at("paywall-timeline"));
+      ok(`${what}: the trial's dates in one breath`, trialsAt(t0, Date.now()).some((d) => when === `Free until ${short(d.ends)}. I'll remind you on ${short(d.by)}. Cancel by then and it costs nothing.`), when);
       ok(`${what}: "What if I forget to cancel?" is asked`, (await has(page, at("paywall-q-forget"))) && !(await has(page, at("paywall-q-cancel"))));
     } else {
       ok(`${what}: what Premium does is the title, and nothing says a trial`, words.startsWith(HEADLINE) && !TRIAL_WORDS.test(words) && !(await has(page, at("paywall-timeline"))), (words.match(TRIAL_WORDS) ?? [words.slice(0, 80)])[0]);
       ok(`${what}: the plain terms, and Subscribe`, law === `${PRICE.year}. ${RENEWS}` && key === "Subscribe", `${law} | ${key}`);
       ok(`${what}: "How do I cancel?" is asked`, (await has(page, at("paywall-q-cancel"))) && !(await has(page, at("paywall-q-forget"))));
     }
-    ok(`${what}: what it opens, three of them, and none of them video`, (await count(page, `${at("paywall-benefits")} > li`)) >= 2 && !/video/i.test(words));
+    ok(`${what}: what it opens, four of them, and none of them video`, (await count(page, `${at("paywall-benefits")} > li`)) === 4 && !/video|camera/i.test(words));
+    /* a sleeve is pressed, and says the rest of itself */
+    await press(page, `${at("paywall-crate")} [data-give="games"] button`);
+    await sleep(500);
+    ok(`${what}: and a sleeve that is pressed says what is in it`, (await read(page, `${at("paywall-crate")} [data-give="games"]`)) === "Every game, every day Speed rush, Interview, more Hostile Q&A" && (await count(page, `${at("paywall-crate")} [aria-expanded="true"]`)) === 1, await read(page, `${at("paywall-crate")} [data-give="games"]`));
     ok(`${what}: one key that is white, and Not now under it`, m.keys.length === 1 && "Not now" in m.whole, m.keys.join());
     ok(`${what}: never the price of an offer that is not free`, !/1\.99/.test(words));
     ok(`${what}: him nowhere beside a price`, (await demos(page)).on === 0);
@@ -754,16 +783,16 @@ if (want("questions")) for (const notify of ["granted", "prompt", "denied", "abs
     const row = await page.locator(`${at("paywall-q-worth")} button`).first().boundingBox();
     ok(`${what}: a row as tall as a finger`, (row?.height ?? 0) >= 44, JSON.stringify(row));
     const worth = await ask(page, "worth"), refund = await ask(page, "refund");
-    ok(`${what}: what it is worth is their own days, or the day to decide by`, /On \d+ of your last 14 days you went past your 3 free numbers\.|then decide by|Free gives you 3 numbers a day/.test(worth), worth);
+    ok(`${what}: what it is worth is their own days, or the day to decide by`, /On \d+ of your last 14 days you went past your 3 free scores\.|then decide by|Free gives you 3 scores a day/.test(worth), worth);
     ok(`${what}: refunds are Apple's`, refund.includes("refunds go through Apple: reportaproblem.apple.com"), refund);
     if (TRIAL) {
       const forget = await ask(page, "forget");
       const by = (d) => dayLabel(d.by);
       const says = { granted: (d) => `I remind you at 9 am on ${by(d)}. To cancel: `, prompt: (d) => `Once you start, I ask to send you notifications, then remind you at 9 am on ${by(d)}. To cancel: `, denied: (d) => `Notifications are off for Ethos on this phone. So keep the date: cancel by ${by(d)} in `, absent: (d) => `Keep the date: cancel by ${by(d)} in ` }[notify];
       ok(`${what}: what this phone can do about forgetting, and the way to cancel`, trialsAt(t0, Date.now()).some((d) => forget.includes(says(d))) && forget.endsWith("Settings, Plan, then Manage it with Apple."), forget);
-      const day = await read(page, at("paywall-step-cancel"));
-      const rings = { granted: "I remind you", prompt: "I can remind you" }[notify] ?? "Cancel by then";
-      ok(`${what}: and the middle of the three days says it`, day.includes(rings), day);
+      const when = await read(page, at("paywall-timeline"));
+      const rings = { granted: "I'll remind you on", prompt: "I can remind you on" }[notify] ?? "Cancel by";
+      ok(`${what}: and so do its dates`, when.includes(rings) && (rings === "Cancel by" ? !/remind/.test(when) : true), when);
     }
     ok(`${what}: reading asks nothing of iOS`, !(await lnLog(page)).some((c) => c.method === "requestPermissions" || c.method === "schedule"));
     said(what, await read(page, SHEET));
@@ -878,14 +907,15 @@ if (want("states")) {
 }
 
 /* ==========================================================================
- * What the first screen holds, on every phone it runs on: the offer, the three days or
- * what it opens, the three plans, what the key agrees to, the key and the way out.
+ * What the first screen holds, on every phone it runs on: the offer, what it opens, the
+ * trial’s dates, as many of the plans as there is room for whole, what the key agrees to, the
+ * key and the way out. The foot’s edge never goes through a row.
  * ======================================================================== */
 const PHONES = [
   { w: 320, h: 568 }, { w: 375, h: 667, insets: { top: 20, bottom: 0 } }, { w: 360, h: 740 }, { w: 375, h: 812, insets: { top: 50, bottom: 34 } },
   { w: 390, h: 844, insets: { top: 47, bottom: 34 } }, { w: 393, h: 852, insets: { top: 59, bottom: 34 } }, { w: 430, h: 932, insets: { top: 59, bottom: 34 } },
 ];
-/* the web's sheet, once it is open: three things and the whole of the staircase */
+/* the web's sheet, once it is open: what it opens and the whole of the staircase */
 if (want("fit") && (await webSells())) for (const { w, h, insets } of PHONES) {
   const what = `web, open, ${w}x${h}`;
   await leg(what, { w, h, insets }, async (it) => {
@@ -902,7 +932,10 @@ if (want("fit")) for (const { w, h, insets } of PHONES) for (const intro of TRIA
     if (!(await sheet(it, what))) return;
     const m = await measure(page, insets);
     const cut = Object.entries(m.whole).filter(([, whole]) => !whole).map(([k]) => k);
-    ok(`${what}: whole on the first screen`, cut.length === 0 && "the key" in m.whole && "Not now" in m.whole && "paywall-plan-week" in m.whole, `cut: ${cut.join(", ")}`);
+    /* what is a thumb away: the last plan on a short phone or a narrow one, the last two on the shortest */
+    const further = h < 620 ? ["paywall-plan-month", "paywall-plan-week"] : h < 740 ? ["paywall-plan-week"] : [];
+    ok(`${what}: whole on the first screen${further.length ? `, but for ${further.length} of the plans` : ""}`, cut.join() === further.join() && ["what it opens", "the key", "Not now", "paywall-plan-year"].every((k) => m.whole[k]), `cut: ${cut.join(", ")}`);
+    ok(`${what}: and the foot's edge falls between two rows`, m.through.length === 0, m.through.join(", "));
     ok(`${what}: the key is as tall as any, and the law under it never smaller than 13`, m.keyTall >= 44 && m.law >= 13, JSON.stringify({ key: m.keyTall, law: m.law }));
     if (intro !== "trial") return;
     await buy(page);
@@ -923,7 +956,7 @@ if (want("plans")) {
     if (!(await sheet(it, what))) return;
     await press(page, at(`paywall-plan-${period}`));
     await sleep(700);
-    const law = await read(page, at("paywall-terms")), title = await read(page, `${SHEET} [data-sheet-head] h2`);
+    const law = await read(page, at("paywall-terms")), title = await read(page, `${SHEET} .sell [data-sheet-head] h2`);
     ok(`${what}: the title and the law are that plan's`, law === `${TRIAL ? "2 weeks free, then " : ""}${PRICE[period]}. ${RENEWS}` && title === (TRIAL ? `2 weeks free, then ${PRICE[period]}` : HEADLINE), `${title} | ${law}`);
     await buy(page);
     await up(page, at("paywall-youre-in"), 10000);

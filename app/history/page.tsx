@@ -12,7 +12,7 @@ import { useWarm } from "@/lib/use-warm";
 /**
  * The Log: every recording they have made (docs/duo/audit/tabs-pages.md 4.6).
  *
- * Daily is their number, the line of it all, and every recording newest first,
+ * Daily is their score, the line of it all, and every recording newest first,
  * each with its own groove. Games is every game they have played and how it went.
  * The title and the switch stand still whatever is under them.
  */

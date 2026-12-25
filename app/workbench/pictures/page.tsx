@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Demos, type DemosHandle, type DemosPose } from "@/components/demos/Demos";
 import { OnKey } from "@/components/demos/OnKey";
 import { DEMOS_POSES } from "@/components/demos/rig";
@@ -35,7 +35,8 @@ const on = (q: Query): readonly WearId[] => (q.wears ?? "").split(",").map((w) =
 
 function Poses({ q }: { q: Query }) {
   const size = Number(q.size ?? 118);
-  return <div style={{ display: "flex", flexWrap: "wrap", gap: 12, padding: 16 }}>{DEMOS_POSES.map((pose) => <figure key={pose} style={{ width: size }}><Demos pose={pose} size={size} wears={on(q)} /><figcaption className="text-suffix text-ink-2">{pose}</figcaption></figure>)}</div>;
+  /* there is nothing here for him to lean on, so there is nothing for him to go on down behind */
+  return <div style={{ display: "flex", flexWrap: "wrap", gap: 12, padding: 16, "--leans-on": "0px" } as CSSProperties}>{DEMOS_POSES.map((pose) => <figure key={pose} style={{ width: size }}><Demos pose={pose} size={size} wears={on(q)} /><figcaption className="text-suffix text-ink-2">{pose}</figcaption></figure>)}</div>;
 }
 
 function One({ q }: { q: Query }) {

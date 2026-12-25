@@ -10,16 +10,20 @@
  *   a. /api/analyze held with no bytes: the wait says what it knows, "Sending it",
  *      and after twelve seconds that they can go, under the same title; at 90 s the
  *      request is cut and sent again under the same clientId.
- *   b. 500, 500, then 200: "I’ve got it", "Trying again in N." counts down with
- *      nothing said of how many tries there are, and Try now sends at once.
+ *   b. 500, 500, then 200: "Your 0:05 is safe", "My end is having trouble. Trying again
+ *      in N." counts down with nothing said of how many tries there are, and Try now sends
+ *      at once.
  *   c. Left at "Still sending": it has the row under Today's record, and
  *      the first thing in the Log's list (reached by the tab bar, so the
  *      send stays out) is the take with its dots, in Today's words.
  *   e. Offline: the row reads "It sends itself when you’re online", and nothing says it twice.
  *   d. The route back to 200 and the network back: the row goes, and on the
  *      Log, where the recording has just come in, nothing says it again.
- *   f. A take held for the yes reads "It needs your yes first", and pressing
- *      the row asks for it and sends it from the recorder, with its whole show.
+ *   f. Not now stays with the recording, which is safe and says what it needs; Today's row says
+ *      it needs their yes, and pressing that asks for it and sends it from the recorder, with
+ *      its whole show. With no signal nobody who has not said yes is told that one sends itself,
+ *      they can say it there and then, and once there is a signal it goes.
+ *   o. The same with no signal from Stop on, from the page itself to its score.
  *   n. One that landed by itself on Today: the strip has its score, and pressing that
  *      is its show, once; after that the recording opens on its own page.
  *   g. Supabase 500 on Today: the record is still the key, and its row
@@ -87,7 +91,7 @@ const browser = await chromium.launch({
  * One phone. `analyze(route, n)` answers the nth send (from 1); returning
  * nothing leaves it hanging. `rest500` refuses every Supabase read.
  */
-async function open(theme, { analyze, rest500 = false, consent = null, onboardingName = null } = {}) {
+async function open(theme, { analyze, rest500 = false, consent = null, onboardingName = null, session = F.session } = {}) {
   const wire = { sends: [], failed: [] };
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
@@ -108,7 +112,7 @@ async function open(theme, { analyze, rest500 = false, consent = null, onboardin
     wire.sends.push({ at: Date.now(), clientId: field(req.postDataBuffer(), "clientId"), auth: req.headers()["authorization"] ?? null });
     return analyze ? analyze(route, wire.sends.length) : route.fulfill(F.json(F.analyzeBody));
   });
-  await context.addInitScript(F.seed, { theme, session: F.session, pose: F.POSE_PREF });
+  await context.addInitScript(F.seed, { theme, session, pose: F.POSE_PREF });
   await context.addInitScript(
     ({ name }) => {
       const css = document.createElement("style");
@@ -221,14 +225,14 @@ for (const theme of THEMES) {
     await take(page, 5);
     await page.waitForSelector('[data-in-transit="failed"]', { timeout: 10000 }).catch(() => {});
     const first = await foot(page);
-    ok(`${theme} b. "I've got it", and when it is tried again`, first?.title === "I've got it" && /^Trying again in [12]\. Try now$/.test(first.line), JSON.stringify(first));
-    await page.waitForFunction(() => /^Trying again in [78]\./.test(document.querySelector(".wait-says p")?.textContent ?? ""), null, { timeout: 10000 }).catch(() => {});
+    ok(`${theme} b. it is safe, whose trouble it is, and when it is tried again`, /^Your 0:0\d is safe$/.test(first?.title ?? "") && /^My end is having trouble\. Trying again in [12]\. Try now$/.test(first.line), JSON.stringify(first));
+    await page.waitForFunction(() => /Trying again in [78]\./.test(document.querySelector(".wait-says p")?.textContent ?? ""), null, { timeout: 10000 }).catch(() => {});
     const a = await foot(page);
     await sleep(1300);
     const b = await foot(page);
     const secs = (x) => Number(/in (\d+)\./.exec(x?.line ?? "")?.[1]);
     ok(`${theme} b. it counts down`, secs(b) < secs(a), `${a?.line} then ${b?.line}`);
-    ok(`${theme} b. with nothing about how many tries, or whose fault it is, and the way off there`, !!b && !/ of \d|server/i.test(b.line) && b.off, JSON.stringify(b));
+    ok(`${theme} b. with nothing about how many tries, no server, and the way off there`, !!b && !/ of \d|server/i.test(b.line) && b.off, JSON.stringify(b));
     await shot(page, `b-again-${theme}`);
     const before = wire.sends.length;
     const t0 = Date.now();
@@ -294,7 +298,7 @@ for (const theme of THEMES) {
     });
     ok(
       `${theme} c. the Log: it is the first thing there is, over the number, and says that it is on its way`,
-      !!logRow && logRow.first && logRow.state === "sending" && /Your 0:1[12] is waiting/.test(logRow.says) && /Sending it now\./.test(logRow.says),
+      !!logRow && logRow.first && logRow.state === "sending" && /Your 0:1[12] is safe/.test(logRow.says) && /Sending it now\./.test(logRow.says),
       JSON.stringify(logRow)
     );
     ok(`${theme} c. with nothing to press on it while it is, and nothing red`, logRow?.key === null && !logRow?.red, JSON.stringify(logRow));
@@ -529,7 +533,7 @@ if (want("j")) {
     const key = el?.querySelector(".key");
     return el ? { says: el.innerText.replace(/\s+/g, " ").trim(), key: key?.textContent ?? "", red: !!el.querySelector("[data-danger], [data-tone=bad]") } : null;
   });
-  ok(`j. on the Log it says so, with a key to send it, and nothing red beside it`, !!log && /is waiting/.test(log.says) && log.key === "Send it" && !log.red, JSON.stringify(log));
+  ok(`j. on the Log it says so, with a key to send it, and nothing red beside it`, !!log && /is safe/.test(log.says) && log.key === "Send it" && !log.red, JSON.stringify(log));
   await shot(page, "j-log-waiting-light");
   /* deleting it is on its own sheet, and is asked */
   await page.locator("main [data-log-waiting] .on-its-way-press").click({ timeout: 5000 }).catch(() => {});
@@ -545,8 +549,8 @@ if (want("j")) {
   await context.close();
 }
 
-// ---- f. a take held for the yes (light: the sheet is check-ai-consent's) ------------
-if (want("f")) {
+/** Somebody who has not said yes to the two services, and a server that keeps their answer and refuses what comes without one. */
+function unasked() {
   const VERSION = 1;
   const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
   const exp = Math.floor(Date.now() / 1000) + 3600 * 24;
@@ -560,41 +564,58 @@ if (want("f")) {
     }
   };
   const account = { meta: {}, refreshes: 0 };
-  const { context, page, wire } = await open("light", {
-    consent: async (ctx) => {
-      await ctx.route("http://supabase.local/auth/v1/**", async (route) => {
-        const req = route.request();
-        const url = new URL(req.url());
-        if (req.method() === "OPTIONS") return route.fallback();
-        const user = { ...F.session.user, user_metadata: { ...account.meta } };
-        if (url.pathname.startsWith("/auth/v1/user")) {
-          if (req.method() === "PUT") Object.assign(account.meta, JSON.parse(req.postData() ?? "{}").data ?? {});
-          return route.fulfill(F.json({ ...F.session.user, user_metadata: { ...account.meta } }));
-        }
-        if (url.pathname.startsWith("/auth/v1/token")) {
-          account.refreshes += 1;
-          return route.fulfill(F.json({ ...F.session, access_token: tokenFor(account.meta, account.refreshes), refresh_token: `r${account.refreshes + 1}`, user }));
-        }
-        return route.fallback();
-      });
-      await ctx.route("**/api/ai-consent", (route) =>
-        route.fulfill(F.json({ required: true, consent: consented(route.request().headers()["authorization"]), version: VERSION }))
-      );
+  return {
+    account,
+    consented,
+    phone: {
+      session: { ...F.session, user: { ...F.session.user, user_metadata: {} } },
+      consent: async (ctx) => {
+        await ctx.route("http://supabase.local/auth/v1/**", async (route) => {
+          const req = route.request();
+          const url = new URL(req.url());
+          if (req.method() === "OPTIONS") return route.fallback();
+          const user = { ...F.session.user, user_metadata: { ...account.meta } };
+          if (url.pathname.startsWith("/auth/v1/user")) {
+            if (req.method() === "PUT") Object.assign(account.meta, JSON.parse(req.postData() ?? "{}").data ?? {});
+            return route.fulfill(F.json({ ...F.session.user, user_metadata: { ...account.meta } }));
+          }
+          if (url.pathname.startsWith("/auth/v1/token")) {
+            account.refreshes += 1;
+            return route.fulfill(F.json({ ...F.session, access_token: tokenFor(account.meta, account.refreshes), refresh_token: `r${account.refreshes + 1}`, user }));
+          }
+          return route.fallback();
+        });
+        await ctx.route("**/api/ai-consent", (route) =>
+          route.fulfill(F.json({ required: true, consent: consented(route.request().headers()["authorization"]), version: VERSION }))
+        );
+      },
+      analyze: (route) =>
+        consented(route.request().headers()["authorization"])
+          ? route.fulfill(F.json(F.analyzeBody))
+          : route.fulfill(F.json({ error: "Ethos needs your yes before it scores this.", aiConsent: true, version: VERSION }, 428)),
     },
-    analyze: (route) =>
-      consented(route.request().headers()["authorization"])
-        ? route.fulfill(F.json(F.analyzeBody))
-        : route.fulfill(F.json({ error: "Ethos needs your yes before it scores this.", aiConsent: true, version: VERSION }, 428)),
-  });
+  };
+}
+
+// ---- f. a take held for the yes (light: the sheet is check-ai-consent's) ------------
+if (want("f")) {
+  const { consented, phone } = unasked();
+  const { context, page, wire } = await open("light", phone);
   await take(page, 6);
   await page.waitForSelector("[data-ai-consent]", { timeout: 15000 }).catch(() => {});
   await sleep(600);
   await page.locator("[data-ai-consent-not-now]").click();
+  await page.waitForSelector("main [data-take-outcome=consent]", { timeout: 10000 }).catch(() => {});
+  await sleep(500);
+  const stays = (await page.locator("main").innerText()).replace(/\s+/g, " ").trim();
+  ok("f. Not now stays with it: it is safe, what it needs, and the way to it", new URL(page.url()).pathname === "/rep" && /^Your 0:0\d is safe It needs your yes before it can go\. Read and agree$/.test(stays), stays);
+  await shot(page, "f-not-now-light");
+  await page.click("main .flow-bar .ico");
   await page.waitForURL((u) => new URL(u).pathname === "/", { timeout: 10000 }).catch(() => {});
   await page.waitForSelector(WAITS, { timeout: 15000 }).catch(() => {});
   await sleep(1200);
   const row = await waitingRow(page);
-  ok(`f. a take held for the yes says so in Today's row`, row?.line === "It needs your yes first", JSON.stringify(row));
+  ok(`f. a take held for the yes says so in Today's row`, /^It needs your yes/.test(row?.line ?? ""), JSON.stringify(row));
   ok(`f. and nothing says it again over it`, (await page.locator(".toast").count()) === 0);
   await shot(page, "f-today-consent-light");
   await page.locator(WAITS).click();
@@ -611,6 +632,45 @@ if (want("f")) {
   await today(page);
   await sleep(1200);
   ok(`f. the row has gone, and nothing says it again`, (await page.locator(WAITS).count()) === 0 && (await page.locator(STRIP).count()) === 0);
+  await context.close();
+}
+
+// ---- o. no signal, and nobody has said yes ("I would put the phone away and wait for something that is waiting for me.", 25 Dec)
+if (want("o")) {
+  const { account, consented, phone } = unasked();
+  const { context, page, wire } = await open("light", { ...phone, analyze: (route) => (off ? route.abort("internetdisconnected") : phone.analyze(route)) });
+  let off = false;
+  const said = async () => (await page.locator("main").innerText()).replace(/\s+/g, " ").trim();
+  await steady(async () => {
+    await today(page);
+    await page.locator("main button.rc-disc").click();
+    await page.waitForSelector('button[data-record="start"]:not([aria-disabled])', { timeout: 30000 });
+    await sleep(900);
+    await page.click('button[data-record="start"]');
+    await page.waitForSelector('button[data-record="stop"]', { timeout: 20000 });
+  });
+  await sleep(12_000);
+  off = true;
+  await context.setOffline(true);
+  await page.click('button[data-record="stop"]', { force: true });
+  await page.waitForSelector("main [data-take-outcome]", { timeout: 40000 }).catch(() => {});
+  await sleep(700);
+  const first = await said();
+  ok("o. it is not said that it sends itself, but what it waits for, and there is a key to it", /^Your 0:1\d is safe It needs your yes before it can go\. Read and agree$/.test(first), first);
+  await shot(page, "o-unasked-light");
+  await page.click("main [data-take-tap]");
+  await page.waitForSelector("[data-ai-consent-agree]", { timeout: 8000 }).catch(() => {});
+  await sleep(700);
+  await page.click("[data-ai-consent-agree]");
+  await page.waitForSelector("main [data-take-outcome=offline]", { timeout: 8000 }).catch(() => {});
+  await sleep(900);
+  const then = await said();
+  ok("o. a yes counts with no signal, and from then on it does send itself, and says so", /You’re offline\. It sends itself when you’re online\. Waiting for a signal/.test(then), then);
+  await shot(page, "o-agreed-light");
+  off = false;
+  await context.setOffline(false);
+  const there = await landed(page);
+  ok("o. and it does: the yes is on the account, and it is scored, once", there && account.meta.ai_consent?.v === 1 && wire.sends.filter((s) => consented(s.auth)).length === 1, `${there}, ${JSON.stringify(account.meta)}, ${wire.sends.map((s) => consented(s.auth)).join(" ")}`);
   await context.close();
 }
 

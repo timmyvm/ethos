@@ -25,6 +25,7 @@ import { UmsKey, useStoredUms } from "@/components/result/UmsKey";
 import { ErrorLine } from "@/components/ui/ErrorState";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { NAME_PAGE, resting } from "@/lib/account-gate";
+import { saidYes } from "@/lib/ai-consent";
 import { readOnboarding } from "@/lib/answers";
 import { bossCardTopic, takeThisWeek } from "@/lib/boss";
 import { againLabel, askLine, bossWords, dayOf, daysWords, doneWords, failedWords, frozenWords, keptWords, lastScore, lastSpokeOn, leftToday, lessonWords, localDay, offlineWords, rowOf, signLabel, signWords, spentWords, spokenOn, talkLabel, talkNow, todayWords, unheardWords, waitingWords, whoseWords, type RowKind } from "@/lib/home";
@@ -288,14 +289,14 @@ export function Today() {
       case "unheard": return <Row look="unheard" {...unheardWords(unheard.landing!.seconds)} onGo={unheard.done} href={againHref(unheard.landing!.lessonId ?? null)} />;
       case "waiting": {
         const { seconds, consent, sending } = waiting!, words = waitingWords(seconds, waitingState({ sending: sending || t.send.sending === waiting!.id, consent, online: t.online, failed: t.send.failed === waiting!.id }));
-        /* all it wants is their yes, and that is asked for here. Anything else about it is the Log's, where it can be deleted too. */
-        return consent && t.online ? <Row look="waiting" {...words} onPress={() => void t.send.send(waiting!)} /> : <Row look="waiting" says={t.online ? undefined : "offline"} {...words} href="/history" />;
+        /* all it wants is their yes, and that is asked for here, with a signal or without: said with none it waits on the phone, and from then on it does send itself (lib/ai-consent.ts). Anything else about it is the Log's, where it can be deleted too. */
+        return consent ? <Row look="waiting" says={t.online ? undefined : "offline"} {...words} onPress={() => void t.send.send(waiting!)} /> : <Row look="waiting" says={t.online ? undefined : "offline"} {...words} href="/history" />;
       }
       case "kept": return <Row look="kept" tall {...keptWords(kept!.seconds)} href={keptHref(kept!)} />;
       case "failed": { const { title, line } = failedWords(t.online); return <Row look="failed" title={title} says={t.online ? undefined : "offline"} line={t.online ? <ErrorLine onRetry={t.retry}>{line}</ErrorLine> : line} />; }
       case "frozen": return <Row look="frozen" picture={art.dayoff} {...frozenWords(t.rescued, run)} />;
       case "spent": return <Row look="spent" {...spentWords()} {...talks} />;
-      case "offline": return <Row look="offline" says="offline" {...offlineWords()} {...talks} />;
+      case "offline": return <Row look="offline" says="offline" {...offlineWords(saidYes())} {...talks} />;
       case "boss": return <Row look="boss" tall picture={<Face mean size="100%" />} {...bossWords(boss!)} href="/boss?from=today" />;
       case "today": {
         const first = spine!.find(isOnRecord);
@@ -377,7 +378,7 @@ export function Today() {
       {heard.element}
       <OutboxLandedToast again={againHref} />
       {/* the yes to the AI services, asked where the row needs it */}
-      <AiConsentGate place="recorder" stay />
+      <AiConsentGate place="recorder" />
       {drop.open && plan.today ? <PriceDropSheet view={plan.view} today={plan.today} from={drop.from} onClose={drop.close} /> : null}
     </>
   );

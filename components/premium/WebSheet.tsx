@@ -24,8 +24,8 @@ import { WebPages, type Phase } from "./WebPages";
  * Premium's: never at the door, never by itself and never as a quiz.
  *
  * One plan, billed by Stripe: A$12.99 in month 1 and a dollar less every month they
- * stay, to A$6.99 from month 7 (lib/pricing.ts). The staircase says it before a sentence
- * does: press a month and the number rolls to it.
+ * stay, to A$6.99 from month 7 (lib/pricing.ts). The staircase says it better than a sentence
+ * does: press a month, and it is that one's price and day.
  *
  * The key goes to Stripe (or, for an account already on a plan, to its card and
  * receipts: never a second plan), and somebody with no account is asked for one first
@@ -43,7 +43,7 @@ const CHECKOUT_OPEN = process.env.NEXT_PUBLIC_CHECKOUT_OPEN === "1";
 /** How often a first payment the bank still has is looked for while the sheet is up. */
 const LOOK_MS = 5000;
 
-export function WebSheet({ headline, taste, first, go, onClose, onIn, onUnlocked, returnTo }: PaywallProps) {
+export function WebSheet({ first, go, onClose, onIn, onUnlocked, returnTo }: PaywallProps) {
   const router = useRouter();
   /* Dates are this device's, read once as the sheet opens: it is only ever drawn after a tap. */
   const [today] = useState(() => new Date());
@@ -165,7 +165,7 @@ export function WebSheet({ headline, taste, first, go, onClose, onIn, onUnlocked
 
   return (
     <WebPages
-      {...{ headline, taste, go, today, gives, month, phase, opening, error, held, taken, code, here }}
+      {...{ go, today, gives, month, phase, opening, error, held, taken, code, here }}
       onClose={close}
       onLeave={() => {
         code.leave();

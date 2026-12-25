@@ -13,7 +13,7 @@
  * look-fixtures.mjs, so two scenes at once would be shown each other's.
  */
 import { mkdirSync, readFileSync } from "node:fs";
-import { analyzeBody, dayIso, extraReps, gamesMode, json, reps, repsMode, resetPlan, supabaseRoute, testerMode } from "./look-fixtures.mjs";
+import { UNASKED, analyzeBody, dayIso, extraReps, gamesMode, json, reps, repsMode, resetPlan, supabaseRoute, testerMode } from "./look-fixtures.mjs";
 import { BASE, LAUNCH, open, phone, playwright, sleep } from "./phone.mjs";
 
 const argv = process.argv.slice(2);
@@ -109,10 +109,12 @@ const SCENES = {
   chosen: { rows: life(45), plan: premium, then: (o) => thumb(o, 0.3, true) },
   first: { rows: YEAR, plan: premium, then: (o) => thumb(o, 0.003, true) },
   shut: { then: (o) => thumb(o, 0.3, true) },
-  /* a best, one too short, one with no number, the longest topic there is, and the most a number can be */
-  kinds: { rows: [take(6, { ethos_index: 611 }), take(5, short), take(3, { ethos_index: null }), take(2, { ethos_index: 1000, lesson_id: "topic:t83" }), take(1, { ethos_index: 987, lesson_id: "lesson:the-cold-open:1" }), take(0, short)] },
-  /* the rest of those: a best of 1000, one with no number, and day one */
-  kindsfoot: { rows: [take(6, { ethos_index: 611 }), take(5, short), take(3, { ethos_index: null }), take(2, { ethos_index: 1000, lesson_id: "topic:t83" }), take(1, { ethos_index: 987, lesson_id: "lesson:the-cold-open:1" }), take(0, short)], then: end },
+  /* a best, one too short, one that has stars and no score, the longest topic there is, and the most a score can be */
+  kinds: { rows: [take(6, { ethos_index: 611 }), take(5, short), take(3, { ethos_index: null, stars: 2 }), take(2, { ethos_index: 1000, lesson_id: "topic:t83" }), take(1, { ethos_index: 987, lesson_id: "lesson:the-cold-open:1" }), take(0, short)] },
+  /* the rest of those: a best of 1000, one with stars, and day one */
+  kindsfoot: { rows: [take(6, { ethos_index: 611 }), take(5, short), take(3, { ethos_index: null, stars: 2 }), take(2, { ethos_index: 1000, lesson_id: "topic:t83" }), take(1, { ethos_index: 987, lesson_id: "lesson:the-cold-open:1" }), take(0, short)], then: end },
+  /* a good morning, and three games after it: the score is the morning's, and it is dark on the line */
+  since: { rows: [...life(9).map((r) => ({ ...r, created_at: dayIso(1 + 9 - Number(r.id.slice(5))) })), PLAYED.hostile(74)(0, 1), PLAYED.boss("dunning-kruger", 1, 648)(0, 2), PLAYED.beat(0, 3)], plan: premium },
   /* the free plan, and nothing in the last seven days: the newest, day one, and what is held back */
   lapsed: { rows: Array.from({ length: 14 }, (_, i) => take(40 - i, { ethos_index: 600 + ((i * 7) % 40) })), then: end },
   short: { rows: [take(1, short), take(0, short)] },
@@ -124,19 +126,23 @@ const SCENES = {
   waiting: { before: async ({ page }) => hold(page), then: held },
   offline: { before: async ({ page }) => hold(page), then: async ({ page, context }) => { await held({ page }); await context.setOffline(true); await sleep(900); } },
   failed: { before: async ({ page, context }) => { await context.route("**/api/analyze", (r) => r.fulfill({ status: 500, contentType: "application/json", body: "{}" })); await hold(page); }, then: async ({ page }) => { await page.locator("[data-log-waiting] .key").first().click(); await sleep(1500); } },
-  consent: { before: async ({ page, context }) => { await context.route("**/api/ai-consent*", (r) => r.fulfill(json({ required: true, consent: false }))); await hold(page); }, then: held },
+  consent: { set: UNASKED, before: async ({ page, context }) => { await context.route("**/api/ai-consent*", (r) => r.fulfill(json({ required: true, consent: false }))); await hold(page); }, then: held },
   sending: { before: async ({ page, context }) => { await context.route("**/api/analyze", async (r) => { await sleep(9000); await r.abort().catch(() => {}); }); await hold(page); }, then: async ({ page }) => { await page.locator("[data-log-waiting] .key").first().click(); await sleep(500); } },
   /* its sheet: to hear it, send it, or let it go; and the question that asks */
   heldsheet: { before: async ({ page }) => hold(page), then: openHeld },
   heldaway: { before: async ({ page }) => hold(page), then: async (o) => { await held(o); await o.context.setOffline(true); await openHeld(o); } },
   heldask: { before: async ({ page }) => hold(page), then: async (o) => { await openHeld(o); await o.page.getByRole("button", { name: "Delete this recording" }).click(); await sleep(500); } },
+  /* the very first one, and nothing else on the Log: it is the page. It can be sent, it needs their yes, it needs a signal, or it did not go. */
   firstheld: { rows: [], before: async ({ page }) => hold(page), then: held },
+  firstconsent: { rows: [], set: UNASKED, before: async ({ page, context }) => { await context.route("**/api/ai-consent*", (r) => r.fulfill(json({ required: true, consent: false }))); await hold(page); }, then: async (o) => { await held(o); await o.page.getByRole("button", { name: "Read and agree" }).waitFor({ timeout: 9000 }); } },
+  firstoffline: { rows: [], before: async ({ page }) => hold(page), then: async (o) => { await held(o); await o.context.setOffline(true); await sleep(900); } },
+  /* one that goes by itself while they are looking: its row arrives (sent by hand, it has the recorder's show, scripts/look-recorder.mjs) */
   landed: {
     before: async ({ page, context }) => {
       await context.route("**/api/analyze", async (r) => { extraReps.push(take(0, { id: "rep-live", ethos_index: analyzeBody.ethosIndex, lesson_id: "lesson:the-cold-open:2", created_at: new Date().toISOString() })); await r.fulfill(json(analyzeBody)); });
-      await hold(page);
+      await hold(page, { createdAt: Date.now() - 60_000 });
     },
-    then: async ({ page }) => { await page.locator("[data-log-waiting] .key").first().click(); await page.locator("[data-arriving]").first().waitFor({ timeout: 6000 }); await sleep(650); },
+    then: async ({ page }) => { await page.locator("[data-arriving]").first().waitFor({ timeout: 20000 }); await sleep(650); },
   },
   deleted: { before: async ({ page }) => hold(page), then: async (o) => { await openHeld(o); await o.page.getByRole("button", { name: "Delete this recording" }).click(); await o.page.getByRole("button", { name: "Delete it" }).click(); await o.page.locator(".toast").waitFor(); await sleep(500); } },
   reading: { net: "slow" },
@@ -147,8 +153,9 @@ const SCENES = {
   gamesone: { rows: playedBy([[P.beat, 0]]), path: "/history?view=games" },
   gamesfew: { rows: playedBy([[P.boss("dunning-kruger", 0.5, 602), 3], [P.um, 2], [P.beat, 1], [P.hostile(74), 0]]), path: "/history?view=games" },
   gamesthumb: { rows: FORTNIGHTS, path: "/history?view=games", then: (o) => thumb(o, 0.42, true) },
-  /* the look fixtures' own: a game mastered, with more rounds than are shown at first */
-  gamesfoot: { games: true, path: "/history?view=games", then: async ({ page }) => { await page.getByRole("button", { name: "5 more" }).click(); await end({ page }); } },
+  /* further down it, and nobody has won one yet */
+  gamesfoot: { rows: FORTNIGHTS, path: "/history?view=games", then: async ({ page }) => scroll(page, 700) },
+  gameslost: { rows: playedBy([[P.boss("dunning-kruger", 0.5, 602), 3], [P.um, 2], [P.over, 1], [P.clock, 0]]), path: "/history?view=games" },
   gamesnone: { path: "/history?view=games" },
   gamesreading: { path: "/history?view=games", net: "slow" },
   gamesdidnt: { path: "/history?view=games", net: "fail" },
@@ -190,7 +197,7 @@ const browser = await chromium.launch(LAUNCH);
 const shots = [];
 for (const [w, h] of SIZES) for (const theme of THEMES) for (const name of names) {
   const s = SCENES[name];
-  const { context, page, said } = await phone(browser, { w, h, theme, desk: DESK });
+  const { context, page, said } = await phone(browser, { w, h, theme, desk: DESK, set: s.set });
   page.setDefaultNavigationTimeout(60_000);
   repsMode.rows = s.rows ?? null; extraReps.length = 0; gamesMode.on = !!s.games; testerMode.repsFail = s.net === "fail";
   s.plan?.();

@@ -94,6 +94,7 @@ import {
 } from "@/lib/games";
 import { pauseReport } from "@/lib/pause-quality";
 import { PAUSE_RULES } from "@/lib/pause-rules";
+import { RESTART_RULES, restartsOf } from "@/lib/restarts";
 import {
   cutInFired,
   measureRound,
@@ -186,6 +187,8 @@ export interface AnalyzeResponse {
    * #476. Optional because a reply kept on the phone from before has none.
    */
   pauseRules?: number;
+  /** And the ones that counted its restarts (lib/restarts.ts), so what is marked in their words is what was counted. */
+  restartRules?: number;
   /** What the judged tier did, and what's left of it (§3). */
   judged: {
     ran: boolean;
@@ -718,10 +721,13 @@ async function handleTake(
     return NextResponse.json({ error: UNHEARD_COPY, unheard: true }, { status: 422 });
   }
 
+  /* counted off what was said as it is written, which is what the phone marks them from (lib/restarts.ts) */
+  const restarts = restartsOf(transcription.words, transcription.text).length;
   const metrics = computeMetrics(
     transcription.words,
     transcription.durationS,
-    transcription.segments
+    transcription.segments,
+    restarts
   );
 
   // Judge every silence by where it landed, and keep the verdicts on the
@@ -752,7 +758,7 @@ async function handleTake(
   // Judged once: the Pause dimension scores the verdicts the take stores
   // and shows, so a gap with a sound in it is never a landing (#121, #422).
   const tier1 = tier1Scores(metrics, transcription.words, transcription.segments, pauses.pauses);
-  const anchors = tier2Anchors(transcription.words, transcription.text);
+  const anchors = tier2Anchors(transcription.words, transcription.text, restarts);
 
   // Coach layer is best-effort — never blocks the numbers. A near-silent
   // recording has nothing to coach or judge; skip the call instead of burning it.
@@ -972,6 +978,7 @@ async function handleTake(
       /* how loud it was, so the groove it cuts is their own voice; the envelope itself is not kept */
       voice: voiceOf(envelope, metrics.durationS),
       pauseRules: PAUSE_RULES,
+      restartRules: RESTART_RULES,
       capped,
     });
     // Nothing stored and nothing thrown: the audio is stored nowhere.
@@ -1019,6 +1026,7 @@ async function handleTake(
     previousPresence: prevPresence,
     round,
     pauseRules: PAUSE_RULES,
+    restartRules: RESTART_RULES,
     judged: {
       ran: coach !== null,
       unlimited: decision?.unlimited ?? false,

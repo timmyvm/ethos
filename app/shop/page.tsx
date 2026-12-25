@@ -225,9 +225,10 @@ export default function ShopPage() {
   if (ledger && !busy) from.current = cameFrom(ledger);
   const line = failed ? `${readFailure("Your coins").title}. They’re safe.` : wrong?.says;
   const under = line ?? news ?? (seen ? lineOf(seen, held) : "");
+  const purse = (small: boolean) => <Purse small={small} coins={coins} failed={failed} open={told} onPress={() => setTold((t) => !t)} />;
   return (
     <main className="shop" data-few={things && things.length <= 4 ? "" : undefined}>
-      <ScreenHeader title="Shop" back={{ href: "/you", label: "You" }} trailing={<Purse coins={coins} failed={failed} open={told} onPress={() => setTold((t) => !t)} />} subtitle={told && ledger ? from.current : "One coin for each day you speak."} />
+      <ScreenHeader title="Shop" back={{ href: "/you", label: "You" }} trailing={purse(false)} barTrailing={purse(true)} subtitle={told && ledger ? from.current : "One coin for each day you speak."} />
       <p role="status" className="sr-only">{got ? gotWords(itemById(got.id)!, held) : ""}</p>
       {/* The mirror, what is in it and the key stay where they are, and the things go by between them where there is not room for all of it. */}
       <div className="shop-try">

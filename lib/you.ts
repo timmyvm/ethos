@@ -4,14 +4,26 @@
  * can hold (lib/you.test.ts). The skills are lib/trait-sheet.ts.
  *
  * Nothing here is counted a second way: the days in a row are the stripes on his tail
- * (components/demos/tail-days.ts), the level is lib/xp.ts, and what the rows at the foot
- * hold is what those pages hold.
+ * (components/demos/tail-days.ts), the recordings are the ones the Log has and Privacy and
+ * data would delete, and what the rows at the foot hold is what those pages hold. XP and
+ * levels are counted as they were and are on no screen: nobody knew what they were for.
  */
 
 import type { TailRun } from "@/components/demos/tail-days";
 import type { Achievement } from "./achievements";
 
-const many = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+const many = (n: number, one: string) => `${n.toLocaleString("en-AU")} ${one}${n === 1 ? "" : "s"}`;
+
+/* ---------------------------------------------------------------- their name */
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+/** Under it: "82 recordings since 16 October", with the year where that is not this one. It turns after the count and nowhere else. `all` is every one of them, the oldest first. */
+export function recordedSince(all: readonly { created_at: string }[], now: Date = new Date()): string {
+  if (!all.length) return "Nothing recorded yet";
+  const d = new Date(all[0].created_at);
+  const day = `${d.getDate()} ${MONTHS[d.getMonth()]}${d.getFullYear() === now.getFullYear() ? "" : ` ${d.getFullYear()}`}`;
+  return `${many(all.length, "recording")} since ${day}`.replace(/ (?!since)/g, "\u00a0");
+}
 
 /* ---------------------------------------------------------------- his tail */
 

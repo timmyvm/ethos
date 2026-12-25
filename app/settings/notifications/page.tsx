@@ -7,7 +7,7 @@ import { Key } from "@/components/press/Key";
 import { Tick } from "@/components/press/icons";
 import { Notice } from "@/components/press/Notice";
 import { still } from "@/components/press/still";
-import { HourDrum, HourLine } from "@/components/settings/Hours";
+import { HourKeys } from "@/components/settings/Hours";
 import { ActionRow, PAGE_CLASS, Toggle } from "@/components/settings/Rows";
 import { ErrorLine } from "@/components/ui/ErrorState";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
@@ -55,10 +55,11 @@ const DEFAULT_HOUR = 20;
 
 /**
  * Reminder: one a day, and when. The message is at the top, as it will arrive, so nobody
- * turns on something they have not seen, and under it the switch. Neither of them moves.
- * What is under the switch is what the switch does: he is asleep with the watch in his arms,
- * and turned on he wakes, gets up and goes to stand at the end of the hours, and the hour is
- * the page (components/settings/Hours.tsx).
+ * turns on something they have not seen, and under it the switch and what it does in one
+ * sentence. None of them moves. What is under the switch is what the switch does: he is
+ * asleep with the watch in his arms, and turned on he wakes and gets up, and the hour is
+ * the page, between a minus and a plus (components/settings/Hours.tsx). The hand of his
+ * watch goes with it.
  *
  * What the switch says is what is true on this phone. It is on when something will ring (or
  * would, but for quiet hours that have covered the hour since, which the words under the
@@ -103,7 +104,7 @@ function Ringing({ on, busy, failed, prefs, onHour, rings, test }: Shown) {
   useLayoutEffect(() => setAwake(true), []);
   const say = (h: number) => (awake ? formatHour(h) : "\u00a0");
   const picked = prefs.reminderHour ?? DEFAULT_HOUR;
-  /** the one under a thumb, until it is let go */
+  /** the one they have got to, until they have stopped on one */
   const [over, setOver] = useState<number | null>(null);
   const hour = over ?? picked;
   const comes = (h: number) => windowHours(h, prefs.quietFrom, prefs.quietTo);
@@ -112,7 +113,7 @@ function Ringing({ on, busy, failed, prefs, onHour, rings, test }: Shown) {
   const up = on === null ? prefs.reminderHour !== null && awake : on;
   const { him, woke: out } = useWakes(up, awake);
   const woke = out && over === null;
-  /* his eyes go with the thumb, and the hand of his watch to the hour under it */
+  /* he looks at the finger, and the hand of his watch goes to the hour */
   const eyes = useRef<DemosHandle>(null);
   return (
     <main className={`${PAGE_CLASS} fills-page`}>
@@ -126,13 +127,13 @@ function Ringing({ on, busy, failed, prefs, onHour, rings, test }: Shown) {
         {busy ? <p role="status" className="sr-only">Saving</p> : null}
       </div>
 
-      <div className="ring-says" data-on={up ? "" : undefined} data-woke={woke ? "" : undefined}>
-        {up ? <HourDrum hours={askHours(prefs)} value={hour} say={say} /> : null}
+      <div className="ring-says">
         {failed ? <ErrorLine onRetry={failed.retry}>{failed.says}</ErrorLine> : <p role="status">{up ? ringsWords(rings, hour, comes(hour), say) : awake ? "One a day, and only if you haven’t talked." : null}</p>}
       </div>
 
-      <div className="ring-room" data-on={up ? "" : undefined} data-woke={woke ? "" : undefined}>
-        {up ? <HourLine hours={askHours(prefs)} value={hour} say={say} onOver={setOver} onHour={(h) => { setOver(null); if (h !== prefs.reminderHour) onHour(h); }} onThumb={(x, y) => { if (x === null) eyes.current?.look(null); else eyes.current?.look(x, y!); }} /> : null}
+      {up ? <div className="ring-hour" data-woke={woke ? "" : undefined}><HourKeys hours={askHours(prefs)} value={hour} say={say} onOver={setOver} onHour={(h) => { setOver(null); if (h !== prefs.reminderHour) onHour(h); }} onPress={(x, y) => { if (x === null) eyes.current?.look(null); else eyes.current?.look(x, y!); }} /></div> : null}
+
+      <div className="ring-room" data-on={up ? "" : undefined}>
         <span ref={him} className="ring-him" style={{ "--hour": hour } as CSSProperties}>{awake ? <Demos ref={eyes} pose={up ? "clock" : "snoozing"} size="100%" /> : null}</span>
       </div>
       {/* until it is known whether one can be sent, the row's room is kept: he stands on what is under him */}
@@ -141,15 +142,14 @@ function Ringing({ on, busy, failed, prefs, onHour, rings, test }: Shown) {
   );
 }
 
-/** How long he takes to be up and at the end of the hours: as long as he takes to change from the one into the other (components/demos/Demos.tsx). */
+/** How long he takes to be up: as long as he takes to change from the one into the other (components/demos/Demos.tsx). */
 const WAKES_MS = 420;
-/** And until the last of the hours is out and the one it is set to is up. */
-const OUT_MS = 900;
+/** And until the hour is there as well. */
+const OUT_MS = 700;
 /**
- * He is asleep in the middle, and awake he stands at the end of the line. He goes from the one
- * place to the other as he changes. `woke`: it was turned on while they looked, so the hours come
- * out from where he lay once he has gone; and once they are out it is over, or every hour a thumb
- * came to would come out again. On a page that opens with it on, all of it is there.
+ * Asleep he has all the room under the switch, and awake what the hour leaves. He goes from the one
+ * to the other as he changes. `woke`: it was turned on while they looked, so the hour comes up; and
+ * once it is up that is over. On a page that opens with it on, all of it is there.
  */
 function useWakes(up: boolean, awake: boolean) {
   const him = useRef<HTMLSpanElement>(null);

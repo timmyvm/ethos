@@ -102,6 +102,7 @@ import { computeMetrics } from "@/lib/metrics";
 import { substanceColumns } from "@/lib/rep-substance";
 import { reportJudged, type JudgedPause } from "@/lib/pause-quality";
 import { PAUSE_RULES, rulesNote } from "@/lib/pause-rules";
+import { RESTART_RULES } from "./restarts";
 import { SHAPED_TAKE, whisperTake } from "@/lib/__fixtures__/whisper-take";
 
 function post(form: FormData | null): Promise<Response> {
@@ -2135,6 +2136,9 @@ describe("a take as Whisper returns it (#476)", () => {
     const first = await (await post(audioForm())).json();
     expect(vi.mocked(saveRep).mock.calls[0][0].pauseRules).toBe(PAUSE_RULES);
     expect(first.pauseRules).toBe(PAUSE_RULES);
+    /* and the ones that counted its restarts, so what the phone marks is what was counted (lib/restarts.ts) */
+    expect(vi.mocked(saveRep).mock.calls[0][0].restartRules).toBe(RESTART_RULES);
+    expect(first.restartRules).toBe(RESTART_RULES);
 
     /* The same reply as it was stored before #476: Pause 26, the rest alike. */
     const tier2 = { structure: 60, credibility: 60, engagement: 60, confidence: 60 };

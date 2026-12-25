@@ -154,14 +154,3 @@ export async function answerFor(ask: WordAsk, signal?: AbortSignal): Promise<Wor
   keep(wordCacheKey(ask), answer);
   return answer;
 }
-
-/**
- * The same, asked by the page and not by a finger: it is asked only where they have said yes to the
- * services already and there is a signal, it never brings a question up, and with no answer there is
- * nothing to say about it.
- */
-export async function quietAnswer(ask: WordAsk, signal?: AbortSignal): Promise<WordAnswer | null> {
-  const held = heldAnswer(ask);
-  if (held || phoneIsOffline() || !(await aiConsentHere().catch(() => false)) || signal?.aborted) return held;
-  return answerFor(ask, signal).catch(() => null);
-}

@@ -45,6 +45,16 @@ describe("the page that owes it", () => {
     expect(page).toContain("before.current = readBefore();");
     expect(page).toContain("b.owed = owed; before.current = readBefore();");
   });
+  it("owes nothing once the support line has come up, and he has nothing on from there: nothing is won after words like those", () => {
+    expect(page).toMatch(/if \(data\.support\) \{\n {6}startAgain\(\);\n {6}setPlain\(true\);\n {6}setSupport\(true\);/);
+    expect(page).toContain('const owes = (what: "stripe" | "badge") => (plain ? null : ');
+    expect(page.match(/bare=\{plain\}/g)).toHaveLength(2);
+    for (const f of ["Floor", "Verdict"]) {
+      const drawn = readFileSync(`components/hostile/${f}.tsx`, "utf8");
+      expect(drawn.match(/<Demos /g)!.length, f).toBe(drawn.match(/<Demos [^>]*bare=\{bare\}/g)!.length);
+    }
+  });
+
   it("owes it by the recorder's own rules", () => {
     const src = readFileSync("lib/round-owed.ts", "utf8");
     for (const rule of ["streakMoment(", "badgeNow(", "grooveNote(", "syncFreezes(", "momentShownOn()"]) expect(src).toContain(rule);

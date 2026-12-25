@@ -21,10 +21,10 @@ beforeEach(() => { net.on = true; });
 describe("with no network", () => {
   it("their name says under the field that it can’t be saved yet, and is not told off for it", () => {
     const name = () => draw(createElement(NameSheet, { name: "Sam", onSave: async () => true, onClose: () => {} }));
-    expect(name()).toContain("What Demos calls you.");
+    expect(name()).toContain("What I call you.");
     net.on = false;
     expect(name()).toContain(NAME_OFFLINE);
-    expect(name()).not.toContain("What Demos calls you.");
+    expect(name()).not.toContain("What I call you.");
     expect(name()).not.toMatch(/aria-invalid|text-bad-ink/);
     /* the key is down and says so itself */
     expect(key(name(), "You’re offline")).toContain('aria-disabled="true"');

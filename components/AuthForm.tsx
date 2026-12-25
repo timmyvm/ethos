@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type AnimationEvent, type FormEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { useAppleSignIn } from "@/components/AppleButton";
-import { NewPasswordField, PASSWORD_HELP, ShowPassword, passwordWants, useHidOnSubmit } from "@/components/NewPassword";
+import { NewPasswordField, PASSWORD_HELP, PasswordField, passwordWants } from "@/components/NewPassword";
 import { TermsLine } from "@/components/TermsLine";
 import { AuthPage, HIS } from "@/components/auth/AuthPage";
 import { Counting, Inbox } from "@/components/auth/Inbox";
@@ -134,7 +134,6 @@ export function AuthForm({ mode }: { mode: "signup" | "signin" }) {
   const [filled, setFilled] = useState(false);
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
-  const [shownCurrent, setShownCurrent] = useHidOnSubmit(passwordRef);
   const touched = useRef(false);
   /*
    * Where a signed-in person goes next: a safe same-origin `next=` (the paywall's
@@ -447,13 +446,15 @@ export function AuthForm({ mode }: { mode: "signup" | "signin" }) {
   const asking = emailOnly && !signingIn;
   const back = place === "" || straight ? leave : goBack;
   const line = error === null ? null : existingLine(error, inApp !== null);
-  const said: ReactNode = line === null ? null : line === SIGN_IN_FAILED ? <SignInFailed /> : line === WRONG_PAIR ? <WrongPair email={email} /> : <Sentences>{curly(line)}</Sentences>;
-  /* A refusal changes one place: the field it is about, its rim and the words under it. One that is no field's fault (the signal, the server), or is about a field that is not on this page, is said under the last of them, which is nearest to the key that was pressed. */
-  const last = asksPassword ? "password" : "email";
-  const at = errorField === "email" ? "email" : last;
+  const said: ReactNode = line === null ? null : line === SIGN_IN_FAILED ? <SignInFailed /> : line === WRONG_PAIR ? <WrongPair email={email} />
+    /* an account that is there, and not this password: the way to a new one goes on from it */
+    : error === EXISTING_COPY.mismatch ? <><Sentences>{curly(line)}</Sentences> <span className="by-sentence"><Link href={withEmail("/auth/forgot", email)} className={PRESSED_IN_A_LINE}>Forgot it?</Link></span></>
+    : <Sentences>{curly(line)}</Sentences>;
+  /* A refusal changes one place: the field it is about, its rim and the words under it. One that is no field's fault (the signal, the server), or is about a field that is not on this page, is said under the last of them, which is nearest to the key that was pressed. The room for it is under that one all along, so when it comes nothing else moves: what a new password has to be stands there, or what making an account agrees to, or the way to a new password. */
+  const at = errorField === "email" || !asksPassword ? "email" : "password";
   const onField = (field: "email" | "password") => (at === field && said ? <span className="said-here">{said}</span> : undefined);
-  /* the room for it is under the last field all along, so when it comes nothing else moves: what a new password has to be stands there, or what making an account agrees to, or nothing */
-  const room = (field: "email" | "password") => (field === last ? <span className="said-here">{asking ? terms(true) : null}</span> : undefined);
+  /** a password they have already, which can be forgotten */
+  const theirsToKnow = asksPassword && !making;
 
   /* Where Google works, for an account that already exists: the sign-in, or a sign-up that
      met one. Never under a new account's form, and never on a sign-in this browser's own new
@@ -478,6 +479,8 @@ export function AuthForm({ mode }: { mode: "signup" | "signin" }) {
         <Key type="submit" disabled={!up || left > 0} wants={left > 0 ? undefined : wants} busy={busy}>
           {asking ? <Counting left={left}>Send me the link</Counting> : signingIn || mode === "signin" ? "Sign in" : "Create my account"}
         </Key>
+        {/* After the key, so that Tab goes from the password to signing in and not to this; and drawn under the password's box, where it is looked for (app/globals.css, `.auth-under`). What went wrong with the two of them stands in its place, and has the same way on in it. */}
+        {theirsToKnow ? <p id="password-under" role={at === "password" && said ? "alert" : undefined} className={`auth-under ${at === "password" && said ? "text-bad-ink" : ""}`}>{at === "password" && said ? said : <Link href={withEmail("/auth/forgot", email)} className="text-link">Forgot your password?</Link>}</p> : null}
         {signingIn ? null : door}
       </>}
     >
@@ -499,7 +502,7 @@ export function AuthForm({ mode }: { mode: "signup" | "signin" }) {
         onKeyDown={(e) => { if (e.key === "Enter" && asksPassword && password === "" && !filled) { e.preventDefault(); passwordRef.current?.focus(); } }}
         placeholder="you@email.com"
         error={onField("email")}
-        help={room("email")}
+        help={asksPassword ? undefined : <span className="said-here">{asking ? terms(true) : null}</span>}
       />
       {asking ? null : making ? (
         /* A new password (#462): its outline closes as it grows, and one that everybody tries is said at once. */
@@ -507,26 +510,9 @@ export function AuthForm({ mode }: { mode: "signup" | "signin" }) {
           <NewPasswordField inputRef={passwordRef} value={password} onChange={changePassword} email={email} error={at === "password" && said ? said : undefined} help={PASSWORD_HELP} />
         </Field>
       ) : (
-        <Field
-          ref={passwordRef}
-          id="password"
-          name="password"
-          label="Password"
-          /* Recovery on the field it recovers (auth-16), with the address already in it. */
-          aside={<Link href={withEmail("/auth/forgot", email)} className="text-link">Forgot?</Link>}
-          type={shownCurrent ? "text" : "password"}
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-          autoComplete="current-password"
-          enterKeyHint="go"
-          required
-          value={password}
-          onChange={(e) => changePassword(e.target.value)}
-          error={onField("password")}
-          help={room("password")}
-          end={<ShowPassword shown={shownCurrent} onToggle={() => setShownCurrent(!shownCurrent)} />}
-        />
+        <Field id="password" label="Password">
+          <PasswordField inputRef={passwordRef} value={password} onChange={changePassword} wrong={at === "password" && said !== null} />
+        </Field>
       )}
       {making ? terms() : null}
     </AuthPage>

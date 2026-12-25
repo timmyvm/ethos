@@ -4,6 +4,7 @@ import { useEffect, useRef, type ComponentProps, type CSSProperties, type ReactN
 import { Demos, type DemosHandle, type DemosPose } from "@/components/demos/Demos";
 import { Key } from "@/components/press/Key";
 import { useOverlayClose } from "@/components/ui/Overlay";
+import { SheetHead } from "@/components/ui/SheetHead";
 import { SheetPage } from "@/components/ui/SheetPage";
 import { STORE_COPY } from "@/lib/plan-view";
 
@@ -16,6 +17,24 @@ import { STORE_COPY } from "@/lib/plan-view";
  */
 export function PremiumSheet(props: Omit<ComponentProps<typeof SheetPage>, "label" | "className" | "coloured">) {
   return <SheetPage {...props} label="Premium" className="royal" coloured />;
+}
+
+/**
+ * What is for sale, on either of them: a page that goes by whole under a thumb, its name and
+ * all, and only its foot stays. So its name is drawn here, first in what scrolls, and not in
+ * the bar a sheet keeps at its top (app/globals.css `.sell`). What is in `children` holds the
+ * first screen, all of it, and `more` begins under the foot's line.
+ */
+export function ForSale({ title, more, children, ...sheet }: Omit<ComponentProps<typeof PremiumSheet>, "id"> & { title: ReactNode; more: ReactNode }) {
+  return (
+    <PremiumSheet {...sheet} id="sell" title={null}>
+      <div className="sell">
+        <div data-sheet-head="" className="sheet-top"><SheetHead onClose={sheet.onClose} title={title} /></div>
+        {children}
+      </div>
+      <div className="sell-more">{more}</div>
+    </PremiumSheet>
+  );
 }
 
 /** The way out in words, under the key: it leaves as Escape, the dim and a pull do (#445). */

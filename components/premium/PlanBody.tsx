@@ -7,7 +7,7 @@ import { Key } from "@/components/press/Key";
 import { RedRow, type ConfirmProps } from "@/components/ui/Confirm";
 import { portalHere, ladderHere } from "@/lib/app-money";
 import { cancelByLine } from "@/lib/paywall-v2-copy";
-import { CANCEL_COPY, MANAGE_COPY, PLAN_PAGE, cancelAsk, keepLine, pictureLabel, stepLabels, wholeDates, type PlanSays, type PlanView, type Stands } from "@/lib/plan-view";
+import { CANCEL_COPY, DROPS_LINE, MANAGE_COPY, PLAN_PAGE, cancelAsk, keepLine, pictureLabel, stepLabels, wholeDates, type PlanSays, type PlanView, type Stands } from "@/lib/plan-view";
 import { cancelBy, cancelByLabel } from "@/lib/trial";
 import { Leaf } from "./Leaf";
 import type { PlanActs } from "./plan-acts";
@@ -54,6 +54,8 @@ export function PlanBody({ view, says, today, native, acts, onCancel, page = fal
   return (
     <>
       {by ? <p data-look="plan-trial-line" className={`${page ? "mt-1 " : ""}text-lead text-balance`}>{wholeDates(cancelByLine(cancelByLabel(by, today)))}</p> : null}
+      {/* the news first, and then what it comes to next */}
+      {steps && view.kind === "active" ? <p data-look="plan-drops" className={`${page ? "mt-1 " : ""}mb-1 text-row text-balance`}>{DROPS_LINE}</p> : null}
       <p data-look="plan-line" className={`${page || by ? "mt-1 " : ""}text-body text-pretty text-ink-2`}>{wholeDates(says.line)}</p>
       {acts.wrong ? <p role="alert" data-look="plan-error" className="rise mt-2 text-row text-pretty text-bad-ink">{acts.wrong}</p> : null}
       {steps ? <Steps at={view.step} cents={view.priceCents} names={stepLabels(view.calendar)} label={pictureLabel(view, today)} late={page ? 60 : 240} className={page ? "stairs-tall" : "mt-2"} /> : null}

@@ -604,17 +604,16 @@ if (wants("score")) {
   felt = await since(page, at);
   const tiers = ["streakDay", "streakBest", "streakMilestone", "streakCentury", "streakYear"].map((m) => P(m));
   ok("the stripe: felt once as it lands, and nothing after it", (await step()) === "stripe" && felt.filter((v) => tiers.some((p) => same(v.p, p))).length === 1 && tiers.some((p) => same(felt.at(-1)?.p, p)), JSON.stringify(felt));
+  /* After an ordinary recording there is no page about the record: the last Continue goes to Today, and it is cut into the one there as they look. Where something was won it has its page, and is cut on that. */
   await onTo("groove");
-  await ready(page);
+  const home = () => page.evaluate(() => location.pathname === "/");
+  await page.waitForFunction(() => location.pathname === "/" || document.querySelector("main[data-results]")?.dataset.step === "groove", null, { timeout: 20000 }).catch(() => {});
+  /* its key is up from the first frame, so it is the cut that is waited for and not the key */
+  await sleep(3200);
   felt = await since(page, at);
   const landings = ["ding", "roundWon", "lessonDone", "levelUp", "mastered"].map((m) => P(m));
   /* the way past something asked is a quiet key, and those are not felt as the orange one is */
-  ok("the groove: the press, and then once as it is on the record", (await step()) === "groove" && [P("primary"), P("select")].some((p) => same(felt[0]?.p, p)) && felt.slice(1).filter((v) => landings.some((p) => same(v.p, p))).length === 1, JSON.stringify(felt));
-  at = (await vib(page)).length;
-  await page.locator(".flow .shelf .key").first().tap();
-  await sleep(300);
-  felt = await since(page, at);
-  ok(`Continue: the screen's one key (primary, ${P("primary")})`, same(felt[0]?.p, P("primary")), JSON.stringify(felt));
+  ok("the groove: the press, and then once as it is on the record", ((await home()) || (await step()) === "groove") && [P("primary"), P("select")].some((p) => same(felt[0]?.p, p)) && felt.slice(1).filter((v) => landings.some((p) => same(v.p, p))).length === 1, JSON.stringify(felt));
   ok("the walk threw nothing", errors.length === 0, errors.join(" | "));
   repsMode.rows = null;
   await context.close();

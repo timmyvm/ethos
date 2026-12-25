@@ -28,19 +28,19 @@ export interface LastTake {
 const QUOTE_MIN_SECONDS = 30;
 
 /** The line when there is no take to quote; also sw.js's fallback body. */
-export const FIRST_BODY = "About a minute. Demos does the counting.";
+export const FIRST_BODY = "About a minute. I’ll do the counting.";
 
 /** The title of a reminder that came late. */
-export const LATE_TITLE = "Demos saved you a topic";
+export const LATE_TITLE = "I’ve saved you a topic";
 
 /*
  * The title is Demos's register (COPY-RULES, two registers, #560): it is
  * seen once a day, so it rotates through a small set picked by the day.
- * None of them says the hour: the phone writes that at the right of the
- * same line. The body is the ledger: their own number, or the warm-up's
+ * It is his face beside it, so it is I and me. None of them says the
+ * hour: the phone writes that at the right of the same line. The body is the ledger: their own number, or the warm-up's
  * two lines.
  */
-export const ON_TIME_TITLES = ["Ears on", "The mic’s warm", "Got a minute?", "Demos has a topic ready"] as const;
+export const ON_TIME_TITLES = ["Ears on", "The mic’s warm", "Got a minute?", "I’ve got a topic ready"] as const;
 
 /** Which title a day gets: the same all day, a different one most days. */
 export function titleFor(day?: string | null): string {
@@ -118,7 +118,7 @@ export function reminderCopy(p: {
 /** Settings' "Send a test" (#430): what the test notification says. */
 export const TEST_COPY = {
   title: "Testing, testing",
-  body: "This is how it arrives: once a day, at your hour.",
+  body: "This is how it arrives: one a day, and only if you haven’t talked.",
 } as const;
 
 /** A test goes at most once a minute per phone. */

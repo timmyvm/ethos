@@ -30,9 +30,8 @@ export const stepNo = (id: WalkId): number => WALK.indexOf(id);
 
 /** The ones that ask something. */
 export const ASKED = ["goal", "level", "pains", "age", "daily", "start"] as const satisfies readonly WalkId[];
-const NUMBERS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"];
-/** Under his hello: what is about to happen, all of it. The number comes from the list, never typed. */
-export const QUICK = `${NUMBERS[ASKED.length]} questions, then you talk and I\u00a0count.`;
+/** Under his hello: what is about to happen, all of it. It is not counted: in the app there is one more, about the reminder, and somebody did count. */
+export const QUICK = "A few questions, then you talk and I\u00a0count.";
 
 /** The questions, by the words over their answers. A screen reader hears the same ones. */
 export const ASKS: Record<(typeof ASKED)[number], string> = {
@@ -43,6 +42,9 @@ export const ASKS: Record<(typeof ASKED)[number], string> = {
   daily: "How long will you talk each day?",
   start: "An easy one first,\nor a real one?",
 };
+
+/** Over the small print on the last page before they talk: what the first one costs, and the next (lib/account-gate.ts). */
+export const FREE_ONE = "No account needed for this one. The next one needs it, and it’s free.";
 
 /** Whichever of the two they pick. The next thing is the microphone. */
 export const PICKED = "The first one’s never perfect. It’s the one to beat.";
@@ -90,15 +92,15 @@ export function openAt(k: Kept, knock = false): WalkId {
 interface Start { topic: string; seconds: 30 | 60; label: string; note: string }
 /** The easy one is everybody's. */
 export const EASY: Start = { topic: "t95", seconds: 30, label: "Your morning routine", note: "Easy. Breakfast counts." };
-/** The real one is for what they said they want to be able to do, and nobody has to know a thing to answer it. The last is for somebody an older walk never asked. */
+/** The real one is for what they said they want to be able to do: the first of the four topics each of those has (lib/topics.ts `goal`), and Today goes on with the next (lib/next-practice.ts `cameFor`). The last is for somebody an older walk never asked. */
 export const REAL: Record<GoalId | "unsaid", Start> = {
-  sharper: { topic: "t25", seconds: 60, label: "Talent or effort?", note: "Real. You have to pick a side." },
-  present: { topic: "t52", seconds: 60, label: "Pitch a four-day week", note: "Real. Sell it to the whole room." },
-  feet: { topic: "t97", seconds: 60, label: "Right or kind?", note: "Real. You can’t say both." },
-  anyone: { topic: "t161", seconds: 60, label: "Is small talk a waste?", note: "Real. Pretend we just met." },
+  sharper: { topic: "t370", seconds: 60, label: "Ask for the whole team", note: "Real. Somebody has to say yes." },
+  present: { topic: "t366", seconds: 60, label: "Open your next talk", note: "Real. Just the first minute." },
+  feet: { topic: "t374", seconds: 60, label: "When you don’t know", note: "Real. Answer it anyway." },
+  anyone: { topic: "t378", seconds: 60, label: "A table of strangers", note: "Real. Tell them who you are." },
   unsaid: { topic: "t77", seconds: 60, label: "Respected or liked?", note: "Real. You have to pick a side." },
 };
-/** The two he offers. All of them are among the 365 (lib/topics.ts), and each is asked for as long as it says. */
+/** The two he offers. Each is asked for as long as it says. */
 export const startsFor = (goal: Answers["goal"]): Record<StartId, Start> => ({ easy: EASY, real: REAL[goal ?? "unsaid"] });
 /** The one he would pick: the harder one only for somebody who talks to rooms for a living. */
 export const hisPick = (level: Answers["level"]): StartId => (level === "often" ? "real" : "easy");
@@ -124,7 +126,11 @@ export function firstRecordingHref({ goal, pains }: Pick<Answers, "goal" | "pain
 export const KNOCK_HOUR = 18;
 const twelve = (h: number) => (h % 12 === 0 ? 12 : h % 12);
 /**
- * What he asks, and the message exactly as it will arrive.
+ * What he asks, what it is, and the message exactly as it will arrive.
+ *
+ * It has one key, because the phone asks its own question next and nothing of ours with a
+ * way out may stand in front of that (App Review 5.1.1(iv)). So the words carry it: that
+ * it is a reminder, in the evening, one a day at the most, and that they can say no to it.
  *
  * A reminder comes inside a window, at the hour somebody is likeliest to be at
  * home and talking (lib/send-time.ts), so he asks for the window and the
@@ -132,21 +138,27 @@ const twelve = (h: number) => (h % 12 === 0 ? 12 : h % 12);
  * does not keep. The message is tomorrow's, because today they are about to
  * talk, and it is worded by the same function that words the real one.
  */
-export function knock({ hour = KNOCK_HOUR, quietFrom, quietTo, now }: { hour?: number; quietFrom: number; quietTo: number; now: Date }): { say: string; title: string; body: string } | null {
+export function knock({ hour = KNOCK_HOUR, quietFrom, quietTo, now }: { hour?: number; quietFrom: number; quietTo: number; now: Date }): { say: string; line: string; title: string; body: string } | null {
   const hours = windowHours(hour, quietFrom, quietTo);
   if (!hours.length) return null;
   const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
   const at = sendHour(hours, day.getDay() === 0 || day.getDay() === 6, []);
-  const when = hours.length > 1 ? `between ${twelve(hours[0])} and ${twelve(hours[hours.length - 1])}` : `at ${twelve(hours[0])}`;
-  return { say: `Can I knock ${when}?\nOnce a day, tops.`, ...reminderCopy({ hour: at, onTime: true, last: null, day: localDayKey(day) }) };
+  const when = hours.length > 1 ? `between ${twelve(hours[0])} and\u00a0${twelve(hours[hours.length - 1])}` : `at\u00a0${twelve(hours[0])}`;
+  return { say: "Shall I remind you in the evening?", line: `One message a day at the most, ${when}, and never on a day you’ve talked.`, ...reminderCopy({ hour: at, onTime: true, last: null, day: localDayKey(day) }) };
 }
+/** Under it: whose question comes next, and that it can be refused. */
+export const PHONE_ASKS = "Your phone asks you next. You can say no there.";
 
 /* ---------------------------------------------------------------------- the sums */
 
 /** Three months of it, from today: a minute is a groove, and forty five of them fill a record (lib/record.ts PER_RECORD, held by the test). */
 const MONTHS_3 = 90, A_RECORD = 45;
+/** What ninety minutes, and twice and three times that, are called. He says how long it is, and never how many records: nobody has met one yet. */
+const HOURS: Record<Daily, string> = { 1: "an hour and a half", 2: "three hours", 3: "four and a half hours" };
 export function inThreeMonths(minutes: Daily, now: Date): { minutes: number; records: number; say: string } {
-  const all = minutes * MONTHS_3, records = all / A_RECORD;
+  const all = minutes * MONTHS_3;
   const by = new Date(now.getFullYear(), now.getMonth(), now.getDate() + MONTHS_3).toLocaleDateString("en-AU", { day: "numeric", month: "long" });
-  return { minutes: all, records, say: `${minutes} minute${minutes > 1 ? "s" : ""} a day.\nThat’s ${records} records of you by ${by.replace(" ", "\u00a0")}.` };
+  return { minutes: all, records: all / A_RECORD, say: `That’s ${HOURS[minutes]} of you talking by ${by.replace(" ", "\u00a0")}.` };
 }
+/** What the key says to it, which is the answer. */
+export const aDay = (minutes: Daily): string => `${minutes} minute${minutes > 1 ? "s" : ""} a day`;

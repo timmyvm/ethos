@@ -1,3 +1,4 @@
+import { RESTART_RULES } from "./restarts";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { TRAIT, TRAITS as TAUGHT } from "@/content/traits";
@@ -76,7 +77,7 @@ function everyTip(): string[] {
 }
 
 /** Somebody who had three of them last time and has none now. */
-const fewer = () => gotBetter({ now: { metrics: { ...computeMetrics([], 62), wpm: 145, repairCount: 0, substance: SAID_WELL } as RepMetrics }, before: [{ id: "a", created_at: "2026-12-01T09:00:00Z", duration_s: 62, wpm: 145, filler_count: 0, fillers: [], pauses: [], transcript: "", scorable: true, word_count: 150, distinct_words: 93, dimensions: { tier1: { repairs: 3 } } }] as unknown as Parameters<typeof gotBetter>[0]["before"], all: false });
+const fewer = () => gotBetter({ now: { metrics: { ...computeMetrics([], 62), wpm: 145, repairCount: 0, substance: SAID_WELL } as RepMetrics }, before: [{ id: "a", created_at: "2026-12-01T09:00:00Z", duration_s: 62, wpm: 145, filler_count: 0, fillers: [], pauses: [], transcript: "", scorable: true, word_count: 150, distinct_words: 93, dimensions: { restartRules: RESTART_RULES, tier1: { repairs: 3 } } }] as unknown as Parameters<typeof gotBetter>[0]["before"], all: false });
 
 /** Every line the trait's name or count can reach the screen in. The score's own row is not one of them: there "3 restarts" stands after the ums, in the colour of the skill, and is what the line over it has just counted. */
 function sweep(): string[] {

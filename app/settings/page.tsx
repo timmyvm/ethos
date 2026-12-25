@@ -78,8 +78,8 @@ export default function SettingsPage() {
   }, []);
 
   const door = clock === null ? null : testerDoor({ testing, day: testDayNow, now: clock });
-  /* What the record is on; what they said, where the recordings could not be read; and with neither, he picks. */
-  const skill = working.on?.skill ?? working.focus;
+  /* What the record is on; what they said, where the recordings could not be read; and with neither, that nobody has said. */
+  const skill = working.on ?? working.focus;
 
   return (
     <main className={PAGE_CLASS}>
@@ -90,10 +90,10 @@ export default function SettingsPage() {
       <Section title="Practice" className="mt-1">
         <LinkRow href="/settings/practice/goal" label="Goal" value={said && goalWord(said.goal)} />
         <LinkRow href="/settings/practice/daily" label="Each day" value={said && dailyValue(said.daily)} />
-        <LinkRow href="/settings/practice/focus" label="Working on" value={!working.ready ? null : skill ? skillOf(skill).name : "Demos picks"} />
+        <LinkRow href="/settings/practice/focus" label="Working on" value={!working.ready ? null : skill ? skillOf(skill).name : "Not set"} />
         {/* Where nothing could ever ring one there is no row for it. */}
         {rings === "never" ? null : <LinkRow href="/settings/notifications" label="Reminder" value={prefs ? reminderValue(prefs.reminderHour, hour, quiet ? false : rings) : null} />}
-        <Toggle label="Half a minute to think" on={prefs && prefs.frameStep} onChange={(v) => update({ frameStep: v })} />
+        <Toggle label="Think first" note="A small key under Talk: half a minute, with the mic off" on={prefs && prefs.frameStep} onChange={(v) => update({ frameStep: v })} />
       </Section>
 
       <Section title="Feel">

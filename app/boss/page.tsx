@@ -16,6 +16,7 @@ import { Reel, useReel } from "@/components/Reel";
 import { Door, Under } from "@/components/result/Under";
 import { ErrorLine } from "@/components/ui/ErrorState";
 import { StandsOn } from "@/components/ui/StandsOn";
+import { saidYes } from "@/lib/ai-consent";
 import { backRetraces, goBack } from "@/lib/back";
 import { BOSS_DONE_LINE, BOSS_RESEARCH_SECONDS, bossCardTopic, takeThisWeek } from "@/lib/boss";
 import { beatenThisWeek, coverageOf, lastBossIndex } from "@/lib/boss-fight";
@@ -362,7 +363,7 @@ export default function BossPage() {
           {done ? null : <p className={topic && !reel.rolling && known ? "boss-beats" : "boss-beats invisible"} data-no-check={unscored ? "" : undefined}>{over.map((s) => <span key={s}>{s} </span>)}</p>}
         </FlowBody>
         <Foot>
-          {!online && !done ? <p role="status" data-says="offline" className="text-caption text-ink-2">You’re offline. It sends itself when you’re online.</p> : null}
+          {!online && !done ? <p role="status" data-says="offline" className="text-caption text-ink-2">You’re offline. {saidYes() ? "It sends itself when you’re online." : "It’s kept safe here."}</p> : null}
           {/* one they have deleted took the week all the same (lib/spent.ts), and there is nothing of it to open */}
           {done
             ? takeId ? <KeyLink href={`/rep/${takeId}?from=boss`}>See how it went</KeyLink> : <Key onClick={leave}>Back to {parent.label}</Key>

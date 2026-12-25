@@ -81,7 +81,6 @@ export const ON_PHONE: readonly OnPhone[] = [
   { at: "ethos.cue.skipped", where: "phone", what: "the day the warm-up was skipped", goes: SIGNED_OUT, says: null },
   { at: "ethos.plan.row", where: "phone", what: "whether there was a plan", goes: SIGNED_OUT, says: null },
   /* these name their account, so nobody else is shown them, and the same win is never told twice */
-  { at: "ethos.level.heard", where: "phone", what: "the level they have been told of", says: null },
   { at: "ethos.badges.seen", where: "phone", what: "the badges they have seen", says: null },
   { at: "ethos.trait.heard", where: "phone", what: "how each skill stood when they were last told", says: null },
   /* the day this phone last heard one land: a sign-out keeps it, because it is how a signed-out phone knows it has had an account (lib/account-gate.ts) */
@@ -97,7 +96,7 @@ export const ON_PHONE: readonly OnPhone[] = [
   { at: "ethos.account", where: "phone", what: "that this phone has held an account", says: null },
   { at: "ethos.email-asked", where: "phone", what: "the email a guest's link was sent to, for a day (lib/email-asked.ts)", goes: SIGNED_OUT, says: "Your sign-in" },
   { at: "ethos.pose.pending", where: "phone", what: "a picture still being saved, for half a minute", says: null },
-  { at: "ethos.aiConsent", where: "phone", what: "the yes to the AI services, where there is no session to keep it", says: "Your answers" },
+  { at: "ethos.aiConsent", where: "phone", what: "the yes to the AI services, until there is a session and a signal to keep it with", says: "Your answers" },
   { at: "ethos.under16", where: "phone", what: "that somebody here is under 16", says: "Your answers" },
   { at: "ethos.grown", where: "phone", what: "which account may go on, on a phone that has heard that", goes: SIGNED_OUT, says: null },
   { at: "ethos.first-touch", where: "phone", what: "the tag on the link that brought them", says: "Where you came from" },

@@ -46,12 +46,12 @@ export function Section({ title, footer, children, className = title ? "mt-3" : 
 }
 
 /** What a row says: its name, what it holds, and a second line under both. `value` null is not known yet, and holds its place. */
-function Words({ label, value, note }: { label: ReactNode; value?: ReactNode; note?: ReactNode }) {
+function Words({ label, value, note, why = false }: { label: ReactNode; value?: ReactNode; note?: ReactNode; /** the row is no use just now: pressed, it says no, and these words stand out for a moment */ why?: boolean }) {
   return (
     <span className="go-words">
-      <span>{label}</span>
+      <span data-why={why && !note ? "" : undefined}>{label}</span>
       {value === null ? <span className="aside"><Skeleton type="" lines={[56]} /></span> : value !== undefined ? <span className="aside">{value}</span> : null}
-      {note ? <small>{note}</small> : null}
+      {note ? <small data-why={why ? "" : undefined}>{note}</small> : null}
     </span>
   );
 }
@@ -59,7 +59,7 @@ function Words({ label, value, note }: { label: ReactNode; value?: ReactNode; no
 /** A row that takes you to another page. `value` is what that page holds, so nobody has to open it to know. `off` is that it is no use just now, and what would change that. */
 export function LinkRow({ href, label, note, value, external = false, off, look }: { href: string; label: ReactNode; note?: ReactNode; /** words, a drawn unknown (components/ui/Unknown.tsx), or null while it is read */ value?: string | null | ReactElement; /** out of the app: a mail, a site */ external?: boolean; off?: ReactNode; look?: string }) {
   const second = useSecondTap();
-  if (off) return <button type="button" aria-disabled="true" className="go-row" data-look={look}><Words label={label} note={off} /></button>;
+  if (off) return <button type="button" aria-disabled="true" data-no="" className="go-row" data-look={look}><Words label={label} note={off} why /></button>;
   const inner = <><Words label={label} value={value} note={note} /><Chevron className="flex-none" /></>;
   return external
     ? <a href={href} className="go-row" data-look={look}>{inner}</a>
@@ -78,8 +78,8 @@ export function Toggle({ label, note, on, onChange, busy = false, disabled = fal
   const up = !!on && !disabled;
   const waits = busy || on === null;
   return (
-    <button type="button" role="switch" aria-checked={up} aria-busy={waits || undefined} aria-disabled={disabled || undefined} onClick={() => { if (!waits && !disabled) onChange(!on); }} className="go-row">
-      <Words label={label} note={note} />
+    <button type="button" role="switch" aria-checked={up} aria-busy={waits || undefined} aria-disabled={disabled || undefined} data-no={disabled ? "" : undefined} onClick={() => { if (!waits && !disabled) onChange(!on); }} className="go-row">
+      <Words label={label} note={note} why={disabled} />
       {busy ? <span aria-hidden="true" className="dots go-dots"><i /><i /><i /></span> : <span aria-hidden="true" className="switch" data-on={up ? "" : undefined} data-unread={on === null ? "" : undefined} />}
       {waits || disabled ? null : <TapTick moment="toggle" />}
     </button>
@@ -96,10 +96,11 @@ export function InfoRow({ label, value, note }: { label: ReactNode; value?: Reac
  * sentence for somebody who hears it on its own ("Download your data"). While it
  * works it is down with three dots. What came of it is said in the row's second line
  * (`note`), where the eye already is; what went wrong (`wrong`) is said there in red,
- * and the key says "Try again". It is as wide from the start as the widest thing it
- * will ever say (`or`), so nothing beside it moves.
+ * and the key says "Try again". Where it worked the key turns over to `done` for a moment,
+ * down, and back. It is as wide from the start as the widest thing it will ever say (`or`),
+ * so nothing beside it moves.
  */
-export function KeyRow({ label, note, value, action, or, name, onClick, busy = false, disabled = false, said = false, wrong }: {
+export function KeyRow({ label, note, value, action, or, name, onClick, busy = false, disabled = false, said = false, wrong, done }: {
   label: ReactNode;
   note?: ReactNode;
   value?: ReactNode;
@@ -114,11 +115,13 @@ export function KeyRow({ label, note, value, action, or, name, onClick, busy = f
   said?: boolean;
   /** it did not work, and why */
   wrong?: string | null;
+  /** it worked a moment ago, and this is what the key says of it: "Saved" */
+  done?: string | null;
 }) {
   return (
     <div className="go-row">
       <Words label={label} value={value} note={wrong ? <span role="alert" className="text-bad-ink">{wrong}</span> : note ? (said ? <span role="status">{note}</span> : note) : undefined} />
-      <Key tone="plain" size="s" or={or ?? (wrong === undefined ? undefined : AGAIN)} busy={busy} disabled={disabled} aria-label={wrong ? `${name ?? action}, try again` : name} onClick={onClick} className="flex-none">{wrong ? AGAIN : action}</Key>
+      <Key tone="plain" size="s" or={or ?? (wrong === undefined ? undefined : AGAIN)} busy={busy} disabled={disabled || !!done} wants={done ?? undefined} data-did={done ? "" : undefined} aria-label={done ? done : wrong ? `${name ?? action}, try again` : name} onClick={onClick} className="flex-none">{wrong ? AGAIN : action}</Key>
     </div>
   );
 }
@@ -171,8 +174,8 @@ export function FoldRow({ label, says, children }: { label: string; says?: React
 export function ActionRow({ label, onClick, disabled = false, busy = false, tone = "ink", trailing, asks = false }: { label: ReactNode; onClick: () => void; disabled?: boolean; busy?: boolean; tone?: "ink" | "destructive"; trailing?: ReactNode; /** it opens a question first */ asks?: boolean }) {
   const second = useSecondTap();
   return (
-    <button type="button" onClick={(e) => { if (!disabled && !busy && !second(e)) onClick(); }} aria-disabled={disabled || undefined} aria-busy={busy || undefined} aria-haspopup={asks ? "dialog" : undefined} data-danger={tone === "destructive" ? "" : undefined} className="go-row">
-      <Words label={label} />
+    <button type="button" onClick={(e) => { if (!disabled && !busy && !second(e)) onClick(); }} aria-disabled={disabled || undefined} data-no={disabled ? "" : undefined} aria-busy={busy || undefined} aria-haspopup={asks ? "dialog" : undefined} data-danger={tone === "destructive" ? "" : undefined} className="go-row">
+      <Words label={label} why={disabled} />
       {busy ? <span aria-hidden="true" className="dots"><i /><i /><i /></span> : trailing}
     </button>
   );

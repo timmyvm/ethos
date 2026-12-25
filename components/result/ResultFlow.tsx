@@ -542,7 +542,7 @@ export function Results(p: ResultsProps) {
   /* Whoever leaves without having seen it cut sees that on Today, whichever way out it is. Never after words like those: it is only there. */
   const cutThere = result.repId && scorable && !heavy ? result.repId : null;
   useEffect(() => { leaveFresh(cutThere); }, [cutThere]);
-  useEffect(() => { if (on === "groove") spendFresh(); }, [on]);
+  useEffect(() => { if (on === "groove" || on === "name") spendFresh(); }, [on]);
   /* a best is worth showing to somebody: the record it is on and the score, on a phone that can hand a picture over */
   const index = result.ethosIndex;
   const sendBest = useSendIt(best && record && index !== null && !heavy ? () => aBest({ grooves: record.grooves, golds: record.golds.length, index, recordings: record.recordings }) : null);

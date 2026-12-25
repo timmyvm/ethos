@@ -196,43 +196,48 @@ for (const [path, last] of [["/signin", "#password"], ["/signup", "#password"], 
 }
 
 // ---- 3. the reminder's hour is the hour shown --------------------------------
-/** The hours, as a line somebody drags along: what it says, how far it goes, and which of its places is the one. It says nothing until the page has woken and read the phone's clock. */
+/** The hour, between its two keys: what it says, how far it goes, how tall the keys are, and which of them are flat. It says nothing until the page has woken and read the phone's clock. */
 const hourOn = async (page) => {
-  const line = page.getByRole("slider", { name: "When it comes" });
-  await line.waitFor({ timeout: 20000 }).catch(() => {});
-  return line.evaluate((e) => ({ says: e.getAttribute("aria-valuetext"), from: e.getAttribute("aria-valuemin"), to: e.getAttribute("aria-valuemax"), places: e.children.length, on: [...e.children].findIndex((c) => c.hasAttribute("data-on")), h: Math.round(e.getBoundingClientRect().height) }));
+  const hour = page.getByRole("spinbutton", { name: "The hour" });
+  await hour.waitFor({ timeout: 20000 }).catch(() => {});
+  return hour.evaluate((e) => { const keys = [...e.parentElement.querySelectorAll("button")]; return { says: e.getAttribute("aria-valuetext"), from: e.getAttribute("aria-valuemin"), to: e.getAttribute("aria-valuemax"), keys: keys.map((k) => Math.round(k.getBoundingClientRect().width)), flat: keys.map((k) => k.getAttribute("aria-disabled") === "true") }; });
 };
 {
   const { context, page, errors } = await account({ prefs: { reminderHour: 9 }, notify: true });
   await page.goto(`${BASE}/settings/notifications`);
   await settle(page);
   const at = await hourOn(page);
-  ok("an hour chosen on the glance (9 am) is the hour Settings shows, on its own place", at.says === "9 am" && at.on === 2, JSON.stringify(at));
-  ok("every hour outside quiet hours has a place, the glance's own list", at.places === 15 && at.from === "7" && at.to === "21", JSON.stringify(at));
-  ok("and the line they are on is 44 tall or more under a thumb", at.h >= 44, String(at.h));
-  /* a thumb put down on 9 am and taken along to 6 pm */
-  const line = page.getByRole("slider"), box = await line.boundingBox(), x = (h) => box.x + ((h - 7 + 0.5) / 15) * box.width, kept = () => page.evaluate(() => JSON.parse(localStorage.getItem("ethos.prefs") ?? "{}").reminderHour);
-  await page.mouse.move(x(9), box.y + 40);
+  ok("an hour chosen on the glance (9 am) is the hour Settings shows, and either key can be pressed", at.says === "9 am" && !at.flat.includes(true), JSON.stringify(at));
+  ok("it goes through every hour outside quiet hours, the glance's own list", at.from === "7" && at.to === "21", JSON.stringify(at));
+  ok("and each key is a thumb wide", Math.min(...at.keys) >= 56, String(at.keys));
+  /* a press is an hour, at once; held down they go by; and one is kept once they have stopped on it */
+  const line = page.getByRole("spinbutton"), later = page.getByRole("button", { name: "An hour later" }), kept = () => page.evaluate(() => JSON.parse(localStorage.getItem("ethos.prefs") ?? "{}").reminderHour);
+  await later.click();
+  ok("a press is one hour, and nothing is kept yet", (await hourOn(page)).says === "10 am" && (await kept()) === 9, `${(await hourOn(page)).says}, ${await kept()}`);
+  await sleep(900);
+  ok("and once they have stopped on it, it is kept", (await kept()) === 10, String(await kept()));
+  const box = await later.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
-  for (let h = 9; h <= 18; h += 0.5) await page.mouse.move(x(h), box.y + 40);
-  await sleep(200);
-  ok("dragged along, the hour goes with the thumb and nothing is kept yet", (await hourOn(page)).says === "6 pm" && (await kept()) === 9, `${(await hourOn(page)).says}, ${await kept()}`);
+  await sleep(3000);
+  const far = await hourOn(page);
   await page.mouse.up();
-  await sleep(500);
-  ok("let go, it is kept", (await kept()) === 18 && (await hourOn(page)).says === "6 pm", String(await kept()));
+  ok("held down they go by, as far as the last one, and there its key is flat", far.says === "9 pm" && far.flat[1] && !far.flat[0], JSON.stringify(far));
+  await sleep(900);
+  ok("let go, it is kept", (await kept()) === 21, String(await kept()));
   await page.getByRole("switch", { name: "Daily reminder" }).click();
   await line.waitFor({ state: "detached", timeout: 8000 }).catch(() => {});
-  ok("switched off, the hours go with it", (await line.count()) === 0 && (await page.getByRole("switch", { name: "Daily reminder" }).getAttribute("aria-checked")) === "false");
+  ok("switched off, the hour goes with it", (await line.count()) === 0 && (await page.getByRole("switch", { name: "Daily reminder" }).getAttribute("aria-checked")) === "false");
   ok("Settings threw nothing", errors.length === 0, errors.join(" | "));
   await context.close();
 }
 {
-  // An hour kept from before quiet hours covered it is still the hour shown, and stands on none of the places.
+  // An hour kept from before quiet hours covered it is still the hour shown, and there is no later one to go to.
   const { context, page } = await account({ prefs: { reminderHour: 23 }, notify: true });
   await page.goto(`${BASE}/settings/notifications`);
   await settle(page);
   const at = await hourOn(page);
-  ok("an hour inside quiet hours, kept from before, is shown, and the page says nothing comes then", at.says === "11 pm" && at.on === -1 && /inside your quiet hours, so nothing comes/.test(await page.locator("main").innerText()), JSON.stringify(at));
+  ok("an hour inside quiet hours, kept from before, is shown, and the page says nothing comes then", at.says === "11 pm" && at.flat[1] && !at.flat[0] && /inside your quiet hours, so nothing comes/.test(await page.locator("main").innerText()), JSON.stringify(at));
   await context.close();
 }
 

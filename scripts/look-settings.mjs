@@ -64,8 +64,8 @@ const refuse = (method) => (page) => page.evaluate((method) => { const real = wi
 const end = (page) => page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
 /** What they are called, written again where it stands. */
 const name = (words) => async (page) => { const f = page.locator("textarea[name=displayName]"); await f.click(); await f.fill(words); };
-/** A thumb put down on the hours and taken along them, and still there. */
-const drag = (to) => async (page) => { const b = await page.getByRole("slider").boundingBox(); await page.mouse.move(b.x + b.width * 0.7, b.y + b.height / 2); await page.mouse.down(); for (let i = 1; i <= 8; i++) { await page.mouse.move(b.x + b.width * (0.7 + ((to - 0.7) * i) / 8), b.y + b.height / 2); await sleep(30); } await sleep(300); };
+/** An hour later, or earlier, so many times; `held`: a thumb that stays on the key, and is still there. */
+const hours = (way, n = 1, held = 0) => async (page) => { const k = page.locator(`[data-look=hour-${way}]`), b = await k.boundingBox(), at = [b.x + b.width / 2, b.y + b.height / 2]; for (let i = 1; i < n; i++) { await page.mouse.click(...at); await sleep(130); } await page.mouse.move(...at); await page.mouse.down(); await sleep(held || 60); if (!held) await page.mouse.up(); };
 /** The first key of whatever sheet is up. */
 const sheet = (page) => page.getByRole("dialog").getByRole("button").first().click();
 /** The longest name there can be, and an address to go with it. */
@@ -164,8 +164,12 @@ export const SCENES = {
   /* turned on here: the hours are seen to open */
   "reminder-turned": { at: "/settings/notifications", rings: { perm: "default", answer: "granted", home: true }, go: then(press(/Daily reminder/, "switch"), 1500) },
   "reminder-on": { at: "/settings/notifications", rings: { perm: "granted", home: true, hour: 18, held: true } },
-  "reminder-moved": { at: "/settings/notifications", rings: { perm: "granted", home: true, hour: 18, held: true }, go: then((p) => p.getByRole("slider").press("End"), 2200) },
-  "reminder-dragged": { at: "/settings/notifications", rings: { perm: "granted", home: true, hour: 18, held: true }, go: drag(0.3) },
+  "reminder-moved": { at: "/settings/notifications", rings: { perm: "granted", home: true, hour: 18, held: true }, go: then(hours("later", 2), 1500) },
+  /* the last hour of the day: there is no later one, and its key is flat */
+  "reminder-last": { at: "/settings/notifications", rings: { perm: "granted", home: true, hour: 21, held: true } },
+  "reminder-first": { at: "/settings/notifications", rings: { perm: "granted", home: true, hour: 7, held: true } },
+  "reminder-ten": { at: "/settings/notifications", rings: { perm: "granted", home: true, hour: 10, held: true } },
+  "reminder-held": { at: "/settings/notifications", rings: { perm: "granted", home: true, hour: 18, held: true }, go: hours("earlier", 1, 900) },
   "reminder-tested": { at: "/settings/notifications", rings: { perm: "granted", home: true, hour: 18, held: true }, go: then(press("Send me one now"), 1200) },
   "reminder-waits": { at: "/settings/notifications", rings: { perm: "granted", home: true, hour: 18, held: true }, net: [["**/api/push/test", 429]], go: then(press("Send me one now"), 1200) },
   "reminder-untested": { at: "/settings/notifications", rings: { perm: "granted", home: true, hour: 18, held: true }, net: [["**/api/push/test", 500]], go: then(press("Send me one now"), 1200) },
@@ -230,6 +234,10 @@ export const SCENES = {
   "data-change": { at: "/settings/data", go: then(press(/Change your answer/), 1000) },
   "data-building": { at: "/settings/data", yes: true, net: [[`${DB}lexicon**`, "hang"]], go: then(press("Download your data"), 900) },
   "data-unbuilt": { at: "/settings/data", yes: true, net: [[`${DB}lexicon**`, 500]], go: then(press("Download your data"), 1800) },
+  "data-saved": { at: "/settings/data", yes: true, go: then(press("Download your data"), 1300) },
+  "data-delete": { at: "/settings/data", yes: true, go: then(press("Delete your account"), 1000) },
+  "data-came": { at: "/settings/data?delete=1", yes: true, go: 1200 },
+  "data-guest": { at: "/settings/data", who: "guest", go: end },
   "data-ready": { at: "/settings/data", yes: true, app: { shares: "files" }, go: then(press("Download your data"), 2000) },
   "data-unshared": { at: "/settings/data", yes: true, app: { shares: "refuses" }, go: then(press("Download your data"), 2000, press(/Save your file/), 900) },
   "data-wipe": { at: "/settings/data", yes: true, go: then(press(/^Delete all/), 1000) },
@@ -240,6 +248,7 @@ export const SCENES = {
   "data-nobody-ask": { at: "/settings/data", who: "nobody", go: then(press("Delete everything here"), 1000) },
   "stored": { at: "/settings/data/stored" },
   "stored-open": { at: "/settings/data/stored", go: then((p) => p.getByText("Your words and numbers").click(), 600) },
+  "stored-camera": { at: "/settings/data/stored", go: then((p) => p.getByText("Your camera").first().click(), 600, end) },
   "stored-phone": { at: "/settings/data/stored", go: then((p) => p.getByText("This phone").click(), 600, end) },
 
   /* the fifth thing asked twice, on its own page (app/tester) */
@@ -247,7 +256,8 @@ export const SCENES = {
 
   /* help */
   "help": { at: "/settings/help" },
-  "help-open": { at: "/settings/help", go: then((p) => p.getByText("How is my Ethos number worked out?").click(), 600) },
+  "help-open": { at: "/settings/help", go: then((p) => p.getByText("How is my score worked out?").click(), 600) },
+  "help-foot": { at: "/settings/help", go: end },
   "help-cancel": { at: "/settings/help", net: [[`${DB}billing**`, 500]], go: then((p) => p.getByText("How do I cancel Premium?").click(), 600) },
 };
 if (LIST) { console.log(Object.keys(SCENES).join("\n")); process.exit(0); }

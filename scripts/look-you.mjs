@@ -7,7 +7,7 @@
  *
  * A name is the start of a state's name below ("shop" is all of the Shop's). For one
  * screen use scripts/peek.mjs; this reaches what it can't: somebody with no account, a
- * plan of every kind, a level reached since last time, coins being spent, a photo that
+ * plan of every kind, a badge won since last time, coins being spent, a photo that
  * will not save.
  *
  * It exits 1 when a state could not be reached or a page threw.
@@ -101,8 +101,10 @@ const hold = (selector) => async (page) => { const b = await page.locator(select
 const older = (answer) => (c) => c.route("**/rest/v1/reps**", (r) => (/^lt\./.test(new URL(r.request().url()).searchParams.get("created_at") ?? "") ? answer(r) : r.fallback()));
 /** what this phone has counted: one thing earned on a recording that has been deleted since (lib/kept-count.ts) */
 const wonOnOneThatIsGone = JSON.stringify({ v: 1, uid: F.session.user.id, to: day(400), of: 0, longest: null, slips: null, rate: null, between: 0, held: 0, zone: 0, won: { zone: { rep: "gone", at: day(31), n: 151 } }, ways: {} });
+/** the same person, whose last recording was a bad one */
+const worst = () => F.reps.map((r, i, all) => (i < all.length - 1 ? r : { ...r, filler_count: 16, dimensions: { ...r.dimensions, tier1: { ...r.dimensions?.tier1, fillers: 12, repairs: 4 } } }));
 /** a tap first, on another page, so a sound may play; then over to You along the tabs */
-const fromLog = async (page) => { await page.touchscreen.tap(200, 90); await sleep(1200); await page.locator("nav a[href='/you']").first().click(); await page.locator("[data-look=you-level]").waitFor(); };
+const fromLog = async (page) => { await page.touchscreen.tap(200, 90); await sleep(1200); await page.locator("nav a[href='/you']").first().click(); await page.locator("[data-look=you-since]").waitFor(); };
 const offline = async (_, context) => { await context.setOffline(true); await sleep(300); };
 /** the mirror has somebody in it */
 const shop = see("[data-look=mirror]");
@@ -155,10 +157,10 @@ const STATES = [
   ["you-all-failed-end", "/you", { context: all(broken("**/rest/v1/reps**"), broken("**/rest/v1/profiles**"), broken("**/rest/v1/xp_events**"), broken("**/rest/v1/billing**"), broken("**/rest/v1/lexicon**")), then: does(see("text=Some of this didn"), foot) }],
   ["you-failed-twice", "/you", { context: broken("**/rest/v1/reps**"), then: does(see("text=Some of this didn"), press("text=Try again", 2600)) }],
   ["you-offline", "/you", { then: does(ready, offline) }],
-  ["you-level-failed", "/you", { context: broken("**/rest/v1/xp_events**"), then: does(ready, see("text=Some of this didn")) }],
-  ["you-level-before", "/history", { set: { "ethos.level.heard": "6" }, then: does(fromLog, async () => sleep(150)), settle: 0 }],
-  ["you-level-rolls", "/history", { set: { "ethos.level.heard": "6" }, then: does(fromLog, async () => sleep(700)), settle: 0 }],
-  ["you-level-landed", "/history", { set: { "ethos.level.heard": "6" }, then: does(fromLog, async () => sleep(1700)), settle: 0 }],
+  /* two to work on, one of them the lowest it has ever been */
+  ["you-work", "/you", { rows: worst(), then: does(ready, async (page) => { await page.evaluate(() => scrollTo(0, 330)); await sleep(300); }) }],
+  ["you-lessons", "/you", { then: does(ready, press("[data-look=you-lessons]", 900)) }],
+  ["you-lessons-pressed", "/you", { then: does(ready, hold("[data-look=you-lessons]")), settle: 0 }],
   ["you-badge-lands", "/history", { set: { "ethos.badges.seen": JSON.stringify(["first", "minute", "nolike"]) }, then: does(fromLog, foot) }],
   ["name", "/you", { then: does(ready, press("[data-look=you-name]")) }],
   ["name-typed", "/you", { then: does(ready, press("[data-look=you-name]"), type("#you-name", "Tim")) }],
@@ -186,6 +188,7 @@ const STATES = [
   ["skill-restarts-long", "/you", { rows: long(311), then: does(ready, press("[data-skill=repairs]")) }],
   ["skill-fillers-long", "/you", { rows: long(311), then: does(ready, press("[data-skill=fillers]")) }],
   ["skill-one", "/you", { rows: F.reps.slice(0, 1), then: does(ready, press("[data-skill=pause]")) }],
+  ["skill-work", "/you", { rows: worst(), then: does(ready, press("[data-skill=fillers]")) }],
   ["skill-judged", "/you", { plan: "code", then: does(see("[data-skill=structure]"), press("[data-skill=structure]")) }],
   ["skill-judged-none", "/you", { plan: "code", rows: F.LEVEL_MIX, then: does(see("[data-skill=engagement]"), press("[data-skill=engagement]")) }],
   ["earned", "/you", { then: does(ready, press("[data-badge=zone]")) }],

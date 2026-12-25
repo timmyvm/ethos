@@ -133,11 +133,19 @@ const SCENES = {
   "name-long": { at: "/welcome/name?next=%2F", ...guest, keep: walked("Alexandra Rose") },
   "name-longest": { at: "/welcome/name?next=%2F", ...guest, keep: walked("Wilhelmina Montgomery-WW") },
   /* pressed, and written on with the keyboard up: all of the label is over it */
-  "name-pressed": { at: "/welcome/name?next=%2F", ...guest, keep: walked(""), do: [wait(900), async (page) => { await page.locator("[data-carries] label").click(); }, keyboard(), wait(600)] },
-  "name-writing": { at: "/welcome/name?next=%2F", ...guest, keep: walked(""), do: [wait(900), async (page) => { await page.locator("[data-carries] label").click(); await page.keyboard.type("Alexandra", { delay: 20 }); }, keyboard(), wait(600)] },
+  "name-pressed": { at: "/welcome/name?next=%2F", ...guest, keep: walked(""), do: [wait(900), async (page) => { await page.locator(".signed-box").click(); }, keyboard(), wait(600)] },
+  "name-writing": { at: "/welcome/name?next=%2F", ...guest, keep: walked(""), do: [wait(900), async (page) => { await page.locator(".signed-box").click(); await page.keyboard.type("Alexandra", { delay: 20 }); }, keyboard(), wait(600)] },
   /* a whole name is printed on two lines as it is written; and with the pen back in the middle of it, it is the field itself */
-  "name-writing-long": { at: "/welcome/name?next=%2F", ...guest, keep: walked(""), do: [wait(900), async (page) => { await page.locator("[data-carries] label").click(); await page.keyboard.type("Timothy van Mourik", { delay: 20 }); }, keyboard(), wait(600)] },
-  "name-writing-back": { at: "/welcome/name?next=%2F", ...guest, keep: walked("Timothy van Mourik"), do: [wait(900), async (page) => { await page.locator("[data-carries] label").click(); await page.keyboard.press("End"); for (let i = 0; i < 9; i++) await page.keyboard.press("ArrowLeft"); }, keyboard(), wait(600)] },
+  "name-writing-long": { at: "/welcome/name?next=%2F", ...guest, keep: walked(""), do: [wait(900), async (page) => { await page.locator(".signed-box").click(); await page.keyboard.type("Timothy van Mourik", { delay: 20 }); }, keyboard(), wait(600)] },
+  "name-writing-back": { at: "/welcome/name?next=%2F", ...guest, keep: walked("Timothy van Mourik"), do: [wait(900), async (page) => { await page.locator(".signed-box").click(); await page.keyboard.press("End"); for (let i = 0; i < 9; i++) await page.keyboard.press("ArrowLeft"); }, keyboard(), wait(600)] },
+  /* the key pressed with the pen still on the label: it is up on the keyboard then, goes home after, and what it opens is opened */
+  "name-writing-keep": { at: "/welcome/name?next=%2F", ...guest, keep: walked(""), do: [wait(900), async (page) => {
+    await page.locator(".signed-box").tap(); await page.keyboard.type("Sam", { delay: 20 }); await wait(700)(page);
+    if (process.env.EV) await page.evaluate(() => { window.__ev = []; for (const t of ["pointerdown", "pointerup", "mousedown", "focusout", "mouseup", "click"]) addEventListener(t, (e) => window.__ev.push([Math.round(performance.now()), t, String(e.target.className || e.target.tagName).slice(0, 40), e.clientX, e.clientY].join(" ")), true); });
+    await page.locator(".flow .shelf .key").first().tap();
+    if (process.env.EV) { await wait(500)(page); console.log((await page.evaluate(() => window.__ev)).join("\n")); }
+    await page.locator('[data-look="keep-it"]').waitFor({ timeout: 5000 });
+  }, wait(700)] },
   "name-again": { at: "/welcome/name?next=%2Frep", ...guest, keep: { ...sam, "ethos.first.later": now } },
   "name-inside": { at: "/welcome/name?next=%2F", on: "instagram", ...guest, keep: sam },
   "name-app": { at: "/welcome/name?next=%2F", on: "app", ...guest, keep: sam },
@@ -328,7 +336,7 @@ async function shoot({ w, h, theme, name }, at) {
         for (const part of ["::before", "::after"]) { const cs = getComputedStyle(el, part); if (cs.content !== "none") { width = Math.max(width, parseFloat(cs.width) || 0); height = Math.max(height, parseFloat(cs.height) || 0); } }
         if (height < 43.5 || width < 43.5) say.push(`SMALL "${(el.getAttribute("aria-label") ?? el.textContent ?? el.id).trim().slice(0, 24)}" ${Math.round(width)}x${Math.round(height)}`);
       }
-      for (const el of document.querySelectorAll(".signed-field > input, .signed-by > span:last-child")) if (el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).textOverflow !== "ellipsis") say.push(`CUT "${el.value ?? el.textContent}" by ${el.scrollWidth - el.clientWidth}`);
+      for (const el of document.querySelectorAll(".signed-by > span:last-child")) if (el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).textOverflow !== "ellipsis") say.push(`CUT "${el.textContent}" by ${el.scrollWidth - el.clientWidth}`);
       const body = [...document.querySelectorAll("[data-look='auth'] > div")].find((el) => /auto|scroll/.test(getComputedStyle(el).overflowY));
       if (body && body.scrollHeight - body.clientHeight > 1) say.push(`SCROLLS by ${body.scrollHeight - body.clientHeight}`);
       return say;

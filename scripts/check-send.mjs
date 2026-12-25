@@ -17,8 +17,8 @@ const FORMS = {
   "/settings/account/email": { type: [["main input[type=email]", "sam@example.com"]] },
   "/settings/account/password": { type: [["main input[type=password]", "a-long-password-1"], ["main input[type=password] >> nth=1", "another-long-one-2"]], some: true },
   "/tester": { type: [["main input", "1234"]] },
-  /* an invite code, in a browser: its one door is a row in Settings, Plan */
-  "/settings/plan": { before: async (p) => { await p.locator('[data-look="premium-code-door"]').first().tap({ timeout: 15000 }); await p.locator("#premium-code").waitFor({ timeout: 15000 }); await sleep(900); }, type: [["#premium-code", "LETMEIN"]] },
+  /* an invite code, in a browser: its one door is the last row of Help */
+  "/settings/help": { before: async (p) => { await p.locator('[data-look="premium-code-door"]').first().tap({ timeout: 15000 }); await p.locator("#premium-code").waitFor({ timeout: 15000 }); await sleep(900); }, type: [["#premium-code", "LETMEIN"]] },
 };
 const only = process.argv.slice(2);
 const { chromium } = await playwright();

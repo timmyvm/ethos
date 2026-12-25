@@ -107,7 +107,7 @@ async function trail(page, still = 4000, most = 40000) {
 }
 /** The recorder's own keys, on a page that has woken. */
 async function record(page, seconds = 3) {
-  await page.getByRole("button", { name: /^(Record|Start recording|Try again)$/ }).first().click({ timeout: 15000 });
+  await page.getByRole("button", { name: /^(Talk|Try again)$/ }).first().click({ timeout: 15000 });
   await page.locator("[data-live]").first().waitFor({ timeout: 8000 });
   await sleep(seconds * 1000);
   await page.getByRole("button", { name: /^(Stop|Finish)/ }).first().click({ timeout: 6000 });
@@ -204,7 +204,7 @@ if (want("refused")) {
 if (want("late")) {
   const s = await stage({ who: GUEST, rows: [FIRST], slow: 7000, set: WALKED });
   await wake(s.page, "/rep?topic=t95", s.said, "main button");
-  await s.page.getByRole("button", { name: /^(Record|Start recording)$/ }).first().click({ timeout: 15000 });
+  await s.page.getByRole("button", { name: /^Talk$/ }).first().click({ timeout: 15000 });
   await s.page.locator("[data-live]").first().waitFor({ timeout: 8000 });
   const read = s.reads.length;
   const pages = await trail(s.page, 9500, 9500);

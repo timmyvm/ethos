@@ -3,7 +3,7 @@ import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { KEPT } from "@/content/settings-help";
 
 /**
- * What Ethos keeps (#479): the privacy page's list (#452), as the five things
+ * What Ethos keeps (#479): the privacy page's list (#452), as the six things
  * somebody would ask about. What each comes to can be read as the page stands,
  * and everything that is kept is inside it. Static, and all of it is on the page
  * whether it is open or not.
@@ -17,7 +17,8 @@ export default function StoredPage() {
       <div className="mt-4" data-rows="">
         {KEPT.map((k) => (
           <FoldRow key={k.label} label={k.label} says={k.says}>
-            <dl className="kept">{k.holds.map((h) => <div key={h.label}><dt>{h.label}</dt><dd>{h.note}</dd></div>)}</dl>
+            {/* one that holds a single thing has its name over it already */}
+            {k.holds.length === 1 ? <p className="kept">{k.holds[0].note}</p> : <dl className="kept">{k.holds.map((h) => <div key={h.label}><dt>{h.label}</dt><dd>{h.note}</dd></div>)}</dl>}
           </FoldRow>
         ))}
       </div>

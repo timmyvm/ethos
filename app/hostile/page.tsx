@@ -153,6 +153,8 @@ export default function HostilePage() {
   const [leaving, setLeaving] = useState<{ seconds: number; live: boolean; over?: true; settled?: true } | null>(null);
   const [going, setGoing] = useState(false);
   const [support, setSupport] = useState(false);
+  /** what they said was about more than an argument: from then on he has nothing on, and nothing is won on the way out */
+  const [plain, setPlain] = useState(false);
   const [paywall, setPaywall] = useState(false);
   usePaywallReturn(() => setPaywall(true));
 
@@ -308,6 +310,7 @@ export default function HostilePage() {
     /* The round ends without an argument and is given back (#562). */
     if (data.support) {
       startAgain();
+      setPlain(true);
       setSupport(true);
       return;
     }
@@ -535,7 +538,7 @@ export default function HostilePage() {
   const to = useRef<string>(parent.href);
   /** the openings of the rounds before this one, whose stripe or badge nobody has seen yet */
   const debts = useRef<Bank[]>([]);
-  const owes = (what: "stripe" | "badge") => [...debts.current, bank.current].find((b) => b?.owed?.[what])?.owed ?? null;
+  const owes = (what: "stripe" | "badge") => (plain ? null : ([...debts.current, bank.current].find((b) => b?.owed?.[what])?.owed ?? null));
   /** the one that is on the screen, held: it is owed no longer, and it stays drawn until the page it hands on to is there */
   const paying = useRef<Owed | null>(null);
   const pay = (what: "stripe" | "badge") => {
@@ -596,7 +599,7 @@ export default function HostilePage() {
 
   let screen: ReactNode;
   if (page === "verdict" && verdict) screen = (
-    <Verdict verdict={verdict} claim={claim} sides={side ? standOff(side) : ""} bars={whole.levels.length ? lineOf(whole.levels) : undefined} said={round.current.said} past={past.current} bank={bank.current} onBankAgain={bankAgain} seen={seen} foot={(ready) => (
+    <Verdict verdict={verdict} claim={claim} sides={side ? standOff(side) : ""} bars={whole.levels.length ? lineOf(whole.levels) : undefined} said={round.current.said} past={past.current} bank={bank.current} onBankAgain={bankAgain} seen={seen} bare={plain} foot={(ready) => (
       /* the round is over, so the way out takes nothing with it and asks nothing. With no more of them today it is the one key. */
       spent ? <Key disabled={!ready} busy={waits} onClick={done}>Done</Key> : (
         <>
@@ -637,6 +640,7 @@ export default function HostilePage() {
       mic={{ state: live ? "live" : take.state === "opening" ? "opening" : "ready", over: live ? "" : over.text, kind: live ? undefined : over.kind, stops: turn === 0 ? "Stop and send it to Demos" : "Stop and send your answer", onRecord: press, onStop: take.stop, onOver: startOver, key: take.key }}
       row={take.row}
       him={take.him}
+      bare={plain}
       heading={head}
       onLeave={() => wayOut()}
       leaveLabel={live || between || turn > 0 ? "Leave" : `Back to ${parent.label}`}

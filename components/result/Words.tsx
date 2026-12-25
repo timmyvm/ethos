@@ -7,9 +7,8 @@
  * second time; pressed, each is heard in its moment, and a restart from its first try. Any other
  * word plays from there on, and pressed again as it is being said it stops.
  *
- * Three at the most have a plain line under them: those have a better one, so they play and open it
- * (components/WordSheet.tsx). Whether one has is known before the line is drawn: nobody presses a
- * word to be told that it was the right one.
+ * Three at the most have a plain line under them: those may have a better one, so they play, and open
+ * it if there is (components/WordSheet.tsx). Nobody is told by a sheet that a word was the right one.
  *
  * What each piece is comes from lib/result-words.ts, and the marks are the engine's own, so a
  * pink word is one that was counted. Where nothing can play it a mark is a mark and not a key.
@@ -24,7 +23,7 @@ import { WordSheet } from "@/components/WordSheet";
 import { heardFrom, lastBefore, type Better, type Spoken } from "@/lib/result-words";
 import { curly } from "@/lib/typeset";
 import type { WordAnswer } from "@/lib/words";
-import { askFor, heldAnswer, quietAnswer } from "@/lib/words-client";
+import { answerFor, askFor, heldAnswer } from "@/lib/words-client";
 
 const at = (s: Spoken) => (s.kind === "text" ? null : s.at);
 const chip = (s: Spoken | undefined): boolean => s?.kind === "um" || s?.kind === "pause" || s?.kind === "again";
@@ -33,29 +32,31 @@ const NEAR_S = 0.12;
 
 const askOf = ({ unit }: Better) => askFor(unit.display, unit.sentence, unit.inSentence);
 const swapped = (a: WordAnswer | null | undefined): WordAnswer | null => (a?.verdict === "swap" && a.alternatives.length ? a : null);
-/** as many as a page asks for by itself: somebody who says “thing” twenty times has had it said to them by then */
-const AT_MOST = 8;
-/** Which of them really have a better one: what came with the recording and what this phone has been told already, from the first frame, and the rest as they are answered. A word that is right as it is, and one nobody could be asked about, has no line. */
-function useBetter(words: readonly Spoken[]): ReadonlyMap<number, WordAnswer> {
+/**
+ * Which of them have a better one. What came with the recording and what this phone has been told
+ * already is known from the first frame. The others may have: that is asked when one is pressed and
+ * never before, because it is a question to the service that writes the feedback, one a word, and a
+ * page of somebody's words would ask it eight times to be looked at. One that turns out to be right
+ * as it is only sounds, like any other, and its line goes: nobody is shown a sheet to be told so.
+ */
+function useBetter(words: readonly Spoken[]) {
   const some = useMemo(() => words.flatMap((w, i) => (w.kind === "word" && w.better ? [{ i, better: w.better }] : [])), [words]);
-  const [told, setTold] = useState<ReadonlyMap<number, WordAnswer>>(new Map());
-  const here = useMemo(() => new Map(some.flatMap(({ i, better }) => { const a = swapped(better.known ?? heldAnswer(askOf(better))); return a ? [[i, a] as const] : []; })), [some]);
-  useEffect(() => {
-    setTold(new Map());
-    const asks = new AbortController();
-    void (async () => {
-      let asked = 0;
-      for (const { i, better } of some) {
-        if (better.known || heldAnswer(askOf(better))) continue;
-        if (++asked > AT_MOST) return;
-        const a = swapped(await quietAnswer(askOf(better), asks.signal));
-        if (asks.signal.aborted) return;
-        if (a) setTold((was) => new Map(was).set(i, a));
-      }
-    })();
-    return () => asks.abort();
-  }, [some]);
-  return useMemo(() => new Map([...here, ...told]), [here, told]);
+  const [told, setTold] = useState<ReadonlyMap<number, WordAnswer | null>>(new Map());
+  useEffect(() => setTold(new Map()), [some]);
+  const known = useMemo(() => new Map(some.flatMap(({ i, better }) => { const a = better.known ?? heldAnswer(askOf(better)); return a ? [[i, swapped(a)] as const] : []; })), [some]);
+  const asks = useRef<AbortController | null>(null);
+  useEffect(() => () => asks.current?.abort(), [some]);
+  /** What there is to say about it, asked if it has to be. Undefined where nobody could be, and then its line stays. */
+  const ask = useCallback(async (i: number, better: Better): Promise<WordAnswer | null | undefined> => {
+    asks.current?.abort();
+    const mine = (asks.current = new AbortController());
+    const a = await answerFor(askOf(better), mine.signal).catch(() => undefined);
+    if (mine.signal.aborted || a === undefined) return undefined;
+    setTold((was) => new Map(was).set(i, swapped(a)));
+    return swapped(a);
+  }, []);
+  const all = useMemo(() => new Map([...known, ...told]), [known, told]);
+  return { known: all, ask };
 }
 
 export function Words({ words: said, take, sound, seconds, repId = null, doorToWords = true }: {
@@ -69,9 +70,11 @@ export function Words({ words: said, take, sound, seconds, repId = null, doorToW
   /** the sheet's row to Say it better goes there: not in the middle of a result */
   doorToWords?: boolean;
 }) {
-  const known = useBetter(said);
-  /* the others are only words, and play on from where they were said */
-  const words = useMemo(() => said.map((w, i): Spoken => (w.kind === "word" && w.better && !known.has(i) ? { ...w, better: null } : w)), [said, known]);
+  const { known, ask } = useBetter(said);
+  /* one that is right as it is is only a word, and plays on from where it was said */
+  const words = useMemo(() => said.map((w, i): Spoken => (w.kind === "word" && w.better && known.get(i) === null ? { ...w, better: null } : w)), [said, known]);
+  /** the one that is being asked about */
+  const [asking, setAsking] = useState<number | null>(null);
   const [open, setOpen] = useState<{ better: Better; answer: WordAnswer; part: { from: number; until: number } | null; i: number } | null>(null);
   const [current, setCurrent] = useState(0);
   const els = useRef(new Map<number, HTMLElement>());
@@ -108,8 +111,12 @@ export function Words({ words: said, take, sound, seconds, repId = null, doorToW
     setCurrent(i);
     const part = plays ? heardFrom(w, seconds) : null;
     if (w.kind === "word" && w.better) {
-      if (part?.until !== undefined) take.play(part.from, part.until);
-      return setOpen({ better: w.better, answer: known.get(i)!, part: part?.until === undefined ? null : { from: part.from, until: part.until }, i });
+      const { better } = w, alone = part?.until === undefined ? null : { from: part.from, until: part.until };
+      if (alone) take.play(alone.from, alone.until);
+      const has = known.get(i), show = (answer: WordAnswer) => setOpen({ better, answer, part: alone, i });
+      if (has) return show(has);
+      setAsking(i);
+      return void ask(i, better).then((a) => { setAsking((was) => (was === i ? null : was)); if (a) show(a); });
     }
     if (!part) return;
     /* it is this one that is sounding: that is the press that stops it */
@@ -140,7 +147,7 @@ export function Words({ words: said, take, sound, seconds, repId = null, doorToW
           if (w.kind === "pause") return <Fragment key={i}><span {...bind(i)} data-pause-moment="" className="spoken"><PauseChip len={w.len} first={alone} /></span>{" "}</Fragment>;
           if (w.kind === "um") return <span key={i} {...bind(i)} data-word-mark="filler" className="spoken"><UmChip first={alone}>{curly(w.text)}</UmChip><span className="sr-only">, counted</span></span>;
           if (w.kind === "again") return <span key={i} {...bind(i)} data-word-mark="restart" className="spoken"><RestartChip first={alone}>{curly(w.text)}</RestartChip><span className="sr-only">, said again</span></span>;
-          return <span key={i} {...bind(i)} data-better={w.better ? "" : undefined} aria-haspopup={w.better ? "dialog" : undefined} data-open={open?.i === i ? "" : undefined} className="spoken">{w.better ? <><u>{curly(w.text)}</u><span className="sr-only">, has a better one</span>{curly(w.stop)}</> : curly(w.text + w.stop)}</span>;
+          return <span key={i} {...bind(i)} data-better={w.better ? "" : undefined} aria-haspopup={w.better ? "dialog" : undefined} data-open={open?.i === i || asking === i ? "" : undefined} aria-busy={asking === i || undefined} className="spoken">{w.better ? <><u>{curly(w.text)}</u><span className="sr-only">, has a better one</span>{curly(w.stop)}</> : curly(w.text + w.stop)}</span>;
         })}
       </div>
       {open ? <WordSheet unit={open.better.unit} answer={open.answer} take={plays ? take : null} part={open.part} repId={repId} doorToWords={doorToWords} onClose={() => setOpen(null)} /> : null}

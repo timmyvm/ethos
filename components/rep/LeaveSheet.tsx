@@ -22,6 +22,8 @@ export function LeaveSheet(p: {
   stay?: string;
   /** the red words under it */
   go?: string;
+  /** Whether what they said goes for good. It is in the line (lib/rep-screen.ts), and nothing is drawn from it here. */
+  goes?: boolean;
   /** what it asked has been answered, or no longer matters, and the page stays: it goes down by itself */
   settled?: boolean;
   /** the mic is open under it, so nothing about it is felt */

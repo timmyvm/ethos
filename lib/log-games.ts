@@ -1,14 +1,15 @@
 /**
- * The games' side of the Log (components/log/GamesList.tsx): every game they have
- * played, and each time they played it, newest first.
+ * The games' side of the Log (components/log/GamesList.tsx): every time they played,
+ * newest first, whichever game it was.
  *
  *  - It is called what they talked about, as every recording is: the question that was
  *    drawn, the boss's topic, the claim they held.
- *  - How it went is said first, and whether they won, in the words the result had.
+ *  - Which game it was and how it went is under that, in the words the result had, and
+ *    whether they won.
  *  - Its number is the game's own, because that is the one to compare: how long was left
  *    on the clock, how long they held their pause, how many of the boss's points. The
- *    Ethos number of the same recording is on the other side.
- *  - The week's boss is one a week: the first of that week with a number, or else the
+ *    score of the same recording is on the other side, and on its own page.
+ *  - The week's boss is one a week: the first of that week with a score, or else the
  *    first, as Games counts it (lib/boss.ts `takeThisWeek`).
  *
  * Whether one was won is asked of whoever decided it on the result (lib/round-copy.ts,
@@ -18,12 +19,12 @@
 
 import { isBossTake } from "./boss";
 import { beatenBosses, coverageOf } from "./boss-fight";
-import { GAMES, gameOfLessonId, type Game } from "./games";
+import { gameOfLessonId, type Game } from "./games";
 import { HOSTILE_TAKE_ID, hostileRecordOf } from "./hostile";
-import { ladderState, type LadderRow } from "./ladder";
 import { weekStart } from "./level";
 import { LINE_MOST, placesFor, recordingTopic } from "./log";
 import { BEAT_MIN_S } from "./metrics";
+import { DEAD_AIR_S } from "./pause-quality";
 import { topicFromLessonId } from "./rep-config";
 import { INTERVIEW_WINDOW, type GameRound, type InterviewRound, type QaRound, type RushRound } from "./round";
 import { clock, clockTenth, decidingCutIn, gapSecs, roundReveal, secs } from "./round-copy";
@@ -42,33 +43,34 @@ export interface GameTake {
   round?: unknown;
 }
 
-/** How one went: in words, in the game's own number, and whether it was won. */
-export interface Went { verdict: string | null; number: string | null; won: boolean }
-const NOTHING_KNOWN: Went = { verdict: null, number: null, won: false };
+/** How one went: in words, in the game's own number, how much of what the game asks for that is, from nought to one, and whether it was won. */
+export interface Went { verdict: string | null; number: string | null; much: number; won: boolean }
+const NOTHING_KNOWN: Went = { verdict: null, number: null, much: 0, won: false };
+const share = (part: number, of: number) => Math.min(1, Math.max(0, part / of));
 
 /** They held their pause after he cut in, or they did not. */
 function interrupted(r: QaRound, won: boolean): Went {
   const f = decidingCutIn(r);
-  if (!f) return { verdict: "Stopped before he cut in", number: null, won };
-  const number = f.gap === null ? "0s" : gapSecs(f);
-  if (f.verdict === "through" || f.gap === null || f.gap < BEAT_MIN_S) return { verdict: "Talked over Demos", number, won };
-  if (f.verdict === "filled") return { verdict: !f.fillerWord ? "Filled it with a sound" : /^u[mh]+$/i.test(f.fillerWord) ? `Filled it with an ${f.fillerWord.toLowerCase()}` : `Filled it with “${f.fillerWord}”`, number, won };
-  if (f.verdict === "held") return { verdict: won ? "Held it" : "Held it, then stopped", number, won };
-  return { verdict: f.verdict === "long" ? "Paused too long" : "Came back too soon", number, won };
+  if (!f) return { verdict: "Stopped before I cut in", number: null, much: 0, won };
+  const number = f.gap === null ? "0s" : gapSecs(f), much = share(f.gap ?? 0, DEAD_AIR_S);
+  if (f.verdict === "through" || f.gap === null || f.gap < BEAT_MIN_S) return { verdict: "Talked over me", number, much, won };
+  if (f.verdict === "filled") return { verdict: !f.fillerWord ? "Filled it with a sound" : /^u[mh]+$/i.test(f.fillerWord) ? `Filled it with an ${f.fillerWord.toLowerCase()}` : `Filled it with “${f.fillerWord}”`, number, much, won };
+  if (f.verdict === "held") return { verdict: won ? "Held it" : "Held it, then stopped", number, much, won };
+  return { verdict: f.verdict === "long" ? "Paused too long" : "Came back too soon", number, much, won };
 }
 
-/** How long was left when they had finished, or how long the clock had when it finished them. */
+/** How long was left when they had finished, or how long the clock had when it finished them. The bar is how much of the clock they used. */
 function speedRush(r: RushRound, won: boolean): Went {
-  if (r.stoppedBy === "clock" || r.lastWord === null) return { verdict: "The clock got you", number: clock(r.cap), won: false };
-  return { verdict: won ? "Beat the clock" : r.lastWord < r.cap / 2 ? "Stopped too early" : "Cut it too fine", number: secs(r.spare ?? Math.max(0, r.cap - r.lastWord)), won };
+  if (r.stoppedBy === "clock" || r.lastWord === null) return { verdict: "The clock got you", number: clock(r.cap), much: 1, won: false };
+  return { verdict: won ? "Beat the clock" : r.lastWord < r.cap / 2 ? "Stopped too early" : "Cut it too fine", number: secs(r.spare ?? Math.max(0, r.cap - r.lastWord)), much: share(r.lastWord, r.cap), won };
 }
 
 /** Where their last word fell. */
 function interview(r: InterviewRound, won: boolean): Went {
-  const last = r.lastWord ?? r.durationS;
-  if (won) return { verdict: "Right on time", number: clock(last), won };
-  if (last < INTERVIEW_WINDOW[0]) return { verdict: "Too short", number: clock(last), won };
-  return { verdict: "Too long", number: r.stoppedBy === "clock" ? clock(r.cap) : clockTenth(last), won };
+  const last = r.lastWord ?? r.durationS, much = share(last, r.cap);
+  if (won) return { verdict: "Right on time", number: clock(last), much, won };
+  if (last < INTERVIEW_WINDOW[0]) return { verdict: "Too short", number: clock(last), much, won };
+  return { verdict: "Too long", number: r.stoppedBy === "clock" ? clock(r.cap) : clockTenth(last), much, won };
 }
 
 /** A round as it was measured. One stored in a shape this build does not read says nothing, and never something wrong. */
@@ -83,12 +85,12 @@ export function roundWent(game: Game, round: unknown): Went {
   }
 }
 
-/** The boss: how many of his points. Where nobody checked them there is only the number he was held to. */
+/** The boss: how many of his points. Where nobody checked them there is only the score he was held to. */
 export function bossWent(r: GameTake, won: boolean): Went {
-  if (r.ethos_index === null) return { verdict: "Too short to count", number: null, won: false };
+  if (r.ethos_index === null) return { verdict: "Too short to count", number: null, much: 0, won: false };
   const of = topicFromLessonId(r.lesson_id)?.truth.length ?? 0;
-  const share = coverageOf(r);
-  return { verdict: won ? "Beat him" : "He’s still standing", number: share === null || !of ? String(r.ethos_index) : `${Math.round(share * of)} of ${of}`, won };
+  const covered = coverageOf(r), checked = covered !== null && of > 0;
+  return { verdict: won ? "Beat him" : "He’s still standing", number: checked ? `${Math.round(covered * of)} of ${of}` : String(r.ethos_index), much: checked ? share(covered, 1) : share(r.ethos_index, 1000), won };
 }
 
 /** Hostile: how well they held their side, out of a hundred. */
@@ -96,24 +98,21 @@ function hostileWent(round: unknown): Went {
   const held = hostileRecordOf(round)?.verdict.held.score;
   if (held === undefined) return NOTHING_KNOWN;
   const won = hostileWon(held);
-  return { verdict: won ? "Held your ground" : "Gave some ground", number: String(held), won };
+  return { verdict: won ? "Held your ground" : "Gave some ground", number: String(held), much: share(held, 100), won };
 }
 
 /** One time they played, as a row of the list says it. */
 export interface Played extends Went {
   id: string;
-  at: string;
+  created_at: string;
+  /** "boss", "hostile", or the game's own id (lib/games.ts) */
+  game: string;
+  /** "The boss", "Hostile Q&A", "Interrupted" */
+  name: string;
   /** what they talked about */
   title: string;
   /** the one that is the best of its game, where one can be better than another by its own number */
   best: boolean;
-}
-export interface PlayedGame {
-  id: string;
-  name: string;
-  /** how far up it they have got: "Level 2", "Mastered" */
-  fact: string | null;
-  rows: Played[];
 }
 
 const time = (r: { created_at: string }) => Date.parse(r.created_at);
@@ -140,53 +139,37 @@ export function bossWeeks(rows: readonly GameTake[]): GameTake[] {
 const topic = (r: GameTake, mode: "daily" | "boss" = "daily") => recordingTopic({ lesson_id: r.lesson_id, mode, round: r.round });
 
 /**
- * Every game they have played, in the order Games has them: the week's boss, the
- * free ones, then the other two. One nobody has played is not here, and nothing is
- * held back by a plan: a game's rounds are how its levels open.
+ * Every time they have played, the newest first, one game or another. Nothing is held
+ * back by a plan: a game's rounds are how its levels open.
  */
-export function playedGames(read: readonly GameTake[], now: Date = new Date()): PlayedGame[] {
+export function gamesPlayed(read: readonly GameTake[]): Played[] {
   /* a row that came in both reads is one row */
   const rows = [...new Map(read.map((r) => [r.id, r])).values()];
-  const out: PlayedGame[] = [];
-
-  const weeks = bossWeeks(rows);
-  if (weeks.length) {
-    const beaten = beatenBosses(rows);
-    const best = bestBy(weeks, (r) => (r.ethos_index === null ? null : coverageOf(r)));
-    out.push({ id: "boss", name: "Weekly boss", fact: null, rows: weeks.map((r) => ({ id: r.id, at: r.created_at, title: topic(r, "boss"), best: r.id === best, ...bossWent(r, beaten.has(r.id)) })) });
-  }
-
-  for (const id of [...GAMES.filter((g) => !g.premium).map((g) => g.id), "hostile", ...GAMES.filter((g) => g.premium).map((g) => g.id)]) {
-    if (id === "hostile") {
-      const takes = newestFirst(rows.filter((r) => r.lesson_id === HOSTILE_TAKE_ID));
-      const best = bestBy(takes, (r) => hostileRecordOf(r.round)?.verdict.held.score ?? null);
-      if (takes.length) out.push({ id, name: "Hostile Q&A", fact: null, rows: takes.map((r) => ({ id: r.id, at: r.created_at, title: topic(r), best: r.id === best, ...hostileWent(r.round) })) });
-      continue;
-    }
-    const game = GAMES.find((g) => g.id === id)!;
-    const takes = newestFirst(rows.filter((r) => gameOfLessonId(r.lesson_id)?.id === id));
-    if (!takes.length) continue;
-    const ladder = ladderState(rows as readonly LadderRow[], id, now);
-    out.push({ id, name: game.name, fact: ladder.mastered ? "Mastered" : `Level ${ladder.open}`, rows: takes.map((r) => ({ id: r.id, at: r.created_at, title: topic(r), best: false, ...roundWent(game, r.round) })) });
-  }
-  return out;
+  const weeks = bossWeeks(rows), beaten = beatenBosses(rows);
+  const bestBoss = bestBy(weeks, (r) => (r.ethos_index === null ? null : coverageOf(r)));
+  const hostile = rows.filter((r) => r.lesson_id === HOSTILE_TAKE_ID);
+  const bestHeld = bestBy(hostile, (r) => hostileRecordOf(r.round)?.verdict.held.score ?? null);
+  return [
+    ...weeks.map((r): Played => ({ id: r.id, created_at: r.created_at, game: "boss", name: "The boss", title: topic(r, "boss"), best: r.id === bestBoss, ...bossWent(r, beaten.has(r.id)) })),
+    ...hostile.map((r): Played => ({ id: r.id, created_at: r.created_at, game: "hostile", name: "Hostile Q&A", title: topic(r), best: r.id === bestHeld, ...hostileWent(r.round) })),
+    ...rows.flatMap((r): Played[] => {
+      const game = gameOfLessonId(r.lesson_id);
+      return game ? [{ id: r.id, created_at: r.created_at, game: game.id, name: game.name, title: topic(r), best: false, ...roundWent(game, r.round) }] : [];
+    }),
+  ].sort((a, b) => time(b) - time(a));
 }
 
-/** Every time they played, oldest first, and which game it was. */
-export function everyGame(games: readonly PlayedGame[]): (Played & { game: string })[] {
-  return games.flatMap((g) => g.rows.map((r) => ({ ...r, game: g.name }))).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+/** The lowest a bar of it stands: nobody's worst is nothing. */
+const LEAST = 1 / 3;
+/** The line over the list, the oldest first: a bar each time they played, as tall as its own number is. Past as many as it has places for it is the newest of them. */
+export function gamesLine(newestFirst: readonly Played[]): { bars: { r: Played; h: number }[]; places: number } {
+  const shown = newestFirst.slice(0, LINE_MOST).reverse();
+  return { bars: shown.map((r) => ({ r, h: LEAST + (1 - LEAST) * r.much })), places: placesFor(shown.length) };
 }
 
-/** The line over the list: a bar each time they played, tall where they won. Past as many as it has places for it is the newest of them. */
-export function gamesLine(played: readonly (Played & { game: string })[]): { bars: { r: Played & { game: string }; h: number }[]; places: number } {
-  const shown = played.slice(-LINE_MOST);
-  return { bars: shown.map((r) => ({ r, h: r.won ? 1 : LOST })), places: placesFor(shown.length) };
-}
-const LOST = 0.4;
-
-/** After how many there are: "13 games. You won 9." A nought is never said. */
-export function gamesCaption(played: readonly Pick<Played, "won">[]): string {
+/** The number over it is how many they won: "9", "won of 13 games". Where that is none it is how many there have been, because a nought is never said. */
+export function gamesCaption(played: readonly Pick<Played, "won">[]): { number: string; is: string; back: string } {
   const n = played.length, won = played.filter((r) => r.won).length;
-  const games = n === 1 ? "game" : "games";
-  return !won ? `${games} so far` : n === 1 ? "game. You won it." : won === n ? "games. You won them all." : `${games}. You won ${won}.`;
+  if (!won) return { number: String(n), is: n === 1 ? "game so far" : "games so far", back: n === 1 ? "1 game" : `all ${n}` };
+  return { number: String(won), is: n === 1 ? "game, and you won it" : won === n ? "games, and you won them all" : `won of ${n} games`, back: `${won} won` };
 }

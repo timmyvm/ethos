@@ -273,11 +273,13 @@ describe("what in the row can be pressed", () => {
   });
 
   it("asks for the yes to the AI services itself, where that is all a recording is waiting for", () => {
-    const { row, text } = draw({ waiting: { ...TAKE, consent: true } });
-    expect(row).toMatch(/^<button[^>]*aria-haspopup="dialog"/);
-    expect(text).toContain("It needs your yes first");
-    /* with no network there is nothing a yes would do, and the Log is where it can be heard or deleted */
-    expect(draw({ waiting: { ...TAKE, consent: true }, online: false }).row).toMatch(/^<a[^>]*href="\/history"/);
+    /* with a signal or without: said with none, the yes waits on the phone, and from then on it does send itself (lib/ai-consent.ts) */
+    for (const online of [true, false]) {
+      const { row, text } = draw({ waiting: { ...TAKE, consent: true }, online });
+      expect(row).toMatch(/^<button[^>]*aria-haspopup="dialog"/);
+      expect(text).toContain("It needs your yes before it can go");
+      expect(text).not.toContain("sends itself");
+    }
   });
 
   it("and what is only news is only words", () => {

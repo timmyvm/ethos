@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { createElement } from "react";
 import { describe, expect, it } from "vitest";
-import { GIVE_ART } from "@/components/premium/Gives";
+import { Crate } from "@/components/premium/Crate";
 import { Leaf } from "@/components/premium/Leaf";
 import { PlanBody, mends } from "@/components/premium/PlanBody";
 import { Price } from "@/components/premium/Price";
@@ -10,6 +10,7 @@ import { Steps } from "@/components/premium/Steps";
 import { StandsOn } from "@/components/ui/StandsOn";
 import { planSays, planView } from "./plan-view";
 import { FIRST_PRICE_CENTS, LADDER_CENTS } from "./pricing";
+import { webGives } from "./paywall-gives";
 import { ACTS, APP, PLAN, TODAY, WEB, apple, html, read, row } from "./test-stubs/premium-sheets";
 
 /**
@@ -137,23 +138,41 @@ describe("the one coloured ground (DESIGN.md: royal means paid)", () => {
     for (const f of ["components/premium/Moments.tsx", "components/premium/ManageSheet.tsx", "components/premium/PlanBody.tsx"]) expect(code(f)).not.toMatch(/PremiumSheet\b(?!")|coloured/);
   });
 
-  it("nothing on it was earned: no green anywhere, and what is gold on a picture is silver here", () => {
-    const hue = (hex: string) => {
-      const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
-      const max = Math.max(r, g, b), d = max - Math.min(r, g, b);
-      if (d < 0.25) return null;
-      return (60 * (max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4)) % 360;
-    };
-    const drawn = Object.values(GIVE_ART).map((art) => html(createElement("i", null, art))).join("");
-    const fills = [...new Set([...drawn.matchAll(/(?:fill|stroke)="(#[0-9a-f]{6})"/g)].map((m) => m[1]))];
-    expect(fills.length).toBeGreaterThan(8);
-    const earned = fills.filter((f) => { const h = hue(f); return h !== null && ((h > 38 && h < 70) || (h > 90 && h < 165)); });
-    for (const f of earned) expect(CSS, f).toContain(`.royal [fill="${f}"]`);
+  it("nothing on it was earned: no gold and no green, in any state, nor on what stands in the crate", () => {
     for (const [name, el] of EVERY) expect(html(el), name).not.toMatch(/\b(text|bg|border)-(good|gold)\b|--good|--gold/);
+    expect(code("components/premium/Crate.tsx")).not.toMatch(/#ffc21a|#e09e00|#f5600a/i);
   });
 
   it("there is nothing to hurry anybody: no clock, no countdown, no crossed-out price", () => {
     for (const f of ["components/premium/WebPages.tsx", "components/premium/AppPages.tsx"]) expect(code(f)).not.toMatch(/setInterval|countdown|line-through|<del|<s>/i);
+  });
+});
+
+describe("what Premium opens, as a crate of records (components/premium/Crate.tsx)", () => {
+  const drawn = html(createElement(Crate, { rows: webGives(true).crate, title: "Ethos Premium", id: "crate" }));
+  it("is the first thing on what is for sale, on both sheets, under the price and over the plans; and on no other page", () => {
+    for (const el of [APP.trial, APP.noTrial, APP.loading, WEB.rest]) {
+      const at = ["<h2", 'data-look="paywall-crate"', "<h3", el === WEB.rest ? 'role="slider"' : 'data-look="paywall-plans"', 'class="shelf '].map((what) => html(el).indexOf(what));
+      expect(at.every((i) => i > 0)).toBe(true);
+      expect([...at].sort((a, b) => a - b)).toEqual(at);
+    }
+    for (const k of ["lost", "pending", "kept", "refused", "other", "account", "have", "in", "inTrial"]) expect(html(APP[k]), k).not.toMatch(/paywall-crate/);
+  });
+
+  it("four sleeves, each a key that says whether it is up, and its second line is heard only then", () => {
+    expect(drawn.match(/<button type="button" data-press="row"[^>]* aria-expanded="false" class="sleeve"/g)).toHaveLength(4);
+    expect(drawn.match(/<small aria-hidden="true">/g)).toHaveLength(4);
+    expect(code("components/premium/Crate.tsx")).toMatch(/<small aria-hidden=\{open === i \? undefined : "true"\}>/);
+  });
+
+  it("the subscription's own title is painted on it, and names the plans (App Review 3.1.2)", () => {
+    expect(html(APP.trial)).toMatch(/<h3 id="paywall-plans-head" class="crate-front">.*?<span>Ethos Premium<\/span>/);
+    expect(html(APP.trial)).toMatch(/data-look="paywall-plans" aria-labelledby="paywall-plans-head"/);
+  });
+
+  it("what a narrow phone has no room for in it is a line further down, and only there", () => {
+    expect(CSS).toMatch(/@media \(max-width: 349px\) \{ \.crate \{ --n: 3 !important; \}.*\.crate li:nth-child\(n \+ 4\) \{ display: none; \}.*\.sell-line\[data-fourth\] \{ display: block; \} \}/);
+    expect(CSS).toMatch(/\n\.sell-line\[data-fourth\] \{ display: none; \}/);
   });
 });
 
@@ -254,7 +273,7 @@ describe("the trial is said only where it is true", () => {
 
   it("every date on the sheet comes through sheetDates, which has none once nothing here can start a trial", () => {
     expect(SAYS).toMatch(/const dates = sheetDates\(\{ kind, cancelBy: /);
-    expect(SAYS).toMatch(/const steps = dates && byDate && end \? timelineSteps\(/);
+    expect(SAYS).toMatch(/const when = dates && byDate && end \? trialDates\(/);
   });
 
   it("its reminder books itself once, only on that answer, only where iOS allows it or may be asked, and only in time", () => {
@@ -353,7 +372,7 @@ describe("your plan (components/premium/PlanBody.tsx)", () => {
     /* on its page the question is the page's own: the plan has changed before it has gone, and it went with its row, in one frame */
     const page = code("app/settings/plan/page.tsx");
     expect(page).toMatch(/\{asking \? <Confirm \{\.\.\.asking\} onClose=\{\(\) => setAsking\(null\)\} \/> : null\}/);
-    expect(page.indexOf("{asking ?")).toBeLessThan(page.indexOf("const free ="));
+    expect(page).toMatch(/const page = \(title: ReactNode, children: ReactNode\) => \([\s\S]*?\{asking \?/);
   });
 
   it("where something is the matter there is one key, and it is the one that mends it; in the app none says it can, for a plan bought on the web: it is only looked for again", () => {
@@ -403,6 +422,27 @@ describe("your plan (components/premium/PlanBody.tsx)", () => {
   });
 });
 
+/* Somebody on none (components/premium/PlanLink.tsx, FreeSheet.tsx; app/settings/plan). */
+describe("the free plan", () => {
+  const LINK = code("components/premium/PlanLink.tsx"), FREE = code("components/premium/FreeSheet.tsx"), PAGE = code("app/settings/plan/page.tsx");
+  it("is a sheet over Settings and never a page: its row opens it, and the address of the page goes there", () => {
+    expect(LINK).toMatch(/if \(known && onFree\(view, settled\)\) return <FreeRow \/>;/);
+    expect(PAGE).toMatch(/if \(free && !selling\) router\.replace\(sold\.current \? BACK\.href : FREE_PLAN_HREF\);/);
+    expect(LINK).toMatch(/if \(!url\.searchParams\.has\("plan"\)\) return;/);
+  });
+  it("says what somebody has, and no word about Premium, a price or a code where nothing is for sale", () => {
+    expect(FREE).toMatch(/foot=\{onSale \? <Key tone="royal" data-look="premium-door" onClick=\{onSell\}>/);
+    expect(FREE.replace(/import .*/g, "")).not.toMatch(/"[^"]*(Premium|A\$|code)[^"]*"|`[^`]*(Premium|A\$|code)[^`]*`/);
+  });
+  it("has Restore purchases in the app, on a build that carries the App Store's purchase, and so has the page of a plan", () => {
+    for (const f of [FREE, PAGE]) expect(f).toMatch(/setStore\(carriesStore\(\) && premiumOffered\(true\)\)/);
+  });
+  it("a code is asked for in one place outside the sheet that sells: the foot of Help, in a browser alone, and not of somebody who has Premium", () => {
+    expect(CODE).toMatch(/if \(!codeHere\(native\) \|\| \(has && !open\)\) return null;/);
+    for (const f of [LINK, FREE, PAGE]) expect(f).not.toMatch(/CodeSheet|CODE_COPY/);
+  });
+});
+
 /* On You (components/you/PlanPlace.tsx). */
 describe("the plan's place on You", () => {
   const rowSrc = YOU.slice(YOU.indexOf("export function PlanRow("), YOU.indexOf("export function PlanSheets("));
@@ -430,10 +470,10 @@ describe("the names a camera and a gate find things by", () => {
   it("are all there", () => {
     const drawn = EVERY.map(([, el]) => html(el)).join("") + Object.values(PLAN).map(html).join("");
     for (const look of [
-      "paywall-app", "paywall-web", "paywall-offer", "paywall-allowance", "paywall-benefits", "paywall-more", "paywall-plans", "paywall-plan-price", "paywall-plan-year", "paywall-plan-month", "paywall-plan-week", "paywall-save", "paywall-per-month",
+      "paywall-app", "paywall-web", "paywall-offer", "paywall-allowance", "paywall-benefits", "paywall-crate", "paywall-more", "paywall-plans", "paywall-plan-price", "paywall-plan-year", "paywall-plan-month", "paywall-plan-week", "paywall-save", "paywall-per-month",
       "paywall-timeline", "paywall-questions", "paywall-q-worth", "paywall-q-refund", "paywall-q-forget", "paywall-q-cancel", "paywall-closing", "paywall-no-payment", "paywall-subscribe", "paywall-terms", "restore", "restore-line",
       "paywall-links", "paywall-store-line", "paywall-email", "paywall-lost", "paywall-pending", "paywall-kept", "paywall-check-again", "paywall-refused", "paywall-other", "paywall-youre-in", "paywall-in-line",
-      "paywall-done", "paywall-start", "paywall-price", "paywall-code", "paywall-held", "paywall-card", "paywall-said", "plan-sheet", "plan-cancel", "plan-line", "plan-trial-line", "plan-error", "plan-done", "plan-card", "plan-keep", "plan-receipts", "plan-apple", "cancel-plan", "cancel-keep", "cancel-now",
+      "paywall-done", "paywall-start", "paywall-price", "paywall-month", "paywall-code", "paywall-held", "paywall-card", "paywall-said", "plan-sheet", "plan-cancel", "plan-line", "plan-drops", "plan-trial-line", "plan-error", "plan-done", "plan-card", "plan-keep", "plan-receipts", "plan-apple", "cancel-plan", "cancel-keep", "cancel-now",
     ])
       expect(drawn, look).toContain(`data-look="${look}"`);
     expect(src("components/premium/TrialReminder.tsx")).toContain('data-look="plan-trial-remind"');

@@ -1,15 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { Chevron } from "@/components/press/icons";
 import { Key } from "@/components/press/Key";
 import { useKeysHeight } from "@/components/ui/Confirm";
 import { Field } from "@/components/ui/Field";
 import { codeHere } from "@/lib/app-money";
+import { heldProfile } from "@/lib/client-data";
 import { forgetProfile } from "@/lib/held";
 import { isNativeApp } from "@/lib/native";
 import { MONEY_LINES } from "@/lib/paywall-v2-copy";
 import { CODE_COPY, STORE_COPY } from "@/lib/plan-view";
 import { supabaseBrowser } from "@/lib/supabase-browser";
+import { useNativeApp } from "@/lib/use-native";
 import { NotNow, PremiumSheet } from "./PremiumSheet";
 import { YoureIn } from "./YoureIn";
 
@@ -33,8 +36,8 @@ export interface Code {
 }
 
 /**
- * Premium by invite code (app/api/redeem), for the sheet of its own in Settings, Plan
- * and for the row in the web's Premium sheet. On the web only: the app never takes one,
+ * Premium by invite code (app/api/redeem), for the row in Settings, Help (`CodeRow`)
+ * and for the one in the web's Premium sheet. On the web only: the app never takes one,
  * whatever drew the key (App Review 3.1.1), and the route refuses it there as well.
  *
  * `onIn` hears that it worked the moment it has, wherever the sheet is by then, so the page
@@ -155,8 +158,30 @@ export function CodePage({ code: it, back, onClose }: { code: Pick<Code, "code" 
   );
 }
 
-/** Settings, Plan's "I have an invite code", down to "You’re in". */
-export function CodeSheet({ onClose, onIn }: { onClose: () => void; onIn: () => void }) {
-  const it = useCode(onClose, onIn);
+/** The sheet by itself, down to "You’re in". */
+function CodeSheet({ onClose, onTaken, onIn }: { onClose: () => void; /** they are done with "You’re in" */ onTaken: () => void; /** it worked, wherever the sheet is by then */ onIn: () => void }) {
+  const it = useCode(onTaken, onIn);
   return it.taken ? <YoureIn onClose={it.moveOn} onDone={it.moveOn} /> : <CodePage code={it} onClose={onClose} />;
+}
+
+/**
+ * "I have a code", the last row of Settings, Help: only somebody who was given one goes
+ * looking for it, so it is on no page about money. In a browser alone (the app never takes
+ * one: App Review 3.1.1), and not for somebody this visit has read to have Premium already.
+ */
+export function CodeRow() {
+  const native = useNativeApp();
+  const [has, setHas] = useState(true);
+  const [open, setOpen] = useState(false);
+  useLayoutEffect(() => setHas(!!heldProfile()?.premium), []);
+  if (!codeHere(native) || (has && !open)) return null;
+  return (
+    <>
+      <button type="button" data-look="premium-code-door" aria-haspopup="dialog" className="go-row" onClick={() => setOpen(true)}>
+        <span className="min-w-0 flex-1">{CODE_COPY.row}</span>
+        <Chevron className="flex-none" />
+      </button>
+      {open ? <CodeSheet onIn={() => setHas(true)} onTaken={() => setOpen(false)} onClose={() => setOpen(false)} /> : null}
+    </>
+  );
 }

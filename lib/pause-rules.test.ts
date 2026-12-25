@@ -12,6 +12,7 @@ import {
   rulesNoteTold,
   type RulesRow,
 } from "./pause-rules";
+import { RESTART_RULES } from "./restarts";
 import { countWords } from "./test-stubs/words";
 
 /*
@@ -136,10 +137,11 @@ describe("this phone's memory of the note", () => {
       getItem: (k: string) => store.get(k) ?? null,
       setItem: (k: string, v: string) => void store.set(k, v),
     });
-    expect(rulesNoteTold()).toBe(false);
+    expect(rulesNoteTold()).toBe(0);
     markRulesNoteTold();
-    expect(store.get(RULES_NOTE_KEY)).toBe(String(PAUSE_RULES));
-    expect(rulesNoteTold()).toBe(true);
+    /* whichever was said, everything up to today has been explained */
+    expect(store.get(RULES_NOTE_KEY)).toBe(String(RESTART_RULES));
+    expect(rulesNoteTold()).toBeGreaterThan(PAUSE_RULES);
     vi.stubGlobal("localStorage", {
       getItem: () => {
         throw new Error("refused");
@@ -148,8 +150,26 @@ describe("this phone's memory of the note", () => {
         throw new Error("refused");
       },
     });
-    expect(rulesNoteTold()).toBe(false);
+    expect(rulesNoteTold()).toBe(0);
     expect(() => markRulesNoteTold()).not.toThrow();
+  });
+});
+
+/* 25 December: a restart is counted where somebody would hear one (lib/restarts.ts). It moves a score a third as much as #476 did, and it is said the same way: once, with the two scores. */
+describe("the first recording whose restarts are counted the new way", () => {
+  const before = (index: number, repairs: number, more: object = {}): RulesRow => ({ ethos_index: index, dimensions: { tier1: { pause: 70, repairs }, anchors: {}, tier2: null, pauseRules: PAUSE_RULES, ...more }, mode: "daily" });
+  const answer = { pauseRules: PAUSE_RULES, restartRules: RESTART_RULES, ethosIndex: 673, previousIndex: 640, tier1: { pause: 70, repairs: 90 }, mode: "daily" };
+  it("says so where that is part of the jump", () => {
+    expect(rulesNoteForAnswer(answer, [before(640, 34)], PAUSE_RULES)).toEqual({ kind: "delta", text: "Part of this jump comes from counting restarts more fairly: Restarts went 34 to 90." });
+  });
+  it("and not where it moved too little to be, nor a second time, on this phone or any other", () => {
+    expect(rulesNoteForAnswer(answer, [before(640, 80)], 0)).toBeNull();
+    expect(rulesNoteForAnswer(answer, [before(640, 34)], RESTART_RULES)).toBeNull();
+    expect(rulesNoteForAnswer(answer, [before(620, 90, { restartRules: RESTART_RULES }), before(640, 34)], 0)).toBeNull();
+    expect(rulesNoteForAnswer({ ...answer, restartRules: undefined }, [before(640, 34)], 0)).toBeNull();
+  });
+  it("one note at a time: somebody away since before #476 is told of the pauses", () => {
+    expect(rulesNoteForAnswer({ ...answer, tier1: { pause: 73, repairs: 90 } }, [old(640, 26)], 0)?.text).toMatch(/new pause scoring/);
   });
 });
 

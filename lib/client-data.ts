@@ -99,6 +99,7 @@ export interface RepNumbers extends SubstanceColumns, Pick<RepRow, "id" | "creat
     tier1?: { repairs?: number | null };
     anchors?: { restartCount?: number | null } | null;
     tier2?: { [K in "structure" | "credibility" | "engagement" | "confidence"]?: { score?: number | null } } | null;
+    restartRules?: number | null;
   } | null;
 }
 
@@ -560,12 +561,12 @@ async function readRepSpine(): Promise<RepSpine[]> {
 
 /** Two numbers and four scores out of `dimensions`, which has the coach's sentences in it too. */
 const JUDGED_SCORES = ["structure", "credibility", "engagement", "confidence"] as const;
-const NUMBER_COLUMNS = `id, created_at, duration_s, wpm, filler_count, fillers, pauses, restarts:dimensions->anchors->restartCount, repairs:dimensions->tier1->repairs, ${JUDGED_SCORES.map((k) => `${k}:dimensions->tier2->${k}->score`).join(", ")}`;
-type FlatNumbers = Omit<RepNumbers, "dimensions"> & { dimensions?: RepNumbers["dimensions"]; restarts?: number | null; repairs?: number | null } & { [K in (typeof JUDGED_SCORES)[number]]?: number | null };
+const NUMBER_COLUMNS = `id, created_at, duration_s, wpm, filler_count, fillers, pauses, restarts:dimensions->anchors->restartCount, repairs:dimensions->tier1->repairs, restartRules:dimensions->restartRules, ${JUDGED_SCORES.map((k) => `${k}:dimensions->tier2->${k}->score`).join(", ")}`;
+type FlatNumbers = Omit<RepNumbers, "dimensions"> & { dimensions?: RepNumbers["dimensions"]; restarts?: number | null; repairs?: number | null; restartRules?: number | null } & { [K in (typeof JUDGED_SCORES)[number]]?: number | null };
 /** Back in the places a list's row has them. The look loop's mock answers whole rows, which have them there already. */
-const inPlace = ({ restarts, repairs, structure, credibility, engagement, confidence, ...r }: FlatNumbers): RepNumbers => ({
+const inPlace = ({ restarts, repairs, restartRules, structure, credibility, engagement, confidence, ...r }: FlatNumbers): RepNumbers => ({
   ...r,
-  dimensions: r.dimensions ?? { tier1: { repairs }, anchors: { restartCount: restarts }, tier2: { structure: { score: structure }, credibility: { score: credibility }, engagement: { score: engagement }, confidence: { score: confidence } } },
+  dimensions: r.dimensions ?? { tier1: { repairs }, anchors: { restartCount: restarts }, tier2: { structure: { score: structure }, credibility: { score: credibility }, engagement: { score: engagement }, confidence: { score: confidence } }, ...(restartRules ? { restartRules } : {}) },
 });
 
 /**

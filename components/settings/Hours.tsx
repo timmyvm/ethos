@@ -1,88 +1,100 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
+import { useCallback, useEffect, useRef, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
+import { TapTick } from "@/components/ui/TapTick";
 import { haptic } from "@/lib/haptics";
 
-/** Somebody going along with the arrow keys has stopped on one. */
-const SETTLES_MS = 700;
+/** A key that is held down begins to run after this, and then an hour goes by this often. */
+const HOLD_MS = 380;
+const RUN_MS = 90;
+/** They have stopped on one: nobody is asked for every hour that went by on the way to it. */
+const SETTLES_MS = 600;
 
 /**
- * The hours a reminder can come at, as the line: a dot for each, and the one it comes at is a
- * bar. A thumb anywhere on it has it, and goes along it: the bar is under the thumb from the
- * first frame and there is a tick at every hour. `onOver` hears each of them as it goes by, and
- * null if the page was being scrolled after all; `onHour` hears the one it was let go on.
- * `onThumb` hears where the thumb itself is, and null once it is gone.
+ * An hour, picked with two round keys: a press is an hour, and held down they go by. The
+ * hour is the big thing between the two, and it goes round to the next as a drum does. At
+ * the first hour and the last there is no further to go, and that key is flat.
  *
- * One slider for Tab and for a screen reader, with the arrows, Home and End.
+ * It was fifteen dots a thumb went along, and a thumb covered four of them.
+ *
+ * `onOver` hears each hour as it goes by, and `onHour` the one they stopped on, a moment
+ * later, or as they leave the page. The number is a spin button for a keyboard and a screen
+ * reader: the arrows, Home and End.
  */
-export function HourLine({ hours, value, say, onOver, onHour, onThumb }: { hours: readonly number[]; /** one that is not among them stands nowhere */ value: number; say: (hour: number) => string; onOver: (hour: number | null) => void; onHour: (hour: number) => void; onThumb?: (x: number | null, y?: number) => void }) {
-  const line = useRef<HTMLDivElement>(null);
-  const held = useRef<{ id: number; hour: number } | null>(null);
-  const [grabbed, setGrabbed] = useState(false);
-  const settles = useRef(0);
-  useEffect(() => () => window.clearTimeout(settles.current), []);
-  const at = hours.indexOf(value);
+export function HourKeys({ hours, value, say, onOver, onHour, onPress }: { hours: readonly number[]; /** one that is not among them is still said, and either key leads back to one that is */ value: number; say: (hour: number) => string; onOver: (hour: number) => void; onHour: (hour: number) => void; /** where a finger went down on one of the keys, and null once it is up */ onPress?: (x: number | null, y?: number) => void }) {
+  const at = useRef(value);
+  /** what is to be kept, until it has been */
+  const owed = useRef<number | null>(null);
+  const kept = useRef(onHour);
+  useEffect(() => { kept.current = onHour; if (owed.current === null) at.current = value; });
+  const settles = useRef(0), runs = useRef(0);
+  /** the press the coming click belongs to: it has had its hour already, as the key went down */
+  const pressed = useRef(-Infinity);
 
-  const under = (x: number) => {
-    const { left, width } = line.current!.getBoundingClientRect();
-    return hours[Math.max(0, Math.min(hours.length - 1, Math.floor(((x - left) / Math.max(1, width)) * hours.length)))];
-  };
-  const down = (e: PointerEvent<HTMLDivElement>) => {
-    if (!e.isPrimary || e.button !== 0) return;
-    e.currentTarget.setPointerCapture?.(e.pointerId);
+  const keep = useCallback(() => {
     window.clearTimeout(settles.current);
-    const hour = under(e.clientX);
-    held.current = { id: e.pointerId, hour };
-    setGrabbed(true);
-    haptic("select");
+    const hour = owed.current;
+    owed.current = null;
+    if (hour !== null) kept.current(hour);
+  }, []);
+  const stop = useCallback(() => { window.clearTimeout(runs.current); window.clearInterval(runs.current); }, []);
+  /* a page that is left, or put away, has not forgotten the hour that was on it */
+  useEffect(() => {
+    const away = () => { if (document.visibilityState === "hidden") { stop(); keep(); } };
+    document.addEventListener("visibilitychange", away);
+    return () => { document.removeEventListener("visibilitychange", away); stop(); keep(); };
+  }, [keep, stop]);
+
+  const next = (way: 1 | -1) => (way > 0 ? hours.find((h) => h > at.current) : hours.findLast((h) => h < at.current));
+  const go = (hour: number | undefined): boolean => {
+    if (hour === undefined || hour === at.current) return false;
+    at.current = owed.current = hour;
     onOver(hour);
-    onThumb?.(e.clientX, e.clientY);
+    window.clearTimeout(settles.current);
+    settles.current = window.setTimeout(keep, SETTLES_MS);
+    return true;
   };
-  const move = (e: PointerEvent<HTMLDivElement>) => {
-    const h = held.current;
-    if (!h || h.id !== e.pointerId) return;
-    onThumb?.(e.clientX, e.clientY);
-    const hour = under(e.clientX);
-    if (hour === h.hour) return;
-    h.hour = hour;
-    haptic("detent");
-    onOver(hour);
+  const down = (way: 1 | -1) => (e: PointerEvent<HTMLButtonElement>) => {
+    if (!e.isPrimary || e.button !== 0) return;
+    pressed.current = performance.now();
+    if (!go(next(way))) return;
+    onPress?.(e.clientX, e.clientY);
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    stop();
+    runs.current = window.setTimeout(() => {
+      runs.current = window.setInterval(() => { pressed.current = performance.now(); if (go(next(way))) haptic("detent"); else stop(); }, RUN_MS);
+    }, HOLD_MS);
   };
-  const up = (e: PointerEvent<HTMLDivElement>) => {
-    const h = held.current;
-    if (!h || h.id !== e.pointerId) return;
-    held.current = null;
-    setGrabbed(false);
-    onThumb?.(null);
-    if (e.type === "pointercancel") return onOver(null);
-    onHour(h.hour);
-  };
+  const up = () => { pressed.current = performance.now(); stop(); onPress?.(null); };
+  /* a press that was no finger's: Enter, the space bar, a screen reader's */
+  const click = (way: 1 | -1) => (e: MouseEvent) => { if (e.detail > 0 && performance.now() - pressed.current < 700) return; if (go(next(way))) haptic("detent"); };
   const key = (e: KeyboardEvent) => {
-    const to = { ArrowRight: at + 1, ArrowUp: at + 1, ArrowLeft: at - 1, ArrowDown: at - 1, Home: 0, End: hours.length - 1 }[e.key];
+    const to = { ArrowUp: next(1), ArrowRight: next(1), ArrowDown: next(-1), ArrowLeft: next(-1), Home: hours[0], End: hours[hours.length - 1] }[e.key];
     if (to === undefined) return;
     e.preventDefault();
-    const hour = hours[Math.max(0, Math.min(hours.length - 1, to))];
-    if (hour === value) return;
-    onOver(hour);
-    window.clearTimeout(settles.current);
-    settles.current = window.setTimeout(() => onHour(hour), SETTLES_MS);
+    go(to);
   };
+
+  const all = hours.includes(value) ? hours : [...hours, value].sort((a, b) => a - b);
+  const Way = (way: 1 | -1, name: string, on: boolean) => (
+    <button type="button" className="key hour-key" data-tone="plain" aria-label={name} aria-disabled={on ? undefined : true} data-no={on ? undefined : ""} data-why={on ? undefined : ""} data-look={way > 0 ? "hour-later" : "hour-earlier"} onPointerDown={down(way)} onPointerUp={up} onPointerCancel={up} onLostPointerCapture={up} onClick={click(way)}>
+      <svg viewBox="0 0 28 28" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" aria-hidden="true"><path d={way > 0 ? "M14 4v20M4 14h20" : "M4 14h20"} /></svg>
+      {on ? <TapTick moment="detent" /> : null}
+    </button>
+  );
   return (
-    <div className="hours-room">
-      <div ref={line} role="slider" tabIndex={0} aria-label="When it comes" aria-valuemin={hours[0]} aria-valuemax={hours[hours.length - 1]} aria-valuenow={value} aria-valuetext={say(value)} className="hours" data-held={grabbed ? "" : undefined} data-no-swipe="" data-look="reminder-hours" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={key}>
-        {hours.map((h, i) => <i key={h} data-on={h === value ? "" : undefined} data-by={at >= 0 && Math.abs(i - at) <= 2 && i !== at ? Math.abs(i - at) : undefined} style={{ "--i": i } as CSSProperties} />)}
+    <div className="hour-pick" role="group" aria-label="When it comes" data-no-swipe="">
+      {Way(-1, "An hour earlier", hours.some((h) => h < value))}
+      <div role="spinbutton" tabIndex={0} aria-label="The hour" aria-valuemin={hours[0]} aria-valuemax={hours[hours.length - 1]} aria-valuenow={value} aria-valuetext={say(value)} className="hour-drum" onKeyDown={key}>
+        <span aria-hidden="true" style={{ "--at": all.indexOf(value) } as CSSProperties}>{all.map((h) => <b key={h}><Said>{say(h)}</Said></b>)}</span>
       </div>
-      <p className="ends" aria-hidden="true"><span>{say(hours[0])}</span><span>{say(hours[hours.length - 1])}</span></p>
+      {Way(1, "An hour later", hours.some((h) => h > value))}
     </div>
   );
 }
 
-/** The hour, as big as a page: a drum with all of them on it, which goes round to the one it is at. */
-export function HourDrum({ hours, value, say }: { hours: readonly number[]; value: number; say: (hour: number) => string }) {
-  const all = hours.includes(value) ? hours : [...hours, value].sort((a, b) => a - b);
-  return (
-    <p className="hour-drum" aria-hidden="true">
-      <span style={{ "--at": all.indexOf(value) } as CSSProperties}>{all.map((h) => <b key={h}>{say(h)}</b>)}</span>
-    </p>
-  );
+/** "8 pm", with the 8 as big as the page has room for: a phone that says 20 has nothing after it. */
+function Said({ children }: { children: string }) {
+  const [, n, half] = children.match(/^(\d+)\s*(\D*)$/) ?? [null, children, ""];
+  return <>{n}{half ? <small>{half}</small> : null}</>;
 }

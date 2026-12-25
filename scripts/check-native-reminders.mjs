@@ -203,7 +203,7 @@ for (const theme of ["light", "dark"]) {
       await settle(page);
       const body = await page.locator("main").innerText();
       ok(`${tag}: Reminder holds no placeholder and has the switch`, !placeholder(body) && (await page.getByRole("switch", { name: /Daily reminder/ }).count()) === 1, body.replace(/\s+/g, " ").slice(0, 120));
-      ok(`${tag}: off, there is no hour to pick`, (await page.getByRole("slider").count()) === 0);
+      ok(`${tag}: off, there is no hour to pick`, (await page.getByRole("spinbutton").count()) === 0);
       ok(`${tag}: nothing asked or booked on load`, (await calls(page, "requestPermissions")).length === 0 && (await calls(page, "schedule")).length === 0);
       await shot(page, `notifications-off-${tag}`);
 
@@ -211,24 +211,23 @@ for (const theme of ["light", "dark"]) {
       const walkable = (await page.getByRole("switch", { name: /Daily reminder/ }).count()) === 1;
       if (walkable) {
       await page.getByRole("switch", { name: /Daily reminder/ }).click();
-      await page.getByRole("slider").waitFor({ timeout: 45000 }).catch(() => {});
+      await page.getByRole("spinbutton").waitFor({ timeout: 45000 }).catch(() => {});
       await sleep(900);
       const asked = await calls(page, "requestPermissions");
       const books = await calls(page, "schedule");
       ok(`${tag}: the switch asks iOS from the tap, then books`, asked.length === 1 && books.length >= 1 && asked[0].t < books[0].t);
       const line = (await page.locator(".ring-says p[role=status]").innerText().catch(() => "")).replace(/\s+/g, " ");
-      ok(`${tag}: says between when and when it rings, once, and only if they have not talked`, /^It rings between 8 and 9 pm, once, and only if you haven.t talked\.$/.test(line), line);
+      ok(`${tag}: says between when and when it comes, one a day, and only if they have not talked`, /^One a day, between 8 and 9 in the evening, and only if you haven.t talked\.$/.test(line), line);
       /* the hour is said once on the message, at its right, and never in its title */
       const message = (await page.locator('[data-look="reminder-notice"]').innerText().catch(() => "")).replace(/\s+/g, " ");
-      const says = await page.getByRole("slider").getAttribute("aria-valuetext");
-      ok(`${tag}: on, the fifteen hours are there, and the message says the one it is set to, once`, (await page.locator(".hours > i").count()) === 15 && says === "8 pm" && message.split(says).length === 2, `${says} | ${message}`);
+      const hour = page.getByRole("spinbutton"), says = await hour.getAttribute("aria-valuetext");
+      ok(`${tag}: on, there are fifteen hours to go through, and the message says the one it is set to, once`, (await hour.getAttribute("aria-valuemin")) === "7" && (await hour.getAttribute("aria-valuemax")) === "21" && says === "8 pm" && message.split(says).length === 2, `${says} | ${message}`);
       if (first) judge("switched on at 8 pm", await lastBooking(page), [20, 21]);
       await shot(page, `notifications-on-${tag}`);
 
       if (first) {
         // The hour moves the booking.
-        await page.getByRole("slider").press("ArrowLeft");
-        await page.getByRole("slider").press("ArrowLeft");
+        for (const n of [1, 2]) { await page.getByRole("button", { name: "An hour earlier" }).click(); await sleep(80 * n); }
         await sleep(2000);
         judge("moved to 6 pm", await lastBooking(page), [18, 19, 20]);
         // Send me one now: one, about ten seconds out.
@@ -341,7 +340,7 @@ for (const theme of ["light", "dark"]) {
   const { context, page } = await open({ perm: "missing", hour: 18 });
   await page.goto(`${BASE}/settings`, { waitUntil: "load" });
   await settle(page);
-  ok("a build without the plugin: Settings has no Reminder row", (await page.locator('a[href="/settings/notifications"]').count()) === 0 && (await page.locator('a[href="/settings/plan"]').count()) === 1);
+  ok("a build without the plugin: Settings has no Reminder row", (await page.locator('a[href="/settings/notifications"]').count()) === 0 && (await page.locator('[data-look="settings-plan"]').count()) === 1);
   await shot(page, "settings-old-build-light-390");
   await page.goto(`${BASE}/settings/help`, { waitUntil: "load" });
   await settle(page);

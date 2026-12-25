@@ -2,8 +2,9 @@
  * Which browser's permission furniture to describe when the mic (or
  * camera) is blocked. The steps differ enough that generic advice
  * ("check your settings") reads as a shrug, and a blocked mic is a
- * moment the user is already annoyed. So they are shown the one place to
- * press (`micFix`), and the steps are there for whoever asks for them.
+ * moment the user is already annoyed. So they are given the two or three
+ * that do it, with that browser's own bar drawn at the first (`micBar`), and
+ * what to try when it is blocked all the same only once it is.
  */
 
 export type BrowserFamily =
@@ -48,98 +49,57 @@ export function browserFamily(ua: string, standalone = false): BrowserFamily {
 /** What is drawn of the browser, with the one place to press ringed (components/PermissionHelp.tsx). */
 export type BrowserBar = "safari-phone" | "safari-menu" | "chrome" | "chrome-phone" | "firefox";
 
-/**
- * The shortest way to let the mic in: a drawing of that browser's own bar with one sentence under
- * it, or only the sentence, where there is no bar or nobody knows what it looks like. In the iPhone
- * app there is neither, because its key opens the very page.
- */
-export function micFix(family: BrowserFamily, video: boolean, phone = false): { bar: BrowserBar | null; line: string | null } {
-  const it = video ? "the microphone and camera" : "the microphone";
-  const press = `Press this, then let ${it} in.`;
+/** The bar of that browser, where it has one and somebody knows what it looks like. */
+export function micBar(family: BrowserFamily, phone = false): BrowserBar | null {
   switch (family) {
-    case "ios-app":
-      return { bar: null, line: null };
-    case "ios-safari":
-      return { bar: "safari-phone", line: press };
-    case "safari":
-      return { bar: "safari-menu", line: `Press this, choose Settings for This Website, then let ${it} in.` };
-    case "chromium":
-      return { bar: phone ? "chrome-phone" : "chrome", line: press };
-    case "firefox":
-      return { bar: "firefox", line: press };
-    case "ios-installed":
-      return { bar: null, line: "Close Ethos, open it again, and press Allow when your iPhone asks." };
-    case "ios-other":
-      return { bar: null, line: `In your iPhone’s Settings, find this browser under Apps and turn on ${it}.` };
-    default:
-      return { bar: null, line: `Open your browser’s settings for this page and let ${it} in.` };
+    case "ios-safari": return "safari-phone";
+    case "safari": return "safari-menu";
+    case "chromium": return phone ? "chrome-phone" : "chrome";
+    case "firefox": return "firefox";
+    default: return null;
   }
 }
 
-/** Step-by-step re-enable instructions, one list per family. */
-export function permissionSteps(
-  family: BrowserFamily,
-  video: boolean
-): string[] {
-  const device = video ? "Microphone and Camera" : "Microphone";
+/**
+ * How to let it in again, in the words that browser has on its own buttons: the steps that do it, and,
+ * for somebody who has done them and is still blocked, what else it can be. Trying again is not a step:
+ * the key under them says it.
+ */
+export function permissionSteps(family: BrowserFamily, video: boolean, phone = false): { steps: string[]; more: string[] } {
+  const it = video ? "Microphone and Camera" : "Microphone";
   switch (family) {
     case "ios-safari":
-      return [
+      return {
         /* Apple calls it the Page Menu: aA before iOS 18, a small page since. Since iOS 26 the settings are one more tap in. */
-        `Tap the button at the left of the address`,
-        `Choose Website Settings. It may be behind the three dots`,
-        `Set ${device} to Allow`,
-        `If it isn’t listed there: Settings app → Apps → Safari → ${device}`,
-        // #412: iOS 26.3 to 26.6 can hold the mic after a media reset, with
-        // Allow already set, until the browser is quit (bugs.webkit.org 319706).
-        `Still blocked with Allow set? Swipe Safari (or the app you opened Ethos in) away in the app switcher, then open Ethos again`,
-      ];
+        steps: ["Tap the button at the left of the address", "Choose Website Settings. It may be behind the three dots", `Set ${it} to Allow`],
+        more: [
+          `If it isn’t listed there: Settings app → Apps → Safari → ${it}`,
+          // #412: iOS 26.3 to 26.6 can hold the mic after a media reset, with
+          // Allow already set, until the browser is quit (bugs.webkit.org 319706).
+          "Still blocked with Allow set? Swipe Safari (or the app you opened Ethos in) away in the app switcher, then open Ethos again",
+        ],
+      };
     case "ios-other":
-      return [
-        `Open your iPhone’s Settings app`,
-        `Tap Apps, then the browser you’re in`,
-        `Turn on ${device}`,
-        `Come back here and check again`,
-        `If it’s on already: in the browser’s menu, open this site’s permissions and set ${device} to Allow`,
-      ];
+      return {
+        steps: ["Open your iPhone’s Settings app", "Tap Apps, then the browser you’re in", `Turn on ${it}`],
+        more: [`If it’s on already: in the browser’s menu, open this site’s permissions and set ${it} to Allow`],
+      };
     case "ios-installed":
-      return [
-        `Close Ethos: swipe up from the bottom edge, then swipe Ethos away`,
-        `Open Ethos again and tap Record`,
-        `Tap Allow when your iPhone asks for the ${device.toLowerCase()}`,
-        `If it never asks: Settings app → Apps → Safari → ${video ? "Microphone, then Camera" : "Microphone"}, and choose Ask`,
-      ];
+      return {
+        steps: ["Close Ethos: swipe up from the bottom edge, then swipe Ethos away", "Open Ethos again and tap Talk", `Tap Allow when your iPhone asks for the ${it.toLowerCase()}`],
+        more: [`If it never asks: Settings app → Apps → Safari → ${video ? "Microphone, then Camera" : "Microphone"}, and choose Ask`],
+      };
     case "ios-app":
-      return [
-        `Open the Settings app`,
-        `Tap Apps, then Ethos`,
-        `Turn on ${video ? "Microphone and Camera" : "Microphone"}`,
-        `Come back to Ethos and check again`,
-      ];
+      return { steps: ["Open the Settings app", "Tap Apps, then Ethos", `Turn on ${it}`], more: [] };
     case "safari":
-      return [
-        `In the menu bar, choose Safari → Settings for This Website`,
-        `Set ${device} to Allow`,
-        `Reload the page`,
-      ];
+      return { steps: ["In the menu bar, choose Safari → Settings for This Website", `Set ${it} to Allow`], more: ["If it’s on Allow already: reload the page"] };
     case "firefox":
-      return [
-        `Click the permissions icon left of the address bar`,
-        `Remove the block next to ${device}`,
-        `Reload the page and allow when asked`,
-      ];
+      return { steps: ["Click the permissions icon left of the address bar", `Remove the block next to ${it}`, "Try again, and choose Allow when Firefox asks"], more: ["If it never asks: reload the page"] };
     case "chromium":
-      return [
-        `Click the icon left of the address bar`,
-        `Open Site settings`,
-        `Set ${device} to Allow`,
-        `Come back and check again`,
-      ];
+      return phone
+        ? { steps: ["Tap the icon at the left of the address", "Tap Permissions", `Turn on ${it}`], more: [`If it’s on already: in your phone’s Settings, let this browser use the ${it.toLowerCase()}`] }
+        : { steps: ["Click the icon left of the address bar", "Open Site settings", `Set ${it} to Allow`], more: ["If it’s on Allow already: reload the page"] };
     default:
-      return [
-        `Open your browser’s site settings for this page`,
-        `Set ${device} to Allow`,
-        `Reload and try again`,
-      ];
+      return { steps: ["Open your browser’s site settings for this page", `Set ${it} to Allow`], more: ["If it’s on Allow already: reload the page"] };
   }
 }

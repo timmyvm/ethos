@@ -2,7 +2,7 @@
  * You's reads, made while Today is open (#508, the speed audit's fix 12).
  *
  * You's first open of a visit used to wait on reads Today never made:
- * every XP event (its Level), the lexicon and the auth server's word on
+ * Say it better's list, the lexicon and the auth server's word on
  * whether the session is a guest's, each behind its own preflight (649 ms
  * from Today on mobile data, the slowest tap on the bar). Once Today's
  * own numbers are drawn and the phone is idle, Today asks for them into
@@ -31,14 +31,14 @@
  * The lexicon is no longer one of them: #507 took You's lexicon section
  * away, and Say it better reads the coach's pairs itself (lib/say-store.ts
  * readPairs), so a read of it here was 100 rows no screen drew (the
- * review of the final pass, 18 Nov).
+ * review of the final pass, 18 Nov). Nor is the XP: it is still counted,
+ * and on no screen.
  */
 import { localSessionState } from "./auth";
-import { fetchXp, heldReps, heldXp } from "./client-data";
+import { heldReps } from "./client-data";
 import { GUEST_KEY, held, heldMark, hold } from "./held";
 
 export function warmYou(): void {
-  if (heldXp() === null) void fetchXp().catch(() => {});
   void import("./say-store")
     .then((say) => (say.heldSay() === null ? say.fetchSay() : undefined))
     .catch(() => {});

@@ -1,4 +1,5 @@
 import { TRAIT } from "@/content/traits";
+import { RESTART_RULES, restartRulesOf } from "./restarts";
 import { phoneStore } from "./store";
 
 /**
@@ -26,10 +27,10 @@ export function pauseRulesOf(dimensions: unknown): number {
   return typeof v === "number" && Number.isFinite(v) ? v : 0;
 }
 
-/** A stored take's Pause score (out of 100), or null when it has none. */
-function pauseOf(dimensions: unknown): number | null {
+/** A stored take's score for one of the counted (out of 100), or null when it has none. */
+function scoreOf(dimensions: unknown, key: "pause" | "repairs"): number | null {
   if (!dimensions || typeof dimensions !== "object") return null;
-  const v = (dimensions as { tier1?: { pause?: unknown } }).tier1?.pause;
+  const v = (dimensions as { tier1?: Partial<Record<"pause" | "repairs", unknown>> }).tier1?.[key];
   return typeof v === "number" && Number.isFinite(v) ? Math.round(v) : null;
 }
 
@@ -47,6 +48,14 @@ export interface RulesRow {
  * not show.
  */
 export const RULES_NOTE_MIN = 5;
+/** The same for restarts, which are a third as much of the score: 7.5 of it again (lib/index-score.ts). */
+export const RESTART_NOTE_MIN = 15;
+
+/** A change in how one thing is counted: which mark says it was, how much it has to have moved, and what it is called. */
+interface Change { key: "pause" | "repairs"; rules: number; of: (dimensions: unknown) => number; least: number; new: string }
+const PAUSES: Change = { key: "pause", rules: PAUSE_RULES, of: pauseRulesOf, least: RULES_NOTE_MIN, new: "new pause scoring" };
+/** What is a restart and what is only English (lib/restarts.ts, 25 December). */
+const RESTARTS: Change = { key: "repairs", rules: RESTART_RULES, of: restartRulesOf, least: RESTART_NOTE_MIN, new: "counting restarts more fairly" };
 
 /** This phone has shown the note (the account's memory is the stored mark). */
 export const RULES_NOTE_KEY = "ethos.pauseRules.told";
@@ -85,25 +94,31 @@ export function rulesNote(p: {
   previousIndex: number | null;
   prior: readonly RulesRow[];
   boss?: boolean;
-  told?: boolean;
+  told?: Told;
 }): RulesNote | null {
+  return noteOf(PAUSES, { ...p, now: { ...p.now, score: p.now.pause } });
+}
+/** What this phone has said already: `true` for all of it, or up to which rules (`rulesNoteTold`). */
+type Told = boolean | number;
+
+function noteOf(change: Change, p: { now: { rules: number | null | undefined; index: number | null; score: number }; previousIndex: number | null; prior: readonly RulesRow[]; boss?: boolean; told?: Told }): RulesNote | null {
   const { now } = p;
-  if (p.told) return null;
-  if ((now.rules ?? 0) < PAUSE_RULES || now.index === null) return null;
+  if (p.told === true || Number(p.told ?? 0) >= change.rules) return null;
+  if ((now.rules ?? 0) < change.rules || now.index === null) return null;
   const scored = p.prior.filter((r) => r.ethos_index !== null);
   /* An earlier take is already under these rules: this is not the first. */
-  if (scored.some((r) => pauseRulesOf(r.dimensions) >= PAUSE_RULES)) return null;
-  const pauseNow = Math.round(now.pause);
-  const rose = (then: number | null): then is number => then !== null && pauseNow - then >= RULES_NOTE_MIN;
-  const name = TRAIT.pause.name;
+  if (scored.some((r) => change.of(r.dimensions) >= change.rules)) return null;
+  const is = Math.round(now.score);
+  const rose = (then: number | null): then is number => then !== null && is - then >= change.least;
+  const name = TRAIT[change.key].name;
 
   if (p.previousIndex !== null && now.index > p.previousIndex) {
     const compared = [...scored]
       .reverse()
       .find((r) => r.ethos_index === p.previousIndex && (!p.boss || r.mode === "boss"));
-    const then = compared ? pauseOf(compared.dimensions) : null;
+    const then = compared ? scoreOf(compared.dimensions, change.key) : null;
     if (rose(then)) {
-      return { kind: "delta", text: `Part of this jump comes from new pause scoring: ${name} went ${then} to ${pauseNow}.` };
+      return { kind: "delta", text: `Part of this jump comes from ${change.new}: ${name} went ${then} to ${is}.` };
     }
   }
 
@@ -113,11 +128,11 @@ export function rulesNote(p: {
   );
   const bestIndex = best?.ethos_index ?? 0;
   if (best && bestIndex > 0 && now.index > bestIndex) {
-    const then = pauseOf(best.dimensions);
+    const then = scoreOf(best.dimensions, change.key);
     if (rose(then)) {
       return {
         kind: "best",
-        text: `Part of passing your ${bestIndex} comes from new pause scoring: ${name} went ${then} to ${pauseNow}.`,
+        text: `Part of passing your ${bestIndex} comes from ${change.new}: ${name} went ${then} to ${is}.`,
       };
     }
   }
@@ -127,9 +142,10 @@ export function rulesNote(p: {
 /** What `rulesNoteForAnswer` reads off /api/analyze's answer. */
 interface RulesAnswer {
   pauseRules?: number;
+  restartRules?: number;
   ethosIndex: number | null;
   previousIndex: number | null;
-  tier1?: { pause: number } | null;
+  tier1?: { pause: number; repairs?: number } | null;
   mode?: string | null;
 }
 
@@ -144,16 +160,13 @@ interface RulesAnswer {
 export function rulesNoteForAnswer(
   answer: RulesAnswer,
   prior: readonly RulesRow[] | null | undefined,
-  told: boolean
+  told: Told
 ): RulesNote | null {
   if (!prior || !answer.tier1) return null;
-  return rulesNote({
-    now: { rules: answer.pauseRules, index: answer.ethosIndex, pause: answer.tier1.pause },
-    previousIndex: answer.previousIndex,
-    prior,
-    boss: answer.mode === "boss",
-    told,
-  });
+  const at = { previousIndex: answer.previousIndex, prior, boss: answer.mode === "boss", told }, { pause, repairs } = answer.tier1;
+  /* one thing at a time: where both changed since they were last here, the one that moves a score three times as much */
+  return rulesNote({ ...at, now: { rules: answer.pauseRules, index: answer.ethosIndex, pause } })
+    ?? (repairs === undefined ? null : noteOf(RESTARTS, { ...at, now: { rules: answer.restartRules, index: answer.ethosIndex, score: repairs } }));
 }
 
 /**
@@ -171,12 +184,12 @@ export function rulesNoteShown(
   return note.text;
 }
 
-/** Whether this phone has shown the note; storage that refuses reads as not shown. */
-export function rulesNoteTold(): boolean {
-  return phoneStore.getItem(RULES_NOTE_KEY) === String(PAUSE_RULES);
+/** Up to which rules this phone has said that they changed; storage that refuses reads as none. */
+export function rulesNoteTold(): number {
+  return Number(phoneStore.getItem(RULES_NOTE_KEY)) || 0;
 }
 
-/** Remember on this phone that the note has shown; a refused write is no error. */
+/** Remember on this phone that the note has shown; a refused write is no error. Whichever it was, everything up to today has been explained. */
 export function markRulesNoteTold(): void {
-  phoneStore.setItem(RULES_NOTE_KEY, String(PAUSE_RULES));
+  phoneStore.setItem(RULES_NOTE_KEY, String(RESTART_RULES));
 }

@@ -9,6 +9,7 @@
  * recorder says it (lib/take-outcome.ts, lib/rep-screen.ts), in the same words.
  */
 
+import { saidYes } from "./ai-consent";
 import { BAND_WORD, bandOf, type Band } from "./dimension-rows";
 import { FILLER_LEAD_S, FILLER_TAIL_S } from "./glance";
 import type { HeardMoment } from "./heard";
@@ -43,9 +44,9 @@ export const questionNote = (turn: number): string => `${turn} of ${HOSTILE_ROUN
 export const turnSeconds = (turn: number): number => (turn === 0 ? TAKE_SECONDS : ANSWER_SECONDS);
 
 /** Over the key, and only where there is something to say: the phone is asking about its mic, or an answer will have to wait for the network. */
-export function overKey(p: { waiting: boolean; online: boolean }): { text: string; kind?: "wait" | "offline" } {
+export function overKey(p: { waiting: boolean; online: boolean; /** they have said yes to the two services, so it does send itself. Asked of the phone where nobody says */ sends?: boolean }): { text: string; kind?: "wait" | "offline" } {
   if (p.waiting) return { kind: "wait", text: "Waiting for the mic" };
-  if (!p.online) return { kind: "offline", text: "You’re offline. It\u00a0sends\u00a0itself\u00a0when\u00a0you’re\u00a0online" };
+  if (!p.online) return { kind: "offline", text: `You’re offline. ${(p.sends ?? saidYes()) ? "It\u00a0sends\u00a0itself\u00a0when\u00a0you’re\u00a0online" : "It\u00a0stays\u00a0on\u00a0this\u00a0screen"}` };
   return { text: "" };
 }
 /** A day's rounds, had: what the page says to somebody who got to it all the same. `next` is "tomorrow at 7:24 am". */
@@ -298,5 +299,5 @@ export function quoteOf(quoted: string, most = 60): string {
   return `${curly(cut.slice(0, Math.max(cut.lastIndexOf(" "), 24)).replace(/[.,;:]+$/, ""))}…`;
 }
 
-/** Under its name in the row that opens it: how long it was and where it lives now. Its number is on its own page, because three numbers out of a hundred are on this one. */
-export const openingLine = (seconds: number): string => `${clock(seconds)}, in your Log`;
+/** Under its name in the row that opens it: how long it was, and what it scored, because it is a recording like any other and took one of the day's scores: two people found that out from the Log. With no score left for it, where it lives now. */
+export const openingLine = (seconds: number, score: number | null = null): string => `${clock(seconds)}, ${score === null ? "in your Log" : `scored ${score}`}`;

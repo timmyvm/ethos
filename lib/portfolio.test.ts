@@ -131,7 +131,7 @@ describe("the portfolio", () => {
   it("still has a plan when every question was skipped", () => {
     const plan = buildPortfolio(EMPTY_ANSWERS);
     expect(plan.headline).toBe("Your first month.");
-    expect(plan.lines[1]).toBe("First number: your Ethos number, out of 1000.");
+    expect(plan.lines[1]).toBe("First number: your score, out of 1000.");
     expect(plan.lines[2]).toBe("Then the road, one unit at a time.");
     expect(plan.boss).toBeNull();
     expect(plan.settings).toEqual({ frameStep: false, intros: true, reminderHour: null });

@@ -58,20 +58,20 @@ function markShell(): void {
   }
 }
 
-/** The status bar's text, dark on the light ground and light on the dark one. */
+/** The status bar's text, dark on the light ground and light on the dark one. A game's room has a dark wall right up behind it in both themes, and says so (`data-wall`, components/rep/Room.tsx). */
 async function followTheme(): Promise<void> {
   try {
     const { StatusBar, Style } = await import("@capacitor/status-bar");
     const root = document.documentElement;
     let last: string | null = null;
     const apply = () => {
-      const style = statusBarStyleFor(root.getAttribute("data-theme"));
+      const style = statusBarStyleFor(root.getAttribute("data-wall") ?? root.getAttribute("data-theme"));
       if (style === last) return;
       last = style;
       void StatusBar.setStyle({ style: style === "DARK" ? Style.Dark : Style.Light }).catch(() => {});
     };
     apply();
-    new MutationObserver(apply).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+    new MutationObserver(apply).observe(root, { attributes: true, attributeFilter: ["data-theme", "data-wall"] });
   } catch {
     /* No plugin in this build: the status bar keeps the system's style. */
   }

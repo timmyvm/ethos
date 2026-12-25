@@ -1,6 +1,6 @@
 "use client";
 
-import { type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import type { CSSProperties, MouseEvent, ReactNode } from "react";
 import type { PaywallAsk } from "@/components/Paywall";
 import { Choices } from "@/components/press/Choices";
 import { Key, KeyLink } from "@/components/press/Key";
@@ -9,7 +9,7 @@ import { problemMailto } from "@/content/settings-help";
 import { isNativeApp } from "@/lib/native";
 import { TRIAL_REMINDER_HOUR, trialReminderAt, type TrialBooking } from "@/lib/native-reminders";
 import type { StoreProduct } from "@/lib/native-store";
-import { appGives, givesLine, type SpineFacts } from "@/lib/paywall-gives";
+import { FREE_GIVES, appGives, type SpineFacts } from "@/lib/paywall-gives";
 import {
   CANCEL_ANSWER,
   MONEY_COPY,
@@ -21,7 +21,7 @@ import {
   planTerms,
   saveLine,
   sheetDates,
-  timelineSteps,
+  trialDates,
   trialLine,
   trialTap,
   trialTitle,
@@ -32,16 +32,17 @@ import {
   type MoneyLine,
   type ReminderReach,
   type SheetKind,
-  type TimelineStep,
 } from "@/lib/paywall-v2-copy";
-import { APPLE_EULA_URL, PAYWALL_COPY, STORE_COPY, shortDate } from "@/lib/plan-view";
+import { APPLE_EULA_URL, PAYWALL_COPY, STORE_COPY, shortDate, wholeDates } from "@/lib/plan-view";
 import { PERIOD_WORDS, PREMIUM_MONTHLY, PREMIUM_YEARLY } from "@/lib/premium-plans";
 import { formatHour } from "@/lib/time-label";
 import { cancelBy, cancelByLabel, trialEnd, trialOffer } from "@/lib/trial";
 import { authHref } from "@/lib/use-paywall-return";
-import { Fold, Gives, MoreGives } from "./Gives";
+import { Crate } from "./Crate";
+import { Fold } from "./Fold";
 import { Held } from "./Held";
-import { Away, HisKey, NotNow, PremiumSheet } from "./PremiumSheet";
+import { Away, ForSale, HisKey, NotNow, PremiumSheet } from "./PremiumSheet";
+import { Rest } from "./Rest";
 import { Restore } from "./Restore";
 import { RollNumber } from "./RollNumber";
 import { Said } from "./Said";
@@ -55,13 +56,14 @@ import { YoureIn } from "./YoureIn";
  * (lib/premium-words.test.ts).
  *
  * Where there is a trial the title is the offer, how long it is free and what it costs
- * after that in one size, and it turns to the plan that is picked. Under it what opens,
- * the trial in three days side by side, and the three plans with Yearly picked. At the
- * foot, whatever is scrolled, what pressing the key agrees to (3.1.2: that nothing is
- * due today, the trial and what it turns into, the plan's price and period, that it
- * renews by itself, where to cancel, and the Terms of Use and Privacy it is under), a
- * line of its own for whatever went wrong, the key, and the way out. Further down: all
- * of what it opens, the questions, and Restore.
+ * after that in one size, and it turns to the plan that is picked. Under it what opens, as
+ * a crate of records (Crate.tsx), the trial's dates in a sentence, and the three plans with
+ * Yearly picked. All of that goes by whole under a thumb. At the foot, whatever is scrolled,
+ * what pressing the key agrees to (3.1.2: that nothing is due today, the trial and what it
+ * turns into, the plan's price and period, that it renews by itself, where to cancel, and
+ * the Terms of Use and Privacy it is under), a line of its own for whatever went wrong, the
+ * key, and the way out. Further down is only what the crate did not say: what free gives,
+ * the one thing that did not fit in it, the questions, and Restore.
  *
  * A trial is said only when StoreKit offers one to this Apple Account
  * (lib/trial.ts) and NEXT_PUBLIC_APP_TRIAL_COPY is not "off", and never before
@@ -238,15 +240,15 @@ export function AppPages({ headline, taste, first, go, now, store, plans, picked
   const byDate = end ? cancelBy(end, now) : null;
   /* Every date on the sheet comes through here, and there is none once nothing on it can start a trial. */
   const dates = sheetDates({ kind, cancelBy: byDate ? cancelByLabel(byDate, now) : null, endShort: end ? cancelByLabel(end, now) : null });
-  const steps = dates && byDate && end ? timelineSteps({ cancelBy: shortDate(byDate, now), endShort: shortDate(end, now), reach }) : null;
+  const when = dates && byDate && end ? trialDates({ cancelBy: shortDate(byDate, now), endShort: shortDate(end, now), reach }) : null;
   const trial = offer ? trialWords(offer.length) : null;
   const loading = store === "loading";
   /* Before StoreKit has answered nothing says a trial, but the sheet has the shape it will most likely have: most people who open it have never had one. */
   const hopes = loading && copyOn;
   const working = store === "busy" || store === "restoring" || store === "checking";
-  const gives = appGives(spine, now, first);
-  /* the sheet's own name has said the first of them already */
-  const named = !headline && gives.three[0]?.id === "scored";
+  /* where nothing they pressed names the sheet and there is no trial, its own name is the first thing Premium gives */
+  const named = !headline && !trial && !hopes;
+  const gives = appGives(spine, now, first, named ? "scored" : undefined);
   const yearly = plans.find((p) => p.id === PREMIUM_YEARLY) ?? null;
   /* "IDR 799,000.00" is twice as long as "A$79.99", and as true: the plans' prices are the size the longest of them has room for */
   const longest = Math.max(0, ...plans.map((p) => p.displayPrice.length));
@@ -257,17 +259,16 @@ export function AppPages({ headline, taste, first, go, now, store, plans, picked
     </span>
   );
   return (
-    <PremiumSheet
+    <ForSale
       {...frame}
-      id="sell"
       look="paywall-app"
       title={trial && product ? <Offer {...offerOf(product, trial)} value={product.price} longest={Math.max(...plans.map((p) => { const o = offerOf(p, trial); return `${o.then} ${o.price}${o.after}`.length; }))} /> : hopes ? <OfferToCome /> : sheetTitle(headline ?? SHEET_V2_COPY.headline)}
       foot={
         <>
           {loading ? <p className="law"><Held now of={hopes ? LAW_TO_COME : LAW_WITHOUT} /></p> : (
             <p className="law">
-              {steps ? <><b data-look="paywall-no-payment">{SHEET_V2_COPY.noPaymentNow}.</b> </> : null}
-              {/* the subscription's own title heads its plans, and is said here where a short phone has no room for that */}
+              {when ? <><b data-look="paywall-no-payment">{SHEET_V2_COPY.noPaymentNow}.</b> </> : null}
+              {/* the subscription's own title is on the crate over its plans, and is said here too where a short phone has them further down */}
               {product ? <><span className="no-room">{SHEET_V2_COPY.plans}, </span><span data-look="paywall-terms">{planTerms({ trial: trial && trial.replace(" ", "\u00a0"), price: product.displayPrice, period: periodOfProduct(product) })}</span> </> : null}
               {legal}
             </p>
@@ -279,53 +280,48 @@ export function AppPages({ headline, taste, first, go, now, store, plans, picked
           <NotNow onClose={onClose} />
         </>
       }
-    >
-      <div className="sell" data-long={longest > 10 ? "" : undefined}>
-        <p data-look="paywall-allowance" data-offered={trial || hopes ? "" : undefined} className="text-body text-balance text-ink-2">{trial || hopes ? givesLine(gives) : headline ? underTitle(headline, taste) : SHEET_V2_COPY.allowance}</p>
-        {steps ? <TrialDays steps={steps} /> : hopes ? <DaysToCome /> : trial ? null : <Gives rows={named ? gives.three.slice(1) : gives.three} />}
-        <section data-look="paywall-plans" aria-labelledby="paywall-plans-head" style={{ "--price": longest || undefined } as CSSProperties}>
-          {/* The subscription's own title (3.1.2). */}
-          <h3 id="paywall-plans-head" className="with-room mb-2 text-row">{SHEET_V2_COPY.plans}</h3>
-          {loading ? <PlansToCome /> : (
-            <Choices
-              label={SHEET_V2_COPY.plans}
-              value={product ? [product.id] : []}
-              onPick={onPick}
-              options={plans.map((p) => {
-                const words = PERIOD_WORDS[periodOfProduct(p)];
-                const each = p.id === PREMIUM_YEARLY ? perMonthLine(p) : null;
-                const saves = p.id === PREMIUM_YEARLY && save ? saveLine(save) : null;
-                return {
-                  id: p.id,
-                  look: `paywall-plan-${periodOfProduct(p)}`,
-                  label: words.name,
-                  /* what it saves is about the plan, and stands under its name; the money is one column, so a long price has the whole of the line and never folds the short one */
-                  note: saves ? <span data-look="paywall-save">{saves}</span> : undefined,
-                  aside: <><b data-look="paywall-plan-price">{p.displayPrice}</b> {words.per}{each ? <small data-look="paywall-per-month">{each}</small> : null}</>,
-                };
-              })}
-            />
-          )}
-        </section>
-      </div>
-      <div className="sell-more">
-        {trial || hopes ? (
-          <section aria-labelledby="paywall-gives-head">
-            <h3 id="paywall-gives-head" className="mb-2 text-row">{SHEET_V2_COPY.gives}</h3>
-            <Gives rows={gives.three} />
+      more={
+        <>
+          <Rest {...gives} free={!named} />
+          <section data-look="paywall-questions" aria-labelledby="paywall-questions-head">
+            <h3 id="paywall-questions-head" className="pt-5 text-row">{SHEET_V2_COPY.questions}</h3>
+            <Question look="worth" q={SHEET_V2_COPY.worth} a={worthAnswer({ busy: busyDays, trial, cancelBy: dates?.cancelBy ?? null })} />
+            <Question look="refund" q={SHEET_V2_COPY.refund} a={SHEET_V2_COPY.refundAnswer} />
+            {dates ? <Question look="forget" q={SHEET_V2_COPY.forget} a={forgetAnswer(dates.cancelBy, reach, formatHour(TRIAL_REMINDER_HOUR))} /> : <Question look="cancel" q={SHEET_V2_COPY.cancel} a={`${CANCEL_ANSWER}`} />}
           </section>
-        ) : null}
-        <MoreGives rows={gives.more} />
-        <section data-look="paywall-questions" aria-labelledby="paywall-questions-head">
-          <h3 id="paywall-questions-head" className="pt-5 text-row">{SHEET_V2_COPY.questions}</h3>
-          <Question look="worth" q={SHEET_V2_COPY.worth} a={worthAnswer({ busy: busyDays, trial, cancelBy: dates?.cancelBy ?? null })} />
-          <Question look="refund" q={SHEET_V2_COPY.refund} a={SHEET_V2_COPY.refundAnswer} />
-          {dates ? <Question look="forget" q={SHEET_V2_COPY.forget} a={forgetAnswer(dates.cancelBy, reach, formatHour(TRIAL_REMINDER_HOUR))} /> : <Question look="cancel" q={SHEET_V2_COPY.cancel} a={`${CANCEL_ANSWER}`} />}
-        </section>
-        <Restore busy={store === "restoring"} off={working || loading} said={restored} onRestore={restore} />
-        <p data-look="paywall-closing" className="mt-3 text-caption text-ink-2">{PAYWALL_COPY.closing}</p>
-      </div>
-    </PremiumSheet>
+          <Restore busy={store === "restoring"} off={working || loading} said={restored} onRestore={restore} />
+          <p data-look="paywall-closing" className="mt-3 text-caption text-ink-2">{PAYWALL_COPY.closing}</p>
+        </>
+      }
+    >
+      {/* The subscription's own title (3.1.2) is painted on it, and names the plans. */}
+      <Crate rows={gives.crate} title={SHEET_V2_COPY.plans} id="paywall-plans-head" />
+      {when ? <p data-look="paywall-timeline" className="sell-says">{lastOnItsOwn(wholeDates(when))}</p> : hopes ? <p aria-hidden="true" data-look="paywall-timeline-hold" className="sell-says">{lastOnItsOwn(WHEN_TO_COME, (words) => <Held now of={words} />)}</p> : (
+        <p data-look="paywall-allowance" className="sell-says">{named ? FREE_GIVES : underTitle(headline, taste)}</p>
+      )}
+      <section data-look="paywall-plans" aria-labelledby="paywall-plans-head" data-long={longest > 10 ? "" : undefined} style={{ "--price": longest || undefined } as CSSProperties}>
+        {loading ? <PlansToCome /> : (
+          <Choices
+            label={SHEET_V2_COPY.plans}
+            value={product ? [product.id] : []}
+            onPick={onPick}
+            options={plans.map((p) => {
+              const words = PERIOD_WORDS[periodOfProduct(p)];
+              const each = p.id === PREMIUM_YEARLY ? perMonthLine(p) : null;
+              const saves = p.id === PREMIUM_YEARLY && save ? saveLine(save) : null;
+              return {
+                id: p.id,
+                look: `paywall-plan-${periodOfProduct(p)}`,
+                label: words.name,
+                /* what it saves is about the plan, and stands under its name; the money is one column, so a long price has the whole of the line and never folds the short one */
+                note: saves ? <span data-look="paywall-save">{saves}</span> : undefined,
+                aside: <><b data-look="paywall-plan-price">{p.displayPrice}</b> {words.per}{each ? <small data-look="paywall-per-month">{each}</small> : null}</>,
+              };
+            })}
+          />
+        )}
+      </section>
+    </ForSale>
   );
 }
 
@@ -348,24 +344,14 @@ const offerOf = (p: StoreProduct, trial: string) => trialTitle({ trial, price: p
 /** The same before StoreKit has answered: two lines of dots, as long as they will be. */
 const OfferToCome = () => <Skeleton now type="text-offer" lines={[190, 262]} />;
 
-/** The trial, three days side by side: today, the day it can still be stopped by for nothing, and the day it starts. */
-function TrialDays({ steps }: { steps: TimelineStep[] }) {
-  return (
-    <ol data-look="paywall-timeline" aria-label={SHEET_V2_COPY.timelineLabel} className="trial-days">
-      {steps.map((s) => (
-        <li key={s.key} data-look={`paywall-step-${s.key}`} className="trial-day"><b>{s.when}</b> <span>{s.what}{s.more ? <span className="with-room">{s.more}</span> : null}</span></li>
-      ))}
-    </ol>
-  );
+/** What stopping it costs has a line of its own, wherever the first of them ends. */
+function lastOnItsOwn(words: string, draw: (words: string) => ReactNode = (w) => w): ReactNode {
+  const at = words.lastIndexOf(". ", words.length - 2);
+  return <><span className="inline-block">{draw(words.slice(0, at + 1))}</span> <span className="inline-block">{draw(words.slice(at + 2))}</span></>;
 }
 
-const DaysToCome = () => (
-  <div aria-hidden="true" data-look="paywall-timeline-hold" className="trial-days">
-    {timelineSteps({ cancelBy: "6 Jan", endShort: "8 Jan", reach: "prompt" }).map((s) => (
-      <span key={s.key} className="trial-day"><b><Held now of={s.when} /></b> <span><Held now of={s.what} />{s.more ? <span className="with-room"><Held now of={s.more} /></span> : null}</span></span>
-    ))}
-  </div>
-);
+/** As long as the trial's dates will be, where this phone may be asked to ring. */
+const WHEN_TO_COME = trialDates({ cancelBy: "6 Jan", endShort: "8 Jan", reach: "prompt" });
 
 /** As long as what the key agrees to will be, with a trial and without. */
 const LAW_WITHOUT = `${planTerms({ trial: null, price: "A$79.99", period: "year" })} ${STORE_COPY.termsOfUse}, ${STORE_COPY.privacy}`;

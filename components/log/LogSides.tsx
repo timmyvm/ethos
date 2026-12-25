@@ -4,7 +4,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { AiConsentGate } from "@/components/AiConsentGate";
 import { Paywall } from "@/components/LazyPaywall";
 import type { PaywallAsk } from "@/components/Paywall";
-import { GamesGhost, GamesList, wentWhen } from "@/components/log/GamesList";
+import { GamesGhost, GamesList } from "@/components/log/GamesList";
 import { Held } from "@/components/log/Held";
 import { LogEmpty } from "@/components/log/LogEmpty";
 import { LogList, type LogRep } from "@/components/log/LogList";
@@ -12,27 +12,26 @@ import { LogRowGhost } from "@/components/log/LogRow";
 import { LogTop, type Told } from "@/components/log/LogTop";
 import { useGames } from "@/components/log/useGames";
 import { useLog } from "@/components/log/useLog";
-import { KeyLink } from "@/components/press/Key";
+import { Key, KeyLink } from "@/components/press/Key";
 import { Chevron } from "@/components/press/icons";
 import { still } from "@/components/press/still";
 import { Groove } from "@/components/record/Groove";
-import { ErrorLine, ErrorState, useStuck } from "@/components/ui/ErrorState";
+import { ErrorLine, ErrorState, UNPLUGGED, useStuck } from "@/components/ui/ErrorState";
 import { SkeletonRegion } from "@/components/ui/Skeleton";
 import { StandsOn } from "@/components/ui/StandsOn";
 import { UndoToast } from "@/components/ui/Toast";
+import { FREE_DAYS } from "@/lib/allowance-copy";
 import { heldSpine } from "@/lib/client-data";
 import { held, hold, phoneAccount } from "@/lib/held";
-import { waitingState } from "@/lib/home-modes";
+import { waitingState, type WaitingState } from "@/lib/home-modes";
 import type { Said } from "@/lib/life";
-import { dayWords, lineSaid, logCaption, recordingTopic, type Listed } from "@/lib/log";
+import { dayWords, lineSaid, logCaption, madeFor, type Listed } from "@/lib/log";
 import { gamesCaption, gamesLine } from "@/lib/log-games";
 import { wentWrong } from "@/lib/log-held";
-import { recordingHref } from "@/lib/late-show";
 import { holdLast, lastInLog } from "@/lib/log-last";
 import type { LogView } from "@/lib/log-view";
 import { MIN_WORDS_TO_SCORE } from "@/lib/metrics";
 import { poolHere } from "@/lib/pool";
-import type { Hue } from "@/lib/record";
 import { tabStore } from "@/lib/store";
 import { tabPlace } from "@/lib/tab-places";
 import { TAKE_DELETED } from "@/lib/take-outcome";
@@ -59,16 +58,14 @@ const leftHere = () => (left && left.of === phoneAccount() && left.newest === ne
 /** What was waiting to be sent when the Log was last looked at: reading it again takes a moment, and the page must not jump down under a thumb for it on every visit. Held with everything else of theirs (lib/held.ts), so it goes when the account does. */
 const WAITING = "log-waiting";
 
-/** The colours of the skills, as they are everywhere (app/globals.css), and gold for the best. */
-const TONE: Record<Exclude<Hue, "cream">, string> = { pink: "var(--pink)", blue: "var(--blue)", amber: "var(--amber)", teal: "var(--teal)", violet: "var(--violet)", gold: "var(--gold)" };
-
 /** "4 Oct" */
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
 
 /**
  * What is under the Log's two halves: a recording that waits, if there is one; the number and
- * the line of it all; and every recording. The number and the line are one thing on both sides,
- * so turning from one to the other rolls the number over and stands the bars up again.
+ * the line of it all; and every recording. The number, the line and the list are the same things
+ * on both sides, so turning from one to the other rolls the number over and stands the bars up
+ * again, and a thumb on the line takes the list with it on either.
  */
 export const LogSides = memo(function LogSides({ view, at, onMonth }: { view: LogView; /** the recording the list was asked to open at */ at: string | null; /** the month that is under the bar, as they go down the list */ onMonth: (name: string | null) => void }) {
   const log = useLog();
@@ -110,10 +107,12 @@ export const LogSides = memo(function LogSides({ view, at, onMonth }: { view: Lo
   const [before] = useState<readonly WaitingTake[]>(() => (warm ? held<WaitingTake[]>(WAITING) ?? [] : []));
   useEffect(() => { if (waiting.takes) hold(WAITING, waiting.takes); }, [waiting.takes]);
   const take = (waiting.takes ?? before)[0] ?? null;
-  /* it is there until it has closed up after itself */
+  /* it is there until it has closed up after itself, and says until then what it last said */
   const [box, setBox] = useState<WaitingTake | null>(take);
   if (take && take !== box) setBox(take);
-  const waits = take && waitingState({ sending: take.sending || send.sending === take.id, consent: take.consent, online: waiting.online, failed: send.failed === take.id });
+  const said = useRef<WaitingState>("sending");
+  if (take) said.current = waitingState({ sending: take.sending || send.sending === take.id, consent: take.consent, online: waiting.online, failed: send.failed === take.id });
+  const waits = said.current;
 
   const { list, line, now } = log;
   /* with nothing in it, what is waiting on the phone is looked for before it is called empty */
@@ -121,25 +120,27 @@ export const LogSides = memo(function LogSides({ view, at, onMonth }: { view: Lo
   const stuck = useStuck(log.failed && !known, known);
   const stuckGames = useStuck(games.failed, games.known);
 
-  /* What the free plan holds back can be seen on the line, and its number and its day are said: it is theirs. What it was is behind the same door as its row. */
+  /* What the free plan holds back can be seen on the line, and its score and its day are said: it is theirs. What it was about is behind the same door as its row. */
   const open = useMemo(() => new Set([...list.rows, ...(list.first ? [list.first] : [])].map((r) => r.id)), [list]);
   const older = useCallback(() => setPaywall({ reason: "Full history · premium", headline: list.hidden === 1 ? "It’s still here" : `All ${list.hidden} are still here`, first: "log" }), [list.hidden]);
-  const whole = useMemo(() => new Map([...list.rows, ...(list.first ? [list.first] : [])].map((r) => [r.id, r])), [list]);
+  const { best } = log, { dayOne } = list;
   const tellDaily = useCallback((i: number): Told => {
-    const { r, n } = line!.bars[i];
-    const told = { number: String(n), day: dayWords(r.created_at, now) };
-    if (!open.has(r.id)) return { ...told, shut: onSale ? { says: "Open it with Premium", onPress: older } : { says: "Not open yet" } };
-    return { ...told, about: curly(recordingTopic(whole.get(r.id) ?? r, pool)), href: recordingHref(r.id) };
-  }, [line, now, open, whole, pool, onSale, older]);
-  const gone = useMemo(() => gamesLine(games.played), [games.played]);
+    const { r, n } = line!.bars[i], isBest = r.id === best;
+    const more: Told["more"] = !open.has(r.id)
+      ? onSale ? { says: "Open it with Premium", onPress: older } : { says: isBest ? "Your best, kept safe" : "Kept safe", tone: isBest ? "gold" : undefined }
+      : isBest ? { says: "Your best", tone: "gold" } : r.id === dayOne ? { says: "Day 1" } : undefined;
+    return { number: String(n), when: `${dayWords(r.created_at, now)}, ${madeFor(r)}`, more };
+  }, [line, now, open, best, dayOne, onSale, older]);
+  const { played } = games;
+  const gone = useMemo(() => gamesLine(played), [played]);
   const tellGames = useCallback((i: number): Told => {
     const { r } = gone.bars[i];
-    return { number: r.number ?? NONE, day: wentWhen(r, now), about: curly(r.title), href: `/rep/${r.id}` };
+    return { number: r.number ?? NONE, when: `${dayWords(r.created_at, now)}, ${r.game === "boss" ? "the boss" : r.name}`, more: r.verdict ? { says: curly(r.verdict), tone: r.won ? "good" : undefined } : undefined };
   }, [gone, now]);
   /* the same bars until there are others: they are only stood up once */
-  const dailyBars = useMemo(() => line && { bars: line.bars.map((b) => ({ id: b.r.id, h: b.h, tone: b.hue ? TONE[b.hue] : undefined, best: b.hue === "gold" })), places: line.places }, [line]);
-  const gamesBars = useMemo(() => ({ bars: gone.bars.map(({ r, h }) => ({ id: r.id, h, tone: r.won ? "var(--good)" : "var(--voice-2)" })), places: gone.places }), [gone]);
-  useEffect(() => { if (line) holdLast({ id: line.bars[line.bars.length - 1].r.id, number: String(line.last), caption: logCaption(line) }); }, [line]);
+  const dailyBars = useMemo(() => line && { bars: line.bars.map((b) => ({ id: b.r.id, h: b.h })), places: line.places, now: line.now, best: line.best }, [line]);
+  const gamesBars = useMemo(() => ({ bars: gone.bars.map(({ r, h }) => ({ id: r.id, h, won: r.won })), places: gone.places, now: null, best: null }), [gone]);
+  useEffect(() => { if (line) holdLast({ id: line.bars[line.now].r.id, number: String(line.last), caption: logCaption(line) }); }, [line]);
   const under = useRef<HTMLElement>(null);
   /** The list has gone somewhere else, and is seen to: it comes up under the line, as a page that was turned to. */
   const goTo = useCallback((id: string | null) => {
@@ -171,7 +172,13 @@ export const LogSides = memo(function LogSides({ view, at, onMonth }: { view: Lo
     document.addEventListener("click", on);
     return () => document.removeEventListener("click", on);
   }, [goTo]);
-  const listed = useMemo(() => fromHere(list, line?.bars.find((b) => b.r.id === from)?.r ?? null), [list, line, from]);
+  /* a thumb on the line has gone to one of them, and the list goes on from there. From now, it is all of it. */
+  const listed = useMemo(() => ({ ...list, rows: fromHere(list.rows, line?.bars.find((b) => b.r.id === from)?.r) }), [list, line, from]);
+  const listedGames = useMemo(() => fromHere(played, played.find((r) => r.id === from)), [played, from]);
+
+  /** With nothing else on the Log, one that waits is the page: what it needs is the title, and what gives it that is the key. */
+  const alone = view === "daily" && log.empty && box !== null;
+  const waitingBox = box ? <Held key={box.id} take={box} state={waits} alone={alone} here={before.some((b) => b.id === box.id)} gone={!take} onGone={() => setBox(null)} onSend={() => void send.send(box)} onDelete={() => void remove.remove(box)} /> : null;
 
   /* one and the same on both halves, so that turning from one to the other rolls the number over */
   let top: ComponentProps<typeof LogTop> | null = null;
@@ -179,42 +186,57 @@ export const LogSides = memo(function LogSides({ view, at, onMonth }: { view: Lo
   if (view === "games") {
     if (stuckGames) body = <ErrorState className="log-stuck" {...stuckGames} {...wentWrong("Your games")} where="the Log’s games" onRetry={games.retry} />;
     else if (games.reading) { top = { look: "games", number: null, caption: null, line: null, tell: NOTHING }; body = <GamesGhost />; }
-    else if (!games.games.length) body = <LogEmpty title="No games yet" body="How each one went ends up here." pose="peek"><KeyLink href="/games">Go to Games</KeyLink></LogEmpty>;
+    else if (!played.length) body = <LogEmpty title="No games yet" body="How each one went ends up here." pose="peek"><KeyLink href="/games">Go to Games</KeyLink></LogEmpty>;
     else {
-      top = { look: "games", number: String(games.played.length), caption: gamesCaption(games.played), back: games.played.length === 1 ? "1 game" : `all ${games.played.length}`, sums: true, line: gamesBars, said: `${games.played.length} ${gamesCaption(games.played)}`, tell: tellGames, chosen: from, onChoose: setFrom, onOpen: keepPlace };
-      body = <GamesList games={games.games} said={log.said} now={now} onOpen={keepPlace} />;
+      const { number, is, back } = gamesCaption(played);
+      top = { look: "games", number, caption: { is, news: null }, back, line: gamesBars, said: `${played.length === 1 ? "One bar, for your first game" : `A bar for each of your ${played.length} games`}. ${number} ${is}`, tell: tellGames, chosen: from, onChoose: goTo };
+      body = (
+        <section ref={under} aria-labelledby="log-recordings" className="log-list">
+          <h2 id="log-recordings" className="sr-only">Games you’ve played</h2>
+          <GamesList rows={listedGames} said={log.said} read={log.whole} now={now} turn={from ?? "now"} deep={deep} onOpen={keepPlace} onMonth={onMonth} />
+        </section>
+      );
     }
   } else if (stuck) body = <ErrorState className="log-stuck" {...stuck} {...wentWrong("Your Log")} where="the Log" onRetry={log.retry} />;
   else if (reading) {
     const was = warm ? lastInLog() : null;
     top = { look: "daily", number: was?.number ?? null, caption: was?.caption ?? null, line: null, tell: NOTHING };
     body = <ListGhost />;
-  } else if (log.empty) {
-    body = take
-      ? <LogEmpty title="Your first number’s on its way" body="It’s worked out once your recording is sent." pose="listen">{/* the one that sends it comes first */}<KeyLink href="/" tone={waitsSay(waits!).key ? "plain" : "go"}>Talk for a minute</KeyLink></LogEmpty>
-      : <LogEmpty title="Nothing here yet" body="Your first one starts the line." pose="asleep"><KeyLink href="/">Talk for a minute</KeyLink></LogEmpty>;
-  } else if (!line) {
+  } else if (alone) {
+    const { title, key } = waitsSay(waits);
+    body = (
+      <LogEmpty title={title} pose={waits === "sending" ? "listen" : waits === "offline" || waits === "failed" ? UNPLUGGED : "waiting"} body={waitingBox}>
+        {waits === "sending" ? <Key busy>Send it</Key> : key ? <Key onClick={() => void send.send(box)}>{key}</Key> : <KeyLink href="/">Talk for a minute</KeyLink>}
+      </LogEmpty>
+    );
+  } else if (log.empty) body = <LogEmpty title="Nothing here yet" body="Your first one starts the line." pose="asleep"><KeyLink href="/">Talk for a minute</KeyLink></LogEmpty>;
+  else if (!line) {
     body = (
       <div className="log-short">
-        <h2 className="text-title">{MIN_WORDS_TO_SCORE} words makes a number</h2>
+        <h2 className="text-title">{MIN_WORDS_TO_SCORE} words make a score</h2>
         {recordings()}
         <StandsOn pose="listen"><KeyLink href="/">Talk for a minute</KeyLink></StandsOn>
       </div>
     );
   } else {
-    top = { look: "daily", number: String(line.last), caption: logCaption(line), back: `${line.last} now`, line: dailyBars, said: lineSaid(line), tell: tellDaily, chosen: from, onChoose: goTo, onOpen: keepPlace };
+    top = { look: "daily", number: String(line.last), caption: logCaption(line), back: `${line.last} now`, line: dailyBars, said: lineSaid(line), tell: tellDaily, chosen: from, onChoose: goTo };
     body = recordings();
   }
 
   return (
     <>
-      {box ? <Held key={box.id} take={box} state={waits ?? "sending"} here={before.some((b) => b.id === box.id)} gone={!take} onGone={() => setBox(null)} onSend={() => void send.send(box)} onDelete={() => void remove.remove(box)} /> : null}
-      {top ? <LogTop {...top} /> : null}
-      {body}
+      {/* on a computer these are side by side, the number and its line staying where they are (app/globals.css, area `computer`) */}
+      <div className="log-two">
+        <div className="log-left">
+          {alone ? null : waitingBox}
+          {top ? <LogTop {...top} /> : null}
+        </div>
+        <div className="log-right">{body}</div>
+      </div>
       {remove.undo ? <UndoToast key={remove.undo.key} message={TAKE_DELETED} onUndo={() => void remove.undo?.put()} onDone={remove.undo.done} /> : null}
       {paywall ? <Paywall {...paywall} onIn={log.nowOn} onUnlocked={() => setPaywall(null)} onClose={() => setPaywall(null)} /> : null}
       {/* one that is held for the yes to the AI services asks for it here, and is sent from here */}
-      <AiConsentGate place="recorder" stay />
+      <AiConsentGate place="recorder" />
     </>
   );
 
@@ -246,30 +268,26 @@ export const LogSides = memo(function LogSides({ view, at, onMonth }: { view: Lo
 });
 /** For one that has no number of its own to say: the round ended before there was one. */
 const NONE = "0";
-const NOTHING = (): Told => ({ number: "", day: "" });
+const NOTHING = (): Told => ({ number: "", when: "" });
 
-/** The list from one of them back: a thumb on the line has gone to that day, and what is under it goes there too. From now, it is all of it. */
-function fromHere(list: Listed<LogRep>, at: { id: string; created_at: string } | null): Listed<LogRep> {
-  if (!at) return list;
-  const rows = list.rows.filter((r) => r.created_at <= at.created_at);
-  return { ...list, rows };
-}
+/** Some of them, newest first, from one of them back. */
+const fromHere = <T extends { created_at: string }>(rows: readonly T[], at: { created_at: string } | undefined): T[] => (at ? rows.filter((r) => r.created_at <= at.created_at) : [...rows]);
 
-/** Where the free plan's seven days run out: how many there are past here, the newest three of them, and what opens the rest. Where nothing is for sale nothing does, and it is only read. */
+/** Where the free plan's days run out: how many there are past here, the newest three of them, and what opens the rest. Where nothing is for sale nothing does, so it says that they are safe, and pressed it says no. */
 function Older({ list, held, order, onPress }: { list: Listed<LogRep>; held: readonly Said[]; order: ReadonlyMap<string, number>; onPress: (() => void) | null }) {
   const words = (
     <>
       <span className="log-pile">{held.map((r, i) => <span key={r.id} style={{ "--k": i } as CSSProperties}><Groove of={r} no={order.get(r.id)} size="73%" off={!onPress} /></span>)}</span>
       <span className="log-words">
         <span className="log-title">{list.hidden} older recording{list.hidden === 1 ? "" : "s"}</span>
-        <small>back to {shortDate(list.back!)}</small>
+        {onPress ? <small>Kept safe, back to {shortDate(list.back!)}</small> : <small data-why="">Kept safe. The free plan opens the last {FREE_DAYS}{"\u00a0"}days and day{"\u00a0"}1</small>}
       </span>
-      {onPress ? <><span className="log-paid">Premium</span><Chevron /></> : <span className="log-shut">Not open yet</span>}
+      {onPress ? <><span className="log-paid">Premium</span><Chevron /></> : null}
     </>
   );
   return onPress
     ? <button type="button" data-press="row" className="go-row log-row log-older" onClick={onPress}>{words}</button>
-    : <div className="go-row log-row log-older" data-shut="">{words}</div>;
+    : <button type="button" data-press="row" data-no="" aria-disabled="true" className="go-row log-row log-older">{words}</button>;
 }
 
 /** The list while it is read: a plain record and dots, where the first of them will be. */

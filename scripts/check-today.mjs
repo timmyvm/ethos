@@ -456,13 +456,15 @@ const CHECKS = {
       await page.click(WAITS);
       await page.waitForURL((u) => u.pathname === "/history", { timeout: 60000 });
       const there = await page.waitForSelector("[data-log-waiting]", { timeout: 20000 }).then(() => page.locator("[data-log-waiting]").innerText(), () => "");
-      ok("it leads to the Log, where it is the first thing on the page", /^Your 1:02 is waiting/.test(there), there.replace(/\n/g, " / "));
+      ok("it leads to the Log, where it is the first thing on the page", /^Your 1:02 is safe/.test(there), there.replace(/\n/g, " / "));
     });
     await on({ seed: older, routes: { "**/api/analyze": async (r) => { await sleep(900); await r.fulfill(json({ ...analyzeBody, repId: "rep-live" })); } } }, async (page) => {
       const STRIP = "[data-strip=landed] .toast";
       await page.waitForSelector(STRIP, { timeout: 25000 });
       const strip = await page.locator(STRIP).innerText();
-      ok("and once it has sent itself, its score is said, and all of the strip opens it", /665[^]*Your 1:02 from /.test(strip) && /^\/rep\//.test(await page.locator("[data-strip=landed] a").first().getAttribute("href")), strip);
+      /* one that landed with nobody watching has its whole show still to come, in the recorder (lib/late-show.ts) */
+      const to = await page.locator("[data-strip=landed] a").first().getAttribute("href");
+      ok("and once it has sent itself, its score is said, and all of the strip opens its show", /665[^]*Your 1:02 from /.test(strip) && /^\/rep\?(.*&)?late=/.test(to), `${strip} ${to}`);
       await sleep(700);
       const dock = await box(page, STRIP), nav = await box(page, "nav.tabs");
       ok("on a strip as wide as the tabs that stands on them", Math.abs(dock.x - nav.x) < 1 && Math.abs(dock.width - nav.width) < 1 && Math.abs(dock.y + dock.height - nav.y) < 1.5, JSON.stringify([dock, nav]));

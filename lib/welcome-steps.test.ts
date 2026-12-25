@@ -15,7 +15,7 @@ import { reminderCopy } from "./reminder-copy";
 import { sendHour, windowHours } from "./send-time";
 import { TOPICS } from "./topics";
 import {
-  ASKED, ASKS, EASY, FIRST_LESSON, KNOCK_HOUR, PICKED, QUICK, REAL, WALK, backward, barAt, firstRecordingHref,
+  ASKED, ASKS, EASY, FIRST_LESSON, FREE_ONE, KNOCK_HOUR, PHONE_ASKS, PICKED, QUICK, REAL, WALK, aDay, backward, barAt, firstRecordingHref,
   firstSkill, hisPick, inThreeMonths, knock, onward, openAt, startsFor, stepNo, type Kept, type WalkId,
 } from "./welcome-steps";
 
@@ -51,9 +51,9 @@ describe("the order", () => {
 });
 
 describe("the line at the top", () => {
-  it("says how many questions there are, from the list, under his hello", () => {
+  it("says what is coming under his hello, and does not count it: the app has one more, and somebody did count", () => {
     expect(ASKED).toHaveLength(6);
-    expect(QUICK).toBe("Six questions, then you talk and I\u00a0count.");
+    expect(QUICK).toBe("A few questions, then you talk and I\u00a0count.");
     for (const q of ASKED) expect(ASKS[q].length, q).toBeGreaterThan(8);
   });
   it("opens with a bar or two, stands up seven or eight more as each answer is given, waits for the next, and is never full", () => {
@@ -110,7 +110,7 @@ describe("where a stored walk opens", () => {
 
 describe("the first recording", () => {
   const goals = [...GOALS.map((g) => g.id), null];
-  it("is one of the two he offers, all of them among the 365, as long as it says", () => {
+  it("is one of the two he offers, all of them among the topics, as long as it says", () => {
     for (const s of [EASY, ...Object.values(REAL)]) {
       const topic = TOPICS.find((t) => t.id === s.topic);
       expect(topic, s.topic).toBeTruthy();
@@ -120,14 +120,15 @@ describe("the first recording", () => {
       expect(s.seconds, s.label).toBe(s === EASY ? 30 : 60);
       expect(s.note, s.label).toMatch(s === EASY ? /^Easy\. / : /^Real\. /);
       /* one that needs a job, or a subject, is not one for a seventeen year old with nothing prepared */
-      expect(topic!.not ?? [], s.label).toEqual([]);
+      expect((topic as { not?: unknown }).not ?? [], s.label).toEqual([]);
       expect(["opinion", "pitch", "explain"], s.label).toContain(topic!.shape);
     }
   });
-  it("is a real one of their own for each thing they may want, and the easy one is everybody's", () => {
+  it("is about what they said they want to be able to do: the first of the topics that are there for it, which Today goes on from", () => {
     expect(new Set(goals.map((g) => startsFor(g).real.topic)).size).toBe(goals.length);
     for (const g of goals) expect(startsFor(g).easy).toBe(EASY);
-    expect(startsFor("anyone").real.label).toBe("Is small talk a waste?");
+    for (const g of GOALS) expect(startsFor(g.id).real.topic, g.id).toBe(TOPICS.find((t) => (t as { goal?: string }).goal === g.id)!.id);
+    expect(startsFor("present").real).toMatchObject({ label: "Open your next talk", note: "Real. Just the first minute." });
   });
   it("is his pick of the two: the harder one only for somebody who talks to rooms most weeks", () => {
     expect([null, "never", "some", "often"].map((l) => hisPick(l as Answers["level"]))).toEqual(["easy", "easy", "easy", "real"]);
@@ -149,13 +150,22 @@ describe("the first recording", () => {
   });
   it("opens the recorder on that lesson and that topic, and says it is their first", () => {
     const href = firstRecordingHref({ goal: "feet", pains: ["rushing"] }, "real");
-    expect(href).toBe("/rep?lesson=room-to-land&q=1&topic=t97&goal=60&first=1");
+    expect(href).toBe("/rep?lesson=room-to-land&q=1&topic=t374&goal=60&first=1");
     const p = new URLSearchParams(href.split("?")[1]);
     const c = resolveRepConfig({ lesson: p.get("lesson"), q: p.get("q"), topic: p.get("topic") });
-    expect(c.prompt).toBe(TOPICS.find((t) => t.id === "t97")!.prompt);
+    expect(c.prompt).toBe(TOPICS.find((t) => t.id === "t374")!.prompt);
     expect(c.lessonId).toMatch(/^lesson:room-to-land:/);
     /* nothing picked, however they got here, is the easy one */
     expect(firstRecordingHref({ goal: null, pains: [] }, null)).toContain("topic=t95&goal=30&first=1");
+  });
+});
+
+describe("before the first recording, and not after it", () => {
+  it("they are told what this one costs and what the next one does", () => {
+    expect(FREE_ONE).toBe("No account needed for this one. The next one needs it, and it’s free.");
+    const run = readFileSync(path.join(__dirname, "../app/welcome/FirstRun.tsx"), "utf8");
+    /* on the page itself, over the small print; and not to somebody who has an account */
+    expect(run).toMatch(/\{account \? null : <p className="posters-free"><Sentences>\{FREE_ONE\}<\/Sentences><\/p>\}/);
   });
 });
 
@@ -164,7 +174,8 @@ describe("the reminder he asks for is the reminder that comes", () => {
   it("asks for the hours it can come in, and shows tomorrow's own", () => {
     const k = knock({ quietFrom: 22, quietTo: 7, now })!;
     const hours = windowHours(KNOCK_HOUR, 22, 7);
-    expect(k.say).toBe(`Can I knock between ${hours[0] - 12} and ${hours.at(-1)! - 12}?\nOnce a day, tops.`);
+    expect(k.say).toBe("Shall I remind you in the evening?");
+    expect(k.line).toBe(`One message a day at the most, between ${hours[0] - 12} and\u00a0${hours.at(-1)! - 12}, and never on a day you’ve talked.`);
     /* word for word what the phone will say tomorrow, by the function that says it */
     const { title, body } = reminderCopy({ hour: sendHour(hours, false, []), onTime: true, last: null, day: "2026-12-24" });
     expect([k.title, k.body]).toEqual([title, body]);
@@ -174,7 +185,11 @@ describe("the reminder he asks for is the reminder that comes", () => {
   });
   it("says one hour when quiet hours leave only one", () => {
     const k = knock({ quietFrom: 19, quietTo: 7, now })!;
-    expect(k.say).toMatch(/^Can I knock at \d+\?/);
+    expect(k.line).toMatch(/, at\u00a0\d+, and never on a day you’ve talked\.$/);
+  });
+  it("says whose question comes next, and that it can be refused, because there is one key", () => {
+    expect(PHONE_ASKS).toBe("Your phone asks you next. You can say no there.");
+    expect(readFileSync(path.join(__dirname, "../app/welcome/Knock.tsx"), "utf8")).toContain("<small>{PHONE_ASKS}</small>");
   });
 });
 
@@ -185,7 +200,9 @@ describe("the sums", () => {
       const { minutes, records, say } = inThreeMonths(m, now);
       expect(minutes).toBe(m * 90);
       expect(records).toBe(minutes / PER_RECORD);
-      expect(say).toBe(`${m} minute${m > 1 ? "s" : ""} a day.\nThat’s ${records} records of you by 25\u00a0March.`);
+      /* he says it in hours: nobody has met a record of theirs yet */
+      expect(say).toBe(`That’s ${{ 1: "an hour and a half", 2: "three hours", 3: "four and a half hours" }[m]} of you talking by 25\u00a0March.`);
+      expect(aDay(m)).toBe(`${m} minute${m > 1 ? "s" : ""} a day`);
     }
     expect(inThreeMonths(2, new Date(2027, 5, 30)).say).toContain("by 28\u00a0September.");
   });

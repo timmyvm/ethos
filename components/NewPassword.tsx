@@ -112,6 +112,37 @@ export function NewPasswordField({
   );
 }
 
+/**
+ * A password they have already, on the two forms that ask for it. What is said under it, the way
+ * to a new one or why this one did not work, is `password-under`, and the form has it after its
+ * key (components/AuthForm.tsx).
+ */
+export function PasswordField({ value, onChange, inputRef, wrong }: { value: string; onChange: (value: string) => void; inputRef: RefObject<HTMLInputElement | null>; wrong: boolean }) {
+  const [shown, setShown] = useHidOnSubmit(inputRef);
+  return (
+    <div className="relative mt-1.5">
+      <input
+        ref={inputRef}
+        id="password"
+        name="password"
+        type={shown ? "text" : "password"}
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        autoComplete="current-password"
+        enterKeyHint="go"
+        required
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        aria-invalid={wrong || undefined}
+        aria-describedby={wrong ? "password-under" : undefined}
+        className="field pr-20!"
+      />
+      <ShowPassword shown={shown} onToggle={() => setShown(!shown)} />
+    </div>
+  );
+}
+
 /** The field's corner is 12 (`.field`), and the middle of its line is 1 in from it. */
 const ROUND = 11;
 

@@ -143,7 +143,7 @@ await context.addInitScript((s) => {
 const page = await context.newPage();
 page.on("pageerror", (e) => console.log("PAGEERROR", page.url(), e.message.slice(0, 80)));
 
-// 1. The first run: what you answer slides in from the right and leaves to the left, and the attribute is there before paint.
+// 1. The first run: what you answer comes in from the right as what was there goes to the left, and the attribute is there before paint.
 await page.goto(`${BASE}/welcome`);
 await page.waitForSelector("main");
 const rootVars = await page.evaluate(() => { const cs = getComputedStyle(document.documentElement); return { motion: document.documentElement.dataset.motion, easeOut: cs.getPropertyValue("--ease-out").trim(), dflt: cs.getPropertyValue("--default-transition-duration").trim(), base: cs.getPropertyValue("--duration-base").trim() }; });
@@ -154,26 +154,29 @@ ok("transition default is 120ms", /^(120ms|0?\.12s)$/.test(rootVars.dflt), rootV
 ok("--duration-base is 200ms", /^(200ms|0?\.2s)$/.test(rootVars.base), rootVars.base);
 /* A question, opened where a phone that was left on it opens (components/press/Walk.tsx). */
 const leftOn = (step, done = false) => page.evaluate(([step, done]) => localStorage.setItem("ethos.onboarding", JSON.stringify({ answers: { goal: "sharper", ageBand: "18_24", pains: [], level: null }, step, done, walk: 4 })), [step, done]);
-await leftOn(5);
-await page.reload();
+/* the first thing he asks he says, and its answers come after it; every question after that is simply there (`data-whole`) */
+await leftOn(3);
+await page.reload({ waitUntil: "domcontentloaded" });
 await page.waitForSelector("main .slide");
 let a = await anim(page, "main .slide");
-ok("the answers slide in from the right", a.name === "slide-in" && a.duration === "0.4s", `${a.name} ${a.duration} ${a.delay}`);
+ok("the first answers slide in from the right", a.name === "slide-in" && a.duration === "0.4s", `${a.name} ${a.duration} ${a.delay}`);
+await leftOn(5);
+await page.reload({ waitUntil: "domcontentloaded" });
+await page.waitForSelector("main .walk-scene[data-whole] .choice");
+await sleep(600);
 await page.locator("main .choice").nth(1).click();
 await page.waitForFunction(() => document.querySelector("main .shelf .key")?.getAttribute("aria-disabled") !== "true");
 await sleep(400);
-/* The press, what leaves, and what comes, each timed from the tap's own pointerdown. */
+/* The press, what leaves, and what comes, a frame at a time. Nobody waits: the one is gone as the other sets out, so they are never seen through each other, and there is nothing there for a frame or two and no longer (components/press/Walk.tsx). */
 const crossing = async (key) => {
   await page.evaluate(() => {
     window.__seen = [];
-    const first = document.querySelector("main .slide");
+    const at_ = (out) => document.querySelector(`main .walk-scene${out ? "[data-out]" : ":not([data-out])"} > .walk-body`), first = at_(false);
     document.addEventListener("pointerdown", () => {
-      const at = performance.now();
+      const from = performance.now(), how = (el) => { const s = getComputedStyle(el); return { x: Math.round(new DOMMatrixReadOnly(s.transform).m41), o: Number(s.opacity) }; };
       const look = () => {
-        const el = document.querySelector("main .slide");
-        const t = Math.round(performance.now() - at);
-        const now = !el ? "none" : el !== first ? getComputedStyle(el).animationName : el.hasAttribute("data-out") ? getComputedStyle(el).animationName : "still";
-        if (window.__seen.at(-1)?.now !== now) window.__seen.push({ t, now });
+        const old = at_(true), next = at_(false), t = Math.round(performance.now() - from);
+        if (next !== first) window.__seen.push({ t, old: old ? how(old) : null, next: next ? how(next) : null });
         if (t < 1200) requestAnimationFrame(look);
       };
       look();
@@ -182,16 +185,33 @@ const crossing = async (key) => {
   await key.click();
   await sleep(1400);
   const seen = await page.evaluate(() => window.__seen);
-  return { order: seen.map((x) => x.now).filter((x) => x !== "none").join(" > "), when: seen.map((x) => `${x.now} ${x.t}`).join(", ") };
+  const there = seen.findIndex((f) => f.next?.x === 0 && f.next.o > 0.99);
+  return {
+    out: Math.min(0, ...seen.map((f) => f.old?.x ?? 0)) + Math.max(0, ...seen.map((f) => f.old?.x ?? 0)),
+    from: seen.find((f) => f.next)?.next.x ?? 0,
+    there: there < 0 ? null : seen[there].t,
+    empty: seen.filter((f) => Math.max(f.old?.o ?? 0, f.next?.o ?? 0) < 0.25).map((f) => f.t),
+    left: seen.at(-1)?.old ?? null,
+    /* a machine with too much to do drops the frames all of it is in, and then nothing can be said about it */
+    seen: seen.filter((f) => f.old).length >= 3,
+  };
 };
-const forth = await crossing(page.locator("main .shelf .key").first());
-ok("a press: what was there leaves, then what is next comes in", forth.order === "still > slide-out > slide-in", forth.when);
-const backTo = await crossing(page.getByRole("button", { name: "Back" }));
-ok("and back it is the other way about: out to the right, and in from the left", backTo.order === "still > slide-out-back > slide-back", backTo.when);
+const onward = page.locator("main .shelf .key").first(), backward = page.getByRole("button", { name: "Back" });
+/** There and back again, until both were seen: three times at the most. */
+let forth, backTo;
+for (let go = 0; go < 3 && !(forth?.seen && backTo?.seen); go++) {
+  forth = await crossing(onward);
+  await sleep(400);
+  backTo = await crossing(backward);
+  await sleep(600);
+}
+ok("a press: what was there goes to the left, and what is next comes in from the right", forth.out < -15 && forth.from > 15 && forth.there !== null && !forth.left, JSON.stringify(forth));
+ok("and back it is the other way about", backTo.out > 15 && backTo.from < -15 && backTo.there !== null && !backTo.left, JSON.stringify(backTo));
+ok("and in between the page is empty for two frames at the most", forth.empty.length <= 2 && backTo.empty.length <= 2, JSON.stringify([forth.empty, backTo.empty]));
 
 /* He is on that stage from the landing to the last line (components/demos/Demos.tsx, components/press/Walk.tsx): he hops over from where he was, no change of pose takes him off it, and the line he waits on goes from where it was. */
 await page.evaluate(() => localStorage.removeItem("ethos.onboarding"));
-await page.reload();
+await page.reload({ waitUntil: "domcontentloaded" });
 await page.waitForFunction(() => !document.documentElement.hasAttribute("data-walk") && !!document.querySelector(".landing .demos"));
 await sleep(3000);
 await page.evaluate(() => {
@@ -222,6 +242,8 @@ for (const [at, pick] of [["hello"], ["goal", 0], ["level", 1], ["pains", 0]]) {
   await sleep(900);
   if (pick !== undefined) await page.locator("main .choice").nth(pick).click();
   await page.waitForFunction(() => document.querySelector("main .shelf .key")?.getAttribute("aria-disabled") !== "true");
+  /* a second press where the first one was, as the key comes up, is not for this page (components/press/second-tap.ts) */
+  await sleep(400);
   await page.locator("main .shelf .key").first().click();
 }
 await sleep(900);
@@ -351,7 +373,7 @@ ok("he goes through it once before anything is said about it", t.reading !== und
 ok("then two stars, the number, and the way on, one after another", t["star 2"] - t["star 1"] >= 380 && t["star 3"] === undefined && t.number > t["star 2"] && t["score way on"] > t.number, JSON.stringify(t));
 ok("their words are still there when he goes through them, and each um is caught as its pin lands", t.words === t.landed && t.caught === t.pinned, JSON.stringify({ words: t.words - t.landed, caught: t.caught - t.landed, pinned: t.pinned - t.landed }));
 /* as long as three places take to stop (lib/score-show.ts reelMs), less a frame or two of a slow machine */
-ok("nothing is said about the number until it has stopped", t.against - t.number >= 380, `${t.against - t.number}ms after it`);
+ok("nothing is said about the number until it has stopped", t.against - t.number >= 380 - 20, `${t.against - t.number}ms after it`);
 const number = await page.$eval("main [data-glance-score] .reel .sr-only", (el) => el.textContent);
 ok("the number is the recording's", number === "712", number);
 /* #480: nothing rises over the score. */
@@ -388,9 +410,11 @@ ok("and it is day 1", /^1\b.*\bday\b/.test(moment), moment.slice(0, 60));
 if (process.env.STREAK_SHOT) await page.screenshot({ path: process.env.STREAK_SHOT });
 await onTo("groove");
 await wayOn();
+await page.waitForFunction(() => window.__came["groove says"] !== undefined, null, { timeout: 6000 }).catch(() => {});
 t = await came();
 ok("the record is the last of it", (await step()) === "groove", String(await step()));
-ok("the words over the record come once it has been cut, and the way on after them", t["groove says"] - t.groove >= 900 && t["groove way on"] >= t["groove says"], JSON.stringify({ says: t["groove says"] - t.groove, on: t["groove way on"] - t.groove }));
+/* nobody waits for a record to be cut: the way on is up from the first frame, in its colour */
+ok("the words over the record come once it has been cut, and the way on is there before any of it", t["groove says"] - t.groove >= 900 && t["groove way on"] - t.groove <= 60, JSON.stringify({ says: t["groove says"] - t.groove, on: t["groove way on"] - t.groove }));
 /* It stays, with its key down, until the page it leaves for is there: nothing they have already seen comes back in between. */
 await page.evaluate(() => {
   const seen = (window.__leaving = []);
@@ -398,8 +422,8 @@ await page.evaluate(() => {
   look();
 });
 const pressed = Date.now();
-await page.locator("main[data-results] .shelf .key").first().click();
-/* a dev server may have to build Today first */
+/* a dev server may have to build Today first, and the line after this is the one that waits for it */
+await page.locator("main[data-results] .shelf .key").first().click({ noWaitAfter: true });
 await page.waitForFunction(() => !location.pathname.startsWith("/rep"), null, { timeout: 40000 }).catch(() => {});
 const took = Date.now() - pressed;
 ok("Continue goes on to where they were going", !new URL(page.url()).pathname.startsWith("/rep"), `${new URL(page.url()).pathname}, ${took}ms`);
@@ -412,7 +436,7 @@ await page.goto(`${BASE}/settings/appearance`);
 await page.getByRole("switch", { name: /Fewer moving things/ }).click();
 const reduced = await page.evaluate(() => document.documentElement.dataset.motion);
 ok("Settings switch flips data-motion", reduced === "reduce", reduced);
-await leftOn(5);
+await leftOn(3);
 await page.goto(`${BASE}/welcome`);
 await page.waitForSelector("main .slide");
 a = await anim(page, "main .slide");

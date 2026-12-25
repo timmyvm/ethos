@@ -151,17 +151,25 @@ describe("the ask's words", () => {
 
 describe("the reminder's own page (app/settings/notifications)", () => {
   const src = readFileSync(new URL("../app/settings/notifications/page.tsx", import.meta.url), "utf8");
-  it("has its hours only while it is on, or while the phone is asked about one it holds", () => {
+  it("has its hour only while it is on, or while the phone is asked about one it holds", () => {
     expect(src).toMatch(/const up = on === null \? prefs\.reminderHour !== null && awake : on;/);
-    expect(src.match(/\{up \? <HourLine /g)).toHaveLength(1);
-    expect(src.match(/\{up \? <HourDrum /g)).toHaveLength(1);
+    expect(src.match(/\{up \? <div className="ring-hour"[^>]*><HourKeys /g)).toHaveLength(1);
     // The hours are the ones that can be asked for, so nobody is led to one quiet hours cover (askHours).
-    expect(src.match(/hours=\{askHours\(prefs\)\}/g)).toHaveLength(2);
+    expect(src.match(/hours=\{askHours\(prefs\)\}/g)).toHaveLength(1);
   });
-  it("keeps an hour when the thumb is let go, and never while it is on its way", () => {
+  it("keeps an hour once they have stopped on it, or as they leave, and never each one that goes by", () => {
     expect(src).toMatch(/onOver=\{setOver\} onHour=\{\(h\) => \{ setOver\(null\); if \(h !== prefs\.reminderHour\) onHour\(h\); \}\}/);
+    const keys = readFileSync(new URL("../components/settings/Hours.tsx", import.meta.url), "utf8");
+    expect(keys).toMatch(/settles\.current = window\.setTimeout\(keep, SETTLES_MS\);/);
+    expect(keys).toMatch(/return \(\) => \{ document\.removeEventListener\("visibilitychange", away\); stop\(\); keep\(\); \};/);
   });
-  it("says the hour once on the message, and under the big one when it really rings (lib/settings-index.ts ringsWords)", () => {
+  it("has a minus and a plus a thumb can hold, flat at the ends of the day, and says no there", () => {
+    const keys = readFileSync(new URL("../components/settings/Hours.tsx", import.meta.url), "utf8");
+    expect(keys).toMatch(/aria-disabled=\{on \? undefined : true\} data-no=\{on \? undefined : ""\}/);
+    expect(keys).toMatch(/window\.setInterval\(/);
+    expect(keys).toMatch(/role="spinbutton"/);
+  });
+  it("says the hour once on the message, and under the switch when it really comes (lib/settings-index.ts ringsWords)", () => {
     expect(src).toMatch(/title=\{notice\.title\} body=\{notice\.body\} when=\{comes\(hour\)\.length \? say\(hour\) : ""\}/);
     expect(src).toMatch(/ringsWords\(rings, hour, comes\(hour\), say\)/);
     expect(src).toMatch(/rings="phone"/);

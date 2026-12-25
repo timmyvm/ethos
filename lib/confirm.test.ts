@@ -56,7 +56,7 @@ describe("everything that can't be taken back asks through it", () => {
   /** Each asking, from its title to what it does. */
   const asks = (f: string) => read(f).split(/<Confirm\n|<RedRow\b/).slice(1).map((s) => (s.includes("onClose=") ? s.slice(0, s.indexOf("onClose=")) : s));
 
-  it("an account is deleted from one place, which has it typed out and says what becomes of a plan", () => {
+  it("an account is deleted by one row, which asks at once wherever it stands, has it typed out and says what becomes of a plan", () => {
     const src = read(LEAVING);
     expect(src.match(/<RedRow /g)).toHaveLength(2);
     const [del] = asks(LEAVING).filter((s) => s.includes('title="Delete your account?"'));
@@ -66,8 +66,10 @@ describe("everything that can't be taken back asks through it", () => {
     // An App Store plan goes on being billed by Apple, and it is said before they delete, with the way to it (App Review 3.1.2).
     expect(del).toMatch(/stays=\{apple \? <KeepsBilling line=\{APPLE_BILLING\.account\} \/> : undefined\}/);
     expect(src).toMatch(/onClick=\{\(\) => void openAppleSubscriptions\(true\)\} className="text-link">\{APPLE_BILLING\.manage\}/);
-    // Nobody else in the app deletes one, and the page about what is kept has a row that goes there (App Review 5.1.1(v)).
-    expect(read(DATA)).toMatch(/<LinkRow href="\/settings\/account" label=\{account\.guestLogin \? "Delete everything here" : "Delete your account"\} \/>/);
+    // It is the last row of the page about the account and of the page about what is kept (App Review 5.1.1(v)): the same row, and never a way to another page.
+    expect(src).toMatch(/<DeleteAccount onGone=\{onGone\} \/>/);
+    expect(read(DATA)).toMatch(/account\.guestLogin \? <GuestLeaving>Delete everything here<\/GuestLeaving> : <DeleteAccount onGone=\{setGone\} asked=\{came\} \/>/);
+    expect(read(DATA)).not.toMatch(/href="\/settings\/account"/);
   });
 
   it("signing out everywhere, a guest's sign out, and stopping the test", () => {
@@ -76,7 +78,8 @@ describe("everything that can't be taken back asks through it", () => {
     expect(everywhere).toMatch(/tone="go"/);
     // Signing out of a guest account deletes it: it is red, it says so on the row and on the key, and the plan that keeps billing is named.
     const [guest] = asks(LEAVING).filter((s) => s.includes("This guest account, and every recording on it."));
-    expect(read(LEAVING)).toMatch(/<RedRow look="settings-guest-out"[^>]*onPress=\{\(\) => void ask\(\)\}>Sign out and delete it all<\/RedRow>/);
+    expect(read(LEAVING)).toMatch(/<RedRow look="settings-guest-out"[^>]*onPress=\{\(\) => void ask\(\)\}>\{children\}<\/RedRow>/);
+    expect(read(LEAVING)).toMatch(/GuestLeaving\(\{ children = "Sign out and delete it all" \}/);
     expect(guest).toMatch(/action="Delete it and sign out"/);
     expect(guest).toMatch(/APPLE_BILLING\.guest/);
     expect(guest).not.toMatch(/tone=/);
@@ -86,7 +89,7 @@ describe("everything that can't be taken back asks through it", () => {
   it("deleting recordings has the number they are about to lose on the row and over the sheet, and withdrawing the yes is not red", () => {
     const data = read(DATA);
     for (const says of ["Delete every recording?", "Delete your one recording?", "Delete all ${recordings(count)}?"]) expect(data).toContain(says);
-    expect(data).toMatch(/stays: "Your account, XP, coins and saved phrases\."/);
+    expect(data).toMatch(/stays: "Your account, coins, points and saved phrases\."/);
     const [withdraw] = asks(DATA).filter((s) => s.includes('title="Withdraw your yes?"'));
     expect(withdraw).toMatch(/tone="go"/);
     expect(withdraw).toMatch(/onYes=\{withdraw\}/);

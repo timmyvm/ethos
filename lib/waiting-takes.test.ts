@@ -4,9 +4,9 @@ import type { OutboxRep } from "./rep-outbox";
 import { waitingFrom, waitingTakes, waitsSay, type WaitingTake } from "./waiting-takes";
 import type { WaitingState } from "./home-modes";
 
-const phone = vi.hoisted(() => ({ kept: [] as unknown[], answer: null as Promise<boolean> | null }));
+const phone = vi.hoisted(() => ({ kept: [] as unknown[], answer: null as Promise<boolean> | null, said: true }));
 vi.mock("./rep-outbox", async (real) => ({ ...(await real<typeof import("./rep-outbox")>()), outboxAll: async () => phone.kept }));
-vi.mock("./ai-consent", async (real) => ({ ...(await real<typeof import("./ai-consent")>()), aiConsentHere: async () => false, aiConsentMissing: () => phone.answer }));
+vi.mock("./ai-consent", async (real) => ({ ...(await real<typeof import("./ai-consent")>()), saidYes: () => phone.said, waitsForYes: () => phone.answer }));
 
 /*
  * The takes waiting to send (the premium-states plan, S4): the outbox's
@@ -73,6 +73,17 @@ describe("waitingFrom", () => {
 /* On the kind of signal that has a recording waiting, the server's answer about the yes can be a long time coming, or never come. */
 describe("waitingTakes: what the phone knows is said at once", () => {
   const told = () => { const all: WaitingTake[][] = []; return { all, say: (t: WaitingTake[]) => void all.push(t) }; };
+  /* "It sends itself when you're back" was said to somebody who had not said yes, so it never did. First, because what a server last answered is held after this. */
+  it("says from the first that one is waiting for them, where this phone knows of no yes", async () => {
+    phone.kept = [held("mine", "u1", { lessonId: "topic:t1" })];
+    phone.said = false;
+    phone.answer = new Promise(() => {});
+    const { all, say } = told();
+    void waitingTakes("u1", undefined, say);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(all.map((t) => t[0].consent)).toEqual([true]);
+    phone.said = true;
+  });
   it("says one is waiting before the server has said a word", async () => {
     phone.kept = [held("mine", "u1", { lessonId: "topic:t1" })];
     phone.answer = new Promise(() => {});
@@ -122,12 +133,14 @@ describe("waitsSay: what the Log's box says of one", () => {
   it("has a key only where something would come of pressing it", () => {
     expect(ALL.filter((s) => waitsSay(s).key === null)).toEqual(["offline", "sending"]);
     expect(waitsSay("offline").line).toBe("It sends itself when you’re online.");
-    /* the key opens the question, and does not answer it */
-    expect(waitsSay("consent")).toEqual({ line: "It needs your yes first.", key: "Look" });
+    /* the key opens the question, and does not answer it. Nobody is told that it is on its way while it is waiting for them. */
+    expect(waitsSay("consent")).toEqual({ title: "It needs your yes", line: "It goes once you agree.", key: "Read and agree" });
+    for (const s of ALL) if (s !== "sending") expect(waitsSay(s).title).not.toMatch(/on its way/);
   });
   it("says what will happen to it in one sentence or two, and never blames anybody", () => {
     for (const s of ALL) {
-      const { line } = waitsSay(s);
+      const { title, line } = waitsSay(s);
+      expect(title).not.toMatch(/[.!]$|number/);
       expect(line).toMatch(/\.$/);
       expect(line).not.toMatch(/\u2014|server|error|sorry|\btake\b|'/i);
       expect(line.length).toBeLessThanOrEqual(40);

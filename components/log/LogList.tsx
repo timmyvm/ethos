@@ -1,12 +1,13 @@
 "use client";
 
-import { memo, startTransition, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { memo, startTransition, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { LogRow, mid, useOpening } from "@/components/log/LogRow";
 import type { Pool } from "@/content/portfolio";
-import { fetchSaidBetween, heldSaidBetween, type RepSpine } from "@/lib/client-data";
+import { fetchSaidOf, heldSaidOf, type RepSpine } from "@/lib/client-data";
+import { isDaily } from "@/lib/home";
 import { recordingHref } from "@/lib/late-show";
 import type { Said } from "@/lib/life";
-import { byMonth, dayWords, recordingTopic, type Listed, type LogMonth } from "@/lib/log";
+import { byMonth, dayWords, madeFor, recordingTopic, type Listed, type LogMonth } from "@/lib/log";
 import { curly } from "@/lib/typeset";
 
 /** A recording as the list has it: the spine's row, or its whole read where the newest ninety hold it. */
@@ -30,80 +31,37 @@ function useNear(el: RefObject<Element | null>, already: boolean): boolean {
   return near;
 }
 
-interface Shared {
+interface One { id: string; created_at: string }
+/** What stands over a row: its month, or that it is day one's. The row need not say it again. */
+type Over = "month" | "day 1" | null;
+interface Shared<T> {
   /** the newest of them, with their pauses and their ums */
   said: ReadonlyMap<string, Said>;
   /** the newest ninety are here, so what `said` has not got is older than them, and not on its way */
   read: boolean;
-  /** which recording of theirs each one is, from nought */
-  order: ReadonlyMap<string, number>;
-  pool: Pool | undefined;
-  now: Date;
-  best: string | null;
-  /** the bosses they have beaten */
-  beaten: ReadonlySet<string>;
-  dayOne: string | null;
-  landed: string | null;
-  onOpen: () => void;
+  /** one row of it. The same one from one drawing to the next, so that what has not changed is not drawn again. */
+  row: (r: T, of: Said | null, over: Over) => ReactNode;
 }
 
-const Stretch = memo(function Stretch({ rows, first, ...s }: Shared & { rows: readonly LogRep[]; /** on the screen as the page opens */ first: boolean; /** their month is named over them, or that they are day one's */ under: "month" | "day 1" | null }) {
+const Stretch = memo(function Stretch({ rows, first, over, said, read, row }: Shared<One> & { rows: readonly One[]; /** on the screen as the page opens */ first: boolean; over: Over }) {
   const el = useRef<HTMLUListElement>(null);
   const near = useNear(el, first);
-  /* Past the newest ninety a recording's pauses and ums have not been read: this stretch's are, as it comes near. */
-  const [from, to] = [rows[rows.length - 1].created_at, rows[0].created_at];
-  const [older, setOlder] = useState<readonly Said[] | null>(() => heldSaidBetween(from, to));
-  const missing = s.read && near && !older && rows.some((r) => !s.said.has(r.id));
+  /* Past the newest ninety a recording's pauses and ums have not been read: this stretch's are, by name, as it comes near. */
+  const gone = useMemo(() => (read && near ? rows.filter((r) => !said.has(r.id)).map((r) => r.id).join() : ""), [read, near, rows, said]);
+  const [older, setOlder] = useState<readonly Said[]>(() => (gone ? heldSaidOf(gone.split(",")) : null) ?? []);
   useEffect(() => {
-    if (!missing) return;
+    if (!gone) return;
     let live = true;
     /* it did not come: the record is there with nothing on it, and nothing is made up */
-    fetchSaidBetween(from, to).then((got) => { if (live) startTransition(() => setOlder(got)); }, () => {});
+    fetchSaidOf(gone.split(",")).then((got) => { if (live) startTransition(() => setOlder(got)); }, () => {});
     return () => { live = false; };
-  }, [missing, from, to]);
+  }, [gone]);
   return (
     <ul ref={el} role="list" className="log-stretch">
-      {rows.map((r) => (
-        <li key={r.id}>
-          <Recording r={r} of={near ? (s.said.get(r.id) ?? older?.find((o) => o.id === r.id) ?? null) : null} {...s} />
-        </li>
-      ))}
+      {rows.map((r) => <li key={r.id}>{row(r, near ? (said.get(r.id) ?? older.find((o) => o.id === r.id) ?? null) : null, over)}</li>)}
     </ul>
   );
-});
-
-/** What a row says about one recording. */
-function Recording({ r, of, order, pool, now, best, beaten, dayOne, landed, under, onOpen }: Omit<Shared, "said" | "read"> & { r: LogRep; of: Said | null; under: "month" | "day 1" | null }) {
-  const title = curly(recordingTopic(r, pool));
-  /* the month over it has said the year */
-  const dated = under === "month" && new Date(r.created_at).getFullYear() !== now.getFullYear();
-  const day = dayWords(r.created_at, now, dated);
-  /* one too short to score says so, and is not counted; one that has no number for another reason says that */
-  const short = r.scorable === false && r.ethos_index === null;
-  const more = short ? "too short to score" : r.ethos_index === null ? "not scored" : null;
-  const isFirst = r.id === dayOne;
-  const isBest = r.id === best;
-  const won = beaten.has(r.id);
-  return (
-    <LogRow
-      href={recordingHref(r.id)}
-      id={r.id}
-      onOpen={onOpen}
-      title={title}
-      under={[isFirst && under !== "day 1" ? `Day 1, ${mid(day)}` : day, more].filter(Boolean).join(", ")}
-      proud={isBest ? "your best" : null}
-      number={r.ethos_index === null ? null : String(r.ethos_index)}
-      dayOne={isFirst}
-      best={isBest}
-      won={won}
-      of={won && of ? { ...of, beaten: true } : of}
-      no={order.get(r.id)}
-      off={short}
-      arriving={r.id === landed}
-      label={`${title}, ${isFirst ? `Day 1, ${mid(day)}` : day}, ${more ?? `Ethos ${r.ethos_index}`}${won ? ", beaten" : ""}${isBest ? ", your best" : ""}`}
-    />
-  );
-}
+}) as <T extends One>(p: Shared<T> & { rows: readonly T[]; first: boolean; over: Over }) => ReactNode;
 
 /** A month in stretches, cut from its oldest end: a new recording goes on the first of them, and none of the others is drawn again. */
 function stretches<T>(rows: readonly T[]): T[][] {
@@ -112,7 +70,7 @@ function stretches<T>(rows: readonly T[]): T[][] {
 }
 
 /** Which month has the bar of the page over it, for the bar to say: the list is long, and it is the same all the way down. */
-function useMonth(el: RefObject<HTMLElement | null>, months: readonly LogMonth<LogRep>[], whole: boolean, tell: (name: string | null) => void) {
+function useMonth(el: RefObject<HTMLElement | null>, months: readonly LogMonth<One>[], whole: boolean, tell: (name: string | null) => void) {
   const say = useRef(tell);
   say.current = tell;
   const names = months.map((m) => m.key).join();
@@ -138,22 +96,20 @@ const AT_ONCE = 2 * STRETCH;
 const LINE_UP_MS = 520;
 
 /**
- * Every recording, newest first, a month at a time.
+ * A long list, newest first, a month at a time: every recording, and on the other side every game.
  *
  * A year of them is a lot to draw in one go, and nobody can see more than six. So the first two
  * screens come with the page, and the rest behind it, a moment later: unless somebody is on their
  * way to the middle of it (`deep`), who has to find all of it there.
  */
-export function LogList({ list, turn, deep, older, onMonth, ...s }: Omit<Shared, "dayOne"> & { list: Listed<LogRep>; /** what the list begins at: another one is another list */ turn: string; deep: boolean; onMonth: (name: string | null) => void; /** what stands where the free plan's days run out */ older?: ReactNode }) {
-  const { rows, first, dayOne } = list;
+export function Months<T extends One>({ rows, now, turn, deep, first = null, older, onMonth, ...s }: Shared<T> & { rows: readonly T[]; now: Date; /** what the list begins at: another one is another list */ turn: string; deep: boolean; /** day one's, where the free plan's days would have held it back */ first?: T | null; /** what stands where they run out */ older?: ReactNode; onMonth: (name: string | null) => void }) {
   const [opened] = useState(turn);
   const [rest, setRest] = useState(false);
   useEffect(() => { const id = window.setTimeout(() => startTransition(() => setRest(true)), LINE_UP_MS); return () => window.clearTimeout(id); }, []);
   const drawnFor = useDeferredValue(turn, "");
   const whole = rows.length <= AT_ONCE || (deep && turn === opened) || (rest && drawnFor === turn);
-  const months = useMemo(() => byMonth(rows, s.now).map((m) => ({ ...m, parts: stretches(m.rows) })), [rows, s.now]);
+  const months = useMemo(() => byMonth(rows, now).map((m) => ({ ...m, parts: stretches(m.rows) })), [rows, now]);
   const alone = useMemo(() => (first ? [first] : null), [first]);
-  const shared = { ...s, dayOne };
   /* one month needs no name */
   const named = months.length > 1;
   const el = useRef<HTMLDivElement>(null);
@@ -174,13 +130,66 @@ export function LogList({ list, turn, deep, older, onMonth, ...s }: Omit<Shared,
             if (!whole && drawn >= AT_ONCE) return null;
             const near = drawn < STRETCH;
             drawn += part.length;
-            return <Stretch key={part[part.length - 1].id} rows={part} first={near} under={named ? "month" : null} {...shared} />;
+            return <Stretch key={part[part.length - 1].id} rows={part} first={near} over={named ? "month" : null} {...s} />;
           })}
         </div>
       )))}
       {/* the first thing they ever said, which everybody can open whatever they pay, before the ones that are held back */}
-      {alone && whole ? <div className="log-part"><h3 className="log-month">Day 1</h3><Stretch rows={alone} first={months.length === 0} under="day 1" {...shared} /></div> : null}
+      {alone && whole ? <div className="log-part"><h3 className="log-month">Day 1</h3><Stretch rows={alone} first={months.length === 0} over="day 1" {...s} /></div> : null}
       {whole ? older : null}
     </div>
   );
+}
+
+/** Every recording they have made: what it was about, its day, and its score. */
+export function LogList({ list, order, pool, best, beaten, landed, onOpen, ...s }: Omit<Shared<LogRep>, "row"> & {
+  list: Listed<LogRep>;
+  now: Date;
+  turn: string;
+  deep: boolean;
+  older?: ReactNode;
+  onMonth: (name: string | null) => void;
+  /** which recording of theirs each one is, from nought */
+  order: ReadonlyMap<string, number>;
+  pool: Pool | undefined;
+  best: string | null;
+  /** the bosses they have beaten */
+  beaten: ReadonlySet<string>;
+  landed: string | null;
+  onOpen: () => void;
+}) {
+  const { now } = s, { rows, first, dayOne } = list;
+  const row = useCallback((r: LogRep, of: Said | null, over: Over) => {
+    const title = curly(recordingTopic(r, pool));
+    /* the month over it has said the year */
+    const day = dayWords(r.created_at, now, over === "month" && new Date(r.created_at).getFullYear() !== now.getFullYear());
+    /* one too short to score says so, and is not counted; one made after the day's scores were had shows the stars it has */
+    const short = r.scorable === false && r.ethos_index === null, stars = r.ethos_index === null && !short ? r.stars : 0;
+    const more = short ? "too short to score" : r.ethos_index === null && !stars ? "not scored" : null;
+    const [isFirst, isBest, won] = [r.id === dayOne, r.id === best, beaten.has(r.id)];
+    /* a score that came out of a game says which: every other one is a day's talking, and its record has the colour of its skill */
+    const game = isDaily(r) || r.lesson_id === "upload" ? null : madeFor(r);
+    const when = isFirst ? `Day 1, ${mid(day)}` : day;
+    return (
+      <LogRow
+        href={recordingHref(r.id)}
+        id={r.id}
+        onOpen={onOpen}
+        title={title}
+        under={[over === "day 1" ? day : when, game, more].filter(Boolean).join(", ")}
+        proud={isBest ? "your best" : null}
+        number={r.ethos_index === null ? null : String(r.ethos_index)}
+        stars={stars}
+        dayOne={isFirst}
+        best={isBest}
+        won={won}
+        of={won && of ? { ...of, beaten: true } : of}
+        no={order.get(r.id)}
+        off={short}
+        arriving={r.id === landed}
+        label={`${title}, ${when}, ${game ? `${game}, ` : ""}${more ?? (stars ? `${stars} of 3 stars, no score` : `score ${r.ethos_index}`)}${won ? ", beaten" : ""}${isBest ? ", your best" : ""}`}
+      />
+    );
+  }, [order, pool, now, best, beaten, dayOne, landed, onOpen]);
+  return <Months rows={rows} first={first} row={row} {...s} />;
 }

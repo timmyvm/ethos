@@ -11,6 +11,7 @@
  */
 
 import { normalizeWord, restartsIn, type Word } from "./metrics";
+import { RESTART_RULES, restartsOf, type Restart } from "./restarts";
 import { landedPause } from "./pause-mark";
 import type { UmClip } from "./result-ums";
 import type { SaidPiece } from "./said";
@@ -52,8 +53,9 @@ function phraseAt(pieces: readonly SaidPiece[], phrase: string): [number, number
 
 /** The words of a run-up are this many at the most, as they are counted (lib/metrics.ts). */
 const RUN_UP = 4;
-/** Every restart that was counted, in the order they were said: the words of the second try, and when each of the two began. Counted in the word list the score was made from; an old recording that kept none is read from its text. */
-export function restartsSaid(words: readonly Word[] | null | undefined, text = ""): { from: number | null; at: number | null; until: number | null; said: string; /** where the words are in what was counted */ first: number; last: number }[] {
+/** Every restart that was counted, in the order they were said: the words of the second try, and when each of the two began. By the rules that counted it: a recording from before lib/restarts.ts is marked with what was counted then, off the bare list, and an old one that kept no list is read from its text. */
+export function restartsSaid(words: readonly Word[] | null | undefined, text = "", rules = 0): Restart[] {
+  if (rules >= RESTART_RULES && words?.length) return restartsOf(words, text);
   const timed = words?.length ? words.filter((w) => normalizeWord(w.word)) : null;
   const all = timed ?? (text.match(/\S+/g) ?? []).filter((w) => normalizeWord(w)).map((word) => ({ word, start: null, end: null }));
   const keys = all.map((w) => normalizeWord(w.word));

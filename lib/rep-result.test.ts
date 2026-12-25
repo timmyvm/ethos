@@ -201,14 +201,20 @@ describe("their words", () => {
     const html = draw(still);
     expect(count(html, /data-word-mark="filler"/g)).toBe(4);
     expect(html).not.toMatch(/data-word-mark="filler"[^>]*role="button"|role="button"[^>]*data-word-mark="filler"/);
-    expect(pressed(html)).toBe(0);
+    /* one that may have a better one can still be asked about */
+    expect(pressed(html)).toBe(count(html, /data-better=""/g));
   });
-  it("have a line under them only where a better one is known: nobody presses a word to be told to keep it", () => {
-    /* his own pair came with the recording; "thing" would have to be asked about, and nobody has been */
+  it("have a line under three of them at the most, and his own pair is always one", () => {
     const html = renderToStaticMarkup(createElement(Words, { words: spoken(pieces, { pair: { original: "the thing about", upgrade: "what matters about" }, clips: umClips(metrics.fillers, WORDS, 62) }), take: sound, sound: quiet, seconds: 62 }));
-    expect(count(html, /data-better=""/g)).toBe(1);
+    expect(count(html, /data-better=""/g)).toBeLessThanOrEqual(3);
     expect(html).toMatch(/data-better=""[^>]*><u>the thing about<\/u>/);
-    expect(count(draw(sound), /data-better=""/g)).toBe(0);
+  });
+  it("ask about one only when it is pressed, and never open a sheet to say that it was the right word", () => {
+    /* a page that asks by itself asks the service that writes the feedback once a word, for somebody who is only looking (25 December) */
+    const src = readFileSync("components/result/Words.tsx", "utf8");
+    expect(src).toMatch(/void ask\(i, better\)\.then\(\(a\) => \{[^}]*if \(a\) show\(a\); \}\)/);
+    expect(src.match(/answerFor\(/g)).toHaveLength(1);
+    expect(src).not.toMatch(/useEffect\([^;]*ask\(/);
   });
   it("have a chip round every restart that was counted, and it says so to somebody who cannot see it", () => {
     const counted = restartsSaid(WORDS), html = renderToStaticMarkup(createElement(Words, { words: spoken(pieces, { clips: umClips(metrics.fillers, WORDS, 62), restarts: counted }), take: sound, sound: quiet, seconds: 62 }));

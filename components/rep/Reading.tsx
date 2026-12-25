@@ -6,8 +6,8 @@
  * something true about their own recording as soon as the phone knows it: the line they made,
  * and their words the moment they are in. Nothing counts a percentage and nothing spins.
  *
- * When a try does not go through he has it, and says so, and when the next one is. While they
- * are asked about the two services (components/AiConsentGate.tsx) nothing is happening to it
+ * When a try does not go through it is safe, and the page says so, and whose trouble it is, and
+ * when the next one is. While they are asked about the two services (components/AiConsentGate.tsx) nothing is happening to it
  * at all, so nothing here goes on.
  */
 
@@ -18,8 +18,8 @@ import { Wait } from "@/components/rep/Wait";
 import { Confirm } from "@/components/ui/Confirm";
 import { UNPLUGGED } from "@/components/ui/ErrorState";
 import { ladder } from "@/lib/rep-outbox";
-import { GOT_IT, waitTitle } from "@/lib/rep-screen";
-import { LET_IT_GO } from "@/lib/take-outcome";
+import { waitTitle } from "@/lib/rep-screen";
+import { keptTitle, LET_IT_GO, MY_END, NOT_THROUGH } from "@/lib/take-outcome";
 import { asTitle } from "@/lib/title";
 import { GO_ANYWAY, OUT_MS, readBack, SAY_MS, TURN_MS, WAIT_START, waitSays, type WaitState } from "@/lib/wait";
 
@@ -86,7 +86,7 @@ export function Reading({ title: called, levels, seconds, from = null, boss = fa
 
   /* Words the support line is up for are not shown. */
   const words = useMemo(() => readBack(wait), [wait]);
-  const title = called ?? (failing ? GOT_IT : lost ? asTitle(lost) : waitTitle());
+  const title = called ?? (failing ? keptTitle(seconds, held) : lost ? asTitle(lost) : waitTitle());
   /* the score takes its place from the one that went through (components/result/Score.tsx) */
   const through = lost ? asTitle(lost) : waitTitle();
   useEffect(() => { if (!called) leaveTitle(through); }, [called, through]);
@@ -96,7 +96,7 @@ export function Reading({ title: called, levels, seconds, from = null, boss = fa
       <Wait
         title={title}
         says={failing
-          ? nextAt === null ? "Trying again" : <>Trying again in <span className="figures-fixed" role="timer">{Math.max(1, Math.ceil((nextAt - Math.max(now, Date.now())) / 1000))}</span>. <button type="button" data-send-now="" className="text-link" onClick={() => ladder.skip()}>Try now</button></>
+          ? nextAt === null ? `${lad.status >= 500 ? MY_END : NOT_THROUGH} Trying again` : <>{lad.status >= 500 ? MY_END : NOT_THROUGH} Trying again in <span className="figures-fixed" role="timer">{Math.max(1, Math.ceil((nextAt - Math.max(now, Date.now())) / 1000))}</span>. <button type="button" data-send-now="" className="text-link" onClick={() => ladder.skip()}>Try now</button></>
           : goes && (at - last) % 2 === 1 ? GO_ANYWAY : doing}
         aloud={failing ? undefined : goes ? `${doing}. ${GO_ANYWAY}` : doing}
         words={words}

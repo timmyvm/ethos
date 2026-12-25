@@ -715,6 +715,11 @@ percentile.
 4. **Narrow `detectRepairs` to what its own name says**, so a verbatim
    repeat stops counting as a restart, and move the norm back to
    Bortfeld's 1.94 when it does.
+   *(25 December 2026, half of it: `lib/restarts.ts` keeps the ones a
+   listener would hear and drops what is only English, "at the end of
+   the day". A word stumbled over twice, "the the", still counts, as
+   Bortfeld counts repeats beside restarts, so the norm stays where it
+   is until there are recordings to fit it to. DECISIONS #964.)*
 5. **Give restarts a column.** The one trait whose raw value is
    recovered from a score rather than stored, now two derivations deep.
 6. **Then fit the norms to Ethos's own recordings.** Every distribution

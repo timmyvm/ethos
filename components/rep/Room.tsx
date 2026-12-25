@@ -56,6 +56,17 @@ function Standing({ set, gone, ref }: { set: RoomSet; gone: boolean; ref?: Ref<H
   /* the card they pressed is the room's cover: it grows to be the wall, and the rest of the room is in it when it is there */
   const [covered] = useState(() => isComing("cover") && !still());
   useLayoutEffect(() => { if (covered) comeFrom("cover", wall.current); }, [covered]);
+  /* The phone's own clock and battery stand on the wall as well. A browser is given its colour for the bar it draws there, and the app is told that it is dark (`data-wall`, lib/native-shell.ts), whatever theme they are in. */
+  useEffect(() => {
+    const room = el.current, root = document.documentElement, bar = document.querySelector('meta[name="theme-color"]');
+    if (gone || !room) return;
+    root.setAttribute("data-wall", "dark");
+    bar?.setAttribute("content", getComputedStyle(room).getPropertyValue("--wall").trim());
+    return () => {
+      root.removeAttribute("data-wall");
+      bar?.setAttribute("content", root.dataset.theme === "dark" ? "#121212" : "#ffffff");
+    };
+  }, [set.game, gone]);
   /* What he cuts in with stands where the question stood, and may be a line shorter than the longest thing he says. How much wall that leaves over the set, for somebody who is taller than his door. */
   const [free, setFree] = useState(0);
   useLayoutEffect(() => {

@@ -1,23 +1,25 @@
-import { LESSONS } from "@/content/lessons";
 import type { TraitId } from "@/content/traits";
+import { BAND } from "./record";
 import type { Life } from "./life";
-import { practiceOf } from "./next-practice";
-import { repHref } from "./rep-href";
 
 /**
- * A skill somebody picks under Working on comes after the one they have begun
- * (lib/life.ts: they stay on a skill until its nine are done, whether they were
- * sent there or went by themselves). Going there by themselves is the way to have
- * it today, and this is the door: the first of its practices they have not done,
- * at the recorder. One recording of it and their record is on it.
- *
- * Null where there is nothing to start: they never picked, they are on it already,
- * or their recordings are not known.
+ * Settings, Working on: what the thing they pick does, said in full over the six there are
+ * to pick from. A skill they have begun is finished before the next one (lib/life.ts), so
+ * what they picked is where they are, or what comes after it, and one whose nine are all done
+ * comes round again only once the rest are. Nothing starts here: they came to change a
+ * setting, and a key on the page began a recording.
  */
-export function startNow(picked: TraitId | null, life: Pick<Life, "next" | "lessons" | "practices"> | null): string | null {
-  if (!picked || !life || life.next.skill === picked) return null;
-  const its = LESSONS.filter((l) => l.trait === picked);
-  /* one that is part done, then the first that is not */
-  const lesson = its.find((l) => life.lessons[l.id] > 0 && life.lessons[l.id] < l.practices.length) ?? its.find((l) => life.lessons[l.id] < l.practices.length) ?? its[0];
-  return repHref({ lesson: lesson.id, q: String(practiceOf(lesson, life.practices[lesson.id])), back: "/" });
+
+/** Each of them as they would say it themselves, in the middle of a sentence. */
+const CALLED: Record<TraitId, string> = { fillers: "ums", pause: "pausing", repairs: "restarts", pace: "pace", range: "variety" };
+const several = (skill: TraitId) => skill === "fillers" || skill === "repairs";
+const first = (skill: TraitId) => CALLED[skill][0].toUpperCase() + CALLED[skill].slice(1);
+
+/** `picked` is what they said, or null where they never did. `life` is what they have recorded, or null until it has been read. */
+export function workingLine(picked: TraitId | null, life: Pick<Life, "next" | "skills"> | null): string {
+  if (!life) return picked ? `${first(picked)} first.` : "";
+  const { skill, left } = life.next;
+  if (!picked || picked === skill) return `${first(skill)} it is. ${left} ${left === 1 ? "recording" : "recordings"} to go.`;
+  if (life.skills[picked] >= BAND) return `You’ve finished ${CALLED[picked]}. ${first(skill)} next.`;
+  return `${first(skill)} first, because you’ve begun ${several(skill) ? "them" : "it"}. Then ${CALLED[picked]}.`;
 }

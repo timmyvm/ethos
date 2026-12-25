@@ -33,7 +33,7 @@ export interface Won {
 
 export interface Achievement {
   id: string;
-  /** Short enough to stand on one line under a picture. */
+  /** Short enough to stand on one line under a picture, but for the one that has to say what it counted. */
   name: string;
   /** What it takes, whole: always a number they can check. */
   requirement: string;
@@ -71,7 +71,7 @@ export interface Earned {
   zone: number;
   won: Readonly<Record<string, Won>>;
 }
-/** With what is worked out afresh every time: how many are on the record, the most days in a row there have been, and the best Ethos number. */
+/** With what is worked out afresh every time: how many are on the record, the most days in a row there have been, and the best score. */
 export interface Tally extends Earned {
   recordings: number;
   run: number;
@@ -117,7 +117,7 @@ export function tallyOf(rows: readonly RepNumbers[], { all = rows, bridged = [],
     if ((on && r.created_at <= on.to) || !measured(r)) continue;
     const seconds = r.duration_s;
     const rate = seconds > 0 ? r.filler_count / (seconds / 60) : 0;
-    /* A row that stored no count of restarts cannot claim under 3 slips: unknown is never zero (#538). */
+    /* A row that stored no count of restarts cannot claim to have had few of them: unknown is never zero (#538). */
     const restarts = r.dimensions?.anchors?.restartCount;
     const slips = restarts == null ? null : r.filler_count + restarts;
     const between = (r.pauses ?? []).filter((p) => p.kind === "pre");
@@ -179,14 +179,14 @@ export function achievements(t: Tally | null): Achievement[] {
     one("minute", "Full minute", "Talk for 60 seconds", null, count(talked, 60, talked ? `Your longest is ${talked}` : null)),
     one("nolike", "No “like”", "A recording without “like”", "fillers"),
     one("between", "Full stop", "Pause between two sentences", "pause"),
-    one("under3", "Under 3 slips", "Under 3 ums, likes and restarts in one recording", "fillers", { rule: "Under 3 ums, likes and restarts", progress: slips === null ? 0 : 2 / Math.max(slips, 2), sofar: slips === null ? null : `Your fewest is ${slips}` }),
+    one("under3", "Under 3 ums, likes and restarts", "Under 3 ums, likes and restarts in one recording", "fillers", { rule: "In one recording", progress: slips === null ? 0 : 2 / Math.max(slips, 2), sofar: slips === null ? null : `Your fewest is ${slips}` }),
     one("clean", "Squeaky clean", "Under 3 ums and likes a minute", "fillers", { progress: rate === null ? 0 : Math.min(1, 3 / Math.max(rate, 0.01)), sofar: rate === null ? null : `Your fewest is ${fmtRaw(rate)}` }),
     one("silence", "Comfy silence", "5 pauses between sentences in one recording", "pause", { ...count(between, 5, most(between)), rule: "5 pauses between sentences" }),
-    one("seven", "Ethos 700", "Score 700 or higher", null, count(score, 700, bestScore)),
+    one("seven", "Seven hundred", "Score 700 or higher", null, count(score, 700, bestScore)),
     one("zone", "In the zone", "5 recordings at 130 to 160 words a minute", "pace", { ...count(zone, 5, zone ? `${zone} so far` : null), rule: "5 at 130 to 160 words a minute" }),
     one("held", "Held the room", "8 one-second pauses in one recording", "pause", { ...count(held, 8, most(held)), rule: "8 one-second pauses" }),
     one("week", "A full week", "Talk 7 days in a row", null, count(run, 7, bestRun)),
-    one("eight", "Ethos 800", "Score 800 or higher", null, count(score, 800, bestScore)),
+    one("eight", "Eight hundred", "Score 800 or higher", null, count(score, 800, bestScore)),
     one("thirty", "Thirty up", "Make 30 recordings", null, count(recordings, 30, recordings ? `${recordings} so far` : null)),
     one("fortnight", "A fortnight", "Talk 14 days in a row", null, count(run, 14, bestRun)),
   ];
@@ -196,17 +196,17 @@ const seconds = (n: number) => `${Math.floor(n)} second${Math.floor(n) === 1 ? "
 /** How it was won, off the recording that won it. */
 const HOW: Record<string, (n: number) => string> = {
   first: (n) => `with your first ${seconds(n)}`,
-  minute: (n) => `at ${seconds(n)}`,
-  nolike: (n) => `over ${seconds(n)}`,
-  between: (n) => `with a pause of ${fmtRaw(n)} seconds`,
-  under3: (n) => (n ? `with ${n} slip${n === 1 ? "" : "s"}` : "without a slip"),
+  minute: (n) => `with ${seconds(n)} of talking`,
+  nolike: (n) => `with ${seconds(n)} and not one “like”`,
+  between: (n) => `with a pause of ${fmtRaw(n)} seconds after a full sentence`,
+  under3: (n) => (n ? `with ${n} in all` : "with none at all"),
   clean: (n) => (n ? `at ${fmtRaw(n)} ums and likes a minute` : "without one um"),
   silence: (n) => `with ${n} pauses between sentences`,
-  seven: (n) => `with ${n} out of 1000`,
-  zone: (n) => `at ${Math.round(n)} words a minute`,
-  held: (n) => `with ${n} pauses`,
+  seven: (n) => `with a score of ${n}`,
+  zone: (n) => `your 5th, at ${Math.round(n)} words a minute`,
+  held: (n) => `with ${n} pauses, each held for a second or so`,
   week: () => "your 7th day in a row",
-  eight: (n) => `with ${n} out of 1000`,
+  eight: (n) => `with a score of ${n}`,
   thirty: () => "your 30th recording",
   fortnight: () => "your 14th day in a row",
 };

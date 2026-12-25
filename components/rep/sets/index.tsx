@@ -58,14 +58,6 @@ export function GameSet(set: StageSet): ReactNode {
     watch.observe(el);
     return () => watch.disconnect();
   }, []);
-  /* The whole phone is the room, and that is the part of it behind its own clock and battery too: a browser paints that in the page's colour, so for as long as this stands that is the wall's. */
-  useLayoutEffect(() => {
-    const bar = document.querySelector('meta[name="theme-color"]'), was = bar?.getAttribute("content");
-    const wall = box.current && getComputedStyle(box.current).getPropertyValue("--wall").trim();
-    if (!bar || !was || !wall) return;
-    bar.setAttribute("content", wall);
-    return () => bar.setAttribute("content", was);
-  }, [set.game]);
   const Set = SETS[set.game];
   return <div ref={box} className="set" data-of={set.game} data-state={set.state} data-held={set.held ? "" : undefined}>{room && room.h > 40 ? <Set set={set} w={room.w} h={room.h} /> : null}</div>;
 }

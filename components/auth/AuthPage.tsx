@@ -15,7 +15,7 @@ let lastTitle: string | null = null;
 /**
  * The page of any form, and of whatever a form, a link or another company came to.
  *
- *   <AuthPage title="Change email" line="We’ll send a link to it." onBack={back} onSubmit={send}
+ *   <AuthPage title="Change email" line="I’ll send a link to it." onBack={back} onSubmit={send}
  *     foot={<Key type="submit" wants="Write your email" disabled={!email} busy={busy}>Send the link</Key>}>
  *     <Field id="email" label="New email" type="email" value={email} onChange={…} error={wrong} />
  *   </AuthPage>
@@ -30,7 +30,7 @@ let lastTitle: string | null = null;
  *             way to do it goes over the key, as a `plain` one.
  *   stands    who stands on the key in all the room that is left, and goes down and comes up
  *             with it: him, listening, unless it says otherwise. Their record is `Signed`
- *             (components/auth/Made.tsx), and null is nobody. With less than 180 for it over a
+ *             (components/auth/Made.tsx), and null is nobody. With less than 120 for it over a
  *             form there is nobody either.
  *   by        something they should know, beside whoever stands there and over the key
  *   onSubmit  there is something to send, so the page is a <form> and its key sends it

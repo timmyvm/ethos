@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { KeyLink } from "@/components/press/Key";
 import { PAGE_CLASS } from "@/components/settings/Rows";
 import { ErrorState } from "@/components/ui/ErrorState";
-import { tryAgain } from "@/lib/broke";
+import { codeMissing, tryAgain } from "@/lib/broke";
 import { storedAccount } from "@/lib/onboarding";
 import { phoneStore } from "@/lib/store";
 import { testerBoundary } from "@/lib/tester-signal";
@@ -15,8 +15,10 @@ const SEEN_MS = 420;
 /**
  * A screen that broke (app/error.tsx), or all of them at once (app/global-error.tsx). It is
  * the page of anything that did not load (components/ui/ErrorState.tsx), and he says whose
- * fault it was. Trying again draws the screen again, or opens a fresh one where its code
- * never came (lib/broke.ts), and it does that by itself when the signal is back.
+ * fault it was: his, but where the signal went as the screen was opened. Then nothing broke, its
+ * code is only not here, and it says what any page does that needs a signal. Trying again draws
+ * the screen again, or opens a fresh one where its code never came (lib/broke.ts), and it does
+ * that by itself when the signal is back.
  *
  * The tabs are a way out. Where there are none the quiet words are, until it has broken a
  * second time: then they are for writing to us, with the reference in the letter, so that
@@ -31,6 +33,7 @@ export function Broken({ error, reset, whole = false }: { error: Error & { diges
   }, [error]);
   /* a guest in a browser that forgets has only this page to open theirs with */
   const [safe] = useState(() => !phoneStore.forgets() || storedAccount());
+  const [noSignal] = useState(() => codeMissing(error) && navigator.onLine === false);
   const [tabs, setTabs] = useState(true);
   useEffect(() => setTabs(!!document.querySelector("nav.tabs")), []);
   const again = async () => {
@@ -41,7 +44,7 @@ export function Broken({ error, reset, whole = false }: { error: Error & { diges
     <main className={PAGE_CLASS} data-broken="">
       <ErrorState
         page
-        title="That one’s on me"
+        title={noSignal ? "This page didn’t load" : "That one’s on me"}
         body={safe ? "Your recordings are safe." : undefined}
         onRetry={again}
         where={`the error screen${error.digest ? `, reference ${error.digest}` : ""}`}

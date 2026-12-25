@@ -19,7 +19,7 @@ import { readAccountState } from "@/lib/account-gate";
 import { cleanName, nameHere, readOnboarding, writeOnboarding, type OnboardingState } from "@/lib/answers";
 import { syncOnboarding } from "@/lib/answers-sync";
 import { localSessionState } from "@/lib/auth";
-import { fetchProfile, fetchRep, fetchReps, fetchRepSpine, fetchXp, heldPremium, heldProfile, heldReps, heldSpine, heldXp, updateDisplayName, type RepRow, type RepSpine, type XpRead } from "@/lib/client-data";
+import { fetchProfile, fetchRep, fetchReps, fetchRepSpine, heldPremium, heldProfile, heldReps, heldSpine, updateDisplayName, type RepRow, type RepSpine } from "@/lib/client-data";
 import { heldCoins, syncCoins } from "@/lib/coin-sync";
 import { emailAsked, type EmailAsked } from "@/lib/email-asked";
 import { heldFreezes, syncFreezes } from "@/lib/freeze-sync";
@@ -75,7 +75,6 @@ export function useYou() {
   const drawn = useRef(rows !== null);
   const [failed, setFailed] = useState(false);
 
-  const [xp, setXp] = useState<Told<XpRead>>(() => (warm ? heldXp() : null));
   const [coins, setCoins] = useState<Told<number>>(() => (warm ? (heldCoins()?.balance ?? null) : null));
   const [say, setSay] = useState<Told<SayRead>>(() => (warm ? heldSay() : null));
 
@@ -112,10 +111,6 @@ export function useYou() {
     await readable(() => syncCoins(newest.map((r) => new Date(r.created_at)))).then((c) => setCoins((was) => (c.ok ? c.data.balance : typeof was === "number" ? was : "failed")));
     await run;
   }, []);
-  const loadXp = useCallback(async () => {
-    const read = await readable(fetchXp);
-    setXp((was) => (read.ok ? read.data : was ?? "failed"));
-  }, []);
   const loadSay = useCallback(async () => {
     const read = await readable(() => fetchSay());
     setSay((was) => (read.ok ? read.data : was ?? "failed"));
@@ -136,7 +131,6 @@ export function useYou() {
 
   useEffect(() => {
     void load();
-    void loadXp();
     void loadSay();
     /* The answers follow the account (#232), so what a skill opens here is what Today would. */
     void loadProfile().then(() => syncOnboarding()).then((s) => setMe(meOf(s))).catch(() => {});
@@ -148,9 +142,9 @@ export function useYou() {
       setGuest(is);
       return is ? readAccountState().then((a) => { if (a?.pendingEmail) setAsked(emailAsked() ?? { user: phoneAccount() ?? "", email: "", at: 0 }); }) : undefined;
     }).catch(() => {});
-  }, [load, loadXp, loadSay, loadProfile]);
+  }, [load, loadSay, loadProfile]);
   /* Looked at again after a while, or back on the network: read again, quietly. */
-  useRevalidate(() => { void load(); void loadXp(); void loadSay(); });
+  useRevalidate(() => { void load(); void loadSay(); });
 
   /* ------------------------------------------------------------ worked out of it */
   const life = useMemo(() => (spine ? lifeOf(spine, { focus: me.focus, weakest: weakestOf(rows ?? []) }) : null), [spine, rows, me.focus]);
@@ -191,11 +185,10 @@ export function useYou() {
 
   /* What did not come keeps its place, and is said once, under his tail. It is "failed" until it is here, so the line stays where it is while it is tried again. */
   const nothing = failed && rows === null;
-  const missing = nothing || xp === "failed" || profile === "failed" || coins === "failed" || say === "failed" || counted.badges === "failed";
+  const missing = nothing || profile === "failed" || coins === "failed" || say === "failed" || counted.badges === "failed";
   /** All of it that did not come, asked for again. It is over when every one of them has answered. */
   const retry = () => Promise.all([
     nothing || coins === "failed" ? load() : null,
-    xp === "failed" ? loadXp() : null,
     say === "failed" ? loadSay() : null,
     profile === "failed" ? loadProfile() : null,
     counted.badges === "failed" ? counted.retry() : null,
@@ -206,7 +199,7 @@ export function useYou() {
     spine, rows, tail, life, dayOne, badges: counted.badges, ways: counted.ways, pool: me.pool,
     /** nothing of theirs could be read */
     nothing,
-    missing, retry, xp, coins, saying,
+    missing, retry, coins, saying,
   };
 }
 export type You = ReturnType<typeof useYou>;

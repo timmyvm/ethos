@@ -26,7 +26,7 @@ import { earnedSpin } from "@/lib/earned-spin";
 import { haptic } from "@/lib/haptics";
 import { forgetProfile } from "@/lib/held";
 import { weekStart } from "@/lib/level";
-import { repHref } from "@/lib/rep-config";
+import { repHref } from "@/lib/rep-href";
 import { bossVerdict } from "@/lib/result-boss";
 import { phoneStore } from "@/lib/store";
 import { useBackFrom } from "@/lib/use-back-from";

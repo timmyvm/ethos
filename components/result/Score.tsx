@@ -142,6 +142,8 @@ export function Score({ view, bars, places, quiets, clips, take, ums, said, gold
   const starsIn = show?.at.stars.length ?? 0;
   const at = starsIn + (show?.at.three == null ? 0 : 1);
   const [numberIn, underIn, factsIn, ready] = [n > at, n > at + 1, n > at + 2, n > at + 3];
+  /* Once the way on is up, all of it is there, whatever became of how it came: a phone that was busy could leave a piece at the first frame of its arrival, which is nothing at all (a judge met four such scores, 25 Dec). */
+  const comes = (is: boolean, how: string) => (is && !quick && !ready ? how : "");
   const cues = show ? lateCues(show, win, quick) : null;
   useSoundCues(cues);
   useHapticCues(cues ? hapticsForCues(cues) : null);
@@ -185,16 +187,16 @@ export function Score({ view, bars, places, quiets, clips, take, ums, said, gold
                 {/* it says one of four things, and has the room of the longest of them from the start: nothing under it moves when it changes */}
                 <div className="score-goals">
                   {[view.rest?.text ?? "\u00a0", ...view.goals].map((t, i) => <p key={i} className="score-goal" aria-hidden="true" style={{ visibility: "hidden" }}>{t}</p>)}
-                  <p key={asked ? `asked${asked.n}` : goal?.met ? "met" : "next"} className={`score-goal ${goal && (asked || !goal.met) ? "rise" : ""}`} data-met={goal?.met ? "" : undefined}>{goal?.text ?? "\u00a0"}</p>
+                  <p key={asked ? `asked${asked.n}` : goal?.met ? "met" : "next"} className={`score-goal ${asked ? "rise" : comes(!!goal && !goal.met, "rise")}`} data-met={goal?.met ? "" : undefined}>{goal?.text ?? "\u00a0"}</p>
                 </div>
               </div>
             ) : null}
-            <div key={numberIn ? "in" : "out"} data-glance-score="" className={numberIn && !quick ? "land" : ""} style={{ transformOrigin: "0 50%", visibility: numberIn ? undefined : "hidden" }}>
+            <div key={numberIn ? "in" : "out"} data-glance-score="" className={comes(numberIn, "land")} style={{ transformOrigin: "0 50%", visibility: numberIn ? undefined : "hidden" }}>
               {big.kind === "none"
                 ? <p className="score-title">{big.title}</p>
                 : <p aria-hidden="true" className="huge" data-long={digits > 3 ? "" : undefined} style={big.kind === "ums" ? ({ "--hue-ink": "var(--pink-ink)", color: "var(--pink-ink)" } as CSSProperties) : undefined}>{plain ? big.value : <Reel to={big.value} />}</p>}
               {/* never read before the number it is about */}
-              <div key={underIn ? "said" : "rolling"} className={underIn && digits && !quick ? (view.tone === "won" ? "land" : "rise") : ""} style={{ visibility: underIn ? undefined : "hidden", transformOrigin: "0 0" }}>
+              <div key={underIn ? "said" : "rolling"} className={comes(underIn && digits > 0, view.tone === "won" ? "land" : "rise")} style={{ visibility: underIn ? undefined : "hidden", transformOrigin: "0 0" }}>
                 {view.under ? <p className="score-under" data-tone={view.tone ?? undefined}>{curly(view.under)}</p> : null}
                 {view.more ? <p className="score-more" data-glance-more="">{curly(view.more)}</p> : null}
               </div>
@@ -214,7 +216,7 @@ export function Score({ view, bars, places, quiets, clips, take, ums, said, gold
         </div>
         <div className="score-facts" data-none={!done || view.fact || view.ums || big.kind === "ums" ? undefined : ""}>
           {!done ? <p className="tip rise" style={{ textWrap: "balance", "--i": 4 } as CSSProperties}>Once more, for the ums.</p> : (
-            <div className={factsIn && !quick ? "rise" : ""} style={{ visibility: factsIn ? undefined : "hidden" }}>
+            <div className={comes(factsIn, "rise")} style={{ visibility: factsIn ? undefined : "hidden" }}>
               {view.ums || big.kind === "ums" ? <Counted ums={ums} n={view.ums?.n ?? (big.kind === "ums" ? big.value : 0)} which={view.ums?.which ?? null} plays={take.playable && clips.length > 0} /> : null}
               {view.fact ? <One fact={view.fact} /> : null}
             </div>

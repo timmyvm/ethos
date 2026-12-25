@@ -14,7 +14,7 @@
  */
 
 import { phoneAccount } from "./phone-session";
-import { againHref } from "./rep-config";
+import { againHref } from "./rep-href";
 import type { OutboxRep } from "./rep-outbox";
 
 export interface Late {

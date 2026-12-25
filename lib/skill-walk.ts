@@ -16,7 +16,7 @@ import { measureOf } from "./lesson-view";
 import { MEASURES } from "./metric-labels";
 import { skillOf, type Filed, type Life } from "./life";
 import { lastTopicOf, practiceOf, talkOf } from "./next-practice";
-import { repHref } from "./rep-config";
+import { repHref } from "./rep-href";
 import { mean, shareOut } from "./log";
 import { onDay } from "./say-view";
 import { barsOf, lessonNext, printed, readingOf, sinceDayOne } from "./trait-sheet";

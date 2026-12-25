@@ -10,7 +10,9 @@ import { runHook } from "./test-stubs/hook";
  */
 const { felt, phone } = vi.hoisted(() => ({ felt: [] as string[], phone: { apple: true } }));
 vi.mock("@/lib/haptics", () => ({ haptic: (what: string) => void felt.push(what), warmHaptics() {} }));
-vi.mock("@/lib/sound", () => ({ silenceAll() {}, unlockSound() {} }));
+vi.mock("@/lib/sound", () => ({ silenceAll() {}, unlockSound() {}, closeSound() {}, openSound() {} }));
+/* what is playing on the page is another file's, and there is no page here */
+vi.mock("@/components/press/playing", () => ({ hushFloor() {} }));
 vi.mock("@/lib/pose-client", () => ({ onAppleMobile: () => phone.apple }));
 
 class Track extends EventTarget {

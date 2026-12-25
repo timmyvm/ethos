@@ -26,6 +26,7 @@ import { comeKey, leaveKey } from "@/components/rep/same-key";
 import { Reading } from "@/components/rep/Reading";
 import { SelfView } from "@/components/rep/SelfView";
 import { Stage } from "@/components/rep/Stage";
+import type { StageSet } from "@/components/rep/sets";
 import { Think } from "@/components/rep/Think";
 import { lieDown, pen, reached } from "@/components/rep/voice";
 import { Warmup } from "@/components/rep/Warmup";
@@ -87,7 +88,8 @@ import { skipWarmup, useCarriedCue, warmupSkipped } from "@/lib/cue-store";
 import { bestFor, ladderState, roundsToday } from "@/lib/ladder";
 import { INTERVIEW_WINDOW, type StoppedBy } from "@/lib/round";
 import { bestLine, CUT_IN_HOLD_S, firedCutIns, gameBestSnapshot, nextCutIn, pickLine, planCutIns, type CutInPlan, type GameBestSnapshot } from "@/lib/round-live";
-import { repHref, repKey, resolveRepConfig, type RepConfig } from "@/lib/rep-config";
+import { repKey, resolveRepConfig, type RepConfig } from "@/lib/rep-config";
+import { repHref } from "@/lib/rep-href";
 import { isOnRecord } from "@/lib/life";
 import { lateSeen, lateShow } from "@/lib/late-show";
 import { LANDED_EVENT, clearInFlight, envelopeSeconds, isFinalReject, markInFlight, newOutboxId, outboxDelete, outboxPut, replayForm, sendWithRetry, type OutboxRep } from "@/lib/rep-outbox";
@@ -2601,6 +2603,7 @@ function RepScreen() {
               self={<SelfView shown={live && video} frames={poseFrames} ring={ring} video={holdVideo} />}
               selfShown={live && video}
               says={live && video ? slipSays(ring) : null}
+              set={game && level !== null ? { game: game.id as StageSet["game"], level: level as LevelN, cap: config.maxSeconds, state: live ? "live" : opening ? "opening" : "ready", seconds: live ? seconds : 0, cutIn, talking } : undefined}
               short={!!warming || (!live && !!lostOne && !!audioUrl)}
               lift={!live && lostOne && audioUrl ? lostUnder : undefined}
               comes={thought ? 4 : undefined}

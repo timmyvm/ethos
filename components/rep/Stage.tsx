@@ -21,6 +21,7 @@ import { Demos, type DemosHandle, type DemosPose } from "@/components/demos/Demo
 import { Goes } from "@/components/hostile/moves";
 import { boxOf, type Box } from "@/components/press/carry";
 import { Line, SLOTS } from "@/components/press/Line";
+import { GameSet, type StageSet } from "@/components/rep/sets";
 import { clock } from "@/lib/rep-screen";
 
 /** Where he is on it: in the middle, at its right end, where the clock is (their own picture has his place), or not here at all. */
@@ -59,7 +60,7 @@ const moves = (at: string) => (el: HTMLElement, from: Box, was: string) => (was.
 /** The line, where the room it is in has changed: it goes there under his feet. */
 const goesToo = (el: HTMLElement, from: Box) => { const to = boxOf(el); if (to.height) el.animate([{ transformOrigin: "0 0", transform: `translateY(${from.top - to.top}px) scaleY(${from.height / to.height})` }, { transformOrigin: "0 0", transform: "none" }], { duration: POP_MS, easing: GOES }); };
 
-export function Stage({ at, big = false, pose, talking = false, him, line, live = false, seconds, end, goal = null, mark = null, late = false, cuts = [], self, selfShown = false, says = null, short = false, said, lift, comes, room = "", className = "", ref, children }: {
+export function Stage({ at, big = false, pose, talking = false, him, line, live = false, seconds, end, goal = null, mark = null, late = false, cuts = [], self, selfShown = false, says = null, short = false, said, lift, comes, room = "", className = "", ref, set, children }: {
   at: OnLine;
   /** he has something to say, and is as big as he was before they began */
   big?: boolean;
@@ -96,6 +97,8 @@ export function Stage({ at, big = false, pose, talking = false, him, line, live 
   room?: string;
   className?: string;
   ref?: Ref<HTMLDivElement>;
+  /** the room a game is played in, behind all of it (components/rep/sets) */
+  set?: StageSet;
   /** in the line's place, or over it */
   children?: ReactNode;
 }) {
@@ -105,7 +108,8 @@ export function Stage({ at, big = false, pose, talking = false, him, line, live 
   const last = useLast(here, 180);
   const place = here ?? last;
   return (
-    <div ref={ref} className={`minute stage ${className}`} data-stage="" data-gap-stage="" data-at={place ?? "off"} data-big={big ? "" : undefined} data-on={live ? "" : undefined} data-self={selfShown ? "" : undefined} data-plays={lift === undefined ? undefined : ""}>
+    <div ref={ref} className={`minute stage ${className}`} data-set={set?.game} data-stage="" data-gap-stage="" data-at={place ?? "off"} data-big={big ? "" : undefined} data-on={live ? "" : undefined} data-self={selfShown ? "" : undefined} data-plays={lift === undefined ? undefined : ""}>
+      {set ? <GameSet {...set} /> : null}
       {live ? <p className="clock" data-clock="" data-on="" data-there={there ? "" : undefined} data-late={late ? "" : undefined} data-away={at === "clock" ? "" : undefined} role="timer">{clock(seconds)}</p> : null}
       {children && !said ? children : (
         <Goes at={room} className="stage-line" how={goesToo}>

@@ -6,7 +6,7 @@ import { LogSwitch, useLogView } from "@/components/log/LogSwitch";
 import { OutboxLandedToast } from "@/components/OutboxRetry";
 import { JustDeleted } from "@/components/result/JustDeleted";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
-import { againHref } from "@/lib/rep-config";
+import { againHref } from "@/lib/rep-href";
 import { useWarm } from "@/lib/use-warm";
 
 /**

@@ -60,7 +60,7 @@ describe("a lesson's three", () => {
   it("is the newest recording of each, and this one off the screen", () => {
     const takes = lessonTakes({ lessonId: "the-cold-open", of: 3, practice: 3, current, rows: [row(1, 6), row(1, 4), row(2, 4), row(3, 9)] })!;
     expect(takes.map((t) => t.fillers)).toEqual([4, 4, 3]);
-    expect(counts("fillers", takes)).toBe("4, 4 and 3 fillers");
+    expect(counts("fillers", takes)).toBe("4, then 4, then 3 ums and likes");
   });
   it("counts a practice said about another topic, which is filed under it all the same", () => {
     const takes = lessonTakes({ lessonId: "the-cold-open", of: 3, practice: 3, current, rows: [row(1, 4), { ...row(2, 5), lesson_id: "lesson:the-cold-open:2:t212" }, { ...row(1, 9), lesson_id: "lesson:the-coldest-open:1" }] });
@@ -76,9 +76,9 @@ describe("a lesson's three", () => {
       current,
     ];
     expect(practiceCount("pause", current)).toBe(heldPauseMarks(PAUSES).landed);
-    expect(counts("pause", takes)).toBe("1, 0 and 3 clean pauses");
-    expect(counts("pace", takes)).toBe("152, 148 and 145 words a minute");
-    expect(counts("repairs", takes)).toBe("scores of 640, 652 and 689");
+    expect(counts("pause", takes)).toBe("1, then 0, then 3 clean pauses");
+    expect(counts("pace", takes)).toBe("152, then 148, then 145 words a minute");
+    expect(counts("repairs", takes)).toBe("scores of 640, then 652, then 689");
     expect(counts("range", [...takes.slice(0, 2), { ...current, index: null }])).toBeNull();
   });
 });

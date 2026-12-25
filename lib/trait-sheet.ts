@@ -24,7 +24,7 @@ import { skillOf, SKILLS, type Filed, type Life } from "./life";
 import { lastTopicOf, practiceOf, talkOf } from "./next-practice";
 import { heldPauseMarks } from "./pause-mark";
 import { rowSubstance } from "./rep-substance";
-import { repHref } from "./rep-config";
+import { repHref } from "./rep-href";
 import { mean, shareOut } from "./log";
 import { saidOn } from "./say";
 import { fmtRaw, measured, placeWords, readTraitsFromRow } from "./trait-readings";

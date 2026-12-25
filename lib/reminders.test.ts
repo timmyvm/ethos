@@ -61,7 +61,7 @@ describe("reminderBody", () => {
   it("quotes the last take, never the streak", () => {
     expect(reminderBody({ streak: 6, didToday: false })).toBe("About a minute. Demos does the counting.");
     expect(reminderBody({ streak: 6, didToday: false, last: { fillers: 4, seconds: 62 } })).toBe(
-      "Last time: 4 fillers in 62 seconds. Fancy 3?"
+      "Last time: 4 ums and likes in 62 seconds. Fancy 3?"
     );
   });
 

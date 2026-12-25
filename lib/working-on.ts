@@ -2,7 +2,7 @@ import { LESSONS } from "@/content/lessons";
 import type { TraitId } from "@/content/traits";
 import type { Life } from "./life";
 import { practiceOf } from "./next-practice";
-import { repHref } from "./rep-config";
+import { repHref } from "./rep-href";
 
 /**
  * A skill somebody picks under Working on comes after the one they have begun

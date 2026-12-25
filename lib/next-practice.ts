@@ -20,7 +20,7 @@ import { PAINS, type Pool } from "@/content/portfolio";
 import type { TraitId } from "@/content/traits";
 import { parsePracticeId } from "./lesson-progress";
 import type { Filed, Life } from "./life";
-import { repHref } from "./rep-config";
+import { repHref } from "./rep-href";
 import { TOPICS, fitsPool, topicById, type Topic } from "./topics";
 import type { TraitReading } from "./trait-readings";
 

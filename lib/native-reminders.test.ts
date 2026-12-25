@@ -314,7 +314,7 @@ describe("the phone's booking", () => {
     ];
     await reschedule({ now: new Date(2026, 11, 15, 10, 0) });
     const n = booked()[0] as unknown as { body: string };
-    expect(n.body).toBe("Last time: 4 fillers in 62 seconds. Fancy 3?");
+    expect(n.body).toBe("Last time: 4 ums and likes in 62 seconds. Fancy 3?");
   });
 
   it("falls back to the phone's hint when the read fails", async () => {

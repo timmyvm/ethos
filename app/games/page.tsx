@@ -23,7 +23,7 @@ import { BOSS_NAME } from "@/lib/home-modes";
 import { ladderState } from "@/lib/ladder";
 import { weekStart } from "@/lib/level";
 import { GAMES_LOG_HREF, GAMES_LOG_LABEL } from "@/lib/log-view";
-import { repHref } from "@/lib/rep-config";
+import { repHref } from "@/lib/rep-href";
 import { phoneStore } from "@/lib/store";
 import { useOnSale } from "@/lib/use-on-sale";
 import { useOnline } from "@/lib/use-online";

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fromWhen, newsNow, onNews, resetNews, said, sayingOf } from "./landed";
-import { againHref } from "./rep-config";
+import { againHref } from "./rep-href";
 import { reportDropped, reportLanded, takeLandings, type Landing } from "./rep-outbox";
 
 const NOW = new Date(2026, 11, 25, 19, 30);

@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { PATH } from "@/content/path";
 import { LESSONS } from "@/content/lessons";
 import { TOPICS } from "@/lib/topics";
-import { recordingText, repHref, repKey, resolveRepConfig } from "@/lib/rep-config";
+import { recordingText, repKey, resolveRepConfig } from "@/lib/rep-config";
+import { repHref } from "@/lib/rep-href";
 import { tipLabel } from "@/lib/tip-labels";
 
 /*

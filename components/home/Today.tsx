@@ -34,7 +34,7 @@ import { DAILY_GRANT } from "@/lib/metering";
 import { lastTopicOf } from "@/lib/next-practice";
 import { bossIsNew, saidToday, sayToday } from "@/lib/once-a-day";
 import { BAND, PER_RECORD, onRecord, type Groove } from "@/lib/record";
-import { againHref, repHref } from "@/lib/rep-config";
+import { againHref, repHref } from "@/lib/rep-href";
 import { drawFor, noteShown } from "@/lib/topic-walk";
 import { TOPICS, fitsPool, topicById, type Topic as Subject } from "@/lib/topics";
 import { curly } from "@/lib/typeset";

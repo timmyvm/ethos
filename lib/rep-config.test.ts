@@ -7,13 +7,12 @@ import {
   BOSS_XP_BASE,
   DAILY_MAX_SECONDS,
   TIGHT_MAX_SECONDS,
-  againHref,
-  repHref,
   repKey,
   sameRepScreen,
   resolveRepConfig,
   topicFromLessonId,
 } from "./rep-config";
+import { againHref, repHref } from "./rep-href";
 import {
   MAX_XP_MULTIPLIER,
   parseMods,

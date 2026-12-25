@@ -1,4 +1,4 @@
-import { repHref } from "./rep-config";
+import { repHref } from "./rep-href";
 import { RUN_BACK } from "./run-back";
 import type { RepairState } from "./streak";
 

@@ -15,7 +15,7 @@ import { parsePracticeId } from "./lesson-progress";
 import { isHum, isOnRecord, isWhole, lifeOf, type Filed, type Life, type Said } from "./life";
 import { MEASURES } from "./metric-labels";
 import { lastTopicOf, practiceOf, talkOf, topicIdOf } from "./next-practice";
-import { repHref } from "./rep-config";
+import { repHref } from "./rep-href";
 
 /* --------------------------------------------------------- what a lesson opens */
 

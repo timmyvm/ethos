@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { LESSONS, lessonById, lessonFor } from "@/content/lessons";
 import { TRAITS } from "@/content/traits";
-import { MEASURES } from "./metric-labels";
-import { ALL_DONE, ALL_FIFTEEN, allLine, closedHere, doneOf, isNewTo, lessonHref, lessonView, measureOf, nextOf, ringsLabel } from "./lesson-view";
+import { ALL_DONE, ALL_FIFTEEN, allLine, closedHere, doneOf, isNewTo, lessonHref, lessonView, nextOf, ringsLabel } from "./lesson-view";
 import { lifeOf, type Filed } from "./life";
 import { resolveRepConfig } from "./rep-config";
 
@@ -135,17 +134,6 @@ describe("its words", () => {
   it("tells somebody who cannot see the record how much of it is done", () => {
     expect(ringsLabel({ done: 0, all: false })).toBe("0 of 3 practices done");
     expect(ringsLabel({ done: 3, all: true })).toBe("All 3 practices done");
-  });
-  it("names what each skill's number is of, in plain words", () => {
-    for (const t of TRAITS) expect(MEASURES[t.id], t.id).toMatch(/^[a-z][a-z ]+$/);
-    expect(MEASURES.repairs).toContain("sentence restarts");
-  });
-  it("calls an um an um, and a like a like", () => {
-    const said = (...words: string[]) => ({ fillers: words.map((word, t) => ({ word, t })) });
-    expect(measureOf("fillers", said("um", "uh"))).toBe("ums a minute");
-    expect(measureOf("fillers", said("um", "like"))).toBe("ums and likes a minute");
-    expect(measureOf("fillers", { fillers: null })).toBe("ums a minute");
-    expect(measureOf("pause", said("um"))).toBe(MEASURES.pause);
   });
   /* Under its name, on one line of the narrowest phone there is: 288 across, at 17. */
   it("says what to do in one short line, and never the title again", () => {

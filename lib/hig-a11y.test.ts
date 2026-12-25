@@ -51,7 +51,9 @@ describe("terracotta is the tap's (#448)", () => {
     expect(readFileSync("app/hostile/page.tsx", "utf8")).toContain("late={live && turnSeconds(turn) - take.seconds <= LATE_S}");
     const floor = readFileSync("components/hostile/Floor.tsx", "utf8");
     expect(floor).toMatch(/<p className="clock [^"]*"[^>]* data-late=\{p\.late \? "" : undefined\}/);
-    expect(floor).toMatch(/<RecordKey [^>]*state=\{key\.current\}/);
+    expect(floor).toMatch(/<RecordKey [^>]*state=\{at === "thinks" \? "off" : p\.mic\.state\}/);
+    /* on the lit wall of its room the red of the figures is a paler one, or it would be a brown on a brown */
+    expect(readFileSync("app/globals.css", "utf8")).toMatch(/\.hq-clock\[data-late\] \{ color: #ffb0a2; \}/);
     expect(floor).not.toMatch(/terracotta/);
   });
 });

@@ -91,7 +91,7 @@ const WORDS = ["", "one", "two", "three", "four", "five", "six", "seven", "eight
 export function wovenSays(bands: number): string {
   const weeks = bands * 4;
   const said = WORDS[weeks] ?? String(weeks);
-  return `${said[0].toUpperCase()}${said.slice(1)} weeks.\nThat’s ${WORDS[bands] ?? bands} woven.`;
+  return `${said[0].toUpperCase()}${said.slice(1)} weeks.\nThat’s ${WORDS[bands] ?? bands} ${bands === 1 ? "band" : "bands"} woven.`;
 }
 
 /** What the line under the tail says of a day. */

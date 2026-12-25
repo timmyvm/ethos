@@ -31,7 +31,7 @@
  *                     with it, and nothing is sent
  *   signin            an auth 500 and no connection on /signin and /signup
  *                     say Ethos's lines, and a failure it can't name says
- *                     the default line with "email us" as a mailto
+ *                     the default line with "write to me" as a mailto
  *   reads             Settings with the profile's read failing says it "Didn't
  *                     load", Profile's field is shut and empty with Try again
  *                     under it, and Say it better's list says lib/load.ts
@@ -509,9 +509,9 @@ if (want("signin")) {
     await fill(page);
     await page.locator('form button[type="submit"]').first().click();
     const line = await formError(page);
-    ok(`${what}: the default line`, line === "Ethos couldn't sign you in. Try again, or email us.", line);
-    const mail = await page.locator('.said-here a[href^="mailto:"]').getAttribute("href").catch(() => null);
-    ok(`${what}: "email us" is a mailto from sign-in`, !!mail && mail.startsWith("mailto:hello@speakethos.com?") && decodeURIComponent(mail).includes("(Sent from sign in)") && straight(await page.locator('.said-here a[href^="mailto:"]').innerText()) === "email us", mail ?? "(none)");
+    ok(`${what}: the default line`, line === "I couldn't sign you in. Try again, or write to me.", line);
+    const mail = await page.locator('main [data-look="auth-email-us"]').getAttribute("href").catch(() => null);
+    ok(`${what}: "write to me" is a mailto from sign-in`, !!mail && mail.startsWith("mailto:hello@speakethos.com?") && decodeURIComponent(mail).includes("(Sent from sign in)") && straight(await page.locator('main [data-look="auth-email-us"]').innerText()) === "write to me", mail ?? "(none)");
     ok(`${what}: never the auth server's words`, !RAW.test(await mainText(page)));
     ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
     await context.close();

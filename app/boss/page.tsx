@@ -352,7 +352,7 @@ export default function BossPage() {
                 </p>
               </div>
               <div className="boss-swap">
-                <SwapKey label={spent ? (onSale ? "Another topic, with Premium" : "Another topic") : "Spin for another topic"} aria-haspopup={spent && onSale ? "dialog" : undefined} disabled={reel.rolling || !topic || (spent && !onSale)} onClick={spinWheel} />
+                <SwapKey label={spent && onSale ? "Another topic, with Premium" : "Another topic"} aria-haspopup={spent && onSale ? "dialog" : undefined} disabled={reel.rolling || !topic || (spent && !onSale)} onClick={spinWheel} />
                 {spins || paid ? <p key={spinsLeft} className={`boss-left ${spent && onSale ? "text-royal-ink" : ""}`} aria-live="polite">{paid ? "Another" : spinsSay(spinsLeft, onSale)}</p> : null}
               </div>
             </div>
@@ -367,7 +367,7 @@ export default function BossPage() {
           {/* one they have deleted took the week all the same (lib/spent.ts), and there is nothing of it to open */}
           {done
             ? takeId ? <KeyLink href={`/rep/${takeId}?from=boss`}>See how it went</KeyLink> : <Key onClick={leave}>Back to {parent.label}</Key>
-            : <Key tone={unscored ? "plain" : "go"} disabled={reel.rolling || !topic || !known} wants={reel.rolling ? "Spinning" : undefined} onClick={() => turn(true)}>{unscored ? READ_ANYWAY : "Start reading"}</Key>}
+            : <Key tone={unscored ? "plain" : "go"} disabled={reel.rolling || !topic || !known} wants={reel.rolling ? "Picking one" : undefined} onClick={() => turn(true)}>{unscored ? READ_ANYWAY : "Start reading"}</Key>}
           {planFailed && premium === null && !done
             ? <ErrorLine onRetry={() => readPlan()} className="min-h-11 pt-2.5 text-center">Your plan didn’t load.</ErrorLine>
             : done

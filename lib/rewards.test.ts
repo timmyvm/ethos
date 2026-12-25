@@ -67,7 +67,7 @@ describe("personalBests", () => {
       metrics(),
       700
     );
-    expect(out[0].headline).toBe("Best Ethos yet");
+    expect(out[0].headline).toBe("Best score yet");
     expect(out[0].detail).toBe("700, past your 640");
   });
 

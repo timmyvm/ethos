@@ -12,7 +12,7 @@ import type { Life } from "./life";
  */
 
 /** Each of them as they would say it themselves, in the middle of a sentence. */
-const CALLED: Record<TraitId, string> = { fillers: "ums", pause: "pausing", repairs: "restarts", pace: "pace", range: "variety" };
+const CALLED: Record<TraitId, string> = { fillers: "fillers", pause: "pausing", repairs: "restarts", pace: "pace", range: "variety" };
 const several = (skill: TraitId) => skill === "fillers" || skill === "repairs";
 const first = (skill: TraitId) => CALLED[skill][0].toUpperCase() + CALLED[skill].slice(1);
 

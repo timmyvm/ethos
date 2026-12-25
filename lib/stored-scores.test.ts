@@ -161,7 +161,7 @@ describe("a recording stored before #422 keeps its numbers", () => {
     expect(out.line).toMatchObject({ first: ROWS[0].ethos_index, last: ROWS[2].ethos_index });
     expect(out.best).toBe([...ROWS].sort((a, b) => (b.ethos_index as number) - (a.ethos_index as number))[0].id);
     expect(out.traitLevels).toEqual(readAll(rejudged(ROWS)).traitLevels);
-    expect(out.bests.find((b) => b.headline === "Best Ethos yet")?.detail).toBe(`900, past your ${row.ethos_index}`);
+    expect(out.bests.find((b) => b.headline === "Best score yet")?.detail).toBe(`900, past your ${row.ethos_index}`);
     expect(row.stars).toBe(take().metrics.stars);
   });
 

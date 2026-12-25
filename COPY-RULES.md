@@ -24,7 +24,7 @@ user-facing string.
   `scripts/check-type.mjs`). A heading, a card's title, an error's
   title and a sheet's headline name what is under them: "Not scored",
   "Keep it", "Your words didn't load", "See what the camera measured".
-  A title of two sentences keeps both stops ("22 days of numbers. Keep
+  A title of two sentences keeps both stops ("22 days of talking. Keep
   all of them."). What Demos says is speech and keeps its stop wherever
   he says it; a line that is both (the plan's headline) is written as
   speech and cut with `asTitle` where it stands as a title.
@@ -54,12 +54,13 @@ own words (rep, take, trait, streak, freeze, index); nobody reads them aloud.
 | Say | For | Never |
 |---|---|---|
 | recording | what somebody makes by talking. A game has *rounds*; Hostile Q&A has *your opening* and two *answers*. Its length may stand for it only after "your": "Your 0:41 is safe" | take, rep, session, clip |
-| a number, the Ethos number | the one out of 1000, and the first time it stands on a page it says so. A free account has three a day: "today's 3 numbers", "More at midnight", and the fourth "gets stars, not a number". The parts are out of 100 | Ethos score, Index, scores left |
-| your usual | what it is held against: the middle one of the last seven | average, your line |
-| Fillers, Pausing, Restarts, Pace, Variety | the five *skills*, and nothing else. A level is said as what got better: "Fewer fillers, level 4". Premium adds Structure, Credibility, Engagement, Steadiness: *all nine* | trait, dimension, Filler control |
+| a score, with a small s | the one out of 1000, and the word stands by it wherever it is big. A free account has three a day: "today's 3 scores", "More at midnight", and the fourth is "stars only". A count of ums or days is a number | a number, the Ethos number, Ethos score, Index |
+| your usual score | what it is held against: the middle one of the last seven | average, your line |
+| What made 746; What I counted | the small key under a score, and the sheet it opens; the second where there is no score | Every number |
+| Fillers, Pausing, Restarts, Pace, Variety | the five *skills*, and nothing else. Premium adds Structure, Credibility, Engagement, Steadiness: *all nine*. What each is, in one plain line, is `WHAT_IT_IS` in `lib/numbers.ts` and nowhere else | trait, dimension, Filler control, a level, XP |
 | um; ums and likes | A count says what it counted, because nobody has been told that a filler is an um: "4 ums" where all of them were an um or an uh, "2 um, 1 like, 1 basically" where there is room, "ums and likes" where there is room for one phrase (`markWord`, `umsWord`) | 4 fillers, verbal tic |
 | ums, likes and restarts | what stars are counted in. "Slip" is only the badge's name, which says what it means under it | fillers and restarts, slips, mistakes |
-| sentence restart | one of them: "3 sentences restarted", "got started twice". *Restarts* alone is only the skill | self-correction, starting over |
+| a sentence started twice | one of them: "3 sentences started twice". *Restarts* is the skill, and the count beside the ums ("3 um, 1 like, 2 restarts") | sentence restart, restarted, self-correction |
 | clean pause | after a full sentence, 0.8 to 3.5 seconds, no um beside it | landed, held, composed |
 | you told me | what they ticked in the first run. "You said" is only ever about their voice | you said freezing |
 | days in a row, best run | | streak |
@@ -67,20 +68,28 @@ own words (rep, take, trait, streak, freeze, index); nobody reads them aloud.
 | record, groove, ring | 45 recordings; one of them; the nine of one skill. A full record *goes gold*, and an um is a *white mark* on it | path, road, map |
 | lesson, practice | one of the fifteen; one of its three | drill, unit, exercise |
 | Today, Games, the Log, You | the four places, always with their capital: "Back to Today". *Your* Log is what is in it | home, history, profile |
-| the weekly boss, Interrupted, Hostile Q&A, Speed rush, Interview, Sell me this pen | the games. The boss has *points* and *spins* and Hostile has *rounds left*, each said on its own page and nowhere else. As the boss Demos is *him*, never *me*: "All 5 beats him" | Q&A by itself |
+| the weekly boss, Interrupted, Hostile Q&A, Speed rush, Interview, Sell me this pen | the games. The boss has *points* and a few other *topics*, Hostile has *rounds*, each said on its own page and nowhere else. As the boss Demos is *him*, never *me*: "All 5 beats him" | Q&A by itself |
 | Say it better, a phrase | the list and what is on it: "You say 3 of 10 now" | swap, upgrade, on your own |
-| Again | go round once more | Run it back |
+| Say it again; Another round | the same topic once more; the same game | Run it back, Again (beside a play key that is playing it again) |
 | offline, online; a signal | "You're offline". What waits "sends itself when you're online"; where there is a signal and nobody answered, "next time you open Ethos". No third way. A page "needs a signal" and "opens by itself when you're online" | when you're back, later, a connection |
 | Ethos didn't answer; that didn't go through | what a fault was to them. A second time: "Still nothing. Leave it with me and look again later." | the server, an error |
+| Opens tomorrow, Opens on Sunday, Kept safe | what is not open yet, and when. *Free* only ever means no money | Free tomorrow, Not open yet |
+| Talk | the microphone's key, on every page that has one | Record, Start |
 | press | what a finger does, but in the steps of a phone's or a browser's own settings | tap, click |
 | mic; this phone, this device | "this device" wherever it may be a laptop | microphone, unless it is a phone's own setting |
-| Demos, he | and from him, I and me | the AI, the coach, the app |
+| I, me | whoever is speaking, on every page he could be the one saying it: sign-in, errors, Games, the Shop, the reminder, "Write to me". *We* is only the Terms, Privacy and a receipt. *He* is only the boss, and the man with the pen | we, us, Demos says, the AI, the coach, the app |
 
-- **The free plan is counted in numbers**: "3 numbers a day", "Free plan: 3
-  a day", "You've had today's 3 numbers. More at midnight". A fourth one
+- **The free plan is counted in scores**: "3 scores a day", "2 scores left
+  today", "You've had today's 3 scores. More at midnight". A fourth one
   still has everything that was counted, so the allowance is never "judged",
   "analysis" or "reads". It is `DAILY_GRANT`, written through
   `lib/allowance-copy.ts`, never typed.
+- **By the minute** is only for how fast somebody talks, for two recordings
+  held against each other ("Fewer ums and likes, 6.1 to 3.8 a minute"), and
+  for the one sentence on a skill's sheet. Everywhere else it is what they
+  did: "4 ums and likes in 63 seconds", "9 in 58 on day 1".
+- **Nothing is praised that did not go up in this recording.** "Better",
+  "fewer", a tick: each has the number before it and the number now.
 - **The boss's points are written twice** (`lib/cold-topics.ts`): `told` is
   what somebody reads, a point the way they would tell a friend, and `truth`
   is what the check holds it to. A fact in one is in the other.
@@ -94,8 +103,8 @@ own words (rep, take, trait, streak, freeze, index); nobody reads them aloud.
 ## Placement: explain at the moment it matters, or not at all
 
 - **Default to no explanation** (#163). If a mechanic is legible from its
-  numbers, labels and states, let people infer it. People know what XP
-  is, what a day off does, what a locked door means. Printed
+  numbers, labels and states, let people infer it. People know what
+  a coin is, what a day off does, what a locked door means. Printed
   mantras and per-card disclaimers are gone; the mechanic is the message,
   and the tests on the mechanic are where the principles live.
 
@@ -118,7 +127,7 @@ talks in two registers, and every string belongs to exactly one. Pick
 the register before you write the line.
 
 **The ledger: factual.** Anything that measures, charges, stores or
-instructs. Numbers and their units, results rows, Every number, the Log,
+instructs. Numbers and their units, results rows, What made it, the Log,
 You's figures, Settings, Privacy, prices and the paywall's terms,
 permissions, an error's cause, the tester consent, the recording
 screen's one instruction. Plain, exact, present tense, the unit always
@@ -128,7 +137,7 @@ ledger, and the ledger never jokes.
 
 **Demos: playful.** Anything that greets, waits, cheers, nudges or
 consoles. Demos's bubbles, a reminder's title, a new day's stripe, firsts
-and records, level-ups, a lesson finished, empty states, the wait while
+and records, a lesson finished, empty states, the wait while
 a recording is scored, welcome back, the introduction, a 404. Here Ethos has
 a character: a red panda who listens for a living. Dry, warm, a little
 smug about a good pause, delighted by a clean sentence, unbothered by a

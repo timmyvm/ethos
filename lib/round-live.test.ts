@@ -170,10 +170,10 @@ describe("the best before Record (M4)", () => {
 
   it("says each game's best in its own unit", () => {
     expect(bestLine({ game: "qa", level: 2, best: 31.4, chain: 0 })).toBe(
-      "Your best: 31\u00a0seconds without an um after Demos cut in."
+      "Your best: 31\u00a0seconds without an um after I cut in."
     );
     expect(bestLine({ game: "qa", level: 1, best: 4.24, chain: 0 })).toBe(
-      "Your best: 4.2\u00a0seconds without an um after Demos cut in."
+      "Your best: 4.2\u00a0seconds without an um after I cut in."
     );
     expect(bestLine({ game: "rush", level: 2, best: 4, chain: 2 })).toBe(
       "Your best: 4 in a row. You’re on 2."
@@ -182,7 +182,7 @@ describe("the best before Record (M4)", () => {
       "Your best: 4 in a row."
     );
     expect(bestLine({ game: "interview", level: 2, best: 712, chain: 0 })).toBe(
-      "Your best: 712."
+      "Your best score: 712."
     );
   });
 
@@ -190,7 +190,7 @@ describe("the best before Record (M4)", () => {
     const rows = [qaRow(1, 1, 22), qaRow(2, 1, null)];
     expect(bestLine(gameBestSnapshot(rows, "qa", 2))).toBeNull();
     expect(bestLine(gameBestSnapshot(rows, "qa", 1))).toBe(
-      "Your best: 22\u00a0seconds without an um after Demos cut in."
+      "Your best: 22\u00a0seconds without an um after I cut in."
     );
     expect(bestLine(null)).toBeNull();
   });

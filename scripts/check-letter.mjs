@@ -299,7 +299,7 @@ if (want("reload")) {
   ok("reload: and the arrow is still the field, with it typed in", (await hears(web.page, /What's your email/)) && (await web.page.locator("#email").inputValue().catch(() => "")) === EMAIL, await says(web.page));
   await wake(web.page, "/you", web.said, ".you-named");
   /* You sends it again from where it is (components/you/Who.tsx): to whom, and the same minute */
-  ok("reload: You says whom the letter went to, and has the key that sends it again, on the same minute", /Open the link we sent to sam@example\.com/.test(await says(web.page)) && /^Send it again in \d:\d\d$/.test(plain(await web.page.getByRole("button", { name: /^Send it again/ }).textContent().catch(() => ""))), await says(web.page));
+  ok("reload: You says whom the letter went to, and has the key that sends it again, on the same minute", /Open the link I sent to sam@example\.com/.test(await says(web.page)) && /^Send it again in \d:\d\d$/.test(plain(await web.page.getByRole("button", { name: /^Send it again/ }).textContent().catch(() => ""))), await says(web.page));
   await web.context.close();
 }
 

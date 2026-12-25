@@ -54,7 +54,7 @@ export const DRILLS: Drill[] = [
     tips: [
       "Where you'd say \"um\", stay silent instead.",
       "Pause for one full second. It feels long, but it sounds calm.",
-      "Said \"um\" anyway? Keep going. A sentence restart costs more.",
+      "Said \"um\" anyway? Keep going. Starting the sentence again costs more.",
     ],
   },
   {
@@ -69,7 +69,7 @@ export const DRILLS: Drill[] = [
          restart together as slips (lib/metrics.ts, starsFor), so a line
          naming only ums and restarts promised a star a "like" takes. The third
          star is under 3 a minute since #504; it said "every star". */
-      "Three stars means under 3 slips a minute: an \"um\", a \"like\" or a sentence restart.",
+      "Three stars takes under 3 a minute, counting every \"um\", \"like\" and sentence started twice.",
     ],
   },
   {

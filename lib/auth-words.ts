@@ -127,7 +127,7 @@ export function endingWords(at: Ending, landing: SettingsLanding, made: Made | n
   switch (at) {
     case "google":
       return inSettings
-        ? { title: "Google didn’t link", line: "Nothing changed. Link it again in Account." }
+        ? { title: "Google didn’t link", line: "Nothing changed. Link it again in Your account." }
         : { title: "Google didn’t finish", line: m ? `Nothing changed. ${m.Your} ${m.is} still here.` : "Nothing changed. You’re not signed in yet." };
     case "taken":
       return inSettings
@@ -136,7 +136,7 @@ export function endingWords(at: Ending, landing: SettingsLanding, made: Made | n
     case "half":
       return { title: "One more link", line: "One of your two emails has said yes. Open the link I sent to the other, and your email changes." };
     case "stale":
-      return { title: "That link has expired", line: `Links work once and last an hour. ${m ? `${m.Your} ${m.is} still here.` : !here ? "If you’ve already confirmed, sign in." : landing ? "Account shows the email you have now." : "You’re signed in already."}` };
+      return { title: "That link has expired", line: `Links work once and last an hour. ${m ? `${m.Your} ${m.is} still here.` : !here ? "If you’ve already confirmed, sign in." : landing ? "Your account shows the email you have now." : "You’re signed in already."}` };
   }
 }
 

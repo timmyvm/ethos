@@ -105,7 +105,7 @@ export const bossWeek = (take: { id?: string } | null, { beaten, share }: { beat
  */
 export function bossSays(week: BossWeek, p: { asks: string; last?: number | null; premium: boolean | null }): { says: string; fact: string | null } {
   if (week === null || week === "open") return { says: p.asks, fact: week === "open" && typeof p.last === "number" ? `${p.last} to beat` : null };
-  return { says: week === "done" ? BOSS_DONE_LINE : bossVerdict({ beaten: week === "beaten" }), fact: p.premium === false ? "New one Monday" : null };
+  return { says: week === "done" ? BOSS_DONE_LINE : bossVerdict({ beaten: week === "beaten" }), fact: p.premium === false ? "New one on Monday" : null };
 }
 
 /** Whether a key can be pressed for its game today, and what its second line says. `at` is when that stops being so. */

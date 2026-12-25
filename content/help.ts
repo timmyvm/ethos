@@ -22,7 +22,7 @@ export const FAQ: readonly { q: string; a: string }[] = [
   {
     // lib/dimension-rows.ts (#471): rows out of 100; lib/index-score.ts: the score out of 1000; the small key under it (components/result/Every.tsx).
     q: "How is my score worked out?",
-    a: "From your ums, your pauses, your pace and the rest, each out of 100. Together they make one score out of 1000. The small key under it shows them all.",
+    a: "From your ums, your pauses, your pace and the rest, each out of 100. Together they make one score out of 1000.",
   },
   {
     // The privacy page (#452): OpenAI and Anthropic, under terms that keep it out of what they build.

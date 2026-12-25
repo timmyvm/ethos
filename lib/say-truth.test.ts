@@ -166,8 +166,8 @@ describe("three a day, however the day goes", () => {
 
   it("says when the next one is in words that read, whatever day it is", () => {
     expect(nextTestLine("2026-11-18", "2026-11-18")).toBe("The next one’s today");
-    expect(nextTestLine("2026-11-20", "2026-11-18")).toBe("The next one’s Friday");
-    expect(nextTestLine("2026-12-02", "2026-11-18")).toBe("The next one’s 2 Dec");
+    expect(nextTestLine("2026-11-20", "2026-11-18")).toBe("The next one’s on Friday");
+    expect(nextTestLine("2026-12-02", "2026-11-18")).toBe("The next one’s on 2 Dec");
   });
 });
 

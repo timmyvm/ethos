@@ -45,7 +45,7 @@ export const AGE_STOP = {
   /** The phone does not open again by itself, so somebody who slipped is told who can help. */
   slip: "Pressed the wrong one? Write to",
   write: "hello@speakethos.com",
-  action: "Write to us",
+  action: "Write to me",
 } as const;
 
 /** This device has answered "Under 16". The head script reads it before paint (lib/walk-boot.ts). */

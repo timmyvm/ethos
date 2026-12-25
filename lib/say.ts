@@ -644,8 +644,8 @@ export function dayAhead(due: string, today: string): string {
   return n < 7 ? WEEKDAY[d.getDay()] : `${d.getDate()} ${MONTH[d.getMonth()]}`;
 }
 
-/** When there is next one to try, on a day with none: "The next one’s tomorrow", "The next one’s Friday". */
-export const nextTestLine = (due: string, today: string): string => `The next one’s ${dayAhead(due, today)}`;
+/** When there is next one to try, on a day with none: "The next one’s tomorrow", "The next one’s on Friday". */
+export const nextTestLine = (due: string, today: string): string => { const day = dayAhead(due, today); return `The next one’s ${/^to/.test(day) ? "" : "on "}${day}`; };
 
 /** The day a recording was made, as the walk says it: "today", "yesterday", "Monday", "12 Nov". */
 export function saidOn(at: string, now: Date = new Date()): string {

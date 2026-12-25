@@ -63,8 +63,12 @@ function Standing({ light, gone, after, ref }: { light: Light; gone: boolean; af
     const root = document.documentElement, bar = document.querySelector('meta[name="theme-color"]');
     if (gone || !el.current) return;
     root.setAttribute("data-wall", "dark");
-    bar?.setAttribute("content", getComputedStyle(el.current).getPropertyValue("--wall").trim());
+    const wall = getComputedStyle(el.current).getPropertyValue("--wall").trim(), paint = () => bar?.setAttribute("content", wall);
+    paint();
+    /* and once more after the theme has: it writes the same thing as the app opens, where this is the page it opens on */
+    const id = window.setTimeout(paint, 0);
     return () => {
+      window.clearTimeout(id);
       root.removeAttribute("data-wall");
       bar?.setAttribute("content", root.dataset.theme === "dark" ? "#121212" : "#ffffff");
     };
@@ -85,6 +89,9 @@ function Standing({ light, gone, after, ref }: { light: Light; gone: boolean; af
       const from = was.current;
       was.current = ledge;
       for (const part of [room, front.current]) part?.style.setProperty("--ledge-top", `${ledge}px`);
+      /* how much wall there is between the words and the ledge: under a long question on an old phone the figures on it step down */
+      const free = flow.querySelector<HTMLElement>(".hq");
+      if (free) flow.style.setProperty("--wall-free", `${free.offsetHeight}px`);
       /* what is on the front goes up and down with it (`data-rides`), and so does he, who stands on it (Floor.tsx) */
       if (from !== null && from !== ledge && !still()) {
         const how = { duration: 400, easing: getComputedStyle(document.documentElement).getPropertyValue("--move").trim() || "ease-out" };

@@ -768,7 +768,7 @@ if (want("offers")) for (const intro of ["trial", "used", "unknown", "none", "pa
     /* a sleeve is pressed, and says the rest of itself */
     await press(page, `${at("paywall-crate")} [data-give="games"] button`);
     await sleep(500);
-    ok(`${what}: and a sleeve that is pressed says what is in it`, (await read(page, `${at("paywall-crate")} [data-give="games"]`)) === "Every game, every day Speed rush, Interview, more Hostile Q&A" && (await count(page, `${at("paywall-crate")} [aria-expanded="true"]`)) === 1, await read(page, `${at("paywall-crate")} [data-give="games"]`));
+    ok(`${what}: and a sleeve that is pressed says what is in it`, (await read(page, `${at("paywall-crate")} [data-give="games"]`)) === "Every game, every day Speed rush, Interview, and more Hostile Q&A" && (await count(page, `${at("paywall-crate")} [aria-expanded="true"]`)) === 1, await read(page, `${at("paywall-crate")} [data-give="games"]`));
     ok(`${what}: one key that is white, and Not now under it`, m.keys.length === 1 && "Not now" in m.whole, m.keys.join());
     ok(`${what}: never the price of an offer that is not free`, !/1\.99/.test(words));
     ok(`${what}: him nowhere beside a price`, (await demos(page)).on === 0);
@@ -827,8 +827,8 @@ if (want("states")) {
   /* what a purchase comes to takes the place of what was for sale */
   for (const s of [
     { name: "waiting for a yes", store: { purchase: "pending" }, look: "paywall-pending", says: "Waiting for a yes It turns on by itself when they say so. Done" },
-    { name: "not confirmed yet", store: { verify: "down" }, look: "paywall-kept", says: "Your money is safe Apple has it and I can't see it yet. Look again Write to us", mail: "not confirmed", kept: true },
-    { name: "refused by our server", store: { verify: "refused" }, look: "paywall-refused", says: "Your money is safe Apple has it, and something on my side won't match it to you. Write to us and we'll put it right. Write to us Not now", mail: "refused", kept: false },
+    { name: "not confirmed yet", store: { verify: "down" }, look: "paywall-kept", says: "Your money is safe Apple has it and I can't see it yet. Look again Write to me", mail: "not confirmed", kept: true },
+    { name: "refused by our server", store: { verify: "refused" }, look: "paywall-refused", says: "Your money is safe Apple has it, and something on my side won't match it to you. Write to me and I'll put it right. Write to me Not now", mail: "refused", kept: false },
     { name: "another account's", store: { verify: "other" }, look: "paywall-other", says: "This plan is on t•••@gmail.com Sign in there to use it. What's on this account stays on this account. Sign in there Not now", kept: true },
     { name: "no account yet", store: {}, anon: true, says: "Premium needs an account Make one and you'll come back here. Create an account I already have one", unasked: true },
   ]) await leg(`app, ${s.name}`, { app: true, anon: s.anon, store: { intro: "trial", ...s.store } }, async (it) => {
@@ -871,7 +871,7 @@ if (want("states")) {
 
   /* what stopped it is one line over the key, and the key is still there */
   for (const s of [
-    { name: "it fails", store: { purchase: "fail" }, says: "The App Store didn't take it.", again: "Still no luck. Write to us" },
+    { name: "it fails", store: { purchase: "fail" }, says: "The App Store didn't take it.", again: "Still no luck. Write to me" },
     { name: "with no signal", store: { purchase: "offline" }, says: "You're offline. Connect, then try again.", again: "You're offline. Connect, then try again." },
     { name: "a test purchase", store: { verify: "testOnly" }, says: "Test purchases only work on test accounts." },
   ]) await leg(`app, ${s.name}`, { app: true, store: { intro: "trial", ...s.store } }, async (it) => {

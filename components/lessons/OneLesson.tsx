@@ -29,10 +29,11 @@ import type { Pool } from "@/content/portfolio";
 import { backFrom, fromParam, withFrom } from "@/lib/back-from";
 import { lessonCounts } from "@/lib/groove-note";
 import { practiceCount } from "@/lib/glance";
-import { ALL_DONE, SHEET, closedHere, isNewTo, lessonHref, lessonView, measureOf, ringsLabel } from "@/lib/lesson-view";
+import { ALL_DONE, SHEET, closedHere, isNewTo, lessonHref, lessonView, ringsLabel } from "@/lib/lesson-view";
 import { grooveFor, isOnRecord, skillOf, type Said } from "@/lib/life";
 import { poolHere } from "@/lib/pool";
-import { skillRows } from "@/lib/trait-sheet";
+import { restartRulesOf } from "@/lib/restarts";
+import { countIn, countThen } from "@/lib/trait-sheet";
 import { measured } from "@/lib/trait-readings";
 import { curly } from "@/lib/typeset";
 import { useWarm } from "@/lib/use-warm";
@@ -77,13 +78,14 @@ export function OneLesson({ id }: { id: string }) {
     if (fresh.length === 1) setArriving(fresh[0].n - 1);
   }, [view, lesson.id, spine]);
 
-  /* The number You has for this skill, and what it was on day one (lib/trait-sheet.ts). */
+  /* What the last one had of this skill, as it was counted, and what the one on day one had (lib/trait-sheet.ts). */
   const number = useMemo(() => {
     if (!rows || !spine) return null;
-    const first = spine.find(isOnRecord)?.id;
-    const row = skillRows([lesson.trait], rows, rows.find((r) => r.id === first) ?? null)[0];
-    const last = rows.findLast(measured);
-    return row.value && last ? { ...row, of: measureOf(lesson.trait, last) } : null;
+    const day1 = rows.find((r) => r.id === spine.find(isOnRecord)?.id), can = rows.filter((r) => measured(r) && countIn(lesson.trait, r) !== null), last = can.at(-1);
+    if (!last) return null;
+    /* one counted by other rules is not what it was on day one (lib/restarts.ts) */
+    const then = day1 && day1 !== last && can.includes(day1) && (lesson.trait !== "repairs" || restartRulesOf(day1.dimensions) === restartRulesOf(last.dimensions)) ? countIn(lesson.trait, day1) : null;
+    return { ...countIn(lesson.trait, last)!, since: then && `${countThen(then)} on day\u00a01` };
   }, [rows, spine, lesson.trait]);
 
   /* How each of its three went, once there are three: "6, then 3, then 1 clean pauses", and whether the last was better than the first. */
@@ -120,12 +122,12 @@ export function OneLesson({ id }: { id: string }) {
             <div className="min-w-0 flex-1">
               {number ? (
                 <p className="lesson-number" data-look="lesson-number">
-                  <b>{number.value}</b>
+                  <b>{number.n}</b>
                   <span>{number.of}, last time</span>
-                  {number.since ? <span>{number.since.says}</span> : null}
+                  {number.since ? <span>{number.since}</span> : null}
                 </p>
-              ) : rows ? <p className="tip">{rows.length ? "Your next recording gets a number for this." : "Talk once and your number goes here."}</p>
-                : failed ? (online ? <ErrorLine onRetry={retry}>{spine ? "Your number didn’t load." : "What you’ve done here didn’t load."}</ErrorLine> : <p role="alert" className="text-body text-pretty text-ink-2">You’re offline. All three still work, and send themselves when you’re online.</p>)
+              ) : rows ? <p className="tip">{rows.length ? "Your next recording is counted for this." : "Talk once, and what I count goes here."}</p>
+                : failed ? (online ? <ErrorLine onRetry={retry}>{spine ? "What I counted didn’t load." : "What you’ve done here didn’t load."}</ErrorLine> : <p role="alert" className="text-body text-pretty text-ink-2">You’re offline. All three still work, and send themselves when you’re online.</p>)
                 : <><Skeleton type="lesson-of" lines={[92]} /><Skeleton type="text-body" lines={["100%", "70%"]} className="mt-2" /></>}
             </div>
           </div>

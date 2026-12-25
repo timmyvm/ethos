@@ -218,7 +218,7 @@ export default function CallbackPage() {
 
   if (state.at === "ok") {
     const email = state.email;
-    const onward = landing ? { href: next ?? SETTINGS_ACCOUNT, label: "Back to Account" } : state.onboard ? { href: INTRO_PATH, label: "Meet Demos" } : onwardLink(next);
+    const onward = landing ? { href: next ?? SETTINGS_ACCOUNT, label: "Back to your account" } : state.onboard ? { href: INTRO_PATH, label: "Meet Demos" } : onwardLink(next);
     /* A link the app sent, opened in Safari: what is left to do is in the app, and it is one press away. */
     if (outsideApp && !landing) return <Landed title={curly(FROM_APP_COPY.title)} line={FROM_APP_COPY.line} pose="speak" {...waysOn(outsideApp, onward)} />;
     /* The guest that went to Google is this account now, or what they had was moved to it. */
@@ -239,7 +239,7 @@ export default function CallbackPage() {
   }
 
   const words = endingWords(state.at, landing, theirs, here === true);
-  const account = { href: SETTINGS_ACCOUNT, label: "Back to Account" };
+  const account = { href: SETTINGS_ACCOUNT, label: "Back to your account" };
   return (
     <Landed
       title={words.title}

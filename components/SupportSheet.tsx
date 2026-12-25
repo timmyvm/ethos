@@ -15,15 +15,15 @@ import { curly } from "@/lib/typeset";
  * the calm part. One press calls the line for where the phone is; their
  * own page is under it for chat or text; then the emergency number.
  * The way out says where it goes. Closing it leaves the results as they
- * were; on Hostile Q&A it leaves the fresh claim the round was given back
- * to.
+ * were; from Hostile Q&A it goes back to Games, because all that page has
+ * for them is a new argument.
  */
 export function SupportSheet({
   onClose,
   back = "results",
 }: {
   onClose: () => void;
-  /** Where the sheet's own exit returns: the wait, the results, or Hostile Q&A's fresh claim. */
+  /** Where the sheet's own exit returns: the wait, the results, or Games. */
   back?: keyof typeof SUPPORT_COPY.back;
 }) {
   return (

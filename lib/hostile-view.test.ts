@@ -309,7 +309,7 @@ describe("leaving", () => {
   it("an opening goes and the round is kept, until it is on its way to him", () => {
     expect(go()).toEqual({ title: "Leave without this one?", line: "This recording goes. You keep the round.", stay: "Keep talking" });
     expect(go({ at: "kept" }).line).toBe("It’s only on this screen, so it goes. You keep the round.");
-    expect(go({ at: "sending" }).line).toBe("This recording goes. He’s reading it now, so the round is used.");
+    expect(go({ at: "sending" }).line).toBe("This recording goes. I’m reading it now, so the round is used.");
   });
 
   it("later, the round is used and the opening is safe if it is", () => {
@@ -419,7 +419,7 @@ describe("a round opened again from the Log", () => {
     const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
     expect(text).toContain("You held the claim.");
     for (const n of notesOf(verdict(), [])) expect(text).toContain(`${n.name} ${n.score} ${n.score} out of 100 ${n.heard} ${n.next}`);
-    expect(text).toContain("What Demos asked Which team, exactly?");
+    expect(text).toContain("What I asked Which team, exactly?");
     expect(text).toMatch(/AI-generated feedback\. Report this/);
   });
 

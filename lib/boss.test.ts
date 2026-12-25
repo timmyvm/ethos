@@ -60,8 +60,8 @@ describe("the boss says what it asks, not its clocks", () => {
     expect(html(null, 621)).toContain('data-tone="go"');
     for (const week of ["done", "beaten", "standing"] as const) expect(html(week, 621)).not.toMatch(/Explain|to beat/);
     /* and then it is how it went that is said as big as it was asked, with him up on it as it left him. Beaten, it is gold until Monday. */
-    expect(html("beaten", 621)).toMatch(/data-pose="beaten"[\s\S]*data-tone="gold"[\s\S]*New one Monday[\s\S]*You beat him/);
-    expect(html("standing", 621)).toMatch(/data-pose="smug"[\s\S]*data-tone="plain"[\s\S]*New one Monday[\s\S]*He’s still standing/);
+    expect(html("beaten", 621)).toMatch(/data-pose="beaten"[\s\S]*data-tone="gold"[\s\S]*New one on Monday[\s\S]*You beat him/);
+    expect(html("standing", 621)).toMatch(/data-pose="smug"[\s\S]*data-tone="plain"[\s\S]*New one on Monday[\s\S]*He’s still standing/);
     expect(html("done", 621)).toMatch(/data-pose="neutral"[\s\S]*data-tone="plain"[\s\S]*Done this week/);
   });
 

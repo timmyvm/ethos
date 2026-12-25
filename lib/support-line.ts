@@ -245,6 +245,6 @@ export const SUPPORT_COPY = {
   title: "If things feel heavy right now",
   body: (who: string) =>
     `Something you said sounded like a lot to carry. If it's true for you, ${who} will listen, free, day or night.`,
-  /** The way back: to a recording that is still being scored, to its results, or to Hostile Q&A's fresh claim. */
-  back: { wait: "Back to my recording", results: "Back to my results", hostile: "Back to Hostile Q&A" },
+  /** The way back: to a recording that is still being scored, to its results, or out of Hostile Q&A, which has only a new argument to offer. */
+  back: { wait: "Back to my recording", results: "Back to my results", hostile: "Back to Games" },
 } as const;

@@ -158,7 +158,9 @@ describe("the reminder's own page (app/settings/notifications)", () => {
     expect(src.match(/hours=\{askHours\(prefs\)\}/g)).toHaveLength(1);
   });
   it("keeps an hour once they have stopped on it, or as they leave, and never each one that goes by", () => {
-    expect(src).toMatch(/onOver=\{setOver\} onHour=\{\(h\) => \{ setOver\(null\); if \(h !== prefs\.reminderHour\) onHour\(h\); \}\}/);
+    expect(src).toMatch(/onOver=\{setOver\} onHour=\{\(h\) => \{ if \(off\.current\) return; setOver\(null\); if \(h !== prefs\.reminderHour\) onHour\(h\); \}\}/);
+    /* switched off while an hour was settling, it is off: the keys handed the hour over on their way out, and had it on again */
+    expect(src).toMatch(/onChange=\{\(v\) => \{ off\.current = !v; onHour\(v \? hour : null\); \}\}/);
     const keys = readFileSync(new URL("../components/settings/Hours.tsx", import.meta.url), "utf8");
     expect(keys).toMatch(/settles\.current = window\.setTimeout\(keep, SETTLES_MS\);/);
     expect(keys).toMatch(/return \(\) => \{ document\.removeEventListener\("visibilitychange", away\); stop\(\); keep\(\); \};/);

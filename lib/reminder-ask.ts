@@ -122,7 +122,7 @@ export function askHours(prefs: Pick<Prefs, "quietFrom" | "quietTo">): number[] 
 
 /** The words, in one place (COPY-RULES: short, no dashes, one line each). */
 export const ASK_COPY = {
-  title: "Can I knock once a day?",
+  title: "Shall I remind you once a day?",
   line: "Only on a day you haven’t talked yet.",
   notNow: "Not now",
   failed: "That didn’t save.",

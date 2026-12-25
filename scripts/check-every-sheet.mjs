@@ -47,7 +47,8 @@ const scored = async (page) => { await page.waitForSelector(START, { timeout: 25
 const whole = async (page) => { await page.mouse.click(200, 14); await page.waitForFunction(() => { const k = document.querySelector(".flow .shelf .key"); return k && k.getAttribute("aria-disabled") !== "true"; }, null, { timeout: 15_000 }); await sleep(700); };
 /* one of the few he has something better for (components/result/Words.tsx) */
 const WORD = ".words [data-better]";
-const words = (context) => context.route("**/api/words", (r) => r.fulfill(F.json({ v: 2, verdict: "swap", replaces: "mistake", alternatives: ["slip", "trap", "wrong turn"], note: "", source: "model" })));
+/* in place of whichever word it is asked about */
+const words = (context) => context.route("**/api/words", (r) => r.fulfill(F.json({ v: 2, verdict: "swap", replaces: r.request().postDataJSON().word, alternatives: ["slip", "trap", "wrong turn"], note: "", source: "model" })));
 const analysed = (body = F.analyzeBody) => (context) => context.route("**/api/analyze", async (r) => { await sleep(400); await r.fulfill(F.json({ ...body, repId: "rep-live" })); });
 const asksForAYes = (context) => context.route("**/api/ai-consent*", (r) => r.fulfill(F.json({ required: true, consent: false, version: 1 })));
 

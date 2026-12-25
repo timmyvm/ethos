@@ -45,7 +45,7 @@ export function NewAddress({ to, sentAt, now }: { to: string; /** when its lette
     <OnItsWay
       className="mt-5"
       look="settings-new-email"
-      title={<>Open the {newest ? "newest " : ""}link we sent to <Address>{to}</Address></>}
+      title={<>Open the {newest ? "newest " : ""}link I sent to <Address>{to}</Address></>}
       line={
         <>
           {wrong ? <span role="alert" className="block text-bad-ink">{wrong}</span> : null}

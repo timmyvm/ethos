@@ -126,7 +126,11 @@ export const Demos = forwardRef<DemosHandle, DemosProps>(function Demos({ pose: 
   /* The count is one word in the drawing: writing it there leaves the rest of him alone. */
   useLayoutEffect(() => { const window_ = el.current?.querySelector(".d-count"); if (window_) window_.textContent = String(count); }, [count, parts]);
   useEffect(() => {
-    if (pose === worn) return;
+    if (pose === worn) {
+      /* asked for something else and back again before he had changed: his eyes were shut for it, and stayed so */
+      if (/^down$|-first$/.test(el.current?.dataset.swap ?? "")) delete el.current!.dataset.swap;
+      return;
+    }
     const move = moveTo(worn, pose);
     if (el.current) el.current.dataset.swap = move ? move + "-first" : "down";
     setLanded(true);

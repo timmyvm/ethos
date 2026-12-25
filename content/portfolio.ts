@@ -35,7 +35,7 @@ export const AGE_BANDS = [
   { id: "u18", label: "16 or 17", pool: "school" },
   { id: "18_24", label: "18 to 24", pool: "all" },
   { id: "25_34", label: "25 to 34", pool: "all" },
-  { id: "35_plus", label: "35 and up", pool: "all" },
+  { id: "35_plus", label: "35 or over", pool: "all" },
 ] as const satisfies readonly { id: string; label: string; pool: Pool }[];
 
 /** What he says to an age, whichever it is, and to Under 16: as much, in the same voice, so that nothing on the page says which of them gets in (lib/age-gate.ts). */
@@ -102,7 +102,7 @@ export const CONTEXTS = [
 
 /**
  * When the reminder comes, as an answer. The first run asks one question about
- * it ("Can I knock between 6 and 8?", lib/welcome-steps.ts KNOCK) and keeps
+ * it ("Shall I remind you in the evening?", lib/welcome-steps.ts `knock`) and keeps
  * "evening" for a yes; the hours are Settings' own set, so the two never
  * disagree about what evening is. An hour here rings nothing by itself: that
  * takes the phone's own yes (lib/reminders.ts, lib/native-reminders.ts).

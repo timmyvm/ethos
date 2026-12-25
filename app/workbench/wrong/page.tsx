@@ -113,8 +113,8 @@ const BENCH: Record<string, () => ReactNode> = {
         <OnItsWay title="Your 0:41 is safe" line="It sends itself when you’re online." onPress={() => {}} opens="Open your recording" />
         <News>Waiting for a signal</News>
         <OnItsWay title="Your payment’s in" line="Premium turns on by itself, usually within a minute." right="dots" />
-        <OnItsWay title="Open the link we sent to" line={<>verylongaddress.for.somebody@example.com <span className="mt-1 flex gap-5"><button type="button" className="text-link">Send it again</button><button type="button" className="text-link">Keep the old one</button></span></>} />
-        <OnItsWay title="It’s taking longer than it should" line={<>Your money is safe. <a href="mailto:hello@speakethos.com" className="text-link">Write to us</a></>} />
+        <OnItsWay title="Open the link I sent to" line={<>verylongaddress.for.somebody@example.com <span className="mt-1 flex gap-5"><button type="button" className="text-link">Send it again</button><button type="button" className="text-link">Keep the old one</button></span></>} />
+        <OnItsWay title="It’s taking longer than it should" line={<>Your money is safe. <a href="mailto:hello@speakethos.com" className="text-link">Write to me</a></>} />
       </div>
     </main>
   ),
@@ -137,7 +137,7 @@ const BENCH: Record<string, () => ReactNode> = {
   both: () => <Asks title="Delete all 22 recordings?" goes="Their sound, words and numbers. Your record goes blank, and your days in a row and stars start again." stays="Your account, coins and saved phrases." action="Delete them" keep="Keep them" />,
   orange: () => <Asks title="Sign out everywhere?" goes={<>Every phone and browser signed in as <b className="font-semibold">tim@example.com</b>, this one too.</>} stays="Your recordings, on your account." action="Sign out everywhere" keep="Stay signed in" tone="go" />,
   typed: () => <Asks title="Delete your account?" goes="Every recording, its words and its number." action="Delete it" ready={false} wants="Type DELETE" />,
-  refused: () => <Asks title="Withdraw your yes?" goes="Your yes. The next thing you record waits here until you say it again." stays="Every recording and number you have." action="Withdraw it" tone="go" onYes={async () => "That didn’t go through. Nothing has changed."} />,
+  refused: () => <Asks title="Take back your yes?" goes="Your yes. The next thing you record waits here until you say it again." stays="Every recording and number you have." action="Withdraw it" tone="go" onYes={async () => "That didn’t go through. Nothing has changed."} />,
 };
 
 function Said({ onClose }: { onClose: () => void }) {

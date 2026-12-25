@@ -90,8 +90,8 @@ describe("what the index's rows say", () => {
     expect(consentWords({ yes: true, at: Date.parse("2026-12-03T10:00:00Z") }, false, now)).toEqual({ title: "You agreed on 3\u00a0December", line: "OpenAI turns your voice into words, Anthropic writes the feedback.", changes: true });
     expect(consentWords({ yes: true, at: Date.parse("2025-12-03T10:00:00Z") }, false, now).title).toBe("You agreed on 3\u00a0December 2025");
     // With no recordings there may be nobody who was ever asked, or somebody who took a yes back and deleted them all: it never says that nothing has been sent.
-    expect(consentWords({ yes: false, at: null }, true, now)).toEqual({ title: "Nothing is sent now", line: "I ask before your next score.", changes: false });
-    expect(consentWords({ yes: false, at: null }, false, now)).toEqual({ title: "Nothing is sent now", line: "I ask before your next score.", changes: true });
+    expect(consentWords({ yes: false, at: null }, true, now)).toEqual({ title: "Nothing is sent now", line: "I’ll ask before your next score.", changes: false });
+    expect(consentWords({ yes: false, at: null }, false, now)).toEqual({ title: "Nothing is sent now", line: "I’ll ask before your next score.", changes: true });
     for (const c of [{ yes: true, at: null }, { yes: true, at: Date.parse("2025-12-03T10:00:00Z") }, { yes: false, at: null }]) for (const none of [true, false]) {
       const { title, line } = consentWords(c, none, now);
       expect(`${title}. ${line}`).not.toMatch(/allowed|\u2014/i);

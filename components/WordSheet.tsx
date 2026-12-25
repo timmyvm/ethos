@@ -9,9 +9,10 @@
  * Where the better one takes the place of more than the word ("switch things up"), all of what goes
  * is set apart in their sentence, and that is what is kept.
  *
- * It is only ever opened on a word that has one (components/result/Words.tsx): the server has read
- * it in its sentence by then (#428), so nothing here waits, fails, or tells anybody to keep a word
- * they were invited to change.
+ * It is only opened once the answer is here (components/result/Words.tsx): the server has read the
+ * word in its sentence by then (#428), so nothing here waits, or tells anybody to keep a word they
+ * were invited to change. Where nobody could say, it has their sentence, and a line that says so and
+ * tries again.
  */
 
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
@@ -21,6 +22,7 @@ import { Key } from "@/components/press/Key";
 import { CloseIcon, Tick } from "@/components/press/icons";
 import { HearIt, useTakeSound } from "@/components/press/Player";
 import type { TakeAudio } from "@/components/TakeAudio";
+import { ErrorLine } from "@/components/ui/ErrorState";
 import { Overlay, useOverlayClose } from "@/components/ui/Overlay";
 import { haptic } from "@/lib/haptics";
 import { inPlaceOf } from "@/lib/result-words";
@@ -34,8 +36,10 @@ type Saved = { id: string | null; busy: boolean };
 
 interface SheetProps {
   unit: TranscriptUnit;
-  /** what is better, and what of theirs it takes the place of */
-  answer: WordAnswer;
+  /** what is better, and what of theirs it takes the place of; or why there is nothing to show */
+  answer: WordAnswer | string;
+  /** asks for it again */
+  onRetry?: () => unknown;
   /** the recording, and the part of it that is this word; absent where nothing can play it */
   take?: TakeAudio | null;
   part?: { from: number; until: number } | null;
@@ -54,9 +58,10 @@ function Again({ take, part, word }: { take: TakeAudio; part: { from: number; un
   return <HearIt sound={on ? { ...sound, on, stop: take.pause } : sound} label={`Hear “${word}” again`} />;
 }
 
-function Body({ unit, answer, take = null, part = null, repId, doorToWords, onClose }: SheetProps) {
+function Body({ unit, answer, take = null, part = null, repId, doorToWords, onRetry, onClose }: SheetProps) {
   const close = useOverlayClose(onClose);
-  const { replaces, alternatives } = answer;
+  const missed = typeof answer === "string" ? answer : null;
+  const { replaces, alternatives } = typeof answer === "string" ? { replaces: unit.text, alternatives: [] } : answer;
   const [saved, setSaved] = useState<Record<string, Saved>>({});
   /** What the line under the list says: nothing yet, a save landed, or one failed. */
   const [door, setDoor] = useState<"idle" | "saved" | "failed">("idle");
@@ -132,6 +137,7 @@ function Body({ unit, answer, take = null, part = null, repId, doorToWords, onCl
           {take && part ? <Again take={take} part={part} word={curly(unit.display)} /> : null}
         </div>
       ) : null}
+      {missed ? <ErrorLine className="mt-5 mb-2" onRetry={onRetry ?? close}>{missed}</ErrorLine> : <>
       <h3 className="text-lead" style={{ marginTop: 20 }}>Say it like this</h3>
       <ul>
         {alternatives.map((alt, i) => {
@@ -149,6 +155,7 @@ function Body({ unit, answer, take = null, part = null, repId, doorToWords, onCl
         : !doorToWords ? <p className="tip" style={{ marginTop: 8, minHeight: 25, fontSize: 15, lineHeight: "25px" }}>{door === "saved" ? "It’s in Say it better, on You." : ""}</p>
           : <p style={{ marginTop: 8, lineHeight: "25px" }}><Link className="text-link" href={repId ? `/say?from=${encodeURIComponent(`/rep/${repId}`)}` : "/say"}>{door === "saved" ? "See it in Say it better" : "Open Say it better"}</Link></p>}
       <p className="take-whose" style={{ marginTop: 6 }}>AI-generated feedback. <AiReport where="A better word" id={repId} /></p>
+      </>}
       <p role="status" className="sr-only">{said}</p>
     </div>
   );

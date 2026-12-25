@@ -25,7 +25,7 @@ import type { TraitId } from "@/content/traits";
 import type { RepNumbers, RepRow } from "./client-data";
 import { DIMENSION_NAME, PACE_ZONE, bandOf, type Band, type JudgedKey } from "./dimension-rows";
 import { repairsFromScore } from "./index-score";
-import { skillOf, SKILLS, type Filed, type Life } from "./life";
+import { markWord, skillOf, SKILLS, type Filed, type Life } from "./life";
 import { lastTopicOf, practiceOf, talkOf } from "./next-practice";
 import { heldPauseMarks } from "./pause-mark";
 import { rowSubstance } from "./rep-substance";
@@ -78,12 +78,32 @@ export function printed(key: SkillKey, v: number): string {
   return key === "fillers" || key === "pause" || key === "repairs" ? fmtRaw(v) : String(Math.round(v));
 }
 
+/**
+ * What one recording had of a skill, as it was counted in it: "4", "ums and likes in 63 seconds".
+ * By the minute is for two recordings held against each other and for the one sentence below:
+ * nobody has ever talked about their own voice like that. `seconds` is null for the two that are
+ * no count of anything, a pace and a share. Null where that recording cannot say.
+ */
+export function countIn(key: TraitId, r: RepRow): { n: string; of: string; seconds: number | null } | null {
+  const v = readingOf(key, r);
+  if (v === null) return null;
+  if (key === "pace" || key === "range") return { n: printed(key, v), of: key === "pace" ? "words a minute" : "different words", seconds: null };
+  /* cut to the second, as its own page has it */
+  const seconds = Math.floor(r.duration_s);
+  const again = key === "repairs" ? repairsFromScore(r.dimensions?.tier1?.repairs, r.duration_s) : null;
+  const n = key === "fillers" ? r.filler_count : again ? again.repairCount : heldPauseMarks(r.pauses ?? []).landed;
+  const what = key === "fillers" ? markWord([r], n) : key === "pause" ? `clean pause${n === 1 ? "" : "s"}` : `sentence${n === 1 ? "" : "s"} started twice`;
+  return { n: `${n}${again?.atLeast ? "+" : ""}`, of: `${what} in\u00a0${seconds}\u00a0second${seconds === 1 ? "" : "s"}`, seconds };
+}
+/** The same of an earlier one, after it: "9 in 58". */
+export const countThen = ({ n, seconds }: { n: string; seconds: number | null }): string => (seconds === null ? n : `${n} in\u00a0${seconds}`);
+
 /** The number in one sentence, and which way is better, because nobody can tell that from the number. One that cannot get any better says what that was. */
 export function saysOf(key: SkillKey, v: number): string {
   const n = printed(key, v);
   switch (key) {
     case "fillers": return n === "0" ? "Not one um or like last time." : `${n} ums and likes a\u00a0minute. Fewer is better.`;
-    case "repairs": return n === "0" ? "Last time you finished every sentence you started." : `${n} sentence restarts a\u00a0minute. Fewer is better.`;
+    case "repairs": return n === "0" ? "Last time you finished every sentence you started." : `${n} restarts a\u00a0minute. Fewer is better.`;
     case "pause": return n === "0" ? "No clean pauses last time. More is better." : `${n} clean pauses a\u00a0minute. More is better.`;
     case "pace": return `${n} words a\u00a0minute. ${PACE_ZONE.lo} to ${PACE_ZONE.hi} is easy to follow.`;
     case "range": return `${Math.round(v)} of every 100 words were new ones. More is better.`;
@@ -262,10 +282,10 @@ export const WORTH: Record<SkillKey, string> = {
   repairs: "Sentences you stopped and started again. They sound as unsure as an um does.",
   pace: "Too fast and people miss the point, too slow and they stop listening.",
   range: "Use the same words again and again and people stop hearing them.",
-  structure: "Whether the answer has a point, something to hold it up, and an ending.",
-  credibility: "Whether you say things as known, without hedging them away.",
-  engagement: "Whether somebody would stay with you to the last line.",
-  confidence: "How even you sound from the first word to the last.",
+  structure: "Say your point first, back it up, and end where you meant to.",
+  credibility: "Real examples, said without a “maybe” or an “I guess”.",
+  engagement: "A first line that hooks, something to picture, and talking straight to them.",
+  confidence: "How even you sound to the last word. Every “maybe” and every restart pulls it down.",
 };
 
 /**

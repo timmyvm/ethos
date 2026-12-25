@@ -332,12 +332,12 @@ describe("what he says", () => {
     /* "in here", "in a circle": he is in the middle of it on every day that says so, which is until four weeks are full */
     for (const d of days.slice(14, 28)) expect(coils(d), `${d}`).toBe(true);
     /* then they are woven into one, it is short again, and what he says is how many there are and how far it is to the next */
-    expect([coils(29), weave(29).length, streakCheer(29)]).toEqual([false, 1, "It’s short again.\nThe good bit’s the pattern."]);
-    expect([weave(100).length, streakCheer(100)]).toEqual([3, "Three woven now.\nPeople think I knit."]);
-    expect([streakCheer(30), streakCheer(57), streakCheer(71), streakCheer(83)]).toEqual(["Twenty-six more and that’s\ntwo woven.", "One stripe past\nthe last band.", "Fifteen stripes past\nthe last band.", "Twenty-seven stripes past\nthe last band."]);
+    expect([coils(29), weave(29).length, streakCheer(29)]).toEqual([false, 1, "It’s short again.\nBut look at the pattern."]);
+    expect([weave(100).length, streakCheer(100)]).toEqual([3, "Three bands now.\nPeople think I knit."]);
+    expect([streakCheer(30), streakCheer(57), streakCheer(71), streakCheer(83)]).toEqual(["Twenty-six more and that’s\ntwo bands.", "One stripe since\nthe last band.", "Fifteen stripes since\nthe last band.", "Twenty-seven stripes since\nthe last band."]);
     for (const d of days.slice(29).filter((d) => d % 28 && ![50, 100, 200].includes(d) && d % 365)) {
       const [bands, past] = [weave(d).length, d - weave(d).at(-1)!];
-      expect(streakCheer(d), `${d}`).toMatch(past % 2 ? new RegExp(`^[A-Z][a-z-]+ stripes? past\\nthe last band\\.$`) : /^[A-Z][a-z-]+ more and that’s\n[a-z -]+ woven\.$/);
+      expect(streakCheer(d), `${d}`).toMatch(past % 2 ? new RegExp(`^[A-Z][a-z-]+ stripes? since\\nthe last band\\.$`) : /^[A-Z][a-z-]+ more and that’s\n[a-z -]+ bands\.$/);
       expect(bands, `${d}`).toBe(Math.floor(d / 28));
     }
   });

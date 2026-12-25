@@ -164,7 +164,7 @@ describe("somebody with recordings and no account", () => {
   it("is told what an account is for, in the one sentence there is for it, and once they have given an email, which letter to open", () => {
     expect(who).toMatch(/import \{ NEXT_ONE \} from "@\/lib\/auth-words";/);
     expect(who).toMatch(/if \(!asked\) return <p className="you-line text-balance">\{NEXT_ONE\}<\/p>;/);
-    expect(who).toMatch(/Open the link we sent to <Address strong>\{asked\.email\}<\/Address>/);
+    expect(who).toMatch(/Open the link I sent to <Address strong>\{asked\.email\}<\/Address>/);
     /* it comes from what the phone holds of the session, the way the gate reads it */
     expect(src("components/you/useYou.ts")).toMatch(/is \? readAccountState\(\)\.then\(\(a\) => \{ if \(a\?\.pendingEmail\) setAsked\(emailAsked\(\) \?\? /);
   });

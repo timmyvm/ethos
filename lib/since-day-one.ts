@@ -215,7 +215,7 @@ export function boardLine(days: number): string {
 /** Its line: where they are, and where they would be. */
 export function saveWallLine(days: number): string {
   const one = Math.floor(days) <= 1;
-  return `${one ? "It’s" : "They’re"} only in this browser, with every recording behind ${one ? "it" : "them"}. With an account they open wherever you sign in.`;
+  return `${one ? "It’s" : "They’re"} only in this browser, with every recording behind ${one ? "it" : "them"}. An account opens ${one ? "it" : "them"} anywhere.`;
 }
 
 /* ------------------------------------------------------------------ */

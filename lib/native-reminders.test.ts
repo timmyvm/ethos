@@ -449,7 +449,7 @@ describe("the trial reminder's date and words", () => {
     const n = trialNotification({ end: END(), cancelBy: CANCEL_BY(), now: BOUGHT() });
     expect(n).not.toBeNull();
     expect(n?.id).toBe(TRIAL_ID);
-    expect(n?.title).toBe("Demos checked the calendar");
+    expect(n?.title).toBe("I checked the calendar");
     expect(n?.body).toBe("Your free trial of Ethos Premium ends Sat 26 Dec.");
     expect(n?.schedule.at).toEqual(new Date(2026, 11, 24, 9, 0));
     expect(n?.sound).toBeTruthy();

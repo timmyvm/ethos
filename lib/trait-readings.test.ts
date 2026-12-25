@@ -21,7 +21,7 @@ describe("a percentile says which way is up, and what it is against (#471)", () 
   const place = (id: Parameters<typeof placeWords>[0]["id"], percentile: number) => placeWords({ id, percentile });
   it("says where you sit in words, the right way up for every trait", () => {
     expect(place("fillers", 93)).toBe("Fewer ums than 93 in 100 people");
-    expect(place("repairs", 60)).toBe("Fewer sentence restarts than 60 in 100 people");
+    expect(place("repairs", 60)).toBe("Fewer sentences started twice than 60 in 100 people");
     expect(place("pause", 58)).toBe("More clean pauses than 58 in 100 people");
     expect(place("range", 68)).toBe("More varied words than 68 in 100 people");
     expect(place("pace", 72)).toBe("Nearer an easy pace than 72 in 100 people");

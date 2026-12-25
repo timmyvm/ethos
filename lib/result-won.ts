@@ -25,10 +25,10 @@ const LINE: Record<string, (n: number, clean: number) => string> = {
   under3: (n) => `Under 3 ums, likes and restarts. You had ${n ? n : "none"}.`,
   clean: (n) => `Under 3 ums and likes a minute. You had ${n ? n1(n) : "none"}.`,
   silence: (n, clean) => `5 pauses between sentences. ${pauses(n, clean)}`,
-  seven: (n) => `700 or more. You got ${n}.`,
+  seven: (n) => `A score of 700 or more. You got ${n}.`,
   zone: () => "5 recordings at 130 to 160 words a minute. That’s the fifth.",
   held: (n, clean) => `8 one-second pauses in one recording. ${pauses(n, clean)}`,
-  eight: (n) => `800 or more. You got ${n}.`,
+  eight: (n) => `A score of 800 or more. You got ${n}.`,
   thirty: () => "30 recordings. That was the thirtieth.",
 };
 /** These are read off every recording there has been; the rest only off the ones that are to hand. */

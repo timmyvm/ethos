@@ -223,7 +223,8 @@ const CASES = {
       const seen = await onTo(page, "groove", w);
       ok("the groove is the last thing before Today", seen.at(-1) === "groove" && !seen.slice(0, -1).includes("groove"), seen.join(", "));
       const cut = await grooves(page);
-      await hold(page); await through(page, await press(page, "[data-results] .shelf .key"), "/", "on", ["record"]);
+      /* on a computer Today has it in its own half, so there it goes across, and still never jumps */
+      await hold(page); await through(page, await press(page, "[data-results] .shelf .key"), "/", "on", w >= 1080 ? [] : ["record"]);
       const now = await grooves(page);
       ok("and the one they made is on it, as it was cut", now.length > before.length && now.join() === cut.join(), `${before.length} lines before, ${cut.length} cut, ${now.length} on Today, ${now.filter((d) => !cut.includes(d)).length} of them other ones`);
     },
@@ -329,9 +330,9 @@ const CASES = {
     run: async (page, { w }) => {
       await toLast(page);
       const place = await page.getAttribute(".walk-him", "data-place");
+      /* on a computer he stands beside them, whole, on the floor that runs across the window. The first run is wider than the recorder there, and it is a page like any other */
+      if (w >= 900) return ok("he stands beside the two topics", place === "beside", place);
       ok("he leans on the two topics", place === "corner", place);
-      /* the first run is wider than the recorder there, and it is a page like any other */
-      if (w >= 900) return;
       await hold(page); await through(page, await press(page, ".flow .shelf .key"), "/rep", "first");
     },
   },

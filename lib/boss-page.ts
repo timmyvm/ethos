@@ -11,7 +11,7 @@ import { curly } from "./typeset";
 export const BOSS_RULE = "Read it. Then say all of it from memory.";
 
 /** Over the key, before anybody has started: that there is one go, on a plan that has one, because somebody lost theirs thinking there was a spare; and what beats him, which is all of his points, or a score over the last boss's where there has been one. */
-export const beatsHim = (of: number, { last, once }: { last: number | null | undefined; once: boolean }): string[] => [...(once ? ["One go a week."] : []), `All ${of} beats him.`, ...(typeof last === "number" ? [`So does a score over ${last}.`] : [])];
+export const beatsHim = (of: number, { last, once }: { last: number | null | undefined; once: boolean }): string[] => [...(once ? ["One go a week."] : []), `All ${of} points beat him.`, ...(typeof last === "number" ? [`So does a score over ${last}.`] : [])];
 
 /** In its place once the day's scores are had, because nobody can check his points then. It used to be said after they had learnt all of them by heart. He is there until the end of the week, and that is up to them. */
 export const noCheck = (now: Date): string[] => [`You’ve had today’s ${DAILY_GRANT} scores, so I can’t check your points.`, now.getDay() === 0 ? "He goes at midnight." : "He’s here till Sunday."];

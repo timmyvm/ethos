@@ -23,7 +23,7 @@ describe("what a recording won, over its record", () => {
     expect(grooveNote(life(PER_RECORD, 2, 8))!.line).toBe("45 recordings, and every groove on it is you.");
   });
   const at = life(12);
-  const badge = { id: "seven", name: "Ethos 700", line: "700 or more. You got 706." };
+  const badge = { id: "seven", name: "Ethos 700", line: "A score of 700 or more. You got 706." };
   const lesson = (counts: (number | null)[], trait: "fillers" | "pause" = "fillers") => ({ title: "The crutch", hue: "pink" as const, counts: lessonCounts(trait, counts) });
   const gold = { title: "That one’s gold", line: "A boss you beat is cut in gold. That’s your first." };
   it("puts why there is one more to do today before anything they won", () => {

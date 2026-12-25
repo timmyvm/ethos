@@ -47,7 +47,7 @@ const him = (pose: Parameters<typeof demosSvg>[0], x: number, y: number, wide: n
 
 /** A best: the number, and the record it is on. */
 export const aBest = (p: { grooves: readonly Groove[]; golds: number; index: number; recordings: number }): Picture => ({
-  name: `Ethos ${p.index}`,
+  name: `My best, ${p.index} out of 1000`,
   svg: `${him("celebrate", 512, 268, 372)}<svg x='150' y='494' width='780' height='804' viewBox='0 0 400 412'>${record(p.grooves, p.golds)}</svg>`,
   words: [[String(p.index), 248, 800, INK, 70, 288], ["out of 1000", 44, 400, SOFT, 82, 352], [String(p.recordings), 92, 800, INK, 540, 900, "center"], [p.recordings === 1 ? "recording" : "recordings", 30, 700, INK, 540, 944, "center"], ["ethos", 46, 800, INK, W - 74, 120, "right"]],
 });

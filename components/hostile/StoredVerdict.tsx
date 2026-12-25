@@ -21,7 +21,7 @@ export function StoredVerdict({ record, id }: { record: HostileRecord; id: strin
       <div style={{ marginTop: 6 }}>
         <FoldRows rows={[
           ...notesOf(verdict, []).map((n) => ({ key: n.key, name: n.name, count: String(n.score), inside: <><b>{n.score} out of 100</b><p>{n.heard}</p><p data-how="">{n.next}</p></> })),
-          ...(asked.length ? [{ key: "asked", name: "What Demos asked", inside: <>{asked.map((q) => <p key={q.question}>{curly(q.question)}</p>)}</> }] : []),
+          ...(asked.length ? [{ key: "asked", name: "What I asked", inside: <>{asked.map((q) => <p key={q.question}>{curly(q.question)}</p>)}</> }] : []),
         ]} />
       </div>
       <p className="hq-whose">AI-generated feedback. <AiReport where="Log, the verdict on a round of Hostile Q&A" id={id} /></p>

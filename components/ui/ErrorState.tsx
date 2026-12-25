@@ -142,7 +142,7 @@ export function ErrorState({ title, body, onRetry, page = false, back, where, ou
 export function WriteToUs({ from, open }: { from: string; open: boolean }) {
   const came = useRef(0);
   useEffect(() => { if (open) came.current = performance.now(); }, [open]);
-  return <KeyLink tone="quiet" href={problemMailto(from)} data-error-email="" onClick={(e) => { if (e.detail && performance.now() - came.current < NEW_MS) e.preventDefault(); }}>Write to us</KeyLink>;
+  return <KeyLink tone="quiet" href={problemMailto(from)} data-error-email="" onClick={(e) => { if (e.detail && performance.now() - came.current < NEW_MS) e.preventDefault(); }}>Write to me</KeyLink>;
 }
 
 /** How the second failure of a part is said. */

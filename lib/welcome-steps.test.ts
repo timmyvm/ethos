@@ -162,7 +162,7 @@ describe("the first recording", () => {
 
 describe("before the first recording, and not after it", () => {
   it("they are told what this one costs and what the next one does", () => {
-    expect(FREE_ONE).toBe("No account needed for this one. The next one needs it, and it’s free.");
+    expect(FREE_ONE).toBe("This one needs no account. The\u00a0next one does, and it’s\u00a0free.");
     const run = readFileSync(path.join(__dirname, "../app/welcome/FirstRun.tsx"), "utf8");
     /* on the page itself, over the small print; and not to somebody who has an account */
     expect(run).toMatch(/\{account \? null : <p className="posters-free"><Sentences>\{FREE_ONE\}<\/Sentences><\/p>\}/);

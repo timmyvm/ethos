@@ -117,7 +117,7 @@ export function ReminderAsk({ due, last, cue, busy = false, onDone }: { due: Rem
 
   const label = hourLabel(hour);
   if (!asks) {
-    const line = curly(status === "saved" ? `Tomorrow, ${label}. I’ll come and find you.` : `${rest(deniedLine(due.ios))} Then I can knock.`);
+    const line = curly(status === "saved" ? `Tomorrow, ${label}, unless you’ve talked by then.` : `${rest(deniedLine(due.ios))} Then I can remind you.`);
     return (
       <div key="told" data-reminder-ask={status} className="flow-stands" style={UP}>
         <div className="flow-stands-words">

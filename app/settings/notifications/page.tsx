@@ -107,6 +107,8 @@ function Ringing({ on, busy, failed, prefs, onHour, rings, test }: Shown) {
   /** the one they have got to, until they have stopped on one */
   const [over, setOver] = useState<number | null>(null);
   const hour = over ?? picked;
+  /** They have just switched it off: the hour that was still settling goes with it, or the keys, on their way out, handed it over and had it on again. */
+  const off = useRef(false);
   const comes = (h: number) => windowHours(h, prefs.quietFrom, prefs.quietTo);
   const notice = useNotice(comes(picked).length ? picked : DEFAULT_HOUR, prefs, rings === "tab");
   /* Not known yet, and there is an hour it may be on at: the page is as it was, and the switch says that it is being asked. */
@@ -123,7 +125,7 @@ function Ringing({ on, busy, failed, prefs, onHour, rings, test }: Shown) {
       <div className="ring-notice">{notice ? <Notice title={notice.title} body={notice.body} when={comes(hour).length ? say(hour) : ""} /> : null}</div>
 
       <div className="ring-switch">
-        <Toggle label="Daily reminder" on={awake ? on : null} busy={busy} onChange={(v) => onHour(v ? picked : null)} />
+        <Toggle label="Daily reminder" on={awake ? on : null} busy={busy} onChange={(v) => { off.current = !v; onHour(v ? hour : null); }} />
         {busy ? <p role="status" className="sr-only">Saving</p> : null}
       </div>
 
@@ -133,7 +135,7 @@ function Ringing({ on, busy, failed, prefs, onHour, rings, test }: Shown) {
         {failed ? <ErrorLine onRetry={failed.retry}>{failed.says}</ErrorLine> : <p role="status">{up ? <AtTheComma>{ringsWords(rings, hour, comes(hour), say)}</AtTheComma> : awake ? <AtTheComma>One a day, and only if you haven’t talked.</AtTheComma> : null}</p>}
       </div>
 
-      {up ? <div className="ring-hour" data-woke={woke ? "" : undefined}><HourKeys hours={askHours(prefs)} value={hour} say={say} onOver={setOver} onHour={(h) => { setOver(null); if (h !== prefs.reminderHour) onHour(h); }} onPress={(x, y) => { if (x === null) eyes.current?.look(null); else eyes.current?.look(x, y!); }} /></div> : null}
+      {up ? <div className="ring-hour" data-woke={woke ? "" : undefined}><HourKeys hours={askHours(prefs)} value={hour} say={say} onOver={setOver} onHour={(h) => { if (off.current) return; setOver(null); if (h !== prefs.reminderHour) onHour(h); }} onPress={(x, y) => { if (x === null) eyes.current?.look(null); else eyes.current?.look(x, y!); }} /></div> : null}
 
       <div className="ring-room" data-on={up ? "" : undefined}>
         <span ref={him} className="ring-him" style={{ "--hour": hour } as CSSProperties}>{awake ? <Demos ref={eyes} pose={up ? "clock" : "snoozing"} size="100%" /> : null}</span>

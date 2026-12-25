@@ -7,7 +7,7 @@ import { lifeOf, type Filed } from "./life";
 import { skillRows as resultRows } from "./numbers";
 import { computeMetrics } from "./metrics";
 import { BAND_WORD, bandOf } from "./dimension-rows";
-import { FIVE, JUDGED, LINE_BARS, ROW_BARS, WORTH, bandIn, barsOf, lessonNext, placed, placesOf, practiseHref, practiseLabel, printed, readingOf, saysOf, sinceDayOne, skillLine, skillRows, waysOf } from "./trait-sheet";
+import { FIVE, JUDGED, LINE_BARS, ROW_BARS, WORTH, bandIn, barsOf, countIn, countThen, lessonNext, placed, placesOf, practiseHref, practiseLabel, printed, readingOf, saysOf, sinceDayOne, skillLine, skillRows, waysOf } from "./trait-sheet";
 
 const SAID = "The best part of my week was a long walk by the river with my sister after work on Friday, talking about nothing much.";
 let made = 0;
@@ -54,6 +54,25 @@ describe("one number a skill, by the minute", () => {
   it("the coach's four are out of 100, from the last one the coach read", () => {
     const judged = rep({ dimensions: { tier1: {}, anchors: {}, tier2: { structure: { score: 71.6 } } } as never });
     expect(skillRows(JUDGED, [judged, rep()], null)[0]).toMatchObject({ key: "structure", value: "72", says: "72 out of 100.", hue: null });
+  });
+});
+
+/* Nobody has ever talked about their own voice by the minute: on a lesson it is what they did, and how long they talked. */
+describe("one recording of a skill, as it was counted", () => {
+  const plain = (r: RepRow, k: Parameters<typeof countIn>[0]) => { const c = countIn(k, r)!; return `${c.n} ${c.of}`.replaceAll("\u00a0", " "); };
+  it("says how many, of what, and in how long", () => {
+    const r = rep({ duration_s: 63.4, filler_count: 4, fillers: [{ word: "um", t: 1 }, { word: "like", t: 2 }] as never });
+    expect(plain(r, "fillers")).toBe("4 ums and likes in 63 seconds");
+    expect(plain(r, "pause")).toBe("1 clean pause in 63 seconds");
+    expect(plain(r, "repairs")).toMatch(/^\d+\+? sentences? started twice in 63 seconds$/);
+    expect(countThen(countIn("fillers", r)!).replaceAll("\u00a0", " ")).toBe("4 in 63");
+  });
+  it("calls an um an um, and says a pace and a share as they are", () => {
+    const r = rep({ filler_count: 1, fillers: [{ word: "um", t: 1 }] as never });
+    expect(plain(r, "fillers")).toBe("1 um in 60 seconds");
+    expect(plain(r, "pace")).toBe("155 words a minute");
+    expect(plain(r, "range")).toMatch(/^\d+% different words$/);
+    expect(countIn("repairs", rep({ dimensions: null }))).toBeNull();
   });
 });
 
@@ -268,7 +287,7 @@ describe("what the sheet says about it", () => {
     const says = (...a: Parameters<typeof saysOf>) => saysOf(...a).replace(/\u00a0/g, " ");
     expect(says("fillers", 3.84)).toBe("3.8 ums and likes a minute. Fewer is better.");
     expect(says("pause", 3.8)).toBe("3.8 clean pauses a minute. More is better.");
-    expect(says("repairs", 0.9)).toBe("0.9 sentence restarts a minute. Fewer is better.");
+    expect(says("repairs", 0.9)).toBe("0.9 restarts a minute. Fewer is better.");
     expect(says("pace", 135)).toBe("135 words a minute. 130 to 160 is easy to follow.");
     expect(says("range", 63.2)).toBe("63 of every 100 words were new ones. More is better.");
     expect(says("structure", 74)).toBe("74 out of 100.");

@@ -78,7 +78,7 @@ export function factOf(m: RepMetrics, trait: TraitId): Fact {
   }
   if (trait === "repairs") {
     const n = m.repairCount ?? 0;
-    return { value: String(n), label: n === 1 ? "sentence restarted" : "sentences restarted", means: n ? "the rest got there first time" : "you finished all of them", ink: "amber" };
+    return { value: String(n), label: n === 1 ? "sentence started twice" : "sentences started twice", means: n ? "the rest got there first time" : "you finished all of them", ink: "amber" };
   }
   if (trait === "range" && m.substance?.distinctRatio) return { value: `${Math.round(m.substance.distinctRatio * 100)}%`, label: "different words", means: "the rest came round again", ink: "violet" };
   const w = Math.round(m.wpm), [lo, hi] = PACE_ZONE;

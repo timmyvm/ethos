@@ -73,7 +73,8 @@ export function Mirror({ look, mine, held, turns, onSwap }: {
   const said = useRef(onSwap);
   useEffect(() => { said.current = onSwap; });
   useEffect(() => {
-    if (same(look, on)) return;
+    /* taken off and put on again while he was on his way down: he comes back up as he was */
+    if (same(look, on)) return setGoing((g) => (g === "down" ? "up" : g));
     const swap = () => { setWas(looksOf(on.item?.id).ground); setOn(look); if (look.item) said.current(look.item); };
     if (still()) return swap();
     setGoing("down");

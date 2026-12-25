@@ -140,7 +140,7 @@ export const TRAITS: TraitDef[] = [
       ask: "Same phone, two ways. Which one moves along?",
       before: { name: "Said three times", line: "I love *my new phone.* *My new phone* takes great photos, and *my new phone* was half price." },
       after: { name: "Said once", line: "I love *my new phone.* It takes great photos, and it was half price." },
-      other: "Count the phones in the second one.",
+      other: "Listen for the \"it\" in the second one.",
       note: "The second says \"my new phone\" once. After that \"it\" will do, and the story moves on.",
     },
   },

@@ -22,7 +22,7 @@ const metrics = { ...computeMetrics([], 62), durationS: 62, wpm: 145, fillerCoun
 const result = (transcript: string, o = {}) => ({ transcript, words: [], metrics, tier1: { pause: 72, fillers: 95, repairs: 90, pace: 93, range: 66 }, anchors: { hedgeCount: 0, restartCount: 0 }, coach: null, ethosIndex: 905, previousIndex: 662, repId: "rep-1", scorable: true, judged: { ran: true, unlimited: false, remaining: 2, capped: false }, xp: 10, xpMultiplier: 1, mods: [], accuracy: null, round: null, ...o }) as unknown as Props["result"];
 const page = (r: Props["result"], o: Partial<Props> = {}) =>
   renderToStaticMarkup(createElement(Results, {
-    result: r, config: { lessonId: "lesson:the-cold-open:1", kind: "daily" } as unknown as Props["config"], bests: [{ headline: "Best Ethos yet", detail: "past your 660" }] as Props["bests"], rulesNote: null, presence: null, tester: null, resultKey: "k", wave: [], clipUrl: null, audioUrl: null,
+    result: r, config: { lessonId: "lesson:the-cold-open:1", kind: "daily" } as unknown as Props["config"], bests: [{ headline: "Best score yet", detail: "past your 660" }] as Props["bests"], rulesNote: null, presence: null, tester: null, resultKey: "k", wave: [], clipUrl: null, audioUrl: null,
     premium: false, coined: 1, comeback: false, rideTo: null, plateau: null, anonymous: false, repCountBefore: 22, line: 662, takesBefore: 0, streakNow: 7, repair: null, repsNow: [], spineNow: [], settled: true, firstToday: true, cueBefore: null, onCue() {}, say: null, startedAt: Date.UTC(2026, 11, 23, 9), walkRows: null,
     streakMoment: null, onStreakShown() {}, onUpgrade() {}, onRetake() {}, lost: null, support: false, ...o,
   }));

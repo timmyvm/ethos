@@ -193,6 +193,7 @@ const WHERE: Record<string, string> = {
   "components/games/BossPoints.tsx": "drawn by BossRound and by RepResult's Points row, neither of which is there over them",
   "components/games/BossRound.tsx": "a screen that never comes after them (lib/result-steps.ts sitting)",
   "app/workbench/games/page.tsx": "a bench: nobody said any of it",
+  "app/workbench/hostile/page.tsx": "a bench: nobody said any of it",
   "app/workbench/results/page.tsx": "a bench: nobody said any of it",
   "components/result/Round.tsx": "a screen that never comes after them (lib/result-steps.ts sitting)",
   "components/result/ResultFlow.tsx": "leaves out all that quotes them",

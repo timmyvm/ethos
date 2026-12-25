@@ -65,7 +65,9 @@ describe("where he was not a moment ago", () => {
     /* left on, his landing began again from nothing as each change ended, and he was gone from the screen for a sixth of a second (held in a browser by scripts/check-motion.mjs) */
     const src = readFileSync("components/demos/Demos.tsx", "utf8");
     expect(src).toContain('data-arrive={arrive && !landed ? "" : undefined}');
-    expect(src).toMatch(/if \(pose === worn\) return;[^}]*?setLanded\(true\);/);
+    expect(src).toMatch(/if \(pose === worn\) \{[\s\S]{0,420}?return;\s*\}[^}]*?setLanded\(true\);/);
+    /* asked for another and back again before he had changed, his eyes are open again: they were left shut */
+    expect(src).toMatch(/if \(\/\^down\$\|-first\$\/\.test\(el\.current\?\.dataset\.swap \?\? ""\)\) delete el\.current!\.dataset\.swap;/);
   });
 });
 

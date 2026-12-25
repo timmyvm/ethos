@@ -426,7 +426,12 @@ describe("your plan (components/premium/PlanBody.tsx)", () => {
 describe("the free plan", () => {
   const LINK = code("components/premium/PlanLink.tsx"), FREE = code("components/premium/FreeSheet.tsx"), PAGE = code("app/settings/plan/page.tsx");
   it("is a sheet over Settings and never a page: its row opens it, and the address of the page goes there", () => {
-    expect(LINK).toMatch(/if \(known && onFree\(view, settled\)\) return <FreeRow \/>;/);
+    expect(LINK).toMatch(/const free = known && onFree\(view, settled\);/);
+    /* and it stays while its sheet is up, whatever the plan becomes under it: "You’re in" went away before it was read */
+    expect(LINK).toMatch(/if \(free \|\| open\) return <FreeRow says=\{free \? "Free" : "Premium"\} onUp=\{setOpen\} \/>;/);
+    expect(LINK).toMatch(/if \(!open && first !== \(at === "top"\)\) return null;/);
+    /* nobody is sent away from the page on what the phone remembers: a plan that did not load says so there */
+    expect(PAGE).toMatch(/const free = known && onFree\(view, settled\);/);
     expect(PAGE).toMatch(/if \(free && !selling\) router\.replace\(sold\.current \? BACK\.href : FREE_PLAN_HREF\);/);
     expect(LINK).toMatch(/if \(!url\.searchParams\.has\("plan"\)\) return;/);
   });

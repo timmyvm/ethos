@@ -51,7 +51,7 @@ export async function DELETE(req: NextRequest) {
   const read = await readAccountRecordings(db, auth.id);
   if (!read.ok) {
     console.error("recordings delete: read failed", read.error);
-    return NextResponse.json({ error: "Couldn’t list your recordings. Nothing was deleted." }, { status: 502 });
+    return NextResponse.json({ error: "Your recordings didn’t load, so nothing was deleted. Try again in a minute." }, { status: 502 });
   }
   const { paths } = read;
 

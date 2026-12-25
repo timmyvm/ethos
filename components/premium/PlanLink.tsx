@@ -28,10 +28,13 @@ const PLAN_PAGE_HREF = "/settings/plan";
 export function PlanLink({ plan, at }: { plan: Plan; at: "top" | "foot" }) {
   const native = useNativeApp();
   const { view, settled, today } = plan;
+  /** Its sheet is up. Bought on it, or let through by a parent while it waited, there is a plan before anybody has read "You’re in", and the row that held the sheet went with the sheet in it. */
+  const [open, setOpen] = useState(false);
   const first = !!today && planPresses(view);
-  if (first !== (at === "top")) return null;
   const known = !!today && view.kind !== "unknown";
-  if (known && onFree(view, settled)) return <FreeRow />;
+  const free = known && onFree(view, settled);
+  if (!open && first !== (at === "top")) return null;
+  if (free || open) return <FreeRow says={free ? "Free" : "Premium"} onUp={setOpen} />;
   const row = today ? planRow(view, today, native) : null;
   /* set to end on a card that was declined, it is still on until then */
   const has = known && (settled.kind === "settling" || view.kind === "code" || view.kind === "ending" || (!!row && !row.wrong));
@@ -53,7 +56,7 @@ export function PlanLink({ plan, at }: { plan: Plan; at: "top" | "foot" }) {
  * that says the next thing. Once Premium is on, bought or restored, they have a plan, and it
  * is on its page.
  */
-function FreeRow() {
+function FreeRow({ says, onUp }: { says: string; onUp: (up: boolean) => void }) {
   const router = useRouter();
   const [up, setUp] = useState<"free" | "sell" | "in" | null>(null);
   /* /settings/plan sends somebody here who has no plan to see there (app/settings/plan/page.tsx) */
@@ -68,12 +71,13 @@ function FreeRow() {
     }
     setUp("free");
   }, []);
+  useEffect(() => { onUp(up !== null); }, [up, onUp]);
   const shut = () => setUp(null);
   const theirs = () => router.push(PLAN_PAGE_HREF);
   return (
     <>
       <button type="button" aria-haspopup="dialog" className="go-row" data-look="settings-plan" onClick={() => setUp("free")}>
-        <span className="go-words"><span>Plan</span><span className="aside">Free</span></span>
+        <span className="go-words"><span>Plan</span><span className="aside">{says}</span></span>
         <Chevron className="flex-none" />
       </button>
       {up === "free" ? <FreeSheet onClose={shut} onSell={() => setUp("sell")} onIn={() => setUp("in")} /> : null}

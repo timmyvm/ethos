@@ -205,9 +205,9 @@ export const GAMES: Game[] = [
       { id: "qa24", prompt: "Is it better to go deep on one thing or try everything?" },
     ],
     tips: [
-      "When Demos cuts in, stop. Wait a second, then answer. That pause is timed.",
-      "Answer what Demos asked, then go back to your point.",
-      "Finish the sentence you started. A sentence restart costs points.",
+      "When I cut in, stop. Wait a second, then answer. That pause is timed.",
+      "Answer what I asked, then go back to your point.",
+      "Finish the sentence you started. Starting it again costs points.",
     ],
   },
   {

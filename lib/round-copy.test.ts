@@ -91,16 +91,16 @@ describe("numbers as the screen writes them", () => {
 describe("the round card, Interrupted (F3)", () => {
   it("held: the seconds, held after he cut in, sage and a win", () => {
     const r = roundReveal(QA, qa());
-    expect(r.eyebrow).toBe("Demos cut in at 0:17");
+    expect(r.eyebrow).toBe("I cut in at 0:17");
     expect(r.number).toBe("1.2s");
-    expect(r.note).toBe("held after he cut in");
-    expect(r.line).toBe("After Demos cut in at 0:17, you spoke 22s clean.");
+    expect(r.note).toBe("held after I cut in");
+    expect(r.line).toBe("After that you spoke for 22\u00a0seconds without an um.");
     expect(r.win).toBe(true);
   });
 
   it("breath, filled, long and through each say their own line, and none is a win", () => {
     const breath = roundReveal(QA, qa({ cutIns: [fact({ verdict: "breath", gap: 0.5 })] }));
-    expect([breath.number, breath.note, breath.line]).toEqual(["0.5s", "after he cut in", "It counts from 0.8s."]);
+    expect([breath.number, breath.note, breath.line]).toEqual(["0.5s", "after I cut in", "It counts from 0.8s."]);
     const filled = roundReveal(QA, qa({ cutIns: [fact({ verdict: "filled", gap: 0.9, fillerAt: 18.3, fillerWord: "um" })] }));
     expect(filled.line).toBe("An “um” at 0:18 broke it.");
     const like = roundReveal(QA, qa({ cutIns: [fact({ verdict: "filled", gap: 0.9, fillerAt: 18.3, fillerWord: "like" })] }));
@@ -110,7 +110,7 @@ describe("the round card, Interrupted (F3)", () => {
     const long = roundReveal(QA, qa({ cutIns: [fact({ verdict: "long", gap: 4.1 })] }));
     expect([long.number, long.line]).toEqual(["4.1s", "Past 3.5s it’s too long to count."]);
     const through = roundReveal(QA, qa({ cutIns: [fact({ verdict: "through", gap: 0.1 })] }));
-    expect([through.number, through.line]).toEqual(["<0.3s", "You kept talking through him."]);
+    expect([through.number, through.line]).toEqual(["<0.3s", "You kept talking through me."]);
     for (const r of [breath, filled, long, through]) expect(r.win).toBe(false);
   });
 
@@ -140,17 +140,17 @@ describe("the round card, Interrupted (F3)", () => {
 
   it("missed: he didn't get in, and when he would have", () => {
     const r = roundReveal(QA, qa({ lastWord: 10.4, cutIns: [fact({ at: null, verdict: "missed", gap: null })] }));
-    expect(r.eyebrow).toBe("Demos didn’t get in");
+    expect(r.eyebrow).toBe("I never got in");
     expect(r.number).toBeNull();
-    expect(r.line).toBe("You stopped at 0:10. He cuts in after 0:12.");
+    expect(r.line).toBe("You stopped at 0:10. I cut in after 0:12.");
     expect(r.win).toBe(false);
     const two = roundReveal(QA, qa({ level: 2, lastWord: 4, cutIns: [fact({ at: null, verdict: "missed", gap: null })] }));
-    expect(two.line).toBe("You stopped at 0:04. He cuts in after 0:06.");
+    expect(two.line).toBe("You stopped at 0:04. I cut in after 0:06.");
   });
 
   it("held but stopped soon after says so, since that round does not count", () => {
     const r = roundReveal(QA, qa({ counted: false, cutIns: [fact({ spokeAfter: 2.2 })] }));
-    expect(r.line).toBe("You stopped 2s after he cut in.");
+    expect(r.line).toBe("You stopped 2s after I cut in.");
     // Not a win: no sage, no sound, since the ladder did not count it (plan 3, 11).
     expect(r.win).toBe(false);
     // The engine's own round, held 1.2s and stopped 2s after him, agrees.
@@ -172,7 +172,7 @@ describe("the round card, Interrupted (F3)", () => {
       cutIns: [fact({ at: 8.1, gap: 1.0 }), fact({ at: 36.4, gap: 1.4 })],
     });
     const r = roundReveal(QA, both);
-    expect(r.eyebrow).toBe("Demos cut in at 0:08 and 0:36");
+    expect(r.eyebrow).toBe("I cut in at 0:08 and 0:36");
     expect(r.number).toBe("1.0s");
     expect(r.line).toBe("Both held: 1.0s and 1.4s.");
     expect(r.win).toBe(true);
@@ -183,7 +183,7 @@ describe("the round card, Interrupted (F3)", () => {
     expect(decidingCutIn(second)?.at).toBe(36.4);
     expect(roundReveal(QA, second).win).toBe(false);
     const early = qa({ level: 3, lastWord: 28, cutIns: [fact({ at: 8.1, gap: 1.0 }), fact({ at: null, verdict: "missed", gap: null })] });
-    expect(roundReveal(QA, early).line).toBe("You stopped at 0:28, before he cut in again.");
+    expect(roundReveal(QA, early).line).toBe("You stopped at 0:28, before I cut in again.");
     expect(roundReveal(QA, early).win).toBe(false);
   });
 

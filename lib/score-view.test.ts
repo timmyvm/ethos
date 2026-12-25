@@ -85,7 +85,7 @@ describe("what was counted", () => {
   });
   it("is of what the recording was for", () => {
     expect(second("pause", { pauses: [{ t: 9, len: 1, kind: "pre", verdict: "landing" }, { t: 20, len: 1, kind: "mid" }] as unknown as Pause[] })).toEqual({ value: "1", label: "clean pause", means: "after a full sentence", ink: "blue" });
-    expect(second("repairs")).toMatchObject({ value: "1", label: "sentence restarted", ink: "amber" });
+    expect(second("repairs")).toMatchObject({ value: "1", label: "sentence started twice", ink: "amber" });
     expect(second("range")).toMatchObject({ value: "62%", label: "different words", ink: "violet" });
     expect(second("pace", { wpm: 190 }).means).toBe("a lot to keep up with");
   });

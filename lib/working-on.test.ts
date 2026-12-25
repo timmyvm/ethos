@@ -15,8 +15,8 @@ const nine = (trait: string) => lessonsOf(trait).flatMap((l) => l.practices.map(
 
 describe("what picking one does", () => {
   it("says that the one they have begun comes first, and why, and then the one they picked", () => {
-    expect(workingLine("fillers", lifeOf([did(pausing.id, 1)], { focus: "fillers" }))).toBe("Pausing first, because you’ve begun it. Then ums.");
-    expect(workingLine("pace", lifeOf([did(lessonsOf("fillers")[0].id, 1)], { focus: "pace" }))).toBe("Ums first, because you’ve begun them. Then pace.");
+    expect(workingLine("fillers", lifeOf([did(pausing.id, 1)], { focus: "fillers" }))).toBe("Pausing first, because you’ve begun it. Then fillers.");
+    expect(workingLine("pace", lifeOf([did(lessonsOf("fillers")[0].id, 1)], { focus: "pace" }))).toBe("Fillers first, because you’ve begun them. Then pace.");
   });
   it("says how many are left where that is the one they are on, and where they never picked", () => {
     expect(workingLine("pause", lifeOf([did(pausing.id, 1)], { focus: "pause" }))).toBe("Pausing it is. 8 recordings to go.");

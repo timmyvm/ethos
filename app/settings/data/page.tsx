@@ -243,7 +243,7 @@ export default function DataPage() {
 
       {withdrawing !== "no" ? (
         <Confirm
-          title="Withdraw your yes?"
+          title="Take back your yes?"
           goes="New scores. What you record next waits on this phone until you say yes again."
           stays="Every recording and score you have."
           action="Stop sending"

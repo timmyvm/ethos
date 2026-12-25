@@ -80,14 +80,14 @@ export function SkillAfter({ skill, rows, whole, failed, online, going, onRetry,
     <Flow className="skill-walk" data-skill-step="after" style={style}>
       <div className="skill-after" style={{ paddingTop: TOP }}>
         <div aria-live="polite">
-          <h1 className="skill-title">{after ? after.title : failed ? "I couldn’t get that number" : "Counting it"}</h1>
+          <h1 className="skill-title">{after ? after.title : failed ? "I couldn’t get your count" : "Counting it"}</h1>
           {after ? (
             <>
               {first ? null : number}
               <p className="skill-of">{after.now ? after.of : after.line}{after.now && after.line ? <span className="block">{after.line}</span> : null}</p>
             </>
           ) : failed ? (
-            online ? <ErrorLine onRetry={onRetry} className="skill-of">Your recording is safe, and it’s in your Log.</ErrorLine> : <p role="alert" className="skill-of">Your recording is safe. It sends itself when you’re online, and the number comes back.</p>
+            online ? <ErrorLine onRetry={onRetry} className="skill-of">Your recording is safe, and it’s in your Log.</ErrorLine> : <p role="alert" className="skill-of">Your recording is safe, and it’s in your Log. The score comes back when you’re online.</p>
           ) : <><Skeleton type="huge" lines={[132]} /><Skeleton type="skill-of" lines={[236]} /></>}
         </div>
         <div className="skill-room">

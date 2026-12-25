@@ -191,7 +191,7 @@ const TRIAL_RENEWED_AFTER_MS = 24 * 60 * 60_000;
  * true if it rings after a cancel, a renewal or a deleted account.
  */
 export const TRIAL_COPY = {
-  title: "Demos checked the calendar",
+  title: "I checked the calendar",
   body: (endShort: string) => `Your free trial of Ethos Premium ends ${endShort}.`,
 } as const;
 

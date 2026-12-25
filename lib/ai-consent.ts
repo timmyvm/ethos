@@ -254,8 +254,10 @@ export async function aiConsentHere(): Promise<boolean> {
       const user = (await db.auth.getSession()).data.session?.user;
       if (user) return hasAiConsent(user.user_metadata) || (await settles(db, user));
     } catch {
-      // Unreadable: as no session.
+      // Unreadable: as the phone's own copy has it.
     }
+    /* Nobody the sign-in service can vouch for, which with that service down is not nobody: somebody who said yes months ago was asked again, and that yes was kept as nobody's. */
+    if (someoneHere()) return saidYes();
   }
   return deviceAiConsent();
 }
@@ -293,7 +295,10 @@ const knownMissing = (): boolean => Date.now() - missedAt < MISSED_MS;
  * (offline, an error) is no: the routes still guard, and a sheet that
  * cannot save is worse than the route's own answer.
  */
-export async function aiConsentMissing(): Promise<boolean> {
+export const aiConsentMissing = async (): Promise<boolean> => (await serverMisses()) === true;
+
+/** The same, and null where the server could not say. */
+async function serverMisses(): Promise<boolean | null> {
   try {
     const db = client();
     const token = db ? (await db.auth.getSession()).data.session?.access_token ?? null : null;
@@ -301,15 +306,23 @@ export async function aiConsentMissing(): Promise<boolean> {
       headers: { ...(token ? { Authorization: `Bearer ${token}` } : deviceConsentHeaders()) },
       cache: "no-store",
     });
-    if (!res.ok) return false;
+    if (!res.ok) return null;
     const body = (await res.json().catch(() => null)) as { required?: unknown; consent?: unknown } | null;
-    const missing = body?.required === true && body.consent === false;
+    if (!body) return null;
+    const missing = body.required === true && body.consent === false;
     missedAt = missing ? Date.now() : -Infinity;
     return missing;
   } catch {
-    return false;
+    return null;
   }
 }
+
+/** A question of a service that does not answer is not waited for: a line that hangs would hold somebody's recording behind it. */
+const ANSWERS_MS = 5000;
+const inTime = <T,>(answer: Promise<T>, or: () => T): Promise<T> => new Promise((done) => {
+  const t = setTimeout(() => done(or()), ANSWERS_MS);
+  void answer.then(done, () => done(or())).finally(() => clearTimeout(t));
+});
 
 /** A yes that waits on this device is put on their account, if there is a signal and an account to put it on. Asked as the app opens and as the signal comes back (components/OutboxRetry.tsx): with no recording waiting for it, nobody else would. */
 export async function settleYes(): Promise<void> {
@@ -319,11 +332,13 @@ export async function settleYes(): Promise<void> {
 /**
  * Whether what is on this phone and has not gone is waiting for them to say yes. With no signal nobody
  * can be asked, and what this phone holds is what is known: a recording that waited for a yes used to
- * say that it sends itself, for as long as they were offline.
+ * say that it sends itself, for as long as they were offline. And a server that could not say has not
+ * said that there is a yes: "Nothing goes until you agree" holds on the day it is down as well.
  */
 export async function waitsForYes(): Promise<boolean> {
   if (noSignal()) return !saidYes();
-  return !(await aiConsentHere()) && (knownMissing() || aiConsentMissing());
+  if (await inTime(aiConsentHere(), saidYes)) return false;
+  return knownMissing() || (await inTime<boolean | null>(serverMisses(), () => null)) !== false;
 }
 
 /**
@@ -399,7 +414,9 @@ export async function agreeAiConsent(): Promise<boolean> {
     }
   }
   if (!db || !user) {
-    keepOnDevice(record, null);
+    /* nobody's, or theirs whom the sign-in service cannot vouch for just now: then it waits for them, as one said with no signal does */
+    const id = someoneHere()?.id;
+    keepOnDevice(record, typeof id === "string" ? id : null);
     return true;
   }
   const kept = await put(db, record);

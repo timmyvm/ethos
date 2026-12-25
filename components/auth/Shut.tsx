@@ -7,7 +7,7 @@ import { AGE_STOP } from "@/lib/age-gate";
 /**
  * A phone that has said it is under 16 (lib/age-gate.ts), wherever it is met: at the end of
  * the first run's question, and where an account is made. He says it, waving, and there is
- * one thing to do: write to us, for somebody who pressed the wrong one. Nothing here goes on
+ * one thing to do: write to me, for somebody who pressed the wrong one. Nothing here goes on
  * to a page that says what Ethos is, because it is not for them yet. `onBack` where there is
  * a page they came from.
  */

@@ -1697,6 +1697,7 @@ body {
 .about .pitch { grid-column: 1 / -1; }
 /* its second line runs on past his ear, where there is nothing of him */
 .about .opening-what { width: 11.4em; padding: 28px 0 44px; font-size: min(18px, 4.75vw); }
+@media (max-width: 350px) { .about .opening-what { font-size: 4.5vw; } }
 .about .opening-him { align-self: end; margin: -56px -14px -24px 0; }
 .about .about-go { margin-top: 14px; }
 
@@ -3210,6 +3211,9 @@ button.tr-disc { --depth: 7px; --face: var(--go); --on-label: #fff; --label-face
   .hq-him[data-at^="stands-left"] { --c: calc(100cqw - var(--w) * 0.5 - 6px); }
   .hq-him[data-at^="stands-right"] { --c: calc(var(--w) * 0.36 + 6px); }
 
+  /* with the words turned right up and a long question there may be no wall to be on, and the words are what matters */
+  @container (max-height: 56px) { .hq-him { visibility: hidden; } }
+
   /* The front: two keys; or the line where every room has it, 56 at its tallest and 24 under the ledge, and the microphone under that. With that on it it is always as tall. */
   .hq-foot { position: relative; z-index: 2; flex: none; --bars: 56px; }
   .hq-foot[data-foot="pair"] { padding-top: 20px; }
@@ -3222,8 +3226,9 @@ button.tr-disc { --depth: 7px; --face: var(--go); --on-label: #fff; --label-face
   /* On a short phone, which keeps nothing for itself at its foot, whose words the question is in would be on Start over. */
   @container (max-height: 600px) { .hq-foot[data-foot="mic"] { padding-top: 18px; } .hq-foot[data-foot="mic"] > .hq-keys { padding-top: 36px; } .hq-mic { padding-bottom: max(0px, 14px - var(--safe-b)); } }
   /* on their part of the wall, in the light, its foot 18 over the ledge */
-  .hq-clock { position: absolute; bottom: calc(100% + 18px); left: calc(var(--gutter) - 2px); margin: 0; font-size: 72px; line-height: 0.72; color: #fff; }
+  .hq-clock { position: absolute; bottom: calc(100% + 18px); left: calc(var(--gutter) - 2px); margin: 0; font-size: clamp(0px, (var(--wall-free, 200px) - 26px) / 0.72, 72px); line-height: 0.72; color: #fff; }
   .hq-foot[data-theirs="right"] > .hq-clock { left: auto; right: calc(var(--gutter) - 2px); }
+  .hq-foot > .hq-clock[data-late] { color: #ffb0a2; }
   /* he says it out of his ear, over the end they took */
   .hq-says { position: absolute; bottom: calc(100% + min(212px, 100cqw - 172px) * 0.44); animation: grow 300ms cubic-bezier(0.3, 1.45, 0.5, 1) 400ms both; --ground: #f8f0e5; --edge: #f8f0e5; --ink: #2a2523; }
   .hq-foot[data-theirs="left"] > .hq-says { right: calc(min(212px, 100cqw - 172px) - 4px); transform-origin: calc(100% + 14px) 50%; }
@@ -3284,15 +3289,19 @@ button.tr-disc { --depth: 7px; --face: var(--go); --on-label: #fff; --label-face
 .hq-went > .stands-room { min-height: 54px; clip-path: inset(-100vh -100vw 0); }
 .hq-went > .stands-room > .stands-him { --w: max(96px, min(280px, 100cqh * 1.221)); display: block; width: var(--w); margin-bottom: calc(var(--w) * -0.2024); translate: 0 max(0px, calc(var(--w) * 0.819 - 100cqh)); }
 /* On a computer the dark and the front run from one side of the window to the other, as the wall does, and what is in the room keeps to the page's column. */
-@media (min-width: 481px) { .hq-over, .hq-front { left: calc(50% - 50vw); right: calc(50% - 50vw); } }
+@media (min-width: 481px) {
+  .hq-over, .hq-front { left: calc(50% - 50vw); right: calc(50% - 50vw); }
+  /* what is behind the front, or falls off it, is not something to scroll to */
+  .flow:has(> .hq-room) { overflow: visible clip; }
+}
 /* out here, as every room's are: the quiet words have the light behind them */
 .flow[data-room="hostile"] { --ink-2: #efe4dc; --ink-3: #cdb3a8; --demos-dark: #66200f; --demos-dark-lo: #4a1409; }
 /* the page's own ground, which the room's is not */
 :is(.hq-room, .hq-front) { --page: #ffffff; }
 :root[data-theme="dark"] :is(.hq-room, .hq-front) { --page: #121212; }
 @keyframes hq-lights-down { from { background-color: var(--page); border-color: var(--page); } }
-/* nowhere near the foot of the phone until there is a front for him to be behind */
-@keyframes hq-up { from { translate: 0 120dvh; } 1% { translate: 0 92cqh; } }
+/* and he is not to be seen until there is a front for him to be behind */
+@keyframes hq-up { from { translate: 0 92cqh; visibility: hidden; } 1% { visibility: visible; } }
 @keyframes hq-let-down { from { translate: 0 -210px; } 62% { translate: 0 7px; } 82% { translate: 0 -2px; } }
 @keyframes hq-drawn-up { to { translate: 0 -210px; } }
 @keyframes hq-lit { from { opacity: 0; } }

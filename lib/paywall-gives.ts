@@ -10,7 +10,8 @@
  *  - the two games free plays one of a day, and more of Hostile Q&A, which is free
  *    for three rounds a day, so it is never sold as Premium's alone (#478);
  *  - the whole Log, where free shows day 1 and the last `FREE_DAYS` days of it;
- *  - the four skills the coach judges, beside the five everybody has, by name;
+ *  - the four skills the coach judges, beside the five everybody has, said as what each is
+ *    (their names are on You and mean nothing to somebody who has not met them);
  *  - the weekly boss on any topic, at any time, where free runs the week's once;
  *  - what the camera saw, only where this device can record it (lib/pose-client.ts
  *    `videoOffered`): a sheet sells nothing the phone it is on cannot give (2.3.1).
@@ -31,9 +32,9 @@ export interface Give {
 export const FREE_GIVES = `Free: ${DAILY_GRANT} scores a\u00a0day, ${FREE_DAYS} days of your\u00a0Log`;
 
 const SCORED: Give = { id: "scored", name: SCORED_BENEFIT, more: `The free plan scores ${DAILY_GRANT} a\u00a0day` };
-const GAMES: Give = { id: "games", name: "Every game, every day", more: "Speed rush, Interview, more Hostile\u00a0Q&A" };
+const GAMES: Give = { id: "games", name: "Every game, every day", more: "Speed rush, Interview, and more Hostile\u00a0Q&A" };
 const LOG: Give = { id: "log", name: "Your whole Log", more: "Every recording, back to day\u00a01" };
-const SKILLS: Give = { id: "skills", name: "Four more skills", more: "Structure, credibility, engagement, steadiness" };
+const SKILLS: Give = { id: "skills", name: "Four more skills", more: "How clear, believable, gripping and steady you are" };
 const BOSS: Give = { id: "boss", name: "The weekly boss, any day", more: "You pick the topic" };
 const VIDEO: Give = { id: "video", name: "What the camera saw", more: "You on video, to the second" };
 

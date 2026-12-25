@@ -48,7 +48,7 @@ describe("About", () => {
     const h = await about(), table = h.slice(h.indexOf('<table class="about-plans"'), h.indexOf("</table>"));
     const rows = Object.fromEntries([...table.matchAll(/<tr><th scope="row">([^<]+)<\/th><td>([^<]+)<\/td><\/tr>/g)].map((m) => [m[1], m[2]]));
     expect(Object.keys(rows)).toHaveLength(7);
-    expect(rows["Recordings with a number"]).toBe(`${DAILY_GRANT} a day`);
+    expect(rows["Recordings scored"]).toBe(`${DAILY_GRANT} a day`);
     expect(h.replace(/<[^>]+>/g, " ")).not.toMatch(/Premium|invite code/);
   });
 
@@ -60,7 +60,7 @@ describe("About", () => {
     vi.resetModules();
     const rows = Object.fromEntries([...h.matchAll(/<tr><th scope="row">([^<]+)<\/th><td>([^<]+)<\/td><td>([^<]+)<\/td><\/tr>/g)].map((m) => [m[1].replace(/&amp;/g, "&"), [m[2], m[3]]]));
     expect(rows["Lessons"]).toEqual([`All ${LESSONS.length}`, `All ${LESSONS.length}`]);
-    expect(rows["Recordings with a number"]).toEqual([`${DAILY_GRANT} a day`, "Every one"]);
+    expect(rows["Recordings scored"]).toEqual([`${DAILY_GRANT} a day`, "Every one"]);
     /* Day 1 is never held back (lib/log.ts logList), or the first run's "you can play day one back" is not true. */
     expect(rows["Your Log"].map((x) => x.replace(/\u00a0/g, " "))).toEqual([`Last ${FREE_DAYS} days, and day 1`, "All of it"]);
     expect(rows["Hostile Q&A"][0]).toBe(`${HOSTILE_FREE_ROUNDS} rounds a day`);

@@ -26,9 +26,9 @@ describe("the web's lines", () => {
     expect(webGives(true)).toEqual({
       crate: [
         { id: "scored", name: "Every recording scored", more: "The free plan scores 3 a\u00a0day" },
-        { id: "games", name: "Every game, every day", more: "Speed rush, Interview, more Hostile\u00a0Q&A" },
+        { id: "games", name: "Every game, every day", more: "Speed rush, Interview, and more Hostile\u00a0Q&A" },
         { id: "log", name: "Your whole Log", more: "Every recording, back to day\u00a01" },
-        { id: "skills", name: "Four more skills", more: "Structure, credibility, engagement, steadiness" },
+        { id: "skills", name: "Four more skills", more: "How clear, believable, gripping and steady you\u00a0are" },
       ],
       rest: [
         { id: "boss", name: "The weekly boss, any day", more: "You pick the topic" },
@@ -46,9 +46,11 @@ describe("the web's lines", () => {
     /* asked for by a door this device has nothing behind */
     expect(ids(webGives(false, "video"))).toEqual(ids(webGives(false)));
   });
-  it("name the four skills as You does, which is where they are kept", () => {
+  it("say what each of the four skills is, for somebody who has never met their names: those are on You, where they are kept", () => {
     const { name, more } = flat(webGives(true)).find((g) => g.id === "skills")!;
-    expect(more.toLowerCase()).toBe(JUDGED.map((k) => skillName(k).toLowerCase()).join(", "));
+    const plain: Record<(typeof JUDGED)[number], RegExp> = { structure: /\bclear\b/, credibility: /\bbelievable\b/, engagement: /\bgripping\b/, confidence: /\bsteady\b/ };
+    for (const k of JUDGED) expect(more, k).toMatch(plain[k]);
+    expect(more).not.toMatch(new RegExp(JUDGED.map((k) => skillName(k)).join("|"), "i"));
     expect(readFileSync("components/you/Five.tsx", "utf8")).toContain(`>${name}<`);
   });
   it("say of video what its own section is headed", () => {

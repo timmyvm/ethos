@@ -12,7 +12,7 @@ import type { CaptureMode } from "@/lib/prefs";
 export function CameraKey({ mode, onChange }: { mode: CaptureMode; onChange: (mode: CaptureMode) => void }) {
   const on = mode === "voice_video";
   return (
-    <Key tone="plain" size="sq" className="cam" data-camera="" data-on={on ? "" : undefined} aria-pressed={on} aria-label="Record with video" onClick={() => onChange(on ? "voice" : "voice_video")}>
+    <Key tone="plain" size="sq" className="cam" data-camera="" data-on={on ? "" : undefined} aria-pressed={on} aria-label="Talk with the camera on" onClick={() => onChange(on ? "voice" : "voice_video")}>
       <svg width="27" height="27" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
         <rect x="2.5" y="6" width="12.5" height="12" rx="3.4" fill={on ? "currentColor" : "none"} />
         <path d="m15 11 6-3.4v8.8L15 13z" fill={on ? "currentColor" : "none"} />

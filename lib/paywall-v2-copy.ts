@@ -75,12 +75,12 @@ export const MONEY_COPY = {
   stillKept: "Not yet. I look again each time Ethos opens, and Premium turns on by itself.",
   lookAgain: "Look again",
   /** Apple completed the purchase and our server turned it down (400, 422; lib/native-store.ts `refused`). A person is the way on, and never a second purchase. */
-  refused: "Apple has it, and something on my side won’t match it to you. Write to us and we’ll put it right.",
-  writeToUs: "Write to us",
+  refused: "Apple has it, and something on my side won’t match it to you. Write to me and I’ll put it right.",
+  writeToUs: "Write to me",
   /** StoreKit gave no product, so there is nothing to sell and that is the page: Try again reads it again, and from the second time there is somebody to write to. */
   lostHead: "Premium didn’t load",
   lost: "The App Store didn’t answer.",
-  lostAgain: "Still nothing from the App Store. Look again later, or write to us.",
+  lostAgain: "Still nothing from the App Store. Look again later, or write to me.",
   lostLetter: "Premium, which didn’t load",
   /** Ask to Buy, or a bank's check: Apple's to approve. */
   pendingHead: "Waiting for a yes",

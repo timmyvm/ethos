@@ -378,7 +378,7 @@ for (const theme of ["light", "dark"]) {
   at.setHours(9, 0, 0, 0);
   const trial = (environment) => ({
     id: 4390,
-    title: "Demos checked the calendar",
+    title: "I checked the calendar",
     body: `Your free trial of Ethos Premium ends ${end.toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short", timeZone: "Australia/Melbourne" }).replace(",", "")}.`,
     schedule: { at: at.toISOString(), allowWhileIdle: true },
     sound: "default",

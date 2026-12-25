@@ -63,7 +63,7 @@ function List({ topic, onPick, onSpin, onClose }: { topic: ColdTopic | null; onP
         {groups.length === 0 ? (
           <div role="status" className="pt-5">
             <p className="text-lead text-balance">Nothing called “{query.trim()}”</p>
-            <Key tone="plain" className="mt-5" felt="spin" onClick={() => { close(); onSpin(); }}>Spin for one</Key>
+            <Key tone="plain" className="mt-5" felt="spin" onClick={() => { close(); onSpin(); }}>Pick one for me</Key>
           </div>
         ) : null}
       </div>

@@ -559,7 +559,7 @@ describe("humanise: every failure in Ethos's words", () => {
 
   it("anything it doesn't know: the default line, with a person to email, never the input", () => {
     online(true);
-    expect(SIGN_IN_FAILED).toBe("Ethos couldn’t sign you in. Try again, or email us.");
+    expect(SIGN_IN_FAILED).toBe("I couldn’t sign you in. Try again, or write to me.");
     for (const m of ["Something odd happened in GoTrue", "Unexpected token '<'", "{}", "", "invalid_grant", "Signups not allowed for this instance"]) {
       expect(humanise(m), m).toBe(SIGN_IN_FAILED);
       expect(humanise({ message: m, status: 400 }), m).toBe(SIGN_IN_FAILED);
@@ -621,7 +621,7 @@ describe("humanise: every failure in Ethos's words", () => {
       expect((s.match(/\b(not|never|no|didn't|don't|couldn't|isn't|can't|won't)\b/gi) ?? []).length, s).toBeLessThanOrEqual(1);
     }
     // The default line's door is the phrase itself (AuthForm draws it as the mailto link).
-    expect(SIGN_IN_FAILED.endsWith("or email us.")).toBe(true);
+    expect(SIGN_IN_FAILED.endsWith("or write to me.")).toBe(true);
   });
 
   it("Google's own line reaches the form as it is: signInWithGoogle humanises only the server's words", async () => {

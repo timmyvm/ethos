@@ -105,8 +105,8 @@ export default function PlanPage() {
     void plan.reread();
   }
 
-  /* on the free one there is nothing here to see */
-  const free = known ? onFree(view, settled) : last === "free";
+  /* on the free one there is nothing here to see. Once that is read and not before: where the plan did not load, this is the page that says so and has "Try again" on it */
+  const free = known && onFree(view, settled);
   useEffect(() => {
     if (free && !selling) router.replace(sold.current ? BACK.href : FREE_PLAN_HREF);
   }, [free, selling, router]);

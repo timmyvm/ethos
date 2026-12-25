@@ -20,6 +20,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { askAiConsent, saidYes, waitsForYes } from "./ai-consent";
 import { parseEnvelope, voiceOf } from "./envelope";
 import type { WaitingState } from "./home-modes";
+import { beginGoing, stopGoing } from "./going";
+import { said } from "./landed";
 import { sendHref } from "./late-show";
 import { recordingName, recordingTopic } from "./log";
 import type { Pool } from "@/content/portfolio";
@@ -36,6 +38,7 @@ import {
   outboxPut,
   ownedBy,
   type OutboxRep,
+  whatCame,
 } from "./rep-outbox";
 
 export interface WaitingTake {
@@ -226,8 +229,8 @@ export function useSendWaiting(after: () => void): {
  * Delete a waiting take. It leaves the outbox at once, so no flush sends
  * it meanwhile, and the strip over the tabs offers it back until they
  * leave the page (components/ui/Toast.tsx): Undo puts the same take back,
- * its key and its audio untouched. A take being sent cannot be deleted
- * (the request is already on its way), and its sheet offers no Delete then.
+ * its key and its audio untouched. A take being sent offers no Delete; one that
+ * set off while the question was up is deleted where it got to.
  */
 export function useDeleteWaiting(after: () => void): {
   remove: (take: WaitingTake) => Promise<void>;
@@ -237,12 +240,24 @@ export function useDeleteWaiting(after: () => void): {
   const [undo, setUndo] = useState<{ key: number; put: () => Promise<void>; done: () => void } | null>(null);
   const remove = useCallback(
     async (take: WaitingTake) => {
-      if (isInFlight(take.id)) return;
+      const key = Date.now();
+      /* It set off while they were being asked. They were told that it goes, so it does: from here if it did not get there, and from their account if it did. */
+      const came = isInFlight(take.id) ? await whatCame(take.id) : null;
+      if (came?.repId) {
+        const { repId } = came;
+        said([came]);
+        beginGoing(repId, take.id);
+        after();
+        return setUndo({
+          key,
+          put: async () => { setUndo(null); stopGoing(repId); after(); },
+          done: () => { void import("./recording-delete").then((m) => m.deleteRecording(repId)).catch(() => {}); setUndo((u) => (u?.key === key ? null : u)); },
+        });
+      }
       const rep = (await outboxAll()).find((r) => r.id === take.id);
-      if (!rep) return;
+      if (!rep) return after();
       await outboxDelete(rep.id);
       after();
-      const key = Date.now();
       setUndo({
         key,
         put: async () => {

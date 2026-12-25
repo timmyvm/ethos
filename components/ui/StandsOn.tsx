@@ -12,7 +12,7 @@ const NO_MS = 160;
  * goes down with the key and comes up with it. It is what holds a page that failed, that is not there,
  * or that waits, and it goes last in a column that has the height of the phone.
  *
- *   <StandsOn pose="unplugged" says={<Key tone="quiet">Write to us</Key>}><Key onClick={again}>Try again</Key></StandsOn>
+ *   <StandsOn pose="unplugged" says={<Key tone="quiet">Write to me</Key>}><Key onClick={again}>Try again</Key></StandsOn>
  *
  * What comes under the key later (`says`, with `open`) makes its own room there, and he and the key
  * ride up on it.

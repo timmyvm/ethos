@@ -12,8 +12,7 @@ import type { Pool } from "@/content/portfolio";
 import type { TraitId } from "@/content/traits";
 import { withFrom, type From } from "./back-from";
 import { parsePracticeId } from "./lesson-progress";
-import { isHum, isOnRecord, isWhole, lifeOf, type Filed, type Life, type Said } from "./life";
-import { MEASURES } from "./metric-labels";
+import { isOnRecord, isWhole, lifeOf, type Filed, type Life, type Said } from "./life";
 import { lastTopicOf, practiceOf, talkOf, topicIdOf } from "./next-practice";
 import { repHref } from "./rep-href";
 
@@ -133,9 +132,6 @@ export function lessonView(lesson: Lesson, { filed, pool, back }: { filed: reado
 
 /* ------------------------------------------------------------------ the words */
 
-
-/** The same of one recording, by the words that were counted in it: ums where every one of them was an um or an uh, and ums and likes where anything else was among them. */
-export const measureOf = (skill: TraitId, r: Pick<Said, "fillers">): string => (skill === "fillers" ? `${(r.fillers ?? []).every((f) => isHum(f.word)) ? "ums" : "ums and likes"} a minute` : MEASURES[skill]);
 
 /** Under a lesson's name once they are, where what to do stood. */
 export const ALL_DONE = "All three done";

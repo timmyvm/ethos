@@ -157,8 +157,9 @@ export default function Privacy() {
           Body-language analysis runs entirely on your device, using MediaPipe.
           Video frames never leave it, are never
           uploaded and are never stored by us. What we keep is seven numbers worked out
-          from them (gesture rate, posture drift, head steadiness, eye line,
-          head lift, neck gap and the Presence score) and short timestamped
+          from them (how often your hands move, how your
+          posture drifts, how steady your head is, where you look, how your head
+          lifts, the gap at your neck and the score they make) and short timestamped
           notes like “0:42 · hands still for 9s”. None of it
           can identify your face or body.
           The optional local replay clip lives only on the device it was
@@ -181,7 +182,7 @@ export default function Privacy() {
         </P>
         <P>
           Ethos asks before anything goes to either service: a screen names
-          both and what each does, and nothing is sent to them until you tap
+          both and what each does, and nothing is sent to them until you press
           Agree. Not now after a recording keeps it on your device, unscored. Your yes is kept with your
           account, or with the guest session you have before one, with the date
           and the version of that screen. If you have neither, it is kept on
@@ -202,10 +203,11 @@ export default function Privacy() {
           <li>
             <Lead>Your numbers.</Lead> Ums, likes and other fillers, pauses, pace, scores, stars,
             how loud each part of a recording was (48 numbers from 0 to 100),
-            and the on-device presence numbers described above.
+            and the camera’s seven numbers described above.
           </li>
           <li>
-            <Lead>Your progress.</Lead> Days in a row, days off, XP, coins, the
+            <Lead>Your progress.</Lead> Days in a row, days off, coins,
+            points for each recording, the
             better phrases found for what you said, the words you
             saved with the sentence each was said in, and the one sentence
             your next recording warms up on.
@@ -367,7 +369,7 @@ export default function Privacy() {
         </P>
         <P>
           Your first recording goes the way every recording does. Nothing goes
-          to either AI service until you tap Agree, the same two services score
+          to either AI service until you press Agree, the same two services score
           it, and we store the same things. With no account to store them under,
           they are kept under a guest session: an id that only the browser or
           phone you used can open, with no email address on it.

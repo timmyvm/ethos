@@ -212,7 +212,7 @@ const nextTime = (cue: Pick<Cue, "kind" | "word">): string => { const t = cueTit
 export const YOU_SAID_IT = "You said it";
 const LESS = "The same, without it";
 /** What the second one is called. A favourite word has none: only they know the other word for it. */
-const OTHER: Record<CueKind, string | null> = { filler: LESS, filled: LESS, repeat: null, restarts: "The same, said once", searching: "The same, in one go", slow: "The same, in one go", unheld: "The same, with a pause", fast: "The same, with a pause" };
+const OTHER: Record<CueKind, string | null> = { filler: LESS, filled: "The same, without the um", repeat: null, restarts: "The same, said once", searching: "The same, in one go", slow: "The same, in one go", unheld: "The same, with a pause", fast: "The same, with a pause" };
 /** The two of them in one file, by its name: it is all that stands beside it in a chat. */
 const sent = ({ kind, word }: Pick<Cue, "kind" | "word">): string => ({ filler: `Me with the ${word || "um"}, then without it`, filled: "Me with the um, then without it", repeat: "", restarts: "Me saying it twice, then once", searching: "Me stopping halfway, then in one go", slow: "Me stopping halfway, then in one go", unheld: "Me with no pause, then with one", fast: "Me with no pause, then with one" })[kind];
 export const youAt = (part: Pick<HeardPart, "at">): string => `You, at ${clock(part.at)}`;
@@ -317,7 +317,7 @@ export function answerFact(a: CueAnswer): Fact {
     searching: [`pause${s} mid-sentence`, "blue"],
     filled: [`pause${s} with an um`, "blue"],
     unheld: [`pause${s} after a sentence`, "blue"],
-    restarts: [`sentence${s} restarted`, "amber"],
+    restarts: [`sentence${s} started twice`, "amber"],
     fast: ["words a minute", "teal"],
     slow: ["words a minute", "teal"],
   } as const)[a.kind];

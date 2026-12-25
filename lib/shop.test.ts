@@ -373,7 +373,7 @@ describe("when it does not go through", () => {
   });
   /* the server can spend them and its answer never arrive: "Your coins are untouched" was said of coins nobody had looked at */
   it("is never told their coins are untouched before somebody has looked, and one that did go through counts", () => {
-    expect(buyFailed("", false)).toBe("That didn’t reach us. Check your coins, then try again.");
+    expect(buyFailed("", false)).toBe("That didn’t go through. Check your coins, then try again.");
     const row = (reason: string, kind = "spent") => ({ id: reason, kind, amount: 14, reason, earned_on: null, created_at: "2026-12-24T00:00:00Z" }) as CoinRow;
     const rows = [row(reasonFor(freeze)), row(reasonFor(pose)), row(reasonFor(freeze)), row(reasonFor(freeze), "earned")];
     expect([timesBought(rows, freeze), timesBought(rows, pose), timesBought([], freeze)]).toEqual([2, 1, 0]);
@@ -432,7 +432,10 @@ describe("the Shop's page", () => {
   it("spends nothing on a second try until it has read whether the first went through", () => {
     /* the answer was lost and so was the look after it: "Try again" would have bought the same picture twice */
     const again = page.slice(page.indexOf("async function spend("), page.indexOf("spendCoins(reasonFor("));
-    expect(again).toMatch(/if \(since !== null\) \{\s*const first = await readable\(fetchWholeLedger\);\s*if \(!first\.ok\) return \{ says: buyFailed\("", false\), since \};\s*if \(timesBought\(first\.data, item\) > since\) return null;/);
+    expect(again).toMatch(/const first = await readable\(fetchWholeLedger\);\s*if \(!first\.ok\) return \{ says: buyFailed\("", since === null\), since \};\s*if \(since !== null && timesBought\(first\.data, item\) > since\) return null;/);
+    /* the server never asks whether it is theirs already: with the Shop open on two phones the same hat was paid for twice */
+    expect(again).toMatch(/if \(since === null && item\.kind !== "utility" && ownedFrom\(first\.data\)\.ids\.has\(item\.id\)\) \{ setLedger\(first\.data\); return "had"; \}/);
+    expect(page).toMatch(/if \(answer === "had"\) \{[\s\S]{0,160}return setNews\(HAD_IT\);/);
     expect(page).toMatch(/return \{ says: buyFailed\(res\.detail, sure\), since: sure \? null : before \};/);
     expect(page).toMatch(/again: \(\) => void buy\(item, answer\.since\)/);
   });

@@ -44,7 +44,7 @@ export const ASKS: Record<(typeof ASKED)[number], string> = {
 };
 
 /** Over the small print on the last page before they talk: what the first one costs, and the next (lib/account-gate.ts). */
-export const FREE_ONE = "No account needed for this one. The next one needs it, and it’s free.";
+export const FREE_ONE = "This one needs no account. The\u00a0next one does, and it’s\u00a0free.";
 
 /** Whichever of the two they pick. The next thing is the microphone. */
 export const PICKED = "The first one’s never perfect. It’s the one to beat.";
@@ -94,7 +94,7 @@ interface Start { topic: string; seconds: 30 | 60; label: string; note: string }
 export const EASY: Start = { topic: "t95", seconds: 30, label: "Your morning routine", note: "Easy. Breakfast counts." };
 /** The real one is for what they said they want to be able to do: the first of the four topics each of those has (lib/topics.ts `goal`), and Today goes on with the next (lib/next-practice.ts `cameFor`). The last is for somebody an older walk never asked. */
 export const REAL: Record<GoalId | "unsaid", Start> = {
-  sharper: { topic: "t370", seconds: 60, label: "Ask for the whole team", note: "Real. Somebody has to say yes." },
+  sharper: { topic: "t370", seconds: 60, label: "What your team needs", note: "Real. Somebody has to say yes." },
   present: { topic: "t366", seconds: 60, label: "Open your next talk", note: "Real. Just the first minute." },
   feet: { topic: "t374", seconds: 60, label: "When you don’t know", note: "Real. Answer it anyway." },
   anyone: { topic: "t378", seconds: 60, label: "A table of strangers", note: "Real. Tell them who you are." },

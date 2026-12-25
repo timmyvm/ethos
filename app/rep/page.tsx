@@ -87,9 +87,11 @@ import { bestLine, CUT_IN_HOLD_S, firedCutIns, gameBestSnapshot, nextCutIn, pick
 import { repKey, resolveRepConfig, type RepConfig } from "@/lib/rep-config";
 import { repHref } from "@/lib/rep-href";
 import { isOnRecord } from "@/lib/life";
+import { said as tellNoMore } from "@/lib/landed";
 import { lateSeen, lateShow } from "@/lib/late-show";
-import { LANDED_EVENT, clearInFlight, envelopeSeconds, isFinalReject, markInFlight, newOutboxId, outboxDelete, outboxPut, replayForm, sendWithRetry, type OutboxRep } from "@/lib/rep-outbox";
+import { LANDED_EVENT, clearInFlight, envelopeSeconds, holdOnScreen, isFinalReject, isInFlight, markInFlight, newOutboxId, outboxDelete, outboxPut, replayForm, sendWithRetry, whatCame, type OutboxRep } from "@/lib/rep-outbox";
 import { stillWaiting, waitOn, waitOver, waitedOn } from "@/lib/on-wait";
+import { keepTrying } from "@/lib/outbox-flush";
 import { phoneAccount } from "@/lib/phone-session";
 import { currentSession, ensureSession, sessionToken } from "@/lib/supabase-browser";
 import type { AnalyzeResponse } from "@/app/api/analyze/route";
@@ -1076,6 +1078,26 @@ function RepScreen() {
       handOver();
       setPhase("outcome");
     };
+    /* It may be on its way already, sent behind this page as it opened. Two of them would be scored twice, and could cost somebody their last score of the day: so this waits for that one, and shows what came of it. */
+    let told = already;
+    /** What came of one that landed behind this page, for its show here and nowhere else. Null where there is none to give, and then it is on its own page. */
+    const showOf = (repId: string): object | null => {
+      const show = lateShow(repId);
+      if (!show) { pendingRef.current = null; routerRef.current.replace(`/rep/${repId}`); return null; }
+      lateSeen(repId);
+      /* what stood before it is without it, had the page read it already */
+      lateRef.current = repId;
+      const was = baselineRef.current;
+      if (was) baselineRef.current = { ...was, reps: was.reps.filter((r) => r.id !== repId), spine: was.spine.filter((r) => r.id !== repId) };
+      return show.answer;
+    };
+    if (outboxId && !already && isInFlight(outboxId)) {
+      const came = await whatCame(outboxId);
+      if (came?.repId) {
+        tellNoMore([came]);
+        if (!live() || !(told = showOf(came.repId))) return;
+      }
+    }
     if (outboxId) markInFlight(outboxId);
     try {
       // Anonymous-first (DECISIONS #15): attribute the recording if a session
@@ -1090,7 +1112,7 @@ function RepScreen() {
       // A gateway's 502 is HTML, and parsing it used to throw, so the
       // JSON parser's complaint ("Unexpected token <") became the
       // sentence the user read. Ours are the only words that reach them.
-      const outcome = already ? { ok: true as const, settled: true, status: 200, data: already as unknown } : await sendWithRetry(
+      const outcome = told ? { ok: true as const, settled: true, status: 200, data: told as unknown } : await sendWithRetry(
         form,
         token,
         (n) => {
@@ -1133,7 +1155,7 @@ function RepScreen() {
         failed(answered ? 0 : outcome.status, outcome.data);
         return;
       }
-      const data = outcome.data as object;
+      let data = outcome.data as object;
       // The outbox copy leaves only once the server confirmed the recording
       // is stored (or nothing was ever going to store it: local mode).
       if (outboxId && outcome.settled) void outboxDelete(outboxId);
@@ -1143,9 +1165,10 @@ function RepScreen() {
       // open it, judged read and all, rather than results of nothing.
       const stored = data as { duplicate?: boolean; repId?: string | null };
       if (stored.duplicate && stored.repId) {
-        pendingRef.current = null;
-        routerRef.current.replace(`/rep/${stored.repId}`);
-        return;
+        /* or its whole show, where it went behind them a moment ago (lib/late-show.ts) */
+        const show = showOf(stored.repId);
+        if (!show) return;
+        data = show;
       }
       setResult(data as AnalyzeResponse);
       /* Your line as it stood before this take (#532), held from its
@@ -1195,7 +1218,7 @@ function RepScreen() {
          and the day the take was spoken (lib/scored-left.ts): kept only
          when it is sure, so the count at the top never guesses. */
       const spokenOn = new Date(Number(form.get("recordedAt")) || sentAt);
-      if (!already) void currentSession()
+      if (!told) void currentSession()
         .then((s) => {
           const kept = keepScoredLeft({ uid: s?.userId, at: spokenOn, judged: (data as AnalyzeResponse).judged });
           if (kept) {
@@ -1398,6 +1421,11 @@ function RepScreen() {
     window.addEventListener("online", resend);
     return () => window.removeEventListener("online", resend);
   }, [phase, resend]);
+  /* And where the trouble was a server's, as they look at Ethos again and every five minutes while they do. Here and not behind it (lib/outbox-flush.ts), so that when it does go it has its whole show. */
+  const theirTrouble = phase === "outcome" && !!failure && (failure.status === 0 || failure.status >= 500);
+  useEffect(() => (theirTrouble ? keepTrying(resend) : undefined), [theirTrouble, resend]);
+  /* and nothing sends it behind them while it is what this page is about */
+  useEffect(() => { const id = phase === "outcome" ? pendingRef.current?.outboxId : null; return id ? holdOnScreen(id) : undefined; }, [phase, failure]);
 
   /*
    * A limit (429) says when scoring opens again, and the take waits for
@@ -1574,8 +1602,8 @@ function RepScreen() {
         owner,
       };
       const held = await outboxPut(rep);
-      /* the outbox has it, so it is not one left part way any more */
-      void letGoCopy(r);
+      /* the outbox has it, so it is not one left part way any more. A phone with no room for it there keeps what it had. */
+      if (held) void letGoCopy(r);
       happens("handed", { go });
       if (held && owner === null) {
         // The first recording on this device: the upload mints its
@@ -2100,6 +2128,8 @@ function RepScreen() {
       case "shut":
         teardown();
         setOpening(null);
+        /* pressed out of the half minute, and called off before the mic was on: the half minute is over all the same, and a cross that said "Back to the topic" went home */
+        if (takeState.current.at === "idle") setPhase((p) => (p === "frame" ? "idle" : p));
         break;
       case "hold":
       case "ask":

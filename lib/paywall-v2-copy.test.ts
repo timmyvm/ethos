@@ -331,7 +331,7 @@ describe("the money states", () => {
     expect(MONEY_COPY.kept).toBe("Apple has it and I can’t see it yet.");
     expect(MONEY_COPY.lookAgain).toBe("Look again");
     expect(MONEY_COPY.stillKept).toBe("Not yet. I look again each time Ethos opens, and Premium turns on by itself.");
-    expect(MONEY_COPY.refused).toBe("Apple has it, and something on my side won’t match it to you. Write to us and we’ll put it right.");
+    expect(MONEY_COPY.refused).toBe("Apple has it, and something on my side won’t match it to you. Write to me and I’ll put it right.");
   });
 
   it("a yes that is somebody else's to say, and a plan that is on another account", () => {

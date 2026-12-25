@@ -27,7 +27,7 @@ export function cameraRows(m: DeliveryMetrics, previous: number | null = null): 
   const [lo, hi] = C.gestureZone;
   const drift = Math.round(m.postureDrift * 100);
   return [
-    { key: "presence", name: "Presence", count: String(m.presenceScore), band: bandOf(m.presenceScore, 1000), why: by ? `Out of 1000. ${by > 0 ? `${by} over your last video.` : `Your last video was ${previous}.`}` : "Out of 1000, and apart from your Ethos number." },
+    { key: "presence", name: "Presence", count: String(m.presenceScore), band: bandOf(m.presenceScore, 1000), why: by ? `Out of 1000. ${by > 0 ? `${by} over your last video.` : `Your last video was ${previous}.`}` : "Out of 1000, and no part of your score." },
     { key: "eyes", name: "Eye line", count: `${m.eyeLinePct}%`, band: bandOf(share(m.eyeLinePct, C.eyeGood, C.eyeBad)), why: `Your head was up and facing them ${m.eyeLinePct}% of the time.` },
     { key: "gesture", name: "Gestures", count: String(m.gestureRate), band: bandOf(zoned(m.gestureRate, C.gestureZone)), why: `${m.gestureRate} a minute. ${lo} to ${hi} looks like somebody talking.` },
     { key: "posture", name: "Posture", count: `${drift}%`, band: bandOf(Math.min(wander, neck)), why: neck < wander ? "Your head sank towards your shoulders. Sit tall and it comes up." : `You swayed ${drift}% of the width of your shoulders. Less is steadier.` },

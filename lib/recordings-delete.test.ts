@@ -58,7 +58,7 @@ describe("deleting every recording from the phone", () => {
   });
 
   it("keeps every one of them when the server did not delete", async () => {
-    vi.stubGlobal("fetch", answer(502, { error: "Couldn’t list your recordings. Nothing was deleted." }));
+    vi.stubGlobal("fetch", answer(502, { error: "Your recordings didn’t load, so nothing was deleted. Try again in a minute." }));
     expect((await deleteAllRecordings()).ok).toBe(false);
     expect(await waiting()).toEqual(["a", "b", "c"]);
     expect(await keptTakes()).toHaveLength(2);

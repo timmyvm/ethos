@@ -161,7 +161,7 @@ describe("sinceStands: Since day one's two ends on two days (#526's review)", ()
 
 describe("saveWallLine: what the save wall says lives only in this browser", () => {
   it("says where they are and where they would be, and promises no score (#526's review)", () => {
-    expect(saveWallLine(3)).toBe("They’re only in this browser, with every recording behind them. With an account they open wherever you sign in.");
+    expect(saveWallLine(3)).toBe("They’re only in this browser, with every recording behind them. An account opens them anywhere.");
     for (const n of [0, 1]) expect(saveWallLine(n)).toMatch(/^It’s only in this browser, with every recording behind it\./);
     expect(saveWallLine(3)).not.toMatch(/score|lose|lost/);
   });

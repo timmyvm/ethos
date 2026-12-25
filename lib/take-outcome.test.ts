@@ -111,12 +111,12 @@ describe("a take kept on this device", () => {
     expect(o.sendsAt?.getTime()).toBe(new Date(2026, 11, 22, 15, 40).getTime());
   });
 
-  it("a guest's file over 4 MB: kept, the server's line, Create an account", () => {
+  it("a guest's file over 4 MB: kept, and what gets it there, Create an account", () => {
     const o = out({ status: 413, data: { error: GUEST_TOO_BIG_COPY, tooBig: true } });
     expect(o.cause).toBe("too-long");
     expect(o.kept).toBe(true);
     expect(o.title).toBe("Too long to send without an account");
-    expect(o.body).toBe("Without an account, a recording can be up to 4 MB. Create an account to send a longer one.");
+    expect(o.body).toBe("It’s safe here, and it goes once you have one.");
     expect(o.tap).toEqual({ kind: "go", label: "Create an account", disabled: false, href: "/signup" });
     expect(o.links.map((l) => l.label)).toEqual(["Record a new one"]);
   });
@@ -140,19 +140,19 @@ describe("a take the server will never take", () => {
     expect(o.body).toBe("Is something covering the mic?");
     /* what the mic caught can still be heard, while it is on this screen */
     expect(o.play).toBe("Play it");
-    expect(o.tap).toEqual({ kind: "record", label: "Record", disabled: false });
+    expect(o.tap).toEqual({ kind: "record", label: "Talk again", disabled: false });
     expect(o.links).toEqual([]);
     const said = (seconds: number) => out({ status: 422, data: { unheard: true }, seconds }).title;
     expect([1, 59.4, 72].map(said)).toEqual(["1 second of nothing", "59 seconds of nothing", "1:12 of nothing"]);
   });
 
-  it.each([400, 422])("%i: can't be scored, Email us, Record", (status) => {
+  it.each([400, 422])("%i: can't be scored, Write to me, Record", (status) => {
     const o = out({ status, data: { error: "unreadable" } });
     expect(o.cause).toBe("unreadable");
     expect(o.title).toBe("This one can’t be scored");
-    expect(o.body).toBe("It came through empty, or broken. Record it again.");
+    expect(o.body).toBe("It came through empty, or broken.");
     expect(o.tap.kind).toBe("record");
-    expect(o.links.map((l) => l.label)).toEqual(["Email us"]);
+    expect(o.links.map((l) => l.label)).toEqual(["Write to me"]);
   });
 
   it("an account's 413: over the 25 MB a score reads, said as that, with Record a shorter one", () => {
@@ -160,7 +160,7 @@ describe("a take the server will never take", () => {
     expect(o.cause).toBe("too-long");
     expect(o.kept).toBe(false);
     expect(o.title).toBe("Too long to score");
-    expect(o.body).toBe("It’s over 25 MB. Record a shorter one.");
+    expect(o.body).toBe("It’s over 25 MB.");
     expect(o.tap).toEqual({ kind: "record", label: "Record a shorter one", disabled: false });
     expect(o.links).toEqual([]);
   });

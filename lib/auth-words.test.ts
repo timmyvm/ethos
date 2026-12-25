@@ -101,7 +101,7 @@ describe("what signing in says", () => {
   it("does not ask somebody who is in to sign in", () => {
     expect(endingWords("stale", null, null, false).line).toMatch(/sign in\.$/);
     expect(endingWords("stale", null, null, true).line).toMatch(/You’re signed in already\.$/);
-    expect(endingWords("stale", { kind: "email" } as Parameters<typeof endingWords>[1], null, true).line).toMatch(/Account shows the email you have now\.$/);
+    expect(endingWords("stale", { kind: "email" } as Parameters<typeof endingWords>[1], null, true).line).toMatch(/Your account shows the email you have now\.$/);
   });
 
   it("begun in Settings, says that the account it began on is as it was", () => {

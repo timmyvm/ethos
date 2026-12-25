@@ -74,7 +74,7 @@ export function personalBests(
   const bestIndex = prior.reduce((a, r) => Math.max(a, r.ethos_index ?? 0), 0);
   if (currentIndex !== null && bestIndex > 0 && currentIndex > bestIndex) {
     out.push({
-      headline: "Best Ethos yet",
+      headline: "Best score yet",
       detail: `${currentIndex}, past your ${bestIndex}`,
     });
   }

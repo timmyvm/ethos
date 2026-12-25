@@ -480,8 +480,8 @@ export default function HostilePage() {
     const id = window.setTimeout(() => setTaken(true), TOOK_MS);
     return () => window.clearTimeout(id);
   }, [side, taken]);
-  /** The lamp is on whoever has to answer: him while he reads and while he asks, and them from then on, at the end of the ledge that is theirs. Where something did not reach him it is out. */
-  const light: Light | null = page === "floor" ? { at: at === "lean" || at === "thinks" || at === "asks" ? "middle" : endOf(side), on: true } : page === "kept" ? { at: "right", on: false } : page === "offline" || page === "spent" ? { at: "middle", on: false } : null;
+  /** The lamp is on whoever has to answer: him while he reads and while he asks, and them from then on, at the end of the ledge that is theirs. Where something did not reach him it is out. And behind the support line the lights are up. */
+  const light: Light | null = support || (page === "floor" && plain && !side) ? null : page === "floor" ? { at: at === "lean" || at === "thinks" || at === "asks" ? "middle" : endOf(side), on: true } : page === "kept" ? { at: "right", on: false } : page === "offline" || page === "spent" ? { at: "middle", on: false } : null;
   /* he has said the last of it, and lets it stand for a moment */
   const quiet = useRef(0);
   const asksOver = () => { window.clearTimeout(quiet.current); quiet.current = window.setTimeout(() => setAsks(false), HOLDS_MS); };
@@ -653,7 +653,7 @@ export default function HostilePage() {
       silent={!!says?.line}
       seconds={live ? take.seconds : 0}
       late={live && turnSeconds(turn) - take.seconds <= LATE_S}
-      mic={{ state: live ? "live" : take.state === "opening" ? "opening" : "ready", over: live ? "" : over.text, kind: live ? undefined : over.kind, stops: turn === 0 ? "Stop and send it to Demos" : "Stop and send your answer", onRecord: press, onStop: take.stop, onOver: startOver, key: take.key }}
+      mic={{ state: live ? "live" : take.state === "opening" ? "opening" : "ready", over: live ? "" : over.text, kind: live ? undefined : over.kind, stops: turn === 0 ? "Stop and send it" : "Stop and send your answer", onRecord: press, onStop: take.stop, onOver: startOver, key: take.key }}
       row={take.row}
       him={take.him}
       bare={plain}
@@ -671,7 +671,7 @@ export default function HostilePage() {
         {screen}
         {/* What a step came to, said once. Always here, so a change is news. */}
         <p role="status" data-hostile-said="" className="sr-only">
-          {outcome ? `${outcome.title}. ${outcome.body}` : page !== "floor" ? "" : says ? `${says.title}. ${says.line ?? ""}` : news ? news : weighing ? "Demos is weighing it up." : phase === "thinks" ? "Demos is thinking." : phase === "floor" && turn === 0 && side && !hot ? takesOther(side) : ""}
+          {outcome ? `${outcome.title}. ${outcome.body}` : page !== "floor" ? "" : says ? `${says.title}. ${says.line ?? ""}` : news ? news : weighing ? "Weighing it up." : phase === "thinks" ? "Thinking of a nasty one." : phase === "floor" && turn === 0 && side && !hot ? takesOther(side) : ""}
         </p>
       </Flow>
       {leaving ? (
@@ -686,7 +686,8 @@ export default function HostilePage() {
           onLeave={leaving.over ? () => { throwAway(); setLeaving({ ...leaving, settled: true }); } : () => { take.discard(); if (owes("stripe") || owes("badge")) setLeaving({ ...leaving, settled: true }); leave(); }}
         />
       ) : null}
-      {support ? <SupportSheet back="hostile" onClose={() => setSupport(false)} /> : null}
+      {/* nobody comes back from that to a new argument, with him glaring at them under a lamp: the way out of it is the way out of here */}
+      {support ? <SupportSheet back="hostile" onClose={() => { setSupport(false); to.current = "/games"; leave(); }} /> : null}
       {paywall ? <Paywall reason="Hostile Q&A" headline="More Hostile Q&A" taste={next ? `With Premium, or your next round ${next}.` : undefined} first="games" go={{ label: "Another round", href: "/hostile" }} onClose={() => setPaywall(false)} onUnlocked={() => { setPaywall(false); setPremium(true); setServerNext(null); }} /> : null}
     </>
   );

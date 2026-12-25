@@ -65,7 +65,7 @@ describe("what he heard is the one thing to do, over them not doing it", () => {
   it("a sentence started twice is played as it was, and then said once", () => {
     const twice = talk("I went to I went to the market on Sunday with my brother. It rained all day. We bought four oranges and a lamp that never worked.");
     const h = hears(twice, "repairs")!;
-    expect(h).toMatchObject({ kind: "next", title: "Next time, pause, then finish the sentence", other: "The same, said once" });
+    expect(h).toMatchObject({ kind: "next", title: "Next time, pause and finish the sentence", other: "The same, said once" });
     const left = twice.words.filter((w) => w.start < h.part!.cut!.from - 0.01 || w.start >= h.part!.cut!.until - 0.01).map((w) => w.word).join(" ");
     expect(left).toMatch(/^I went to the market/);
   });
@@ -104,7 +104,7 @@ describe("a lesson", () => {
   const carried: CueStep = { answer: null, cue: { kind: "filler", word: "um", from: 3, last: 3, givenOn: "2026-12-01", answeredOn: null, tries: 0, line: null }, fresh: false, next: null };
   it("has what it was about said about it, whatever they were carrying", () => {
     expect(plain(hears(talk(SAID), "pause", { cue: carried })?.title)).toBe("Next time, pause where the “um” was");
-    expect(plain(hears(talk(SAID), "pause", { cue: carried, lesson: "the-landing", tier1: { pause: 40, fillers: 60, repairs: 100, pace: 90, range: 80 } })?.title)).toBe("Next time, pause between sentences");
+    expect(plain(hears(talk(SAID), "pause", { cue: carried, lesson: "the-landing", tier1: { pause: 40, fillers: 60, repairs: 100, pace: 90, range: 80 } })?.title)).toBe("Next time, save the pause for the full stop");
   });
   it("and where that went well, it is what they carry", () => {
     expect(plain(hears(talk(SAID), "pause", { cue: carried, lesson: "the-landing", tier1: { pause: 90, fillers: 60, repairs: 100, pace: 90, range: 80 } })?.title)).toBe("Next time, pause where the “um” was");
@@ -118,7 +118,7 @@ describe("every advice can be heard twice, as it was and as it could have been",
   const RUN_ON = "The part of the city I love most is the market on a Saturday. You can get breakfast there for three dollars and nobody minds at all. I go every single week with my brother.";
   it("a pause in the middle of a sentence, and the same in one go", () => {
     const h = hears(talk("The part of the city I love most is (1.6) the market on a Saturday. I go every single week with my brother."), "pause", { cue: held("searching"), tier1: zone })!;
-    expect(plain(h.title)).toBe("Next time, pause between sentences");
+    expect(plain(h.title)).toBe("Next time, save the pause for the full stop");
     expect(h.other).toBe("The same, in one go");
     /* the quiet itself is what goes, and never a piece of a word */
     expect(h.part!.cut!.until - h.part!.cut!.from).toBeGreaterThan(1.4);
@@ -127,7 +127,7 @@ describe("every advice can be heard twice, as it was and as it could have been",
   it("a pause after a very short sentence is not one in the middle of one", () => {
     const pauses = [{ t: 3, len: 1.3, kind: "pre", verdict: "hesitation" }] as unknown as Pause[], t = talk(RUN_ON);
     const h = hears({ ...t, metrics: { ...t.metrics, pauses } }, "pause", { cue: held("searching"), tier1: zone })!;
-    expect(plain(h.title)).not.toBe("Next time, pause between sentences");
+    expect(plain(h.title)).not.toBe("Next time, save the pause for the full stop");
   });
   it("a full stop nobody stopped at, and the same with a pause", () => {
     const h = hears(talk(RUN_ON, 0.45), "pause", { cue: held("unheld", { from: 0, last: 0 }), tier1: zone })!;
@@ -227,7 +227,7 @@ describe("yesterday’s cue, answered", () => {
     expect(a("searching", 1, 3)).toBe("1 pause mid-sentence, down from 3");
     expect(a("filled", 2, 3)).toBe("2 pauses with an um, down from 3");
     expect(a("unheld", 2, 0)).toBe("2 pauses after a sentence, up from none");
-    expect(a("restarts", 2, 5)).toBe("2 sentences restarted, down from 5");
+    expect(a("restarts", 2, 5)).toBe("2 sentences started twice, down from 5");
     expect(a("fast", 152, 178)).toBe("152 words a minute, down from 178");
   });
 });

@@ -130,10 +130,10 @@ describe("reminderCopy with a carried cue", () => {
     }
     expect(EACH.map((c) => reminderCopy({ hour: 18, onTime: true, last, cue: c }).body)).toEqual([
       "Last time, “like” 9 times. Pause where the “like” was.",
-      "Last time, 3 pauses mid-sentence. Pause between sentences.",
+      "Last time, 3 pauses mid-sentence. Save the pause for the full stop.",
       "Last time, 2 pauses had an um. Keep each pause silent.",
       "Last time, no pauses between sentences. Pause once after a full sentence.",
-      "Last time, 4 sentence restarts. Pause, then finish the sentence.",
+      "Last time, 4 sentences started twice. Pause and finish the sentence.",
       "Last time, 184 words a minute. Pause at every full stop.",
       "Last time, 104 words a minute. Keep each sentence moving.",
       "Last time, “really” 5 times. Find another word for “really”.",
@@ -178,7 +178,7 @@ describe("reminderCopy with a carried cue", () => {
       "Last time, “um” once. Pause where the “um” was."
     );
     expect(reminderCopy({ hour: 18, onTime: true, last, cue: cue("restarts", null, 1) }).body).toBe(
-      "Last time, 1 sentence restart. Pause, then finish the sentence."
+      "Last time, 1 sentence started twice. Pause and finish the sentence."
     );
   });
 

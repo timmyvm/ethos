@@ -85,18 +85,18 @@ describe("the number it comes back with", () => {
 
   it("is the last recording's, the same one You has, and says what it counted", () => {
     const rows = [ums(9), ums(4)];
-    expect(afterOf("fillers", rows)).toMatchObject({ title: "That’s better", went: "better", now: printed("fillers", 4), of: "ums a minute, down from 9.0", line: null });
-    expect(lastTime("fillers", rows)).toEqual({ now: printed("fillers", 4), of: "ums a minute, last time" });
+    expect(afterOf("fillers", rows)).toMatchObject({ title: "That’s better", went: "better", now: "4", of: "ums in\u00a060\u00a0seconds, 9 in\u00a060 last time", line: null });
+    expect(lastTime("fillers", rows)).toEqual({ now: "4", of: "ums in\u00a060\u00a0seconds, last time" });
     /* a like is not an um */
-    expect(afterOf("fillers", [ums(9), like(4)]).of).toBe("ums and likes a minute, down from 9.0");
+    expect(afterOf("fillers", [ums(9), like(4)]).of).toBe("ums and likes in\u00a060\u00a0seconds, 9 in\u00a060 last time");
   });
   it("is better, the same or neither, and each of its titles is true by itself", () => {
     const says = (skill: TraitId, a: RepRow, b: RepRow) => { const x = afterOf(skill, [a, b]); return [x.title, x.went, x.of]; };
-    expect(says("fillers", ums(2), ums(9))).toEqual(["A few more than last time", "other", "ums a minute, 2.0 last time"]);
-    expect(says("fillers", ums(4), ums(4))).toEqual(["Same as last time", "same", "ums a minute"]);
-    expect(says("pause", paused(1), paused(5))).toEqual(["That’s better", "better", "clean pauses a minute, up from 1.0"]);
-    expect(says("pause", paused(5), paused(1))).toEqual(["Fewer than last time", "other", "clean pauses a minute, 5.0 last time"]);
-    expect(says("repairs", again(80), again(40))).toEqual(["A few more than last time", "other", "sentence restarts a minute, 1.0 last time"]);
+    expect(says("fillers", ums(2), ums(9))).toEqual(["A few more than last time", "other", "ums in\u00a060\u00a0seconds, 2 in\u00a060 last time"]);
+    expect(says("fillers", ums(4), ums(4))).toEqual(["Same as last time", "same", "ums in\u00a060\u00a0seconds"]);
+    expect(says("pause", paused(1), paused(5))).toEqual(["That’s better", "better", "clean pauses in\u00a060\u00a0seconds, 1 in\u00a060 last time"]);
+    expect(says("pause", paused(5), paused(1))).toEqual(["Fewer than last time", "other", "clean pause in\u00a060\u00a0seconds, 5 in\u00a060 last time"]);
+    expect(says("repairs", again(80), again(40))).toEqual(["A few more than last time", "other", "sentences started twice in\u00a060\u00a0seconds, 1 in\u00a060 last time"]);
     expect(says("range", varied(70), varied(55))).toEqual(["Fewer different words than last time", "other", "different words, 70% last time"]);
     expect(says("range", varied(55), varied(70))[0]).toBe("That’s better");
   });
@@ -113,7 +113,7 @@ describe("the number it comes back with", () => {
     for (const [skill, a, b] of worse) { const x = afterOf(skill, [a, b]); expect(`${x.title} ${x.of} ${x.line}`, skill).not.toMatch(/worse|bad|drop|only|down|lost/i); }
   });
   it("is a first number to somebody with only one, and says which way is better", () => {
-    expect(afterOf("pace", [row()])).toMatchObject({ title: "That’s your first number", went: "first", now: "140", of: "words a minute" });
+    expect(afterOf("pace", [row()])).toMatchObject({ title: "That’s your first one", went: "first", now: "140", of: "words a minute" });
     const first = (skill: TraitId, r: RepRow = row()) => afterOf(skill, [r]).line;
     expect([first("fillers"), first("repairs"), first("pause"), first("range")]).toEqual(["Next time, fewer.", "Next time, fewer.", "Next time, more.", "Next time, more."]);
     /* nobody is asked for fewer than none, or for more than all of them */
@@ -142,7 +142,7 @@ describe("the number it comes back with", () => {
   it("is none for one too short to count, and never a nought", () => {
     const short = row({ scorable: false, word_count: 6 });
     expect(afterOf("pace", [row(), short])).toMatchObject({ now: null, went: null, title: "Too short to count" });
-    expect(afterOf("pace", [row(), short]).line).toMatch(/^A number needs \d+ words\. It’s in your Log all the same\.$/);
+    expect(afterOf("pace", [row(), short]).line).toMatch(/^It takes \d+ words\. It’s in your Log all the same\.$/);
     expect(lastTime("pace", [row(), short])?.now).toBe("140");
   });
 });
@@ -152,20 +152,20 @@ describe("every one of these there has been", () => {
   it("is a bar each, and never more than leave him his place", () => {
     expect(soFar("fillers", [], true)).toBeNull();
     expect(soFar("fillers", [row({ scorable: false, word_count: 4 })], true)).toBeNull();
-    expect(soFar("fillers", [ums(4)], true)).toMatchObject({ of: 1, first: printed("fillers", 4), last: printed("fillers", 4) });
+    expect(soFar("fillers", [ums(4)], true)).toMatchObject({ of: 1, first: "4", last: "4" });
     const many = Array.from({ length: 88 }, (_, i) => ums(90 - i));
     const line = soFar("fillers", many, true)!;
     expect(line.bars).toHaveLength(13);
-    expect(line).toMatchObject({ of: 88, first: "90", last: printed("fillers", 3) });
+    expect(line).toMatchObject({ of: 88, first: "90", last: "3" });
     /* fewer ums every time, and up is good on every line */
     line.bars.forEach((b, i) => { if (i) expect(b).toBeGreaterThan(line.bars[i - 1]); });
   });
   it("says when the first of them was, and calls it day 1 only when it is", () => {
     const rows = [ums(6), ums(4)];
-    expect(soFar("fillers", rows, true)!.when).toBe("on day 1");
+    expect(soFar("fillers", rows, true)!.when).toBe("in\u00a060 seconds on day\u00a01");
     /* the newest ninety of more than that, and a first one from before restarts were counted */
-    expect(soFar("fillers", rows, false, new Date(rows[0].created_at))!.when).toBe("today");
-    expect(soFar("repairs", [row({ dimensions: null }), row({ created_at: "2026-11-02T09:00:00Z" }), row()], true, new Date("2026-12-23T09:00:00Z"))!.when).toBe("on 2 Nov");
+    expect(soFar("fillers", rows, false, new Date(rows[0].created_at))!.when).toBe("in\u00a060 seconds today");
+    expect(soFar("repairs", [row({ dimensions: null }), row({ created_at: "2026-11-02T09:00:00Z" }), row()], true, new Date("2026-12-23T09:00:00Z"))!.when).toMatch(/^in\u00a060 seconds on 2.Nov$/);
   });
   it("leaves out one too short to count, and the last of it is still the last that did", () => {
     expect(soFar("pace", [row({ wpm: 150 }), row({ wpm: 60, scorable: false, word_count: 5 })], true)).toMatchObject({ of: 1, last: "150" });

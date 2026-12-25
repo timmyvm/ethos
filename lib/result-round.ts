@@ -63,11 +63,11 @@ function qa(game: Game, round: QaRound, won: boolean): RoundView {
   const base = { won, marks, long, left: null };
   const gap = f.gap === null ? "0.0s" : gapSecs(f);
   if (f.verdict === "through") return { ...base, title: "You talked straight over me", number: f.gap === null || f.gap < BEAT_MIN_S ? secs(f.gap ?? 0) : gap, counts: "between me and your next word" };
-  if (f.verdict === "filled") return { ...base, title: filledWith(f), number: gap, counts: f.fillerWord ? "of quiet, but for that" : "of quiet, but for that sound" };
+  if (f.verdict === "filled") return { ...base, title: filledWith(f), number: gap, counts: "before you went on. It has to be silent." };
   if (f.verdict === "breath") return { ...base, title: "You were too quick", number: gap, counts: `before you answered. It takes ${HELD_MIN_S}s.` };
   if (f.verdict === "long") return { ...base, title: "You left me hanging", number: gap, counts: `before you answered. ${DEAD_AIR_S}s is the most.` };
   /* held, every time he got in, and this is what else there is to it */
-  if (round.cutIns.some((x) => x.at === null)) return { ...base, title: "You got away before my second", number: clock(stopped), counts: "when you stopped", marks: [...marks, { t: stopped, says: LAST }] };
+  if (round.cutIns.some((x) => x.at === null)) return { ...base, title: "You got away before I came back", number: clock(stopped), counts: "when you stopped", marks: [...marks, { t: stopped, says: LAST }] };
   const after = fired[fired.length - 1].spokeAfter ?? 0;
   if (!won && after < SPOKE_AFTER_MIN_S) return { ...base, title: "You held it, then stopped", number: secs(after), counts: `of talking after that. It takes ${SPOKE_AFTER_MIN_S}s.`, marks: [{ t: fired[fired.length - 1].at as number, says: CUT }] };
   if (fired.length > 1) return { ...base, title: "You held them both", number: gap, counts: "before you answered, the shorter of the two", marks: fired.map((x) => ({ t: x.at as number, says: CUT })) };

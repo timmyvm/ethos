@@ -255,7 +255,7 @@ describe("levels (the games plan, item 2)", () => {
 
   it("makes Interrupted's first tip the one the round measures (F2)", () => {
     expect(gameById("qa")!.tips[0]).toBe(
-      "When Demos cuts in, stop. Wait a second, then answer. That pause is timed."
+      "When I cut in, stop. Wait a second, then answer. That pause is timed."
     );
   });
 });

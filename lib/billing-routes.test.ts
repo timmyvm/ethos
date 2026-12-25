@@ -474,7 +474,7 @@ describe("DELETE /api/account", () => {
 
     expect(await call(deleteAccount, { method: "DELETE" })).toEqual({
       status: 502,
-      body: { error: "Couldn’t list your recordings. Nothing was deleted." },
+      body: { error: "Your recordings didn’t load, so nothing was deleted. Try again in a minute." },
     });
     expect(stripe.sim.sub(sub).status).toBe("active");
     expect(stripe.sim.callsTo("subscriptions.cancel")).toEqual([]);

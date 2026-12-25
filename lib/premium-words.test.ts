@@ -94,7 +94,7 @@ describe("the Premium sheet in the iPhone app", () => {
   /* no trial for this Apple Account: the title has said the first thing it gives, so the crate has the boss for it, and what free gives stands where the dates would */
   const NAMED = ["Every recording scored, every day", ...crate(GAMES, LOG, SKILLS, BOSS), FREE, ...PLANS, ...under(BOSS), ...PLAIN];
   const NONE = "Nothing to restore on this Apple Account. If another one paid, sign in to it in the Settings app, then try again.";
-  const KEPT = ["Your money is safe", "Apple has it and I can’t see it yet.", "Look again", "Write to us"];
+  const KEPT = ["Your money is safe", "Apple has it and I can’t see it yet.", "Look again", "Write to me"];
   const IN = ["You’re in", "Everything’s open."];
   holds(APP, {
     trial: [...TRIAL, ...TAP],
@@ -111,12 +111,12 @@ describe("the Premium sheet in the iPhone app", () => {
     loading: [...FOUR, ...REST, ...further("How do I cancel?"), "Subscribe", "Not now"],
     /* and where it has nothing, that is the page: nothing is for sale on it */
     lost: ["Premium didn’t load", "The App Store didn’t answer.", "Try again"],
-    lostAgain: ["Premium didn’t load", "Still nothing from the App Store. Look again later, or write to us.", "Try again", "Write to us"],
+    lostAgain: ["Premium didn’t load", "Still nothing from the App Store. Look again later, or write to me.", "Try again", "Write to me"],
     busy: [...TRIAL, ...TAP],
     restoring: [...TRIAL, ...TAP],
     restoredNone: [...offer("A$79.99 a year", { restored: NONE }), ...TAP],
     failed: [...TRIAL, "The App Store didn’t take it.", "Try again", "Not now"],
-    failedAgain: [...TRIAL, "Still no luck. Write to us", "Try again", "Not now"],
+    failedAgain: [...TRIAL, "Still no luck. Write to me", "Try again", "Not now"],
     offline: [...TRIAL, "You’re offline. Connect, then try again.", "Try again", "Not now"],
     testOnly: [...TRIAL, "Test purchases only work on test accounts.", ...TAP],
     /* bought: nothing is for sale any more, and no date is guessed about it */
@@ -125,7 +125,7 @@ describe("the Premium sheet in the iPhone app", () => {
     checking: KEPT,
     /* the press is seen to have done something */
     looked: [KEPT[0], "Not yet. I look again each time Ethos opens, and Premium turns on by itself.", ...KEPT.slice(2)],
-    refused: [KEPT[0], "Apple has it, and something on my side won’t match it to you. Write to us and we’ll put it right.", "Write to us", "Not now"],
+    refused: [KEPT[0], "Apple has it, and something on my side won’t match it to you. Write to me and I’ll put it right.", "Write to me", "Not now"],
     other: ["This plan is on t•••@gmail.com", "Sign in there to use it. What’s on this account stays on this account.", "Sign in there", "Not now"],
     account: ["Premium needs an account", "Make one and you’ll come back here.", "Create an account", "I already have one"],
     have: [...IN, "Done"],

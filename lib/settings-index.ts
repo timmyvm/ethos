@@ -176,7 +176,7 @@ export interface Consent {
  */
 export function consentWords({ yes, at }: Consent, none: boolean, now: Date = new Date()): { title: string; line: string; changes: boolean } {
   if (yes) return { title: at === null ? "You agreed" : `You agreed on ${dayWords(new Date(at), now)}`, line: "OpenAI turns your voice into words, Anthropic writes the feedback.", changes: true };
-  return { title: "Nothing is sent now", line: "I ask before your next score.", changes: !none };
+  return { title: "Nothing is sent now", line: "I’ll ask before your next score.", changes: !none };
 }
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];

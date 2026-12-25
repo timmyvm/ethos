@@ -22,6 +22,7 @@ import { clearTakes } from "./clear-phone";
 import { isNativeApp } from "./native";
 import { readPrefs, writePrefs } from "./prefs";
 import { disarmPush, readyRegistration } from "./reminders";
+import { stillTheOutbox } from "./rep-outbox";
 import { supabaseBrowser } from "./supabase-browser";
 
 async function neverKnock(): Promise<void> {
@@ -32,6 +33,12 @@ async function neverKnock(): Promise<void> {
 }
 
 export async function keepNothing(): Promise<void> {
+  /* nothing sets off from this phone while it is done, and what had is over first: it would land after the rest had gone */
+  const over = await stillTheOutbox();
+  try { await keepNone(); } finally { over(); }
+}
+
+async function keepNone(): Promise<void> {
   const session = (await supabaseBrowser()?.auth.getSession().catch(() => null))?.data.session ?? null;
   const me = session?.user ?? null;
   if (!me || me.is_anonymous) {

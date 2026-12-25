@@ -275,8 +275,8 @@ const LEG = {
   async "guest-full"(at, theme) { return account(at, theme, 429, { error: "Ethos is full of guests right now. Create an account to keep going.", guestFull: true, retryAfterS: 3600 }); },
   async "413-guest"(at, theme) { return account(at, theme, 413, { error: "Without an account, a recording can be up to 4 MB. Create an account to send a longer one.", tooBig: true }, "Too long to send without an account"); },
   async unheard(at, theme) { const [it, r] = await refused(at, theme, 422, { error: "unheard", unheard: true }, { title: /^[2-4] seconds of nothing$/, line: "Is something covering the mic?" }); ok(`${at}: what the mic caught can be heard`, /^Play /.test(r.play ?? ""), r.play); return it; },
-  async "413"(at, theme) { const [it, r] = await refused(at, theme, 413, { error: "too large" }, { title: "Too long to score", line: "It’s over 25 MB. Record a shorter one." }); ok(`${at}: no person to email: the file's size is no fault`, r.mail === null, r.mail); return it; },
-  async "400"(at, theme) { const [it, r] = await refused(at, theme, 400, { error: "unreadable" }, { title: "This one can’t be scored", line: "It came through empty, or broken. Record it again." }); ok(`${at}: Email us`, r.mail === "Email us", r.mail); return it; },
+  async "413"(at, theme) { const [it, r] = await refused(at, theme, 413, { error: "too large" }, { title: "Too long to score", line: "It’s over 25 MB." }); ok(`${at}: no person to email: the file's size is no fault`, r.mail === null, r.mail); return it; },
+  async "400"(at, theme) { const [it, r] = await refused(at, theme, 400, { error: "unreadable" }, { title: "This one can’t be scored", line: "It came through empty, or broken." }); ok(`${at}: Write to me`, r.mail === "Write to me", r.mail); return it; },
   async "idb-blocked"(at, theme) {
     const it = await start(theme, { noStore: true });
     await take(it.page, 2500, drop(it)); await settled(it.page);
@@ -628,7 +628,7 @@ async function account(at, theme, status, body, title) {
   const it = await start(theme, { answer: json(status, body) });
   await take(it.page, 2500); await settled(it.page);
   const r = await read(it.page);
-  kept(at, r, { title, body: body.error });
+  kept(at, r, { title, body: body.tooBig ? "It’s safe here, and it goes once you have one." : body.error });
   ok(`${at}: Create an account`, r.tap.text === "Create an account" && r.tap.href === "/signup", JSON.stringify(r.tap));
   ok(`${at}: kept, to send once there is one`, (await outbox(it.page))?.length === 1);
   return it;

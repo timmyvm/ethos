@@ -80,9 +80,9 @@ describe("the boss's key", () => {
     expect(bossSays(null, { ...free, last: 621 })).toEqual({ says: "Explain El Niño", fact: null });
   });
   it("is how it went once he is taken, in the result's own words, and when there is another", () => {
-    expect(bossSays("beaten", free)).toEqual({ says: "You beat him", fact: "New one Monday" });
-    expect(bossSays("standing", free)).toEqual({ says: "He’s still standing", fact: "New one Monday" });
-    expect(bossSays("done", free)).toEqual({ says: "Done this week", fact: "New one Monday" });
+    expect(bossSays("beaten", free)).toEqual({ says: "You beat him", fact: "New one on Monday" });
+    expect(bossSays("standing", free)).toEqual({ says: "He’s still standing", fact: "New one on Monday" });
+    expect(bossSays("done", free)).toEqual({ says: "Done this week", fact: "New one on Monday" });
     /* Premium has another whenever they like, and nobody is told a plan nobody has read */
     for (const premium of [true, null]) expect(bossSays("beaten", { ...free, premium }).fact).toBeNull();
   });

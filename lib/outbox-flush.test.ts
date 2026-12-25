@@ -34,10 +34,14 @@ vi.mock("./rep-outbox", async (importOriginal) => ({
     store = [...store.filter((r) => r.id !== rep.id), rep];
     return true;
   },
+  outboxOne: async (id: string) => store.find((r) => r.id === id) ?? null,
+  outboxNote: async (id: string, note: Partial<OutboxRep>) => {
+    store = store.map((r) => (r.id === id ? { ...r, ...note } : r));
+  },
 }));
 
 const { flushOutbox, sendWaiting, comingOfAge, MIN_AGE_MS } = await import("./outbox-flush");
-const { takeLandings, markInFlight, clearInFlight, ladder } = await import("./rep-outbox");
+const { takeLandings, markInFlight, clearInFlight, holdOnScreen, ladder, stillTheOutbox, whatCame } = await import("./rep-outbox");
 const { localDayKey, readScoredLeft } = await import("./scored-left");
 
 const calls: { auth: string | null }[] = [];
@@ -346,7 +350,7 @@ describe("Send it now, on a waiting take", () => {
     me = null;
     lapsed = "user-a";
     store = [held("mine", "user-a"), held("theirs", "user-b")];
-    expect(await sendWaiting("mine")).toEqual({ kind: "stop", status: 0 });
+    expect(await sendWaiting("mine")).toMatchObject({ kind: "stop", status: 0 });
     expect(await sendWaiting("theirs")).toBeNull();
     expect(ensureSession).not.toHaveBeenCalled();
     expect([calls, store.length]).toEqual([[], 2]);
@@ -354,5 +358,72 @@ describe("Send it now, on a waiting take", () => {
 
   it("a take already gone (it landed meanwhile) is nothing to send", async () => {
     expect(await sendWaiting("gone")).toBeNull();
+  });
+});
+
+/* What two readers of the code found on 25 December. */
+describe("the outbox flush and what is no longer to be sent", () => {
+  const sent: string[] = [];
+  const answers = (after?: (id: string) => void, status = 200) =>
+    vi.stubGlobal("fetch", vi.fn(async (_to: string, init: RequestInit) => {
+      const id = String((init.body as FormData).get("clientId"));
+      sent.push(id);
+      after?.(id);
+      return new Response(JSON.stringify(status === 200 ? { repId: `r-${id}` } : {}), { status });
+    }));
+  beforeEach(() => { sent.length = 0; me = { userId: "user-a", token: "token-a" }; });
+
+  it("never sends one that was deleted while another was on its way", async () => {
+    store = [held("older", "user-a", 90_000), held("newer", "user-a", 60_000)];
+    answers((id) => { if (id === "older") store = store.filter((r) => r.id !== "newer"); });
+    await flushOutbox();
+    expect(sent).toEqual(["older"]);
+  });
+  it("nor puts one back that was deleted while it failed", async () => {
+    store = [held("mine", "user-a")];
+    answers(() => { store = []; }, 500);
+    await flushOutbox();
+    expect(store).toEqual([]);
+  });
+  it("starts nothing more once all of them are about to be deleted, and the delete waits for the one on its way", async () => {
+    store = [held("one", "user-a", 90_000), held("two", "user-a", 60_000)];
+    let over: (() => void) | null = null;
+    answers((id) => { if (id === "one") void stillTheOutbox().then((o) => { over = o; }); });
+    await flushOutbox();
+    expect(sent).toEqual(["one"]);
+    expect(over).not.toBeNull();
+    over!();
+    await flushOutbox();
+    expect(sent).toEqual(["one", "two"]);
+  });
+  it("leaves the one that a page is standing on to that page", async () => {
+    store = [held("shown", "user-a")];
+    answers();
+    const letGo = holdOnScreen("shown");
+    await flushOutbox();
+    expect(sent).toEqual([]);
+    letGo();
+    await flushOutbox();
+    expect(sent).toEqual(["shown"]);
+  });
+  it("tells who asks what came of one that was on its way already", async () => {
+    vi.stubGlobal("window", new EventTarget());
+    store = [held("going", "user-a")];
+    let came: Promise<unknown> | null = null;
+    answers(() => { came = whatCame("going"); });
+    await flushOutbox();
+    expect(await came).toMatchObject({ id: "going", repId: "r-going" });
+    expect(await whatCame("nobody")).toBeNull();
+    vi.unstubAllGlobals();
+  });
+  it("sends nothing at a look while a limit stands, and all of it when the app opens or the signal is back", async () => {
+    store = [held("full", "user-a")];
+    vi.stubGlobal("fetch", vi.fn(async () => { sent.push("full"); return new Response(JSON.stringify({ retryAfterS: 3600 }), { status: 429 }); }));
+    await flushOutbox();
+    await flushOutbox(true);
+    await flushOutbox(true);
+    expect(sent).toHaveLength(1);
+    await flushOutbox();
+    expect(sent).toHaveLength(2);
   });
 });

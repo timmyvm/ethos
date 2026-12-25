@@ -13,7 +13,7 @@ import { useSecondTap } from "@/components/press/second-tap";
  *   <OnItsWay title="Your 0:41 is safe" line="It sends itself, or you can send it now." onPress={open}
  *     right={<Key size="s" onClick={send}>Send it</Key>} />
  *   <OnItsWay title="Your payment’s in" line="Premium turns on by itself, usually within a minute." right="dots" />
- *   <OnItsWay title="Open the link we sent to" line={<>new@example.com <button className="text-link">Send it again</button></>} />
+ *   <OnItsWay title="Open the link I sent to" line={<>new@example.com <button className="text-link">Send it again</button></>} />
  *
  * With `onPress` the whole box is pressed and goes down like a row; what is on it that is pressed for
  * itself (`right`, underlined words in the line) still is. Without it the box is only read. The box is

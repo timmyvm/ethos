@@ -67,7 +67,7 @@ describe("the page a broken screen becomes", () => {
 
   it("says whose fault it was, that what they said is safe, and one thing to do, and never a code", () => {
     /* somebody to write to is in the page from the first, shut, and comes in when it has failed twice */
-    expect(words(drawn())).toEqual(["That one’s on me", "Your recordings are safe.", "Try again", "Write to us"]);
+    expect(words(drawn())).toEqual(["That one’s on me", "Your recordings are safe.", "Try again", "Write to me"]);
     expect(drawn()).toMatch(/class="stands-says" inert=""/);
     expect(words(drawn()).join(" ")).not.toMatch(/3417720098|null/);
     /* the code goes in the mail, for whoever reads it */

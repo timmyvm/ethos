@@ -372,7 +372,7 @@ describe("with no signal", () => {
     await settleYes();
     await settleYes();
     expect(s.writes).toHaveLength(1);
-    expect(readFileSync("components/OutboxRetry.tsx", "utf8")).toMatch(/const run = \(\) => \{[\s\S]{0,200}void settleYes\(\)/);
+    expect(readFileSync("components/OutboxRetry.tsx", "utf8")).toMatch(/const run = \(again = false\) => \{[\s\S]{0,200}void settleYes\(\)/);
   });
 
   it("one that could not be put on the account goes on waiting, and is no yes to a server until it is", async () => {
@@ -458,5 +458,50 @@ describe("the sheet's words (COPY-RULES)", () => {
   it("is called for where it is asked, and before the first recording it is “Before you talk”", () => {
     expect(AI_CONSENT_COPY.title.first).toBe("Before you talk");
     expect(AI_CONSENT_COPY.title.recorder).toBe("Before I score this");
+  });
+});
+
+/* "Nothing goes until you agree", on the day a service of ours is down too (two readers of the code, 25 Dec). */
+describe("with a service down", () => {
+  const down = () => vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 503 })));
+  /** Their token has run out and nobody is there to renew it: the auth client says nobody, and the phone still has them. */
+  const nobodyVouches = () => { h.client!.auth.getSession = (async () => ({ data: { session: null } })) as never; };
+
+  it("no answer is no yes: what they said waits here, and is not sent to be turned away", async () => {
+    signedIn({});
+    down();
+    expect(await waitsForYes()).toBe(true);
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("no line"); }));
+    expect(await waitsForYes()).toBe(true);
+  });
+  it("and a server that says it wants none is believed", async () => {
+    signedIn({});
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ required: false, consent: false })));
+    expect(await waitsForYes()).toBe(false);
+  });
+  it("somebody who said yes long ago is not asked again because the sign-in service is down", async () => {
+    signedIn({ [AI_CONSENT_KEY]: { v: AI_CONSENT_VERSION, at: "t" } });
+    nobodyVouches();
+    down();
+    expect([await aiConsentHere(), await waitsForYes()]).toEqual([true, false]);
+  });
+  it("and one who says it then has it kept for them, and not for nobody", async () => {
+    signedIn({});
+    nobodyVouches();
+    expect(await agreeAiConsent()).toBe(true);
+    expect(saidYes()).toBe(true);
+    expect(deviceConsentHeaders()).toEqual({});
+    /* somebody else who signs in on this phone has not said it */
+    signedIn({}, {}, { id: "u2" });
+    expect(saidYes()).toBe(false);
+  });
+  it("a service that never answers holds nobody's recording for more than a few seconds", async () => {
+    vi.useFakeTimers();
+    signedIn({ [AI_CONSENT_KEY]: { v: AI_CONSENT_VERSION, at: "t" } });
+    h.client!.auth.getSession = (() => new Promise(() => {})) as never;
+    const said = waitsForYes();
+    await vi.advanceTimersByTimeAsync(5001);
+    expect(await said).toBe(false);
+    vi.useRealTimers();
   });
 });

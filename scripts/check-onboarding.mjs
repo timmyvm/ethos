@@ -135,7 +135,7 @@ if (want("walk")) await at("/", { seen: false }, async ({ page, sent }) => {
       const shut = (await key(page).getAttribute("aria-disabled")) === "true", wants = await says(page);
       if (was === "daily") ok("walk: the minutes open on one, with what it comes to there from the start, and the key up and saying it", !shut && wants === "1 minute a day" && (await page.locator('.choice[aria-checked="true"]').innerText()).startsWith("1") && /90/.test(await page.locator(".record-label").innerText()), wants);
       const asked = await said(page), up0 = await bars(page), first = await page.locator(".choice").first().boundingBox();
-      if (was === "start") ok("walk: what there is to know before anybody talks is there before there is an answer: what this one costs, and the next", /^No account needed for this one\. The next one needs it, and it’s free\.\s+Your phone will ask to use the mic\. A machine scores it, not a person\. You can delete it\./.test(await page.locator(".posters-note").innerText()) && /By recording, you agree to the Terms and Privacy Policy\./.test(await page.locator("[data-terms-line]").innerText()) && (await page.locator("[data-terms-line] a[target=_blank]").count()) === 2 && !(await stored(page)).done);
+      if (was === "start") ok("walk: what there is to know before anybody talks is there before there is an answer: what this one costs, and the next", /^This one needs no account\. The\s+next one does, and it’s\s+free\.\s+Your phone will ask to use the mic\. A machine scores it, not a person\. You can delete it\./.test(await page.locator(".posters-note").innerText()) && /By recording, you agree to the Terms and Privacy Policy\./.test(await page.locator("[data-terms-line]").innerText()) && (await page.locator("[data-terms-line] a[target=_blank]").count()) === 2 && !(await stored(page)).done);
       /* some of many: one of them is a press more, and it is not counted here */
       for (const a of SAYS[was]) await pick(page, a);
       presses++;
@@ -245,7 +245,7 @@ if (want("old")) for (const [name, walk, to, daily = null] of [
 
 if (want("young")) await at("/welcome", { walk: on("age", { answers: { ...WALKED.answers, ageBand: null } }), set: { "ethos.daily": "2", "ethos.prefs": JSON.stringify({ reminderHour: 19 }) } }, async ({ page, sent, said: errors }) => {
   const asked = await said(page);
-  ok("young: the row is there with the rest, and nothing says which answer gets in", JSON.stringify(await page.locator(".choice").allTextContents()) === JSON.stringify(["16 or 17", "18 to 24", "25 to 34", "35 and up", "Under 16"]) && !/16|old enough/.test(asked), asked);
+  ok("young: the row is there with the rest, and nothing says which answer gets in", JSON.stringify(await page.locator(".choice").allTextContents()) === JSON.stringify(["16 or 17", "18 to 24", "25 to 34", "35 or over", "Under 16"]) && !/16|old enough/.test(asked), asked);
   ok("young: there is no way past it without an answer", (await key(page).getAttribute("aria-disabled")) === "true" && (await page.locator(".shelf .key").count()) === 1);
   const before = await page.locator(".choice").evaluateAll((all) => all.map((c) => Math.round(c.getBoundingClientRect().top)));
   ok("young: the last of them stands apart from the four over it", before[4] - before[3] > before[3] - before[2] + 15, before);
@@ -256,7 +256,7 @@ if (want("young")) await at("/welcome", { walk: on("age", { answers: { ...WALKED
   await page.waitForFunction(() => /Ethos is for 16/.test(document.querySelector("h1[aria-live]")?.textContent ?? ""), null, { timeout: 6000 }).catch(() => {});
   await sleep(1200);
   const only = await page.evaluate(() => [...document.querySelectorAll("main a[href], main button")].filter((el) => el.checkVisibility({ visibilityProperty: true })).map((el) => `${el.textContent} ${el.getAttribute("href") ?? ""} ${el.dataset.tone ?? ""}`.trim()));
-  ok("young: it ends there, kindly, with no way back, and the one thing to do is to write to us", /Ethos is for 16/.test(await said(page)) && JSON.stringify(only) === JSON.stringify(["hello@speakethos.com mailto:hello@speakethos.com", "Write to us mailto:hello@speakethos.com plain"]), only);
+  ok("young: it ends there, kindly, with no way back, and the one thing to do is to write to me", /Ethos is for 16/.test(await said(page)) && JSON.stringify(only) === JSON.stringify(["hello@speakethos.com mailto:hello@speakethos.com", "Write to me mailto:hello@speakethos.com plain"]), only);
   const left = await page.evaluate(() => Object.fromEntries(Object.keys(localStorage).filter((k) => /^ethos\./.test(k) && !/prefs|welcomed|alive|tab|theme/.test(k)).map((k) => [k, localStorage.getItem(k)])));
   ok("young: the phone keeps only that it was said", left["ethos.under16"] === "1" && !left["ethos.onboarding"] && !left["ethos.daily"], left);
   ok("young: and a reminder they had said yes to is off", (await stored(page, "ethos.prefs")).reminderHour === null, await stored(page, "ethos.prefs"));
@@ -276,7 +276,8 @@ if (want("knock")) {
   await at("/welcome", app({ walk: on("daily") }), async ({ page }) => {
     await press(page);
     ok("knock: asked for in the app", await until(page, "remind"));
-    await sleep(900);
+    /* somebody has read it: a press in the same place in the key's first third of a second is the last page's, said twice (components/press/second-tap.ts) */
+    await sleep(1500);
     const words = (await page.locator(".knock").innerText()).replace(/\s+/g, " ");
     ok("knock: it says that it is a reminder, when, how often, and is shown as it will arrive", (await said(page)) === "Shall I remind you in the evening?" && /^One message a day at the most, between \d+ and \d+, and never on a day you’ve talked\./.test(words) && (await page.locator('.knock [role="img"][aria-label*="minute"]').count()) === 1, words);
     ok("knock: and that the phone's own question comes next, and can be refused", /Your phone asks you next\. You can say no there\.$/.test(words), words);
@@ -397,7 +398,7 @@ if (want("mail")) {
   await at("/welcome", { as: "inside", walk: on("start", { start: "real", answers: { ...WALKED.answers, name: "Zoë" } }), set: { "ethos.daily": "3" } }, async ({ page }) => {
     await sleep(900);
     address = await page.evaluate(() => location.pathname + location.search + location.hash);
-    ok("mail: on the last page, inside Instagram, it says how to leave it first", /^Better in your own browser\. Open it from the •••\smenu, and your answers come too\. A machine scores it, not a person\./.test(await page.locator(".posters-note").innerText()), await page.locator(".posters-note").innerText());
+    ok("mail: on the last page, inside Instagram, it says how to leave it first", /^Better in your own browser\. Open it from the •••\smenu, and your answers come too\.\s[\s\S]*A machine scores it, not a person\./.test(await page.locator(".posters-note").innerText()), await page.locator(".posters-note").innerText());
     const held = JSON.parse(Buffer.from(new URLSearchParams(address.split("?")[1].split("#")[0]).get("walk"), "base64url").toString());
     ok("mail: and the address holds what they picked, without their name or their age", held.o === "sharper" && held.d === 3 && held.s === "real" && !("n" in held) && !("g" in held), held);
   });
@@ -406,10 +407,10 @@ if (want("mail")) {
     ok("mail: and the address no longer holds it", !/walk=/.test(page.url()), page.url());
     await pick(page, "18 to 24"); await press(page);
     const last = await until(page, "start"); await page.locator(".poster").first().waitFor(); await sleep(600);
-    ok("mail: then it is where they left it, with the topic they picked", last && /Talent or effort/.test(await page.locator('.choice[aria-checked="true"]').innerText()));
+    ok("mail: then it is where they left it, with the topic they picked", last && /What your team needs/.test(await page.locator('.choice[aria-checked="true"]').innerText()));
     await press(page);
     const to = await lands(page, /\/rep/, 90_000);
-    ok("mail: on the same first recording", to === "/rep?lesson=the-landing&q=1&topic=t25&goal=60&first=1", to);
+    ok("mail: on the same first recording", to === "/rep?lesson=the-landing&q=1&topic=t370&goal=60&first=1", to);
   });
   /* and from the recorder itself, whose address holds it too */
   if (address) await at(`/rep?lesson=the-landing&q=1&topic=t25&goal=60&first=1&walk=${new URLSearchParams(address.split("?")[1].split("#")[0]).get("walk")}`, { seen: false, wake: false }, async ({ page }) => {

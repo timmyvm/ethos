@@ -5,18 +5,18 @@ import { still } from "@/components/press/still";
 import { Strip } from "@/components/ui/Strip";
 import { settleYes } from "@/lib/ai-consent";
 import { newsNow, noNews, onNews, said, sayingOf } from "@/lib/landed";
-import { comingOfAge, flushOutbox as flush } from "@/lib/outbox-flush";
+import { comingOfAge, flushOutbox as flush, keepTrying } from "@/lib/outbox-flush";
 import { outboxAll, type Landing } from "@/lib/rep-outbox";
 import { watchSignal } from "@/lib/signal-watch";
 
 /**
- * Mounts the quiet half of the outbox (lib/outbox-flush.ts): on app load
- * and on every return to the network, re-send any recording the server
- * never confirmed.
+ * Mounts the quiet half of the outbox (lib/outbox-flush.ts): on app load,
+ * on every return to the network, and each time Ethos is looked at again,
+ * re-send any recording the server never confirmed.
  */
 
 /** One tab flushes at a time; the others simply skip their turn. */
-function flushLocked(): void {
+function flushLocked(again = false): void {
   const locks = (
     navigator as Navigator & {
       locks?: {
@@ -31,11 +31,11 @@ function flushLocked(): void {
   if (locks) {
     void locks
       .request("ethos-outbox-flush", { ifAvailable: true }, async (lock) => {
-        if (lock) await flush();
+        if (lock) await flush(again);
       })
       .catch(() => {});
   } else {
-    void flush().catch(() => {});
+    void flush(again).catch(() => {});
   }
 }
 
@@ -49,10 +49,10 @@ export function OutboxRetry() {
      */
     const later = new Set<ReturnType<typeof setTimeout>>();
     let gone = false;
-    const run = () => {
+    const run = (again = false) => {
       /* a yes to the two services said with no signal, too: it may have been said in Settings, with nothing waiting for it */
       void settleYes().catch(() => {});
-      flushLocked();
+      flushLocked(again);
       void outboxAll()
         .then((takes) => {
           if (gone) return;
@@ -69,15 +69,18 @@ export function OutboxRetry() {
     // Let the page settle first; an unsent recording has already waited
     // hours, three more seconds cost nothing.
     const t = setTimeout(run, 3_000);
-    window.addEventListener("online", run);
+    const back = () => run();
+    window.addEventListener("online", back);
     /* and somebody tells it so where the phone does not (lib/signal-watch.ts) */
     const unwatch = watchSignal();
+    const enough = keepTrying(() => run(true));
     return () => {
       gone = true;
       unwatch();
+      enough();
       clearTimeout(t);
       for (const l of later) clearTimeout(l);
-      window.removeEventListener("online", run);
+      window.removeEventListener("online", back);
     };
   }, []);
   return null;

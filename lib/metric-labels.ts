@@ -8,16 +8,6 @@
  * pauses between sentences are counted over one recording here, where a skill
  * counts them a minute, so they say no rate.
  */
-import type { TraitId } from "@/content/traits";
-
-/** What a skill's number is of, under its name on You and on a lesson. A skill's name does not say what was counted, and nobody has told them that a filler is an um. */
-export const MEASURES: Record<TraitId, string> = {
-  fillers: "ums and likes a minute",
-  pause: "clean pauses a minute",
-  repairs: "sentence restarts a minute",
-  pace: "words a minute",
-  range: "different words",
-};
 
 /** Every filler there was, um, uh, like, you know and the rest, by the minute. A count never says filler: nobody has been told that one is an um (COPY-RULES.md, Vocabulary). */
 export const FILLERS_A_MINUTE = "Ums and likes a minute";

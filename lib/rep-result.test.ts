@@ -212,7 +212,11 @@ describe("their words", () => {
   it("ask about one only when it is pressed, and never open a sheet to say that it was the right word", () => {
     /* a page that asks by itself asks the service that writes the feedback once a word, for somebody who is only looking (25 December) */
     const src = readFileSync("components/result/Words.tsx", "utf8");
-    expect(src).toMatch(/void ask\(i, better\)\.then\(\(a\) => \{[^}]*if \(a\) show\(a\); \}\)/);
+    expect(src).toMatch(/if \(answer\) setOpen\(\{ better, answer, part, i \}\);\s*else if \(answer === null\) setOpen\(\(was\) => \(was\?\.i === i \? null : was\)\);/);
+    expect(src).toMatch(/setAsking\(i\);\s*return void look\(i, better, alone\);/);
+    /* and where nobody could say, that is said on the sheet, with a way to try again: a line under a word that did nothing was a dead thing on the page */
+    expect(src).toMatch(/onRetry=\{\(\) => look\(open\.i, open\.better, open\.part\)\}/);
+    expect(readFileSync("components/WordSheet.tsx", "utf8")).toMatch(/\{missed \? <ErrorLine className="mt-5 mb-2" onRetry=\{onRetry \?\? close\}>\{missed\}<\/ErrorLine> : <>/);
     expect(src.match(/answerFor\(/g)).toHaveLength(1);
     expect(src).not.toMatch(/useEffect\([^;]*ask\(/);
   });

@@ -49,11 +49,11 @@ const wear = (id: WearId, name: string, price: number, blurb: string, pair?: tru
 /** In the order they stand: what he can wear, the least first, the three pictures, the record, and a day off, which is not a thing, last. */
 export const SHOP: ShopItem[] = [
   wear("wear_moustache", "The moustache", 5, "It fools nobody."),
-  wear("wear_glasses", "The round glasses", 9, "He can see perfectly well.", true),
+  wear("wear_glasses", "The round glasses", 9, "I can see perfectly well.", true),
   wear("wear_bowtie", "The bow tie", 10, "Clip-on. Don’t tell anybody."),
   wear("wear_beanie", "The beanie", 13, "Worn indoors, all year."),
   wear("wear_scarf", "The long scarf", 16, "Somebody’s nan made it."),
-  wear("wear_phones", "The big headphones", 20, "Older than him. He’s four.", true),
+  wear("wear_phones", "The big headphones", 20, "Older than me. I’m four.", true),
   wear("wear_hat", "The jazz hat", 24, "For nodding at the back."),
   {
     /*
@@ -92,7 +92,7 @@ export const SHOP: ShopItem[] = [
     kind: "cosmetic",
     blurb: "Your picture, on a very good day.",
   },
-  wear("wear_vinyl", "Midnight vinyl", 30, "Same grooves, in the darkest blue."),
+  wear("wear_vinyl", "Midnight vinyl", 30, "Your record, in the darkest blue."),
   {
     id: "streak_freeze",
     name: "A day off",
@@ -232,7 +232,9 @@ export const theirs = (item: ShopItem, { owned, held }: Pick<Has, "owned" | "hel
 export const lineOf = (item: ShopItem, held: number | null): string => (item.kind === "utility" ? `${item.blurb} ${held === null ? `You can hold ${PLACES}.` : `You have ${held} of ${PLACES}.`}` : item.blurb);
 
 /** Said under the first thing they ever get him, because nobody would think to look for it: he has it on wherever he is. A record is not on him, so it says what has changed. */
-export const EVERYWHERE = { him: "He’s got it on everywhere now.", pair: "He’s got them on everywhere now.", record: "Your records are this blue now." } as const;
+export const EVERYWHERE = { him: "I’ve got it on everywhere now.", pair: "I’ve got them on everywhere now.", record: "Your records are this blue now." } as const;
+/** Said where they got it on another phone a moment ago, and pressed the key here: nothing was spent. */
+export const HAD_IT = "That one’s yours already.";
 /** And, once, by him, when there is nothing left in the Shop to get. */
 export const ALL_OF_IT = "That’s everything. I look magnificent.";
 /** What is said under a thing to wear as it becomes theirs, or null where its own line stays. */
@@ -275,7 +277,7 @@ export function keyNow({ at, online, busy, again, resting, pair = false }: { at:
 export const timesBought = (rows: readonly CoinRow[], item: ShopItem): number => rows.filter((r) => r.kind === "spent" && r.reason === reasonFor(item)).length;
 
 /** What a purchase that did not go through says. The server's own words never reach anybody. `sure`: their coins have been read since, so nothing is said of them that is only likely. */
-export const buyFailed = (detail: string, sure = true): string => (detail === "not enough coins" ? "Not enough coins yet." : sure ? "That didn’t go through. Your coins are untouched." : "That didn’t reach us. Check your coins, then try again.");
+export const buyFailed = (detail: string, sure = true): string => (detail === "not enough coins" ? "Not enough coins yet." : sure ? "That didn’t go through. Your coins are untouched." : "That didn’t go through. Check your coins, then try again.");
 
 /* ------------------------------------------------------ where their coins came from */
 

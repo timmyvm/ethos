@@ -90,7 +90,7 @@ describe("everything that can't be taken back asks through it", () => {
     const data = read(DATA);
     for (const says of ["Delete every recording?", "Delete your one recording?", "Delete all ${recordings(count)}?"]) expect(data).toContain(says);
     expect(data).toMatch(/stays: "Your account, coins, points and saved phrases\."/);
-    const [withdraw] = asks(DATA).filter((s) => s.includes('title="Withdraw your yes?"'));
+    const [withdraw] = asks(DATA).filter((s) => s.includes('title="Take back your yes?"'));
     expect(withdraw).toMatch(/tone="go"/);
     expect(withdraw).toMatch(/onYes=\{withdraw\}/);
   });

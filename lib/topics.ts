@@ -458,7 +458,7 @@ export const TOPICS: Topic[] = [
   { id: "t368", prompt: "The one slide you'd keep if you could only show one", shape: "opinion", goal: "present" },
   { id: "t369", prompt: "End a talk so that somebody does something", shape: "pitch", goal: "present" },
   { id: "t370", prompt: "Ask for something your whole team needs", shape: "pitch", goal: "sharper" },
-  { id: "t371", prompt: "Tell somebody above you that they're wrong", shape: "pitch", goal: "sharper" },
+  { id: "t371", prompt: "Tell a teacher or a boss that they're wrong", shape: "pitch", goal: "sharper" },
   { id: "t372", prompt: "Tell somebody in a lift what you do", shape: "explain", goal: "sharper" },
   { id: "t373", prompt: "Give bad news about a deadline", shape: "explain", goal: "sharper" },
   { id: "t374", prompt: "Answer a question you don't know the answer to", shape: "explain", goal: "feet" },

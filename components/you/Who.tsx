@@ -78,7 +78,7 @@ export function Since({ spine }: { spine: readonly RepSpine[] | null }) {
 export function Unsigned({ asked, wrong }: { asked: EmailAsked | null; /** the letter did not go again, and why */ wrong: string | null }) {
   if (wrong) return <p className="you-line" role="alert" data-wrong="">{wrong}</p>;
   if (!asked) return <p className="you-line text-balance">{NEXT_ONE}</p>;
-  return <p className="you-line">{asked.email ? <>Open the link we sent to <Address strong>{asked.email}</Address></> : "Open the link in your email"}</p>;
+  return <p className="you-line">{asked.email ? <>Open the link I sent to <Address strong>{asked.email}</Address></> : "Open the link in your email"}</p>;
 }
 
 /** One key: the first run's own page for a name (app/welcome/name), or, once a letter is on its way, that letter again, down for the minute the auth server makes everybody wait. */

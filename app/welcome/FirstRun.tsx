@@ -60,7 +60,9 @@ import { Posters } from "./Posters";
 const Shut = dynamic(() => import("@/components/auth/Shut").then((m) => m.Shut), { ssr: false });
 /** And only on the last page: the sheet that asks for the yes (lib/ai-consent.ts). */
 const loadGate = () => import("@/components/AiConsentGate");
-const AiConsentGate = dynamic(() => loadGate().then((m) => m.AiConsentGate), { ssr: false });
+const Nothing = () => null;
+/* it may never come: the signal can go between two questions, and the page of the questions is not to go with it. Then it is asked on the recorder, before anything is sent. */
+const AiConsentGate = dynamic(() => loadGate().then((m) => m.AiConsentGate, () => Nothing), { ssr: false });
 
 /* ------------------------------------------------------------- the pictures beside the words */
 
@@ -434,10 +436,12 @@ export function FirstRun() {
       case "start": return q(ASKS.start, (opening && OPENING[opening.at]) ?? (start && PICKED), [PICKED, OPENING.offline, OPENING.stuck], {
         body: (
           <Posters label={ASKS.start.replace("\n", " ")} starts={startsFor(answers.goal)} his={hisPick(answers.level)} picked={start} onPick={(s) => { setOpening(null); setStart(s); writeOnboarding({ start: s }); click(); }}>
+            {/* inside another app's browser the way out of it is what they need first: the mic may never open there */}
+            {phone.inside ? <p><b>Better in your own browser.</b> Open it from the •••&nbsp;menu, and your answers come too.</p> : null}
             {/* said before the first one and not after it: nobody likes a wall they were not told of */}
             {account ? null : <p className="posters-free"><Sentences>{FREE_ONE}</Sentences></p>}
             {phone.inside
-              ? <p><b>Better in your own browser.</b> Open it from the •••&nbsp;menu, and your answers come too. A machine scores it, not a person. You can delete it.</p>
+              ? <p>A machine scores it, not a person. You can delete it.</p>
               /* three of them run on, two of them have a line each */
               : <p>{phone.micOpen ? <Sentences>A machine scores it, not a person. You can delete it.</Sentences> : `Your ${phone.word} will ask to use the mic. A machine scores it, not a person. You can delete it.`}</p>}
             <TermsLine doing="recording" />

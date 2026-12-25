@@ -71,11 +71,11 @@ describe("the four the coach judges", () => {
     expect(all.map((r) => [r.name, r.value, r.went?.word])).toEqual([["Structure", "64", "Okay"], ["Credibility", "71", "Strong"], ["Engagement", "40", "Work on this"], ["Steadiness", "66", "Okay"]]);
     expect(all.every((r) => r.how === "Open with the claim.")).toBe(true);
     /* the restarts row's own count, never the judge's other one */
-    expect(all[3].why).toBe("“ready is a feeling”. 2\u00a0phrases like “maybe” or “I guess”, 1\u00a0sentence restart.");
+    expect(all[3].why).toBe("“ready is a feeling”. 2\u00a0phrases like “maybe” or “I guess”, 1\u00a0sentence started twice.");
     /* the coach often sends their words and nothing after them: the count is still a sentence of its own */
     const bare = (cited: string) => coachRows({ dimensions: { ...dimensions, confidence: { ...four, citedMoment: cited } }, tier1, anchors: { hedgeCount: 0, restartCount: 0 }, metrics: metrics({ repairCount: 0 }) })[3].why;
-    expect(bare("“ready is a feeling”")).toBe("“ready is a feeling”. No phrases like “maybe” or “I guess”, no sentence restarts.");
-    expect(bare("You said “is it?”")).toBe("You said “is it?” No phrases like “maybe” or “I guess”, no sentence restarts.");
+    expect(bare("“ready is a feeling”")).toBe("“ready is a feeling”. No phrases like “maybe” or “I guess”, no sentence started twice.");
+    expect(bare("You said “is it?”")).toBe("You said “is it?” No phrases like “maybe” or “I guess”, no sentence started twice.");
   });
 });
 

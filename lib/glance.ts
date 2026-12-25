@@ -65,7 +65,7 @@ export function firstAnswers(p: { /** what they picked, as the app repeats it ba
 /* ------------------------------------------------------- what it earned */
 
 /** A new best number, as lib/rewards.ts names it. The score says that one itself. */
-export const BEST_ETHOS = "Best Ethos yet";
+export const BEST_ETHOS = "Best score yet";
 
 /* ------------------------------------------------- the end of a lesson */
 

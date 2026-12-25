@@ -114,7 +114,7 @@ export const FIRST_STILL_SENDS = { title: "Your last one is safe", line: "It’s
 export const SEND_AGAIN = "Send it again";
 const SEND_NOW = "Send it now";
 export const RECORD_NEW = "Record a new one";
-export const EMAIL_US = "Email us";
+export const EMAIL_US = "Write to me";
 const PLAY_TAKE = "Play it";
 export const WAITING_FOR_NETWORK = "Waiting for a signal";
 /** Whose trouble it is, on the wait while it is tried again (components/rep/Reading.tsx) and here once it has been. */
@@ -198,7 +198,7 @@ export function takeOutcome(p: {
   });
   /** Nothing of it goes without their yes, whatever else is in its way. */
   const onceAgreed = (o: TakeOutcome): TakeOutcome => ((p.yes ?? (typeof window === "undefined" || saidYes())) ? o : { ...kept("consent", held ? NEEDS_YES : `${ONLY_HERE}. ${NEEDS_YES}`, READ_AND_AGREE, []), then: o });
-  const record: TakeTap = { kind: "record", label: "Record", disabled: false };
+  const record: TakeTap = { kind: "record", label: "Talk again", disabled: false };
   /* Not held, a line ends on what this screen does with it, never on what a later open will. */
   const stay = `${ONLY_HERE} and send it again.`;
   const server = typeof data?.error === "string" ? data.error : null;
@@ -225,7 +225,7 @@ export function takeOutcome(p: {
    */
   if (p.status === 413 && data?.tooBig === true) {
     return {
-      ...kept("too-long", server ?? GUEST_TOO_BIG_COPY, { kind: "go", label: "Create an account", disabled: false, href: "/signup" }, [recordNew]),
+      ...kept("too-long", held ? "It’s safe here, and it goes once you have one." : (server ?? GUEST_TOO_BIG_COPY), { kind: "go", label: "Create an account", disabled: false, href: "/signup" }, [recordNew]),
       title: "Too long to send without an account",
     };
   }
@@ -235,7 +235,7 @@ export function takeOutcome(p: {
       kept: false,
       held: false,
       title: "Too long to score",
-      body: "It’s over 25 MB. Record a shorter one.",
+      body: "It’s over 25 MB.",
       tap: { kind: "record", label: "Record a shorter one", disabled: false },
       links: [],
       play: PLAY_TAKE,
@@ -248,7 +248,7 @@ export function takeOutcome(p: {
       kept: false,
       held: false,
       title: "This one can’t be scored",
-      body: "It came through empty, or broken. Record it again.",
+      body: "It came through empty, or broken.",
       tap: record,
       links: [email(MAIL_WHERE.unreadable)],
       play: PLAY_TAKE,

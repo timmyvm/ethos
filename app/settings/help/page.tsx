@@ -28,7 +28,7 @@ export default function HelpPage() {
       </div>
 
       <Section title="Still stuck?">
-        <LinkRow href={`mailto:${SUPPORT_EMAIL}`} label="Email us" value={SUPPORT_EMAIL} external />
+        <LinkRow href={`mailto:${SUPPORT_EMAIL}`} label="Write to me" value={SUPPORT_EMAIL} external />
         <LinkRow href={problemMailto("Settings, Help")} label="Report a problem" external />
       </Section>
 

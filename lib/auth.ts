@@ -1427,8 +1427,8 @@ export const APPLE_LINES = {
  */
 /** An email and a password that open nothing. The server says the same whether it is the password that is wrong or the account that isn't there, so this does too. The form puts it under the password. */
 export const WRONG_PAIR = "That email and password don’t match. Try again or reset it.";
-/** Anything humanise doesn't know. AuthForm draws "email us" as the mailto link (content/settings-help.ts problemMailto). */
-export const SIGN_IN_FAILED = "Ethos couldn’t sign you in. Try again, or email us.";
+/** Anything humanise doesn't know. AuthForm draws "write to me" as the mailto link (content/settings-help.ts problemMailto). */
+export const SIGN_IN_FAILED = "I couldn’t sign you in. Try again, or write to me.";
 /** The request never reached the server, and the phone says it is offline (`navigator.onLine`). */
 export const AUTH_OFFLINE = "You’re offline. Connect, then try again.";
 /**

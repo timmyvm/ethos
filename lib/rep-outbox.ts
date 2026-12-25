@@ -320,6 +320,38 @@ export async function outboxAll(): Promise<OutboxRep[]> {
   }
 }
 
+/** One of them as it is now, or null where it has gone: sent, or deleted. */
+export async function outboxOne(id: string): Promise<OutboxRep | null> {
+  const db = await openDb();
+  if (!db) return null;
+  try {
+    const req = db.transaction(STORE, "readonly").objectStore(STORE).get(id);
+    const row = await new Promise<OutboxRep | null>((resolve) => {
+      req.onsuccess = () => resolve((req.result as OutboxRep | undefined) ?? null);
+      req.onerror = () => resolve(null);
+    });
+    db.close();
+    return row;
+  } catch {
+    db.close();
+    return null;
+  }
+}
+
+/** A try that came to nothing, written on one that is still here, in one go: one somebody deleted while it was on its way is never put back by it. */
+export async function outboxNote(id: string, note: Pick<OutboxRep, "attempts" | "lastTriedAt">): Promise<void> {
+  const db = await openDb();
+  if (!db) return;
+  try {
+    const tx = db.transaction(STORE, "readwrite"), store = tx.objectStore(STORE), req = store.get(id);
+    req.onsuccess = () => { if (req.result) store.put({ ...(req.result as OutboxRep), ...note }); };
+    await done(tx);
+  } catch {
+    // Not noted: it is tried again a little sooner.
+  }
+  db.close();
+}
+
 export async function outboxDelete(id: string): Promise<void> {
   const db = await openDb();
   if (!db) return;
@@ -376,6 +408,50 @@ export function clearInFlight(id: string): void {
 export function isInFlight(id: string): boolean {
   return inFlight.has(id);
 }
+
+/**
+ * The ones a page is standing on: the recorder with its own on the screen, which it tries
+ * again itself, so that when it goes it has its words, its count and its stars. Behind it
+ * nothing is sent (lib/outbox-flush.ts), or the page went on saying that it had not gone.
+ */
+const onScreen = new Set<string>();
+export function holdOnScreen(id: string): () => void {
+  onScreen.add(id);
+  return () => { onScreen.delete(id); };
+}
+export const isOnScreen = (id: string): boolean => onScreen.has(id);
+
+/** What became of one that is on its way already, once nobody is sending it any more: where it landed, or null where it did not. */
+export function whatCame(id: string): Promise<Landing | null> {
+  return new Promise((resolve) => {
+    let came: Landing | null = null, off = () => {};
+    const hear = (e: Event) => { const l = (e as CustomEvent<Landing>).detail; if (l?.id === id) came = l; };
+    const look = () => {
+      if (inFlight.has(id)) return;
+      window.removeEventListener(LANDED_EVENT, hear);
+      off();
+      resolve(came);
+    };
+    window.addEventListener(LANDED_EVENT, hear);
+    off = ladder.subscribe(look);
+    look();
+  });
+}
+
+let stills = 0;
+/** All of theirs is about to be deleted: nothing more sets off, and this is there once nothing is on its way, or after `most`. One that landed after the delete would be back. Call what it answers with when the delete is over. */
+export async function stillTheOutbox(most = 20_000): Promise<() => void> {
+  stills++;
+  if (inFlight.size) await new Promise<void>((resolve) => {
+    let off = () => {};
+    const over = () => { off(); clearTimeout(t); resolve(); };
+    const t = setTimeout(over, most);
+    off = ladder.subscribe(() => { if (!inFlight.size) over(); });
+  });
+  let on = true;
+  return () => { if (on) stills--; on = false; };
+}
+export const isOutboxStill = (): boolean => stills > 0;
 
 /**
  * One send, read to its answer. A caller that watches the stages

@@ -18,7 +18,7 @@ const REASONS = [
 export const AI_REPORT_COPY = {
   label: "Report this",
   title: "What’s wrong with it?",
-  line: "Your answer goes in an email to us, ready to send.",
+  line: "Your answer goes in an email, ready to send.",
   key: "Write the email",
   subject: "Report AI feedback",
   body: (where: string, id: string | null | undefined, reason?: string) =>

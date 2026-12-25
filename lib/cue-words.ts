@@ -23,13 +23,13 @@ export function cueTitle(cue: Pick<Cue, "kind" | "word">): string {
     case "filler":
       return `Pause where the ${q(cue.word)} was`;
     case "searching":
-      return "Pause between sentences";
+      return "Save the pause for the full stop";
     case "filled":
       return "Keep each pause silent";
     case "unheld":
       return "Pause once after a full sentence";
     case "restarts":
-      return "Pause, then finish the sentence";
+      return "Pause and finish the sentence";
     case "fast":
       return "Pause at every full stop";
     case "slow":
@@ -53,7 +53,7 @@ export function warmupLead(cue: Pick<Cue, "kind" | "word" | "last">): string {
     case "unheld":
       return "Last time, no pauses between sentences";
     case "restarts":
-      return `Last time, ${n} ${plural(n, "sentence restart", "sentence restarts")}`;
+      return `Last time, ${n} ${plural(n, "sentence", "sentences")} started twice`;
     case "fast":
     case "slow":
       return `Last time, ${n} words a minute`;

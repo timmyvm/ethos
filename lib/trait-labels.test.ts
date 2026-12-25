@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import { TRAITS } from "@/content/traits";
 import { sinceDayOneCard } from "@/lib/since-day-one";
 import { openingLine } from "./hostile-view";
-import { MEASURES } from "./metric-labels";
 import { computeMetrics, type RepMetrics } from "./metrics";
 import { skillRows } from "./numbers";
 import { cameraRows } from "./result-camera";
@@ -17,11 +16,13 @@ import {
 /*
  * One skill, one unit (E32). A label that reads as a skill's name claims to be
  * that skill, so it prints what that skill is measured in everywhere else: on
- * You, on a lesson and in Every number (lib/lesson-view.ts MEASURES).
+ * You, and in what made a score (lib/numbers.ts). A lesson says what was counted (lib/trait-sheet.ts countIn).
  */
 
 /** "Fillers / min" is "Fillers" a minute; a count in a recording has no rate. */
 const RATE = / \/ min$| a minute$/;
+/** The two that are ever said by the minute under a name of their own: two recordings, held against each other. */
+const MEASURES: Partial<Record<string, string>> = { fillers: "ums and likes a minute", pace: "words a minute" };
 
 function subject(label: string): string {
   return label.replace(RATE, "").trim().toLowerCase();

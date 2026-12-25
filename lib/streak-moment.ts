@@ -279,9 +279,9 @@ const OWN: Readonly<Record<number, string>> = {
   12: "It’s nearly off\nthe top of the screen.",
   13: "It won’t fit beside me\nany more.",
   14: "It goes right over my head now.",
-  29: "It’s short again.\nThe good bit’s the pattern.",
+  29: "It’s short again.\nBut look at the pattern.",
   50: "I’m going to need a bigger chair.",
-  100: "Three woven now.\nPeople think I knit.",
+  100: "Three bands now.\nPeople think I knit.",
   200: "Doorways are a problem.",
   365: "A whole year, out loud.\nPlease send snacks.",
 };
@@ -311,7 +311,7 @@ export function streakCheer(to: number): string {
   if (to > 365 && to % 365 === 0) return "Another year, out loud.\nMore snacks, please.";
   if (to <= FOUR_WEEKS) return ROUND[Math.max(0, to) % ROUND.length];
   const [bands, past] = [Math.floor(to / FOUR_WEEKS), to % FOUR_WEEKS];
-  return past % 2 ? `${asStart(inWords(past))} ${past === 1 ? "stripe" : "stripes"} past\nthe last band.` : `${asStart(inWords(FOUR_WEEKS - past))} more and that’s\n${inWords(bands + 1)} woven.`;
+  return past % 2 ? `${asStart(inWords(past))} ${past === 1 ? "stripe" : "stripes"} since\nthe last band.` : `${asStart(inWords(FOUR_WEEKS - past))} more and that’s\n${inWords(bands + 1)} bands.`;
 }
 
 /** What he says under the count, one thing: the best run passed, that they are back, or the day's own line. Where something saved it, that is over it (`savedBy`), and there is nothing to add. */

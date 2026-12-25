@@ -16,7 +16,8 @@
  * wider than the phone, when the page itself scrolls, when the key is off the screen,
  * when there are two orange keys, when Stop is not exactly where Record was, and when
  * something has a lip and cannot be pressed (scripts/check-press.mjs only sees the
- * first of these screens).
+ * first of these screens). The room itself, in any moment and with nobody to answer, is
+ * on a bench of its own: /workbench/hostile?at=asks&side=against (app/workbench/hostile).
  */
 import { mkdirSync, readFileSync } from "node:fs";
 
@@ -177,7 +178,7 @@ async function shoot(name, size, theme) { for (let left = 1; ; left--) if ((awai
 async function once(name, [w, h], theme, last) {
   const s = SCENES[name]; const wrong = []; const tag = `${name} ${w}x${h} ${theme}`;
   const browser = await browserFor(s.quiet ? QUIET : VOICE);
-  const { context, page, said } = await phone(browser, { w, h, theme, reduce: REDUCE, ...(s.ua ? { ua: IPHONE[s.ua] } : null) });
+  const { context, page, said } = await phone(browser, { w, h, theme, reduce: REDUCE, ...(s.ua ? { ua: IPHONE[s.ua] } : null), /* somebody who has not said yes to the two services: whoever has is never asked, whatever the server says */ ...(s.consent ? { set: F.UNASKED } : null) });
   await context.addInitScript(stand, { mic: s.mic ?? null, app: s.ua === "app" });
   /* the app, with Apple's shop in it */
   if (s.sold) await withStore(context, { storefront: "AU" });
@@ -199,7 +200,8 @@ async function once(name, [w, h], theme, last) {
     const out = []; const W = document.documentElement.clientWidth, H = window.innerHeight;
     if (document.documentElement.scrollHeight > H + 1) out.push(`the page scrolls (${document.documentElement.scrollHeight} of ${H})`);
     for (const el of document.querySelectorAll("main *")) { const r = el.getBoundingClientRect(); if (r.width && r.right > W + 1.5 && !el.closest(".demos,.hq-him,.tug-him,.rc-deck,svg") && getComputedStyle(el).visibility !== "hidden") { let p = el.parentElement, cut = false; while (p && p.tagName !== "MAIN") { if (/hidden|auto|scroll|clip/.test(getComputedStyle(p).overflowX)) { cut = true; break; } p = p.parentElement; } if (!cut) { out.push(`wider than the phone: ${el.tagName.toLowerCase()}.${String(el.className).split(" ")[0]} to ${Math.round(r.right)}`); break; } } }
-    for (const key of document.querySelectorAll("main .rec, main .shelf .key, main .pair .key, main .flow-stands > .key")) { const k = key.getBoundingClientRect(); if (getComputedStyle(key).visibility !== "hidden" && !key.closest("[inert]") && k.bottom > H) out.push(`the key is off the screen (${Math.round(k.bottom)} of ${H})`); }
+    /* (the side they did not take drops off the ledge, and is meant to) */
+    for (const key of document.querySelectorAll('main .rec, main .shelf .key, main .pair .key:not([aria-disabled="true"]), main .flow-stands > .key')) { const k = key.getBoundingClientRect(); if (getComputedStyle(key).visibility !== "hidden" && !key.closest("[inert]") && k.bottom > H) out.push(`the key is off the screen (${Math.round(k.bottom)} of ${H})`); }
     const orange = [...document.querySelectorAll('.key[data-tone="go"]:not([data-size]),.rec:not([data-on])')].filter((e) => !e.closest("[inert]") && e.getAttribute("aria-disabled") !== "true" && getComputedStyle(e).visibility !== "hidden" && !(document.querySelector("[role=dialog]") && !e.closest("[role=dialog]")));
     if (orange.length > 1) out.push(`${orange.length} orange keys`);
     for (const el of document.querySelectorAll("main *, [role=dialog] *")) {

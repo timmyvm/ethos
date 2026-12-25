@@ -209,7 +209,7 @@ export const LogSides = memo(function LogSides({ view, at, onMonth }: { view: Lo
         {waits === "sending" ? <Key busy>Send it</Key> : key ? <Key onClick={() => void send.send(box)}>{key}</Key> : <KeyLink href="/">Talk for a minute</KeyLink>}
       </LogEmpty>
     );
-  } else if (log.empty) body = <LogEmpty title="Nothing here yet" body="Your first one starts the line." pose="asleep"><KeyLink href="/">Talk for a minute</KeyLink></LogEmpty>;
+  } else if (log.empty) body = <LogEmpty title="Nothing here yet" body="Every recording you make is kept here." pose="asleep"><KeyLink href="/">Talk for a minute</KeyLink></LogEmpty>;
   else if (!line) {
     body = (
       <div className="log-short">

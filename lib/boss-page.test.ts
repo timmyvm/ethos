@@ -9,9 +9,9 @@ describe("what the boss says before anybody has taken him", () => {
   });
 
   it("is that there is one go, to whoever has one, and what beats him: all of his points, or a score over their last one's where there was one", () => {
-    expect(beatsHim(5, { last: null, once: true })).toEqual(["One go a week.", "All 5 beats him."]);
-    expect(beatsHim(5, { last: undefined, once: false })).toEqual(["All 5 beats him."]);
-    expect(beatsHim(4, { last: 602, once: true })).toEqual(["One go a week.", "All 4 beats him.", "So does a score over 602."]);
+    expect(beatsHim(5, { last: null, once: true })).toEqual(["One go a week.", "All 5 points beat him."]);
+    expect(beatsHim(5, { last: undefined, once: false })).toEqual(["All 5 points beat him."]);
+    expect(beatsHim(4, { last: 602, once: true })).toEqual(["One go a week.", "All 4 points beat him.", "So does a score over 602."]);
   });
 
   /* Somebody learnt five facts and was told then that nobody was marking them. */

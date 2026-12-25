@@ -38,9 +38,9 @@ export const WHAT_IT_IS: Record<TraitId | JudgedKey, string> = {
   pause: "A breath after a full sentence",
   repairs: "Sentences started twice",
   pace: "How fast you talk",
-  range: "How often a word comes round again",
+  range: "How many different words you use",
   structure: "A point, a reason and an ending",
-  credibility: "Saying it as if you know it",
+  credibility: "Giving them a reason to believe you",
   engagement: "Would they stay to the end?",
   confidence: "As sure at the end as at the start",
 };
@@ -129,7 +129,7 @@ export function skillRows(p: { metrics: RepMetrics; tier1: Tier1Scores; scored: 
 /** "2 phrases like “maybe” or “I guess”, no sentence restarts": what steadiness was counted from, after the moment it is about. */
 function counted(anchors: Tier2Anchors, restarts: number): string {
   const n = anchors.hedgeCount;
-  return `${n > 0 ? `${n}\u00a0${n === 1 ? "phrase" : "phrases"}` : "No phrases"} like “maybe” or “I guess”, ${restarts > 0 ? `${restarts}\u00a0sentence ${restarts === 1 ? "restart" : "restarts"}` : "no sentence restarts"}.`;
+  return `${n > 0 ? `${n}\u00a0${n === 1 ? "phrase" : "phrases"}` : "No phrases"} like “maybe” or “I guess”, ${restarts > 0 ? `${restarts}\u00a0${restarts === 1 ? "sentence" : "sentences"} started twice` : "no sentence started twice"}.`;
 }
 
 /** Another sentence after one of the coach's, which is often only their words in quotes. */

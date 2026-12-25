@@ -63,17 +63,26 @@ const SAID = ["app", "components", "lib", "content"].flatMap(files).flatMap(said
 const OLD: readonly [RegExp, string][] = [
   [/\bstreaks?\b/i, "days in a row"],
   [/\b(?:a|your|day-off|streak) freezes?\b|\bfreezes? (?:left|used|owned)\b/i, "a day off"],
-  [/\bEthos (?:score|index)\b|\bthe Index\b/i, "the Ethos number"],
+  /* the one out of 1000. A count of ums or days is a number, and so is what somebody says in an answer */
+  [/\bEthos (?:number|score|index)\b|\bthe Index\b|\b(?:your|a|the|first|last|best|no|its) numbers?\b(?= (?:out of 1000|today|yet|comes?|goes|is back))|\b(?:\d|N|three) numbers (?:a day|left)|\btoday’s (?:\d|N) numbers|\bnumbers? past\b|\brecordings with a number\b|\bnot a number\b/i, "a score"],
+  [/\bEvery number\b/, "What made 746"],
+  [/\bXP\b(?! earned$)/, "nothing: it is on no screen"],
   [/\b(?:filler control|verbal tics?|sentence restarts score|restarted sentences)\b/i, "Fillers, Restarts"],
+  [/\bsentence restarts?\b|\bsentences? restarted\b/i, "a sentence started twice"],
   [/\btraits?\b|\bdimensions?\b/i, "skill"],
   /* Hostile Q&A keeps its name, and what its opening is called with it */
   [/(?<!Hostile )\bQ&A\b/i, "Interrupted"],
   /* a count says what it counted: nobody has been told that a filler is an um */
   [/(?:\bN|\d|\bno|\bmore)(?: fewer)? fillers?\b/i, "ums and likes"],
-  [/\brun it back\b/i, "Again"],
+  [/\brun it back\b/i, "Say it again"],
+  /* free only ever means no money */
+  [/\bfree (?:tomorrow|again|on (?:mon|tues|wednes|thurs|fri|satur|sun)day)\b(?<!play it free.*)|\bnot open yet\b/i, "Opens tomorrow"],
+  [/\bslips?\b(?! (?:into|out|away|up))/i, "ums, likes and restarts"],
+  /* he is the one speaking, so it is written to him. The law and a receipt say we (NOT_COPY) */
+  [/\b(?:write to|email|reach) us\b/i, "Write to me"],
   /* what a fault was to them, and not whose machine it was. What the money routes answer in is theirs, and lib/billing-client.ts says it over again */
   [/\bserver\b(?! (?:page|side))/i, "Ethos didn’t answer"],
-  [/\bscored recordings\b/i, "numbers"],
+  [/\bscored recordings\b/i, "scores"],
   /* an opinion is somebody's take: "Give your take" */
   [/(?<!give |-)\b(?:a|the|this|that|your|my|each|every|another|first|second|last|next|new|no|two|three|N|\d+) takes?\b(?! (?:a|an|the|it|on|off|you|your|N|\d)\b)/i, "recording"],
 ];

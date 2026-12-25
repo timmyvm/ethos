@@ -45,10 +45,11 @@ export function secs(t: number): string {
   return `${(Math.round(t * 10) / 10).toFixed(1)}s`;
 }
 
-/** A run of seconds, whole once it is long: "22s", "8.5s". */
-function run(t: number): string {
-  return t >= 10 ? `${Math.round(t)}s` : secs(t);
-}
+/** To the tenth, and whole once it is long: "22", "8.5". */
+const toTenth = (t: number): string => (Math.round(t * 10) / 10).toFixed(1);
+const long = (t: number): string => (t >= 10 ? String(Math.round(t)) : toTenth(t));
+/** A run of seconds inside a sentence: "22 seconds". */
+const run = (t: number): string => `${long(t)}\u00a0seconds`;
 
 /** "An “um”", "A “like”". */
 function quoted(word: string): string {
@@ -62,7 +63,7 @@ export interface RoundReveal {
   eyebrow: string;
   /** The round's one number ("1.2s", "2.6s", "1:14"); null when there is none. */
   number: string | null;
-  /** Beside the number: what it measures ("held after he cut in"). */
+  /** Beside the number: what it measures ("held after I cut in"). */
   note: string | null;
   /** One sentence under it, when one helps. */
   line: string | null;
@@ -119,7 +120,7 @@ function verdictLine(f: CutInFact): string | null {
     case "long":
       return `Past ${DEAD_AIR_S}s it’s too long to count.`;
     case "through":
-      return "You kept talking through him.";
+      return "You kept talking through me.";
     default:
       return null;
   }
@@ -136,13 +137,13 @@ function qaReveal(game: Game, round: QaRound): RoundReveal {
   if (fired.length === 0) {
     const aim = firstAim(game, round.level);
     return {
-      eyebrow: "Demos didn’t get in",
+      eyebrow: "I never got in",
       number: null,
       note: null,
       line:
         aim === null
           ? `You stopped at ${clock(stoppedAt)}.`
-          : `You stopped at ${clock(stoppedAt)}. He cuts in after ${clock(aim)}.`,
+          : `You stopped at ${clock(stoppedAt)}. I cut in after ${clock(aim)}.`,
       win: false,
     };
   }
@@ -153,23 +154,23 @@ function qaReveal(game: Game, round: QaRound): RoundReveal {
   const keptTalking = (fired[fired.length - 1].spokeAfter ?? 0) >= SPOKE_AFTER_MIN_S;
   const eyebrow =
     fired.length === 1
-      ? `Demos cut in at ${clock(fired[0].at as number)}`
-      : `Demos cut in at ${clock(fired[0].at as number)} and ${clock(fired[1].at as number)}`;
+      ? `I cut in at ${clock(fired[0].at as number)}`
+      : `I cut in at ${clock(fired[0].at as number)} and ${clock(fired[1].at as number)}`;
 
   let line: string | null;
   if (f.verdict !== "held") {
     line = verdictLine(f);
   } else if (missedLater) {
-    line = `You stopped at ${clock(stoppedAt)}, before he cut in again.`;
+    line = `You stopped at ${clock(stoppedAt)}, before I cut in again.`;
   } else if (allHeld && !keptTalking) {
     const last = fired[fired.length - 1];
-    line = `You stopped ${Math.round(last.spokeAfter ?? 0)}s after he cut in.`;
+    line = `You stopped ${Math.round(last.spokeAfter ?? 0)}s after I cut in.`;
   } else if (fired.length > 1) {
     line = `Both held: ${fired.map((x) => secs(x.gap ?? 0)).join(" and ")}.`;
   } else if (f.cleanAfter !== null && f.cleanAfter >= 1) {
     /* Its subject named (the #427 review: "after it" pointed at nothing
        once the line stood apart from the number). */
-    line = `After Demos cut in at ${clock(f.at as number)}, you spoke ${run(f.cleanAfter)} clean.`;
+    line = `After that you spoke for ${run(f.cleanAfter)} without an um.`;
   } else {
     line = null;
   }
@@ -177,7 +178,7 @@ function qaReveal(game: Game, round: QaRound): RoundReveal {
   return {
     eyebrow,
     number: gapNumber(f),
-    note: f.verdict === "held" ? "held after he cut in" : "after he cut in",
+    note: f.verdict === "held" ? "held after I cut in" : "after I cut in",
     line,
     win: round.scorable && allHeld && !missedLater && keptTalking,
   };
@@ -333,7 +334,7 @@ export function ladderView(
 
 /** The level's best, as the record line writes it (M4). */
 function bestText(gameId: string, level: LevelN, v: number): string {
-  if (gameId === "qa") return run(v);
+  if (gameId === "qa") return long(v);
   if (gameId === "rush") return String(v);
   return `${v} at level ${level}`;
 }
@@ -353,12 +354,12 @@ export function bestMoment(p: {
   let a = bestText(p.gameId, p.level, p.now);
   let b = bestText(p.gameId, p.level, p.before);
   if (p.gameId === "qa" && a === b) {
-    a = secs(p.now);
-    b = secs(p.before);
+    a = toTenth(p.now);
+    b = toTenth(p.before);
   }
   const detail =
     p.gameId === "qa"
-      ? `${a.replace("s", "\u00a0seconds")} without an um after I cut in, past your ${b.replace("s", "")}`
+      ? `${a}\u00a0seconds without an um after I cut in, past your ${b}`
       : p.gameId === "rush"
         ? `${a} in a row, past your ${b}`
         : `${a}, past your ${p.before}`;

@@ -30,7 +30,7 @@ export const STORED: {
     // The loudness is 48 numbers a recording (lib/envelope.ts `voiceOf`, 0044_voice.sql): the groove it cuts is drawn from it.
     { label: "Your numbers", note: "Ums and likes, pauses, pace, how loud each part was, scores and stars." },
     { label: "Your progress", note: "Days in a row, days off, coins, points for each recording, the phrases saved from your recordings, and the sentence you warm up on next." },
-    { label: "Your answers", note: "What you told the introduction, and the plan built from it." },
+    { label: "Your answers", note: "What you told me at the start, and the plan made from it." },
     // "Your picture", not "the pose you wear": since #488 it is a photo or a pose, and a photo is kept in the private avatars bucket (app/api/avatar).
     { label: "Your account", note: "Your email, your name, your picture and your plan." },
     // lib/first-touch.ts: the utm_ tags and the in-app browser's name, kept by a web sign-up (user_metadata.first_touch). The privacy page's What we store.
@@ -49,7 +49,7 @@ export const STORED: {
     // lib/held.ts, lib/kept-count.ts, lib/cue-keys.ts and lib/words-client.ts: gone at sign-out (lib/clear-phone.ts).
     { label: "A copy of your numbers", note: "With your name and plan, so Ethos opens at once, with no signal too. And your next warm-up, and words you looked up." },
     // lib/answers.ts: they name their account, and settle with whoever signs in next (lib/answers-sync.ts).
-    { label: "Your answers", note: "What you told the introduction, your name too. They stay when you sign out." },
+    { label: "Your answers", note: "What you told me at the start, your name too. They stay when you sign out." },
     // A free trial's reminder (paywall v2, lib/native-reminders.ts TRIAL_ID) holds its day and the trial's end, and outlives Off and account deletion: the privacy page says so.
     { label: "Reminders in the iPhone app", note: "The hour they ring at, and a free trial’s dates once its reminder is set." },
   ],

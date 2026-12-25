@@ -16,6 +16,7 @@ import { heldSpine } from "./client-data";
 import { allGone } from "./going";
 import { restoreHeld } from "./held";
 import { rebook } from "./recording-delete";
+import { stillTheOutbox } from "./rep-outbox";
 import { spend } from "./spent";
 import { supabaseBrowser } from "./supabase-browser";
 
@@ -37,6 +38,12 @@ export async function deleteAllRecordings(): Promise<DeleteRecordingsResult> {
   const me = data.session?.user?.id ?? null;
   /* A token that has run out with nobody there to renew it is not signed out. */
   if (!token) return { ok: false, error: unread && !sessionOver(unread) ? "That didn’t go through. Nothing was deleted, so try again." : "You’re signed out, so nothing was deleted. Sign in, then try again." };
+  /* and one that is on its way from this phone would land after they were all gone, and be the one that was not */
+  const over = await stillTheOutbox();
+  try { return await deleteThem(token, me); } finally { over(); }
+}
+
+async function deleteThem(token: string, me: string | null): Promise<DeleteRecordingsResult> {
   let res: Response;
   try {
     res = await fetch("/api/recordings", { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });

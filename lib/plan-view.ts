@@ -866,7 +866,7 @@ export const NEWS_COPY = {
   title: "Your payment’s in",
   soon: "Premium turns on by itself, usually within a minute.",
   slow: "It’s taking longer than it should. Your money is safe.",
-  write: "Write to us",
+  write: "Write to me",
 } as const;
 
 // The price-drop moment -----------------------------------------------------

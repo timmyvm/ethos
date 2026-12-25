@@ -116,7 +116,7 @@ export function placeWords(r: Pick<TraitReading, "id" | "percentile">): string {
     case "fillers":
       return `Fewer ums ${than}`;
     case "repairs":
-      return `Fewer sentence restarts ${than}`;
+      return `Fewer sentences started twice ${than}`;
     case "pace":
       return `Nearer an easy pace ${than}`;
     case "range":

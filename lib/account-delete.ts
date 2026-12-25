@@ -107,7 +107,7 @@ export async function deleteAccountEverything(db: SupabaseClient, userId: string
   // Every page of them (lib/recordings-read.ts): the cascade takes every
   // row, so a path left unread is audio nobody can reach again.
   const read = await readAccountRecordings(db, userId);
-  if (!read.ok) return fail(502, "Couldn’t list your recordings. Nothing was deleted.");
+  if (!read.ok) return fail(502, "Your recordings didn’t load, so nothing was deleted. Try again in a minute.");
 
   const { data: plan, error: planError } = await db
     .from("billing")

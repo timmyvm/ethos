@@ -141,11 +141,11 @@ const drawnAndAsked = () => {
   await page.waitForSelector("main");
   // Once its numbers are drawn and the phone is idle, Today reads You's
   // XP into what the visit holds (#508, lib/warm-you.ts).
-  const xpRead = page.waitForRequest((r) => r.url().includes("/rest/v1/xp_events"), { timeout: 15000 }).then(() => true, () => false);
+  const xpRead = page.waitForRequest((r) => r.url().includes("/rest/v1/xp_events"), { timeout: 6000 }).then(() => true, () => false);
   const coldBones = await bones(page);
   ok("a cold open of Today still shows its skeleton first", coldBones > 0, `${coldBones} bones`);
   await settled(page);
-  ok("Today, once drawn, reads You's XP for it (#508)", await xpRead);
+  ok("and nothing reads XP: it is on no screen (#954)", !(await xpRead));
   await page.waitForFunction(() => window.__sayAskedAt !== null, null, { timeout: 15000 }).catch(() => {});
   const when = await page.evaluate(() => ({ drawn: window.__todayDrawnAt, say: window.__sayAskedAt }));
   ok(
@@ -200,7 +200,7 @@ for (const tab of TABS) {
   if (tab.href === "/you") {
     /* No Today drew in this visit: the row reads for itself (#507). */
     const landed = await page
-      .waitForFunction(() => /\d saved|Better words for what you said/.test(document.querySelector("[data-look='say-door']")?.textContent ?? ""), null, { timeout: 15000 })
+      .waitForFunction(() => /\d phrases?|say out loud/.test(document.querySelector("[data-look='say-door']")?.textContent ?? ""), null, { timeout: 15000 })
       .then(() => true, () => false);
     ok("You cold: Say it better's row reads for itself and lands, with no Today drawn", landed);
   }

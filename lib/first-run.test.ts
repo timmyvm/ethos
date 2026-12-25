@@ -45,7 +45,7 @@ describe("the page for a phone that has said it is under 16", () => {
     expect(form).not.toMatch(/AGE_STOP/);
   });
   it("says who can help somebody who pressed the wrong one, and never sends anybody to what Ethos is", () => {
-    expect(AGE_STOP).toEqual({ title: "Ethos is for 16 and up", line: "Come back\u00a0when you’re\u00a016. I’ll save your seat.", slip: "Pressed the wrong one? Write to", write: "hello@speakethos.com", action: "Write to us" });
+    expect(AGE_STOP).toEqual({ title: "Ethos is for 16 and up", line: "Come back\u00a0when you’re\u00a016. I’ll save your seat.", slip: "Pressed the wrong one? Write to", write: "hello@speakethos.com", action: "Write to me" });
     expect(shut).toContain("href: `mailto:${AGE_STOP.write}`");
     expect(shut).not.toMatch(/\/about|tone="go"/);
     /* a key that goes out of the app is the plain one */

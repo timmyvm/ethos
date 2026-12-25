@@ -20,7 +20,7 @@ import { deviceChoice } from "@/lib/picture-client";
 import { adoptAccountPose, wearPose } from "@/lib/pose-save";
 import { readPrefs, writePrefs } from "@/lib/prefs";
 import { playSound } from "@/lib/sound";
-import { ALL_OF_IT, ASK_FOR, buyFailed, cameFrom, firstUp, gotWords, inShop, itemById, keyNow, lineOf, newsOf, ownedFrom, reasonFor, sellsFrom, stands, theirs, timesBought, type ShopItem } from "@/lib/shop";
+import { ALL_OF_IT, HAD_IT, ASK_FOR, buyFailed, cameFrom, firstUp, gotWords, inShop, itemById, keyNow, lineOf, newsOf, ownedFrom, reasonFor, sellsFrom, stands, theirs, timesBought, type ShopItem } from "@/lib/shop";
 import { useOnline } from "@/lib/use-online";
 
 /** Two of them on one line where there is room, and never broken in the middle of the first. */
@@ -159,17 +159,18 @@ export default function ShopPage() {
   }
 
   /**
-   * Null when it is theirs, else what the line says. `since`: a first try's answer was lost, and this is how
-   * many of it they had before that. It may have gone through, so what the server has written down is read
-   * first: if it is theirs, nothing is spent again, and if nobody can say, nothing is spent either.
+   * Null when it is theirs, else what the line says. What the server has written down is read before a coin
+   * is spent, because all it checks is the price and the coins: with the Shop open on a phone and on a
+   * laptop the same hat could be paid for twice. `had` is one they got on the other. `since`: a first try's
+   * answer was lost, and this is how many of it they had before that: it may have gone through, and then
+   * nothing is spent again. If nobody can say, nothing is spent either.
    */
-  async function spend(item: ShopItem, since: number | null): Promise<{ says: string; since: number | null } | null> {
-    const before = since ?? timesBought(ledger ?? [], item);
-    if (since !== null) {
-      const first = await readable(fetchWholeLedger);
-      if (!first.ok) return { says: buyFailed("", false), since };
-      if (timesBought(first.data, item) > since) return null;
-    }
+  async function spend(item: ShopItem, since: number | null): Promise<"had" | { says: string; since: number | null } | null> {
+    const first = await readable(fetchWholeLedger);
+    if (!first.ok) return { says: buyFailed("", since === null), since };
+    if (since !== null && timesBought(first.data, item) > since) return null;
+    if (since === null && item.kind !== "utility" && ownedFrom(first.data).ids.has(item.id)) { setLedger(first.data); return "had"; }
+    const before = since ?? timesBought(first.data, item);
     const res = await spendCoins(reasonFor(item), item.price).catch(() => ({ ok: false, detail: "" }));
     if (res.ok) return null;
     const short = res.detail === "not enough coins";
@@ -184,6 +185,12 @@ export default function ShopPage() {
     setBusy(true);
     setWrong(null);
     const answer = await spend(item, since);
+    if (answer === "had") {
+      if (item.kind === "wear") dress(item, false);
+      else wear(item.id);
+      setBusy(false);
+      return setNews(HAD_IT);
+    }
     if (answer !== null) {
       haptic("error");
       setBusy(false);

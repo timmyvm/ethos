@@ -15,7 +15,6 @@ import { SKILLS } from "./life";
 import { computeMetrics, type RepMetrics } from "./metrics";
 import { coachRows, skillRows } from "./numbers";
 import { plainLine } from "@/components/press/Bubble";
-import { MEASURES } from "./metric-labels";
 import { UNITS } from "./path";
 import { SKILL_STEPS, saysOf } from "./skill-walk";
 import { tipLabel } from "./tip-labels";
@@ -28,7 +27,7 @@ import { TRAITS } from "./traits";
 /*
  * One name for restarts (#502, Timothy 18 Nov: "I don't really
  * understand restarts either"). A sentence the speaker began, broke off
- * and started again is a "sentence restart" wherever it is counted or
+ * and started again is a "sentence started twice" wherever it is counted or
  * explained. Three readers read eight labels cold; "Restarts" alone read
  * as restarting the recording, "Self-corrections" as grammar fixes, and
  * "Restart control" was a second name for the same count. So the word
@@ -88,7 +87,7 @@ function sweep(): string[] {
   for (const t of Object.values(TRAIT)) {
     add(t.name, t.why, t.walkthrough.ask, t.walkthrough.before.name, t.walkthrough.after.name, t.walkthrough.note);
     /* the skill told, after its short name, which is the one word on the record too (lib/life.ts SKILLS) */
-    add(...SKILL_STEPS.map((step) => plainLine(saysOf(t.id, step).split("\n").at(-1)!)), MEASURES[t.id]);
+    add(...SKILL_STEPS.map((step) => plainLine(saysOf(t.id, step).split("\n").at(-1)!)));
     add(placeWords({ id: t.id, percentile: 40 }));
   }
   for (const t of TRAITS) add(t.name);
@@ -120,14 +119,14 @@ describe("one name for restarts (#502)", () => {
 
   it("finds the lines", () => {
     expect(lines.length).toBeGreaterThan(200);
-    expect(lines.filter((s) => /sentence restarts?/i.test(s)).length).toBeGreaterThan(10);
+    expect(lines.filter((s) => /sentences? (?:you )?started twice/i.test(s)).length).toBeGreaterThan(5);
   });
 
   it("never says Restart control or Self-corrections", () => {
     for (const s of lines) expect(s, s).not.toMatch(OLD_NAMES);
   });
 
-  it("never says a bare restart: a count is always of sentence restarts, and the word alone is the skill", () => {
+  it("never says a bare restart: a count is always of sentences started twice, and the word alone is the skill", () => {
     for (const s of lines) expect(s.replace(NAMED, ""), s).not.toMatch(BARE_NOUN);
     for (const s of lines) expect(s, s).not.toMatch(WORDS_OF_489);
   });
@@ -147,7 +146,7 @@ describe("one name for restarts (#502)", () => {
   it("is always about a sentence, in what he heard, in the answer to it and in a level of it", () => {
     for (const n of [0, 1, 2, 3, 12]) {
       expect(heardOf({ trait: "repairs", metrics: { ...computeMetrics([], 62), repairCount: n, fillerCount: 0, substance: SAID_WELL } as RepMetrics, scorable: true, cue: n ? ({ cue: { kind: "restarts", word: null }, answer: null } as never) : null })?.title, String(n)).toMatch(n ? /finish the sentence/ : /sentence/);
-      expect(answerFact({ kind: "restarts", word: null, now: n, before: 5, held: n < 5 }).label).toBe(n === 1 ? "sentence restarted" : "sentences restarted");
+      expect(answerFact({ kind: "restarts", word: null, now: n, before: 5, held: n < 5 }).label).toBe(n === 1 ? "sentence started twice" : "sentences started twice");
     }
     /* getting better at it is fewer of them, and says so */
     expect(fewer()).toMatchObject({ key: "repairs", title: "Fewer restarts", line: expect.stringMatching(/ to 0 a minute$/) });
@@ -192,22 +191,22 @@ describe("one name, one number (the review of #502)", () => {
     /* countRestarts adds every "I mean", "wait no" and "sorry" to the
        row's count; the take below had 1 restart and 2 of those. */
     expect(skillRows({ metrics: take(1), tier1: TIER1, scored: true }).find((r) => r.key === "repairs")?.value).toBe("1");
-    expect(steady(take(1), 3)).toMatch(/2\u00a0phrases like “maybe” or “I guess”, 1\u00a0sentence restart\.$/);
-    expect(steady(take(0), 2)).toMatch(/“I guess”, no sentence restarts\.$/);
+    expect(steady(take(1), 3)).toMatch(/2\u00a0phrases like “maybe” or “I guess”, 1\u00a0sentence started twice\.$/);
+    expect(steady(take(0), 2)).toMatch(/“I guess”, no sentence started twice\.$/);
     /* No line ends on a bare count: the number keeps its word. */
-    expect(steady(take(3), 3)).toContain("3\u00a0sentence restarts");
+    expect(steady(take(3), 3)).toContain("3\u00a0sentences started twice");
   });
 
   it("keeps the judge's count where no Restarts row is drawn", () => {
     const before = { pause: 72, fillers: 55, pace: 93, range: 66 };
     expect(skillRows({ metrics: take(0), tier1: before, scored: true }).some((r) => r.key === "repairs")).toBe(false);
-    expect(steady(take(0), 3, before)).toMatch(/3\u00a0sentence restarts\.$/);
+    expect(steady(take(0), 3, before)).toMatch(/3\u00a0sentences started twice\.$/);
   });
 
   it("never says how many where a stored score of 0 cannot say", () => {
     const row = skillRows({ metrics: take(4, { repairsAtLeast: true }), tier1: TIER1, scored: true }).find((r) => r.key === "repairs")!;
     expect([row.value, row.why.startsWith("At least 3 a minute.")]).toEqual(["3+", true]);
-    expect(steady(take(4, { repairsAtLeast: true }), 6)).toMatch(/6\u00a0sentence restarts\.$/);
+    expect(steady(take(4, { repairsAtLeast: true }), 6)).toMatch(/6\u00a0sentences started twice\.$/);
   });
 
   it("opens no tip with an order to restart, and never calls a restart not an error", () => {

@@ -35,9 +35,11 @@ export function Row({ title, line, picture, plays, tall = false, href, onGo, onP
   look: string;
 }) {
   const second = useSecondTap();
+  /* beside a key the smallest phone has no room for the day, which "That’s today done" says over it: two lines of it came out of the record's room, and the record out of its place */
+  const day = plays ? title.search(/ today$/) : -1;
   const inside = (
     <>
-      <span className="min-w-0 flex-1"><b>{title}</b>{typeof line === "string" ? <small>{line}</small> : line}</span>
+      <span className="min-w-0 flex-1"><b>{day < 0 ? title : <>{title.slice(0, day)}<span className="roomy"> today</span></>}</b>{typeof line === "string" ? <small>{line}</small> : line}</span>
       {picture ? <span className="up-next-pic" aria-hidden="true">{picture}</span> : null}
       {href || onPress ? <Chevron /> : null}
     </>

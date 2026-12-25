@@ -542,16 +542,16 @@ function WrongPair({ email }: { email: string }) {
 
 /**
  * What a sign-in that failed for a reason Ethos can't name says (lib/auth.ts
- * `SIGN_IN_FAILED`): its "email us" is the door itself, a mail to Ethos that says
+ * `SIGN_IN_FAILED`): its "write to me" is the door itself, a mail to Ethos that says
  * where it came from.
  */
 function SignInFailed() {
-  const at = SIGN_IN_FAILED.lastIndexOf("email us");
+  const at = SIGN_IN_FAILED.lastIndexOf("write to me");
   return (
     <>
       {curly(SIGN_IN_FAILED.slice(0, at))}
-      <a data-look="auth-email-us" href={problemMailto("sign in")} className={PRESSED_IN_A_LINE}>email us</a>
-      {SIGN_IN_FAILED.slice(at + "email us".length)}
+      <a data-look="auth-email-us" href={problemMailto("sign in")} className={PRESSED_IN_A_LINE}>write to me</a>
+      {SIGN_IN_FAILED.slice(at + "write to me".length)}
     </>
   );
 }

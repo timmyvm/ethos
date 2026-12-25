@@ -238,7 +238,7 @@ export function noVerdict(p: { online: boolean; status?: number; data?: unknown;
     kept: true,
     held: false,
     title: "The verdict didn’t come back",
-    body: p.online ? "Your opening and both answers are still on this screen. Ask him again." : "You’re offline. Your opening and both answers are still on this screen.",
+    body: p.online ? "Your opening and both answers are still on this screen. Ask me again." : "You’re offline. Your opening and both answers are still on this screen.",
     tap: { kind: "send", label: p.online ? "Get the verdict" : WAITING_FOR_NETWORK, disabled: !p.online },
     links: [],
     play: SEND_AGAIN,
@@ -252,7 +252,7 @@ export function noVerdict(p: { online: boolean; status?: number; data?: unknown;
 export function leaveRound(p: { turn: number; at: "live" | "sending" | "kept" | "his"; /** on a plan that counts rounds */ counted: boolean; inLog: boolean | null }): { title: string; line: string; stay: string } {
   const stay = p.at === "live" ? "Keep talking" : "Stay";
   if (p.turn === 0) {
-    const round = !p.counted ? "" : p.at === "sending" ? "He’s reading it now, so the round is used." : "You keep the round.";
+    const round = !p.counted ? "" : p.at === "sending" ? "I’m reading it now, so the round is used." : "You keep the round.";
     return { title: "Leave without this one?", line: [p.at === "kept" ? "It’s only on this screen, so it goes." : "This recording goes.", round].filter(Boolean).join(" "), stay };
   }
   const log = p.inLog === false ? "" : p.inLog ? "Your opening stays in your Log." : "Your opening still goes to your Log.";

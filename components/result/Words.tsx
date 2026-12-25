@@ -23,7 +23,8 @@ import { WordSheet } from "@/components/WordSheet";
 import { heardFrom, lastBefore, type Better, type Spoken } from "@/lib/result-words";
 import { curly } from "@/lib/typeset";
 import type { WordAnswer } from "@/lib/words";
-import { answerFor, askFor, heldAnswer } from "@/lib/words-client";
+import { AI_CONSENT_STATUS } from "@/lib/ai-consent";
+import { WordsUnavailable, answerFor, askFor, heldAnswer } from "@/lib/words-client";
 
 const at = (s: Spoken) => (s.kind === "text" ? null : s.at);
 const chip = (s: Spoken | undefined): boolean => s?.kind === "um" || s?.kind === "pause" || s?.kind === "again";
@@ -32,6 +33,10 @@ const NEAR_S = 0.12;
 
 const askOf = ({ unit }: Better) => askFor(unit.display, unit.sentence, unit.inSentence);
 const swapped = (a: WordAnswer | null | undefined): WordAnswer | null => (a?.verdict === "swap" && a.alternatives.length ? a : null);
+/** Said on its sheet where a better one could not be looked up. */
+const MISSED = "I couldn’t look that one up.";
+const NO_SIGNAL = "I need a signal to look that one up.";
+
 /**
  * Which of them have a better one. What came with the recording and what this phone has been told
  * already is known from the first frame. The others may have: that is asked when one is pressed and
@@ -46,12 +51,12 @@ function useBetter(words: readonly Spoken[]) {
   const known = useMemo(() => new Map(some.flatMap(({ i, better }) => { const a = better.known ?? heldAnswer(askOf(better)); return a ? [[i, swapped(a)] as const] : []; })), [some]);
   const asks = useRef<AbortController | null>(null);
   useEffect(() => () => asks.current?.abort(), [some]);
-  /** What there is to say about it, asked if it has to be. Undefined where nobody could be, and then its line stays. */
-  const ask = useCallback(async (i: number, better: Better): Promise<WordAnswer | null | undefined> => {
+  /** What there is to say about it, asked if it has to be: the better ones, null where it was the right word, or a line of why nobody could say. Undefined where they said Not now, or pressed another. */
+  const ask = useCallback(async (i: number, better: Better): Promise<WordAnswer | string | null | undefined> => {
     asks.current?.abort();
     const mine = (asks.current = new AbortController());
-    const a = await answerFor(askOf(better), mine.signal).catch(() => undefined);
-    if (mine.signal.aborted || a === undefined) return undefined;
+    const a = await answerFor(askOf(better), mine.signal).catch((e: unknown) => (!(e instanceof WordsUnavailable) ? MISSED : e.status === AI_CONSENT_STATUS ? undefined : e.offline ? NO_SIGNAL : MISSED));
+    if (mine.signal.aborted || a === undefined || typeof a === "string") return mine.signal.aborted ? undefined : a;
     setTold((was) => new Map(was).set(i, swapped(a)));
     return swapped(a);
   }, []);
@@ -75,7 +80,13 @@ export function Words({ words: said, take, sound, seconds, repId = null, doorToW
   const words = useMemo(() => said.map((w, i): Spoken => (w.kind === "word" && w.better && known.get(i) === null ? { ...w, better: null } : w)), [said, known]);
   /** the one that is being asked about */
   const [asking, setAsking] = useState<number | null>(null);
-  const [open, setOpen] = useState<{ better: Better; answer: WordAnswer; part: { from: number; until: number } | null; i: number } | null>(null);
+  const [open, setOpen] = useState<{ better: Better; answer: WordAnswer | string; part: { from: number; until: number } | null; i: number } | null>(null);
+  /** Asks, and shows what came of it. One that was the right word has sounded, and that is all: its sheet is only up if it was tried again on it. */
+  const look = (i: number, better: Better, part: { from: number; until: number } | null) => ask(i, better).then((answer) => {
+    setAsking((was) => (was === i ? null : was));
+    if (answer) setOpen({ better, answer, part, i });
+    else if (answer === null) setOpen((was) => (was?.i === i ? null : was));
+  });
   const [current, setCurrent] = useState(0);
   const els = useRef(new Map<number, HTMLElement>());
   const plays = take.playable;
@@ -113,10 +124,10 @@ export function Words({ words: said, take, sound, seconds, repId = null, doorToW
     if (w.kind === "word" && w.better) {
       const { better } = w, alone = part?.until === undefined ? null : { from: part.from, until: part.until };
       if (alone) take.play(alone.from, alone.until);
-      const has = known.get(i), show = (answer: WordAnswer) => setOpen({ better, answer, part: alone, i });
-      if (has) return show(has);
+      const has = known.get(i);
+      if (has) return setOpen({ better, answer: has, part: alone, i });
       setAsking(i);
-      return void ask(i, better).then((a) => { setAsking((was) => (was === i ? null : was)); if (a) show(a); });
+      return void look(i, better, alone);
     }
     if (!part) return;
     /* it is this one that is sounding: that is the press that stops it */
@@ -150,7 +161,7 @@ export function Words({ words: said, take, sound, seconds, repId = null, doorToW
           return <span key={i} {...bind(i)} data-better={w.better ? "" : undefined} aria-haspopup={w.better ? "dialog" : undefined} data-open={open?.i === i || asking === i ? "" : undefined} aria-busy={asking === i || undefined} className="spoken">{w.better ? <><u>{curly(w.text)}</u><span className="sr-only">, has a better one</span>{curly(w.stop)}</> : curly(w.text + w.stop)}</span>;
         })}
       </div>
-      {open ? <WordSheet unit={open.better.unit} answer={open.answer} take={plays ? take : null} part={open.part} repId={repId} doorToWords={doorToWords} onClose={() => setOpen(null)} /> : null}
+      {open ? <WordSheet unit={open.better.unit} answer={open.answer} take={plays ? take : null} part={open.part} repId={repId} doorToWords={doorToWords} onRetry={() => look(open.i, open.better, open.part)} onClose={() => setOpen(null)} /> : null}
     </>
   );
 }

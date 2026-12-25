@@ -91,7 +91,7 @@ export function PutYourName({ score, groove, returnTo, line, waiting = false, on
       <Label score={score} groove={groove} name={name} onName={setName} onSigned={sign} waiting={waiting} />
       <Foot hidden={waiting}>
         {ways.any
-          ? <Key busy={asking && !loaded} onClick={() => { (document.activeElement as HTMLElement | null)?.blur?.(); sign(); setAsking(true); }} aria-haspopup="dialog">Keep it</Key>
+          ? <Key busy={asking && !loaded} onClick={(e) => { /* off the label, so the phone puts its keys away, and on to what they come back to when the ways in are shut */ e.currentTarget.focus({ preventScroll: true }); sign(); setAsking(true); }} aria-haspopup="dialog">Keep it</Key>
           : <KeyLink href={`${authHref("signup", returnTo)}#email`} onClick={sign}>Keep it</KeyLink>}
         {onLater ? <Key tone="quiet" onClick={() => { sign(); markLater(); onLater(); }}>Later</Key> : null}
       </Foot>

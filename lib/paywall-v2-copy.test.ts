@@ -283,7 +283,7 @@ describe("which states say the trial's dates", () => {
 /* One answer for everybody, so Help reads no plan to give it. */
 describe("How do I cancel Premium?, as Help says it", () => {
   it("is true of a plan bought on the web, of Apple's and of a free trial, by the names of the rows that do it", () => {
-    expect(CANCEL_HELP).toBe("Settings, Plan. The last row there is Cancel Premium, or Manage it with Apple if Apple bills you. Premium stays on until the time you have is up.");
+    expect(CANCEL_HELP).toBe("Settings, Plan, then Cancel Premium, or Manage it with Apple. It stays on until what you’ve paid for runs out. After a declined payment, it ends at once.");
     expect(CANCEL_HELP).toContain(MANAGE_COPY.cancel);
     expect(CANCEL_HELP).toContain(MANAGE_COPY.apple);
     /* it is read in the app too: no way to pay is named (3.1.1) */

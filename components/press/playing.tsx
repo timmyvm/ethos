@@ -58,6 +58,13 @@ function takeFloor(stop: () => void, el: unknown = null): void {
   if (was && was.stop !== stop) was.stop();
 }
 const leaveFloor = (stop: () => void) => { if (has?.stop === stop) has = null; };
+/** A microphone is about to open: whatever is sounding stops, and one whose link is still on its way is called off. Their own voice out of the speaker would be heard as them, and scored. */
+export function hushFloor(): void {
+  has?.stop();
+  for (const m of document.querySelectorAll<HTMLMediaElement>("audio, video")) if (!m.muted && !m.paused) m.pause();
+}
+/** Nothing begins to sound while one is open. */
+const micOpen = () => !!document.querySelector("[data-live]");
 
 /** this near the end of it, it has finished */
 const END_S = 0.06;
@@ -111,6 +118,7 @@ export function useRecording(src: string | null | (() => Promise<string | null>)
   const start = useCallback(() => {
     const el = a.current;
     if (!el || !want.current) return;
+    if (micOpen()) return stop.current();
     el.currentTime = Math.max(0.001, from + place.current);
     hushOthers(document.querySelectorAll<HTMLMediaElement>("audio, video"), el);
     setAudioSession("playback");
@@ -124,7 +132,7 @@ export function useRecording(src: string | null | (() => Promise<string | null>)
 
   const play = useCallback((at?: number) => {
     const el = a.current;
-    if (!el) return;
+    if (!el || micOpen()) return;
     if (at !== undefined) place.current = at;
     if (place.current >= seconds - END_S) place.current = 0;
     want.current = true;
@@ -269,7 +277,7 @@ export function useSaying(told: { words: readonly PlayedWord[]; seconds: number 
   useEffect(() => () => { if (began.current !== null) quit.current(); }, [words]);
   const play = useCallback((from?: number) => {
     /* never into a microphone: it would hear him, and score him */
-    if (document.querySelector("[data-live]")) return;
+    if (micOpen()) return;
     const at = from ?? now();
     const start = at >= seconds - END_S ? 0 : at;
     timers.current.forEach((id) => window.clearTimeout(id));

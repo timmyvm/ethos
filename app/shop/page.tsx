@@ -117,9 +117,18 @@ export default function ShopPage() {
     });
   }
 
-  /** Null when it is theirs, else what the line says. */
-  async function spend(item: ShopItem): Promise<string | null> {
-    const before = timesBought(ledger ?? [], item);
+  /**
+   * Null when it is theirs, else what the line says. `since`: a first try's answer was lost, and this is how
+   * many of it they had before that. It may have gone through, so what the server has written down is read
+   * first: if it is theirs, nothing is spent again, and if nobody can say, nothing is spent either.
+   */
+  async function spend(item: ShopItem, since: number | null): Promise<{ says: string; since: number | null } | null> {
+    const before = since ?? timesBought(ledger ?? [], item);
+    if (since !== null) {
+      const first = await readable(fetchWholeLedger);
+      if (!first.ok) return { says: buyFailed("", false), since };
+      if (timesBought(first.data, item) > since) return null;
+    }
     const res = await spendCoins(reasonFor(item), item.price).catch(() => ({ ok: false, detail: "" }));
     if (res.ok) return null;
     const short = res.detail === "not enough coins";
@@ -127,16 +136,17 @@ export default function ShopPage() {
     const rows = short ? null : await readable(fetchWholeLedger);
     if (rows?.ok && timesBought(rows.data, item) > before) return null;
     if (short) void load(true);
-    return buyFailed(res.detail, short || !!rows?.ok);
+    const sure = short || !!rows?.ok;
+    return { says: buyFailed(res.detail, sure), since: sure ? null : before };
   }
-  async function buy(item: ShopItem) {
+  async function buy(item: ShopItem, since: number | null = null) {
     setBusy(true);
     setWrong(null);
-    const answer = await spend(item);
+    const answer = await spend(item, since);
     if (answer !== null) {
       haptic("error");
       setBusy(false);
-      return setWrong({ says: answer, again: () => void buy(item) });
+      return setWrong({ says: answer.says, again: () => void buy(item, answer.since) });
     }
     /* The coins go down one at a time and the mirror goes over as the last of them do. What the server has made of it is read once it has: read before, a day off was in its place before it was paid for, and then there were two. */
     const wait = still() ? 0 : Math.max(0, item.price * COIN_MS - TURN_MS);

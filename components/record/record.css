@@ -39,7 +39,8 @@
 
 /* The day is lit. The orange goes once round the deck from the needle, the label turns over to it as it closes, and then it comes up. Until it does it is only a picture of a record, as they left it. */
 @property --rc-lit { syntax: "<number>"; inherits: false; initial-value: 1; }
-.rc:is([data-act="waits"], [data-act="lights"]) .rc-disc { background: conic-gradient(from calc(var(--needle) * 1deg + 90deg), var(--go) calc(var(--rc-lit) * 1turn), var(--edge) 0); }
+/* the 1 is said for an iPhone that does not know @property (before 16.4): without it the deck has no colour while it is lit */
+.rc:is([data-act="waits"], [data-act="lights"]) .rc-disc { --rc-lit: 1; background: conic-gradient(from calc(var(--needle) * 1deg + 90deg), var(--go) calc(var(--rc-lit) * 1turn), var(--edge) 0); }
 .rc[data-act="waits"] .rc-disc { --rc-lit: 0; }
 .rc[data-act="waits"] .rc-paper { background: var(--paper); }
 .rc[data-act="waits"] .rc-label > span, .rc[data-act="waits"] .rc-next { visibility: hidden; }

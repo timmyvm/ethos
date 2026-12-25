@@ -31,17 +31,17 @@ describe("a take kept on this device", () => {
     for (const o of [out({ status: 500, tries: 4 }), out({ status: 200, tries: 1 }), out({ status: 0, tries: 4 })]) {
       expect(o.cause).toBe("server");
       expect(o.title).toBe("Your 0:41 is safe");
-      expect(o.body).toBe("It’s on this phone. It sends itself as soon as it can.");
+      expect(o.body).toBe("It’s on this phone. It sends itself next time you open Ethos.");
       expect(o.tap).toEqual({ kind: "send", label: "Send it now", disabled: false });
     }
-    expect(out({ status: 500, here: "device" }).body).toBe("It’s on this device. It sends itself as soon as it can.");
+    expect(out({ status: 500, here: "device" }).body).toBe("It’s on this device. It sends itself next time you open Ethos.");
   });
 
   it("503: scoring is down, the same tap and the same way on", () => {
     const o = out({ status: 503, tries: 4 });
     expect(o.cause).toBe("down");
     expect(o.title).toBe("Your 0:41 is safe");
-    expect(o.body).toBe("Scoring is down right now. It’s on this phone, and it sends itself as soon as it can.");
+    expect(o.body).toBe("Scoring is down right now. It’s on this phone, and it sends itself next time you open Ethos.");
     expect(o.tap).toEqual({ kind: "send", label: "Send it now", disabled: false });
     expect(o.links.map((l) => l.label)).toEqual(["Record a new one"]);
   });

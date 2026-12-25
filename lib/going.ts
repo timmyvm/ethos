@@ -69,6 +69,12 @@ export function beginGoing(id: string, sent: string | null = null, was?: Used): 
   offering.add(id);
 }
 
+/** Still being offered back here, so no other tab finishes it under them (lib/recording-delete.ts OFFER_MS). Whose it is stays as it was: another account may have signed in beside it since. */
+export function stillOffering(): void {
+  const all = going();
+  if (all.some((g) => offering.has(g.id))) keep(all.map((g) => (offering.has(g.id) ? { ...g, at: Date.now() } : g)));
+}
+
 /** The offer has gone, or they left it standing: it is the server's to do, and owed until it has. */
 export function letGo(id: string): void {
   offering.delete(id);

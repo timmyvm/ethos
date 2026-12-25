@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { levelFromXp, xpForLevel } from "./level";
 import { computeMetrics, type Word } from "./metrics";
-import { XP_PER_RECORDING, levelBars, levelLine, xpForTake, xpPaid, xpStanding, xpToday } from "./xp";
+import { XP_PER_RECORDING, xpForTake, xpPaid, xpStanding, xpToday } from "./xp";
 
 /*
  * The line under the name on You (#485). Timothy, 16 Nov, on "40 of 50 to level 2":
@@ -10,14 +10,11 @@ import { XP_PER_RECORDING, levelBars, levelLine, xpForTake, xpPaid, xpStanding, 
  */
 describe("the distance to the next level", () => {
   it("says Timothy's 40 XP as 10 XP to level 2", () => {
-    expect(levelLine(40)).toBe("10 XP to level 2");
     expect(xpStanding(40)).toEqual({ level: 1, toNext: 10, next: 2 });
   });
 
   it("is the whole next span on the first XP of a level, and never zero", () => {
-    expect(levelLine(0)).toBe("50 XP to level 2");
-    expect(levelLine(50)).toBe("100 XP to level 3");
-    expect(levelLine(149)).toBe("1 XP to level 3");
+    expect([0, 50, 149].map((xp) => [xpStanding(xp).toNext, xpStanding(xp).next])).toEqual([[50, 2], [100, 3], [1, 3]]);
     for (let xp = 0; xp < 3000; xp += 7) expect(xpStanding(xp).toNext).toBeGreaterThan(0);
   });
 
@@ -33,24 +30,11 @@ describe("the distance to the next level", () => {
 
   it("reads a high level's numbers whole", () => {
     // The fixtures' long road: 9620 XP is level 20, 880 short of 21.
-    expect(levelLine(9620)).toBe("880 XP to level 21");
-    expect(xpStanding(9620).level).toBe(20);
+    expect(xpStanding(9620)).toEqual({ level: 20, toNext: 880, next: 21 });
   });
 
   it("treats a missing, negative or broken total as none", () => {
-    for (const bad of [NaN, -5, Number.POSITIVE_INFINITY]) expect(levelLine(bad)).toBe("50 XP to level 2");
-  });
-
-  it("is the same way as a line: a place for the first XP, never all of them, and it only goes up", () => {
-    expect([0, 1, 10, 25, 49, 50].map((xp) => levelBars(xp, 48))).toEqual([0, 1, 10, 24, 47, 0]);
-    let was = 0;
-    for (let xp = 9500; xp < 10500; xp++) {
-      const n = levelBars(xp, 48);
-      expect(n).toBeLessThan(48);
-      expect(n === 0 || n >= was).toBe(true);
-      was = n;
-    }
-    for (const bad of [NaN, -5, Number.POSITIVE_INFINITY]) expect(levelBars(bad, 48)).toBe(0);
+    for (const bad of [NaN, -5, Number.POSITIVE_INFINITY]) expect(xpStanding(bad)).toEqual({ level: 1, toNext: 50, next: 2 });
   });
 });
 

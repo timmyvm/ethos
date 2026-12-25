@@ -42,7 +42,8 @@ export function JustDeleted() {
       return next;
     });
     look();
-    const go = () => { if (now.current && isOffering(now.current)) finish(now.current); };
+    /* and the strip goes with the offer: asked again as they come back, the server may have done it already, and an Undo would put back a row there is nothing behind */
+    const go = () => { if (now.current && isOffering(now.current)) { finish(now.current); setId(null); } };
     const away = () => { if (document.visibilityState === "hidden") go(); };
     window.addEventListener(GOING_EVENT, look);
     window.addEventListener("pagehide", go);
@@ -56,5 +57,6 @@ export function JustDeleted() {
   }, []);
   useEffect(() => { if (id) void hold().catch(() => {}); }, [id]);
   if (!id) return null;
-  return <UndoToast key={id} message="Deleted" onUndo={() => { stopGoing(id); setId(null); }} onDone={() => { finish(id); setId(null); }} />;
+  /* it is off this phone, and only a network can take it off ours */
+  return <UndoToast key={id} message="Deleted" line={navigator.onLine === false ? "Our copy goes when you’re online" : undefined} onUndo={() => { stopGoing(id); setId(null); }} onDone={() => { finish(id); setId(null); }} />;
 }

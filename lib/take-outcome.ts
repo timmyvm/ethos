@@ -97,8 +97,6 @@ export interface TakeOutcome {
 const keptTitle = (seconds: number | undefined, held: boolean): string => `${seconds && seconds >= 1 ? `Your ${takeClock(seconds)}` : "Your recording"} ${held ? "is safe" : "isn’t sent yet"}`;
 /** What there is to lose, and how not to. What gets it there comes after. */
 export const ONLY_HERE = "It’s only on this screen, so keep it open";
-/** The stalled wait's (components/rep/Reading.tsx), where "saved on this device" would be false. */
-export const ONLY_HERE_WAIT = `${ONLY_HERE} until it sends.`;
 /** Asked before one that only this screen has is let go. */
 export const LET_IT_GO = { title: "Leave without this one?", line: "It’s only on this screen, so it goes.", action: "Let it go", keep: "Keep it" } as const;
 /** The undo toast's line once it is deleted (components/ui/Toast.tsx UndoToast). */
@@ -310,11 +308,11 @@ export function takeOutcome(p: {
   if (p.status === 503) {
     return kept(
       "down",
-      held ? `Scoring is down right now. It’s on this ${here}, and it sends itself as soon as it can.` : `Scoring is down right now. ${stay}`,
+      held ? `Scoring is down right now. It’s on this ${here}, and it sends itself next time you open Ethos.` : `Scoring is down right now. ${stay}`,
       send(),
       [recordNew]
     );
   }
   /* A 5xx through the ladder, an empty body, no answer while online, or any other refusal. */
-  return kept("server", held ? `It’s on this ${here}. It sends itself as soon as it can.` : stay, send(), [recordNew]);
+  return kept("server", held ? `It’s on this ${here}. It sends itself next time you open Ethos.` : stay, send(), [recordNew]);
 }

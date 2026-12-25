@@ -77,11 +77,3 @@ const OTHER_VIEWS: [RegExp, string][] = [
   [/\bMicroMessenger\//, "WeChat"],
   [/;\s*wv\)/, "an app"],
 ];
-
-/**
- * Under the email tap where Google is not offered, in another app's
- * browser (the launch round, site audit F1). The recording screen's
- * instruction, for the same menu; "the ••• menu" holds together on one
- * line (no-break spaces), so the dots never end a line alone.
- */
-export const GOOGLE_IN_BROWSER = "Google sign-in works in your browser. Open the\u00a0•••\u00a0menu and choose your browser.";

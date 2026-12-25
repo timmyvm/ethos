@@ -418,7 +418,7 @@ export const EXISTING_COPY = {
 
 /**
  * The same two lines in another app's browser (review R3-2), where there
- * is no Google key (lib/in-app.ts) and GOOGLE_IN_BROWSER under it
+ * is no Google key (lib/in-app.ts) and GOOGLE_ELSEWHERE (lib/auth-words.ts)
  * says where Google works: without their own Google clause, which would
  * point at a key that is not there. The shell under fallback A keeps
  * EXISTING_COPY as it was.
@@ -1299,9 +1299,6 @@ export async function signOut(): Promise<void> {
   await endSession(supabaseBrowser());
   clearPhone("signOut");
 }
-
-/** Settings' line under Sign out, for a guest login's account only (docs/guest-login.md). */
-export const GUEST_SIGN_OUT_LINE = "Signing out deletes this guest account and its recordings.";
 
 /**
  * Signing out of a guest login's account is deleting it (docs/guest-login.md):

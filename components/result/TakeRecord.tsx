@@ -44,6 +44,8 @@ const CRACKLE_MS = 120;
 const DOWN_MS = 420;
 /** how far it goes on once the needle is off it */
 const RUNS_ON = 26;
+/** slower than this many turns a second nobody sees it still going round */
+const SEEN = 0.25;
 /** what a needle says as it lands: seven specks of dust */
 const CRACKLE = [0, 0.017, 0.029, 0.052, 0.066, 0.089, 0.108].map((at, i) => { const freq = [1900, 2500, 1500, 2300, 1700, 2600, 2100][i]; return { type: "triangle" as const, freq, endFreq: freq * 0.6, peak: [0.05, 0.02, 0.034, 0.016, 0.028, 0.014, 0.02][i], attackS: 0.001, decayS: 0.007, at }; });
 
@@ -82,7 +84,9 @@ export function TakeRecord({ take, sound, groove, seconds, no = 0, waits = false
     face.animate([{ rotate: from && from !== "none" ? from : "0deg" }, { rotate: `${to}deg` }], { duration: still() ? 0 : ms, easing, fill: "forwards" });
   };
 
-  const turn = useTurn({ under: on, onTurn: ({ by }) => { sound.to(Math.min(seconds - 0.05, Math.max(0, sound.at() + (by / 360) * seconds))); show(sound.at()); } });
+  /* A finger put down on it while it goes round only holds it (components/record/use-turn.ts). But the last of its running on is seconds long, and by then it stands still for anybody who looks: a press on it is a press. */
+  const goes = useRef(0), stands = useRef(true);
+  const turn = useTurn({ under: on, onGrab: () => { stands.current = Math.abs(goes.current) < SEEN; }, onTurn: ({ by, speed, finger }) => { goes.current = speed; if (finger) stands.current = false; sound.to(Math.min(seconds - 0.05, Math.max(0, sound.at() + (by / 360) * seconds))); show(sound.at()); } });
   const { put } = turn;
   /** how far round it is, and what its label says of it */
   const show = useCallback((at: number) => { if (far.current) far.current.textContent = clock(on || at > 0.3 ? at : seconds); }, [on, seconds]);
@@ -130,7 +134,7 @@ export function TakeRecord({ take, sound, groove, seconds, no = 0, waits = false
   return (
     <div className="take-record" data-lit={lit ? "" : undefined} data-needle={on || starts ? "on" : undefined}>
       {lit
-        ? <button ref={disc} type="button" className="tr-disc" data-press="" data-no-swipe="" aria-pressed={on} aria-label={`${on ? "Stop" : "Hear it"}, ${what}`} {...turn.bind} onClick={(e) => { if (!turn.turned(e)) press(); }}>{face}<TapTick moment="primary" /></button>
+        ? <button ref={disc} type="button" className="tr-disc" data-press="" data-no-swipe="" aria-pressed={on} aria-label={`${on ? "Stop" : "Hear it"}, ${what}`} {...turn.bind} onClick={(e) => { if (!turn.turned(e) || stands.current) press(); }}>{face}<TapTick moment="primary" /></button>
         : <div className="tr-disc" role="img" aria-label={`Its groove, ${what}`}>{face}</div>}
       <svg className="tr-arm" viewBox="0 0 400 400" aria-hidden="true" fill="none" strokeLinecap="round">
         <circle cx={PIVOT[0]} cy={PIVOT[1] + 3} r="23" fill="#6d7988" /><circle cx={PIVOT[0]} cy={PIVOT[1]} r="23" fill="#8894a3" />

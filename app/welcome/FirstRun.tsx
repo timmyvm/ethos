@@ -288,6 +288,8 @@ export function FirstRun() {
   }, [awake, phone.inside, id, start]);
   const recorder = firstRecordingHref(answers, start) + (phone.inside && id === "start" ? `&${walkForElsewhere()}` : "");
   useEffect(() => { if (id === "start") router.prefetch(recorder); }, [id, recorder, router]);
+  /* here before it is pressed: with the signal gone by then, "I’m under 16" would have opened the page for things that break */
+  useEffect(() => { if (id === "age") void import("@/components/auth/Shut").catch(() => {}); }, [id]);
   /* Whoever is signed in here when it stops: an account they have only just made goes too, and nothing they said is sent. */
   useEffect(() => { if (stopped) void import("@/lib/age-stop").then((m) => m.keepNothing()).catch(() => {}); }, [stopped]);
 

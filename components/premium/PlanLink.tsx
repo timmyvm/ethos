@@ -24,7 +24,8 @@ export function PlanLink({ plan, at }: { plan: Plan; at: "top" | "foot" }) {
   if (first !== (at === "top")) return null;
   const row = today ? planRow(view, today, native) : null;
   const known = !!today && view.kind !== "unknown";
-  const has = known && (settled.kind === "settling" || view.kind === "code" || (!!row && !row.wrong));
+  /* set to end on a card that was declined, it is still on until then */
+  const has = known && (settled.kind === "settling" || view.kind === "code" || view.kind === "ending" || (!!row && !row.wrong));
   return (
     <Link href="/settings/plan" className="go-row" data-look="settings-plan">
       <span className="go-words">

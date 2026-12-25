@@ -55,7 +55,7 @@ vi.mock("./supabase-browser", () => ({
   }),
 }));
 
-import { createAccount, GUEST_SIGN_OUT_LINE, sendReset, signIn, signInExisting, signOutGuest } from "./auth";
+import { createAccount, sendReset, signIn, signInExisting, signOutGuest } from "./auth";
 import { changeEmail } from "./account-settings";
 import { AUTH_NOTE, noteFor } from "./auth-landing";
 import { RESERVED_LINE, guestAddressFor } from "./guest-address";
@@ -253,11 +253,6 @@ describe("nobody signs up with a reserved address", () => {
 });
 
 describe("signing out of a guest account", () => {
-  it("is said first, in one line", () => {
-    expect(GUEST_SIGN_OUT_LINE).toBe("Signing out deletes this guest account and its recordings.");
-    expect(GUEST_SIGN_OUT_LINE).not.toMatch(/—/);
-  });
-
   it("asks the guest-only route to delete the session's account, then empties the phone", async () => {
     fake.session = guestSession();
     await signOutGuest();

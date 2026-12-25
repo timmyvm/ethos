@@ -312,18 +312,19 @@ function AtTheFoot({ all, children }: { all: boolean; children: ReactNode }) {
   const room = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const page = document.documentElement, el = room.current!;
+    const goes = () => setUnder(page.scrollHeight - window.innerHeight - window.scrollY > 1);
     const look = () => {
-      /* what there is between the list and the key; where that is next to nothing and he is to be there all the same, he has a place of his own after it */
+      /* what there is between the list and the key; where that is next to nothing and he is to be there all the same, he has a place of his own after it. The page is laid out twice to know, so it is asked as the page changes and never as it scrolls. */
       el.removeAttribute("data-after");
       if (all && el.offsetHeight < LEAST) el.setAttribute("data-after", "");
-      setUnder(page.scrollHeight - window.innerHeight - window.scrollY > 1);
+      goes();
     };
     const watch = new ResizeObserver(look);
     watch.observe(document.body);
-    window.addEventListener("scroll", look, { passive: true });
+    window.addEventListener("scroll", goes, { passive: true });
     window.addEventListener("resize", look);
     look();
-    return () => { watch.disconnect(); window.removeEventListener("scroll", look); window.removeEventListener("resize", look); };
+    return () => { watch.disconnect(); window.removeEventListener("scroll", goes); window.removeEventListener("resize", look); };
   }, [all]);
   return (
     <>

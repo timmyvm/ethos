@@ -61,7 +61,7 @@ function Records({ minutes, skill, now }: { minutes: Daily | null; skill: TraitI
     return () => ticks.forEach((t) => window.clearTimeout(t));
   }, [gold]);
   return (
-    <div className="records-room">
+    <div className="records-room" data-gap-stage="">
       <div className="records" data-cut={minutes ? "" : undefined} style={{ "--gold": gold } as CSSProperties} role="img" aria-label={minutes ? `${records} records, ${all} minutes` : "A record with nothing on it yet"}>
         {Array.from({ length: MOST }, (_, i) => {
           const k = MOST - i;

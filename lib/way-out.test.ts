@@ -86,7 +86,7 @@ const DESTINATIONS = "(|games|history|you|lessons|settings|signin|about)";
  * Any of the spellings the app actually uses: the walk's onBack prop
  * (components/press/Walk.tsx), a Link back to a tab or a known screen, a router push to one,
  * ScreenHeader's `back={{ href: "/…" }}` (or `back={BACK}`, for a page that
- * draws its header in more than one state), or a `<BackLink href="/…">`.
+ * draws its header in more than one state).
  */
 function hasWayOut(source: string): boolean {
   return (
@@ -97,7 +97,6 @@ function hasWayOut(source: string): boolean {
     /back=\{\{\s*href:\s*["'`]\/[^"'`]*["'`]/.test(source) ||
     /* wherever they came from, and a tab where that is not known (lib/back-from.ts) */
     /<ScreenHeader\b[^>]*\bback=\{backFrom\(/.test(source) ||
-    /<BackLink\b[^>]*\bhref=(?:["'`]\/|\{)/.test(source) ||
     /* a screen that is a flow of its own (components/press/Flow.tsx): the mark at its top left */
     /<FlowBar\b[^>]*\bon(?:Close|Back)=\{/.test(source)
   );
@@ -114,8 +113,6 @@ describe("the way-out reader", () => {
     expect(hasWayOut('<ScreenHeader title="Shop" back={{ href: "/you", label: "You" }} />')).toBe(true);
     expect(hasWayOut('const BACK = { href: "/settings/account", label: "Account" };\n<ScreenHeader back={BACK} />')).toBe(true);
     expect(hasWayOut('const BACK = { href: "/settings/account", label: "Account" };\n<ScreenHeader />')).toBe(false);
-    expect(hasWayOut('<BackLink href="/lessons" label="Lessons" />')).toBe(true);
-    expect(hasWayOut("<BackLink href={backTo} label={label} />")).toBe(true);
     expect(hasWayOut('<Link href="/settings">Settings</Link>')).toBe(true);
     expect(hasWayOut('<Link href="/signin">Sign in</Link>')).toBe(true);
     expect(hasWayOut('<Link href="/about">Ethos</Link>')).toBe(true);

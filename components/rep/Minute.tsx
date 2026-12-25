@@ -88,7 +88,7 @@ export function Before({ says, children }: { says: string; children: ReactNode }
   );
 }
 
-/** A phone can open its mic in thirty milliseconds, so the second half of a double tap on Record is a press on Stop. Nobody has anything to stop this soon. */
+/** A phone can open its mic in thirty milliseconds, so the second half of a double tap on Record is a press on Stop. Nobody has anything to stop this soon. And one on "Said it" is a press on Record, before they have seen what they are to talk about. */
 const JUST_ON_MS = 500;
 
 /**
@@ -117,10 +117,12 @@ export function RecordKey({ state, over, kind, beside, says, stops = "Stop and s
   /* its words are there for as long as they take to go */
   const said = useRef(says);
   if (says) said.current = says;
-  const since = useRef(0);
-  useLayoutEffect(() => { if (live) since.current = performance.now(); }, [live]);
+  /** since when it has done what it does now */
+  const since = useRef(-Infinity);
+  const does = says ? "says" : live ? "stops" : "starts", did = useRef(does);
+  useLayoutEffect(() => { if (did.current !== does) { did.current = does; since.current = performance.now(); } }, [does]);
   /* a finger's: a keyboard's click has no detail, and is never half of a tap */
-  const stop = (e: MouseEvent) => { if (e.detail === 0 || performance.now() - since.current >= JUST_ON_MS) onStop?.(); };
+  const press = (e: MouseEvent) => { if (e.detail === 0 || performance.now() - since.current >= JUST_ON_MS) (live ? onStop : onRecord)?.(); };
   return (
     <div style={{ flex: "none", padding: "0 var(--gutter)" }}>
       <p className="over" data-record-cue="" data-kind={kind}><span>{over}</span></p>
@@ -136,7 +138,7 @@ export function RecordKey({ state, over, kind, beside, says, stops = "Stop and s
           data-says={says ? "" : undefined}
           /* the cameras' hook, so no gate depends on a word */
           data-record={says ? "words" : live ? "stop" : "start"}
-          onClick={live ? stop : onRecord}
+          onClick={press}
         >
           <span className="halo" />
           <Mic />

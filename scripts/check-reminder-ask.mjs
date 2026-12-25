@@ -38,7 +38,7 @@ const HOME = { perm: "default", answer: "granted", home: true };
  */
 const SCENES = {
   "ask": { rings: HOME, says: /Only on a day you haven.t talked yet/ },
-  "chosen": { rings: { ...HOME, hour: 21 }, hour: 21, says: /knock once a day.*9 to 11 pm Change/ },
+  "chosen": { rings: { ...HOME, hour: 21 }, hour: 21, says: /knock once a day.*9 pm Change/ } /* and not "9 to 11 pm": from 10 it is quiet */,
   "saved": { rings: { ...HOME, hour: 18 }, hour: 18, press: true, saved: true, says: /That.s set.*Tomorrow, 6 to 8 pm/ },
   "saving": { rings: HOME, post: "hang", press: true, busy: true, says: /Only on a day/, leave: { taps: 1, refusals: 0 } },
   /* the bell in Chrome's address bar, never answered */

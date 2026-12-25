@@ -231,32 +231,3 @@ export function ScreenHeader({
     </>
   );
 }
-
-/**
- * The same way back as the bar's, for a screen whose title lives in
- * its own card (a lesson, a stored recording): the chevron and the
- * name of where it goes, never a text arrow.
- *
- * The bar's geometry exactly, so the chevron sits at one x on every screen. For one y
- * too, the row is the screen's first child and the screen starts at
- * `pt-[var(--safe-t)]`, where the bar starts. `self-start`, so in a column it is no
- * wider than its words.
- */
-export function BackLink({
-  href,
-  label,
-}: {
-  href: string;
-  label: string;
-}) {
-  return (
-    <Link
-      href={href}
-      onClick={(e) => retrace(e, href)}
-      className="screen-bar-back self-start"
-    >
-      <BackIcon />
-      <BackWord label={label} />
-    </Link>
-  );
-}

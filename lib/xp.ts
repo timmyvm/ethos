@@ -56,23 +56,6 @@ export function xpStanding(total: number): XpStanding {
   return { level, toNext: forNext - intoLevel, next: level + 1 };
 }
 
-/**
- * What the next level takes, in XP ("10 XP to level 2"): You says it after the level
- * they are on. Timothy, 16 Nov, on "40 of 50 to level 2": somebody reading that for
- * the first time has to do the sum to know how far it is, so this is its answer.
- */
-export function levelLine(total: number): string {
-  const s = xpStanding(total);
-  return `${s.toNext} XP to level ${s.next}`;
-}
-
-/** The same way as a line of so many places (components/press/Line.tsx): how many of them are up. Never all: a full one would be the next level. */
-export function levelBars(total: number, places: number): number {
-  const { level, toNext, next } = xpStanding(total);
-  const span = xpForLevel(next) - xpForLevel(level);
-  return Math.min(places - 1, Math.ceil((1 - toNext / span) * places));
-}
-
 /** XP earned since the start of `now`'s day, on the phone's own calendar. */
 export function xpToday(rows: readonly { amount: number; created_at: string }[], now = new Date()): number {
   const start = new Date(now);

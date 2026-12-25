@@ -32,8 +32,6 @@ const NAP = <S><circle cx="24" cy="24" r="24" fill="#24367a" /><g transform="sca
 export const art = {
   /** sharper at work or class: a page, one line of it ringed, and the pencil that did it. Two colours, and each of them holds on white and in the dark. */
   page: PAGE,
-  /** what it was called when it was a picture of a paw */
-  paw: PAGE,
   stage: <S><path d="m15 33-5 11M33 33l5 11M24 33v11" stroke="#8a7f78" strokeWidth="4" strokeLinecap="round" /><rect x="3" y="7" width="42" height="28" rx="5" fill="#2b66ff" /><path d="M37 7h3a5 5 0 0 1 5 5v18a5 5 0 0 1-5 5h-3z" fill="#1c49c4" /><rect x="8" y="12" width="32" height="18" rx="2.5" fill="#fff" /><rect x="12" y="21" width="5" height="6" rx="1.5" fill="#94b6ff" /><rect x="20" y="18" width="5" height="9" rx="1.5" fill="#5c8cff" /><rect x="28" y="15" width="5" height="12" rx="1.5" fill="#ffb800" /><rect x="19" y="3" width="10" height="5" rx="2.5" fill="#1c49c4" /></S>,
   feet: <S><path d="M24 4c11.6 0 20 7.2 20 17s-8.4 17-20 17c-1.7 0-3.3-.2-4.9-.5L9.6 43.7c-1 .6-2.2-.3-1.9-1.4l1.6-7.9C6 31.3 4 26.5 4 21 4 11.2 12.4 4 24 4z" fill="#ff8a00" /><path d="M33 6.2C39.7 8.9 44 14.3 44 21c0 9.8-8.4 17-20 17-1.7 0-3.3-.2-4.9-.5 11-1.2 18.9-9 18.9-17.8 0-5.2-1.9-10-5-13.5z" fill="#d96f00" /><path d="M26.8 9.5 14.9 22.7c-.7.8-.1 2 .9 2h5.9l-1.9 7.7c-.3 1.2 1.2 2 2 1.1l12-13.4c.7-.8.1-2-.9-2h-5.7l1.6-7.5c.3-1.2-1.2-2-2-1.1z" fill="#fff" /></S>,
   people: <S><path d="M31 17c7.7 0 14 5 14 11.5 0 3.4-1.7 6.4-4.4 8.5l1.2 5.6c.2 1-.9 1.7-1.7 1.2l-6-3.7c-1 .2-2 .3-3.1.3-7.7 0-14-5-14-11.9S23.3 17 31 17z" fill="#0ea5a5" /><path d="M39 19.3c3.7 2 6 5.4 6 9.2 0 3.4-1.7 6.4-4.4 8.5l1.2 5.6c.2 1-.9 1.7-1.7 1.2l-6-3.7c6.3-1.9 8.9-7.6 8-12.6-.5-3-1.5-5.9-3.1-8.2z" fill="#0a7c7d" /><path d="M18 4C9.7 4 3 9.5 3 16.5c0 3.7 1.9 7 4.9 9.3l-1.3 6c-.2 1 .9 1.8 1.8 1.2l6.5-4c1 .1 2.1.2 3.1.2 8.3 0 15-5.5 15-12.7S26.3 4 18 4z" fill="#ffb800" /><circle cx="11.5" cy="16.5" r="2.3" fill="#fff" /><circle cx="18" cy="16.5" r="2.3" fill="#fff" /><circle cx="24.5" cy="16.5" r="2.3" fill="#fff" /></S>,
@@ -42,8 +40,6 @@ export const art = {
   trail: <S><path d="M24 5c11.6 0 21 7 21 16.5S35.6 38 24 38c-1.9 0-3.8-.2-5.5-.6L9.2 43.5c-1 .6-2.2-.3-1.9-1.4l1.7-7.5C5.3 31.5 3 26.8 3 21.5 3 12 12.4 5 24 5z" fill="#f08a00" /><path d="M36 8c5.5 3 9 7.9 9 13.5C45 31 35.6 38 24 38c-1.9 0-3.8-.2-5.5-.6C29.5 36.6 39 30 39 20c0-4.5-1-8.8-3-12z" fill="#bb6600" /><path d="M12.5 21.5h10M28 21.5h4M37 21.5h.1" stroke="#fff" strokeWidth="4.4" strokeLinecap="round" /></S>,
   /** a day off: a night's sleep */
   dayoff: NAP,
-  /** what it was called when it was a picture of a pillow */
-  pillow: NAP,
   freeze: <S><path d="M10 14 24 6l14 8v18l-14 9-14-9z" fill="#8fdcff" /><path d="M24 23 38 14v18l-14 9z" fill="#2fb2ee" /><path d="M10 14l14 9v18l-14-9z" fill="#5cc8f8" /><path d="M10 14 24 6l14 8-14 9z" fill="#c9efff" /><path d="M14 20v7M17.5 27v3" stroke="#fff" strokeWidth="2.8" strokeLinecap="round" opacity=".85" /><path d="M6 42h36" stroke="#cfeeff" strokeWidth="4" strokeLinecap="round" /></S>,
   ramble: <S><path d="M6 11h27c5 0 8 2.7 8 6.3S38 24 33 24H16c-4.6 0-7.5 2.6-7.5 6.2s2.9 6.3 7.5 6.3h20" fill="none" stroke="#bb6600" strokeWidth="7" strokeLinecap="round" transform="translate(0 1.8)" /><path d="M6 10h27c5 0 8 2.7 8 6.3S38 23 33 23H16c-4.6 0-7.5 2.6-7.5 6.2s2.9 6.3 7.5 6.3h20" fill="none" stroke="#ffb800" strokeWidth="7" strokeLinecap="round" /><circle cx="37" cy="35.5" r="6" fill="#f2433d" /></S>,
   /** the same thing said again: one bubble in front of its double */

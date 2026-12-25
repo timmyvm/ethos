@@ -20,6 +20,9 @@ describe("the last key on a result", () => {
     expect(w.quiet).toEqual({ label: "Leave it", does: { do: "leave", href: "/" } });
     /* one too short never moves a lesson on, and never says it keeps a run */
     expect(wayOn({ ...day, scorable: false, repair, walk: { lesson: "the-landing", of: 3, next: 2, back: "/lessons/the-landing" } }).key.label).toBe("Try again");
+    // the day's one free round of a Premium game was this one: there is nothing to try again with
+    expect(wayOn({ ...day, scorable: false, game: { spent: true } })).toEqual({ key: { label: "Back to Games", does: { do: "leave", href: "/games" } }, quiet: null, line: null });
+    expect(wayOn({ ...day, scorable: false, game: { spent: false } }).key.label).toBe("Try again");
   });
 
   it("offers a guest one recording, and only the way on from it", () => {

@@ -17,7 +17,8 @@ import type { RepairState } from "./streak";
  *   a game                Another round, while there is one; once the day's free one is
  *                         spent, with Premium, where there is Premium to have.
  * and the orange one only where it is what they are in the middle of:
- *   too short to score    Try again. The way out is under it.
+ *   too short to score    Try again. The way out is under it. It is the only key where that was
+ *                         the day's free round of a Premium game.
  *   the day after a miss  One more keeps the run (lib/streak.ts repairState), and that is the title.
  *   a lesson, walked      its next practice, when they came from its own page.
  *
@@ -75,6 +76,8 @@ export function wayOn(p: {
   const only = (key: Way): WayOn => ({ key, quiet: null, line: null });
 
   if (p.heavy) return only(on);
+  /* the day's free round of a Premium game was this one, however short: "Try again" would only take them to Games to be told so */
+  if (!p.scorable && p.game?.spent) return only({ label: out.href === "/games" ? "Back to Games" : "Continue", does: out });
   if (!p.scorable) return { key: { label: "Try again", does: { do: "again" } }, quiet: { label: "Leave it", does: out }, line: null };
   if (p.guest) return only(on);
   if (p.game) return { key: on, quiet: !p.game.spent ? { label: "Another round", does: { do: "round" } } : p.onSale ? { label: "Another round with Premium", does: { do: "premium" } } : null, line: null };

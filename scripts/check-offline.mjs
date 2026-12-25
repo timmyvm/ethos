@@ -1,8 +1,8 @@
 /**
- * A phone that has opened Ethos once, and then has no network. Four screens tell
- * somebody there that they can record and that it sends itself later (Today's row, the
- * boss, a lesson, the strip over the tabs), and this is whether it is so, with the real
- * worker (public/sw.js), from the press on each of them to the recording arriving.
+ * A phone that has opened Ethos once, and then has no network. It tells somebody there
+ * that they can record and that it sends itself later (Today's row, the boss, the strip
+ * over the tabs), and this is whether it is so, with the real worker (public/sw.js),
+ * from the press on Today, a game and the boss to the recording arriving.
  *
  * A production build, and only that: `next dev` names its files anew each time it hands
  * out a page, so nothing of its can be kept whole. The worker's rules, one by one and
@@ -13,9 +13,9 @@
  *   LOOK_BASE=http://localhost:3124 node scripts/check-offline.mjs            about three minutes
  *   ONLY=boss,tabs node scripts/check-offline.mjs                             some of it
  *
- *   lesson, today, game, boss   pressed with no network, in an app that was closed and
- *             opened again: the recorder is there, it records, and it says that what was
- *             said is kept on the phone. Then the network is back, and each one is sent once
+ *   today, game, boss   pressed with no network, in an app that was closed and opened
+ *             again: the recorder is there, it records, and it says that what was said is
+ *             safe on the phone. Then the network is back, and each one is sent once
  *   pen       "Sell me this pen", which needs nobody
  *   tabs      the Log and You open, and are themselves
  *   nobody    a page nobody kept says so itself: pressed from You, the Shop needs a signal,
@@ -92,15 +92,14 @@ async function reopen(path = "/", as = null) {
 }
 const at = (page) => page.evaluate(() => `${location.pathname}${location.search} "${(document.querySelector("main h1")?.textContent ?? "").slice(0, 60)}"`).catch(() => "nowhere");
 const words = (page) => page.locator("main").innerText().then((t) => t.replace(/[‘’]/g, "'").replace(/\s+/g, " "), () => "");
-const games = async (page) => { await page.locator('nav.tabs a[href="/games"]').click(); await page.getByRole("button", { name: /^Q&A/ }).waitFor({ timeout: 15000 }); await sleep(900); };
+const games = async (page) => { await page.locator('nav.tabs a[href="/games"]').click(); await page.getByRole("button", { name: /^Interrupted/ }).waitFor({ timeout: 15000 }); await sleep(900); };
 const shoot = async (page, name) => { if (process.env.DIR) await page.screenshot({ path: `${process.env.DIR}/offline-${name}.png` }); };
 
 /** Each of them: what it says first, and the presses from an app that has just been opened to the recorder. */
 const DOORS = {
-  /* first, while nothing is waiting: a recording that is takes the row the lessons are behind */
-  lesson: { says: /Talk anyway\. It sends itself later/, go: async (page) => { await page.locator('[data-row="offline"]').click({ timeout: 8000 }); await page.locator("[data-lesson]:visible").nth(1).click({ timeout: 8000 }); }, to: /^\/rep\?.*lesson=/ },
-  today: { go: async (page) => { await page.locator(".rc-disc").click(); }, to: /^\/rep\?/ },
-  game: { go: async (page) => { await games(page); await page.getByRole("button", { name: /^Q&A/ }).click(); }, to: /^\/rep\?.*game=qa/ },
+  /* first, while nothing is waiting: a recording that is takes the row that says so */
+  today: { says: /You're offline Talk anyway\. It sends itself later/, go: async (page) => { await page.locator(".rc-disc").click(); }, to: /^\/rep\?/ },
+  game: { go: async (page) => { await games(page); await page.getByRole("button", { name: /^Interrupted/ }).click(); }, to: /^\/rep\?.*game=qa/ },
   boss: { go: async (page) => {
     await games(page);
     await page.locator('main a[href="/boss"]').click();
@@ -129,7 +128,7 @@ for (const [name, door] of Object.entries(DOORS)) {
     await page.waitForSelector(STOP, { timeout: 10000 });
     await sleep(2400);
     await page.click(STOP);
-    const safe = await page.waitForSelector('main [data-take-outcome="offline"]', { timeout: 20000 }).then(async () => /Saved on this device.*You're offline\. It sends itself when you're back/.test(await words(page)), () => false);
+    const safe = await page.waitForSelector('main [data-take-outcome="offline"]', { timeout: 20000 }).then(async () => /Your \d:\d\d is safe.*You're offline\. It sends itself when you're back/.test(await words(page)), () => false);
     ok(`${name}: it records, and says that it is kept here and sends itself`, safe, (await words(page)).slice(0, 110));
     if (safe) made++;
     await shoot(page, name);

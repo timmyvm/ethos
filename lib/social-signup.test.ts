@@ -44,11 +44,10 @@ describe("Google's key in another app's browser (site audit F1)", () => {
   it("says where Google works only for an account that exists (review R1-1), in one sentence for the whole app", () => {
     // The account ask: a new account, whose recording the browser that line
     // opens would not have.
-    for (const f of ["components/account/PutYourName.tsx", "components/account/KeepIt.tsx", "app/welcome/FirstRun.tsx"]) expect(read(f), f).not.toMatch(/GOOGLE_IN_BROWSER|GOOGLE_ELSEWHERE/);
+    for (const f of ["components/account/PutYourName.tsx", "components/account/KeepIt.tsx", "app/welcome/FirstRun.tsx"]) expect(read(f), f).not.toMatch(/GOOGLE_ELSEWHERE/);
     const form = flat(read("components/AuthForm.tsx"));
     expect(form).toMatch(/const elsewhere = inApp !== null && \(\(mode === "signin" && !walkHere\) \|\| signingIn\);/);
     expect(form).toMatch(/by=\{elsewhere \? GOOGLE_ELSEWHERE : undefined\}/);
-    expect(form).not.toMatch(/GOOGLE_IN_BROWSER/);
   });
 
   it("keeps it off a sign-in this browser's own new walk reached (review R2-4)", () => {

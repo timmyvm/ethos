@@ -32,7 +32,8 @@
  * bar (or the viewport's foot). The gap above the first box is the
  * status bar's, not the screen's. Any gap over 64px fails.
  *
- * Two exemptions, each reported and not failed. On a question of the
+ * Three exemptions, each reported and not failed. Under the microphone is the room that
+ * "Start over" comes up in, so that nothing moves when they press. On a question of the
  * first run, and on a lesson, the band between a list at the top and the
  * key at the foot is the layout itself, the reference's too. And the
  * ground under the Shop's four things.
@@ -377,6 +378,10 @@ for (const theme of ["light", "dark"]) {
   if (want("paywall")) {
     try {
       await page.goto(`${BASE}/games`);
+      await page.waitForSelector("main h1", { timeout: 20000 });
+      await sleep(3000);
+      /* where nothing is for sale there is no sheet (lib/use-on-sale.ts): a build with NEXT_PUBLIC_CHECKOUT_OPEN=1 has one */
+      if (!(await page.locator('main section[aria-label="Premium"] [aria-haspopup="dialog"]').count())) { lines.push(`SKIP  paywall (${theme}): nothing is for sale on this build`); throw null; }
       /* The Premium card is server-rendered (D31), so Unlock exists
          before React has hydrated it; a tap that early does nothing.
          Wait as check-sheet-touch does, and tap once more if the sheet
@@ -396,8 +401,8 @@ for (const theme of ["light", "dark"]) {
       await sleep(1400);
       await check(page, "paywall", theme, { scope: '[role="dialog"] .royal' });
     } catch (e) {
-      failed += 1;
-      lines.push(`FAIL  paywall (${theme}): ${String(e.message ?? e).split("\n")[0]}`);
+      if (e !== null) failed += 1;
+      if (e !== null) lines.push(`FAIL  paywall (${theme}): ${String(e.message ?? e).split("\n")[0]}`);
     }
   }
 
@@ -407,7 +412,7 @@ for (const theme of ["light", "dark"]) {
       await page.goto(`${BASE}/rep?lesson=h4`);
       await page.waitForSelector('button[data-record="start"]', { timeout: 20000 });
       await sleep(600);
-      if (want("rep-idle")) await check(page, "rep-idle", theme);
+      if (want("rep-idle")) await check(page, "rep-idle", theme, { exemptFoot: "the room “Start over” comes up in, so that nothing moves when they press" });
       // `force`: Record breathes, and Playwright waits for it to hold still (#242).
       await page.click('button[data-record="start"]', { force: true });
       await page.waitForSelector('button[aria-label="Stop and score this recording"]');
@@ -430,12 +435,13 @@ for (const theme of ["light", "dark"]) {
  * between the last answer and the key is the layout itself.
  */
 async function walk(theme) {
-  const W = ["landing", "hello", "quick", "goal", "building", "level", "pains", "age", "routine", "daily", "remind", "months", "start", "ready"];
+  /* lib/welcome-steps.ts WALK, and lib/answers.ts WALK_LAYOUT under `walk` */
+  const W = ["landing", "hello", "goal", "level", "pains", "age", "daily", "remind", "start"];
   const SAID = { goal: "sharper", level: "some", pains: ["rushing", "rambling"], ageBand: "18_24" };
   const at = async (id, name, over = {}, daily = "2") => {
     const { context, page } = await open(theme, { fresh: true });
     try {
-      if (id !== "landing") await context.addInitScript(({ kept, daily }) => { localStorage.setItem("ethos.onboarding", kept); if (daily) localStorage.setItem("ethos.daily", daily); }, { kept: JSON.stringify({ answers: { ...SAID, ...over }, step: W.indexOf(id), done: false, start: id === "ready" ? "easy" : null, walk: 4 }), daily });
+      if (id !== "landing") await context.addInitScript(({ kept, daily }) => { localStorage.setItem("ethos.onboarding", kept); if (daily) localStorage.setItem("ethos.daily", daily); }, { kept: JSON.stringify({ answers: { ...SAID, ...over }, step: W.indexOf(id), done: false, start: null, walk: 5 }), daily });
       /* a dev server still building the page hands out half of it: asked again */
       for (let go = 1; ; go++) {
         await page.goto(`${BASE}/welcome`, { waitUntil: "domcontentloaded" });
@@ -443,15 +449,15 @@ async function walk(theme) {
         if (go === 4) throw new Error("it never opened there");
       }
       /* once the sentence has been said, and the record has been made */
-      await sleep(id === "landing" || id === "months" ? 3600 : 1400);
-      await check(page, `welcome-${name ?? id}`, theme, { exemptFoot: !["landing", "hello", "quick", "routine", "ready"].includes(id) });
+      await sleep(id === "landing" ? 3600 : 1400);
+      await check(page, `welcome-${name ?? id}`, theme, { exemptFoot: !["landing", "hello"].includes(id) });
     } catch (e) {
       failed += 1;
       lines.push(`FAIL  welcome-${name ?? id} (${theme}): ${String(e.message ?? e).split("\n")[0]}`);
     }
     await context.close();
   };
-  for (const id of ["landing", "hello", "quick", "routine", "months", "ready"]) await at(id);
+  for (const id of ["landing", "hello"]) await at(id);
   await at("goal", "goal", { goal: null });
   await at("goal", "goal-answered");
   await at("level", "level", { level: null });

@@ -91,7 +91,8 @@ async function phone(W, H, { reduced = false, plan = "free" } = {}) {
   await context.route("**/api/billing/*", billingApiRoute);
   await context.addInitScript(seed, { theme: "light", session });
   /* in a browser nothing is for sale until Checkout is open, and the sheet is not there to pull at: here it is open (lib/app-money.ts `onSaleHere`; `__env` is the bench without a server) */
-  await context.addInitScript(() => { const env = { NEXT_PUBLIC_CHECKOUT_OPEN: "1" }; window.process = { env }; window.__env = env; });
+  /* on the dev server and the bench alone: a build has decided it already, and a phone that thinks otherwise draws another page than the one it was sent */
+  if (!process.env.BUILT && /:3123\b|^file:/.test(BASE)) await context.addInitScript(() => { const env = { NEXT_PUBLIC_CHECKOUT_OPEN: "1" }; window.process = { env }; window.__env = env; });
   if (reduced) {
     await context.addInitScript(() => {
       const prefs = JSON.parse(localStorage.getItem("ethos.prefs") ?? "{}");
@@ -308,6 +309,19 @@ const bodyPoint = async (page) => {
 };
 const STEP = (n) => `[role="dialog"] [data-month="${n}"]`;
 const valueNow = (page) => page.locator(SLIDER).getAttribute("aria-valuenow").catch(() => "gone");
+
+/* The Premium sheet opens only where something is for sale (lib/use-on-sale.ts): a build made with NEXT_PUBLIC_CHECKOUT_OPEN=1. On any other, parts 5 and 7 are what runs, and it says so. */
+{
+  const { page, context } = await phone(375, 667);
+  await page.goto(`${BASE}/games`, { timeout: 90000 });
+  await page.waitForSelector("main h1", { timeout: 60000 });
+  await sleep(4000);
+  if (!(await page.locator(DOOR).count())) {
+    SECTIONS.splice(0, SECTIONS.length, ...SECTIONS.filter((n) => n === 5 || n === 7));
+    console.log("SKIP  parts 1, 2, 3, 4 and 6: nothing is for sale on this build, so there is no Premium sheet to put a finger on");
+  }
+  await context.close();
+}
 
 // ---- 1. The paywall with nothing scrolled, 375x667 -----------------------
 if (section(1)) {

@@ -25,6 +25,7 @@
 
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import type { DemosHandle } from "@/components/demos/Demos";
+import { hushFloor } from "@/components/press/playing";
 import { lieDown, pen, reached } from "@/components/rep/voice";
 import { setAudioSession } from "@/lib/audio-session";
 import { ENVELOPE_RATE, sampleEnvelope } from "@/lib/envelope";
@@ -208,6 +209,7 @@ export function useTake({ cap, onStop, onTaken, onShort, onDropped }: {
     /* Whatever is still waiting to be heard or felt is called off, and the start is felt now, so its motor is over before the mic is listening. The press also lets this page sound later. */
     unlockSound();
     silenceAll();
+    hushFloor();
     haptic("recordStart");
     void (async () => {
       let stream: MediaStream | null = null;

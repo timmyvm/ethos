@@ -280,7 +280,7 @@ export const withoutDone = (href: string): string => href.replace(/([?&])done=1(
 
 /**
  * recording-4: the back control names where it goes, like every other
- * back in the app (BackLink, system-4), never a lowercase "back". The
+ * back in the app (system-4), never a lowercase "back". The
  * names are the tab bar's.
  */
 export function backLabel(href: string): string {

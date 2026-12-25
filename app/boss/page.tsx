@@ -205,6 +205,8 @@ export default function BossPage() {
 
   const takenThisWeek = !!taken;
   const paid = premium === true;
+  /** Another one this week. A plan that did not load locks nobody out of what they may have paid for. */
+  const mayAgain = paid || (premium === null && planFailed);
   const locked = takenThisWeek && premium === false;
   /** how it went, until Monday, or until they are on another */
   const done = takenThisWeek && !again;
@@ -394,10 +396,10 @@ export default function BossPage() {
           {done
             ? takeId ? <KeyLink href={`/rep/${takeId}?from=boss`}>See how it went</KeyLink> : <Key onClick={leave}>Back to {parent.label}</Key>
             : <Key disabled={reel.rolling || !topic || !known} wants={reel.rolling ? "Spinning" : undefined} onClick={() => turn(true)}>Start reading</Key>}
-          {planFailed && premium === null
+          {planFailed && premium === null && !done
             ? <ErrorLine onRetry={() => readPlan()} className="min-h-11 pt-2.5 text-center">Your plan didn’t load.</ErrorLine>
             : done
-              ? paid ? <Key tone="quiet" onClick={() => { setAgain(true); bring(spun.spin); }}>Take another one</Key> : locked && onSale ? <Key tone="quiet" className="text-royal-ink" aria-haspopup="dialog" onClick={() => setSelling({ ask: ANY_DAY, then: () => { setAgain(true); bring(spun.spin); } })}>Another one with Premium</Key> : null
+              ? mayAgain ? <Key tone="quiet" onClick={() => { setAgain(true); bring(spun.spin); }}>Take another one</Key> : locked && onSale ? <Key tone="quiet" className="text-royal-ink" aria-haspopup="dialog" onClick={() => setSelling({ ask: ANY_DAY, then: () => { setAgain(true); bring(spun.spin); } })}>Another one with Premium</Key> : null
               : paid ? <Key tone="quiet" aria-haspopup="dialog" onClick={() => setLibrary(true)}>Pick a topic</Key> : premium === false && onSale ? <Key tone="quiet" className="text-royal-ink" aria-haspopup="dialog" onClick={() => setSelling({ ask: ANY_TOPIC, then: () => setLibrary(true) })}>Any topic with Premium</Key> : null}
         </Foot>
       </Flow>

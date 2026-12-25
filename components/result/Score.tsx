@@ -181,7 +181,11 @@ export function Score({ view, bars, places, quiets, clips, take, said, gold, sec
                     </button>
                   ))}
                 </div>
-                <p key={asked ? `asked${asked.n}` : goal?.met ? "met" : "next"} className={`score-goal ${goal && (asked || !goal.met) ? "rise" : ""}`} data-met={goal?.met ? "" : undefined}>{goal?.text ?? "\u00a0"}</p>
+                {/* it says one of four things, and has the room of the longest of them from the start: nothing under it moves when it changes */}
+                <div className="score-goals">
+                  {[view.rest?.text ?? "\u00a0", ...view.goals].map((t, i) => <p key={i} className="score-goal" aria-hidden="true" style={{ visibility: "hidden" }}>{t}</p>)}
+                  <p key={asked ? `asked${asked.n}` : goal?.met ? "met" : "next"} className={`score-goal ${goal && (asked || !goal.met) ? "rise" : ""}`} data-met={goal?.met ? "" : undefined}>{goal?.text ?? "\u00a0"}</p>
+                </div>
               </div>
             ) : null}
             <div key={numberIn ? "in" : "out"} data-glance-score="" className={numberIn && !quick ? "land" : ""} style={{ transformOrigin: "0 50%", visibility: numberIn ? undefined : "hidden" }}>

@@ -99,13 +99,3 @@ export function readFailure(subject: string, safe = "recordings"): { title: stri
         body: /[.]$/.test(safe) ? safe : `Your ${safe} are safe.`,
       };
 }
-
-/**
- * The same as one line, for a part of a page (components/ui/ErrorState.tsx `ErrorLine`): "The Log
- * didn’t load.", with what a letter about it would say it came from, which is null while there is no
- * signal: nobody can send one, and there is nothing to tell.
- */
-export function readFailureLine(subject: string, where: string): { line: string; help: string | null } {
-  const offline = typeof navigator !== "undefined" && navigator.onLine === false;
-  return { line: `${readFailure(subject).title}.`, help: offline ? null : where };
-}

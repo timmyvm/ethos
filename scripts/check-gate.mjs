@@ -169,7 +169,11 @@ if (want("heavy")) {
   await onward(s.page);
   const pages = await trail(s.page, 6000);
   ok("after it the way home asks for nothing", pages.at(-1) === "/" && !pages.includes("/welcome/name"), pages.join(" > "));
-  ok("and Today does not either", !/Put your name on it/.test(await text(s.page)), (await text(s.page)).slice(0, 200));
+  ok("and Today does not either", !/Put your name on it|Sign it/.test(await text(s.page)), (await text(s.page)).slice(0, 200));
+  await s.page.locator("nav.tabs a", { hasText: "Games" }).tap();
+  await s.page.waitForURL(/\/games/, { timeout: 20000 });
+  await sleep(1500);
+  ok("nor does Games", !/Put your name on it|Needs an account/.test(await text(s.page)), (await text(s.page)).slice(0, 200));
   const left = await s.page.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }));
   ok("nothing on the phone says why", !/heavy|support|rest"/i.test(left.replace(/"ethos\.(?:held|on-wait)[^"]*":"(?:[^"\\]|\\.)*"/g, "")), Object.keys(JSON.parse(await s.page.evaluate(() => JSON.stringify({ ...localStorage })))).join(" "));
   await wake(s.page, "/", s.said, "main");

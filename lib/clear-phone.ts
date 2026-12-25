@@ -4,13 +4,16 @@
  * emptied (lib/device-empty.ts) and the two ways to delete recordings all come here.
  *
  * What is in memory goes with what is stored, because the page can go on standing: what
- * this visit last read (lib/held.ts), and what it had counted (lib/kept-count.ts).
+ * this visit last read (lib/held.ts), what it had counted (lib/kept-count.ts), and the last
+ * round of Hostile Q&A, with his quotes and the sound of them (lib/hostile-held.ts).
  */
 
 import { dropCueWords } from "./cue-keys";
 import { forget as forgetHeld, forgetRecordings, phoneAccount } from "./held";
+import { letGoJudged } from "./hostile-held";
 import { countAgain, forgetCount } from "./kept-count";
 import { dropKept, keptTakes } from "./kept-take";
+import { forgetLast } from "./log-last";
 import { outboxAll, outboxDelete, ownedBy } from "./rep-outbox";
 import { dropStore, phoneStore, tabStore } from "./store";
 import { forgetTesterHint } from "./tester-client";
@@ -32,6 +35,8 @@ const whole = (k: OnPhone, way: WayOut) => (empties(way) ? !(way === "replaced" 
  */
 export function clearPhone(way: WayOut, said = false): void {
   const recordings = way === "recording" || way === "recordings";
+  letGoJudged();
+  if (way !== "recording") forgetLast();
   if (recordings) dropCueWords(way === "recordings");
   if (!said) {
     if (recordings) forgetRecordings();

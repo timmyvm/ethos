@@ -718,20 +718,6 @@ export function ringState(
   return "ok";
 }
 
-/** What slipped, in words. Never scolding: it names what changed. */
-export function ringNote(state: RingState): string {
-  switch (state) {
-    case "eyes":
-      return "Eyes down";
-    case "slouch":
-      return "Sinking";
-    case "hands":
-      return "Hands out of frame";
-    default:
-      return "";
-  }
-}
-
 // --- persistence shape -----------------------------------------------
 
 /** Row shape for `reps.delivery_metrics`. Snake case, six numbers, done. */

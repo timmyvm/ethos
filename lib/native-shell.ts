@@ -144,7 +144,8 @@ function catchLinks(): void {
     (e) => {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
-      if (!a || a.hasAttribute("download")) return;
+      /* `data-outside`: it has to open where they are signed in, and the browser sheet over the app is signed in to nothing. Left alone, it goes to iOS, which opens its own app or Safari. */
+      if (!a || a.hasAttribute("download") || a.hasAttribute("data-outside")) return;
       if (linkAction(a.getAttribute("href"), window.location.origin) !== "sheet") return;
       e.preventDefault();
       void import("@capacitor/browser")

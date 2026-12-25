@@ -99,6 +99,10 @@ const SCENES = {
     await s.page.evaluate(() => { Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" }); document.dispatchEvent(new Event("visibilitychange")); });
     await sleep(600);
     ok("away: the phone put away, the server is asked at once", s.asked.join() === ID, s.asked.join());
+    /* back before the server has answered: an Undo would put back a row there is nothing behind */
+    await s.page.evaluate(() => { Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true }); document.dispatchEvent(new Event("visibilitychange")); });
+    await sleep(500);
+    ok("away: and it is not offered back once it has been asked for", (await s.page.locator("[data-strip=undo] .toast .key").count()) === 0 && (await listed(s.page)) === 0);
     return s;
   },
   async refused() {

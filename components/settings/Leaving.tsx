@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { ActionRow, Section } from "@/components/settings/Rows";
 import { Address } from "@/components/settings/Address";
-import { Confirm, RedRow } from "@/components/ui/Confirm";
+import { Confirm, NO_UNDO, RedRow } from "@/components/ui/Confirm";
 import { Field } from "@/components/ui/Field";
 import { StandsOn } from "@/components/ui/StandsOn";
 import { Key } from "@/components/press/Key";
@@ -135,6 +135,7 @@ function DeleteAccount({ planLine, apple, onYes }: { planLine: string | null; ap
           action="Delete everything"
           ready={typed.trim() === "DELETE"}
           wants="Type DELETE"
+          final={NO_UNDO}
           onYes={async () => { setUndeleted(null); const why = await onYes(); setUndeleted(why); return why; }}
           onClose={() => { setAsking(false); setUndeleted(null); }}
         >
@@ -186,6 +187,7 @@ export function GuestLeaving() {
           goes="This guest account, and every recording on it. Nobody can sign in to it again."
           stays={asking.bills ? <KeepsBilling line={APPLE_BILLING.guest} /> : undefined}
           action="Delete it and sign out"
+          final={NO_UNDO}
           keep="Stay signed in"
           onYes={async () => { await signOutGuest(); toSignIn(); }}
           onClose={() => setAsking(null)}

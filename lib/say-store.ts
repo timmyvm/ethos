@@ -20,12 +20,8 @@
  * timed words only for the few moments a screen plays.
  */
 
-import { FREE_DAYS } from "./allowance-copy";
-import { fetchProfile, fetchRepSpine } from "./client-data";
-import { limit } from "./entitlement";
 import { withoutDeleted } from "./going";
 import { held, heldMark, hold, once, phoneToken } from "./held";
-import { logList } from "./log";
 import { currentSession, sessionToken, supabaseBrowser } from "./supabase-browser";
 import { own } from "./own-rows";
 import {
@@ -330,26 +326,6 @@ export async function readWords(ids: readonly string[], each: () => void): Promi
     hold(WORDS_KEY, new Map([...heldWords(), ...some.map((id) => [id, got.get(id) ?? null] as const)]), mark);
     each();
   }
-}
-
-/** Whether a recording of theirs can be opened, by its id. */
-export type Opens = (id: string) => boolean;
-const OPENS_KEY = "say.opens";
-export const heldOpens = (): Opens | null => held<Opens>(OPENS_KEY) ?? null;
-/**
- * Which of their recordings can be opened: every one, or on the free plan those the Log
- * lists, by the Log's own rule (lib/log.ts logList). One that cannot be opened there is not
- * offered to be heard here. A plan or a list that did not load is not a no: then it is all.
- */
-export async function readOpens(now: Date = new Date()): Promise<Opens> {
-  const mark = heldMark();
-  const [plan, spine] = await Promise.all([fetchProfile().catch(() => null), fetchRepSpine().catch(() => null)]);
-  const days = plan && !plan.premium ? limit(FREE_DAYS, false) : null;
-  if (days === null || !spine) return hold(OPENS_KEY, () => true, mark);
-  const { rows, first } = logList(spine, [], now.getTime() - days * 86_400_000);
-  const listed = new Set([...rows, ...(first ? [first] : [])].map((r) => r.id));
-  const known = new Set(spine.map((r) => r.id));
-  return hold(OPENS_KEY, (id: string) => listed.has(id) || !known.has(id), mark);
 }
 
 /* ---- what a screen draws ------------------------------------------------- */

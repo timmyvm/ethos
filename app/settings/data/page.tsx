@@ -5,7 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { AiConsentGate } from "@/components/AiConsentGate";
 import { AllGone } from "@/components/settings/Leaving";
 import { InfoRow, KeyRow, LinkRow, PAGE_CLASS, Section } from "@/components/settings/Rows";
-import { Confirm, RedRow } from "@/components/ui/Confirm";
+import { Confirm, NO_UNDO, RedRow } from "@/components/ui/Confirm";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { aiConsentSaid, askAiConsent, withdrawAiConsent } from "@/lib/ai-consent";
 import { deleteAccount } from "@/lib/auth";
@@ -207,7 +207,7 @@ export default function DataPage() {
         )}
         {account?.kind === "account" ? <LinkRow href="/settings/account" label={account.guestLogin ? "Delete everything here" : "Delete your account"} /> : null}
         {guest ? (
-          <RedRow look="settings-wipe" ask={{ title: "Delete everything here?", goes: "What you recorded, what you told me, and every number.", action: "Delete everything", onYes: everything }}>Delete everything here</RedRow>
+          <RedRow look="settings-wipe" ask={{ title: "Delete everything here?", goes: "What you recorded, what you told me, and every number.", action: "Delete everything", final: NO_UNDO, onYes: everything }}>Delete everything here</RedRow>
         ) : count === 0 && waiting === 0 ? null : (
           <RedRow
             look="settings-wipe"
@@ -217,6 +217,7 @@ export default function DataPage() {
               stays: "Your account, XP, coins and saved phrases.",
               action: count === 1 ? "Delete it" : "Delete them all",
               keep: `Keep ${them}`,
+              final: NO_UNDO,
               onYes: wipe,
             }}
           >

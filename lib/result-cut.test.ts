@@ -3,10 +3,12 @@ import { FADE_S, NEAR_S, QUIET_S, quietNear, roomIn, wavOf, without } from "./re
 
 /*
  * Somebody talking, as sums: a tone is their voice, a burst twice as high is the um, and
- * under all of it is a room that is never quite silent.
+ * under all of it is a room that is never quite silent. All of it at the 44,100 a second the
+ * page reads a recording at (components/result/use-without.ts), where ten thousandths of a
+ * second is an odd number of samples, and at one rate over it and one far under it.
  */
-const RATE = 8000;
 const VOICE = 220, UM = 900;
+describe.each([8000, 44100, 48000])("at %i samples a second", (RATE) => {
 function talk(seconds: number, voice: [number, number][], um: [number, number], room = 0.004) {
   const x = new Float32Array(seconds * RATE);
   let seed = 7;
@@ -42,6 +44,13 @@ describe("the same, without the um", () => {
     for (let t = 0; t + 0.2 <= got.seconds; t += 0.05) expect(note(got.samples, UM, t, t + 0.2), `at ${t.toFixed(2)}`).toBeLessThan(0.02);
     expect(note(got.samples, VOICE, 0.3, 0.8)).toBeGreaterThan(0.2);
     expect(note(got.samples, VOICE, got.quietAt + QUIET_S + 0.1, got.quietAt + QUIET_S + 0.6)).toBeGreaterThan(0.2);
+  });
+  it("has none of the um in it when the word list was late to it and early out of it, and none of their voice is gone", () => {
+    /* it was from 2.05 to 2.40, and the list says 2.10 to 2.36 */
+    const late = without(X, RATE, { part: PART, cut: { from: 2.1, until: 2.36 }, pauses: [{ t: 4.2, len: 1.2 }] });
+    for (let t = 0; t + 0.03 <= late.seconds; t += 0.01) expect(note(late.samples, UM, t, t + 0.03), `at ${t.toFixed(2)}`).toBeLessThan(0.03);
+    expect(note(late.samples, VOICE, late.quietAt - 0.2, late.quietAt - FADE_S - 0.05)).toBeGreaterThan(0.2);
+    expect(note(late.samples, VOICE, late.quietAt + QUIET_S + FADE_S + 0.08, late.quietAt + QUIET_S + 0.4)).toBeGreaterThan(0.2);
   });
   it("keeps the quiet as quiet as their own room, and never dead", () => {
     const hush = rms(got.samples, got.quietAt + 0.05, got.quietAt + QUIET_S - 0.05), room = rms(X, 4.4, 5.2);
@@ -111,4 +120,5 @@ it("is a file a phone can play: one channel, sixteen bits, nothing over the top"
   expect([text(0), text(8), text(36)]).toEqual(["RIFF", "WAVE", "data"]);
   expect([v.getUint16(22, true), v.getUint32(24, true), v.getUint16(34, true), v.getUint32(40, true)]).toEqual([1, RATE, 16, 8]);
   expect([0, 1, 2, 3].map((i) => v.getInt16(44 + i * 2, true))).toEqual([0, 32767, -32767, 32767]);
+});
 });

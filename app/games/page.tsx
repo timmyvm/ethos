@@ -136,7 +136,7 @@ export default function GamesPage() {
 
   const take = spine && now ? takeThisWeek(spine, now) : null;
   const week: BossWeek = !spine || !now ? null : bossWeek(take, { beaten: beatenThisWeek(spine, now), share: take && coverageOf(take) });
-  const hostile = hostileKey({ now, premium, rows: spine });
+  const hostile = hostileKey({ now, premium, rows: spine, sells });
   const today = now ? dayKey(now) : null;
   const dayGame = today ? gameById(gameOfTheDay(today)) : null;
   /* The one whose day it is comes first. That is the calendar's to say and not the plan's, so nothing changes places when the plan answers. */

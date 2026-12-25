@@ -22,10 +22,10 @@ const EAR_S = 0.01;
 const ROOM_S = 0.2;
 
 const at = (s: number, rate: number) => Math.round(s * rate);
-/** how loud a stretch is: its mean square */
+/** how loud a stretch is: its mean square. Half of an odd number of samples is no sample, and one that is not there makes a loudness of nothing at all, so it begins at a whole one. */
 function loud(x: Float32Array, from: number, until: number): number {
   let sum = 0, n = 0;
-  for (let i = Math.max(0, from); i < Math.min(x.length, until); i++) { sum += x[i] * x[i]; n++; }
+  for (let i = Math.max(0, Math.round(from)); i < Math.min(x.length, until); i++) { sum += x[i] * x[i]; n++; }
   return n ? sum / n : Infinity;
 }
 

@@ -21,7 +21,7 @@ vi.mock("./supabase-browser", () => {
 });
 
 import { fetchRepSpine, heldSpine } from "./client-data";
-import { GOING_EVENT, beginGoing, going, isDeleted, letGo, resetGoing, stopGoing, takeRefused } from "./going";
+import { GOING_EVENT, beginGoing, going, isDeleted, letGo, resetGoing, stillOffering, stopGoing, takeRefused } from "./going";
 import { resetHeld } from "./held";
 import { outboxAll, outboxPut } from "./rep-outbox";
 import { deleteRecording, finishOwed } from "./recording-delete";
@@ -196,4 +196,21 @@ it("a copy still waiting on the phone goes with it, or the phone would put it ba
   beginGoing("b", "k-b");
   await deleteRecording("b");
   await vi.waitFor(async () => expect((await outboxAll()).map((r) => r.id)).toEqual(["k-other"]));
+});
+
+describe("while it is still being offered back", () => {
+  it("is offered a while longer, and stays whose it was: somebody else may have signed in beside it since", () => {
+    signIn("u1");
+    beginGoing("r-1");
+    const was = going()[0];
+    signIn("u2");
+    vi.useFakeTimers({ now: was.at + 25_000 });
+    stillOffering();
+    vi.useRealTimers();
+    expect(going()).toEqual([{ ...was, at: was.at + 25_000 }]);
+    letGo("r-1");
+    const then = going();
+    stillOffering();
+    expect(going()).toEqual(then);
+  });
 });

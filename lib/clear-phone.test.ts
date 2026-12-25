@@ -3,7 +3,9 @@ import { clearPhone, clearTakes } from "./clear-phone";
 import { emptyDevice } from "./device-empty";
 import { beginGoing, going, resetGoing } from "./going";
 import { heldFor, hold, held, resetHeld } from "./held";
+import { holdJudged, lastJudged, type Judged } from "./hostile-held";
 import { dropKept, keepTake, keptTakes, keptToday, pastMidnight, type KeptTake } from "./kept-take";
+import { forgetLast, holdLast, lastInLog } from "./log-last";
 import { outboxAll, outboxPut, type OutboxRep } from "./rep-outbox";
 import { fakeIndexedDb, fakeStorage } from "./test-stubs/indexed-db";
 import { ON_PHONE, isAt, type OnPhone, type WayOut } from "./what-is-kept";
@@ -159,4 +161,27 @@ it("every row is reached by its own name, and no two rows are the same thing", (
   expect(new Set(ON_PHONE.map((k) => k.at)).size).toBe(ON_PHONE.length);
   beginGoing("r9");
   expect(going().at(-1)).toMatchObject({ id: "r9", offered: true });
+});
+
+describe("what a page was still holding", () => {
+  const round = { who: ME, round: { said: [{ url: "blob:theirs" }], asked: [], numbers: [] } } as unknown as Judged;
+  it("a judged round of Hostile Q&A goes with any recording that is deleted: his quotes, and the sound of them", () => {
+    const let_go = vi.fn();
+    vi.stubGlobal("URL", Object.assign(URL, { revokeObjectURL: let_go }));
+    for (const way of ["recording", "recordings", "signOut", "account"] as const) {
+      holdJudged(round);
+      expect(lastJudged(ME)).not.toBeNull();
+      clearPhone(way);
+      expect(lastJudged(ME), way).toBeNull();
+    }
+    expect(let_go).toHaveBeenCalledTimes(4);
+  });
+  it("the number that stood in the Log last goes with all of them, and stays when one goes", () => {
+    holdLast({ id: "r-9", number: "662", caption: "out of 1000" });
+    clearPhone("recording");
+    expect(lastInLog()?.number).toBe("662");
+    clearPhone("recordings");
+    expect(lastInLog()).toBeNull();
+    forgetLast();
+  });
 });

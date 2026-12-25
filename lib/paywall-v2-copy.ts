@@ -30,7 +30,7 @@ import { cancelBy, shownEnd, trialSpan, type PeriodLike, type TrialLength } from
  * of Apple's and of a free trial, in a browser and in the app, so it needs no plan to be
  * read. It names no way to pay, which the app may not (App Review 3.1.1).
  */
-export const CANCEL_HELP = `Settings, Plan. The last row there is ${MANAGE_COPY.cancel}, or ${MANAGE_COPY.apple} if Apple bills you. Premium stays on until the time you have is up.`;
+export const CANCEL_HELP = `Settings, Plan, then ${MANAGE_COPY.cancel}, or ${MANAGE_COPY.apple}. It stays on until what you’ve paid for runs out. After a declined payment, it ends at once.`;
 
 export const SHEET_V2_COPY = {
   /**

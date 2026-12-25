@@ -175,9 +175,9 @@ export function Today() {
   /** made today and not sent yet: it counts from when it was made */
   const heldToday = waiting && today === localDay(new Date(waiting.at)) ? waiting : null;
   const spoken = said && now ? spokenOn(said.rows, now) : 0;
-  const left = known ? leftToday({ signs: t.signs, spoken: spoken + (heldToday ? (heldToday.seconds ?? 60) : 0), minutes: me.minutes, saves: t.saves }) : "lit";
-  /* the support line has just come up for what they said: they are asked for nothing, and nothing is lit at them */
+  /* the support line has just come up for what they said: they are asked for nothing, not even a name, and nothing is lit at them */
   const quiet = resting() && spokeToday;
+  const left = known ? leftToday({ signs: t.signs && !quiet, spoken: spoken + (heldToday ? (heldToday.seconds ?? 60) : 0), minutes: me.minutes, saves: t.saves }) : "lit";
   const deck = left === "done" || quiet ? "done" : "lit";
   /* and the tab this page is under goes out with it (app/globals.css, `data-day-done`) */
   useEffect(() => { if (known) document.documentElement.toggleAttribute("data-day-done", deck === "done"); }, [known, deck]);
@@ -300,7 +300,7 @@ export function Today() {
     return [...life!.golds, ...(full ? [life!.on] : [])].map((ids) => ({ ids, from: at.get(ids[0])!, to: at.get(ids[ids.length - 1])! }));
   };
 
-  const instead = left === "sign" && !quiet ? signWords() : deck === "done" ? doneWords(spoken, { held: !spoken, quiet }) : null;
+  const instead = left === "sign" ? signWords() : deck === "done" ? doneWords(spoken, { held: !spoken, quiet }) : null;
   const subject = curly(next.topic.prompt);
   return (
     <>

@@ -1,6 +1,6 @@
 /**
- * What a recording broke: the records on Every number (components/result/Numbers.tsx),
- * and the line over Record on the day after a miss.
+ * What a recording broke, said under its number and beside the record
+ * (components/result/ResultFlow.tsx), and the line over Record on the day after a miss.
  */
 
 import type { RepRow } from "./client-data";

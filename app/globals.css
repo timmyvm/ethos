@@ -1657,7 +1657,7 @@ body {
 .legal { padding: 28px var(--gutter) max(40px, var(--safe-b)); }
 /* its headings, underlined: they go to a place on this page, and not to another one */
 .legal-list nav { display: grid; justify-items: start; }
-.legal-jump { display: flex; align-items: center; min-height: 44px; font: 600 17px/24px var(--font-lexend), system-ui, sans-serif; color: var(--ink); text-decoration: underline 2px var(--edge); text-underline-offset: 5px; }
+.legal-jump { display: flex; align-items: center; min-width: 44px; min-height: 44px; font: 600 17px/24px var(--font-lexend), system-ui, sans-serif; color: var(--ink); text-decoration: underline 2px var(--edge); text-underline-offset: 5px; }
 .legal-jump:is(:hover, [data-down]) { text-decoration-color: var(--ink); }
 .legal-part { margin-top: 48px; scroll-margin-top: calc(var(--safe-t) + 64px); }
 
@@ -1870,6 +1870,8 @@ button.up-next { cursor: pointer; }
 .star-seat[data-down] { transform: translateY(3px) scale(0.92); transition: none; }
 .score-goal { margin-top: 6px; font: 700 17px/24px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); text-wrap: balance; }
 .score-goal[data-met] { color: var(--gold-ink); }
+.score-goals { display: grid; }
+.score-goals > * { grid-area: 1 / 1; }
 /* one size, whatever it was for and however it went */
 .score .huge { --big: min(158px, var(--q) * 19.5, 41cqw); margin-top: min(18px, var(--q) * 1.9); }
 .score .huge[data-long] { --big: min(120px, var(--q) * 15, 31cqw); }
@@ -1891,7 +1893,8 @@ button.up-next { cursor: pointer; }
 .score-fact > small { font-size: 15px; color: var(--ink-2); }
 .score-ums { display: flex; align-items: center; align-self: start; gap: 10px; min-width: 0; }
 .score-ums > p { color: var(--ink-2); text-wrap: balance; }
-.ums-key { --on: var(--pink-ink); flex: none; gap: 8px; }
+/* over the line's own reach, which on a short phone comes down as far as the key */
+.ums-key { --on: var(--pink-ink); flex: none; gap: 8px; position: relative; z-index: 4; }
 .ums-key > b { font-size: 18px; font-weight: 800; text-align: center; }
 .ums-key[data-on] { background: var(--um); border-color: var(--pink); }
 .ums-count { font: 800 20px/24px var(--font-lexend), system-ui, sans-serif; color: var(--pink-ink); }
@@ -1995,8 +1998,14 @@ button.tr-disc { --depth: 7px; --face: var(--go); --on-label: #fff; --label-face
 
 /* Chrome paints the edge of a layer in the colour there is most of in it, which in a foot with one key is the key's: where the page is shown at a size that is not a whole number (bigger text, most Androids) that was a hair of orange right across it. On a layer of its own the key keeps its colour to itself. */
 [data-results] > .shelf > .key:only-child { will-change: transform; }
-/* On a computer there are no tabs at the foot for the record to stand clear of, and it stood in the key. */
-@media (min-width: 900px) { .flow:has(> .over-record) { padding-bottom: 88px; } }
+/* On a computer there are no tabs at the foot, so the record, which is Today's to the pixel, went down behind the key. There the key is under it, in the strip where Today has its row, and the quiet words are to the left of it, outside the column, as at the front door. */
+@media (min-width: 900px) {
+.flow > .under-record + .shelf { padding-block: 12px 14px; }
+@supports (overflow: clip) {
+.flow:has(> .under-record) { overflow-x: visible; overflow-y: clip; }
+.flow > .under-record + .shelf > .key[data-tone="quiet"] { position: absolute; right: calc(100% - var(--gutter) + 6px); bottom: 14px; width: max-content; margin: 0; }
+}
+}
 /* The label of the record a recording goes on (components/result/Groove.tsx): how many there are, and, where this one won something, that on its other side. */
 .rc-label > .cut-label { position: relative; display: block; width: calc(var(--u) * 120); height: calc(var(--u) * 120); margin: auto; perspective: 600px; }
 .cut-label > span { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; border-radius: 50%; backface-visibility: hidden; -webkit-backface-visibility: hidden; transition: transform 240ms cubic-bezier(0.45, 0.05, 0.3, 1); }

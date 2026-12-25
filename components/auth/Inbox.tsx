@@ -100,7 +100,7 @@ export function Inbox({ to, onFix, said = "", children, note, asked, onAgain, we
       stands={<Demos key={times} pose="letter" size={HIS} arrive />}
       foot={<>
         {mail && !now
-          ? <KeyLink key="mail" href={mail.href} target="_blank" rel="noopener">{mail.label}</KeyLink>
+          ? <KeyLink key="mail" href={mail.href} target="_blank" rel="noopener" data-outside="">{mail.label}</KeyLink>
           : <KeyLink key="onward" href={onward.href} tone={now ? "go" : "plain"}>{onward.label}</KeyLink>}
         <Key tone="quiet" danger={offline} disabled={left > 0 && !offline} busy={busy} onClick={() => void again()}>{offline ? "You’re offline" : <Counting left={left}>Send it again</Counting>}</Key>
       </>}

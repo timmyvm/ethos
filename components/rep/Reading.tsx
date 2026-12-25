@@ -75,7 +75,8 @@ export function Reading({ title: called, levels, seconds, from = null, boss = fa
     const id = window.setTimeout(() => setLate(true), OUT_MS);
     return () => window.clearTimeout(id);
   }, [still, late]);
-  const goes = held && late && at >= last;
+  /* an upload (`called`) is on this page and nowhere else, so nobody is told that they can go */
+  const goes = held && !called && late && at >= last;
   useEffect(() => {
     if (still || (at >= last && !goes)) return;
     const id = window.setTimeout(() => setAt((n) => n + 1), at < last ? SAY_MS : TURN_MS);

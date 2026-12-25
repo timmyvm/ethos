@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { Key } from "@/components/press/Key";
-import { Player, useRecording } from "@/components/press/Player";
 import { Address } from "@/components/settings/Address";
 import { Confirm } from "@/components/ui/Confirm";
 import { Overlay, useOverlayClose } from "@/components/ui/Overlay";
@@ -12,6 +11,7 @@ import { keepLeft, leftBehind, type Left } from "@/lib/left-guest";
 import type { LeftRecording } from "@/lib/left-recording";
 import { dayWords } from "@/lib/log";
 import { phoneUser } from "@/lib/phone-session";
+import { takeClock } from "@/lib/take-outcome";
 import { curly } from "@/lib/typeset";
 
 const TITLE = "Was this you?";
@@ -22,9 +22,9 @@ const TITLE = "Was this you?";
  * screen. It might not be: a phone is lent, and a link can be sent by anybody. So nothing is
  * moved until they say, and the account it would go to is named.
  *
- * What they are asked about is there to answer with: what was talked about, the day, and the
- * recording itself, to be heard. `was` is undefined where that could not be read, and then
- * there are only the words.
+ * What they are asked about is there to answer with: what was talked about, the day, and how
+ * long it was. Never the sound of it: until they have said that it is theirs, it is somebody
+ * else's voice. `was` is undefined where that could not be read, and then there are only the words.
  */
 export function FromBefore({ left, was, onClose }: { left: Left; was: LeftRecording | undefined; onClose: () => void }) {
   return <Overlay label={TITLE} onClose={onClose} className="w-full max-w-[var(--app)]"><Asks left={left} was={was} onClose={onClose} /></Overlay>;
@@ -75,13 +75,9 @@ function Asks({ left, was, onClose }: { left: Left; was: LeftRecording | undefin
   );
 }
 
-function It({ was }: { was: LeftRecording }) {
-  const sound = useRecording(was.sound, was.seconds);
-  return (
-    <div className="mt-6">
-      <p className="text-lead text-balance">{curly(was.topic)}</p>
-      <p className="mt-0.5 text-caption text-ink-2">{dayWords(was.at)}{was.more > 0 ? `, the newest of ${was.more + 1}` : ""}</p>
-      <Player className="mt-3" sound={sound} name={was.topic} ums={was.ums} quiets={was.quiets} length />
-    </div>
-  );
-}
+const It = ({ was }: { was: LeftRecording }) => (
+  <div className="mt-6">
+    <p className="text-lead text-balance">{curly(was.topic)}</p>
+    <p className="mt-0.5 text-body text-ink-2">{[dayWords(was.at), was.seconds >= 1 ? takeClock(was.seconds) : null, was.more > 0 ? `the newest of ${was.more + 1}` : null].filter(Boolean).join(", ")}</p>
+  </div>
+);

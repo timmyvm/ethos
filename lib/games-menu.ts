@@ -88,17 +88,18 @@ export interface Stands { line: string; off: boolean; at?: Date }
 
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
-/** Hostile Q&A's key: its line, or when the next round opens once the day's are had. Nothing is said until the plan, the recordings and the clock are all known, and Premium has no limit. */
+/** Hostile Q&A's key: its line, or when the next round opens once the day's are had. Where Premium is for sale it stays up all the same: the page behind it is the one that offers more rounds (components/hostile/NoRound.tsx). Nothing is said until the plan, the recordings and the clock are all known, and Premium has no limit. */
 export function hostileKey(p: {
   now: Date | null;
   premium: boolean | null;
+  sells?: boolean;
   rows: readonly { lesson_id: string | null; created_at: string }[] | null;
   clock?: (d: Date) => string;
 }): Stands {
   const line = MENU.hostile.line;
   if (p.premium !== false || !p.rows || !p.now) return { line, off: false };
   const { nextAt } = hostileAllowance(p.rows, p.now);
-  return nextAt ? { line: againLine(nextAt, p.now, p.clock ?? clockTime), off: true, at: nextAt } : { line, off: false };
+  return nextAt ? { line: againLine(nextAt, p.now, p.clock ?? clockTime), off: !p.sells, at: nextAt } : { line, off: false };
 }
 /** "Tomorrow at 7:24 am", or "Again at 3:41 pm" where that is today. */
 const againLine = (at: Date, now: Date, clock: (d: Date) => string) => { const when = backAt(at, now, clock); return when.startsWith("at ") ? `Again ${when}` : cap(when); };

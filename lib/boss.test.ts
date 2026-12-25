@@ -187,7 +187,10 @@ describe("the boss says what it asks, not its clocks", () => {
     expect(page).toMatch(/fetchRepSpine\(\)\.then\(readWeek\)\.catch\(\(\) => \{\}\);/);
     /* and nobody whose plan is unread is offered it, or told how many spins they have: where it did not load it says so */
     expect(first).toMatch(/const spins = premium === false && /);
-    expect(first).toMatch(/planFailed && premium === null\s*\? <ErrorLine /);
+    expect(first).toMatch(/planFailed && premium === null && !done\s*\? <ErrorLine /);
+    /* and once this week's is taken, an unread plan still has the way to another */
+    expect(page).toMatch(/const mayAgain = paid \|\| \(premium === null && planFailed\);/);
+    expect(first).toMatch(/\? mayAgain \? <Key [^\n]*>Take another one<\/Key>/);
   });
 });
 

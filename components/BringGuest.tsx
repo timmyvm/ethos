@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { leftBehind, type Left } from "@/lib/left-guest";
+import { forgetLeft, leftBehind, type Left } from "@/lib/left-guest";
 import type { LeftRecording } from "@/lib/left-recording";
 import { phoneAccount } from "@/lib/phone-session";
 
@@ -62,6 +62,8 @@ export function BringGuest() {
       if (!read) {
         was = await import("@/lib/left-recording").then((m) => m.leftRecording(one)).catch(() => undefined);
         read = true;
+        /* nothing of theirs is anywhere, so there is nobody to ask about, and their session does not stay on this phone */
+        if (was === null) forgetLeft(one.id);
         if (!live || was === null) return;
       }
       if (!document.querySelector("nav.tabs") || document.querySelector("[data-live], [role='dialog']")) { timer = window.setTimeout(look, LOOK_MS); return; }

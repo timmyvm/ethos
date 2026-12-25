@@ -72,9 +72,8 @@ describe("the tester number's Send", () => {
     expect(send).toMatch(/<\/Key>\s*<span role="status" className="sr-only">/);
   });
 
-  it("is what the tester page and Today's tile give the number", () => {
+  it("is what the tester page gives the number", () => {
     expect(readFileSync("app/tester/page.tsx", "utf8")).toMatch(/<SendNumber number=\{number\}/);
-    expect(readFileSync("components/tester/TestTile.tsx", "utf8")).toMatch(/<SendNumber number=\{number\} surface="tile"/);
   });
 });
 

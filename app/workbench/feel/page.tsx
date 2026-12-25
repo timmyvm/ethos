@@ -35,7 +35,7 @@ import { TOPICS } from "@/lib/topics";
 import { curly } from "@/lib/typeset";
 
 const Head = ({ children }: { children: ReactNode }) => <h1 className="head" style={{ paddingBottom: 16 }}>{children}</h1>;
-const GOAL_ART = [art.paw, art.stage, art.feet, art.people];
+const GOAL_ART = [art.page, art.stage, art.feet, art.people];
 const LEVEL_ART = [art.voice([6, 6, 6, 6, 6]), art.voice([6, 18, 10, 6, 6]), art.voice([14, 30, 40, 24, 12])];
 const PAIN_ART = [art.um, art.rush, art.trail, art.freeze, art.twice, art.ramble];
 

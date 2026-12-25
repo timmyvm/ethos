@@ -2,7 +2,8 @@
  * The last round that was judged, for as long as the app is open: his verdict and his notes are
  * where they were however somebody left them, by the cross, by Back from their opening or by a
  * tab, until they start another claim. It is in this page's own memory and nowhere else, so
- * nothing more is kept about anybody, and it goes when the app is shut or somebody else signs in.
+ * nothing more is kept about anybody, and it goes when the app is shut, when somebody else signs
+ * in, and with any recording that is deleted (lib/clear-phone.ts).
  */
 
 import type { AnalyzeResponse } from "@/app/api/analyze/route";

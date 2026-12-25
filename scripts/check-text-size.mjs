@@ -45,7 +45,7 @@
  */
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
 import { mkdirSync } from "node:fs";
-import { analyzeBody, json, seed, session, supabaseRoute } from "./look-fixtures.mjs";
+import { analyzeBody, json, profile, seed, session, supabaseRoute } from "./look-fixtures.mjs";
 
 const BASE = process.env.LOOK_BASE ?? "http://localhost:3123";
 const SHOTS = process.env.SHOTS ? process.env.SHOTS.replace(/\/?$/, "/") : null;
@@ -68,7 +68,7 @@ const browser = await chromium.launch({
  * null is a browser with no text size to follow, which is every browser
  * on this machine as it comes.
  */
-async function open({ body = null, width = 390, height = 844, theme = "light", insets = null, ua = null } = {}) {
+async function open({ body = null, width = 390, height = 844, theme = "light", insets = null, ua = null, premium = false } = {}) {
   const context = await browser.newContext({
     viewport: { width, height }, screen: { width, height }, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
     ...(ua ? { userAgent: ua } : {}),
@@ -79,6 +79,7 @@ async function open({ body = null, width = 390, height = 844, theme = "light", i
     permissions: ["microphone"], locale: "en-AU", timezoneId: Intl.DateTimeFormat().resolvedOptions().timeZone, serviceWorkers: "block",
   });
   await context.route("http://supabase.local/**", supabaseRoute);
+  if (premium) await context.route("http://supabase.local/rest/v1/profiles**", (r) => (r.request().method() === "GET" ? r.fulfill(json(/object/.test(r.request().headers().accept ?? "") ? { ...profile, premium: true } : [{ ...profile, premium: true }])) : r.fallback()));
   await context.route("**/api/push", (route) => route.fulfill(json({ ok: true })));
   await context.route("**/api/analyze", async (route) => {
     await sleep(300);
@@ -314,7 +315,8 @@ for (const { body, width, height, layout, zoom, name } of [
     { body: 19, name: "one step up", zoom: 1.11648 },
     { body: 21, name: "two steps up", zoom: 1.22813 },
   ]) {
-    const { context, page, errors } = await open({ body, width: 393, height: 852, insets: [59, 34] });
+    /* with Premium: which of the paid games is free goes by the day, and this is not about the day */
+    const { context, page, errors } = await open({ body, width: 393, height: 852, insets: [59, 34], premium: true });
     for (const [path, what] of [["/rep?mode=daily", "a day's practice"], ["/rep?lesson=fillers-1", "a lesson"], ["/rep?boss=1", "the boss"]]) {
       const m = await idle(page, path);
       ok(`${name}, ${what}: Record and the whole screen without a scroll`, m.record <= 0 && (m.under === null || m.under <= 0) && m.scroll <= 1, JSON.stringify(m));

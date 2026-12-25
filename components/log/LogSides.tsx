@@ -21,13 +21,13 @@ import { SkeletonRegion } from "@/components/ui/Skeleton";
 import { StandsOn } from "@/components/ui/StandsOn";
 import { UndoToast } from "@/components/ui/Toast";
 import { heldSpine } from "@/lib/client-data";
-import { withoutDeleted } from "@/lib/going";
 import { held, hold, phoneAccount } from "@/lib/held";
 import { waitingState } from "@/lib/home-modes";
 import type { Said } from "@/lib/life";
 import { dayWords, lineSaid, logCaption, recordingTopic, type Listed } from "@/lib/log";
 import { gamesCaption, gamesLine } from "@/lib/log-games";
 import { wentWrong } from "@/lib/log-held";
+import { holdLast, lastInLog } from "@/lib/log-last";
 import type { LogView } from "@/lib/log-view";
 import { MIN_WORDS_TO_SCORE } from "@/lib/metrics";
 import { poolHere } from "@/lib/pool";
@@ -57,15 +57,6 @@ const leftHere = () => (left && left.of === phoneAccount() && left.newest === ne
 
 /** What was waiting to be sent when the Log was last looked at: reading it again takes a moment, and the page must not jump down under a thumb for it on every visit. Held with everything else of theirs (lib/held.ts), so it goes when the account does. */
 const WAITING = "log-waiting";
-
-/**
- * The number that stood here last, and the recording it was. A recording that has just landed drops all
- * the phone was holding, and until it is read again the page would have a hole where the number was: so
- * it is this one that stands there, and rolls over to the new one. Only this visit, only its own
- * account, and never one that has been deleted.
- */
-let last: { of: string | null; id: string; number: string; caption: string } | null = null;
-const lastHere = () => (last && last.of === phoneAccount() && withoutDeleted([{ id: last.id }]).length ? last : null);
 
 /** The colours of the skills, as they are everywhere (app/globals.css), and gold for the best. */
 const TONE: Record<Exclude<Hue, "cream">, string> = { pink: "var(--pink)", blue: "var(--blue)", amber: "var(--amber)", teal: "var(--teal)", violet: "var(--violet)", gold: "var(--gold)" };
@@ -147,7 +138,7 @@ export const LogSides = memo(function LogSides({ view, at, onMonth }: { view: Lo
   /* the same bars until there are others: they are only stood up once */
   const dailyBars = useMemo(() => line && { bars: line.bars.map((b) => ({ id: b.r.id, h: b.h, tone: b.hue ? TONE[b.hue] : undefined, best: b.hue === "gold" })), places: line.places }, [line]);
   const gamesBars = useMemo(() => ({ bars: gone.bars.map(({ r, h }) => ({ id: r.id, h, tone: r.won ? "var(--good)" : "var(--voice-2)" })), places: gone.places }), [gone]);
-  useEffect(() => { if (line) last = { of: phoneAccount(), id: line.bars[line.bars.length - 1].r.id, number: String(line.last), caption: logCaption(line) }; }, [line]);
+  useEffect(() => { if (line) holdLast({ id: line.bars[line.bars.length - 1].r.id, number: String(line.last), caption: logCaption(line) }); }, [line]);
   const under = useRef<HTMLElement>(null);
   /** The list has gone somewhere else, and is seen to: it comes up under the line, as a page that was turned to. */
   const goTo = useCallback((id: string | null) => {
@@ -194,7 +185,7 @@ export const LogSides = memo(function LogSides({ view, at, onMonth }: { view: Lo
     }
   } else if (stuck) body = <ErrorState className="log-stuck" {...stuck} {...wentWrong("Your Log")} where="the Log" onRetry={log.retry} />;
   else if (reading) {
-    const was = warm ? lastHere() : null;
+    const was = warm ? lastInLog() : null;
     top = { look: "daily", number: was?.number ?? null, caption: was?.caption ?? null, line: null, tell: NOTHING };
     body = <ListGhost />;
   } else if (log.empty) {

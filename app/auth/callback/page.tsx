@@ -226,11 +226,11 @@ export default function CallbackPage() {
     return (
       <Landed
         title={landing?.kind === "email" ? "Email changed" : landing?.kind === "google" ? "Google is linked" : "You’re in"}
-        /* what came with them is the one thing they could be in doubt about; with nothing to come, which account this is */
+        /* what came with them is the one thing they could be in doubt about. On an account that was there before, which one it is as well: it is easy to pick the wrong Google, and what they recorded is on it now. */
         line={landing?.kind === "email" ? (email ? <><Address strong>{email}</Address> is your email now.</> : "Your new email is set.")
           : landing?.kind === "google" ? "Sign in with Google or your email from now on."
-          : came ? cameWith(came)
-          : curly(callbackWelcome({ email, google: viaGoogle ? attempt : null, resent, fresh: state.fresh, switched }))}
+          : came && state.fresh && !switched ? cameWith(came)
+          : curly(callbackWelcome({ email, google: viaGoogle ? attempt : null, resent, fresh: state.fresh, switched, came }))}
         pose="celebrate"
         theirs={theirs}
         {...waysOn(landing?.kind === "email" ? outsideApp : null, onward)}

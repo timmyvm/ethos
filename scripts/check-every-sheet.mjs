@@ -130,7 +130,7 @@ const read = (page) => page.evaluate(() => {
     name: scrim.getAttribute("aria-label"), many: all.length, window: [0, 0, innerWidth, innerHeight], scrim: box(scrim), panel: box(panel),
     dim: Number(dim.backgroundColor.match(/[\d.]+/g)?.[3] ?? 0) * Number(dim.opacity),
     corners: lies(2, 2) && lies(innerWidth - 2, 2) && lies(2, innerHeight - 2) && lies(innerWidth - 2, innerHeight - 2) && lies(innerWidth / 2, Math.max(1, p.top - 3)),
-    stands: innerWidth < 900 ? p.top >= -0.5 && Math.abs(p.bottom - innerHeight) < 1.5 && p.left >= -0.5 && p.right <= innerWidth + 0.5 : p.top >= 23.5 && Math.abs(p.top - (innerHeight - p.bottom)) < 1.5 && Math.abs(p.left - (innerWidth - p.right)) < 1.5,
+    stands: innerWidth < 900 ? p.top >= -0.5 && Math.abs(p.bottom - innerHeight) < 1.5 && p.left >= -0.5 && p.right <= innerWidth + 0.5 : p.top >= 23.5 && innerHeight - p.bottom >= 23.5 && Math.abs(p.left - (innerWidth - p.right)) < 1.5 && (Math.abs(p.top - (innerHeight - p.bottom)) < 1.5 /* or it is the search, which hangs from one place, so its field stays put as the list under it gets shorter */ || (!!document.querySelector("[role='dialog'] [role='combobox']") && Math.abs(p.top - innerHeight * 0.14) < 3)),
     cut: getComputedStyle(panel).overflowY === "visible" ? 0 : panel.scrollHeight - panel.clientHeight,
     parent: scrim.parentElement.tagName, reach: [...document.body.children].filter((el) => el !== scrim && !el.hasAttribute("inert") && !/^(SCRIPT|STYLE|NEXTJS-PORTAL|LINK|TEMPLATE)$/.test(el.tagName) && el.querySelector("a[href],button,input")).map((el) => `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 30)}`),
     on: panel.contains(document.activeElement),

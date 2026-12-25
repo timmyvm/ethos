@@ -97,6 +97,8 @@ describe("Hostile Q&A's key", () => {
   });
   it("is down once they are had, and says when it comes up", () => {
     expect(hostileKey({ now: NOW, premium: false, rows: [take(9), take(10), take(11)], clock })).toEqual({ line: "Tomorrow at 9:00", off: true, at: on(7, 9) });
+    // where Premium is for sale the page behind it offers more rounds, so it can be pressed
+    expect(hostileKey({ now: NOW, premium: false, rows: [take(9), take(10), take(11)], clock, sells: true })).toEqual({ line: "Tomorrow at 9:00", off: false, at: on(7, 9) });
     /* one of yesterday evening's: the same day */
     expect(hostileKey({ now: NOW, premium: false, rows: [take(20, 5), take(10), take(11)], clock })).toEqual({ line: "Again at 20:00", off: true, at: on(6, 20) });
   });

@@ -115,7 +115,8 @@ export default function PlanPage() {
     <main className={`${PAGE_CLASS} plan-page`}>
       <ScreenHeader title={title} barTitle="Plan" back={BACK} />
       {children}
-      {store && known ? <Restore busy={restoring} off={false} said={restored} onRestore={() => void restore()} /> : null}
+      {/* in the app it is always here, whatever has been read: App Review looks for it, and so does somebody on a new phone */}
+      {store ? <Restore busy={restoring} off={false} said={restored} onRestore={() => void restore()} /> : null}
       {asking ? <Confirm {...asking} onClose={() => setAsking(null)} /> : null}
       {sheet === "code" ? <CodeSheet onIn={() => void nowOn()} onClose={() => setSheet(null)} /> : null}
       {sheet === "sell" ? <Paywall reason="Plan" onIn={() => void nowOn()} onUnlocked={() => setSheet(null)} onClose={() => setSheet(null)} /> : null}

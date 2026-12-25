@@ -371,13 +371,6 @@ export function reportJudged(judged: JudgedPause[], durationS: number): PauseRep
   };
 }
 
-// --- a pause, heard back (DECISIONS #424) ----------------------------
-
-/** A pause plays from this long before it starts... */
-export const MOMENT_LEAD_S = 1;
-/** ...to this long after it ends, so the sound is heard in its context. */
-export const MOMENT_TAIL_S = 1;
-
 function landedTheEnding(judged: JudgedPause[], durationS: number): boolean {
   if (durationS <= 0) return false;
   return judged.some(

@@ -111,8 +111,9 @@ const LEGS = {
   async foot() {
     for (const [w, h] of [[1440, 900], [1280, 720]]) for (const path of ["/upload", "/boss", "/interview", "/lessons/the-landing"]) {
       const { context, page } = await at(path, w, h);
-      const under = await page.evaluate(() => { const ks = [...document.querySelectorAll(".shelf .key, main > div:last-child .key, main .key")].map((k) => k.getBoundingClientRect()).filter((r) => r.height && r.bottom <= innerHeight); return Math.round(innerHeight - Math.max(...ks.map((r) => r.bottom))); });
-      ok(`${path} at ${w}x${h}: its key's foot is as far from the bottom as on a phone`, near(under, 50, 3), `${under}`); await context.close();
+      const under = await page.evaluate(() => { const ks = [...document.querySelectorAll(".shelf .key, main > div:last-child .key, main .key")].map((k) => ({ r: k.getBoundingClientRect(), lip: parseFloat(getComputedStyle(k).marginBottom) || 0 })).filter(({ r }) => r.height && r.bottom <= innerHeight); return Math.round(innerHeight - Math.max(...ks.map(({ r, lip }) => r.bottom + lip))); });
+      /* to the foot of the lip it stands on, and one that is only words has none */
+      ok(`${path} at ${w}x${h}: its key's foot is as far from the bottom as on a phone`, near(under, 46, 3), `${under}`); await context.close();
     }
   },
   async mouse() {

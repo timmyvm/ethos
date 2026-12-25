@@ -17,8 +17,10 @@ import { isAppleKeyboard, isTyping, modOnly, shortcutLabel } from "@/lib/keys";
  *
  * The caller keys it by the action, so a second action replaces the first's offer.
  */
-export function UndoToast({ message, onUndo, onDone }: {
+export function UndoToast({ message, line, onUndo, onDone }: {
   message: string;
+  /** what is not done yet, where something is not */
+  line?: string;
   onUndo: () => void;
   /** The offer has been let go of: the caller forgets it. Leaving the page is the caller's own to notice. */
   onDone: () => void;
@@ -38,5 +40,5 @@ export function UndoToast({ message, onUndo, onDone }: {
     return () => window.removeEventListener("keydown", onKey);
   }, [apple]);
   const says = <>Undo{apple !== null ? <kbd aria-hidden className="toast-key">{shortcutLabel("Z", apple)}</kbd> : null}</>;
-  return <Strip now stays look="undo" title={message} act={{ says, onPress: onUndo }} onGone={onDone} />;
+  return <Strip now stays look="undo" title={message} line={line} act={{ says, onPress: onUndo }} onGone={onDone} />;
 }

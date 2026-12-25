@@ -119,7 +119,7 @@ const heard = (el) => {
       const w = document.querySelector(`[data-look=every-number] .words .spoken${sel}`);
       if (!w) return null;
       const s = getComputedStyle(w.querySelector(".chip") ?? w);
-      return { heard: heard(w), line: s.textDecorationLine, box: !/, 0\)$|transparent/.test(s.backgroundColor), heavy: Number(s.fontWeight) >= 700 };
+      return { heard: heard(w), line: [s, ...[...w.querySelectorAll("u")].map((u) => getComputedStyle(u))].map((c) => c.textDecorationLine).find((l) => l !== "none") ?? "none", box: !/, 0\)$|transparent/.test(s.backgroundColor), heavy: Number(s.fontWeight) >= 700 };
     };
     return { filler: one("[data-word-mark=filler]"), better: one("[data-better]"), plain: one(":not([data-better], [data-word-mark], [data-pause-moment])"), pause: one("[data-pause-moment]") };
   }, heard.toString());

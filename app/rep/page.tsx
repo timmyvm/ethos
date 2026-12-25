@@ -16,6 +16,7 @@ import { still } from "@/components/press/still";
 import { Flow, FlowBar, Foot } from "@/components/press/Flow";
 import { Key } from "@/components/press/Key";
 import { Player, useRecording } from "@/components/press/Player";
+import { hushFloor } from "@/components/press/playing";
 import { CameraKey } from "@/components/rep/CameraKey";
 import { Kept } from "@/components/rep/Kept";
 import { LeaveSheet } from "@/components/rep/LeaveSheet";
@@ -1689,8 +1690,11 @@ function RepScreen() {
        buzzes between Record's press and the take's end. Whatever a
        score or a moment still has waiting is called off here, and the
        take's start is felt now, on the press, before the mic opens, so
-       its motor never lands in the take's first frames. */
+       its motor never lands in the take's first frames. A recording of
+       theirs that is playing stops as well: out of the speaker it would
+       be heard as them. */
     silenceAll();
+    hushFloor();
     haptic("recordStart");
     const cfg = configRef.current;
     let wantsVideo = captureModeRef.current === "voice_video";
@@ -2428,8 +2432,8 @@ function RepScreen() {
     if (t.kind === "send") resend();
     else if (t.kind === "agree") void askAiConsent("recorder").then((yes) => yes && resend());
   };
-  /* One only this screen holds has been asked about by then, and goes (components/rep/Kept.tsx). */
-  const onLink = (l: TakeLink) => recordNew(l.kind === "record");
+  /* One only this screen holds has been asked about by then, and goes (components/rep/Kept.tsx). "Back to Today" goes there. */
+  const onLink = (l: TakeLink) => (l.kind === "leave" ? leave() : recordNew(l.kind === "record"));
 
   const press = () => { happens("record"); };
   /* What there is of it to see: nothing, where nobody could be heard in it. And how tall it stands where he does. */

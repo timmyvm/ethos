@@ -339,9 +339,16 @@ describe("the Shop's page", () => {
     expect(page.match(/spendCoins\(/g)).toHaveLength(1);
     expect(page).toMatch(/spendCoins\(reasonFor\(item\), item\.price\)/);
     /* the key is down with its dots from the press until the server has answered, and rests before it offers them another of the same */
-    expect(page).toMatch(/async function buy\(item: ShopItem\) \{\s*setBusy\(true\);/);
+    expect(page).toMatch(/async function buy\(item: ShopItem, since: number \| null = null\) \{\s*setBusy\(true\);/);
     expect(page).toMatch(/<Key [^\n]*busy=\{busy\} disabled=\{down && !busy && !resting\}/);
     expect(page).toMatch(/if \(!seen \|\| !at \|\| resting\) return;/);
+  });
+  it("spends nothing on a second try until it has read whether the first went through", () => {
+    /* the answer was lost and so was the look after it: "Try again" would have bought the same picture twice */
+    const again = page.slice(page.indexOf("async function spend("), page.indexOf("spendCoins("));
+    expect(again).toMatch(/if \(since !== null\) \{\s*const first = await readable\(fetchWholeLedger\);\s*if \(!first\.ok\) return \{ says: buyFailed\("", false\), since \};\s*if \(timesBought\(first\.data, item\) > since\) return null;/);
+    expect(page).toMatch(/return \{ says: buyFailed\(res\.detail, sure\), since: sure \? null : before \};/);
+    expect(page).toMatch(/again: \(\) => void buy\(item, answer\.since\)/);
   });
   it("never guesses a balance: nothing can be bought until it is read, and one that did not come is not a nought", () => {
     expect(page).toMatch(/const coins = ledger && balance\(ledger\);/);

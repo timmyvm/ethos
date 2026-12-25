@@ -47,16 +47,6 @@ export function pauseWhy(p: MarkedPause & { note?: string }): PauseWhy {
   return "short";
 }
 
-/** Each reason as the words after "a pause". */
-export const PAUSE_WHY_WORDS: Record<PauseWhy, string> = {
-  between: "between sentences",
-  mid: "mid-sentence",
-  short: "after only a few words",
-  long: "over 3.5 seconds",
-  um: "next to an um",
-  sound: "with a sound in it",
-};
-
 /** The reason every one that did not count shares, or null when they differ or there are none. */
 export function sharedMiss(pauses: readonly (MarkedPause & { note?: string })[]): PauseWhy | null {
   const whys = new Set(pauses.filter((p) => p.kind !== "beat" && !landedPause(p)).map(pauseWhy));

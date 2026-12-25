@@ -15,10 +15,12 @@ import { authHref } from "./use-paywall-return";
 
 /** Where a game at `href` would take them instead, or null where it would start. `spoken` is whether something of theirs is on the record, as far as the page has read. */
 export function wallAt(href: string, { spoken, online }: { spoken: boolean; online: boolean }): string | null {
+  /* the support line has just come up: nothing is asked of them, here either */
+  if (resting()) return null;
   const id = phoneAccount(), user = phoneUser();
   const state = accountState({ data: { session: id && user ? { user: { id, is_anonymous: user.is_anonymous } } : null }, error: null }, phoneStore.getItem(EMAIL_ASKED_KEY));
   if (!state?.anonymous) return null;
-  const guest = readGuest(state), to = gateTo(state, href, false, { ...guest, scored: guest.scored || spoken }, online, resting());
+  const guest = readGuest(state), to = gateTo(state, href, false, { ...guest, scored: guest.scored || spoken }, online);
   return to?.startsWith(NAME_PAGE) ? to : null;
 }
 

@@ -110,9 +110,9 @@ export function AppSheet({ headline, taste, first, go, onClose, onIn, onUnlocked
   /* StoreKit's plans, and whether this account has Premium already (then it is never sold a second one: 3.1.2(b)). */
   const load = useCallback(async () => {
     const out = await products(PREMIUM_PRODUCT_IDS);
-    const found = out.status === "ok" ? premiumOrder(out.products) : [];
-    /* what it had is still true where it could not be asked again */
-    if (!found.length && kept.length) return;
+    const now = out.status === "ok" ? premiumOrder(out.products) : [];
+    /* what it had is still true where it could not be asked again, so the sheet has its prices either way */
+    const found = now.length ? now : kept;
     kept = found;
     setPlans(found);
     setPicked((id) => (found.some((p) => p.id === id) ? id : (found[0]?.id ?? id)));

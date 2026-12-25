@@ -114,7 +114,8 @@ export function AiConsentGate({
   /** Not now, by any way out. */
   const declined = useCallback(
     (where: AiConsentPlace) => {
-      if (where === "recorder" && stay) {
+      /* A file that was being sent is on Upload's own page and nowhere else, so it stays there too, with why (lib/upload.ts). */
+      if (where === "recorder" && (stay || place === "upload")) {
         settle(false);
         return;
       }
@@ -130,7 +131,7 @@ export function AiConsentGate({
       settle(false);
       if (where !== "words" && where !== "settings") router.replace(back);
     },
-    [router, back, settle, stay]
+    [router, back, settle, stay, place]
   );
 
   if (!asking) return null;

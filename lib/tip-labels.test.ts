@@ -19,7 +19,6 @@ import { DIMENSION_NAME } from "@/lib/dimension-rows";
 import { threeCounts } from "@/lib/groove-note";
 import { answerFact, heardOf } from "@/lib/heard";
 import { computeMetrics, type Pause, type RepMetrics } from "@/lib/metrics";
-import { PAUSE_WHY_WORDS } from "@/lib/pause-mark";
 import { reportJudged, type JudgedPause, type PauseVerdict } from "@/lib/pause-quality";
 import { buildPortfolio } from "@/lib/portfolio";
 import { personalBests } from "@/lib/rewards";
@@ -176,7 +175,7 @@ function plainSweepLines(): string[] {
   const out: string[] = [];
   const add = (...s: (string | null | undefined)[]) => s.forEach((x) => x && out.push(x));
 
-  add(...Object.values(PAUSE_WHY_WORDS), ...Object.values(DIMENSION_NAME));
+  add(...Object.values(DIMENSION_NAME));
   for (const set of PAUSE_SETS) {
     const metrics = {
       ...computeMetrics([], 62),

@@ -7,6 +7,9 @@ import { useOverlayClose } from "@/components/ui/Overlay";
 import { SheetPage } from "@/components/ui/SheetPage";
 import { useKeyboardUp } from "@/lib/keyboard-up";
 
+/** Under the ones that cannot be taken back: one recording can be (components/result/JustDeleted.tsx), so nobody is left to think that the rest can. */
+export const NO_UNDO = "There’s no undo.";
+
 export interface ConfirmProps {
   /** The question, with the thing in it: "Delete this recording?", "Sign out everywhere?" */
   title: string;

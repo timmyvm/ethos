@@ -170,15 +170,12 @@ export interface Consent {
 
 /**
  * Privacy and data's row about them: what is true now, said as what they said. Only a yes is kept,
- * so without one there are two things it can be. Nothing of theirs has been scored, and then nothing
- * has been sent; or something has, on a yes they have taken back since, and then nothing more is.
- * `changes`: there is an answer to change.
+ * so without one nobody here can say what was sent before it was taken back: only that nothing is
+ * now. `none`: there is no recording of theirs. `changes`: there is an answer to change.
  */
-export function consentWords({ yes, at }: Consent, nothingYet: boolean, now: Date = new Date()): { title: string; line: string; changes: boolean } {
+export function consentWords({ yes, at }: Consent, none: boolean, now: Date = new Date()): { title: string; line: string; changes: boolean } {
   if (yes) return { title: at === null ? "You said yes" : `You said yes on ${dayWords(new Date(at), now)}`, line: "OpenAI turns your voice into words, Anthropic writes the feedback.", changes: true };
-  return nothingYet
-    ? { title: "Nothing has been sent", line: "I ask before your first number.", changes: false }
-    : { title: "Nothing is sent now", line: "I ask again before your next number.", changes: true };
+  return { title: "Nothing is sent now", line: "I ask before your next number.", changes: !none };
 }
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];

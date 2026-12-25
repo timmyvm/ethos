@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Strip } from "@/components/ui/Strip";
 import { dayKey } from "@/lib/days";
-import { GOING_EVENT, beginGoing, going, isOffering, refuse, takeRefused } from "@/lib/going";
+import { GOING_EVENT, going, refuse, stillOffering, takeRefused } from "@/lib/going";
 import { dropKept, keptTakes, pastMidnight } from "@/lib/kept-take";
 
 /** Let the page settle first. */
@@ -56,7 +56,7 @@ export function DeleteOwed() {
       void keptTakes().then((all) => { for (const t of pastMidnight(all, dayKey(new Date()))) void dropKept(t.id); });
     }, SOON_MS);
     /* the offer stands for as long as they are on its page (components/ui/Toast.tsx), and no other tab finishes it under them */
-    const still = window.setInterval(() => { for (const g of going()) if (isOffering(g.id)) beginGoing(g.id, g.sent); }, STILL_MS);
+    const still = window.setInterval(stillOffering, STILL_MS);
     window.addEventListener("online", finish);
     document.addEventListener("visibilitychange", finish);
     window.addEventListener(GOING_EVENT, hear);

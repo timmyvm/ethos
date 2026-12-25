@@ -8,7 +8,7 @@ import { PRO_MOMENT_DAYS, proMomentDue } from "./pro-moment";
  * buy. DECISIONS #11 is the placement; docs/growth/04 §2 the rules.
  */
 describe("proMomentDue", () => {
-  const base = { premium: false, daysSpoken: 3, repCount: 3, shown: false, comparable: true };
+  const base = { premium: false, onSale: true, daysSpoken: 3, repCount: 3, shown: false, comparable: true };
 
   it("fires on the third day of speaking", () => {
     expect(proMomentDue(base)).toBe(true);
@@ -27,6 +27,11 @@ describe("proMomentDue", () => {
 
   it("shows once: the flag ends it for good", () => {
     expect(proMomentDue({ ...base, shown: true })).toBe(false);
+  });
+
+  it("never fires where nothing is for sale, and is not spent there", () => {
+    expect(proMomentDue({ ...base, onSale: false })).toBe(false);
+    expect(proMomentDue({ ...base, onSale: false, daysSpoken: 30 })).toBe(false);
   });
 
   it("never fires for premium", () => {
@@ -51,5 +56,9 @@ describe("proMomentDue", () => {
 /* Shown is spent. On the web, where nothing is on sale yet, everybody's one offer went on a sheet that asks for an invite code; and after a boss it stood between winning and the gold. */
 it("is only made where there is something to buy, and never between a beaten boss and its gold", () => {
   const flow = readFileSync("components/result/ResultFlow.tsx", "utf8");
-  expect(flow).toMatch(/const since = !bossWon && \["web", "app"\]\.includes\(priceHere\(isNativeApp\(\), process\.env\.NEXT_PUBLIC_CHECKOUT_OPEN === "1"\)\) && proMomentDue\(/);
+  expect(flow).toContain("const onSale = useOnSale();");
+  expect(flow).toMatch(/const since = !bossWon && proMomentDue\(\{ premium, onSale, /);
+  const due = { premium: false, daysSpoken: 40, repCount: 80, shown: false, comparable: true };
+  expect(proMomentDue({ ...due, onSale: true })).toBe(true);
+  expect(proMomentDue({ ...due, onSale: false })).toBe(false);
 });

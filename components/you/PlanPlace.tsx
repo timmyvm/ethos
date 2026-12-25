@@ -1,102 +1,176 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { Paywall, PriceDropSheet } from "@/components/LazyPaywall";
+import type { PaywallAsk } from "@/components/Paywall";
 import { Chevron } from "@/components/press/icons";
-import { CheckoutReturn } from "@/components/premium/Moments";
-import { PlanCard, PlanCardSkeleton } from "@/components/premium/PlanCard";
+import { ManageSheet } from "@/components/premium/ManageSheet";
+import { YoureIn } from "@/components/premium/YoureIn";
 import { LinkRow } from "@/components/settings/Rows";
 import { ErrorLine } from "@/components/ui/ErrorState";
-import { CHECKOUT_COPY, CODE_EXPLORE, CODE_LINE, hasPlan } from "@/lib/plan-view";
-import { prefersReducedMotion } from "@/lib/prefs";
-import type { Plan, useStripeReturn, useStripeReturns } from "@/lib/use-plan";
+import { OnItsWay } from "@/components/ui/OnItsWay";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { problemMailto } from "@/content/settings-help";
+import { SEE_PREMIUM } from "@/lib/allowance-copy";
+import { moneyLetter } from "@/lib/paywall-v2-copy";
+import { readPlanHint } from "@/lib/plan-hint";
+import { CODE_EXPLORE, CODE_LINE, MANAGE_COPY, NEWS_COPY, hasPlan, planPresses, planRow, wholeDates } from "@/lib/plan-view";
+import { markCheckoutSeen } from "@/lib/price-drop";
+import { useAccount } from "@/lib/use-account";
+import { useNativeApp } from "@/lib/use-native";
+import { useOnSale } from "@/lib/use-on-sale";
+import { usePaywallReturn } from "@/lib/use-paywall-return";
+import { usePlan, usePriceDrop, useStripeReturn, useStripeReturns, type Plan, type ProfileRead } from "@/lib/use-plan";
 
 /**
- * The plan's row, the last on the page. Somebody with a plan has its own row
- * (components/premium/PlanCard.tsx), somebody with a code has the words for it and
- * what it gives, and everybody else has the way to the plans. While it is not known
- * the row has a bar where that goes, and opens Settings' own page for it: never "See
- * Premium" over a plan there is, and never a price of nothing.
+ * Everything about the plan on You (app/you/page.tsx), so the page itself says nothing
+ * about money but where these stand:
  *
- * Back from paying on the web, this is the news, and it is at the foot of the page:
- * the page is brought to it, and kept on it while what is above it lands, until they
- * move the page themselves. The live region says each step of that once.
+ *   const money = useYourPlan({ profile, failed, clear, setPremium, again });
+ *   <PlanNews money={money} />       the first thing on the page: a payment on its way, or nothing
+ *   <PlanRow money={money} at="top" />  …  <PlanRow money={money} at="foot" />   its row, first where it needs them
+ *   <PlanSheets money={money} />     your plan, the price that dropped, “You’re in”, and what is for sale
  */
-export function PlanPlace({ plan, arrival, rereading, from, managing, said, onRetry, onManage, onExplore, onPremium }: {
+
+/** How often a payment that has not shown yet is looked for, and after how long it is taking longer than it should. */
+const LOOK_MS = 4000;
+const LONG_MS = 120_000;
+
+type Up = { is: "plan" } | { is: "in" } | { is: "sell"; ask: PaywallAsk } | null;
+
+export interface Money {
   plan: Plan;
-  /** the page has already said that nothing came, and its Try again reads this too, so the row says nothing more */
-  said: boolean;
-  /** which return from Stripe this visit is */
-  from: ReturnType<typeof useStripeReturn>;
-  managing: boolean;
-  onRetry: () => void;
-  onManage: () => void;
-  onExplore: () => void;
-  onPremium: () => void;
-} & ReturnType<typeof useStripeReturns>) {
-  const place = useRef<HTMLDivElement>(null);
-  const switching = arrival === "switching" || (arrival === "slow" && rereading);
-  const waits = switching || (arrival !== "on" && !plan.failed && (plan.view.kind === "unknown" || !plan.today));
+  /** Something is for sale here (lib/app-money.ts `onSaleHere`). */
+  onSale: boolean;
+  /** Nothing of this is up over the page. */
+  clear: boolean;
+  /** Open what is for sale. Nothing happens where nothing is. */
+  ask: (ask: PaywallAsk) => void;
+  /** A payment that is on its way: since when, and whether that is too long. */
+  news: { since: Date; slow: boolean } | null;
+  up: Up;
+  open: (up: Up) => void;
+  drop: ReturnType<typeof usePriceDrop>;
+  /** The page has said that nothing loaded, so the row does not say it again. */
+  failed: boolean;
+  again: () => void;
+  setPremium: (on: boolean) => void;
+  /** Premium came on, on a sheet that is still up: the page is right before the sheet goes. */
+  nowOn: () => void;
+}
 
-  /** they have moved the page themselves since they came back */
-  const theirs = useRef(false);
+export function useYourPlan({ profile, failed, clear, setPremium, again }: {
+  /** The profile as the page has read it. */
+  profile: ProfileRead;
+  /** The page has said already that nothing loaded. */
+  failed: boolean;
+  /** Nothing of the page's own is up over it. */
+  clear: boolean;
+  /** A payment, or its end, moved the account's Premium. */
+  setPremium: (on: boolean) => void;
+  /** Read the profile again. */
+  again: () => unknown;
+}): Money {
+  const onSale = useOnSale();
+  const plan = usePlan(profile);
+  const from = useStripeReturn();
+  const { arrival } = useStripeReturns(from, plan, setPremium);
+  const [up, open] = useState<Up>(null);
+  const ask = useCallback((what: PaywallAsk) => open({ is: "sell", ask: what }), []);
+  /* back from making an account for a plan, or from Checkout's back arrow: the sheet opens again where it was */
+  usePaywallReturn(() => ask({ reason: "Premium" }));
+
+  /* Back from paying. One sync is asked of Stripe (lib/use-plan.ts); after that their own row is read until it is there, because that costs nobody anything and it is the longest minute in the app. */
+  const [since, setSince] = useState<Date | null>(null);
+  const [slow, setSlow] = useState(false);
+  const paid = from === "checkout";
+  const on = plan.view.live && plan.view.month === 1 && hasPlan(plan.view);
+  const waiting = paid && !on && (arrival === "switching" || arrival === "slow");
+  useEffect(() => { if (paid) setSince((s) => s ?? new Date()); }, [paid]);
+  const { reread } = plan;
+  const looking = waiting || (paid && plan.view.kind === "incomplete");
   useEffect(() => {
-    const el = place.current;
-    if (from !== "checkout" || !el) return;
-    const go = () => el.scrollIntoView({ block: arrival === "switching" ? "center" : "nearest", behavior: prefersReducedMotion() ? "auto" : "smooth" });
-    const frame = requestAnimationFrame(go);
-    const page = el.closest("main");
-    if (theirs.current || !page || typeof ResizeObserver === "undefined") return () => cancelAnimationFrame(frame);
-    const mine = () => { theirs.current = true; };
-    /* whatever the news is: a payment that is slow to show is said before the numbers over it have landed */
-    const watch = new ResizeObserver(() => { if (!theirs.current) go(); });
-    watch.observe(page);
-    const passive = { passive: true } as const;
-    window.addEventListener("wheel", mine, passive);
-    window.addEventListener("touchstart", mine, passive);
-    window.addEventListener("keydown", mine);
-    return () => {
-      cancelAnimationFrame(frame);
-      watch.disconnect();
-      window.removeEventListener("wheel", mine);
-      window.removeEventListener("touchstart", mine);
-      window.removeEventListener("keydown", mine);
-    };
-  }, [from, arrival]);
-
-  /* The plan's sheet closed over a row that is gone (it had ended): the focus it gave back had nowhere to land, so it goes to what has the plan's place now. Run after the commit that takes the sheet away, whose own cleanup gives focus back first. */
-  const was = useRef(false);
+    if (!looking) return;
+    const look = window.setInterval(() => void reread(), LOOK_MS);
+    const long = window.setTimeout(() => setSlow(true), LONG_MS);
+    return () => { window.clearInterval(look); window.clearTimeout(long); };
+  }, [looking, reread]);
+  const told = useRef(false);
   useEffect(() => {
-    if (managing) return void (was.current = true);
-    if (!was.current) return;
-    was.current = false;
-    const on = document.activeElement;
-    if (on && on !== document.body && on.isConnected) return;
-    (place.current?.querySelector<HTMLElement>("button, a[href]") ?? place.current)?.focus({ preventScroll: true });
-  }, [managing]);
+    if (!paid || !on || told.current) return;
+    told.current = true;
+    markCheckoutSeen();
+    setPremium(true);
+    open({ is: "in" });
+  }, [paid, on, setPremium]);
 
-  const row = (): ReactNode => {
-    if (switching) return <PlanCardSkeleton status={arrival === "switching" ? CHECKOUT_COPY.switching : CHECKOUT_COPY.slow} />;
-    if (arrival === "on" && plan.today && hasPlan(plan.view)) return <CheckoutReturn view={plan.view} today={plan.today} />;
-    const late = arrival === "slow" ? <p aria-hidden="true" className="py-2 text-caption text-pretty text-ink-2">{CHECKOUT_COPY.slow}</p> : null;
-    if (plan.failed && !said) return <>{late}<ErrorLine className="py-4" onRetry={onRetry}>Your plan didn’t load.</ErrorLine></>;
-    if (plan.failed || plan.view.kind === "unknown" || !plan.today) return <>{late}<LinkRow href="/settings/plan" label="Plan" value={plan.failed ? undefined : null} /></>;
-    if (hasPlan(plan.view)) return <>{late}<PlanCard view={plan.view} today={plan.today} onOpen={onManage} /></>;
-    if (plan.view.kind === "code") return <>{late}<Row look="premium-explore" label={CODE_LINE} value={CODE_EXPLORE} onOpen={onExplore} /></>;
-    /* Not under "Your payment went through": the way to the plans would be selling one to somebody who has just paid. */
-    return late ?? <Row look="premium-door" label="Plan" value="See Premium" onOpen={onPremium} />;
+  /* what comes up by itself waits until nothing else is up, and never comes over the news of a payment */
+  const drop = usePriceDrop(plan.view, clear && up === null && from !== undefined && !paid);
+  const { retry } = plan;
+  return {
+    plan, onSale, ask, up, open, drop, failed, setPremium,
+    clear: up === null && !drop.open,
+    news: waiting && since ? { since, slow } : null,
+    again: () => { retry(); if (profile === "failed") void again(); },
+    nowOn: () => { setPremium(true); void again(); void reread(); },
   };
+}
+
+/** The first thing on the page for as long as somebody has paid and it has not shown: what is happening to it, and after two minutes somebody to write to, with when it was and whose it is in the letter already. */
+export function PlanNews({ money }: { money: Money }) {
+  const { account } = useAccount();
+  const { news } = money;
+  if (!news) return null;
+  const letter = `${moneyLetter("slow", news.since)}${account?.kind === "account" && account.email ? `, on ${account.email}` : ""}`;
   return (
-    <div ref={place} tabIndex={-1} data-look="plan-slot" aria-busy={waits || undefined} className="scroll-mt-24 scroll-mb-28 outline-none!">
-      <p role="status" className="sr-only">{arrival ? CHECKOUT_COPY[arrival] : ""}</p>
-      {row()}
-    </div>
+    <OnItsWay
+      look="plan-news"
+      className="mb-4"
+      title={NEWS_COPY.title}
+      line={news.slow ? <>{NEWS_COPY.slow} <a className="text-link" href={problemMailto(letter)}>{NEWS_COPY.write}</a></> : NEWS_COPY.soon}
+      right={news.slow ? undefined : "dots"}
+    />
   );
 }
 
+/** The plan's row. It stands first in its group where a card was declined or the bank is still looking, and last otherwise; asked for in both places, it draws in one. */
+export function PlanRow({ money, at }: { money: Money; at: "top" | "foot" }) {
+  const native = useNativeApp();
+  const [hint, setHint] = useState(false);
+  useEffect(() => setHint(readPlanHint()), []);
+  const { plan, onSale, news } = money;
+  const { view, today } = plan;
+  const known = !!today && view.kind !== "unknown";
+  if ((known && planPresses(view)) !== (at === "top")) return null;
+  /* The box at the top is saying it, and the way to the plans would be selling one to somebody who has just paid. */
+  if (news) return null;
+  if (plan.failed) return money.failed ? null : <ErrorLine className="py-4" onRetry={money.again}>Your plan didn’t load.</ErrorLine>;
+  if (!known) return hint ? <LinkRow href="/settings/plan" label={MANAGE_COPY.row} note={<Skeleton className="h-3 w-40" />} /> : onSale ? <LinkRow href="/settings/plan" label="Plan" value={null} /> : null;
+  const row = planRow(view, today, native);
+  if (row) return <Row look="plan-row" label={MANAGE_COPY.row} note={<span className={row.wrong ? "text-bad-ink" : undefined}>{wholeDates(row.line)}</span>} onOpen={() => money.open({ is: "plan" })} />;
+  if (view.kind === "code") return <Row look="premium-explore" label={CODE_LINE} value={CODE_EXPLORE} onOpen={() => money.open({ is: "in" })} />;
+  return onSale ? <Row look="premium-door" label="Plan" value={SEE_PREMIUM} onOpen={() => money.ask({ reason: "Premium" })} /> : null;
+}
+
+/** What the plan puts up over the page, one at a time. */
+export function PlanSheets({ money }: { money: Money }) {
+  const router = useRouter();
+  const { plan, up, open, drop, setPremium } = money;
+  const shut = () => open(null);
+  if (up?.is === "in") return <YoureIn go={GAMES} onClose={shut} onDone={shut} onGo={(href) => { shut(); router.push(href); }} />;
+  if (up?.is === "sell") return <Paywall {...up.ask} onIn={money.nowOn} onUnlocked={shut} onClose={shut} />;
+  if (up?.is === "plan" && plan.today) return <ManageSheet view={plan.view} today={plan.today} onClose={shut} onPlan={(row, premium) => { plan.adopt(row, premium); setPremium(premium); }} />;
+  if (drop.open && plan.today) return <PriceDropSheet view={plan.view} today={plan.today} from={drop.from} onClose={drop.close} />;
+  return null;
+}
+/** What somebody who has it, and came for nothing in particular, can go and do with it. */
+const GAMES = { label: "Go to Games", href: "/games" };
+
 /** A row that opens a sheet about the plan. */
-const Row = ({ look, label, value, onOpen }: { look: string; label: string; value: string; onOpen: () => void }) => (
+const Row = ({ look, label, value, note, onOpen }: { look: string; label: string; value?: string; note?: ReactNode; onOpen: () => void }) => (
   <button type="button" data-look={look} aria-haspopup="dialog" onClick={onOpen} className="go-row">
-    <span className="go-words"><span>{label}</span><span className="aside you-paid">{value}</span></span>
+    <span className="go-words"><span>{label}</span>{value ? <span className="aside you-paid">{value}</span> : null}{note ? <small>{note}</small> : null}</span>
     <Chevron className="flex-none" />
   </button>
 );

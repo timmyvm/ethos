@@ -8,24 +8,23 @@ import { haptic, warmHaptics } from "@/lib/haptics";
 import { firstScoredToday } from "@/lib/reminder-ask";
 import { Paywall } from "@/components/LazyPaywall";
 import type { PaywallAsk } from "@/components/Paywall";
-import { PermissionHelp } from "@/components/PermissionHelp";
+import { MicBlocked, useMicBlock } from "@/components/PermissionHelp";
 import type { DemosHandle } from "@/components/demos/Demos";
 import { comeFrom, crossTo, isCrossing, leaveAt, leaveCopy } from "@/components/press/carry";
 import { byKeys } from "@/components/press/engine";
 import { still } from "@/components/press/still";
 import { Flow, FlowBar, Foot } from "@/components/press/Flow";
 import { Key } from "@/components/press/Key";
-import { SLOTS } from "@/components/press/Line";
+import { Player, useRecording } from "@/components/press/Player";
 import { CameraKey } from "@/components/rep/CameraKey";
-import { CutIn } from "@/components/rep/CutIn";
-import { CutInPill } from "@/components/rep/CutInPill";
 import { Kept } from "@/components/rep/Kept";
 import { LeaveSheet } from "@/components/rep/LeaveSheet";
 import { LevelKey, LevelSheet } from "@/components/rep/LevelKey";
-import { Blocked, Minute, RecordKey, Said, Topic, UnderKey } from "@/components/rep/Minute";
-import { PlayTake } from "@/components/rep/PlayTake";
+import { RecordKey, Topic, UnderKey } from "@/components/rep/Minute";
+import { comeKey, leaveKey } from "@/components/rep/same-key";
 import { Reading } from "@/components/rep/Reading";
 import { SelfView } from "@/components/rep/SelfView";
+import { Stage } from "@/components/rep/Stage";
 import { Think } from "@/components/rep/Think";
 import { lieDown, pen, reached } from "@/components/rep/voice";
 import { Warmup } from "@/components/rep/Warmup";
@@ -37,10 +36,8 @@ import { testerRecord } from "@/lib/tester-signal";
 import { dayTurned, lastSpokeOn } from "@/lib/home";
 import { roomForCamera } from "@/lib/graphics";
 import { inAppBrowser } from "@/lib/in-app";
-import { scoredLeftToday } from "@/lib/allowance-copy";
 import { DAILY_GRANT } from "@/lib/metering";
-import { UndoToast as Undo } from "@/components/ui/Toast";
-import { FIRST_STILL_SENDS, TAKE_DELETED, reopensAt, takeOutcome, type TakeLink, type TakeOutcome, type TakeTap } from "@/lib/take-outcome";
+import { FIRST_STILL_SENDS, reopensAt, takeOutcome, type TakeLink, type TakeOutcome, type TakeTap } from "@/lib/take-outcome";
 import { useClockLabel } from "@/lib/time-label";
 import { askAiConsent } from "@/lib/ai-consent";
 import { keepScoredLeft, readScoredLeft, scoredUsedToday, type ScoredLeft } from "@/lib/scored-left";
@@ -56,14 +53,14 @@ import { recordingName } from "@/lib/log";
 import { syncCoins } from "@/lib/coin-sync";
 import { COIN_PER_STREAK_DAY, COMEBACK_BONUS, isComebackTake } from "@/lib/coins";
 import { rideTarget, type RideTo } from "@/lib/ride-win";
-import { firstOf, plateauLine, type FirstId, type TakeNow } from "@/lib/firsts";
+import { plateauLine, type TakeNow } from "@/lib/firsts";
 import { ENVELOPE_RATE, parseEnvelope, sampleEnvelope, serializeEnvelope, VOICED_THRESHOLD, type Envelope } from "@/lib/envelope";
 import { startCrowdNoise, type CrowdNoise } from "@/lib/crowd-noise";
 import { localSessionState, sessionState } from "@/lib/auth";
 import { syncFreezes } from "@/lib/freeze-sync";
 import { liveTipAt, liveTipsFor, yieldsToCutIn } from "@/lib/live-tips";
 import { loadPose, onAppleMobile, videoOffered, samplePose, type PoseSampler } from "@/lib/pose-client";
-import { ringNote, ringState, scorePresence, type PoseFrame, type PresenceResult, type RingState } from "@/lib/presence";
+import { ringState, scorePresence, type PoseFrame, type PresenceResult, type RingState } from "@/lib/presence";
 import { captureModeFor, readPrefs, writeCaptureMode, type CaptureMode } from "@/lib/prefs";
 import { armReminder } from "@/lib/reminders";
 import { writeSpokeHint } from "@/lib/spoke-hint";
@@ -71,7 +68,7 @@ import type { RewardMoment } from "@/lib/rewards";
 import { rulesNoteForAnswer, rulesNoteTold, type RulesNote } from "@/lib/pause-rules";
 import { heardIn, type Swap, type SwapStates } from "@/lib/say";
 import { fetchSwapsForProof } from "@/lib/say-store";
-import { LATE_S, askOf, backLabel, defaultBack, goalOf, leaveSays, liveSays, lostAsked, micLostLine, overRecord, overSays, overStop, recordsBroken, tipRooms, tooShort, withoutDone, type AboutMinute } from "@/lib/rep-screen";
+import { LATE_S, askOf, backLabel, defaultBack, goalOf, leaveSays, liveSays, lostAsked, micLostLine, newsBefore, overRecord, overSays, recordsBroken, slipSays, tipRooms, tooShort, withoutDone, type AboutMinute } from "@/lib/rep-screen";
 import { yourLine } from "@/lib/your-line";
 import { holdAwake as holdSoundAwake, silenceAll, unlockSound } from "@/lib/sound";
 import { holdAwake } from "@/lib/wake-lock";
@@ -79,17 +76,15 @@ import { speechRecorder } from "@/lib/speech-recorder";
 import { TAKE_START, takeNext, takeWanted, type Happened, type TakeState } from "@/lib/take-state";
 import { computeStreak, repairAfterTake, repairState, type RepairState } from "@/lib/streak";
 import { gameById, gameOfLessonId, gameOpen, gameXpMultiplier, needsPremium, type LevelN } from "@/lib/games";
-import { premiumAsk } from "@/lib/games-menu";
 import { dayKey } from "@/lib/days";
 import { takenToday } from "@/lib/run-back";
 import { isTraitKey } from "@/lib/dimension-rows";
 import { levelUps, traitLevels, type LevelUp } from "@/lib/traits";
 import { cueDay, warmsUp } from "@/lib/carried-cue";
 import { skipWarmup, useCarriedCue, warmupSkipped } from "@/lib/cue-store";
-import { usePaywallReturn } from "@/lib/use-paywall-return";
 import { bestFor, ladderState, roundsToday } from "@/lib/ladder";
 import { INTERVIEW_WINDOW, type StoppedBy } from "@/lib/round";
-import { bestLine, CUT_IN_HOLD_S, firedCutIns, gameBestSnapshot, nextCutIn, pickLine, planCutIns, xpLabel, type CutInPlan, type GameBestSnapshot } from "@/lib/round-live";
+import { bestLine, CUT_IN_HOLD_S, firedCutIns, gameBestSnapshot, nextCutIn, pickLine, planCutIns, type CutInPlan, type GameBestSnapshot } from "@/lib/round-live";
 import { repHref, repKey, resolveRepConfig, type RepConfig } from "@/lib/rep-config";
 import { isOnRecord } from "@/lib/life";
 import { LANDED_EVENT, clearInFlight, envelopeSeconds, isFinalReject, markInFlight, newOutboxId, outboxDelete, outboxPut, replayForm, sendWithRetry, type OutboxRep } from "@/lib/rep-outbox";
@@ -99,7 +94,6 @@ import { currentSession, ensureSession, sessionToken } from "@/lib/supabase-brow
 import type { AnalyzeResponse } from "@/app/api/analyze/route";
 import { WAIT_START, nextWait, resendWait, type WaitState } from "@/lib/wait";
 import { needsSupport } from "@/lib/support-line";
-import { waitFact, waitTicks } from "@/lib/round-copy";
 import { Results } from "@/components/result/ResultFlow";
 import { safeBack, type MicLost } from "@/components/result/shared";
 
@@ -116,12 +110,6 @@ function cameraPresence(): PresenceResult | null {
 }
 
 const FRAME_SECONDS = 30;
-
-/**
- * Seconds with nothing slipping before the camera says how long it has been. Any
- * sooner and it would come and go through ordinary movement.
- */
-const HOLD_REVEAL_S = 4;
 
 /**
  * What Demos cuts in with on a take that is not a game's (an old link can
@@ -265,13 +253,14 @@ function RepDoor() {
   return useBrowser() ? <RepScreen /> : <Blank />;
 }
 
-/** The recorder before it knows what it is for: the key down, and everything where a topic of the usual length will leave it, so nothing jumps as it wakes. */
+/** The recorder before it knows what it is for: the key down, him on his line, and everything where a topic of the usual length will leave it, so nothing jumps as it wakes. */
 function Blank() {
+  const row = useRef<HTMLDivElement>(null);
   return (
     <Flow>
       <FlowBar />
-      <Topic tip=" " room={["The most overrated piece of advice you have been given"]} tipRoom={["Close your mouth between sentences. Nobody says um with it shut."]}>{" "}</Topic>
-      <Minute seconds={0} end={60} />
+      <Topic tip=" " room={["The most overrated piece of advice you have been given"]} tipRoom={["Close your mouth between sentences."]}>{" "}</Topic>
+      <Stage at="middle" pose="waiting" line={row} seconds={0} end={60} short />
       <RecordKey state="off" over={null} />
       <UnderKey />
     </Flow>
@@ -406,8 +395,9 @@ function RepScreen() {
    * The game of the day (the games plan, item 12): a Premium game is a
    * full round for a free account when it is today's free game and no
    * round of it was played today (lib/games.ts `gameOpen`). Any other
-   * Premium game keeps today's door: Record opens the paywall. Read
-   * only once the plan is known to be free.
+   * is not played, and nobody is let as far as a microphone to be told so:
+   * its key in Games says it, and whoever comes by an old address goes there.
+   * Read only once the plan is known to be free.
    */
   const locked =
     game !== null &&
@@ -438,6 +428,8 @@ function RepScreen() {
    * device opened, so a press looked like it had not been heard.
    */
   const [opening, setOpening] = useState<"mic" | "camera" | null>(null);
+  /** they have had their half minute, and he is at the end of the line already */
+  const [thought, setThought] = useState(false);
   /** It has been long enough to say so: iOS's own question is up, or the camera's model is loading. */
   const [slow, setSlow] = useState(false);
   useEffect(() => {
@@ -522,7 +514,7 @@ function RepScreen() {
    * take as it stood. `settled` is when it is on its way down; `left` when it was
    * Leave, and the page is on its way out.
    */
-  const [asked, setAsked] = useState<({ about: "leave" | "over"; seconds: number; settled?: true; left?: true } & ReturnType<typeof reached>) | null>(null);
+  const [asked, setAsked] = useState<{ about: "leave" | "over"; seconds: number; settled?: true; left?: true } | null>(null);
   const [result, setResult] = useState<AnalyzeResponse | null>(null);
   /**
    * The support line (#562), for words that sound like somebody thinking of
@@ -580,16 +572,8 @@ function RepScreen() {
   const pendingRef = useRef<{ form: FormData; outboxId: string | null } | null>(
     null
   );
-  /**
-   * The take as the outbox holds it, for Delete this take's Undo (it is
-   * put back as it was); null when the outbox refused it (IndexedDB
-   * blocked or full), and then `takeHeld` is false: the take is only in
-   * this screen's memory, and every line says so (lib/take-outcome.ts).
-   */
-  const heldRepRef = useRef<OutboxRep | null>(null);
+  /** The outbox has it. Where it was refused (IndexedDB blocked or full) the take is only in this screen's memory, and every line says so (lib/take-outcome.ts). */
   const [takeHeld, setTakeHeld] = useState(true);
-  /** A take just deleted, offered back for a few seconds where the clock is. */
-  const [undoTake, setUndoTake] = useState<{ key: number; undo: () => void } | null>(null);
   /**
    * What the last take ran into after Stop (the premium-states plan, S2):
    * the answer it got, from which lib/take-outcome.ts works out the
@@ -609,9 +593,9 @@ function RepScreen() {
     };
   }, []);
   /**
-   * What just happened on this screen, said where the clock is for that
-   * moment: a take stopped too soon to send, a kept one that goes by itself.
-   * Cleared by the next Record.
+   * What just happened on this screen, said under the topic for as long as
+   * nothing else has: a take stopped too soon to send, a kept one that goes by
+   * itself. Cleared by the next Record.
    */
   const [justNow, setJustNow] = useState<AboutMinute | null>(null);
   /*
@@ -694,7 +678,6 @@ function RepScreen() {
    * so it is there from the results' first frame.
    */
   const [rulesNoteNow, setRulesNoteNow] = useState<RulesNote | null>(null);
-  const [notes, setNotes] = useState("");
   /* The coins this take's sync paid, for the header's "+1" or, on a
      comeback, "+3" (#535). Zero until the read is back, and for good
      when it fails: never a number the account did not write. */
@@ -708,8 +691,7 @@ function RepScreen() {
   const [bossBefore, setBossBefore] = useState<number | null | undefined>(undefined);
   /* Where a win would point (#536), read from the recordings before the take. */
   const [rideTo, setRideTo] = useState<RideTo | null>(null);
-  /* This take's first and the plateau's line (#538), read from the recordings before it. */
-  const [firstNow, setFirstNow] = useState<{ id: FirstId; text: string } | null>(null);
+  /* The plateau's line (#538), read from the recordings before this take. */
   const [plateauNow, setPlateauNow] = useState<{ sentence: string; cue: string | null } | null>(null);
   /**
    * A game round's history (the games plan, items 5 and 6): the game's
@@ -722,11 +704,10 @@ function RepScreen() {
   const [walkRows, setWalkRows] = useState<{ before: GameRoundRow[]; now: GameRoundRow[] } | null>(null);
   /**
    * What the phone knows at Stop (F7): the seconds Demos cut in at, from
-   * the take's fired cut-ins, and who stopped it (`stopRep`'s `by`). Null
-   * for a take this screen did not stop (a replay from the outbox): then
-   * the wait says nothing it cannot trace.
+   * the take's fired cut-ins, for the prints on its line. Null for a take this
+   * screen did not stop (a replay from the outbox).
    */
-  const waitRef = useRef<{ cutIns: number[]; stoppedBy: StoppedBy | null } | null>(null);
+  const waitRef = useRef<{ cutIns: number[] } | null>(null);
   // --- delivery feedback (§1) ---------------------------------------
   const [captureMode, setCaptureMode] = useState<CaptureMode>("voice");
   const [poseReady, setPoseReady] = useState<boolean | null>(null);
@@ -743,17 +724,11 @@ function RepScreen() {
    * paint one canvas.
    */
   const [poseFrames, setPoseFrames] = useState<PoseFrame[] | null>(null);
-  /** Seconds the camera has had nothing to say. */
-  const [heldS, setHeldS] = useState(0);
   const [presence, setPresence] = useState<PresenceResult | null>(null);
   const [clipUrl, setClipUrl] = useState<string | null>(null);
   /** The recording itself, held locally so the results can replay it. */
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [paywall, setPaywall] = useState<PaywallAsk | null>(null);
-  /* Back from the paywall's account doors or Checkout's back arrow on a
-     Premium game's idle screen (paywall=1): the sheet opens again. The
-     results' sheet sends its way back to the stored recording instead. */
-  usePaywallReturn(() => setPaywall({ reason: game?.name ?? "Premium games" }));
   const [repCount, setRepCount] = useState<number | null>(null);
   /** Those with enough in them to score. The account is asked for after the first of these: one too short for a number has nothing to put a name on. */
   const [onRecord, setOnRecord] = useState<number | null>(null);
@@ -1006,9 +981,19 @@ function RepScreen() {
     teardown();
   }, [teardown]);
 
+  /** Into another of the recorder's own screens: the line and he go there from where they are, and the key where it is the same one, and the rest of this one goes from over it. */
+  const goOnFrom = useCallback((thinks = false) => {
+    const flow = rowEl.current?.closest<HTMLElement>(".flow") ?? null;
+    const stood = rowEl.current?.closest(".minute")?.querySelector(".demos");
+    leaveAt("line", rowEl.current);
+    leaveAt("him", stood);
+    leaveCopy(flow, rowEl.current, stood, thinks ? leaveKey(flow) : null);
+  }, []);
+
   /** The recorder as it was before Record: the clock at nothing, and the line lying down. */
   const clear = useCallback(() => {
     lieDown(rowEl.current);
+    setThought(false);
     setCutIn(null);
     setPoseFrames(null);
     setRing("ok");
@@ -1159,7 +1144,6 @@ function RepScreen() {
           ethosIndex: landed.ethosIndex,
           scorable: landed.scorable !== false,
         };
-        setFirstNow(firstOf(baselineRef.current?.reps ?? [], now));
         setPlateauNow(plateauLine(baselineRef.current?.reps ?? [], now));
       }
       /* The repair as the results draw it from its first frame (closure.md
@@ -1439,13 +1423,9 @@ function RepScreen() {
        or its idle shutdown can have stopped it, and a cold start makes the
        score's first star late or lost. */
     warmHaptics();
-    waitRef.current = { cutIns: firedCutIns(r.cutPlan).map((c) => c.at), stoppedBy: by };
-    /* The line and Demos go on to the wait from where they are, and the line
-       is this one: it is read off the same samples it was drawn from. */
-    const stood = rowEl.current?.closest(".minute")?.querySelector(".demos");
-    leaveAt("line", rowEl.current);
-    leaveAt("him", stood);
-    leaveCopy(rowEl.current?.closest<HTMLElement>(".flow") ?? null, rowEl.current, stood);
+    waitRef.current = { cutIns: firedCutIns(r.cutPlan).map((c) => c.at) };
+    /* The line goes on to the wait, and is this one: it is read off the same samples it was drawn from. */
+    goOnFrom();
     setStoodAt(reached(r.envelope, goalRef.current, prizeRef.current));
     setScoringWave([...r.envelope]);
     setPhase("analyzing");
@@ -1573,7 +1553,6 @@ function RepScreen() {
         owner,
       };
       const held = await outboxPut(rep);
-      heldRepRef.current = held ? rep : null;
       happens("handed", { go });
       if (held && owner === null) {
         // The first recording on this device: the upload mints its
@@ -1581,8 +1560,7 @@ function RepScreen() {
         await ensureSession().catch(() => null);
         const minted = await currentSession();
         if (minted) {
-          const mine = { ...rep, owner: minted.userId };
-          if (await outboxPut(mine)) heldRepRef.current = mine;
+          await outboxPut({ ...rep, owner: minted.userId });
         }
       }
       await score(replayForm(rep), held ? rep.id : null, key);
@@ -1621,7 +1599,6 @@ function RepScreen() {
       setScoringWave(parseEnvelope(rep.fields.envelope ?? null)?.levels ?? []);
       setStoodAt(null);
       const held = kept ? await outboxPut(rep) : true;
-      heldRepRef.current = held ? rep : null;
       /* The kept copy goes only once the outbox holds the take: refused (IndexedDB blocked), it stays where it was. */
       if (kept && held) await dropKept(kept.id);
       setAudioUrl(URL.createObjectURL(rep.audio));
@@ -2049,10 +2026,12 @@ function RepScreen() {
     const settle = () => setAsked((a) => (a ? { ...a, settled: true } : a));
     switch (step.does) {
       case "think":
+        goOnFrom(true);
         setFrameLeft(FRAME_SECONDS);
         setPhase("frame");
         break;
       case "open":
+        if (what === "ready") { goOnFrom(true); setThought(true); }
         void startRep();
         break;
       case "begin":
@@ -2066,7 +2045,7 @@ function RepScreen() {
       case "ask":
         if (!r) break;
         if (step.does === "hold") hold(r);
-        setAsked({ about: step.state.at === "leaving" ? "leave" : "over", seconds: said, ...reached(r.envelope, goalRef.current, prizeRef.current) });
+        setAsked({ about: step.state.at === "leaving" ? "leave" : "over", seconds: said });
         break;
       case "goOn":
         if (r) goOn(r);
@@ -2132,7 +2111,6 @@ function RepScreen() {
     setPresence(null);
     setRing("ok");
     setPoseFrames(null);
-    setHeldS(0);
     setClipUrl((url) => {
       if (url) URL.revokeObjectURL(url);
       return null;
@@ -2170,8 +2148,6 @@ function RepScreen() {
     setSeconds(0);
     setRing("ok");
     setPoseFrames(null);
-    setHeldS(0);
-    setNotes("");
     meterLevel.current = 0;
     meterPeak.current = 0;
     meterFloor.current = 1;
@@ -2186,25 +2162,23 @@ function RepScreen() {
   /* Nothing teleports (DESIGN.md, 8): the line and Demos go from the recorder
      to the wait, and from there to whatever came of it, each time from exactly
      where they were. The score's builder takes them on the same way. */
+  const wasAt = useRef(phase);
   useLayoutEffect(() => {
-    if (phase !== "analyzing" && phase !== "outcome") return;
-    comeFrom("line", takeRow.current);
-    comeFrom("him", (perch.current?.querySelector(".demos") as HTMLElement | null) ?? null);
+    const from = wasAt.current;
+    wasAt.current = phase;
+    /* and into the half minute to think, and out of it */
+    const thinks = phase === "frame" || from === "frame";
+    if (!thinks && phase !== "analyzing" && phase !== "outcome") return;
+    const [row, stands] = thinks ? [rowEl.current, rowEl.current?.closest(".minute")] : [takeRow.current, perch.current];
+    comeFrom("line", row);
+    comeFrom("him", stands?.querySelector<HTMLElement>(".demos") ?? null);
+    if (thinks) comeKey(row?.closest(".flow"));
   }, [phase]);
 
-  // Frame countdown
+  /* The half minute to think, and at the end of it it stays where it is: they begin when they say so. */
   useEffect(() => {
     if (phase !== "frame") return;
-    const t = setInterval(() => {
-      setFrameLeft((s) => {
-        if (s <= 1) {
-          happens("thought");
-          setPhase("idle");
-          return 0;
-        }
-        return s - 1;
-      });
-    }, 1000);
+    const t = setInterval(() => setFrameLeft((s) => Math.max(0, s - 1)), 1000);
     return () => clearInterval(t);
   }, [phase]);
   /* Its last three seconds are felt as each one shows (#571): the
@@ -2212,26 +2186,6 @@ function RepScreen() {
   useEffect(() => {
     if (phase === "frame" && frameLeft > 0 && frameLeft <= 3) haptic("countdownTick");
   }, [phase, frameLeft]);
-
-  /**
-   * How long nothing has slipped, in seconds: the one thing the camera says when it
-   * is going well, so it does not only speak up to complain. A slip starts it again.
-   */
-  useEffect(() => {
-    if (phase !== "recording" || captureMode !== "voice_video" || ring !== "ok") {
-      setHeldS(0);
-      return;
-    }
-    /* on the take's own clock, which stands still under a sheet */
-    const now = () => (recRef.current ? ran(recRef.current) : 0);
-    let from = now();
-    const t = setInterval(() => {
-      /* Nobody in the picture is not somebody holding still: it used to count an empty chair. */
-      if (!poseFrames?.at(-1)?.nose) from = now();
-      setHeldS(Math.floor((now() - from) / 1000));
-    }, 250);
-    return () => clearInterval(t);
-  }, [phase, captureMode, ring, poseFrames]);
 
   /* Timer + hard cap (the level's clock), read off the take's own clock
      (games review, finding 1): the seconds on screen, the cap's stop and
@@ -2246,7 +2200,7 @@ function RepScreen() {
       const s = Math.floor(ran(r) / 1000);
       setSeconds(Math.min(s, cap));
       /* one that does not wait goes on under the sheet, and the sheet says so */
-      if (r.heldAt === null) setAsked((a) => (a && !a.settled && Math.floor(a.seconds) !== s ? { ...a, seconds: s, ...reached(r.envelope, goalRef.current, prizeRef.current) } : a));
+      if (r.heldAt === null) setAsked((a) => (a && !a.settled && Math.floor(a.seconds) !== s ? { ...a, seconds: s } : a));
       if (s >= cap) happens("cap");
     }, 100);
     return () => clearInterval(t);
@@ -2282,6 +2236,11 @@ function RepScreen() {
     };
   }, [audioUrl]);
 
+  /* A Premium game that is not this account's today is not played here: its key in Games says when it is. */
+  useEffect(() => { if (locked && phase === "idle" && takeState.current.at === "idle") router.replace("/games"); }, [locked, phase, router]);
+  /* The mic refused or missing: a page of its own, which stays while it is asked for again. */
+  const mic = useMicBlock(phase === "error" ? micBlock : null, !!opening);
+
   if (phase === "results" && result) {
     return (
       <>
@@ -2303,7 +2262,6 @@ function RepScreen() {
           comeback={cameBackNow}
           bossBefore={config.kind === "boss" ? bossBefore : undefined}
           rideTo={rideTo}
-          first={firstNow}
           plateau={plateauNow}
           anonymous={anon}
           repCountBefore={onRecord}
@@ -2393,13 +2351,14 @@ function RepScreen() {
   /*
    * Ready (#431): the day's first take, opened from Today or the reminder on a
    * day not yet spoken. The cue carried from an earlier day and not answered
-   * yet (#477) is what this one is for, and it can be tried once first. A
-   * second take, a game and the boss have their own.
+   * yet (#477) is what this one is for, and one sentence of it is said out loud
+   * before the topic comes. A second take, a game and the boss have their own.
    */
   const ready = searchParams.get("ready") === "1" && !game && config.kind !== "boss" && config.tips.length > 0;
   const cueToday = cueDay(new Date());
   const warmCue = ready && !first ? warmsUp(carried.state, cueToday) : null;
-  const skipWarm = () => {
+  /* Said, or skipped: it is over for today, and the key is the microphone. */
+  const saidIt = () => {
     skipWarmup(cueToday);
     setWarmupGone(true);
     keyEl.current?.focus({ preventScroll: true });
@@ -2410,42 +2369,20 @@ function RepScreen() {
      the place it stood says where it is. */
   const topicNow = live && config.hidePrompt ? "From memory now" : !live && config.revealOnRecord ? "The question comes when you press Record" : ask.topic;
 
-  /* A tip yields to a nudge about this second, and to Demos: from a second
-     before he may cut in until his line is gone (F1). */
+  /* A tip yields to Demos: from a second before he may cut in until his line is gone (F1). */
   const cutPlan = live ? (recRef.current?.cutPlan ?? []) : [];
   const tipNow =
-    live && ring === "ok" && !yieldsToCutIn(seconds, cutPlan)
+    live && !yieldsToCutIn(seconds, cutPlan)
       ? liveTipAt(seconds, goal, video, liveTipsFor({ game: game?.id, tips: config.tips }))
       : null;
   const tip = live
-    ? liveSays({ seconds, goal, cap: config.maxSeconds, nudge: video && ring !== "ok" ? ringNote(ring) : null, tip: tipNow, line: config.kind === "boss" ? (config.tips[0] ?? ask.tip) : ask.tip })
-    : [ask.tip, ask.also].filter(Boolean).join(" ");
+    ? liveSays({ seconds, goal, cap: config.maxSeconds, tip: tipNow, line: config.kind === "boss" ? (config.tips[0] ?? ask.tip) : ask.tip })
+    : ask.also || ask.tip;
 
   /* Today's scored recordings, on a plan read as free: from the last reply for
      this account and day, else today's rows in this screen's own read. */
   const usedToday = scoredUsedToday({ entry: scoredLeft, uid: scoredFor, now: new Date(), rows: repsRead });
-  const counted = !first && plan === false && !premium && usedToday !== null;
-
-  /*
-   * The scoring wait's one fact (F7): when Demos cut in, or who stopped
-   * the clock, as this screen saw it at Stop. A take it did not stop, or
-   * one the phone stopped hearing before the cap, says nothing it cannot
-   * trace.
-   */
-  const waitNow = phase === "analyzing" ? waitRef.current : null;
-  const waitStopped: StoppedBy | null =
-    waitNow?.stoppedBy ?? (seconds >= config.maxSeconds ? "clock" : null);
-  const cutInStaged = config.cutIns.length > 0;
-  const scoringFact =
-    waitNow && (cutInStaged || waitStopped)
-      ? waitFact({
-          gameId,
-          cutInStaged,
-          cutIns: waitNow.cutIns,
-          stoppedBy: waitStopped ?? "you",
-          seconds,
-        })
-      : null;
+  const left = !first && plan === false && !premium && usedToday !== null ? DAILY_GRANT - usedToday : null;
 
   /* The take that did not come back scored, in words (lib/take-outcome.ts). */
   const outcome: TakeOutcome | null =
@@ -2471,70 +2408,26 @@ function RepScreen() {
    * Record a new one: back to the ready screen; the kept take stays in
    * the outbox and sends itself, and the screen says so (the review: a new
    * take left the first to spend a scored recording without a word).
-   * Offered only for a take the outbox holds (lib/take-outcome.ts).
    */
-  const recordNew = () => {
+  const recordNew = (stillSends: boolean) => {
     pendingRef.current = null;
     setFailure(null);
-    setJustNow(FIRST_STILL_SENDS);
+    setJustNow(stillSends ? FIRST_STILL_SENDS : null);
     setSeconds(0);
     setPhase("idle");
-  };
-  /*
-   * Delete this take (the review: nothing in the flow could be taken
-   * back). It goes at once, out of the outbox and off the screen, and the
-   * undo toast offers it back for UNDO_MS: Undo puts the same take back
-   * in the outbox and, while this screen is still ready, back on it.
-   */
-  const deleteTake = () => {
-    const pending = pendingRef.current;
-    const was = failure;
-    const ran = seconds;
-    const rep = heldRepRef.current;
-    if (pending?.outboxId) void outboxDelete(pending.outboxId);
-    pendingRef.current = null;
-    heldRepRef.current = null;
-    setFailure(null);
-    setJustNow(null);
-    setSeconds(0);
-    setPhase("idle");
-    setUndoTake({
-      key: Date.now(),
-      undo: () => {
-        setUndoTake(null);
-        const { go } = takeState.current;
-        void (async () => {
-          const back = rep ? await outboxPut(rep) : false;
-          // A take started since is this screen's now; the one put back waits on Today.
-          if (takeState.current.at !== "idle" || takeState.current.go !== go || !pending || !was) return;
-          heldRepRef.current = back ? rep : null;
-          pendingRef.current = { form: pending.form, outboxId: back && rep ? rep.id : null };
-          setTakeHeld(back);
-          setSeconds(ran);
-          setFailure({ ...was, held: back });
-          if (back && rep) waitOn(rep.id, lessonKey);
-          setPhase("outcome");
-        })();
-      },
-    });
   };
   const onTap = (t: TakeTap) => {
     if (t.kind === "send") resend();
     else if (t.kind === "agree") void askAiConsent("recorder").then((yes) => yes && resend());
   };
-  const onLink = (l: TakeLink) => (l.kind === "record" ? recordNew() : deleteTake());
+  /* One only this screen holds has been asked about by then, and goes (components/rep/Kept.tsx). */
+  const onLink = (l: TakeLink) => recordNew(l.kind === "record");
 
-  /* Record. A Premium game this account cannot play today opens the way to it instead. */
-  const press = () => (locked && game ? setPaywall(premiumAsk(game, new Date())) : happens("record"));
-  /* The mic refused or missing: what to do about it stands where the minute is, and pressing Record is the check. */
-  const blocked = phase === "error" ? micBlock : null;
+  const press = () => { happens("record"); };
   const about: AboutMinute | null = justNow ?? (lostOne ? { title: lostOne.title, line: lostOne.body } : null);
-  const heardNothing = lostOne?.cause === "unheard";
   const mail = lostOne?.links.find((l) => l.kind === "email");
   const over = overRecord({
     waiting: opening && slow ? opening : null,
-    locked: locked && game ? game.name : null,
-    blocked: !!blocked,
     online,
     noVideo: poseLoadFailed && !first,
     video,
@@ -2542,25 +2435,17 @@ function RepScreen() {
     inApp,
     crowdNoise: config.crowdNoise,
     repair: repairOpen,
-    left: counted ? DAILY_GRANT - usedToday : null,
+    spent: left === 0 && !!game,
     best: bestLine(gameBestBefore),
   });
+  /** The sentence before the topic, while it is up. */
+  const warming = warmCue && !warmupGone && !live && !opening && !about ? warmCue : null;
+  /* What the last one came to, or what this one will not come to: where the advice is, and there is never both. */
+  const notThis = live || opening ? null : newsBefore({ left, game: !!game, boss: config.kind === "boss" });
+  const news = live ? null
+    : about ? <p data-news="last"><b className="font-semibold text-ink">{about.title}.</b> {about.line}{mail ? <>{" "}<a href={mail.href} className="text-link whitespace-nowrap">{mail.label}</a></> : null}</p>
+    : notThis ? <p data-news="spent">{notThis}</p> : null;
 
-  /* Whatever else could stand in either place keeps its room, so nothing moves when it does. */
-  const readyTip = [ask.tip, ask.also].filter(Boolean).join(" ");
-  const topic = (
-    <Topic
-      tip={tip}
-      boss={!!config.topic}
-      long={config.topic ? longTopic(config.topic.title) : undefined}
-      quiet={topicNow !== ask.topic}
-      room={[ask.topic]}
-      tipRoom={tipRooms(readyTip, goal, config.maxSeconds)}
-      cut={cutIn && video ? <CutInPill line={cutIn} /> : null}
-    >
-      {topicNow}
-    </Topic>
-  );
   const reading = phase === "analyzing" || finding;
 
   return (
@@ -2577,21 +2462,23 @@ function RepScreen() {
             boss={config.kind === "boss"}
             wait={wait}
             attempt={attempt}
-            /* A game round keeps its own fact; any other take whose mic
-               went before Stop says when (#412, the premium-states plan). */
-            fact={scoringFact ?? (lost ? micLostLine(lost) : null)}
-            cuts={waitTicks({ gameId, cutIns: waitNow?.cutIns ?? [] })}
-            leave={{ href: backHref, label: first ? "Go to Today" : backName }}
+            /* One whose mic went before Stop says when (#412, the premium-states plan). */
+            lost={lost ? micLostLine(lost) : null}
+            cuts={waitRef.current?.cutIns ?? []}
+            onLeave={leave}
+            leaveLabel={first ? "Go to Today" : backName}
             held={takeHeld}
             row={takeRow}
             perch={perch}
           />
         ) : keptOne ? (
-          <Kept outcome={keptOne} levels={scoringWave} seconds={seconds} gold={stoodAt?.gold} audioUrl={audioUrl} onLeave={leave} leaveLabel={backName} onTap={onTap} onLink={onLink} row={takeRow} perch={perch} />
+          <Kept outcome={keptOne} levels={scoringWave} seconds={seconds} audioUrl={audioUrl} asks onLeave={leave} leaveLabel={backName} onTap={onTap} onLink={onLink} row={takeRow} perch={perch} />
+        ) : mic ? (
+          <MicBlocked {...mic} onAgain={press} onLeave={wayOut} leaveLabel={backName} />
         ) : phase === "frame" ? (
           <>
             <FlowBar onClose={wayOut} label={backName} />
-            <Think topic={<Topic>{ask.topic}</Topic>} tips={config.tips} left={frameLeft} of={FRAME_SECONDS} notes={notes} onNotes={setNotes} />
+            <Think topic={ask.topic} tips={config.tips} left={frameLeft} of={FRAME_SECONDS} line={rowEl} />
             <Foot>
               {/* The think time's one tap: Record is not on this screen, so
                   the start is. */}
@@ -2602,62 +2489,63 @@ function RepScreen() {
           <>
             {/* The way out stays while the mic is hot, because nothing is lost by it: the take waits while they are asked. */}
             <FlowBar onClose={wayOut} label={live ? "Leave" : backName}>
-              {live || opening || blocked ? null
-                : game && level !== null ? <LevelKey level={level} open={ladder?.open ?? null} onChoose={() => setChoosing(true)} />
-                : counted ? <p data-allowance="" className="tip" style={{ fontSize: 16 }}>{scoredLeftToday(usedToday)}</p> : null}
+              {!live && !opening && game && level !== null ? <LevelKey level={level} open={ladder?.open ?? null} onChoose={() => setChoosing(true)} /> : null}
             </FlowBar>
-            {blocked ? (
-              <Blocked>
-                <PermissionHelp video={blocked.video} missing={blocked.missing} />
-              </Blocked>
-            ) : (
-              <>
-                {topic}
-                <Minute
-                  seconds={live ? seconds : 0}
-                  end={live ? Math.max(goal, seconds) : goal}
-                  goal={prize ? goal : null}
-                  mark={game?.id === "interview" && config.maxSeconds > INTERVIEW_WINDOW[0] ? INTERVIEW_WINDOW[0] : null}
-                  live={live}
-                  late={live && config.maxSeconds - seconds <= LATE_S}
-                  words={live ? null
-                    : undoTake ? <Undo key={undoTake.key} at="here" message={TAKE_DELETED} onUndo={undoTake.undo} onDone={() => setUndoTake((u) => (u?.key === undoTake.key ? null : u))} />
-                    : about ? (
-                      <Said title={about.title}>
-                        {about.line}
-                        {mail ? <>{" "}<a href={mail.href} className="text-link whitespace-nowrap">{mail.label}</a></> : null}
-                        {lostOne && audioUrl ? <span className="mt-2 flex"><PlayTake audioUrl={audioUrl} seconds={seconds}>{lostOne.play}</PlayTake></span> : null}
-                      </Said>
-                    )
-                    : warmCue && !warmupGone ? <Warmup cue={warmCue} onSkip={skipWarm} /> : null}
-                  cut={cutIn && !video ? <CutIn line={cutIn} onTalk={setTalking} /> : null}
-                  self={<SelfView shown={live && video} frames={poseFrames} ring={ring} video={holdVideo} />}
-                  selfShown={live && video}
-                  holding={ring === "ok" && heldS >= HOLD_REVEAL_S ? heldS : 0}
-                  pose={heardNothing ? "think" : cutIn ? "speak" : "listen"}
-                  talking={!!cutIn && talking}
-                  him={him}
-                  line={rowEl}
-                  nothing={heardNothing ? Math.max(2, Math.min(SLOTS, Math.round((seconds / goal) * SLOTS))) : 0}
-                />
-              </>
+            {warming ? <Warmup cue={warming} /> : (
+              <Topic
+                tip={tip}
+                comes={thought ? 3 : !!warmCue && warmupGone ? 0 : undefined}
+                news={news}
+                boss={!!config.topic}
+                long={config.topic ? longTopic(config.topic.title) : undefined}
+                quiet={topicNow !== ask.topic}
+                /* Whatever else could stand in either place keeps its room, so nothing under them moves when it does. */
+                room={[ask.topic]}
+                tipRoom={tipRooms(ask.also || ask.tip, goal, config.maxSeconds)}
+                cut={cutIn}
+                onTalk={setTalking}
+              >
+                {topicNow}
+              </Topic>
             )}
+            <Stage
+              /* With the camera on their own picture has his place, and he comes up beside it to cut in. */
+              at={!live ? ((lostOne && audioUrl) || (opening && thought) ? "end" : "middle") : !video ? "end" : cutIn ? "clock" : "off"}
+              big={live && !!cutIn}
+              pose={cutIn ? "speak" : config.kind === "boss" ? "focused" : live ? "listen" : lostOne ? "think" : "waiting"}
+              talking={!!cutIn && talking}
+              him={him}
+              line={rowEl}
+              live={live}
+              seconds={live ? seconds : 0}
+              end={live ? Math.max(goal, seconds) : goal}
+              goal={prize ? goal : null}
+              mark={game?.id === "interview" && config.maxSeconds > INTERVIEW_WINDOW[0] ? INTERVIEW_WINDOW[0] : null}
+              late={live && config.maxSeconds - seconds <= LATE_S}
+              cuts={live ? firedCutIns(cutPlan).map((c) => c.at) : []}
+              self={<SelfView shown={live && video} frames={poseFrames} ring={ring} video={holdVideo} />}
+              selfShown={live && video}
+              says={live && video ? slipSays(ring) : null}
+              short={!!warming || (!live && !!lostOne && !!audioUrl)}
+            >
+              {!live && lostOne && audioUrl ? <Lost url={audioUrl} seconds={seconds} name={lostOne.title} /> : null}
+            </Stage>
             <RecordKey
               keyRef={keyEl}
               state={live ? "live" : opening ? "opening" : "ready"}
-              kind={live ? undefined : over.kind}
-              over={live ? overStop({ seconds, goal, cap: config.maxSeconds }) : over.privacy ? <>{over.text} <Link href="/privacy" className="text-link">Privacy</Link></> : over.text}
-              locked={locked && !!game}
-              onRecord={press}
+              says={warming ? "Said it" : null}
+              kind={live ? undefined : warming ? "none" : over.kind}
+              over={live || warming ? "" : over.privacy ? <>{over.text} <Link href="/privacy" className="text-link">Privacy</Link></> : over.text}
+              onRecord={warming ? () => { saidIt(); him.current?.beat("nod"); } : press}
               onStop={() => happens("stop")}
               /* Only where Video can be had (#431): on an iPhone and with Lite
                  graphics every take is Voice (#412). */
-              beside={!live && !opening && !first && !blocked && poseReady === true
+              beside={!live && !opening && !first && !warming && poseReady === true
                 ? <CameraKey mode={captureMode} onChange={(m) => { setCaptureMode(m); writeCaptureMode(config.kind, m); }} />
                 : null}
             />
             {/* Start over never stands where Record was (#407), and is a new key, so a double tap on Record cannot throw a take away. */}
-            {live ? <UnderKey name="over" onClick={() => happens("over")}>Start over</UnderKey> : <UnderKey name="not-now" onClick={wayOut}>Not now</UnderKey>}
+            {live ? <UnderKey name="over" onClick={() => happens("over")}>Start over</UnderKey> : warming ? <UnderKey name="skip" onClick={saidIt}>Skip</UnderKey> : <UnderKey />}
           </>
         )}
         {/* His line, said once to a screen reader: the bubble that draws it is seen, not read. */}
@@ -2671,10 +2559,6 @@ function RepScreen() {
       {support}
       {asked && (
         <LeaveSheet
-          seconds={asked.seconds}
-          bars={asked.bars}
-          to={asked.to}
-          gold={asked.gold}
           {...(asked.about === "over" ? overSays(asked.seconds) : leaveSays({ seconds: asked.seconds, ...kindOf(config), here: onPhone() ? "phone" : "device" }))}
           settled={asked.settled}
           hot={recRef.current?.heldAt === null}
@@ -2690,24 +2574,18 @@ function RepScreen() {
           game={game}
           level={level}
           open={ladder?.open ?? null}
-          pays={(n) => xpLabel(gameXpMultiplier(game, n, true, config.mods))}
           onPick={(n) => router.replace(levelHref(n))}
           onClose={() => setChoosing(false)}
         />
       )}
-      {paywall && (
-        <Paywall
-          {...paywall}
-          onClose={() => setPaywall(null)}
-          onUnlocked={() => {
-            setPremium(true);
-            setPlan(true);
-            setPaywall(null);
-          }}
-        />
-      )}
     </>
   );
+}
+
+/** One that nobody could be heard in, or that could not be read: all there is of it, to hear, where the line was. */
+function Lost({ url, seconds, name }: { url: string; seconds: number; name: string }) {
+  const sound = useRecording(url, Math.max(1, seconds));
+  return <div className="stage-player rise"><Player sound={sound} name={name} quiets={[{ at: 0, len: Math.max(1, seconds) }]} /></div>;
 }
 
 /** "this phone" where it is one; a laptop is a device. */

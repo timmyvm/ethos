@@ -29,12 +29,13 @@ const SHELL = [
   "/boss",
   "/interview",
   "/settings",
+  /* What any other page is with no network: it says which one. */
+  "/offline",
   /* Not Hostile Q&A or Upload: neither is anything without the server, and offline
      their keys in Games are down.
      Not "/lessons": it only sends people on to Today with the lessons up, and a page
-     kept by way of a redirect is one a browser refuses to open offline. With nothing
-     kept there, offline it is Today. No lesson has a picture of its own to keep: a
-     lesson is drawn as a record (components/record). */
+     kept by way of a redirect is one a browser refuses to open offline. No lesson has a
+     picture of its own to keep: a lesson is drawn as a record (components/record). */
 ];
 
 self.addEventListener("install", (e) => {
@@ -50,6 +51,9 @@ self.addEventListener("install", (e) => {
        */
       .then((c) =>
         Promise.all(SHELL.map((u) => c.add(u).catch(() => {})))
+          /* A new worker can have a page the last one had not (lib/sw-shell.test.ts), so what
+             that one kept whole today is looked over again. Nothing it kept is let go of. */
+          .then(() => c.delete(KEPT))
       )
       .then(() => self.skipWaiting())
   );
@@ -347,6 +351,9 @@ async function offline(request, url) {
   const page = await whole(await c.match(url.pathname));
   if (page) return page;
   if (url.pathname === "/") return (await c.match("/")) || Response.error();
-  /* Nobody kept it, so it is Today, at Today's address. Not where Today itself sends somebody (lib/account-gate.ts): the two would go round for ever. */
-  return /^\/(?:welcome|signin|signup)\b/.test(url.pathname) ? Response.error() : Response.redirect(`${self.location.origin}/`);
+  /* Where Today itself sends somebody (lib/account-gate.ts) fails and stays failed: sent back to Today, the two would go round for ever. */
+  if (/^\/(?:welcome|signin|signup)\b/.test(url.pathname)) return Response.error();
+  /* Nobody kept it, and it says so itself: "The Shop needs a signal", with the tabs under it (app/offline), and it goes on to the Shop when there is a network. It has an address of its own, because the app holds what it has drawn at one for minutes: at the Shop's, that would have been the Shop. Where that page is not here either (a link so poor that nothing was asked for ahead) it is Today. */
+  const says = await whole(await c.match("/offline"));
+  return Response.redirect(`${self.location.origin}/${says ? `offline?for=${encodeURIComponent(url.pathname + url.search)}` : ""}`);
 }

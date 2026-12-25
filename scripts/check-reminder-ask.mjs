@@ -38,7 +38,7 @@ const HOME = { perm: "default", answer: "granted", home: true };
  */
 const SCENES = {
   "ask": { rings: HOME, says: /Only on a day you haven.t talked yet/ },
-  "chosen": { rings: { ...HOME, hour: 21 }, hour: 21, says: /isn.t on yet.*9 pm/ },
+  "chosen": { rings: { ...HOME, hour: 21 }, hour: 21, says: /knock once a day.*9 to 11 pm Change/ },
   "saved": { rings: { ...HOME, hour: 18 }, hour: 18, press: true, saved: true, says: /That.s set.*Tomorrow, 6 to 8 pm/ },
   "saving": { rings: HOME, post: "hang", press: true, busy: true, says: /Only on a day/, leave: { taps: 1, refusals: 0 } },
   /* the bell in Chrome's address bar, never answered */
@@ -49,11 +49,11 @@ const SCENES = {
   "denied": { rings: { ...HOME, answer: "denied" }, press: true, says: /Notifications are off/ },
   /* they closed the phone's prompt without an answer: it stays, and can be pressed again */
   "dismissed": { rings: { ...HOME, answer: "default" }, press: true, says: /Only on a day/ },
-  /* an iPhone's Safari has no notifications until Ethos is on the Home Screen: how, and no key that could not work */
-  "install": { rings: { tab: true }, says: /nudge (?:you )?tomorrow.*Home Screen/ },
   /* a friend testing the scores answers their two questions first, one to a screen */
   "tester": { rings: HOME, tester: true, says: /Only on a day/, after: ["felt", "score", "match"] },
 
+  /* an iPhone's Safari has no notifications until Ethos is on the Home Screen, so nothing there could ring */
+  "tab": { rings: { tab: true }, none: true },
   "on-already": { rings: { perm: "granted", home: true, hour: 18, held: true }, none: true },
   "refused": { rings: { perm: "denied", home: true }, none: true },
   "turned-off": { rings: HOME, set: { "ethos.reminder.off": "1" }, none: true },
@@ -141,10 +141,10 @@ async function run(name, again) {
         if (s.busy) ok(`${name}: the key waits, and is not pressed twice`, (await page.locator("[data-reminder-remind][aria-busy=true]").count()) === 1 && posted.length === 1);
         const words = (await page.locator("main").innerText()).replace(/\s+/g, " ");
         ok(`${name}: it says what it should`, s.says.test(words), s.says.test(words) ? "" : words.slice(0, 220));
-        const orange = await page.locator('main .shelf .key:is([data-tone="go"], :not([data-tone]))').count();
+        const orange = await page.locator('main .key:is([data-tone="go"], :not([data-tone]))').count();
         ok(`${name}: one orange key`, orange === 1, String(orange));
         if (s.leave) {
-          const later = page.locator("main .shelf .key", { hasText: "Not now" });
+          const later = page.locator("main .key", { hasText: "Not now" });
           await (s.leave.taps === 2 ? later.dblclick({ delay: 40, timeout: 4000 }) : later.click({ timeout: 4000 })).catch(() => {});
           const home = await page.waitForFunction(() => !location.pathname.startsWith("/rep"), null, { timeout: 25000 }).then(() => true, () => false);
           const kept = JSON.parse((await page.evaluate(() => localStorage.getItem("ethos.reminder.notnow"))) ?? "null");

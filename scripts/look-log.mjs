@@ -7,6 +7,7 @@
  *   node scripts/look-log.mjs one none waiting --theme light
  *   node scripts/look-log.mjs many foot --size 320x568,430x932
  *   node scripts/look-log.mjs long --time                        and how a year of recordings scrolls on a slow phone
+ *   node scripts/look-log.mjs many long --size 1280x800 --desk   on a computer
  *
  * One page at a time: the recordings a page is given are one list in
  * look-fixtures.mjs, so two scenes at once would be shown each other's.
@@ -18,7 +19,7 @@ import { BASE, LAUNCH, open, phone, playwright, sleep } from "./phone.mjs";
 const argv = process.argv.slice(2);
 const flag = (name, fallback) => { const i = argv.indexOf(`--${name}`); if (i < 0) return fallback; const v = argv[i + 1]; if (v === undefined || v.startsWith("--")) { argv.splice(i, 1); return true; } argv.splice(i, 2); return v; };
 const DIR = String(flag("dir", process.env.PEEK_DIR ?? "/tmp/peek")).replace(/\/?$/, "/");
-const OUT = flag("out", "log"), COLS = Number(flag("cols", 0)), TIME = !!flag("time", false);
+const OUT = flag("out", "log"), COLS = Number(flag("cols", 0)), TIME = !!flag("time", false), DESK = !!flag("desk", false);
 const SIZES = String(flag("size", "393x852")).split(",").map((s) => s.split("x").map(Number));
 const THEMES = String(flag("theme", "light,dark")).split(",");
 mkdirSync(DIR, { recursive: true });
@@ -37,6 +38,28 @@ const YEAR = Array.from({ length: 372 }, (_, i) => {
   return take(ago, { ethos_index: Math.round(548 + 300 * (1 - Math.exp(-i / 150)) + 22 * Math.sin(i * 1.7) + 9 * Math.sin(i * 0.31)), lesson_id: i % 9 === 4 ? `topic:t${1 + (i % 40)}` : every[Math.floor(i / 9) % 6 * 3 + (i % 3)], duration_s: seconds, fillers: ums(Math.max(0, 9 - Math.floor(i / 40) + (i % 3)), seconds), pauses: Array.from({ length: 1 + (i % 5) }, (_, k) => ({ t: 6 + k * 10, len: 0.9 + ((i + k) % 4) * 0.5, kind: "pre" })) });
 });
 const premium = () => resetPlan("code");
+/** Somebody getting better, as people do, through the skills one after another. */
+const SKILLS = ["the-cold-open", "the-landing", "finish-it", "one-gear-down", "name-it-once"];
+const life = (n) => Array.from({ length: n }, (_, i) => take(n - 1 - i, { id: `life-${i}`, client_id: `life-${i}`, ethos_index: Math.round(561 + 210 * (1 - Math.exp(-i / 60)) + 26 * Math.sin(i * 2.3) + 14 * Math.sin(i * 0.7)), lesson_id: i % 7 === 6 ? `topic:t${10 + (i % 40)}` : `lesson:${SKILLS[Math.floor(i / 5) % 5]}:${1 + (i % 3)}` }));
+
+/* games, as they are stored (lib/round.ts), won and lost */
+const round = (game, level, cap, durationS, over = {}) => ({ v: 1, game, level, cap, durationS, stoppedBy: "you", lastWord: durationS - 0.6, stars: 3, scorable: true, counted: true, best: null, ...over });
+const cutIn = (gap, verdict, word = null) => [{ at: 13, line: "Says who?", gap, gapFrom: 13.2, gapTo: 13.2 + (gap ?? 0), verdict, fillerAt: word ? 14 : null, fillerWord: word, cleanAfter: 24, spokeAfter: 24 }];
+const played = (n, k, id, over) => take(n, { id: `played-${k}`, client_id: `played-${k}`, lesson_id: id, ...over });
+const held74 = (score) => ({ v: 1, game: "hostile", claimId: "zoos", verdict: { held: { score, citedMoment: "kept the claim", improve: "Name the cost." }, answered: { score: 64, citedMoment: "answered it", improve: "Shorter." }, composed: { score: 70, citedMoment: "steady", improve: "Slow down." }, coachLine: "You held it." }, questions: [] });
+const PLAYED = {
+  beat: (n, k) => played(n, k, "game:rush:ru1", { round: round("rush", 1, 45, 40, { spare: 5, landed: true }) }),
+  clock: (n, k) => played(n, k, "game:rush:ru4", { round: round("rush", 1, 45, 45, { stoppedBy: "clock", lastWord: 45, spare: 0, landed: false, counted: false }) }),
+  held: (n, k) => played(n, k, "game:qa:qa14", { round: round("qa", 1, 90, 49, { cutIns: cutIn(1.2, "held") }) }),
+  um: (n, k) => played(n, k, "game:qa:qa9", { round: round("qa", 1, 90, 49, { counted: false, cutIns: cutIn(1.4, "filled", "um") }) }),
+  over: (n, k) => played(n, k, "game:qa:qa2", { round: round("qa", 1, 90, 49, { counted: false, cutIns: cutIn(null, "through") }) }),
+  onTime: (n, k) => played(n, k, "game:interview:iv3", { round: round("interview", 1, 90, 74, { firstWord: 0.6, inWindow: true, numberAtEnd: null, cutIns: [] }) }),
+  tooShort: (n, k) => played(n, k, "game:interview:iv5", { round: round("interview", 1, 90, 48.6, { counted: false, firstWord: 0.6, inWindow: false, numberAtEnd: null, cutIns: [] }) }),
+  boss: (topic, share, index) => (n, k) => played(n, k, `boss:${topic}`, { mode: "boss", stars: 2, ethos_index: index, accuracy: { score: 80, coverage: share, covered: [], missed: [], confidentlyWrong: 0, claims: [] } }),
+  hostile: (score) => (n, k) => played(n, k, "hostile-take", { round: held74(score) }),
+};
+const P = PLAYED, playedBy = (list) => list.map(([make, n], k) => make(n, k));
+const FORTNIGHTS = playedBy([[P.boss("placebo-effect", 0.25, 590), 23], [P.over, 21], [P.clock, 20], [P.um, 18], [P.beat, 16], [P.boss("great-vowel-shift", 0.75, 621), 15], [P.held, 13], [P.tooShort, 12], [P.hostile(58), 10], [P.boss("dunning-kruger", 1, 648), 8], [P.onTime, 6], [P.held, 3], [P.beat, 2], [P.hostile(82), 1]]);
 
 /** A take on the phone that has not been sent (lib/rep-outbox.ts), made ten minutes from now, so that nothing sends it while a slow machine is still opening the page. */
 const hold = (page, over = {}) => page.evaluate(async (over) => {
@@ -49,6 +72,19 @@ const hold = (page, over = {}) => page.evaluate(async (over) => {
 }, over);
 const held = async ({ page }) => { await page.locator("[data-log-waiting]").waitFor({ timeout: 9000 }); };
 
+/** A finger put down on the line, `at` of the way along it, and left there; then lifted. */
+const thumb = async ({ page, context }, at, lift = false) => {
+  const b = await page.locator(".log-line[role=slider]").boundingBox(), x = b.x + b.width * at, y = b.y + b.height * 0.6;
+  if (DESK) { await page.mouse.move(x, y); await page.mouse.down(); if (lift) await page.mouse.up(); }
+  else {
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] }); await sleep(200);
+    if (lift) await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  }
+  await sleep(400);
+};
+const openHeld = async (o) => { await held(o); await o.page.locator("[data-log-waiting] .on-its-way-press").click(); await o.page.locator("[role=dialog] [data-player]").waitFor(); };
+
 const scroll = (page, y) => page.evaluate((y) => window.scrollTo(0, y === "end" ? document.body.scrollHeight : y), y);
 const end = async ({ page }) => { await scroll(page, "end"); };
 
@@ -56,29 +92,44 @@ const end = async ({ page }) => { await scroll(page, "end"); };
 const SCENES = {
   many: {},
   foot: { then: end },
-  /* everything on it, and the way to day one */
-  all: { plan: premium, then: async ({ page }) => scroll(page, 430) },
-  dayone: { plan: premium, then: async ({ page }) => { await page.getByRole("button", { name: "Go to day 1" }).click(); await sleep(1200); } },
+  /* everything on it: a month's name in the bar, and day one at the end of it all */
+  all: { plan: premium, then: async ({ page }) => scroll(page, 520) },
+  dayone: { plan: premium, then: end },
   one: { rows: [take(0)] },
   few: { rows: [take(4, { ethos_index: 604 }), take(3, { ethos_index: 598 }), take(1, { ethos_index: 631 })] },
+  twelve: { rows: life(12), plan: premium },
+  /* a record's worth: the first there is a bar in every place for */
+  full: { rows: life(45), plan: premium },
+  /* a year that climbs, and then a fortnight of it that did not */
+  cliff: { rows: YEAR.map((r, i) => (i > 352 ? { ...r, ethos_index: 706 - (i - 352) * 2 } : r)), plan: premium },
   fallen: { rows: [690, 684, 677, 681, 669, 662, 655].map((v, i) => take(7 - i, { ethos_index: v })) },
   level: { rows: [take(2, { ethos_index: 640 }), take(1, { ethos_index: 655 }), take(0, { ethos_index: 640 })] },
+  /* a thumb on the line; let go of; on the first there ever was; and on one the free plan holds back */
+  thumb: { plan: premium, then: (o) => thumb(o, 0.4) },
+  chosen: { rows: life(45), plan: premium, then: (o) => thumb(o, 0.3, true) },
+  first: { rows: YEAR, plan: premium, then: (o) => thumb(o, 0.003, true) },
+  shut: { then: (o) => thumb(o, 0.3, true) },
   /* a best, one too short, one with no number, the longest topic there is, and the most a number can be */
   kinds: { rows: [take(6, { ethos_index: 611 }), take(5, short), take(3, { ethos_index: null }), take(2, { ethos_index: 1000, lesson_id: "topic:t83" }), take(1, { ethos_index: 987, lesson_id: "lesson:the-cold-open:1" }), take(0, short)] },
   /* the rest of those: a best of 1000, one with no number, and day one */
   kindsfoot: { rows: [take(6, { ethos_index: 611 }), take(5, short), take(3, { ethos_index: null }), take(2, { ethos_index: 1000, lesson_id: "topic:t83" }), take(1, { ethos_index: 987, lesson_id: "lesson:the-cold-open:1" }), take(0, short)], then: end },
-  /* the free plan, and nothing in the last seven days: the newest, what is held back, and day one */
-  lapsed: { rows: Array.from({ length: 14 }, (_, i) => take(40 - i, { ethos_index: 600 + ((i * 7) % 40) })) },
+  /* the free plan, and nothing in the last seven days: the newest, day one, and what is held back */
+  lapsed: { rows: Array.from({ length: 14 }, (_, i) => take(40 - i, { ethos_index: 600 + ((i * 7) % 40) })), then: end },
   short: { rows: [take(1, short), take(0, short)] },
   none: { rows: [] },
   long: { rows: YEAR, plan: premium },
-  longlist: { rows: YEAR, plan: premium, then: async ({ page }) => scroll(page, 9000) },
-  longend: { rows: YEAR, plan: premium, then: async ({ page }) => { await page.getByRole("button", { name: "Go to day 1" }).click(); await sleep(1600); } },
+  longlist: { rows: YEAR, plan: premium, then: async ({ page }) => { await page.waitForFunction(() => document.querySelectorAll("a.log-row").length > 300, null, { timeout: 15000 }); await scroll(page, 9000); await sleep(700); } },
+  /* opened at one of them, from a full record on Today */
+  at: { rows: YEAR, plan: premium, path: "/history?at=log-150", then: async ({ page }) => { await page.waitForFunction(() => scrollY > 900, null, { timeout: 15000 }); await sleep(500); } },
   waiting: { before: async ({ page }) => hold(page), then: held },
-  offline: { before: async ({ page }) => hold(page), then: async ({ page, context }) => { await held({ page }); await context.setOffline(true); await sleep(300); } },
+  offline: { before: async ({ page }) => hold(page), then: async ({ page, context }) => { await held({ page }); await context.setOffline(true); await sleep(900); } },
   failed: { before: async ({ page, context }) => { await context.route("**/api/analyze", (r) => r.fulfill({ status: 500, contentType: "application/json", body: "{}" })); await hold(page); }, then: async ({ page }) => { await page.locator("[data-log-waiting] .key").first().click(); await sleep(1500); } },
   consent: { before: async ({ page, context }) => { await context.route("**/api/ai-consent*", (r) => r.fulfill(json({ required: true, consent: false }))); await hold(page); }, then: held },
   sending: { before: async ({ page, context }) => { await context.route("**/api/analyze", async (r) => { await sleep(9000); await r.abort().catch(() => {}); }); await hold(page); }, then: async ({ page }) => { await page.locator("[data-log-waiting] .key").first().click(); await sleep(500); } },
+  /* its sheet: to hear it, send it, or let it go; and the question that asks */
+  heldsheet: { before: async ({ page }) => hold(page), then: openHeld },
+  heldaway: { before: async ({ page }) => hold(page), then: async (o) => { await held(o); await o.context.setOffline(true); await openHeld(o); } },
+  heldask: { before: async ({ page }) => hold(page), then: async (o) => { await openHeld(o); await o.page.getByRole("button", { name: "Delete this recording" }).click(); await sleep(500); } },
   firstheld: { rows: [], before: async ({ page }) => hold(page), then: held },
   landed: {
     before: async ({ page, context }) => {
@@ -87,12 +138,16 @@ const SCENES = {
     },
     then: async ({ page }) => { await page.locator("[data-log-waiting] .key").first().click(); await page.locator("[data-arriving]").first().waitFor({ timeout: 6000 }); await sleep(650); },
   },
-  deleted: { before: async ({ page }) => hold(page), then: async ({ page }) => { await page.locator("[data-waiting-delete]").click(); await sleep(500); } },
+  deleted: { before: async ({ page }) => hold(page), then: async (o) => { await openHeld(o); await o.page.getByRole("button", { name: "Delete this recording" }).click(); await o.page.getByRole("button", { name: "Delete it" }).click(); await o.page.locator(".toast").waitFor(); await sleep(500); } },
   reading: { net: "slow" },
   didnt: { net: "fail" },
   /* no network: what the phone kept is all here, and says when it is from */
   away: { again: true },
-  games: { games: true, path: "/history?view=games" },
+  games: { rows: FORTNIGHTS, path: "/history?view=games" },
+  gamesone: { rows: playedBy([[P.beat, 0]]), path: "/history?view=games" },
+  gamesfew: { rows: playedBy([[P.boss("dunning-kruger", 0.5, 602), 3], [P.um, 2], [P.beat, 1], [P.hostile(74), 0]]), path: "/history?view=games" },
+  gamesthumb: { rows: FORTNIGHTS, path: "/history?view=games", then: (o) => thumb(o, 0.42, true) },
+  /* the look fixtures' own: a game mastered, with more rounds than are shown at first */
   gamesfoot: { games: true, path: "/history?view=games", then: async ({ page }) => { await page.getByRole("button", { name: "5 more" }).click(); await end({ page }); } },
   gamesnone: { path: "/history?view=games" },
   gamesreading: { path: "/history?view=games", net: "slow" },
@@ -117,7 +172,7 @@ async function openAway(page, said) {
     said.length = 0;
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.evaluate(() => { Object.defineProperty(navigator, "onLine", { get: () => false }); window.dispatchEvent(new Event("offline")); });
-    if (await page.locator("#log-recordings").waitFor({ timeout: 12000 }).then(() => true, () => false)) return;
+    if (await page.locator("#log-recordings").waitFor({ state: "attached", timeout: 12000 }).then(() => true, () => false)) return;
     if (!said.some((x) => /THREW|HTTP 404|HTTP 500/.test(x))) throw new Error("what the phone kept is not there");
     await sleep(3000);
   }
@@ -135,7 +190,7 @@ const browser = await chromium.launch(LAUNCH);
 const shots = [];
 for (const [w, h] of SIZES) for (const theme of THEMES) for (const name of names) {
   const s = SCENES[name];
-  const { context, page, said } = await phone(browser, { w, h, theme });
+  const { context, page, said } = await phone(browser, { w, h, theme, desk: DESK });
   page.setDefaultNavigationTimeout(60_000);
   repsMode.rows = s.rows ?? null; extraReps.length = 0; gamesMode.on = !!s.games; testerMode.repsFail = s.net === "fail";
   s.plan?.();

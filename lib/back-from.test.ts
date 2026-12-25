@@ -37,7 +37,7 @@ describe("a back names the screen it returns to", () => {
   /* A lesson and a skill are opened by a link, a reminder, the command menu, a
      recording and You: back is wherever that was, and otherwise the tab that has them. */
   it("a lesson and a skill go back to whoever opened them", () => {
-    expect(readFileSync("components/lessons/OneLesson.tsx", "utf8")).toContain('back={backFrom(from, "lessons")}');
+    expect(readFileSync("components/lessons/OneLesson.tsx", "utf8")).toContain('const parent = backFrom(from, "lessons");');
     expect(readFileSync("components/lessons/SkillWalk.tsx", "utf8")).toContain('const parent = backFrom(from, "today");');
   });
 

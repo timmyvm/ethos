@@ -2,14 +2,14 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { useAppleSignInHere } from "@/components/AppleButton";
+import { SignedFace, bySize, useScaled } from "@/components/auth/Made";
 import { Foot } from "@/components/press/Flow";
 import { Key, KeyLink } from "@/components/press/Key";
-import { RecordFace } from "@/components/record/Face";
-import { useFit } from "@/components/record/use-fit";
 import { late } from "@/components/ui/Late";
 import { markLater, markScored } from "@/lib/account-gate";
 import { MAX_NAME, cleanName, readOnboarding, writeOnboarding } from "@/lib/answers";
 import { googleOffered } from "@/lib/apple-auth";
+import { haptic } from "@/lib/haptics";
 import { isNativeApp } from "@/lib/native";
 import type { Groove } from "@/lib/record";
 import { phoneStore } from "@/lib/store";
@@ -27,15 +27,16 @@ const keepAnswers = () => void import("@/lib/answers-sync").then((m) => m.syncOn
 /**
  * The account, asked for as what it is: a name on a record that has none. It
  * comes once somebody has something to put their name on, their first recording,
- * with its score on the label and "by" a blank they can write in. The results
- * render it last, for somebody with no account (components/result/ResultFlow.tsx),
+ * with its number on the label and "by" with nothing after it. The label is the field.
+ * The results render it last, for somebody with no account (components/result/ResultFlow.tsx),
  * and app/welcome/name is the same screen as a page.
  *
  * It goes in a `Flow`. Later is offered once (lib/account-gate.ts); with no
- * `onLater` there is no Later, and the page around it has the way out.
+ * `onLater` it is a wall: there is no Later, and the page around it has the way out.
  *
  * Every way in keeps the recording: Apple and Google are linked to the session
- * that made it and an email is added to it, by the code every sign-in uses.
+ * that made it and an email is added to it, by the code every sign-in uses. What they
+ * wrote is the name on the account they make (lib/answers-sync.ts).
  */
 export function PutYourName({ score, groove, returnTo, line, waiting = false, onLater }: { score: number | null; groove: Groove | null; /** where signing in comes back to */ returnTo: string; /** why now, when it is not the end of the first recording */ line?: string; /** the page does not know yet who this is: the record is there, and nothing to press */ waiting?: boolean; onLater?: () => void }) {
   const [asking, setAsking] = useState(false);
@@ -81,11 +82,11 @@ export function PutYourName({ score, groove, returnTo, line, waiting = false, on
   };
   return (
     <>
-      <div className="flex min-h-0 flex-1 flex-col justify-center overflow-y-auto" style={{ padding: "0 var(--gutter)" }} data-look="put-your-name">
-        <Label score={score} groove={groove} name={name} onName={setName} onSigned={sign} onDone={() => { sign(); if (ways.any) setAsking(true); }} />
-        <h1 ref={head} tabIndex={-1} className="under rise" style={{ marginTop: "min(28px, 3.4cqh)", outline: "none", "--i": 3 } as CSSProperties}>Put your name on it</h1>
-        <p className="tip rise" style={{ marginTop: 8, textWrap: "balance", visibility: waiting ? "hidden" : undefined, "--i": 5 } as CSSProperties}>{line ?? (forgets ? "This browser forgets. An account doesn’t." : `Right now only ${inside ? `${inside === "an app" ? "this app" : inside}’s browser` : `this ${here}`} can open it. An account opens it anywhere.`)}</p>
+      <div className="name-words" data-look="put-your-name">
+        <h1 ref={head} tabIndex={-1} className="under rise outline-none!">Put your name on it</h1>
+        <p className="tip rise" style={{ visibility: waiting ? "hidden" : undefined, "--i": 1 } as CSSProperties}>{line ?? (forgets ? "This browser forgets. An account doesn’t." : `Right now only ${inside ? `${inside === "an app" ? "this app" : inside}’s browser` : `this ${here}`} can open it. An account opens it anywhere.`)}</p>
       </div>
+      <Label score={score} groove={groove} name={name} onName={setName} onSigned={sign} waiting={waiting} />
       <Foot hidden={waiting}>
         {ways.any
           ? <Key busy={asking && !loaded} onClick={() => { sign(); setAsking(true); }} aria-haspopup="dialog">Keep it</Key>
@@ -97,22 +98,78 @@ export function PutYourName({ score, groove, returnTo, line, waiting = false, on
   );
 }
 
-/** The groove they have just cut, close up, with a label big enough to write on. */
-function Label({ score, groove, name, onName, onSigned, onDone }: { score: number | null; groove: Groove | null; name: string; onName: (name: string) => void; onSigned: () => void; onDone: () => void }) {
+/** What a phone's keyboard covers before it has said how much: about four tenths, on every iPhone there is. */
+const KEYS = 0.4;
+/** Clear of it by this. */
+const CLEAR = 16;
+
+/**
+ * The record they have just cut, whole, and its label, which is what is written on. Anywhere on
+ * the label is the field: it goes down and stays down while they write, with its rim in ink, and
+ * the record goes up until all of the label is over the keyboard. Done, or a press anywhere else,
+ * and the label comes up; and if there is a name on it now, the record turns a quarter round.
+ */
+function Label({ score, groove, name, onName, onSigned, waiting }: { score: number | null; groove: Groove | null; name: string; onName: (name: string) => void; onSigned: () => void; waiting: boolean }) {
   const field = useRef<HTMLInputElement>(null);
-  const { room, k } = useFit<HTMLSpanElement>(name);
+  const label = useRef<HTMLLabelElement>(null);
+  const scaled = useScaled();
+  const [writing, setWriting] = useState(false);
+  /** how far up it has gone, for the keyboard, and whether that is over the words */
+  const [up, setUp] = useState({ by: 0, over: false });
+  const [turns, setTurns] = useState(0);
+
+  useEffect(() => {
+    if (!writing) return setUp({ by: 0, over: false });
+    const visual = window.visualViewport, own = window.matchMedia("(pointer: coarse)").matches;
+    let was = 0;
+    /* where they are with nothing done about it yet */
+    const record = label.current!.closest("[data-carries]")!, foot = label.current!.getBoundingClientRect().bottom, top = record.getBoundingClientRect().top;
+    const words = record.parentElement!.previousElementSibling!.getBoundingClientRect().bottom;
+    const rise = () => {
+      const seen = visual && window.innerHeight - visual.height > 120 ? visual.height : own ? window.innerHeight * (1 - KEYS) : window.innerHeight;
+      const need = Math.max(0, Math.round(foot + CLEAR - seen));
+      if (need !== was) { was = need; setUp({ by: need, over: top - need < words }); }
+      /* an iPhone slides a page up to show a field, and leaves it there: this one has already made room */
+      window.scrollTo(0, 0);
+    };
+    rise();
+    visual?.addEventListener("resize", rise);
+    visual?.addEventListener("scroll", rise);
+    /* a press on nothing puts the keyboard away on some phones and not on others */
+    const away = (e: PointerEvent) => { if (!label.current?.contains(e.target as Node)) field.current?.blur(); };
+    document.addEventListener("pointerdown", away, true);
+    return () => { visual?.removeEventListener("resize", rise); visual?.removeEventListener("scroll", rise); document.removeEventListener("pointerdown", away, true); };
+  }, [writing]);
+  const done = () => {
+    setWriting(false);
+    onSigned();
+    if (!cleanName(name)) return;
+    setTurns((n) => n + 1);
+    haptic("detent");
+  };
   return (
-    /* Later, it grows into the one on Today (components/press/carry.ts) */
-    <div className="rise" data-carries="" style={{ position: "relative", flex: "none", width: "min(300px, 37cqh)", aspectRatio: "1", marginInline: "auto" }}>
-      <RecordFace groove={groove} rise />
-      <div className="flex flex-col items-center justify-center" style={{ position: "absolute", inset: 0, color: "var(--paper-ink)" }}>
-        {score !== null ? <b className="rise" style={{ font: "800 min(62px, 7.6cqh)/1 var(--font-lexend)", letterSpacing: "-0.005em", "--i": 2 } as CSSProperties}>{score}</b> : null}
-        {/* the line is as wide as the label lets it be, and a finger anywhere near it is on it */}
-        <label className="blank" data-signed={name ? "" : undefined}>
-          <span aria-hidden="true">by</span>
-          <span className="sr-only">Your name</span>
-          <span ref={room} style={{ "--k": k } as CSSProperties}><input ref={field} value={name} maxLength={MAX_NAME} autoComplete="given-name" autoCapitalize="words" autoCorrect="off" spellCheck={false} enterKeyHint="done" onChange={(e) => onName(e.target.value)} onBlur={onSigned} onKeyDown={(e) => { if (e.key === "Enter") { field.current?.blur(); onDone(); } }} /></span>
-        </label>
+    <div className="name-room">
+      {/* Later, it grows into the one on Today (components/press/carry.ts) */}
+      <div ref={scaled} className="signed-record rise" data-press-ok="the words are pressed and the paper under them goes down, lip and all: it is by itself, to come from the record they were looking at" data-carries="" data-over={up.over ? "" : undefined} style={{ "--up": `${-up.by}px`, "--turn": `${turns * 90}deg` } as CSSProperties}>
+        <SignedFace groove={groove} rise />
+        {/* the paper by itself, because it opens out of the smaller label on the record they were looking at, and then there is something on it */}
+        <span className="signed-label face-label" aria-hidden="true" />
+        <div className="signed-write">
+          <label ref={label} data-press="" data-haptic="select" inert={waiting || undefined}>
+            <span className="signed-words">
+              {score === null ? null : <b>{score}</b>}
+              <span className="signed-by" style={{ "--by": bySize(name) } as CSSProperties}>
+                <span aria-hidden="true">by </span>
+                <span className="sr-only">Your name</span>
+                {/* as wide as what is on it, so that the two of them are in the middle together */}
+                <span className="signed-field" data-empty={name ? undefined : ""}>
+                  <span aria-hidden="true">{name || " "}</span>
+                  <input ref={field} value={name} maxLength={MAX_NAME} autoComplete="given-name" autoCapitalize="words" autoCorrect="off" spellCheck={false} enterKeyHint="done" onFocus={() => setWriting(true)} onBlur={done} onChange={(e) => onName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") field.current?.blur(); }} />
+                </span>
+              </span>
+            </span>
+          </label>
+        </div>
       </div>
     </div>
   );

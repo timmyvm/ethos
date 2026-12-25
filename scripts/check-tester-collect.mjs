@@ -333,9 +333,9 @@ const sentCount = () => Math.max(testerMode.collected.length, wire.length, mirro
     await route.fulfill({ response: res, body });
   });
   await page.goto(`${BASE}/games`);
-  await page.getByText("That screen didn").first().waitFor({ timeout: 20000 }).catch(() => {});
-  if (!patched || !(await page.getByText("That screen didn").count())) {
-    console.log(`skip a crash on the first screen (needs a production build: BASE pointing at next start; ${patched} wrappers patched, boundary ${await page.getByText("That screen didn").count()})`);
+  await page.getByText("That one’s on me").first().waitFor({ timeout: 20000 }).catch(() => {});
+  if (!patched || !(await page.getByText("That one’s on me").count())) {
+    console.log(`skip a crash on the first screen (needs a production build: BASE pointing at next start; ${patched} wrappers patched, boundary ${await page.getByText("That one’s on me").count()})`);
   } else {
     await sleep(3000);
     await hide(page);

@@ -15,8 +15,6 @@ import { traitForSaid } from "./lesson-up-next";
 import { recordingTrait } from "./log";
 import type { Pause } from "./metrics";
 import { heldPauseMarks } from "./pause-mark";
-import { MOST_PAUSES, type RewardMoment } from "./rewards";
-import { TRAITS, type LevelUp } from "./traits";
 
 /** Playing a filler starts a second before it and stops a second and a half after. */
 export const FILLER_LEAD_S = 1;
@@ -69,66 +67,8 @@ export function firstAnswers(p: { /** what they picked, as the app repeats it ba
 /** A new best number, as lib/rewards.ts names it. The score says that one itself. */
 export const BEST_ETHOS = "Best Ethos yet";
 
-const TRAIT_RECORD: Partial<Record<TraitId, string>> = { fillers: "Cleanest recording yet", pause: MOST_PAUSES };
-
-/** He is the one standing there saying it: what the engine says about Demos, he says about himself. */
-export const inHisWords = (text: string): string =>
-  text.replace(/\b(?:he|Demos) (cuts? in|asks?)\b/gi, (_, did: string) => `I ${did.replace(/^(cut|ask)s/, "$1")}`);
-
-const UP = ["", "", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
-const listed = (all: readonly string[]) => (all.length > 1 ? `${all.slice(0, -1).join(", ")} and ${all[all.length - 1]}` : all[0]);
-/** More of the same than this is not a thing to look forward to, so it is not said. */
-const NEAR = 9;
-
-/** "Pausing and Restarts, both to level 2.", or by level where they are not at one. */
-function wentUp(ups: readonly LevelUp[]): string {
-  const at = (to: number) => listed(ups.filter((u) => u.to === to).map((u) => TRAITS.find((t) => t.key === u.key)!.name));
-  const levels = [...new Set(ups.map((u) => u.to))].sort((a, b) => b - a);
-  return `${levels.length > 1 ? levels.map((to) => `${at(to)} to level ${to}`).join(", ") : `${at(levels[0])}, ${ups.length === 2 ? "both" : "all"} to level ${levels[0]}`}.`;
-}
-
-/**
- * What it won that is worth the heading: a game's next level, or the last of them,
- * or the skills that went up. Under it is what that means: what a level takes is said
- * in recordings, because XP is only ever the account's (lib/traits.ts). Where there
- * is nothing worth saying under it the line is left to him.
- */
-export function wonHead(p: { ladderMoment?: RewardMoment | null; levelUp?: readonly LevelUp[] | null }): { title: string; line: string | null } | null {
-  if (p.ladderMoment) return { title: p.ladderMoment.headline, line: inHisWords(p.ladderMoment.detail) || null };
-  const ups = p.levelUp ?? [];
-  if (ups.length > 1) return { title: `${UP[ups.length]} skills went up`, line: wentUp(ups) };
-  if (!ups.length) return null;
-  const [{ key, to, more }] = ups;
-  return { title: `Level ${to} in ${TRAITS.find((t) => t.key === key)!.name}`, line: more <= NEAR ? `${more === 1 ? "One" : more} more like this one for level ${to + 1}.` : null };
-}
-
-/**
- * The one other thing worth saying as it goes on the record, the first that is
- * true: a record at what the recording was for, a game's best round, or what the
- * camera made of it on a plan that shows it.
- */
-export function earnedLine(p: {
-  bests: readonly RewardMoment[];
-  trait: TraitId;
-  presence?: { score: number; previous: number | null } | null;
-}): string | null {
-  const record = TRAIT_RECORD[p.trait];
-  for (const headline of [record, "Best round yet"]) if (headline && p.bests.some((b) => b.headline === headline)) return headline;
-  if (!p.presence) return null;
-  const { score, previous } = p.presence;
-  return `Your Presence was ${score}${previous !== null && score > previous ? `, up ${score - previous}` : ""}`;
-}
-
-/** What a game's ladder asks of the next round: its second sentence, with the noun it left to the first. Null once the game is mastered. */
-export function ladderCue(line: string): string | null {
-  const first = line.match(/[.!?]\s+(?=\S)/);
-  const rest = first ? line.slice((first.index ?? 0) + first[0].length).trim() : "";
-  if (!rest) return null;
-  return rest
-    .replace(/^One more on another day opens/, "Another day’s round opens")
-    .replace(/^One more(?= opens)/, "One more round")
-    .replace(/^Two on two different days open/, "Two days’ rounds open");
-}
+/** What the camera made of it, on a plan that shows it. */
+export const presenceLine = ({ score, previous }: { score: number; previous: number | null }): string => `Your Presence was ${score}${previous !== null && score > previous ? `, up ${score - previous}` : ""}`;
 
 /* ------------------------------------------------- the end of a lesson */
 

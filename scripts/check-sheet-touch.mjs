@@ -90,6 +90,8 @@ async function phone(W, H, { reduced = false, plan = "free" } = {}) {
   await context.route("**/api/push", (route) => route.fulfill(json({ ok: true })));
   await context.route("**/api/billing/*", billingApiRoute);
   await context.addInitScript(seed, { theme: "light", session });
+  /* in a browser nothing is for sale until Checkout is open, and the sheet is not there to pull at: here it is open (lib/app-money.ts `onSaleHere`; `__env` is the bench without a server) */
+  await context.addInitScript(() => { const env = { NEXT_PUBLIC_CHECKOUT_OPEN: "1" }; window.process = { env }; window.__env = env; });
   if (reduced) {
     await context.addInitScript(() => {
       const prefs = JSON.parse(localStorage.getItem("ethos.prefs") ?? "{}");
@@ -291,6 +293,8 @@ const REGIONS = [
   ["Not now", '[role="dialog"] .shelf .key[data-tone="quiet"]'],
 ];
 const region = (name) => REGIONS.find(([n]) => n === name)[1];
+/** Start was heard: it is on its way to Checkout, or has come back from it with something to say. */
+const startHeard = (page) => page.evaluate(() => { const k = document.querySelector('[role="dialog"] [data-look="paywall-start"]'); return !k || k.getAttribute("aria-busy") === "true" || !!document.querySelector('[role="dialog"] a[href*="signup"], [role="dialog"] [role="alert"]:not(:empty)'); });
 const READOUT = region("readout");
 const BENEFITS = region("benefits");
 const CAPTION = region("closing line");
@@ -360,12 +364,16 @@ if (section(1)) {
     await sleep(30);
     await touch("touchEnd");
     await sleep(600);
-    ok("a tap on Start with 2px of jitter presses it", (await page.locator("#premium-code").count()) > 0);
+    ok("a tap on Start with 2px of jitter presses it", await startHeard(page));
   }
 
   // A press on a field is the field's: the invite code, then a swipe down from it.
+  await paywall(p);
   {
-    const pt = await page.locator("#premium-code").boundingBox();
+    await page.locator('[role="dialog"] [data-look="paywall-code"]').click({ timeout: 8000 });
+    await page.waitForSelector("#premium-code", { timeout: 8000 }).catch(() => {});
+    await sleep(700);
+    const pt = await page.locator("#premium-code").boundingBox({ timeout: 4000 }).catch(() => null);
     if (pt) {
       await swipe(pt.x + 20, pt.y + pt.height / 2, 0, 120, 600);
       await sleep(700);
@@ -379,8 +387,7 @@ if (section(1)) {
     const pt = await pointOf(page, region("Start"));
     await swipe(pt.x, pt.y, 0, 30, 300);
     await sleep(800);
-    const code = (await page.locator("#premium-code").count()) > 0;
-    ok("a slow 30px pull on Start springs home and presses nothing", (await isOpen(page)) && !code && Math.abs(await panelY(page)) < 1);
+    ok("a slow 30px pull on Start springs home and presses nothing", (await isOpen(page)) && !(await startHeard(page)) && Math.abs(await panelY(page)) < 1);
   }
 
   // The price line scrubs sideways, and through a drift up or down.
@@ -686,9 +693,9 @@ if (section(4)) {
 if (section(5)) {
   const openManage = async (page) => {
     await page.goto(`${BASE}/you`, { timeout: 90000 });
-    await page.waitForSelector('[data-look="plan-card"]', { timeout: 60000 });
+    await page.waitForSelector('[data-look="plan-row"]', { timeout: 60000 });
     await sleep(600);
-    await page.locator('[data-look="plan-card"]').first().click();
+    await page.locator('[data-look="plan-row"]').first().click();
     await page.waitForSelector('[role="dialog"]');
     await sleep(1100);
   };
@@ -724,12 +731,12 @@ if (section(5)) {
     const { page, swipe, H } = p;
     await openManage(page);
     const pt = await page.evaluate(() => {
-      const r = document.querySelector('[role="dialog"] .months')?.getBoundingClientRect();
+      const r = (document.querySelector('[role="dialog"] .months') ?? document.querySelector('[role="dialog"] [data-sheet-scroll]'))?.getBoundingClientRect();
       return r ? { x: Math.round(r.left + r.width / 2), y: Math.round(Math.min(r.top + r.height / 2, innerHeight - 40)) } : null;
     });
     await swipe(pt.x, pt.y, 0, H - 4 - pt.y);
     await sleep(900);
-    ok("your plan, 320x568: a swipe down from its price line closes it", !(await isOpen(page)));
+    ok("your plan, 320x568: a swipe down from what it says closes it", !(await isOpen(page)));
     await page.goto(`${BASE}/you`, { timeout: 90000 });
     await page.waitForSelector('main button[aria-haspopup="dialog"]:not([data-look="avatar"])', { timeout: 60000 });
     await sleep(600);
@@ -766,7 +773,6 @@ if (section(6)) {
   };
   const dragMark = (page) =>
     page.evaluate(() => document.querySelector('[role="dialog"] > div')?.getAttribute("data-dragging") ?? null);
-  const codeShown = async (page) => (await page.locator("#premium-code").count()) > 0;
 
   // Start and Not now sit outside the content a glide moves: a tap there
   // presses them, glide or not. Only a press on the content is the glide's.
@@ -785,7 +791,7 @@ if (section(6)) {
       const b = (await scrollOf(page)).top;
       await tap(p, await centre(page, sel));
       await sleep(700);
-      const pressed = name === "Not now" ? !(await isOpen(page)) : await codeShown(page);
+      const pressed = name === "Not now" ? !(await isOpen(page)) : await startHeard(page);
       ok(`glide: a tap on ${name}, outside the gliding content, presses it`, Math.abs(a - b) > 0.5 && pressed, `gliding ${Math.round(a)} -> ${Math.round(b)} at the tap`);
     }
     await p.context.close();
@@ -874,7 +880,7 @@ if (section(6)) {
     const y = await panelY(page);
     await tap(p, await centre(page, START));
     await sleep(600);
-    ok(`a tap on Start ${wait}ms into a spring home presses Start`, y > 5 && (await isOpen(page)) && (await codeShown(page)), `the sheet at ${Math.round(y)}px at the tap`);
+    ok(`a tap on Start ${wait}ms into a spring home presses Start`, y > 5 && (await isOpen(page)) && (await startHeard(page)), `the sheet at ${Math.round(y)}px at the tap`);
   }
 
   // Grabbed while it is still rising, the content scrolled: the sheet is
@@ -1174,7 +1180,7 @@ if (section(7)) {
   await numbers.waitFor({ timeout: 20000 });
   await sleep(1500);
   await numbers.click();
-  const word = page.locator('[role="dialog"] [data-word-key]').first();
+  const word = page.locator('[role="dialog"] [data-better]').first();
   await word.waitFor({ timeout: 8000 });
   await sleep(700);
   await word.scrollIntoViewIfNeeded();
@@ -1187,7 +1193,8 @@ if (section(7)) {
   const grab = await page.evaluate(() => { const b = [...document.querySelectorAll('[role="dialog"] > div')].at(-1).getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + 8 }; });
   await touch("touchStart", grab.x, grab.y);
   await drag(grab.x, grab.y, 60, 500);
-  await sleep(60);
+  /* the last of the moves is drawn by now, on a machine with other things to do as well */
+  await sleep(260);
   const [big, small] = await at();
   ok("a sheet on a sheet: the small one goes with the finger, and the big one behind it does not move", big === 0 && small > 35, `the big one ${big}px, the small one ${small}px, of 60`);
   await drag(grab.x, grab.y + 60, 190, 1400);

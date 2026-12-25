@@ -1,7 +1,7 @@
 /**
  * The command menu (components/CommandSheet.tsx, #438), every way it can be: on a computer,
  * with its small key at the foot of the rail, and as it opens, with a word typed, with
- * one thing found and with nothing; and Today on a phone, where there is no sign of it.
+ * one thing found and with nothing found, where the four tabs are; and Today on a phone, where there is no sign of it.
  *
  *   node scripts/look-command.mjs                              all of them, light and dark
  *   node scripts/look-command.mjs typed none --theme dark --size 1440x900 --dir /tmp/x
@@ -32,7 +32,7 @@ const STATES = {
   "open": async (page) => { await menu(page); must((await found(page)) > 30, "not every row is there"); },
   "typed": async (page) => { await menu(page, "pa"); must((await found(page)) > 1, "nothing for \"pa\""); },
   "one": async (page) => { await menu(page, "closed"); must((await found(page)) === 1, "not the one lesson"); },
-  "none": async (page) => { await menu(page, "zzz"); await page.getByText("Nothing called “zzz”.").waitFor({ timeout: 3000 }); },
+  "none": async (page) => { await menu(page, "zzz"); await page.getByText("Nothing called “zzz”").waitFor({ timeout: 3000 }); },
   "phone": async (page) => { must(!(await page.locator(".command-hint").isVisible().catch(() => false)), "a phone is shown the key for it"); },
 };
 const names = Object.keys(STATES).filter((n) => !argv.length || argv.some((a) => n.startsWith(a)));

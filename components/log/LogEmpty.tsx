@@ -1,25 +1,19 @@
 import type { ReactNode } from "react";
-import { Demos } from "@/components/demos/Demos";
-import { Line } from "@/components/press/Line";
+import type { DemosPose } from "@/components/demos/Demos";
+import { StandsOn } from "@/components/ui/StandsOn";
 
 /**
- * A side of the Log with nothing on it yet: what will be there, the line with
- * nobody's voice in it, and Demos asleep on the one key that starts it. He goes
- * down with it when it is pressed, because he is lying on it.
- *
- * The page is as tall as the phone, so the key stands where a thumb is, over the
- * tabs, on a phone of any height.
+ * A side of the Log with nothing on it yet: what will be there, and Demos on the one key
+ * that starts it, in all the room that is left. The title and the two halves over it stay
+ * where they are on every page of the Log, so turning from one half to the other moves
+ * nothing but this.
  */
-export function LogEmpty({ title, body, children }: { title: string; body: string; /** the key */ children: ReactNode }) {
+export function LogEmpty({ title, body, pose, children }: { title: string; body: string; pose: DemosPose; /** the key */ children: ReactNode }) {
   return (
     <div className="log-empty" data-look="log-empty">
       <h2 className="text-title">{title}</h2>
-      <p className="mt-2 max-w-[30ch] text-balance text-read text-ink-2">{body}</p>
-      <Line bars={[]} to={0} height={40} className="mt-6" />
-      <div className="log-bed">
-        <div className="log-asleep"><Demos pose="asleep" size="min(168px, 20dvh)" /></div>
-        {children}
-      </div>
+      <p className="mt-1 text-body text-ink-2">{body}</p>
+      <StandsOn pose={pose}>{children}</StandsOn>
     </div>
   );
 }

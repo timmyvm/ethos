@@ -18,7 +18,9 @@
  *             said is kept on the phone. Then the network is back, and each one is sent once
  *   pen       "Sell me this pen", which needs nobody
  *   tabs      the Log and You open, and are themselves
- *   nobody    a page nobody kept is Today, at Today's own address
+ *   nobody    a page nobody kept says so itself: pressed from You, the Shop needs a signal,
+ *             with the tabs under it; pressed again it still does, and nothing goes white;
+ *             and when there is a network it is the Shop, by itself
  *   back      Today opened with no network, which then comes back: Talk is the recorder
  *   gate      a guest who has spoken once, whom Today asks for a name when there is a network
  *             to sign up on: here it lets them talk. And somebody signed out, who can do
@@ -155,9 +157,28 @@ if (want("tabs")) {
 if (want("nobody")) {
   const page = await reopen("/you");
   await page.locator('main a[href^="/shop"]').first().click();
-  await page.waitForFunction(() => location.pathname === "/" && !!document.querySelector(".rc-disc"), null, { timeout: 15000 }).catch(() => {});
-  ok("nobody: a page nobody kept is Today, at Today's address", /^\/ /.test(await at(page)), await at(page));
+  await page.waitForSelector("[data-stuck=page]", { timeout: 15000 }).catch(() => {});
+  await sleep(600);
+  ok("nobody: a page nobody kept says so itself", /^\/offline\?for=%2Fshop "The Shop needs a signal"/.test(await at(page)), await at(page));
+  ok("nobody: with the tabs under it", (await page.locator("nav.tabs a").count()) === 4);
+  await shoot(page, "nobody");
+  let pages = 0;
+  page.on("framenavigated", (f) => { if (f === page.mainFrame()) pages++; });
+  await page.locator("[data-stuck=page] .key[data-tone=go]").click();
+  await sleep(2500);
+  ok("nobody: tried again, it is still there and the page never went", pages === 0 && /The Shop needs a signal/.test(await at(page)), `${pages} pages, ${await at(page)}`);
+  await page.locator('nav.tabs a[href="/"]').click();
+  await page.waitForSelector(".rc-disc", { timeout: 15000 }).catch(() => {});
+  ok("nobody: and Today is a press away", /^\/ /.test(await at(page)), await at(page));
+  await page.goBack();
+  await page.waitForSelector("[data-stuck=page]", { timeout: 15000 }).catch(() => {});
+  await sleep(600);
+  await find();
+  await page.waitForFunction(() => location.pathname === "/shop" && !!document.querySelector("main h1"), null, { timeout: 20000 }).catch(() => {});
+  await sleep(1500);
+  ok("nobody: with a network again it is the Shop, by itself", !/needs a signal/.test(await at(page)) && /^\/shop\b/.test(await at(page)), await at(page));
   await page.close();
+  await lose();
 }
 
 /* ---------------------------------------------------------- and there is one again */

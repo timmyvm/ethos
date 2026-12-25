@@ -18,7 +18,7 @@ describe("the skill an answer points at", () => {
  */
 describe("the lessons never look paid", () => {
   const root = path.resolve(__dirname, "..");
-  for (const f of ["components/home/LessonsSheet.tsx", "app/lessons/[id]/page.tsx", "components/lessons/OneLesson.tsx", "components/lessons/SkillWalk.tsx", "components/record/Three.tsx"]) {
+  for (const f of ["components/lessons/LessonsSheet.tsx", "app/lessons/[id]/page.tsx", "components/lessons/OneLesson.tsx", "components/lessons/SkillWalk.tsx", "components/record/Three.tsx"]) {
     it(`${f} wears no royal, no lock and no Premium mark`, () => {
       const src = readFileSync(path.join(root, f), "utf8");
       expect(src).not.toMatch(/\bplum-|--royal|--plum/);

@@ -5,11 +5,11 @@ import { LESSONS } from "@/content/lessons";
 import { PATH } from "@/content/path";
 import { COMMANDS, findCommands } from "./commands";
 import type { CoachOutput } from "./coach";
-import { DIMENSION_NAME, dimensionRows, rowsHeadline, STRONG_PHRASE } from "./dimension-rows";
+import { DIMENSION_NAME } from "./dimension-rows";
 import { DRILLS } from "./drills";
 import { GAMES } from "./games";
-import { heardOf } from "./heard";
-import { cueShortSentence, cueTitle, warmupLead } from "./carried-cue";
+import { answerFact, heardOf } from "./heard";
+import { cueTitle, warmupLead } from "./carried-cue";
 import { SKILLS } from "./life";
 import { computeMetrics, type RepMetrics } from "./metrics";
 import { coachRows, skillRows } from "./numbers";
@@ -21,7 +21,7 @@ import { tipLabel } from "./tip-labels";
 import { TOPIC_SHAPES } from "./topics";
 import { placeWords } from "./trait-readings";
 import { practiseLabel } from "./trait-sheet";
-import { wonHead } from "./glance";
+import { levelNow } from "./result-won";
 import { TRAITS } from "./traits";
 
 /*
@@ -82,15 +82,15 @@ function sweep(): string[] {
 
   /* The trait itself: card, score, level, unit, teaching. */
   for (const t of Object.values(TRAIT)) {
-    add(t.name, t.why, t.distinction, t.walkthrough.ask, t.walkthrough.before.name, t.walkthrough.after.name, t.walkthrough.note);
+    add(t.name, t.why, t.walkthrough.ask, t.walkthrough.before.name, t.walkthrough.after.name, t.walkthrough.note);
     /* the skill told, after its short name, which is the one word on the record too (lib/life.ts SKILLS) */
     add(...SKILL_STEPS.map((step) => plainLine(saysOf(t.id, step).split("\n").at(-1)!)), MEASURES[t.id]);
     add(placeWords({ id: t.id, percentile: 40 }));
   }
   for (const t of TRAITS) add(t.name);
   for (const t of TAUGHT) add(practiseLabel(t.id));
-  add(...Object.values(DIMENSION_NAME), ...Object.values(STRONG_PHRASE));
-  for (const more of [[], [{ key: "pause" as const, from: 2, to: 3, paid: 66, more: 5 }]]) { const won = wonHead({ levelUp: [{ key: "repairs", from: 2, to: 3, paid: 66, more: 5 }, ...more] }); add(won?.title, won?.line); }
+  add(...Object.values(DIMENSION_NAME));
+  const up = levelNow([{ key: "repairs", from: 2, to: 3, paid: 66, more: 5 }], null); add(up?.title, up?.line);
 
   /* Every tip and its face. */
   for (const tip of everyTip()) add(tip, tipLabel(tip));
@@ -101,15 +101,11 @@ function sweep(): string[] {
   for (const n of [0, 1, 3]) {
     const metrics = { ...computeMetrics([], 62), repairCount: n, repairsPerMin: n, substance: SAID_WELL } as RepMetrics;
     const heard = heardOf({ trait: "repairs", metrics, scorable: true });
-    add(heard?.say, heard?.next?.line, warmupLead({ kind: "restarts", word: null, last: n }));
-    for (const before of [0, 2, 5]) add(heardOf({ trait: "repairs", metrics, scorable: true, cue: { answer: { kind: "restarts", word: null, now: n, before, held: n < before }, cue: null, fresh: false, next: null } as never })?.say);
+    add(heard?.title, heard?.other, warmupLead({ kind: "restarts", word: null, last: n }));
+    for (const before of [0, 2, 5]) { const f = answerFact({ kind: "restarts", word: null, now: n, before, held: n < before }); add(`${f.value} ${f.label}, ${f.means}`); }
     for (const r of [...skillRows({ metrics, tier1: TIER1, scored: true }), ...coachRows({ dimensions: COACH.dimensions, tier1: TIER1, anchors: { hedgeCount: 2, restartCount: n }, metrics })]) add(r.why, r.how);
   }
-  add(cueTitle({ kind: "restarts", word: null }), cueShortSentence({ kind: "restarts", word: null }));
-
-  /* The rows' headline with the trait lowest, at both bands. */
-  add(rowsHeadline(dimensionRows({ pause: 90, fillers: 80, repairs: 30, pace: 85, range: 88 }, null)));
-  add(rowsHeadline(dimensionRows({ pause: 90, fillers: 80, repairs: 60, pace: 85, range: 88 }, null)));
+  add(cueTitle({ kind: "restarts", word: null }));
 
   /* The command menu as it is drawn: titles only, the aliases are hidden. */
   for (const c of COMMANDS) add(c.title);
@@ -145,10 +141,13 @@ describe("one name for restarts (#502)", () => {
     for (const { id, name } of SKILLS) expect([TRAIT[id].name, DIMENSION_NAME[id], TRAITS.find((t) => t.key === id)?.name, TAUGHT.find((t) => t.id === id)?.name, COMMANDS.find((c) => c.id === `trait:${id}`)?.title], id).toEqual(Array(5).fill(name));
   });
 
-  it("is always about a sentence, when he says what he heard", () => {
-    const say = (n: number) => heardOf({ trait: "repairs", metrics: { ...computeMetrics([], 62), repairCount: n, substance: SAID_WELL } as RepMetrics, scorable: true })?.say;
-    for (const n of [0, 1, 2, 3, 12]) expect(say(n)).toMatch(/\bsentence\b/);
-    expect(say(3)).toMatch(/a sentence started twice/);
+  it("is always about a sentence, in what he heard, in the answer to it and in a level of it", () => {
+    for (const n of [0, 1, 2, 3, 12]) {
+      expect(heardOf({ trait: "repairs", metrics: { ...computeMetrics([], 62), repairCount: n, fillerCount: 0, substance: SAID_WELL } as RepMetrics, scorable: true, cue: n ? ({ cue: { kind: "restarts", word: null }, answer: null } as never) : null })?.title, String(n)).toMatch(n ? /finish the sentence/ : /sentence/);
+      expect(answerFact({ kind: "restarts", word: null, now: n, before: 5, held: n < 5 }).label).toBe(n === 1 ? "sentence restarted" : "sentences restarted");
+    }
+    /* a level of it is fewer of them, and says so */
+    expect(levelNow([{ key: "repairs", from: 1, to: 2, paid: 66, more: 5 }], null)?.title).toMatch(/^Fewer sentence restarts/);
   });
 
   /* The five skills have one word each since the redesign (lib/life.ts): Fillers,
@@ -159,20 +158,8 @@ describe("one name for restarts (#502)", () => {
     for (const n of [0, 1, 3]) {
       const row = skillRows({ metrics: { ...computeMetrics([], 62), repairCount: n, substance: SAID_WELL } as RepMetrics, tier1: TIER1, scored: true }).find((r) => r.key === "repairs")!;
       expect([row.name, row.value]).toEqual(["Restarts", String(n)]);
-      expect(row.why).toMatch(/\bsentence\b/);
+      expect(row.why).toMatch(/\bsentences?\b/);
     }
-  });
-
-  it("takes a plural verb in the rows' headline", () => {
-    expect(rowsHeadline(dimensionRows({ pause: 90, fillers: 80, repairs: 30, pace: 85, range: 88 }, null))).toMatch(
-      /Restarts are the one to work on\.$/
-    );
-    expect(rowsHeadline(dimensionRows({ pause: 90, fillers: 80, repairs: 60, pace: 85, range: 88 }, null))).toMatch(
-      /The most to gain is in Restarts\.$/
-    );
-    expect(rowsHeadline(dimensionRows({ pause: 30, fillers: 80, repairs: 90, pace: 85, range: 88 }, null))).toMatch(
-      /Pausing is the one to work on\.$/
-    );
   });
 
   it("says the skill on You's key, so it never reads as practising the restarts", () => {
@@ -216,21 +203,21 @@ describe("one name, one number (the review of #502)", () => {
 
   it("never says how many where a stored score of 0 cannot say", () => {
     const row = skillRows({ metrics: take(4, { repairsAtLeast: true }), tier1: TIER1, scored: true }).find((r) => r.key === "repairs")!;
-    expect([row.value, row.why.startsWith("A minute, at least.")]).toEqual(["3+", true]);
+    expect([row.value, row.why.startsWith("At least 3 a minute.")]).toEqual(["3+", true]);
     expect(steady(take(4, { repairsAtLeast: true }), 6)).toMatch(/6\u00a0sentence restarts\.$/);
   });
 
   it("opens no tip with an order to restart, and never calls a restart not an error", () => {
     for (const tip of everyTip()) expect(tip, tip).not.toMatch(/^Restart\b/);
-    expect(TRAIT.repairs.distinction).not.toMatch(/restarts? is not/i);
-    expect(TRAIT.repairs.distinction).toMatch(/restart the sentence/);
+    /* and what one is, in words that need no name for it */
+    expect(TRAIT.repairs.why).toMatch(/^Starting a sentence again /);
   });
 });
 
-/* At 320 a long name beside "Work on this" was once cut short. A name and what is under it wrap instead. */
+/* At 320 a long name beside "Work on this" was once cut short. A name wraps instead. */
 it("cuts no row's name short in Every number", () => {
-  const src = readFileSync("components/result/Numbers.tsx", "utf8");
-  expect(src).toContain('<b data-row-name="">{set(name)}</b>');
+  const src = readFileSync("components/result/Rows.tsx", "utf8");
+  expect(src).toContain('<span data-row-name="">{name}</span>');
   expect(src).not.toMatch(/\btruncate\b|line-clamp|textOverflow/);
-  expect(readFileSync("app/globals.css", "utf8").match(/\.num-row[^{]*\{[^}]*\}/g)?.join("")).not.toMatch(/ellipsis|nowrap/);
+  expect(readFileSync("app/globals.css", "utf8").match(/\.num-(row|fold)[^{]*\{[^}]*\}/g)?.join("")).not.toMatch(/ellipsis|nowrap/);
 });

@@ -3,29 +3,60 @@
   --cut-pink: #ff4d90; --cut-blue: #4b86ff; --cut-amber: #ffb02e; --cut-teal: #19c2cf; --cut-violet: #a672ff; --cut-cream: #f3dcc3; --cut-gold: #ffd84a;
   --cut-pink-lo: #dc477f; --cut-blue-lo: #4377df; --cut-amber-lo: #db9a2b; --cut-teal-lo: #1ca9b4; --cut-violet-lo: #9367e2; --cut-cream-lo: #c9b49d; --cut-gold-lo: #f0c63a;
   --arm: #ece7e3; --arm-lo: #bdb5af;
+  /* a ring that is there and not here yet: the line at rest, on vinyl */
+  --unread: #857b75;
   /* as wide as there is room for in a box of any shape, with his head over the top of it: --w is its width and --u one unit of the grid */
   --w: min(100cqw - 16px, (100cqh - 14px) / 1.22); --u: calc(var(--w) / 400);
   position: relative; width: var(--w); height: calc(var(--w) + 12px);
 }
 /* what it stands in, and how it knows how big to be */
 .rc-deck { flex: 1 1 0; min-height: 0; container-type: size; display: grid; place-items: end center; }
-.rc-disc { --depth: 12px; position: absolute; inset: 0 0 auto; width: 100%; aspect-ratio: 1; border-radius: 50%; background: var(--go); box-shadow: 0 var(--depth) 0 var(--go-lip); color: #fff; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: none; user-select: none; -webkit-user-select: none; transition: transform var(--ready-ms) var(--let-go), box-shadow var(--ready-ms) var(--let-go); }
+.rc-disc { --depth: 12px; --face: var(--go); --lip: var(--go-lip); --ring: inset 0 0 0 0 transparent; position: absolute; inset: 0 0 auto; width: 100%; aspect-ratio: 1; border-radius: 50%; background: var(--face); box-shadow: var(--ring), 0 var(--depth) 0 var(--lip); color: #fff; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: none; user-select: none; -webkit-user-select: none; transition: transform var(--ready-ms) var(--let-go), box-shadow var(--ready-ms) var(--let-go); }
+/* A day that is done: it is made of what every key is made of that is not the one to press, the ground's own colour with the one line round it. */
+.rc[data-deck="done"] .rc-disc { --depth: 8px; --face: var(--ground); --lip: var(--edge); --ring: inset 0 0 0 2px var(--edge); color: var(--paper-ink); }
 .rc-disc[data-down], .rc-gold[data-down] { opacity: 1; }
-.rc-disc[data-down], .rc-disc[data-low], .rc-disc[data-still] { transform: translateY(var(--depth)); box-shadow: 0 0 0 var(--go-lip); transition: none; }
+.rc-disc[data-down], .rc-disc[data-low], .rc-disc[data-still] { transform: translateY(var(--depth)); box-shadow: var(--ring), 0 0 0 var(--lip); transition: none; }
 /* they are going on to put their name on it, so what it lies in goes and it does not (components/press/carry.ts) */
 .flow[data-going="record"] .rc-disc { background-color: transparent; transition: background-color 170ms ease-out; }
+.flow[data-going="record"] .rc-paper { background: var(--paper); transition: background-color 170ms ease-out; }
+.flow[data-going="record"] .rc-next { visibility: hidden; }
 /* a picture of one: nothing happens on it, so it has no lip and none of the orange. It is the key, still down and not lit, until they are home: then its label turns over and the orange comes up round it (app/globals.css, data-crossing="on"). */
 .rc-disc[data-still] { cursor: default; background: var(--edge); color: var(--paper-ink); }
-.rc-disc[data-still] .rc-paper { background: var(--paper); }
-.rc-disc[data-still] .rc-paper::after { border-color: rgb(58 54 51 / 0.16); }
+.rc-disc[data-turns] { cursor: grab; }
+.rc-disc[data-still] .rc-paper, .rc[data-deck="done"] .rc-paper { background: var(--paper); }
+.rc-disc[data-still] .rc-paper::after, .rc[data-deck="done"] .rc-paper::after { border-color: rgb(58 54 51 / 0.16); }
 .rc-disc[data-ready] { transition: transform var(--ready-ms) var(--ready), box-shadow var(--ready-ms) var(--ready); }
-/* not read yet: the shape of it, in the ground's grey and breathing, and already down. It comes up in its colours. */
-.rc[data-reading] .rc-disc { background: var(--off); cursor: default; }
-.rc[data-reading] .rc-disc > :not(.rc-face), .rc[data-reading] .rc-face > :not(.rc-paper) { visibility: hidden; }
-.rc[data-reading] .rc-paper { inset: 34%; background: var(--ground); }
-.rc[data-reading] .rc-paper::after { display: none; }
-.rc[data-reading] { animation: skeleton-in 120ms ease-out var(--skeleton-wait, 300ms) backwards, skeleton-breathe 1.1s ease-in-out var(--skeleton-wait, 300ms) infinite alternate; }
-.rc-disc:focus-visible { outline: 3px solid var(--go); outline-offset: 5px; }
+/* home with today on it, it comes up slower than a key that was only let go: that is the day landing */
+.rc[data-deck="done"] .rc-disc[data-ready] { transition: transform 240ms var(--ready), box-shadow 240ms var(--ready); }
+
+/* What is on it is not here yet: a ring of dots for each, as many as the phone knows of. They stand up into their grooves from the rim inwards: what is outside the edge that travels is groove, and what is inside it is still dots. */
+.rc-unread { stroke: var(--unread); }
+.rc[data-stands] :is(.rc-cut, .rc-unread) { --rc-rim: var(--inner); animation: rc-stands var(--stands) linear; }
+.rc[data-stands] .rc-cut { -webkit-mask: radial-gradient(closest-side, transparent calc(var(--rc-rim) * 100%), #000 calc(var(--rc-rim) * 100% + 2%)); mask: radial-gradient(closest-side, transparent calc(var(--rc-rim) * 100%), #000 calc(var(--rc-rim) * 100% + 2%)); }
+.rc[data-stands] .rc-unread { -webkit-mask: radial-gradient(closest-side, #000 calc(var(--rc-rim) * 100%), transparent calc(var(--rc-rim) * 100% + 2%)); mask: radial-gradient(closest-side, #000 calc(var(--rc-rim) * 100%), transparent calc(var(--rc-rim) * 100% + 2%)); }
+@property --rc-rim { syntax: "<number>"; inherits: false; initial-value: 0.3; }
+@keyframes rc-stands { from { --rc-rim: 0.96; } }
+
+/* The day is lit. The orange goes once round the deck from the needle, the label turns over to it as it closes, and then it comes up. Until it does it is only a picture of a record, as they left it. */
+@property --rc-lit { syntax: "<number>"; inherits: false; initial-value: 1; }
+.rc:is([data-act="waits"], [data-act="lights"]) .rc-disc { background: conic-gradient(from calc(var(--needle) * 1deg + 90deg), var(--go) calc(var(--rc-lit) * 1turn), var(--edge) 0); }
+.rc[data-act="waits"] .rc-disc { --rc-lit: 0; }
+.rc[data-act="waits"] .rc-paper { background: var(--paper); }
+.rc[data-act="waits"] .rc-label > span, .rc[data-act="waits"] .rc-next { visibility: hidden; }
+.rc[data-act="lights"] .rc-disc { animation: rc-lights 600ms cubic-bezier(0.4, 0, 0.45, 1) backwards; }
+@keyframes rc-lights { from { --rc-lit: 0; } }
+.rc[data-act="lights"] .rc-paper { animation: rc-turns 380ms linear 420ms both; }
+.rc[data-act="lights"] .rc-label > span { animation: rc-says 380ms linear 420ms both; }
+.rc[data-act="lights"] .rc-next { animation: rc-comes 260ms ease-out 520ms backwards; }
+@keyframes rc-turns { 0% { transform: none; background: var(--paper); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); } 27.9% { transform: scaleY(0); background: var(--paper); } 28% { transform: scaleY(0); background: var(--go); animation-timing-function: cubic-bezier(0.1, 0.6, 0.3, 1); } 62% { transform: scaleY(1.078); animation-timing-function: ease-in-out; } 100% { transform: none; } }
+@keyframes rc-says { 0%, 28% { transform: scaleY(0); animation-timing-function: cubic-bezier(0.1, 0.6, 0.3, 1); } 62% { transform: scaleY(1.078); animation-timing-function: ease-in-out; } 100% { transform: none; } }
+@keyframes rc-comes { from { opacity: 0; } }
+/* And it goes out while they are looking: the label turns over to its paper side. */
+.rc[data-act="rests"] .rc-disc { animation: rc-rests 300ms ease-out; }
+@keyframes rc-rests { from { background-color: var(--go); } }
+.rc[data-act="rests"] .rc-paper { animation: rc-turns-back 380ms linear; }
+@keyframes rc-turns-back { 0% { transform: none; background: var(--go); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); } 27.9% { transform: scaleY(0); background: var(--go); } 28% { transform: scaleY(0); background: var(--paper); animation-timing-function: cubic-bezier(0.1, 0.6, 0.3, 1); } 62% { transform: scaleY(1.078); animation-timing-function: ease-in-out; } 100% { transform: none; } }
+.rc[data-act="rests"] .rc-label > span { animation: rc-says 380ms linear both; }
 .rc-disc > * { pointer-events: none; }
 /* the tick an iPhone's Safari gives a finger (components/ui/TapTick.tsx) lies over all of it, and it is as round */
 .rc-disc > .tap-tick { border-radius: 50%; pointer-events: auto; touch-action: none; }
@@ -36,14 +67,23 @@
 .rc-layer, .rc-spin { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .rc-disc[data-turning] .rc-spin, .rc[data-phase="curl"] .rc-spin, .rc[data-phase="turn"] .rc-spin { will-change: transform; }
 .rc-leaf { position: absolute; inset: 0; }
-.rc-face[data-settle] .rc-spin > svg { animation: rc-settle 1400ms cubic-bezier(0.12, 0.62, 0.2, 1) backwards; }
-@keyframes rc-settle { from { transform: rotate(-96deg); } }
-/* a finger is turning it: it has come back up under it, and he has lifted the needle clear */
-.rc-disc[data-turning] { transform: none; box-shadow: 0 var(--depth) 0 var(--go-lip); transition: transform var(--let-go-ms) var(--let-go), box-shadow var(--let-go-ms) var(--let-go); cursor: grabbing; }
+/* the first they see of a day it drifts a quarter of the way round as it is lit, and comes to rest */
+.rc[data-act="waits"] .rc-face[data-drifts] .rc-spin > svg { transform: rotate(-90deg); }
+.rc:not([data-act="waits"]) .rc-face[data-drifts] .rc-spin > svg { animation: rc-drifts 1500ms cubic-bezier(0.2, 0.66, 0.2, 1) backwards; }
+@keyframes rc-drifts { from { transform: rotate(-90deg); } }
+/* an empty one has its name round its label, in the letters of the label */
+.rc-side text { font: 600 18px var(--font-lexend), system-ui, sans-serif; letter-spacing: 0.01em; fill: var(--cut-cream); opacity: 0.82; }
+/* a finger is turning it, or resting on a ring to see whose it is: it has come back up under it. He lifts the needle clear of one that turns, and puts it on the ring that is asked about. */
+.rc-disc[data-turning], .rc[data-held] .rc-disc { transform: none; box-shadow: var(--ring), 0 var(--depth) 0 var(--lip); transition: transform var(--let-go-ms) var(--let-go), box-shadow var(--let-go-ms) var(--let-go); cursor: grabbing; }
+/* a picture of one has nothing to come up out of */
+.rc-disc[data-still][data-turning] { transform: translateY(var(--depth)); box-shadow: none; transition: none; }
 .rc:has(.rc-disc[data-turning]) .rc-arm { transform: translateY(-9px); }
 /* he is leaning on it, so when it goes down he goes with it */
 .rc-him, .rc-arm { transition: transform var(--ready-ms) var(--out); }
-.rc:has(.rc-disc[data-down]:not([data-turning])) :is(.rc-him, .rc-arm), .rc:has(.rc-disc[data-low]) :is(.rc-him, .rc-arm), .rc:has(.rc-disc[data-still]) :is(.rc-him, .rc-arm) { transform: translateY(8px); transition: none; }
+.rc:not([data-held]):has(.rc-disc[data-down]:not([data-turning])) :is(.rc-him, .rc-arm), .rc:has(.rc-disc[data-low]) :is(.rc-him, .rc-arm), .rc:has(.rc-disc[data-still]) :is(.rc-him, .rc-arm) { transform: translateY(8px); transition: none; }
+/* there is something over there for him to read */
+.rc-him { transition: transform 200ms var(--out); }
+.rc-deck[data-reads] .rc:not(:has(.rc-disc[data-down])) .rc-him { transform: translateY(calc(var(--u) * -10)); }
 .rc[data-duck]:has(.rc-disc[data-still]) .rc-him { transform: translateY(calc(var(--u) * 66)); transition: transform 120ms cubic-bezier(0.5, 0, 0.9, 0.6); }
 .rc[data-cutting]:not([data-duck]):has(.rc-disc[data-still]) .rc-him { transition: transform 280ms cubic-bezier(0.34, 1.5, 0.64, 1); }
 
@@ -78,12 +118,33 @@
 .rc-shock { position: absolute; inset: 0; border-radius: 50%; border: 5px solid #fff; animation: rc-shock 320ms linear both; }
 @keyframes rc-shock { from { transform: scale(var(--r)); opacity: 0.75; } to { transform: none; opacity: 0; } }
 
+/* the others go back, and the label turns over to say whose this one is */
+.rc[data-held] .rc-cut { opacity: 0.34; }
+.rc[data-held] .rc-next { visibility: hidden; }
+.rc[data-held] .rc-paper { background: var(--paper); }
+.rc[data-held] .rc-paper::after { border-color: rgb(58 54 51 / 0.16); }
+.rc[data-held][data-deck="lit"] .rc-paper { animation: rc-turns-back 260ms linear; }
+.rc-label > .rc-whose { gap: calc(var(--u) * 1); color: var(--paper-ink); text-align: center; white-space: nowrap; animation: rc-says 260ms linear both; }
+.rc-whose > b { font: 700 max(13px, calc(var(--u) * 17.5))/1.2 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.008em; }
+.rc-whose > small { font: 400 max(12px, calc(var(--u) * 16))/1.2 var(--font-lexend), system-ui, sans-serif; letter-spacing: 0; }
+
 .rc-paper { position: absolute; inset: 35%; border-radius: 50%; background: var(--go); }
 .rc-paper::after { content: ""; position: absolute; inset: 4.5%; border-radius: 50%; border: 1.5px solid rgb(255 255 255 / 0.42); }
 .rc-label { position: absolute; inset: 0; display: grid; place-items: center; font: 800 calc(var(--u) * 24)/1.12 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; }
 /* what pressing it does. White on the orange can be read at 19 bold and no smaller (app/globals.css, --go), so on the smallest phone the word stays there */
 .rc-label > span { display: grid; justify-items: center; gap: calc(var(--u) * 2); font-size: max(19px, calc(var(--u) * 24)); }
 .rc-label .mic { width: calc(var(--u) * 40); height: calc(var(--u) * 40); }
+/* ink on paper can be read smaller, and two words need it */
+.rc[data-deck="done"] .rc-label > span[data-two] { font-size: calc(var(--u) * 18); }
+.rc[data-deck="done"] .rc-label .mic { width: calc(var(--u) * 34); height: calc(var(--u) * 34); }
+/* two words need more of a small label than one does: they stand one over the other, and their picture gives way to them */
+@container (max-height: 380px) {
+  .rc-label > span[data-two] > :first-child { display: none; }
+  .rc-label > span[data-two] > :last-child { width: min-content; text-align: center; line-height: 1.04; }
+  .rc .rc-label > span[data-two] { font-size: max(19px, calc(var(--u) * 28)); }
+  .rc[data-deck="done"] .rc-label > span[data-two] { font-size: calc(var(--u) * 28); }
+  .rc-whose > b { width: min-content; white-space: normal; }
+}
 /* a phone on its side, or the smallest one with a browser's bars on it: the label grows into the record and has room for the word alone */
 @container (max-height: 258px) { .rc-label .mic { display: none; } .rc-disc:has(.rc-label .mic) .rc-paper { inset: 31%; } }
 .rc-label > b { font-size: calc(var(--u) * 52); line-height: 1; letter-spacing: -0.005em; animation: land 260ms linear both; }

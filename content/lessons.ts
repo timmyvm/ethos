@@ -36,7 +36,7 @@ export interface Lesson {
   id: string;
   trait: TraitId;
   title: string;
-  /** One sentence. What this lesson is for. */
+  /** What to do, after the title has said what it is about: one line of a phone, however narrow (lib/lesson-view.test.ts). */
   blurb: string;
   /**
    * The practices as the "all" pool has them. Their count, mods and
@@ -53,25 +53,25 @@ type Seed = { id: string; trait: TraitId; title: string; blurb: string; topics: 
 
 const SEEDS: Seed[] = [
   // Pausing
-  { id: "the-landing", trait: "pause", title: "Finish, then go quiet", blurb: "Finish your sentence, then stay silent for a second or two.", topics: ["t2", "t15", "t9"] },
-  { id: "inside-or-after", trait: "pause", title: "Pause between sentences", blurb: "Pause at the end of a sentence, not in the middle.", topics: ["t6", "t12", "t4"] },
-  { id: "the-long-one", trait: "pause", title: "The two-second pause", blurb: "Hold a two-second pause, then hear how calm it sounds.", topics: ["t17", "t7", "t3"] },
+  { id: "the-landing", trait: "pause", title: "Finish, then go quiet", blurb: "Leave a second or two of silence.", topics: ["t2", "t15", "t9"] },
+  { id: "inside-or-after", trait: "pause", title: "Pause between sentences", blurb: "At the end of one, never halfway.", topics: ["t6", "t12", "t4"] },
+  { id: "the-long-one", trait: "pause", title: "The two-second pause", blurb: "Count to two before you go on.", topics: ["t17", "t7", "t3"] },
   // Fillers
-  { id: "the-cold-open", trait: "fillers", title: "Your first sentence", blurb: "Plan your first sentence, so you never open on an um.", topics: ["t1", "t13", "t8"] },
-  { id: "closed-mouth", trait: "fillers", title: "The closed mouth", blurb: "Close your mouth between sentences. An open mouth says um on its own.", topics: ["t5", "t14", "t10"] },
-  { id: "the-crutch", trait: "fillers", title: "The word you overuse", blurb: "Everyone overuses one word, often \"basically\" or \"literally\". The recording finds yours.", topics: ["t19", "t2", "t16"] },
+  { id: "the-cold-open", trait: "fillers", title: "Your first sentence", blurb: "Plan it, so it isn't an um.", topics: ["t1", "t13", "t8"] },
+  { id: "closed-mouth", trait: "fillers", title: "The closed mouth", blurb: "Shut it between sentences.", topics: ["t5", "t14", "t10"] },
+  { id: "the-crutch", trait: "fillers", title: "The word you overuse", blurb: "Everyone has one. I'll count yours.", topics: ["t19", "t2", "t16"] },
   // Sentence restarts
-  { id: "finish-it", trait: "repairs", title: "Finish it anyway", blurb: "Finish the sentence you started, even if a better one comes to mind.", topics: ["t3", "t11", "t7"] },
-  { id: "know-the-landing", trait: "repairs", title: "Know how it ends", blurb: "Know where your sentence ends before you start it.", topics: ["t20", "t6", "t15"] },
-  { id: "or-rather", trait: "repairs", title: "Fix it after", blurb: "Said it wrong? Finish, then fix it in a new sentence.", topics: ["t9", "t18", "t1"] },
+  { id: "finish-it", trait: "repairs", title: "Finish it anyway", blurb: "Even if a better sentence turns up.", topics: ["t3", "t11", "t7"] },
+  { id: "know-the-landing", trait: "repairs", title: "Know how it ends", blurb: "Pick the last word before the first.", topics: ["t20", "t6", "t15"] },
+  { id: "or-rather", trait: "repairs", title: "Fix it after", blurb: "Finish first, then say it right.", topics: ["t9", "t18", "t1"] },
   // Pace
-  { id: "room-to-land", trait: "pace", title: "Let it sink in", blurb: "Give your main point a second to sink in before you move on.", topics: ["t4", "t12", "t6"] },
-  { id: "one-gear-down", trait: "pace", title: "Slow your main point", blurb: "Slow down only for the sentence that matters most.", topics: ["t8", "t16", "t2"] },
-  { id: "change-gear", trait: "pace", title: "Change speed once", blurb: "Change your speed at least once. One speed the whole time sounds memorised.", topics: ["t13", "t10", "t19"] },
+  { id: "room-to-land", trait: "pace", title: "Let it sink in", blurb: "Wait a second after the point.", topics: ["t4", "t12", "t6"] },
+  { id: "one-gear-down", trait: "pace", title: "Slow your main point", blurb: "One sentence slower than the rest.", topics: ["t8", "t16", "t2"] },
+  { id: "change-gear", trait: "pace", title: "Change speed once", blurb: "Faster or slower, at least once.", topics: ["t13", "t10", "t19"] },
   // Variety
-  { id: "name-it-once", trait: "range", title: "Name it once", blurb: "Say \"my new phone\" once, then just \"it\".", topics: ["t14", "t5", "t20"] },
-  { id: "short-and-concrete", trait: "range", title: "The actual thing", blurb: "Name the actual thing: \"my charger\", not \"that thing\".", topics: ["t11", "t1", "t17"] },
-  { id: "second-pass", trait: "range", title: "Same idea, new words", blurb: "Coming back to an idea? Say it in new words.", topics: ["t18", "t7", "t3"] },
+  { id: "name-it-once", trait: "range", title: "Name it once", blurb: "\"My new phone\" once, then \"it\".", topics: ["t14", "t5", "t20"] },
+  { id: "short-and-concrete", trait: "range", title: "The actual thing", blurb: "\"My charger\", not \"that thing\".", topics: ["t11", "t1", "t17"] },
+  { id: "second-pass", trait: "range", title: "Same idea, new words", blurb: "Never say it the same way twice.", topics: ["t18", "t7", "t3"] },
 ];
 
 /*

@@ -45,6 +45,9 @@ type SinceCard = {
   rows: SinceRow[];
 };
 
+/** Under it, in one line, what the free Log leaves out of it. */
+export const SINCE_LINE = "Premium opens every day in between.";
+
 /** Pace is better the nearer it stands to 145 words a minute. */
 export const PACE_AIM = 145;
 

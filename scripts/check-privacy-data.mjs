@@ -1,47 +1,42 @@
 /**
- * Settings, Privacy and data for the App Store build (plan P2b, S2, C10;
+ * Settings, Privacy and data, and the end of Your account (plan P2b, S2, C10;
  * App Review 5.1.1(ii), 5.1.1(v) and 2.1(a)), in a real browser against
  * the look fixtures, as the iPhone app's web view draws it (the shell's
  * user agent and a stand-in bridge) and as a browser does.
  *
- *   1. AI scoring: an account with the yes reads "Allowed" with Withdraw.
- *      Withdraw asks once; its key takes the record off the account (PUT
- *      /auth/v1/user with `ai_consent: null`) and refreshes the session;
- *      the row reads "Not allowed" and stays so after a reload, and the
+ *   1. AI scoring: an account with the yes reads "You said yes on 22 December",
+ *      who gets what, and Stop sending. It asks once ("Withdraw your yes?");
+ *      its key takes the record off the account (PUT /auth/v1/user with
+ *      `ai_consent: null`) and refreshes the session; the row then says nothing
+ *      is sent now, with Change it, and stays so after a reload, and the
  *      next recording asks again: Record, Stop, the consent sheet, nothing
- *      scored.
- *   2. An App Store plan that still bills: the line under Delete my
- *      account, and in the confirm the line once over Manage
+ *      scored. Somebody with nothing recorded and no yes has nothing to change.
+ *   2. An App Store plan that still bills: the line under Delete your
+ *      account, and in the asking the line once over Manage
  *      subscription, which opens Apple's subscriptions (the store's sheet
  *      in the app, Apple's page where it cannot open: a new tab on the
  *      web). No web plan's "ends now" line beside it. A plan set to end
  *      draws no warning. Deleting goes ahead, and the goodbye keeps the
- *      line and Manage subscription on screen without "Plan ended.".
+ *      line and Manage subscription on screen.
  *      A plan an hour past its end with auto-renew on, whose renewal
- *      notice has not landed (#809's row), still bills: Settings, Plan
- *      says Billed by Apple, and the confirm says the line over Manage
- *      subscription, in the app and on the web (#811). Past its
- *      backstop (its end plus 3 days) nothing is said. Where the rows
- *      can't be read, Premium the App Store wrote is Billed by Apple on
- *      Settings, Plan and keeps billing in the confirm; a web plan's
- *      Premium says neither (#813).
- *   3. `?delete=1` opens the page with the confirm open, what goes and
- *      the field to type in both in view and nothing pressed or focused for
- *      them (a keyboard would cover what they are about to lose), and its
- *      back is Account.
+ *      notice has not landed (#809's row), still bills, in the app and on
+ *      the web (#811). Past its backstop (its end plus 3 days) nothing is
+ *      said. Where the rows can't be read, Premium the App Store wrote
+ *      keeps billing; a web plan's Premium says nothing (#813).
+ *   3. `?delete=1`, the old way in, lands on Your account, and Privacy and data
+ *      has a row that goes there: an account is deleted from one place.
  *   4. The file in the app goes through the share sheet: the
  *      tap builds the file, the next tap hands one JSON File to
  *      `navigator.share`; with no share sheet the row is not drawn; in a
  *      browser the file downloads, as before.
  *
- *   NEXT_PUBLIC_SUPABASE_URL=http://supabase.local NEXT_PUBLIC_SUPABASE_ANON_KEY=anon \
- *     NEXT_DIST_DIR=.next-build npx next build && NEXT_DIST_DIR=.next-build npx next start -p 3123
+ *   npx next dev -p 3123      (as scripts/peek.mjs says)
  *   LOOK_BASE=http://localhost:3123 node scripts/check-privacy-data.mjs
- *   SHOTS=/tmp/data node scripts/check-privacy-data.mjs   # the look loop's frames too
+ *   SHOTS=/tmp/data PART=3,4 node scripts/check-privacy-data.mjs   # the look loop's frames too, and only some of it
  */
 import { mkdirSync } from "node:fs";
 import { analyzeBody, billingApiRoute, json, resetPlan, seed, session, supabaseRoute } from "./look-fixtures.mjs";
-import { playwright } from "./phone.mjs";
+import { answering, playwright } from "./phone.mjs";
 const { chromium } = await playwright();
 
 const BASE = process.env.LOOK_BASE ?? "http://localhost:3123";
@@ -51,6 +46,8 @@ const UA =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 EthosApp/1.0";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let failed = 0;
+/** Some of it: PART=1, 2 (an App Store plan that bills), 2b (one Apple may still renew), 2c (one that bills no more, and the goodbye), 3 or 4, and any of them together. */
+const want = (part) => !process.env.PART || process.env.PART.split(",").includes(part);
 const ok = (name, pass, detail = "") => {
   if (!pass) failed++;
   console.log(`${pass ? "PASS" : "FAIL"}  ${name}${detail ? `  (${detail})` : ""}`);
@@ -203,20 +200,35 @@ async function open({ native = false, theme = "light", consent = true, apple = [
     { native, share }
   );
   const page = await context.newPage();
+  page.setDefaultNavigationTimeout(180_000);
+  /* a dev server that has run out of memory starts itself over: it is waited for, and asked again */
+  const real = page.goto.bind(page);
+  page.goto = async (to, how) => { for (let i = 0; ; i++) try { return await real(to, how); } catch (e) { if (i > 3 || !/ERR_CONNECTION|ERR_EMPTY_RESPONSE/.test(e.message)) throw e; await answering(); } };
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message.slice(0, 160)));
   return { context, page, account, wire, errors };
 }
 
-/** Everything it reads has landed: the yes is the last to, and its row says one of the two. */
+/** Everything it reads has landed: the yes is the last to, and its row says one of the three. */
 async function landed(page) {
   await page.waitForSelector("main h1", { timeout: 20000 });
-  await page.waitForFunction(() => /Allowed to score|Not allowed/.test(document.querySelector("main")?.textContent ?? "") && document.querySelectorAll("main .skeleton").length === 0, null, { timeout: 12000 }).catch(() => {});
+  await page.waitForFunction(() => /You said yes|Nothing is sent now|Nothing has been sent/.test(document.querySelector("main")?.textContent ?? "") && document.querySelectorAll("main .skeleton").length === 0, null, { timeout: 12000 }).catch(() => {});
   await sleep(700);
 }
 async function openData(page, path = "/settings/data") {
-  await page.goto(`${BASE}${path}`, { waitUntil: "networkidle" });
+  await page.goto(`${BASE}${path}`);
   await landed(page);
+}
+/** Your account, down to its last row, with what becomes of a plan read. */
+async function openAccount(page) {
+  await page.goto(`${BASE}/settings/account`);
+  await page.getByRole("button", { name: "Delete your account" }).waitFor({ timeout: 60000 });
+  await page.waitForFunction(() => document.querySelectorAll("main .skeleton").length === 0, null, { timeout: 12000 }).catch(() => {});
+  await sleep(1500);
+}
+async function askDelete(page) {
+  await page.getByRole("button", { name: "Delete your account" }).click();
+  await sleep(700);
 }
 const mainText = async (page) => (await page.locator("main").innerText()).replace(/\s+/g, " ");
 /** The one "are you sure" (components/ui/Confirm.tsx), and what it says. */
@@ -227,31 +239,43 @@ const allText = async (page) => `${await mainText(page)} ${await sureText(page)}
 const count = (text, needle) => text.split(needle).length - 1;
 const shot = async (page, name) => SHOTS && page.screenshot({ path: `${SHOTS}${name}.png` });
 
-// ---- 1. AI scoring: Allowed, Withdraw, and the next recording asks again -----
-for (const theme of ["light", "dark"]) {
+// ---- 1. AI scoring: what they said and when, Stop sending, and the next recording asks again -----
+const said = new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "long", timeZone: "Australia/Melbourne" }).format(new Date(days(-3)));
+for (const theme of want("1") ? ["light", "dark"] : []) {
   const { context, page, account, wire, errors } = await open({ native: true, theme });
   await openData(page);
   let text = await mainText(page);
-  ok(`${theme}: the yes reads as Allowed, with Withdraw`, /AI SCORING|AI scoring/i.test(text) && /OpenAI and Anthropic (?:Withdraw )?Allowed/.test(text) && (await page.getByRole("button", { name: "Withdraw" }).count()) === 1, text.slice(0, 220));
+  const stop = page.getByRole("button", { name: /^Stop sending your recordings/ });
+  ok(`${theme}: the yes is said back to them with its day, who gets what, and Stop sending`, new RegExp(`You said yes on ${said}`).test(text) && /OpenAI turns your voice into words, Anthropic writes the feedback\./.test(text) && (await stop.count()) === 1, text.slice(0, 260));
   await shot(page, `app-allowed-${theme}`);
-  await page.getByRole("button", { name: "Withdraw" }).click();
+  await stop.click();
   await sleep(700);
-  ok(`${theme}: Withdraw asks first, says what stays, and nothing has been withdrawn yet`, /Stays Every recording and score you have\./.test(await sureText(page)) && account.writes.length === 0, await sureText(page));
+  ok(`${theme}: it asks first, says what stays, and nothing has been withdrawn yet`, /Withdraw your yes\?/.test(await sureText(page)) && /Every recording and number you have\./.test(await sureText(page)) && account.writes.length === 0, await sureText(page));
   await shot(page, `app-withdraw-${theme}`);
-  await sure(page).getByRole("button", { name: "Withdraw consent" }).click();
-  await page.waitForFunction(() => /Not allowed/.test(document.querySelector("main")?.textContent ?? ""), null, { timeout: 8000 }).catch(() => {});
+  await sure(page).getByRole("button", { name: "Stop sending" }).click();
+  await page.waitForFunction(() => /Nothing is sent now/.test(document.querySelector("main")?.textContent ?? ""), null, { timeout: 8000 }).catch(() => {});
   text = await mainText(page);
-  ok(`${theme}: Withdraw takes the record off the account and refreshes the session`,
+  ok(`${theme}: that takes the record off the account and refreshes the session`,
     account.writes.length === 1 && account.writes[0]?.ai_consent === null && account.refreshes >= 1 && !("ai_consent" in account.meta),
     JSON.stringify({ writes: account.writes, refreshes: account.refreshes }));
-  ok(`${theme}: the row then reads Not allowed, with no Withdraw, and says Ethos asks first`,
-    /OpenAI and Anthropic Not allowed/.test(text) && (await page.locator("main").getByRole("button", { name: "Withdraw" }).count()) === 0 && /Ethos asks before it sends them anything\./.test(text),
-    text.slice(0, 220));
+  ok(`${theme}: the row then says nothing is sent now and that he asks again, with Change it in the place of Stop sending`,
+    /Nothing is sent now/.test(text) && /I ask again before your next number\./.test(text) && (await stop.count()) === 0 && (await page.getByRole("button", { name: /^Change your answer/ }).count()) === 1,
+    text.slice(0, 260));
   await shot(page, `app-withdrawn-${theme}`);
-  await page.reload({ waitUntil: "networkidle" });
+  await page.reload();
   await landed(page);
   text = await mainText(page);
-  ok(`${theme}: and stays so after a reload`, /OpenAI and Anthropic Not allowed/.test(text), text.slice(0, 160));
+  ok(`${theme}: and stays so after a reload`, /Nothing is sent now/.test(text), text.slice(0, 200));
+  if (theme === "dark") {
+    /* changed again from here: the same question he asks at the recorder, and a yes is said back at once */
+    await page.getByRole("button", { name: /^Change your answer/ }).click();
+    await sleep(900);
+    const asks = await sureText(page);
+    ok("Change it asks the whole question again", /Before I score anything/.test(asks) && /OpenAI/.test(asks) && /Anthropic/.test(asks), asks.slice(0, 200));
+    await sure(page).locator(".key").first().click();
+    await page.waitForFunction(() => /You said yes/.test(document.querySelector("main")?.textContent ?? ""), null, { timeout: 8000 }).catch(() => {});
+    ok("and a yes is on the row at once", /You said yes on/.test(await mainText(page)) && account.meta.ai_consent?.v === VERSION, (await mainText(page)).slice(0, 200));
+  }
   if (theme === "light") {
     // The next recording asks again before anything is scored.
     await page.goto(`${BASE}/rep?lesson=h4`);
@@ -270,25 +294,26 @@ for (const theme of ["light", "dark"]) {
   ok(`${theme}: no page errors`, errors.length === 0, errors.join(" | "));
   await context.close();
 }
-{
+if (want("1")) {
   const { context, page, errors } = await open({ native: true, consent: false });
+  await context.route("http://supabase.local/rest/v1/reps**", (r) => (r.request().method() === "GET" ? r.fulfill(json([])) : r.fallback()));
   await openData(page);
   const text = await mainText(page);
-  ok("an account without the yes reads Not allowed, and offers no Withdraw", /OpenAI and Anthropic Not allowed/.test(text) && (await page.getByRole("button", { name: "Withdraw" }).count()) === 0, text.slice(0, 200));
+  ok("somebody who has recorded nothing and was never asked is told so, with nothing to press", /Nothing has been sent/.test(text) && /I ask before your first number\./.test(text) && (await page.getByRole("button", { name: /^(?:Stop sending|Change your answer)/ }).count()) === 0, text.slice(0, 260));
+  ok("and never that anything was not allowed", !/allowed/i.test(text));
   ok("no page errors (no yes)", errors.length === 0, errors.join(" | "));
   await context.close();
 }
 
 // ---- 2. An App Store plan: the warning, Manage subscription, and deleting -------
-for (const [native, theme] of [[true, "light"], [true, "dark"], [false, "light"]]) {
+for (const [native, theme] of want("2") ? [[true, "light"], [true, "dark"], [false, "light"]] : []) {
   const where = native ? "app" : "web";
   const { context, page, wire, errors } = await open({ native, theme, apple: [appleRow()] });
-  await openData(page);
+  await openAccount(page);
   let text = await mainText(page);
-  ok(`${where} ${theme}: an App Store plan that bills is said under Delete my account`, count(text, APPLE_LINE) === 1, text.slice(-200));
+  ok(`${where} ${theme}: an App Store plan that bills is said under Delete your account`, count(text, APPLE_LINE) === 1, text.slice(-200));
   await shot(page, `${where}-apple-door-${theme}`);
-  await page.getByRole("button", { name: "Delete my account" }).click();
-  await sleep(700);
+  await askDelete(page);
   const card = await sureText(page);
   ok(`${where} ${theme}: the confirm says it once, over Manage subscription, before DELETE is typed`,
     count(card, APPLE_LINE) === 1 && card.indexOf(APPLE_LINE) < card.indexOf("Manage subscription") && card.indexOf("Manage subscription") < card.indexOf("Type DELETE"),
@@ -300,9 +325,8 @@ for (const [native, theme] of [[true, "light"], [true, "dark"], [false, "light"]
       await page.getByRole("button", { name: "Manage subscription" }).click();
       await page.waitForURL(/apps\.apple\.com/, { timeout: 8000 }).catch(() => {});
       ok("app: Manage subscription opens Apple's subscriptions (Apple's page on a build without the store's sheet)", wire.appleOpened.some((u) => u.startsWith("https://apps.apple.com/account/subscriptions")), wire.appleOpened.join(" "));
-      await openData(page);
-      await page.getByRole("button", { name: "Delete my account" }).click();
-      await sleep(500);
+      await openAccount(page);
+      await askDelete(page);
     } else {
       const [tab] = await Promise.all([
         context.waitForEvent("page", { timeout: 8000 }).catch(() => null),
@@ -314,30 +338,29 @@ for (const [native, theme] of [[true, "light"], [true, "dark"], [false, "light"]
     }
     await page.fill("#delete-confirm", "DELETE");
     await page.getByRole("button", { name: "Delete everything" }).click();
-    await page.waitForSelector("text=All gone", { timeout: 10000 }).catch(() => {});
+    await page.getByRole("heading", { name: /all of it gone/ }).waitFor({ timeout: 10000 }).catch(() => {});
     await sleep(4200);
     text = await mainText(page);
     ok(`${where}: deleting goes ahead with an App Store plan, and the goodbye keeps the warning and Manage subscription`,
-      wire.deletes === 1 && /All gone/.test(text) && text.includes(APPLE_LINE) && (await page.getByRole("button", { name: "Manage subscription" }).count()) === 1 && !/Plan ended\./.test(text) && new URL(page.url()).pathname === "/settings/data",
+      wire.deletes === 1 && /all of it gone/.test(text) && text.includes(APPLE_LINE) && (await page.getByRole("button", { name: "Manage subscription" }).count()) === 1 && !/plan has ended/.test(text) && new URL(page.url()).pathname === "/settings/account",
       `${wire.deletes} deletes, ${page.url()}, ${text.slice(0, 200)}`);
     if (native) await shot(page, `app-apple-goodbye-${theme}`);
   }
   ok(`${where} ${theme}: no page errors`, errors.length === 0, errors.join(" | "));
   await context.close();
 }
-{
+if (want("2")) {
   const { context, page, errors } = await open({ native: true, apple: [appleRow({ auto_renew: false })] });
-  await openData(page);
-  await page.getByRole("button", { name: "Delete my account" }).click();
-  await sleep(600);
+  await openAccount(page);
+  await askDelete(page);
   const text = await allText(page);
   ok("a plan set to end bills no more: no warning and no Manage subscription", !text.includes(APPLE_LINE) && (await page.getByRole("button", { name: "Manage subscription" }).count()) === 0, text.slice(-260));
   ok("no page errors (ending)", errors.length === 0, errors.join(" | "));
   await context.close();
 }
-{
+if (want("2")) {
   const { context, page, errors } = await open({ native: true, apple: [appleRow({ expires_at: days(-2), billing_retry: true, grace_until: days(10) })] });
-  await openData(page);
+  await openAccount(page);
   ok("a plan in Apple's grace period still bills: the warning shows", (await mainText(page)).includes(APPLE_LINE));
   ok("no page errors (grace)", errors.length === 0, errors.join(" | "));
   await context.close();
@@ -345,24 +368,23 @@ for (const [native, theme] of [[true, "light"], [true, "dark"], [false, "light"]
 /*
  * An App Store plan an hour past its end with auto-renew on (#809's row,
  * app-store-stub's `lapsedRenews`): Apple renewed it, or is retrying the
- * charge, and the notice saying which has not landed. Settings, Plan says
- * Billed by Apple with Manage plan, Help says cancel with Apple, so the
- * delete confirm says the plan keeps billing, over Manage subscription
+ * charge, and the notice saying which has not landed. Settings, Plan has
+ * Manage it with Apple, so the delete confirm says the plan keeps billing, over
+ * Manage subscription
  * (#811). Before, the confirm read the row as ended and said neither.
  */
 const lapsedRenews = () => appleRow({ expires_at: days(-1 / 24) });
-for (const [native, theme] of [[true, "light"], [true, "dark"], [false, "light"], [false, "dark"]]) {
+for (const [native, theme] of want("2b") ? [[true, "light"], [true, "dark"], [false, "light"], [false, "dark"]] : []) {
   const where = native ? "app" : "web";
   const { context, page, errors } = await open({ native, theme, apple: [lapsedRenews()], premium: days(BACKSTOP_DAYS - 1 / 24) });
-  await page.goto(`${BASE}/settings/plan`, { waitUntil: "networkidle" });
-  await page.waitForFunction(() => /Billed by Apple|from a code|updating|Free/.test(document.querySelector("main")?.textContent ?? ""), null, { timeout: 10000 }).catch(() => {});
+  await page.goto(`${BASE}/settings/plan`);
+  await page.waitForFunction(() => /Apple|from a code|updating|free plan/i.test(document.querySelector("main")?.textContent ?? ""), null, { timeout: 20000 }).catch(() => {});
   const planText = await mainText(page);
-  ok(`${where} ${theme}: an hour past its end with auto-renew on, Settings, Plan says Billed by Apple`, /Billed by Apple/.test(planText), planText.slice(0, 200));
-  await openData(page);
+  ok(`${where} ${theme}: an hour past its end with auto-renew on, Settings, Plan is managed with Apple`, /Manage it with Apple/.test(planText), planText.slice(0, 200));
+  await openAccount(page);
   const text = await mainText(page);
-  ok(`${where} ${theme}: and Privacy and data says it keeps billing under Delete my account`, count(text, APPLE_LINE) === 1, text.slice(-200));
-  await page.getByRole("button", { name: "Delete my account" }).click();
-  await sleep(700);
+  ok(`${where} ${theme}: and Your account says it keeps billing under Delete your account`, count(text, APPLE_LINE) === 1, text.slice(-200));
+  await askDelete(page);
   const card = await sureText(page);
   ok(`${where} ${theme}: its confirm says it once, over Manage subscription, before DELETE is typed`,
     count(card, APPLE_LINE) === 1 && card.indexOf(APPLE_LINE) < card.indexOf("Manage subscription") && card.indexOf("Manage subscription") < card.indexOf("Type DELETE"),
@@ -375,21 +397,20 @@ for (const [native, theme] of [[true, "light"], [true, "dark"], [false, "light"]
 /*
  * The App Store rows can't be read (#813). Settings, Plan reads "billed"
  * where the App Store wrote the Premium that is on (lib/client-data.ts
- * `fetchApplePlan`) and says Billed by Apple, so the delete confirm says
+ * `fetchApplePlan`) and is managed with Apple, so the delete confirm says
  * the plan keeps billing, over Manage subscription. Before, the page's
  * plan, read with no profile, never read "billed" as Apple's, and the
  * warning's own read gave up: neither was said.
  */
-for (const [native, theme] of [[true, "light"], [false, "dark"]]) {
+for (const [native, theme] of want("2b") ? [[true, "light"], [false, "dark"]] : []) {
   const where = native ? "app" : "web";
   const { context, page, errors } = await open({ native, theme, appleDown: true, premium: days(2) });
-  await page.goto(`${BASE}/settings/plan`, { waitUntil: "networkidle" });
-  await page.waitForFunction(() => /Billed by Apple|from a code|updating|Free/.test(document.querySelector("main")?.textContent ?? ""), null, { timeout: 10000 }).catch(() => {});
+  await page.goto(`${BASE}/settings/plan`);
+  await page.waitForFunction(() => /Apple|from a code|updating|free plan/i.test(document.querySelector("main")?.textContent ?? ""), null, { timeout: 20000 }).catch(() => {});
   const planText = await mainText(page);
-  ok(`${where} ${theme}: the App Store rows unreadable, Settings, Plan says Billed by Apple`, /Billed by Apple/.test(planText), planText.slice(0, 200));
-  await openData(page);
-  await page.getByRole("button", { name: "Delete my account" }).click();
-  await sleep(700);
+  ok(`${where} ${theme}: the App Store rows unreadable, Settings, Plan is managed with Apple`, /Manage it with Apple/.test(planText), planText.slice(0, 200));
+  await openAccount(page);
+  await askDelete(page);
   const card = await sureText(page);
   ok(`${where} ${theme}: and the delete confirm says it keeps billing once, over Manage subscription, before DELETE is typed`,
     count(card, APPLE_LINE) === 1 && card.indexOf(APPLE_LINE) < card.indexOf("Manage subscription") && card.indexOf("Manage subscription") < card.indexOf("Type DELETE"),
@@ -398,86 +419,83 @@ for (const [native, theme] of [[true, "light"], [false, "dark"]]) {
   ok(`${where} ${theme}: no page errors (rows unreadable)`, errors.length === 0, errors.join(" | "));
   await context.close();
 }
-{
+if (want("2c")) {
   // The rows unreadable and Premium a web plan wrote: Apple bills nothing, and nothing is said.
   const { context, page, errors } = await open({ native: false, appleDown: true, premium: days(20), source: "stripe" });
-  await openData(page);
-  await page.getByRole("button", { name: "Delete my account" }).click();
-  await sleep(600);
+  await openAccount(page);
+  await askDelete(page);
   const text = await allText(page);
   ok("the App Store rows unreadable beside a web plan's Premium: no warning and no Manage subscription", !text.includes(APPLE_LINE) && (await page.getByRole("button", { name: "Manage subscription" }).count()) === 0, text.slice(-260));
   ok("no page errors (rows unreadable, a web plan)", errors.length === 0, errors.join(" | "));
   await context.close();
 }
-{
+if (want("2c")) {
   // Past its backstop, Apple has had its 72 hours of notices: nothing bills, and nothing is said.
   const { context, page, errors } = await open({ native: true, apple: [appleRow({ expires_at: days(-(BACKSTOP_DAYS + 1 / 24)) })] });
-  await openData(page);
-  await page.getByRole("button", { name: "Delete my account" }).click();
-  await sleep(600);
+  await openAccount(page);
+  await askDelete(page);
   const text = await allText(page);
   ok("a renewing plan past its backstop bills no more: no warning and no Manage subscription", !text.includes(APPLE_LINE) && (await page.getByRole("button", { name: "Manage subscription" }).count()) === 0, text.slice(-260));
   ok("no page errors (past its backstop)", errors.length === 0, errors.join(" | "));
   await context.close();
 }
-{
+if (want("2c")) {
   const { context, page, errors } = await open({ native: false });
-  await openData(page);
-  await page.getByRole("button", { name: "Delete my account" }).click();
-  await sleep(600);
+  await openAccount(page);
+  await askDelete(page);
   await page.fill("#delete-confirm", "DELETE");
   await page.getByRole("button", { name: "Delete everything" }).click();
-  await page.waitForSelector("text=All gone", { timeout: 10000 }).catch(() => {});
+  await page.getByRole("heading", { name: /all of it gone/ }).waitFor({ timeout: 10000 }).catch(() => {});
   await sleep(4500);
-  const on = page.locator('main a[href="/about"]');
+  const on = page.locator('main a[href="/welcome"]');
   ok("the goodbye stays until they go: no tabs under it, and one way on, which is the orange key",
-    new URL(page.url()).pathname === "/settings/data" && (await page.locator("nav.tabs").count()) === 1 && !(await page.locator("nav.tabs").isVisible()) && (await page.locator("main .key").count()) === 1 && (await on.getAttribute("data-tone")) === "go",
+    new URL(page.url()).pathname === "/settings/account" && (await page.locator("nav.tabs").count()) === 1 && !(await page.locator("nav.tabs").isVisible()) && (await page.locator("main .key").count()) === 1 && (await on.getAttribute("data-tone")) === "go",
     page.url());
   const loads = [];
   page.on("load", () => loads.push(page.url()));
   await on.click();
-  await page.waitForURL((u) => new URL(u).pathname === "/about", { timeout: 9000 }).catch(() => {});
+  await page.waitForURL((u) => new URL(u).pathname === "/welcome", { timeout: 9000 }).catch(() => {});
   await sleep(500);
-  ok("and it loads afresh, so nothing this visit read of them goes with it", new URL(page.url()).pathname === "/about" && loads.length === 1, `${page.url()}, ${loads.length} loads`);
+  ok("and it loads afresh, so nothing this visit read of them goes with it", new URL(page.url()).pathname === "/welcome" && loads.length === 1, `${page.url()}, ${loads.length} loads`);
   ok("no page errors (no plan)", errors.length === 0, errors.join(" | "));
   await context.close();
 }
 
-// ---- 3. ?delete=1: the confirm open, in view, its back to Account -----------------
-for (const size of [[390, 844], [320, 568]]) {
+// ---- 3. an account is deleted from one place -----------------------------------
+for (const size of want("3") ? [[390, 844], [320, 568]] : []) {
   const { context, page, errors } = await open({ native: true, apple: [appleRow()], size });
-  await openData(page, "/settings/data?delete=1");
-  await sleep(600);
+  await page.goto(`${BASE}/settings/data?delete=1`);
+  await page.waitForURL((u) => new URL(u).pathname === "/settings/account", { timeout: 30000 }).catch(() => {});
+  const row = page.getByRole("button", { name: "Delete your account" });
+  await row.waitFor({ timeout: 20000 }).catch(() => {});
+  await sleep(700);
+  ok(`${size[0]}x${size[1]}: the old way in lands on Your account, with nothing asked and nothing focused for them`, new URL(page.url()).pathname === "/settings/account" && (await row.count()) === 1 && (await sure(page).count()) === 0 && (await page.evaluate(() => !document.activeElement?.closest("button, input, textarea, a"))), page.url());
+  /* 5.1.1(v): it can be found and begun without help, on the smallest phone */
+  await row.scrollIntoViewIfNeeded();
+  await askDelete(page);
   const field = page.locator("#delete-confirm");
-  const inView = (await field.count()) === 1 && (await field.evaluate((el) => {
-    const r = el.getBoundingClientRect();
-    return r.top >= 0 && r.bottom <= innerHeight;
-  }));
-  const loose = await page.evaluate(() => !document.activeElement?.closest("button, input, a"));
-  const said = await sureText(page);
-  ok(`${size[0]}x${size[1]}: ?delete=1 opens the confirm, its field in view, and nothing focused for them`, inView && loose && /Goes Your account, and every recording/.test(said), `inView ${inView}, loose ${loose}, ${said.slice(0, 120)}`);
-  const back = page.locator('a[href="/settings/account"]').first();
-  ok(`${size[0]}x${size[1]}: its back is Account`, (await back.count()) === 1 && /Account/.test(await back.innerText()), (await back.count()) ? await back.innerText() : "no back to Account");
+  ok(`${size[0]}x${size[1]}: asked, what goes and the field to type in are both in view`, /Every recording, transcript and number on it, and the account\./.test(await sureText(page)) && (await field.evaluate((el) => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })), (await sureText(page)).slice(0, 160));
   await shot(page, `app-delete1-${size[0]}-light`);
   ok(`${size[0]}x${size[1]}: no page errors (?delete=1)`, errors.length === 0, errors.join(" | "));
   await context.close();
 }
-{
+if (want("3")) {
   const { context, page } = await open({ native: true });
   await openData(page);
-  ok("without ?delete=1 the confirm stays shut and the back is Settings", (await page.locator("#delete-confirm").count()) === 0 && (await page.locator('a[href="/settings"]').count()) >= 1);
+  const door = page.getByRole("link", { name: "Delete your account" });
+  ok("Privacy and data has the row that goes there, and deletes no account itself", (await door.getAttribute("href")) === "/settings/account" && (await page.locator('a[href="/settings"]').count()) >= 1, String(await door.count()));
   await context.close();
 }
 
 // ---- 4. Download your data: the share sheet in the app, a download on the web ----
-for (const theme of ["light", "dark"]) {
+for (const theme of want("4") ? ["light", "dark"] : []) {
   const { context, page, errors } = await open({ native: true, theme });
   await openData(page);
   await page.getByRole("button", { name: "Download your data" }).click();
   const save = page.getByRole("button", { name: /^Save your file/ });
   await save.waitFor({ timeout: 15000 }).catch(() => {});
   const row = await mainText(page);
-  ok(`${theme}: in the app the tap builds the file, then waits on its own row`, (await save.count()) === 1 && /Your file is ready (?:Save )?ethos-export-\d{4}-\d{2}-\d{2}\.json, \d+ KB/.test(row), row.slice(0, 320));
+  ok(`${theme}: in the app the tap builds the file, then waits on its own row`, (await save.count()) === 1 && /Your file is ready (?:Save )?(?:Try again )?ethos-export-\d{4}-\d{2}-\d{2}\.json, \d+ KB/.test(row), row.slice(0, 320));
   await shot(page, `app-file-ready-${theme}`);
   if (theme === "light") {
     await save.click();
@@ -494,14 +512,14 @@ for (const theme of ["light", "dark"]) {
   ok(`${theme}: no page errors (share)`, errors.length === 0, errors.join(" | "));
   await context.close();
 }
-for (const share of ["none", "text"]) {
+for (const share of want("4") ? ["none", "text"] : []) {
   const { context, page } = await open({ native: true, share });
   await openData(page);
   const text = await mainText(page);
-  ok(`in the app with ${share === "none" ? "no share sheet" : "a share sheet that takes no files"}, the file is not offered, and deleting still is`, !/as one file/.test(text) && (await page.getByRole("button", { name: "Download your data" }).count()) === 0 && (await page.getByRole("button", { name: "Delete my recordings" }).count()) === 1, text.slice(0, 260));
+  ok(`in the app with ${share === "none" ? "no share sheet" : "a share sheet that takes no files"}, the file is not offered, and deleting still is`, !/as one file/.test(text) && (await page.getByRole("button", { name: "Download your data" }).count()) === 0 && (await page.getByRole("button", { name: /^Delete all \d+ recordings$/ }).count()) === 1, text.slice(0, 260));
   await context.close();
 }
-{
+if (want("4")) {
   const { context, page, errors } = await open({ native: false });
   await openData(page);
   const [download] = await Promise.all([

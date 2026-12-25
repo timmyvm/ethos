@@ -1,110 +1,107 @@
 "use client";
 
 /**
- * His notes. What he makes of the round is the heading, and he says it over the
- * edge of the page as if it were a desk; under it is what held and what did not,
- * each with the words of theirs it is about, where to hear them, and the one thing
- * to do. Then the opening, which is a recording like any other and is in the Log.
+ * His notes. The one thing to do next time is the title, because three would be none, and
+ * under it is what he makes of all of it. Then the three things he was watching, each with its
+ * number; and under each, for whoever opens it, what he heard in their own words and a key
+ * that plays it.
  *
- * All of the notes are a model's read, so they say so once, with the way to say one
- * is wrong. What the opening came to is measured, and is its own page.
+ * All of it is a model's read, so it says so once, with the way to say it is wrong. The opening
+ * is a recording like any other, in the Log, and its number is on its own page.
  */
 
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { AiReport } from "@/components/AiReport";
-import { Demos } from "@/components/demos/Demos";
-import { LogRow, LogRowGhost } from "@/components/log/LogRow";
-import { Bubble } from "@/components/press/Bubble";
-import { FlowBar, Foot } from "@/components/press/Flow";
-import { Key } from "@/components/press/Key";
-import { KeyRow } from "@/components/settings/Rows";
-import { useTakeAudio } from "@/components/TakeAudio";
-import { Went } from "@/components/result/Numbers";
-import { PlayMark } from "@/components/result/PlayMark";
-import type { AnalyzeResponse } from "@/app/api/analyze/route";
-import { HOSTILE_TAKE_ID, type HostileVerdict } from "@/lib/hostile";
-import { nextTime, noteMoment, notesOf, openingLine, sayingSize, turnPlace, type Note, type SaidTurn } from "@/lib/hostile-view";
+import { FlowBar } from "@/components/press/Flow";
+import { HearIt, useRecording } from "@/components/press/Player";
+import { KeyRow, LinkRow } from "@/components/settings/Rows";
+import { Disclosure } from "@/components/ui/Disclosure";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { StandsOn } from "@/components/ui/StandsOn";
+import type { HostileVerdict } from "@/lib/hostile";
+import type { Bank, Turn } from "@/lib/hostile-held";
+import { nextTime, noteMoment, notesOf, openingLine, turnPlace, type Note } from "@/lib/hostile-view";
 import { curly } from "@/lib/typeset";
+import { setOn, usePaper } from "./use-set";
 
-/** One of the recordings, as this screen still has it. */
-export interface Source extends SaidTurn { url: string }
-/** The opening on its way to the Log: still going, there, or it did not get there. `nowhere` is a phone with no account to put it in. */
-export type Banked = { state: "going" | "nowhere" } | { state: "stored"; take: AnalyzeResponse; at: string } | { state: "lost"; again: () => void; busy: boolean };
-
-export function Notes({ verdict, said, banked, onLeave, leaveLabel, foot }: { verdict: HostileVerdict; said: readonly Source[]; banked: Banked; onLeave: () => void; leaveLabel: string; foot: ReactNode }) {
+export function Notes({ verdict, said, bank, onBankAgain, onLeave, leaveLabel, foot }: { verdict: HostileVerdict; said: readonly Turn[]; bank: Bank | null; onBankAgain: () => void; onLeave: () => void; leaveLabel: string; foot: ReactNode }) {
   const head = useRef<HTMLHeadingElement>(null);
-  const [talking, setTalking] = useState(false);
   useEffect(() => { head.current?.focus({ preventScroll: true }); }, []);
-  const words = banked.state === "stored" ? banked.take.words : null;
+  const words = bank?.stored?.take.words ?? null;
   const notes = notesOf(verdict, said.map((s, i) => (i === 0 ? { ...s, words } : s)));
-  const line = curly(verdict.coachLine);
+  const [open, setOpen] = useState<Note["key"] | null>(null);
+  /* as much as he may say is a third of the page at 27, so a long one is set smaller */
+  const next = nextTime(notes), paper = usePaper(head);
+  const set = paper ? setOn(paper, next, { w: paper.w, h: paper.tall < 700 ? 90 : 135, most: paper.tall < 700 ? 22 : 27, least: 19, leading: 1.24 }) : null;
   return (
     <>
       <FlowBar onClose={onLeave} label={leaveLabel} />
-      <div data-notes="" className="flex min-h-0 flex-1 flex-col overflow-y-auto" style={{ padding: "min(10px, 1.2cqh) var(--gutter) 18px" }}>
-        <h1 ref={head} tabIndex={-1} className="sr-only">{line}</h1>
-        <div className="desk" data-size={sayingSize(line)}>
-          <span className="desk-him" data-behind=".desk-top" aria-hidden="true"><Demos pose="speak" size="100%" talking={talking} /></span>
-          <Bubble say={line} bare told onTalk={setTalking} style={{ font: "inherit", letterSpacing: "inherit" }} />
-        </div>
-        <div className="desk-top">
-          <section className="rise" data-next="" style={{ margin: "8px 0 10px", "--i": 2 } as CSSProperties}>
-            <p style={{ font: "700 16px/22px var(--font-lexend)", color: "var(--ink-2)" }}>Next time</p>
-            <p className="text-lead" style={{ marginTop: 3, textWrap: "balance" }}>{nextTime(notes)}</p>
-          </section>
-          {notes.map((n, i) => <One key={n.key} note={n} source={n.where ? said[n.where.turn] : null} i={i} />)}
-          <p className="num-note">AI-generated feedback. <AiReport where="Hostile Q&A, his notes" id={banked.state === "stored" ? banked.take.repId : null} /></p>
-          <div style={{ marginTop: 14 }}><Opening banked={banked} /></div>
-        </div>
+      <div data-notes="" className="flow-stands">
+        <Scrolls>
+          <h1 ref={head} tabIndex={-1} className="hq-title outline-none!" style={{ fontSize: set?.size }}>{next}</h1>
+          <p className="hq-under">{curly(verdict.coachLine)}</p>
+          <div className="hq-rows">{notes.map((n) => <One key={n.key} note={n} source={n.where ? said[n.where.turn] : null} open={open === n.key} onOpen={() => setOpen((was) => (was === n.key ? null : n.key))} />)}</div>
+          <p className="hq-whose">AI-generated feedback. <AiReport where="Hostile Q&A, his notes" id={bank?.stored?.take.repId ?? null} /></p>
+          <Opening bank={bank} onAgain={onBankAgain} />
+        </Scrolls>
+        <StandsOn pose="leaning">{foot}</StandsOn>
       </div>
-      <Foot>{foot}</Foot>
     </>
   );
 }
 
-/** One of them: what it is, how it went out of a hundred, the words it is about and where they are, and what to do. */
-function One({ note, source, i }: { note: Note; source: Source | null; i: number }) {
-  const take = useTakeAudio(source?.url, source?.seconds ?? 0);
-  const m = note.where && source ? noteMoment(note.where, source.seconds) : null;
-  const on = take.span !== null;
+/** What is over him. It scrolls if it has to, and has a rule wherever something of it is out of sight. */
+function Scrolls({ children }: { children: ReactNode }) {
+  const el = useRef<HTMLDivElement>(null);
+  const [out, setOut] = useState({ over: false, under: false });
+  useEffect(() => {
+    const box = el.current;
+    if (!box) return;
+    const look = () => {
+      const now = { over: box.scrollTop > 1, under: box.scrollHeight - box.scrollTop - box.clientHeight > 1 };
+      setOut((was) => (was.over === now.over && was.under === now.under ? was : now));
+    };
+    const watch = new ResizeObserver(look);
+    for (const child of [box, ...box.children]) watch.observe(child);
+    box.addEventListener("scroll", look, { passive: true });
+    return () => { watch.disconnect(); box.removeEventListener("scroll", look); };
+  }, []);
+  return <div ref={el} className="flow-stands-words" data-over={out.over ? "" : undefined} data-under={out.under ? "" : undefined}>{children}</div>;
+}
+
+/** One of them: its name and its number, and under it, for whoever wants it, what he heard. */
+function One({ note, source, open, onOpen }: { note: Note; source: Turn | null; open: boolean; onOpen: () => void }) {
+  const id = useId();
   return (
-    <section className="rise" data-note={note.key} data-band={note.went.band} style={{ padding: "11px 0", "--i": i + 3 } as CSSProperties}>
-      {take.element}
-      <div className="num-row" style={{ padding: 0 }}>
-        <div className="min-w-0 flex-1">
-          <b data-row-name="">{note.name}</b>
-          <p>{note.heard}</p>
+    <section data-note={note.key}>
+      <button type="button" className="go-row hq-note" aria-expanded={open} aria-controls={id} onClick={onOpen}>
+        <span className="go-words"><span data-row-name="">{note.name}</span></span>
+        <b className="hq-score">{note.score}<span className="sr-only"> out of 100</span></b>
+        <Disclosure open={open} />
+      </button>
+      <div id={id} className="folds" data-open={open ? "" : undefined} inert={!open}>
+        <div>
+          <p className="hq-heard">{note.heard}</p>
+          {note.where && source ? <Hear where={note.where} source={source} /> : null}
         </div>
-        <p className="num"><b>{note.score}</b><Went went={{ ...note.went, score: note.score }} value={String(note.score)} first={!i} /></p>
       </div>
-      {m && note.where && take.playable ? (
-        <p className="num-why flex items-center" style={{ gap: 10, margin: "8px 0 2px" }}>
-          <Key tone="plain" size="s" className="hear" data-kind="note" data-on={on ? "" : undefined} aria-pressed={on} aria-label={m.label} onClick={() => (on ? take.pause() : take.play(m.from, m.until))}><PlayMark on={on} />{note.where.at === null ? "Hear it" : m.clock}</Key>
-          <span>in {turnPlace(note.where.turn)}</span>
-        </p>
-      ) : null}
     </section>
   );
 }
 
-/** The opening went to the Log as it was said, two questions ago. It is a row of the Log here, and opens its own page. */
-function Opening({ banked }: { banked: Banked }) {
-  if (banked.state === "lost") return <KeyRow label="Your opening didn’t save" note="It’s still on this screen." action="Send it again" name="Send your opening to your Log again" busy={banked.busy} onClick={banked.again} />;
-  if (banked.state !== "stored") return banked.state === "going" ? <LogRowGhost wide="w-1/2" /> : null;
-  const { take, at } = banked;
-  const { day, more } = openingLine(take.metrics, take.scorable);
-  if (!take.repId) return null;
-  return (
-    <LogRow
-      id={take.repId}
-      href={`/rep/${take.repId}`}
-      title="Your opening"
-      day={day}
-      more={more}
-      index={take.ethosIndex}
-      of={{ id: take.repId, created_at: at, lesson_id: HOSTILE_TAKE_ID, duration_s: take.metrics.durationS, fillers: take.metrics.fillers, pauses: take.metrics.pauses }}
-      off={!take.scorable}
-      label={`Your opening, in your Log: ${day}${more ? `, ${more}` : ""}${take.ethosIndex === null ? "" : `, Ethos ${take.ethosIndex}`}`}
-    />
-  );
+/** Those words of theirs, to hear, and which of the three recordings they are in. */
+function Hear({ where, source }: { where: NonNullable<Note["where"]>; source: Turn }) {
+  const m = noteMoment(where, source.seconds);
+  const sound = useRecording(source.url, m.until - m.from, { from: m.from, until: m.until });
+  return <p className="hq-hear"><HearIt sound={sound} label={m.label} /><span>in {turnPlace(where.turn)}</span></p>;
+}
+
+/** The opening went to the Log as it was said, two questions ago, and has a page of its own there. */
+function Opening({ bank, onAgain }: { bank: Bank | null; onAgain: () => void }) {
+  if (!bank) return null;
+  if (bank.state === "lost" || bank.state === "sending") return <KeyRow label="Your opening didn’t save" note="It’s still on this screen." action="Send it again" name="Send your opening to your Log again" busy={bank.state === "sending"} onClick={onAgain} />;
+  if (bank.state === "going") return <div className="go-row"><span className="go-words"><span>Your opening</span><small><Skeleton type="" lines={["7.5rem"]} /></small></span></div>;
+  const { take } = bank.stored ?? {};
+  if (!take?.repId) return null;
+  return <LinkRow href={`/rep/${take.repId}`} label="Your opening" note={openingLine(take.metrics.durationS)} />;
 }

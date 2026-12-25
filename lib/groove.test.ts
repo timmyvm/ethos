@@ -36,8 +36,6 @@ describe("one recording as a small record", () => {
   it("wears the colours the big record does, and a new one every forty five", () => {
     const css = readFileSync("components/record/record.css", "utf8");
     for (const [hue, colour] of Object.entries(CUT)) expect(css, hue).toContain(`--cut-${hue}: ${colour}`);
-    const disc = readFileSync("components/record/Disc.tsx", "utf8");
-    for (const [vinyl, ghost] of PRESSED) expect(disc).toContain(`["${vinyl}", "${ghost}"]`);
     expect(pressedFor(0)).toBe(PRESSED[0]);
     expect(pressedFor(PER_RECORD - 1)).toBe(PRESSED[0]);
     expect(pressedFor(PER_RECORD)).toBe(PRESSED[1]);

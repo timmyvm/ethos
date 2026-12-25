@@ -61,9 +61,7 @@ const PREDICATE = /\b(both|all|each|was|were|is|are)\s+composed\b(?=\s*(?:[.!?,;
 /** The speaker's words, quoted: double quotes, curly quotes, and single quotes that open and close on word edges. */
 const QUOTED = /"[^"]*"|“[^”]*”|‘[^’]*’|(^|[^\p{L}\p{N}])('[^']*')(?![\p{L}\p{N}])/gu;
 
-/** A quote stands in as one private-use mark (no digit, no letter), so nothing below can match inside it. */
-const MARK = /[-]/;
-
+/** Each quote stands in as one private-use mark (no digit, no letter), so nothing below can match inside it. */
 function shielded(text: string): { masked: string; restore: (s: string) => string } {
   const quotes: string[] = [];
   const masked = text.replace(QUOTED, (all, edge: string | undefined, single: string | undefined) => {
@@ -120,39 +118,4 @@ export function plainRead(text: string): string {
       /\bpause/i.test(sentenceAt(s, at)) ? `${word} between sentences` : m
     );
   return restore(out);
-}
-
-/** A sentence traces when it holds a number, a count in words, or the speaker's quoted words. */
-const TRACES = /\d|\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|once|twice)\b/i;
-
-/** Sentences, each with its stop and any quote that closes on it. A decimal point is not a stop. */
-function sentences(s: string): string[] {
-  const out: string[] = [];
-  let at = 0;
-  for (const m of s.matchAll(/[.!?]+['’"”)\]]*(?=\s|$)/g)) {
-    const end = (m.index ?? 0) + m[0].length;
-    out.push(s.slice(at, end));
-    at = end;
-  }
-  if (at < s.length) out.push(s.slice(at));
-  return out.map((x) => x.trim()).filter(Boolean);
-}
-
-/**
- * A stored strength, drawn with only the sentences that trace (CLAUDE.md:
- * feedback traces to a timestamp or a number; if it can't, it isn't
- * said). Timothy bracketed "Kept: 0 fillers in 59 seconds. Nothing
- * filled the gaps." (#484): the second sentence says the first again as
- * a riddle, with nothing to point to. A sentence with no number, no
- * count in words and no quote is not drawn, so long as one that traces
- * is left; a strength with none that traces, or with every sentence
- * tracing, comes back exactly as stored. Nothing is added or reworded,
- * and nothing is written back.
- */
-export function tracedStrength(text: string): string {
-  const { masked, restore } = shielded(text);
-  const all = sentences(masked);
-  const traced = all.filter((s) => TRACES.test(s) || MARK.test(s));
-  if (traced.length === 0 || traced.length === all.length) return text;
-  return restore(traced.join(" "));
 }

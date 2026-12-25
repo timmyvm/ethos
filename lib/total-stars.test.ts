@@ -49,7 +49,7 @@ describe("no total of stars on any screen", () => {
     expect(readFileSync("app/history/page.tsx", "utf8")).not.toMatch(/stars=\{/);
     expect(readFileSync("app/(marketing)/about/page.tsx", "utf8")).not.toMatch(/stars=\{/);
 
-    for (const f of ["app/you/page.tsx", "components/you/Facts.tsx", "lib/you.ts"]) expect(readFileSync(f, "utf8"), f).not.toMatch(/opens in \$\{|stars=\{|\bstars\b/);
+    for (const f of ["app/you/page.tsx", "components/you/Tail.tsx", "components/you/Who.tsx", "lib/you.ts"]) expect(readFileSync(f, "utf8"), f).not.toMatch(/opens in \$\{|stars=\{|\bstars\b/);
   });
 
   it("keeps each lesson's own stars", () => {

@@ -1,126 +1,73 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { ladderHere } from "@/lib/app-money";
-import { useAttempts } from "@/lib/attempt";
-import { cancelPlan, currentPath, openPortal, resumePlan, syncPlan } from "@/lib/billing-client";
-import type { BillingRow } from "@/lib/client-data";
-import { isNativeApp } from "@/lib/native";
-import { manageSubscriptions, storeAvailable } from "@/lib/native-store";
-import { APPLE_SUBSCRIPTIONS_URL, appCancelledStatus, cancelledStatus, hasPlan, planView, resumedStatus, type PlanView } from "@/lib/plan-view";
-import { withPortalReturn } from "@/lib/plan-return";
+import { useState } from "react";
+import { Key } from "@/components/press/Key";
+import { GoesAndStays } from "@/components/ui/Confirm";
+import { SheetPage } from "@/components/ui/SheetPage";
+import { CANCEL_COPY, IN_COPY, MANAGE_COPY, planSays, type PlanView } from "@/lib/plan-view";
 import { useNativeApp } from "@/lib/use-native";
-import { PlanPages, type PlanBusy } from "./PlanPages";
+import { usePlanActs, type OnPlan, type PlanActs } from "./plan-acts";
+import { PlanBody, askCancel, mends } from "./PlanBody";
+import { Away, HisKey } from "./PremiumSheet";
 
 /**
- * Your plan, opened from You and from Settings: where it stands in a line, the price
- * line with the months you have paid, and what can be done about it.
- *
- * Cancelling is one row, in plain sight, and it asks once: the sheet turns to "Cancel
- * your plan?" with Keep and Cancel as two whole keys, so it is two presses to leave
- * as it was two to come. What it came to takes the same place ("Cancelled", and what
- * happens now). A plan that changed under us (a 409) is never a dead end: Stripe is
- * asked for it, and the sheet says what it now is.
- *
- * Every answer goes out through `onPlan`, so what is behind the sheet changes too.
- * This half asks Stripe and Apple; what it says, and in what order, is PlanPages.tsx.
+ * Your plan, opened from You: what Settings, Plan has on a page of its own, on a sheet
+ * (components/premium/PlanBody.tsx). "Cancel Premium?" is another page of the same sheet,
+ * and so is what it came to, because the sheet only ever says what the plan now is.
  */
-export function ManageSheet({ view, today, onClose, onPlan }: {
-  view: PlanView;
-  today: Date;
-  onClose: () => void;
-  /** A billing route's answer: the plan as the server now has it, and the account's Premium. */
-  onPlan: (billing: BillingRow | null, premium: boolean) => void;
-}) {
-  /* The way to Stripe, abandoned the moment the sheet starts to leave: its answer then sends the browser nowhere. */
-  const attempts = useAttempts();
+export function ManageSheet({ view, today, onClose, onPlan }: { view: PlanView; today: Date; onClose: () => void; onPlan: OnPlan }) {
   const native = useNativeApp();
-  const [asking, setAsking] = useState(false);
-  const [busy, setBusy] = useState<PlanBusy>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [came, setCame] = useState<string | null>(null);
+  const acts = usePlanActs(onPlan);
+  return <PlanSheet {...{ view, today, native, acts, onClose }} />;
+}
 
-  /* Back from Stripe through the browser's own cache, the sheet is as it was left: give its rows back. */
-  useEffect(() => {
-    const onShow = (e: PageTransitionEvent) => {
-      if (e.persisted) setBusy(null);
+/** The same, handed its facts, so every state of it is drawn and held without a browser (lib/premium-words.test.ts). */
+export function PlanSheet({ view, today, native, acts, onClose, asks = false }: { view: PlanView; today: Date; native: boolean; acts: PlanActs; onClose: () => void; asks?: boolean }) {
+  const [asking, setAsking] = useState(asks);
+  const [cancelling, setCancelling] = useState(false);
+  const [wrong, setWrong] = useState<string | null>(null);
+  const frame = { label: MANAGE_COPY.row, onClose, onLeave: acts.leave };
+  const says = planSays(view, today, native);
+
+  if (asking) {
+    const ask = askCancel(view, today, native, acts);
+    const yes = async () => {
+      setCancelling(true);
+      setWrong(null);
+      const why = await acts.cancel();
+      setCancelling(false);
+      if (why === null) setAsking(false);
+      else setWrong(why);
     };
-    window.addEventListener("pageshow", onShow);
-    return () => window.removeEventListener("pageshow", onShow);
-  }, []);
-
-  function settle(row: BillingRow | null, premium: boolean, sentence: string | null) {
-    onPlan(row, premium);
-    setAsking(false);
-    setBusy(null);
-    setCame(sentence);
-  }
-  function stop(sentence: string) {
-    setError(sentence);
-    setBusy(null);
-  }
-  /** The plan moved under us: ask Stripe, and say the server's sentence, unless it has ended, which the sheet then says itself. */
-  async function resync(sentence: string) {
-    const s = await syncPlan();
-    if (!s.ok) return stop(sentence);
-    settle(s.billing, s.premium, hasPlan(planView(null, s.billing, today)) ? sentence : null);
-  }
-  async function cancel() {
-    if (busy) return;
-    setBusy("cancel");
-    setError(null);
-    const r = await cancelPlan();
-    if (r.ok) {
-      const after = planView(null, r.billing, today);
-      settle(r.billing, r.premium, ladderHere(native) ? cancelledStatus(after, today) : appCancelledStatus(after, today));
-    } else if (r.status === 409) await resync(r.error);
-    else stop(r.error);
-  }
-  async function resume() {
-    if (busy) return;
-    setBusy("resume");
-    setError(null);
-    const r = await resumePlan();
-    if (r.ok) settle(r.billing, r.premium, resumedStatus(planView(null, r.billing, today), today));
-    else if (r.status === 409) await resync(r.error);
-    else stop(r.error);
-  }
-  async function portal(from: "card" | "row") {
-    if (busy) return;
-    const id = attempts.start();
-    setBusy(from);
-    setError(null);
-    const r = await openPortal({ returnTo: withPortalReturn(currentPath()) });
-    /* closed while it was out: stay on this page */
-    if (!attempts.live(id)) return;
-    if (r.ok) window.location.assign(r.url); /* busy until the browser has left */
-    else stop(r.error);
-  }
-  /** Apple's subscriptions: its own sheet over the app, or its page from a browser or a build with no store. */
-  async function manageApple() {
-    if (busy) return;
-    const page = () => window.open(APPLE_SUBSCRIPTIONS_URL, "_blank", "noopener,noreferrer");
-    if (!isNativeApp() || !storeAvailable()) {
-      page();
-      return;
-    }
-    setBusy("apple");
-    setError(null);
-    const r = await manageSubscriptions();
-    setBusy(null);
-    if (r.status !== "shown") page();
+    return (
+      <SheetPage
+        {...frame}
+        id="asking"
+        look="plan-cancel"
+        cross={false}
+        title={CANCEL_COPY.title}
+        say={CANCEL_COPY.title}
+        foot={
+          <>
+            <Key tone={ask.tone} data-look="cancel-now" busy={cancelling} onClick={() => void yes()}>{CANCEL_COPY.action}</Key>
+            <Key tone="quiet" data-look="cancel-keep" disabled={cancelling} onClick={() => { setWrong(null); setAsking(false); }}>{CANCEL_COPY.keep}</Key>
+          </>
+        }
+      >
+        <GoesAndStays goes={ask.goes} stays={ask.stays} />
+        {wrong ? <p role="alert" data-look="plan-error" className="mt-4 text-row text-pretty text-bad-ink">{wrong}</p> : null}
+      </SheetPage>
+    );
   }
 
+  const it = mends(view, says.stands, native, acts);
+  /* a plan that is over, or one the app cannot mend, has nothing to press but the way out */
+  const over = says.stands === "ended" || (says.stands === "declined" && !it);
   return (
-    <PlanPages
-      {...{ view, today, native, asking, busy, error, came, onClose }}
-      onLeave={attempts.abandon}
-      /* Backing out of the question takes the failure with it: it was about something nobody is doing any more. */
-      ask={(yes) => { setError(null); setAsking(yes); }}
-      cancel={() => void cancel()}
-      resume={() => void resume()}
-      portal={(from) => void portal(from)}
-      manageApple={() => void manageApple()}
-    />
+    <SheetPage {...frame} id={`plan-${says.stands}`} look="plan-sheet" title={says.title} say={`${says.title}. ${says.line}`} foot={over ? <Away tone="go" look="plan-done" onClose={onClose}>{IN_COPY.done}</Away> : undefined}>
+      <PlanBody view={view} says={says} today={today} native={native} acts={acts} onCancel={() => setAsking(true)}>
+        {it ? <HisKey pose={it.pose} room={320} tall={240}>{it.key}</HisKey> : null}
+      </PlanBody>
+    </SheetPage>
   );
 }

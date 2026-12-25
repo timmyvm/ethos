@@ -4,10 +4,11 @@
  * Pure reads over stored recordings, for the Log and for a recording's own page:
  * what one is called (`recordingName`, the lesson or the game) and what it was
  * about (`recordingTopic`, the title of its row), the skill it practised
- * (`recordingTrait`), the line at the top of the Log (`logLine`), the best there
- * has been (`bestRecording`), the list and its months (`logList`, `byMonth`) and
- * a day in words (`dayWords`). Nothing here decides what a number means: every
- * bar drawn and every number printed is a stored Ethos number.
+ * (`recordingTrait`), the line at the top of the Log (`logLine`) and what stands
+ * under its number (`logCaption`), the best there has been (`bestRecording`), the
+ * list and its months (`logList`, `byMonth`) and a day in words (`dayWords`).
+ * Nothing here decides what a number means: every bar is a recording, and every
+ * number printed is the one that was stored for it.
  */
 
 import type { RepRow } from "./client-data";
@@ -20,7 +21,8 @@ import { DRILLS } from "./drills";
 import { gameOfLessonId, questionById } from "./games";
 import { HOSTILE_PROMPTS, HOSTILE_TAKE_ID, hostileRecordOf } from "./hostile";
 import { parsePracticeId } from "./lesson-progress";
-import { isOnRecord } from "./life";
+import { isOnRecord, skillFor, skillOf } from "./life";
+import { PER_RECORD, type Hue } from "./record";
 import { measured } from "./trait-readings";
 import { topicById } from "./topics";
 import { UNKNOWN_POOL } from "./pool";
@@ -54,6 +56,8 @@ export function sinceDayOne(reps: RepRow[]): { first: RepRow; last: RepRow } | n
  * now.
  */
 export const TODAYS_PRACTICE = "Today’s practice";
+/** One that was filed under nothing anybody can name, from before there were topics. "Recording" is what all of them are, and the name of none. */
+export const NO_TOPIC = "Just talking";
 
 export function recordingName(
   r: Pick<RepRow, "lesson_id" | "mode"> & { round?: { game?: unknown; level?: unknown } | null }
@@ -82,7 +86,7 @@ export function recordingName(
   if (id?.startsWith("boss:") || r.mode === "boss") return "Weekly boss";
   /* made somewhere else and brought here (app/upload): there is no topic to name it by */
   if (id === "upload") return "Uploaded recording";
-  return "Recording";
+  return NO_TOPIC;
 }
 
 /**
@@ -194,10 +198,10 @@ export function recordingTrait(r: Pick<RepRow, "lesson_id">): TraitId | null {
   return drill ? (UNIT_TRAIT[drill.unit] ?? null) : null;
 }
 
-/** Bars on the line at the top of the Log: as many as the line has places for (components/press/Line.tsx). */
+/** Bars on a line of somebody's recordings where they are its whole width: as many as the line has places for (components/press/Line.tsx). */
 export const LOG_BARS = 48;
 /**
- * How tall a number stands on it. The bars go from a little under the lowest of
+ * How tall a number stands on one of those. The bars go from a little under the lowest of
  * them, so nobody's worst is nothing and a climb is most of what there is to see, to
  * the highest, or to two hundred over that floor where they are all much alike. So a
  * flat run is flat, and the same number is always the same height as itself.
@@ -226,50 +230,83 @@ export function shareOut<T>(all: readonly T[], places = LOG_BARS): T[][] {
 /** What a bar that is several of them stands at. */
 export const mean = (v: readonly number[]) => v.reduce((a, b) => a + b, 0) / v.length;
 
-export interface LogLine {
-  /** how tall each one is, 0 to 1, the oldest first */
-  bars: number[];
-  /** which of them is the best there has been, or has it among the ones it stands for; null when there is only one */
-  best: number | null;
-  /** the numbers at its two ends, and the best one's */
+/* ------------------------------------------------ the line at the top of the Log */
+
+/** Places on it to begin with, so that three recordings already reach across a good part of it. */
+const AT_FIRST = 7;
+/** And the most: as many as a record holds. */
+export const LINE_MOST = PER_RECORD;
+/** There is always one more than they have filled, until it is full. */
+export const placesFor = (filled: number): number => Math.min(LINE_MOST, Math.max(AT_FIRST, filled + 1));
+
+/** The lowest there has been stands a third as tall as the best, once this many lie between the two. Where they are nearer each other they stand nearer each other: ten points is not a cliff. */
+const SPREAD = 100;
+const LEAST = 1 / 3;
+
+/** One recording, standing. Its colour is what it was for, as on its record in the list; the best of them all is gold; and one that was for no skill has none. */
+export interface LineBar<T> { r: T; n: number; h: number; hue: Exclude<Hue, "cream"> | null }
+export interface LogLine<T> {
+  /** the oldest first, each of them a recording that can be pressed */
+  bars: LineBar<T>[];
+  /** how many there is room for: what is not filled is a dot */
+  places: number;
+  /** how many recordings it stands for */
+  of: number;
+  /** the first number there was, the newest, and the best: null where there is only the one */
   first: number;
   last: number;
   top: number | null;
-  /** how many recordings are on it: a bar each, for as long as there is a place for each */
-  of: number;
 }
 
+interface Numbered { id: string; created_at: string; lesson_id: string | null; ethos_index: number | null }
+/** The middle one of a few, which is one of them and not a sum about them: so every bar has a day, and can be opened. */
+const middle = <T extends Numbered>(some: readonly T[]): T => [...some].sort((a, b) => a.ethos_index! - b.ethos_index!)[(some.length - 1) >> 1];
+
 /**
- * The line of it all: every recording that has a number, from the first to the
- * newest, a bar each and as tall as its number. Past forty eight a bar is a few of
- * them at their mean, but the best stands at its own height wherever it falls. Null
- * with no number yet. One too short to score has none, and neither has one made past
- * the day's scored recordings: they are in the list, and there is nothing to draw of
- * them here.
+ * The line of it all: every recording that has a number, from the first to the newest,
+ * as tall as its number. Once there are more than it has places for, a bar is the middle
+ * one of a few that follow each other, and the best is always there itself. Null with no
+ * number yet. One too short to score has none, and neither has one made past the day's
+ * scored recordings: they are in the list, and there is nothing to draw of them here.
  */
-export function logLine<T extends { id: string; created_at: string; ethos_index: number | null }>(oldestFirst: readonly T[]): LogLine | null {
+export function logLine<T extends Numbered>(oldestFirst: readonly T[]): LogLine<T> | null {
   const scored = oldestFirst.filter((r) => r.ethos_index !== null);
   if (scored.length === 0) return null;
-  const top = bestRecording(oldestFirst);
-  const places = shareOut(scored);
-  const best = top ? places.findIndex((p) => p.some((r) => r.id === top.id)) : -1;
-  const n = places.map((p, i) => (i === best ? top!.ethos_index! : mean(p.map((r) => r.ethos_index!))));
+  const best = bestRecording(oldestFirst);
+  const rows = shareOut(scored, LINE_MOST).map((some) => some.find((r) => r.id === best?.id) ?? middle(some));
+  const n = rows.map((r) => r.ethos_index!);
+  const [low, high] = [Math.min(...n), Math.max(...n)];
+  const span = Math.max(SPREAD, high - low);
   return {
-    bars: n.map(ethosScale(n)),
-    best: best < 0 ? null : best,
+    bars: rows.map((r, i) => {
+      const skill = skillFor(r.lesson_id);
+      return { r, n: n[i], h: 1 - ((1 - LEAST) * (high - n[i])) / span, hue: r.id === best?.id ? "gold" : skill ? skillOf(skill).hue : null };
+    }),
+    places: placesFor(rows.length),
+    of: scored.length,
     first: n[0],
     last: n[n.length - 1],
-    top: top?.ethos_index ?? null,
-    of: scored.length,
+    top: best?.ethos_index ?? null,
   };
 }
 
+/**
+ * What stands under their number: what it is out of, and how far they have come. Where they are
+ * further from their best than from day 1, the line under it has a cliff in it that anybody can
+ * see, and good news over that is worth nothing. So their best is said, which is true of the
+ * picture, is something to go for, and tells nobody off.
+ */
+export function logCaption({ first, last, top }: Pick<LogLine<unknown>, "first" | "last" | "top">): string {
+  if (top === null) return "out of 1000. This is the one to beat.";
+  if (last > first && last - first >= top - last) return `out of 1000, up ${last - first} since day\u00a01`;
+  return last === top ? "out of 1000. That’s your best." : `out of 1000. Your best is ${top}.`;
+}
+
 /** All of it in one line, for somebody who cannot see it. */
-export function lineSaid({ bars, of, first, last, top }: LogLine): string {
+export function lineSaid({ bars, of, first, last, top }: LogLine<unknown>): string {
   const n = bars.length;
   if (n === 1) return "One bar, for your first Ethos number";
-  const each = Math.round(of / n);
-  const what = of === n ? `A bar for each of your ${n} recordings` : `${each > 1 ? `A bar for about every ${each} of your` : "Your"} ${of} recordings, day 1 to today`;
+  const what = of === n ? `A bar for each of your ${n} recordings` : `${of} recordings in ${n} bars, day 1 to now`;
   return `${what}, from ${first} to ${last}${top === null ? "" : `. The best is ${top}`}`;
 }
 
@@ -302,8 +339,6 @@ export interface Listed<T> {
   first: T | null;
   /** which one is day one's: the first of them all that is on the record */
   dayOne: string | null;
-  /** how many are on the record, listed or not: the same number as on Today and on You (lib/life.ts isOnRecord) */
-  total: number;
 }
 
 /**
@@ -342,7 +377,7 @@ export function logList<T extends { id: string; created_at: string; scorable?: b
       back = r.created_at;
     }
   }
-  return { rows, hidden, back, first, dayOne: dayOne?.id ?? null, total: on.length };
+  return { rows, hidden, back, first, dayOne: dayOne?.id ?? null };
 }
 
 /*

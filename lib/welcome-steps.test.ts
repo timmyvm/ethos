@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { GOALS, LEVELS, PAINS, PAINS_FULL, UNSURE, AGE_REPLY } from "@/content/portfolio";
+import { AGE_REPLY, FLOOR_REPLY, GOALS, LEVELS, PAINS, PAINS_FULL, UNSURE } from "@/content/portfolio";
 import { LESSONS } from "@/content/lessons";
+import { SLOTS } from "@/components/press/sentence";
 import { AGE_FLOOR } from "./age-gate";
 import { EMPTY_ANSWERS, WALK_LAYOUT, stepFromStore, type Answers } from "./answers";
 import { lifeOf } from "./life";
@@ -10,11 +11,12 @@ import { traitForSaid } from "./lesson-up-next";
 import { resolveRepConfig } from "./rep-config";
 import { PER_RECORD } from "./record";
 import { MAX_NAME } from "./answers";
+import { reminderCopy } from "./reminder-copy";
 import { sendHour, windowHours } from "./send-time";
 import { TOPICS } from "./topics";
 import {
-  ASKED, ASKS, EASY, FIRST_LESSON, KNOCK_HOUR, QUICK, REAL, TOPIC_COUNT, WALK, backward, barAt, countAt, firstRecordingHref,
-  firstSkill, hisPick, inAWeek, inThreeMonths, knock, onward, openAt, reelFor, startsFor, stepNo, type Kept, type WalkId,
+  ASKED, ASKS, EASY, FIRST_LESSON, KNOCK_HOUR, PICKED, QUICK, REAL, WALK, backward, barAt, firstRecordingHref,
+  firstSkill, hisPick, inThreeMonths, knock, onward, openAt, startsFor, stepNo, type Kept, type WalkId,
 } from "./welcome-steps";
 
 const words = (s: string) => s.replace(/\*\*|##/g, "");
@@ -26,84 +28,94 @@ const isShortFor = (short: string, prompt: string) => {
 const kept = (k: Partial<Kept> & { ageBand?: Answers["ageBand"] }): Kept => ({ step: 0, done: false, answers: { ageBand: k.ageBand === undefined ? "18_24" : k.ageBand }, daily: null, start: null, ...k });
 
 describe("the order", () => {
-  it("is the plan's, and the age is asked before anything is recorded", () => {
-    expect(WALK).toEqual(["landing", "hello", "quick", "goal", "building", "level", "pains", "age", "routine", "daily", "remind", "months", "start", "ready"]);
+  it("is a hello, six questions and the microphone, and the age is asked before anything is recorded", () => {
+    expect(WALK).toEqual(["landing", "hello", "goal", "level", "pains", "age", "daily", "remind", "start"]);
     expect(stepNo("age")).toBeLessThan(stepNo("start"));
   });
+  it("has no page that only wants Continue: fourteen presses, and fifteen where the reminder is asked for", () => {
+    const presses = (knock: boolean) => WALK.filter((id) => id !== "remind" || knock).reduce((n, id) => n + ((ASKED as readonly string[]).includes(id) ? 2 : 1), 0);
+    expect([presses(false), presses(true)]).toEqual([14, 15]);
+  });
   it("goes forward through all of it, and past the reminder where none can ring", () => {
-    const walk = (knock: boolean) => { const seen: WalkId[] = ["landing"]; while (seen.at(-1) !== "ready") seen.push(onward(seen.at(-1)!, knock)); return seen; };
+    const walk = (knock: boolean) => { const seen: WalkId[] = ["landing"]; while (seen.at(-1) !== "start") seen.push(onward(seen.at(-1)!, knock)); return seen; };
     expect(walk(true)).toEqual([...WALK]);
     expect(walk(false)).toEqual(WALK.filter((id) => id !== "remind"));
-    expect(onward("ready", true)).toBe("ready");
+    expect(onward("start", true)).toBe("start");
   });
-  it("goes back past the wait that moves on by itself, and past a reminder that is not there", () => {
+  it("goes back past a reminder that is not there", () => {
     expect(backward("level", true)).toBe("goal");
-    expect(backward("months", true)).toBe("remind");
-    expect(backward("months", false)).toBe("daily");
+    expect(backward("start", true)).toBe("remind");
+    expect(backward("start", false)).toBe("daily");
     expect(backward("landing", true)).toBe("landing");
   });
 });
 
-describe("what he counts", () => {
-  it("says how many questions there are, from the list", () => {
+describe("the line at the top", () => {
+  it("says how many questions there are, from the list, under his hello", () => {
     expect(ASKED).toHaveLength(6);
-    expect(words(QUICK)).toBe("Six questions.\nThen you talk and I count.");
+    expect(QUICK).toBe("Six questions, then you talk and I\u00a0count.");
     for (const q of ASKED) expect(ASKS[q].length, q).toBeGreaterThan(8);
   });
-  it("clicks once for every question answered, and never goes down on the way", () => {
-    let last = 0;
-    for (const id of WALK) for (const answered of [false, true]) {
-      const n = countAt(id, answered && (ASKED as readonly string[]).includes(id));
-      expect(n).toBeGreaterThanOrEqual(last);
-      last = n;
+  it("opens with a bar or two, stands up seven or eight more as each answer is given, waits for the next, and is never full", () => {
+    const bars = (n: number | undefined) => Math.round(n! * SLOTS);
+    expect(bars(barAt("goal"))).toBe(2);
+    let last = bars(barAt("goal"));
+    for (const id of ASKED) {
+      /* pressing the key moves nothing: the answer did */
+      expect(bars(barAt(id)), id).toBe(last);
+      const now = bars(barAt(id, true));
+      expect([7, 8], id).toContain(now - last);
+      last = now;
     }
-    expect(countAt("start", true)).toBe(6);
-  });
-  it("opens the line with a few bars up, takes the rest in equal steps, and never fills it", () => {
-    const bars = WALK.map((id) => barAt(id)).filter((n): n is number => n !== undefined);
-    expect(bars[0]).toBeGreaterThan(0.05);
-    expect(Math.max(...bars)).toBeLessThan(1);
-    const steps = bars.slice(1).map((n, i) => n - bars[i]);
-    for (const s of steps) expect(s).toBeCloseTo(steps[0], 9);
+    expect(barAt("remind")).toBe(barAt("daily", true));
+    expect(last).toBeLessThan(SLOTS);
     /* none on a line of his own, where there is nothing to be part way through */
-    for (const id of ["landing", "hello", "quick", "building", "ready"] as const) expect(barAt(id), id).toBeUndefined();
+    for (const id of ["landing", "hello"] as const) expect(barAt(id), id).toBeUndefined();
   });
 });
 
 describe("where a stored walk opens", () => {
-  it("opens where it was left", () => {
-    for (const id of WALK) expect(openAt(kept({ step: stepNo(id) }))).toBe(id);
+  it("opens where it was left, and past a reminder that is not asked for here", () => {
+    for (const id of WALK) expect(openAt(kept({ step: stepNo(id) }), true)).toBe(id);
+    expect(openAt(kept({ step: stepNo("remind") }))).toBe("start");
   });
   it("is never past the age without one", () => {
     for (const id of WALK) {
-      const at = openAt(kept({ step: stepNo(id), ageBand: null }));
+      const at = openAt(kept({ step: stepNo(id), ageBand: null }), true);
       expect(stepNo(at)).toBeLessThanOrEqual(stepNo("age"));
     }
     for (const daily of [null, 2] as const) for (const start of [null, "easy"] as const) expect(openAt(kept({ done: true, ageBand: null, daily, start }))).toBe("age");
   });
-  it("asks a finished one only for what it was never asked", () => {
-    expect(openAt(kept({ done: true }))).toBe("routine");
+  it("asks a finished one only for what it was never asked, and then it is on the two topics", () => {
+    expect(openAt(kept({ done: true }))).toBe("daily");
     expect(openAt(kept({ done: true, daily: 2 }))).toBe("start");
-    expect(openAt(kept({ done: true, daily: 2, start: "easy" }))).toBe("ready");
+    expect(openAt(kept({ done: true, daily: 2, start: "easy" }))).toBe("start");
   });
-  it("lands an old half-finished walk somewhere it can go on from", () => {
+  it("lands whoever was half way through the last walk on the page that took theirs up", () => {
+    const was = ["landing", "hello", "quick", "goal", "building", "level", "pains", "age", "routine", "daily", "remind", "months", "start", "ready"];
+    const now = was.map((_, step) => openAt(kept({ step: stepFromStore(step, 4) }), true));
+    expect(Object.fromEntries(was.map((id, i) => [id, now[i]]))).toEqual({
+      landing: "landing", hello: "hello", quick: "hello", goal: "goal", building: "level", level: "level", pains: "pains", age: "age",
+      routine: "daily", daily: "daily", remind: "remind", months: "daily", start: "start", ready: "start",
+    });
+  });
+  it("lands an older half-finished walk somewhere it can go on from", () => {
     /* the room's walk: the door, the name, the age, what they notice, the level, the hour, the plan, the account */
     const now = [0, 1, 2, 3, 4, 5, 6, 7].map((step) => openAt(kept({ step: stepFromStore(step, 3) })));
-    expect(now).toEqual(["landing", "goal", "goal", "goal", "goal", "goal", "routine", "routine"]);
-    expect(WALK_LAYOUT).toBe(4);
-    for (const layout of [undefined, 1, 2, 3, 4]) for (let step = 0; step < 30; step++) expect(WALK).toContain(openAt(kept({ step: stepFromStore(step, layout) })));
+    expect(now).toEqual(["landing", "goal", "goal", "goal", "goal", "goal", "daily", "daily"]);
+    expect(WALK_LAYOUT).toBe(5);
+    for (const layout of [undefined, 1, 2, 3, 4, 5]) for (let step = 0; step < 30; step++) expect(WALK).toContain(openAt(kept({ step: stepFromStore(step, layout) })));
   });
 });
 
 describe("the first recording", () => {
   const goals = [...GOALS.map((g) => g.id), null];
   it("is one of the two he offers, all of them among the 365, as long as it says", () => {
-    expect(TOPIC_COUNT).toBe(TOPICS.length);
     for (const s of [EASY, ...Object.values(REAL)]) {
       const topic = TOPICS.find((t) => t.id === s.topic);
       expect(topic, s.topic).toBeTruthy();
       expect(isShortFor(s.label, topic!.prompt), s.label).toEqual([]);
-      /* on a card, beside its length and "my pick" */
+      /* one line of a poster, at the size a poster has it */
       expect(s.label.length, s.label).toBeLessThanOrEqual(23);
       expect(s.seconds, s.label).toBe(s === EASY ? 30 : 60);
       expect(s.note, s.label).toMatch(s === EASY ? /^Easy\. / : /^Real\. /);
@@ -147,31 +159,15 @@ describe("the first recording", () => {
   });
 });
 
-describe("the topics going by", () => {
-  it("are real ones, no two the same, and it stops on the two he is about to offer, with something after each", () => {
-    for (const goal of [...GOALS.map((g) => g.id), null]) {
-      const { topics, stops } = reelFor(goal);
-      expect(new Set(topics.map((r) => r.id)).size, `${goal}`).toBe(topics.length);
-      for (const r of topics) {
-        const topic = TOPICS.find((t) => t.id === r.id);
-        expect(topic, r.id).toBeTruthy();
-        expect(isShortFor(r.text, topic!.prompt), `${r.text} / ${topic!.prompt}`).toEqual([]);
-        expect(r.text.length, r.text).toBeLessThanOrEqual(27);
-      }
-      const { easy, real } = startsFor(goal);
-      expect(stops.map((n) => topics[n])).toEqual([{ id: easy.topic, text: easy.label }, { id: real.topic, text: real.label }]);
-      expect(topics.length - 1 - stops[1]).toBeGreaterThanOrEqual(2);
-    }
-  });
-});
-
 describe("the reminder he asks for is the reminder that comes", () => {
   const now = new Date(2026, 11, 23, 9, 0);
   it("asks for the hours it can come in, and shows tomorrow's own", () => {
     const k = knock({ quietFrom: 22, quietTo: 7, now })!;
     const hours = windowHours(KNOCK_HOUR, 22, 7);
     expect(k.say).toBe(`Can I knock between ${hours[0] - 12} and ${hours.at(-1)! - 12}?\nOnce a day, tops.`);
-    expect(k.title).toContain(String(sendHour(hours, false, []) - 12));
+    /* word for word what the phone will say tomorrow, by the function that says it */
+    const { title, body } = reminderCopy({ hour: sendHour(hours, false, []), onTime: true, last: null, day: "2026-12-24" });
+    expect([k.title, k.body]).toEqual([title, body]);
   });
   it("is not asked for when they keep every one of those hours quiet", () => {
     expect(knock({ quietFrom: 17, quietTo: 7, now })).toBeNull();
@@ -183,26 +179,20 @@ describe("the reminder he asks for is the reminder that comes", () => {
 });
 
 describe("the sums", () => {
-  it("a week is seven days from today, by the day before today comes round again", () => {
-    for (let d = 20; d < 27; d++) {
-      const now = new Date(2026, 11, d);
-      const w = inAWeek(2, now);
-      const last = new Date(2026, 11, d + 6);
-      expect(words(w.say)).toBe(`14 minutes out loud by ${["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][last.getDay()]}.`);
-      expect(w.days).toHaveLength(7);
-    }
-  });
-  it("three months is that many grooves, and forty five of them fill a record", () => {
+  it("three months is that many grooves, forty five of them fill a record, and the day is ninety from today", () => {
+    const now = new Date(2026, 11, 25, 23, 30);
     for (const m of [1, 2, 3] as const) {
-      const { minutes, records } = inThreeMonths(m);
+      const { minutes, records, say } = inThreeMonths(m, now);
       expect(minutes).toBe(m * 90);
-      expect(minutes / PER_RECORD).toBe({ two: 2, four: 4, six: 6 }[records]);
+      expect(records).toBe(minutes / PER_RECORD);
+      expect(say).toBe(`${m} minute${m > 1 ? "s" : ""} a day.\nThat’s ${records} records of you by 25\u00a0March.`);
     }
+    expect(inThreeMonths(2, new Date(2027, 5, 30)).say).toContain("by 28\u00a0September.");
   });
 });
 
 describe("what he says back", () => {
-  const replies: string[] = [...[...GOALS, ...LEVELS, ...PAINS, UNSURE].map((o) => o.reply), AGE_REPLY, PAINS_FULL];
+  const replies: string[] = [...[...GOALS, ...LEVELS, ...PAINS, UNSURE].map((o) => o.reply), AGE_REPLY, FLOOR_REPLY, PAINS_FULL, PICKED];
   it("is one short line, dry, with nothing he does not measure and nothing that is not a word of ours", () => {
     for (const r of replies) {
       expect(r.split(/\s+/).length, r).toBeLessThanOrEqual(12);
@@ -212,7 +202,7 @@ describe("what he says back", () => {
   it("says why the rest have gone down, once three are ticked: he starts with the first, whichever they are", () => {
     expect(PAINS_FULL).toBe("Three will do.\nI’ll start with the first.");
     for (const p of PAINS) for (const q of PAINS) if (p !== q) expect(firstSkill([p.id, q.id])).toBe(p.trait);
-    expect(readFileSync(path.join(__dirname, "../app/welcome/FirstRun.tsx"), "utf8")).toContain("full ? PAINS_FULL :");
+    expect(readFileSync(path.join(__dirname, "../app/welcome/FirstRun.tsx"), "utf8")).toMatch(/full \? PAINS_FULL :/);
   });
   it("promises only what a recording is really counted for", () => {
     /* each is a number in the results: fillers, words a minute, restarts, where the pauses fall, words used again */
@@ -221,11 +211,22 @@ describe("what he says back", () => {
       ["freezing", "I’ll mark where every pause falls."], ["flat", "I’ll count the words you repeat."], ["rambling", "One claim, one example, an ending."],
     ]);
   });
-  it("never answers Under 16: the row is neutral, and pressing it changes nothing he says", () => {
+  it("answers every age the same way, Under 16 too, and the key reads back whichever it was: nothing says which of them gets in", () => {
     const run = readFileSync(path.join(__dirname, "../app/welcome/FirstRun.tsx"), "utf8");
-    expect(run).toContain("say: answers.ageBand ? AGE_REPLY : ASKS.age,");
+    expect(run).toContain("young ? FLOOR_REPLY : answers.ageBand ? AGE_REPLY : null");
+    expect(run).toContain("cta: mine(young ? AGE_FLOOR.label :");
     expect(run).toContain("answer({ ageBand: isAgeBand(band) ? band : null });");
+    /* two short sentences each, and the same second one */
+    expect(FLOOR_REPLY.split("\n")[1]).toBe(AGE_REPLY.split("\n")[1]);
     expect(AGE_FLOOR).toEqual({ id: "u16", label: "Under 16" });
+    /* the bands first, and then it, apart from them: it was where a thumb lands */
+    expect(run).toMatch(/const AGES[^=]*= \[\.\.\.AGE_BANDS\.map\([^\n]*\{ \.\.\.AGE_FLOOR, apart: true \}\];/);
+  });
+  it("says to somebody who is not sure that he will listen, over the next question, and does not make them press anything after it", () => {
+    const run = readFileSync(path.join(__dirname, "../app/welcome/FirstRun.tsx"), "utf8");
+    expect(UNSURE.label).toBe("I’m not sure yet");
+    expect(run).toMatch(/other: \{ label: UNSURE\.label, onPress: notSure \}/);
+    expect(run).toMatch(/before: unsure && !answers\.pains\.length \? UNSURE\.reply : null/);
   });
 });
 

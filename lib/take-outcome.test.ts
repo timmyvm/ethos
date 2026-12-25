@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { clockTime } from "./time-label";
 import { GUEST_TOO_BIG_COPY } from "./account-way";
-import { limitWindow, reopensAt, takeClock, takeOutcome, type TakeOutcome } from "./take-outcome";
+import { LET_IT_GO, limitWindow, reopensAt, takeClock, takeOutcome, type TakeOutcome } from "./take-outcome";
 
 /*
  * The recorder after Stop (the premium-states plan, S2): every outcome
@@ -10,64 +10,58 @@ import { limitWindow, reopensAt, takeClock, takeOutcome, type TakeOutcome } from
  */
 const now = new Date(2026, 11, 22, 15, 0, 0);
 const au = (d: Date) => clockTime(d, "en-AU");
-const base = { online: true, tries: 1, now, seconds: 6, leave: { href: "/", label: "Today" }, clock: au };
+const base = { online: true, now, seconds: 41, leave: { href: "/", label: "Today" }, clock: au, here: "phone" as const };
 const out = (o: Partial<Parameters<typeof takeOutcome>[0]> & { status: number }) => takeOutcome({ data: null, ...base, ...o });
 const words = (o: TakeOutcome) => [o.title, o.body, o.tap.label, o.tap.ariaLabel ?? "", o.play, ...o.links.map((l) => l.label)];
 
+/* "The red Delete is beside Play it, on the page that is there to say it is safe." (25 Dec) */
 describe("a take kept on this device", () => {
-  it("offline: saved, sends itself when back, Send it again waits for a connection", () => {
+  it("offline: safe, sends itself when back, and the key waits for a connection", () => {
     const o = out({ status: 0, online: false });
     expect(o.cause).toBe("offline");
     expect(o.kept).toBe(true);
-    expect(o.title).toBe("Saved on this device");
+    expect(o.title).toBe("Your 0:41 is safe");
     expect(o.body).toBe("You’re offline. It sends itself when you’re back, then lands in your Log.");
     expect(o.tap).toEqual({ kind: "send", label: "Waiting for a connection", disabled: true });
-    expect(o.links.map((l) => l.label)).toEqual(["Record a new one", "Delete this recording"]);
+    expect(o.links.map((l) => l.label)).toEqual(["Record a new one"]);
     expect(o.held).toBe(true);
   });
 
-  it("5xx through the ladder: the tries actually made, a live Send it again, Email us", () => {
-    const o = out({ status: 500, tries: 4 });
-    expect(o.cause).toBe("server");
-    expect(o.title).toBe("Saved on this device");
-    expect(o.body).toBe("The scoring server failed 4 times. Send it again now, or it sends itself next time Ethos opens.");
-    expect(o.tap).toEqual({ kind: "send", label: "Send it again", disabled: false });
-    expect(o.links.map((l) => l.label)).toEqual(["Record a new one", "Email us", "Delete this recording"]);
-    const mail = o.links.find((l) => l.kind === "email");
-    expect(mail?.href).toMatch(/^mailto:/);
-    expect(decodeURIComponent(mail?.href ?? "")).toContain("(Sent from the recorder, scoring failed)");
+  it("whatever failed, it is safe, and where: nobody is told whose fault it was or how often it was tried", () => {
+    for (const o of [out({ status: 500, tries: 4 }), out({ status: 200, tries: 1 }), out({ status: 0, tries: 4 })]) {
+      expect(o.cause).toBe("server");
+      expect(o.title).toBe("Your 0:41 is safe");
+      expect(o.body).toBe("It’s on this phone. It sends itself as soon as it can.");
+      expect(o.tap).toEqual({ kind: "send", label: "Send it now", disabled: false });
+    }
+    expect(out({ status: 500, here: "device" }).body).toBe("It’s on this device. It sends itself as soon as it can.");
   });
 
-  it("an empty body is the server failing too, said for the tries it took", () => {
-    const o = out({ status: 200, tries: 1 });
-    expect(o.cause).toBe("server");
-    expect(o.body).toBe("The scoring server failed once. Send it again now, or it sends itself next time Ethos opens.");
-  });
-
-  it("no answer while online says the server was not reached", () => {
-    expect(out({ status: 0, tries: 4 }).body).toBe(
-      "Ethos couldn’t reach the scoring server in 4 tries. Send it again now, or it sends itself next time Ethos opens."
-    );
-  });
-
-  it("503: scoring is down, the same tap and links", () => {
+  it("503: scoring is down, the same tap and the same way on", () => {
     const o = out({ status: 503, tries: 4 });
     expect(o.cause).toBe("down");
-    expect(o.title).toBe("Saved on this device");
-    expect(o.body).toBe("Scoring is down right now. Send it again, or it sends itself next time Ethos opens.");
-    expect(o.tap.label).toBe("Send it again");
-    expect(o.tap.disabled).toBe(false);
-    expect(o.links.map((l) => l.label)).toEqual(["Record a new one", "Email us", "Delete this recording"]);
+    expect(o.title).toBe("Your 0:41 is safe");
+    expect(o.body).toBe("Scoring is down right now. It’s on this phone, and it sends itself as soon as it can.");
+    expect(o.tap).toEqual({ kind: "send", label: "Send it now", disabled: false });
+    expect(o.links.map((l) => l.label)).toEqual(["Record a new one"]);
+  });
+
+  it("there is one thing in quiet words under the key at the most, and never a delete or a letter: those are on its sheet in the Log", () => {
+    for (const o of [out({ status: 0, online: false }), out({ status: 500 }), out({ status: 503 }), out({ status: 401 }), out({ status: 428 }), out({ status: 429, data: { retryAfterS: 60 } }), out({ status: 429, data: { guestFull: true } }), out({ status: 413, data: { tooBig: true } })]) {
+      expect(o.links.length, o.cause).toBeLessThanOrEqual(1);
+      expect(o.links.map((l) => l.kind), o.cause).not.toContain("delete");
+      expect(o.links.map((l) => l.kind), o.cause).not.toContain("email");
+    }
   });
 
   it("429, the day's window: when it opens, a waiting tap, Back to Today and no Record", () => {
     const o = out({ status: 429, data: { error: "That’s the practice limit for today. It resets in about 40 minutes.", retryAfterS: 2400 }, retryAfterS: 2400 });
     expect(o.cause).toBe("limit-day");
-    expect(o.title).toBe("Saved on this device");
+    expect(o.title).toBe("Your 0:41 is safe");
     expect(o.body).toMatch(/^That’s today’s practice limit\. Scoring opens again at 3:40\spm\.$/);
     expect(o.tap.label).toMatch(/^Sends at 3:40\spm$/);
     expect(o.tap.disabled).toBe(true);
-    expect(o.links).toEqual([{ kind: "leave", label: "Back to Today", href: "/" }, { kind: "delete", label: "Delete this recording" }]);
+    expect(o.links).toEqual([{ kind: "leave", label: "Back to Today", href: "/" }]);
     expect(o.sendsAt?.getTime()).toBe(new Date(2026, 11, 22, 15, 40).getTime());
   });
 
@@ -76,7 +70,7 @@ describe("a take kept on this device", () => {
     expect(o.cause).toBe("limit-hour");
     expect(o.body).toMatch(/^That’s a lot of practice in one hour\. Scoring opens again at 3:40\spm\.$/);
     expect(o.tap.label).toMatch(/^Sends at 3:40\spm$/);
-    expect(o.links.map((l) => l.label)).toEqual(["Back to Today", "Delete this recording"]);
+    expect(o.links.map((l) => l.label)).toEqual(["Back to Today"]);
   });
 
   it("429 past midnight says tomorrow, never about N hours", () => {
@@ -107,13 +101,13 @@ describe("a take kept on this device", () => {
     expect(o.title).toBe("Too long to send without an account");
     expect(o.body).toBe("Without an account, a recording can be up to 4 MB. Create an account to send a longer one.");
     expect(o.tap).toEqual({ kind: "go", label: "Create an account", disabled: false, href: "/signup" });
-    expect(o.links.map((l) => l.label)).toEqual(["Record a new one", "Delete this recording"]);
+    expect(o.links.map((l) => l.label)).toEqual(["Record a new one"]);
   });
 
   it("401 after the refresh: signed out, Sign in with the held address", () => {
     const o = out({ status: 401, email: "tim@example.com" });
     expect(o.cause).toBe("signed-out");
-    expect(o.title).toBe("Saved on this device");
+    expect(o.title).toBe("Your 0:41 is safe");
     expect(o.body).toBe("You’re signed out. This recording sends once you sign in again.");
     expect(o.tap).toEqual({ kind: "go", label: "Sign in", disabled: false, href: "/signin?email=tim%40example.com" });
     expect(out({ status: 401 }).tap.href).toBe("/signin");
@@ -170,27 +164,30 @@ describe("a take the server will never take", () => {
 /*
  * The review's must-fix: with IndexedDB refusing every open (a private
  * window, a full disk, Lockdown Mode) the outbox holds nothing, and the
- * screen said "Saved on this device" over a take only in memory. Not held,
+ * screen said it was saved over a take only in memory. Not held,
  * every line says what this screen does, and nothing a later open would.
  */
 describe("a take only this screen holds (the outbox refused it)", () => {
   const notHeld = (o: Partial<Parameters<typeof takeOutcome>[0]> & { status: number }) => out({ ...o, held: false });
-  const later = /next time Ethos opens|lands in your Log|saved on this device|Saved on this device/;
+  const later = /next time Ethos opens|lands in your Log|sends itself|on this phone|is safe/;
 
   it("offline: not sent yet, what there is to lose, and that it sends when back online", () => {
     const o = notHeld({ status: 0, online: false });
     expect(o.held).toBe(false);
-    expect(o.title).toBe("Not sent yet");
+    expect(o.title).toBe("Your 0:41 isn’t sent yet");
     expect(o.body).toBe("It’s only on this screen, so keep it open. It sends when you’re back online.");
     expect(o.tap).toEqual({ kind: "send", label: "Waiting for a connection", disabled: true });
-    expect(o.links.map((l) => l.label)).toEqual(["Delete this recording"]);
   });
 
-  it("the server failing, unreached, down: keep the screen open and send it again", () => {
-    expect(notHeld({ status: 500, tries: 4 }).body).toBe("The scoring server failed 4 times. It’s only on this screen, so keep it open and send it again.");
-    expect(notHeld({ status: 0, tries: 2 }).body).toBe("Ethos couldn’t reach the scoring server in 2 tries. It’s only on this screen, so keep it open and send it again.");
+  it("failing, unreached, down: keep the screen open and send it again", () => {
+    expect(notHeld({ status: 500, tries: 4 }).body).toBe("It’s only on this screen, so keep it open and send it again.");
+    expect(notHeld({ status: 0, tries: 2 }).body).toBe("It’s only on this screen, so keep it open and send it again.");
     expect(notHeld({ status: 503 }).body).toBe("Scoring is down right now. It’s only on this screen, so keep it open and send it again.");
-    expect(notHeld({ status: 500 }).links.map((l) => l.label)).toEqual(["Email us", "Delete this recording"]);
+  });
+
+  it("a new one takes its place, so that way on lets it go, and is asked about first", () => {
+    expect(notHeld({ status: 500 }).links).toEqual([{ kind: "delete", label: "Record a new one" }]);
+    expect(LET_IT_GO).toMatchObject({ title: "Leave without this one?", line: "It’s only on this screen, so it goes." });
   });
 
   it("a limit: it sends at the time while the screen is open, or the tap is live", () => {
@@ -210,7 +207,7 @@ describe("a take only this screen holds (the outbox refused it)", () => {
     for (const status of [0, 500, 503, 401, 428, 429]) {
       const o = notHeld({ status, online: status !== 0, data: status === 429 ? { error: "today", retryAfterS: 600 } : null });
       expect(`${o.title} ${o.body}`).not.toMatch(later);
-      expect(o.title).toBe("Not sent yet");
+      expect(o.title).toBe("Your 0:41 isn’t sent yet");
     }
   });
 });
@@ -239,7 +236,7 @@ describe("the words", () => {
         expect(w).not.toMatch(/[—–]/);
         expect(w).not.toMatch(/didn't score|Score it again|back tomorrow|about \d+ hours?/i);
         expect(w).not.toMatch(/\b(gym|workout|drill|reps?|training|confidence)\b/i);
-        expect(w).not.toMatch(/this phone/i);
+        expect(w).not.toMatch(/\bserver\b|\b\d+ (tries|times)\b/i);
       }
       expect(o.title).not.toMatch(/\.$/);
       expect(o.tap.label).not.toMatch(/\.$/);

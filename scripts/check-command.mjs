@@ -130,8 +130,8 @@ if (want("menu")) {
   await sleep(600);
   await page.keyboard.type("zzz");
   await sleep(150);
-  const none = await page.evaluate(() => document.querySelector(".command-list [role='status']")?.textContent);
-  ok("nothing found says so, as a status", /Nothing called “zzz”\./.test(none ?? ""), String(none));
+  const none = await page.evaluate(() => ({ says: document.querySelector(".command-sheet [role='status']")?.textContent, rows: [...document.querySelectorAll(".command-list [role='option']")].map((o) => o.textContent.trim()), lit: document.querySelectorAll(".command-list [aria-selected='true']").length }));
+  ok("nothing found says so, as a status, and has the four tabs under it, none of them lit", none.says === "Nothing called “zzz”" && none.rows.join() === "Today,Games,Log,You" && none.lit === 0, JSON.stringify(none));
   await page.keyboard.press("Enter");
   ok("Enter on nothing does nothing", (await menu(page)) !== null && path(page) === "/you");
   await page.keyboard.press("Escape");
@@ -227,21 +227,21 @@ if (want("tabs")) {
   await sleep(600);
   ok("and Ctrl K stays shut there", (await menu(page)) === null);
 
-  await go(page, "/settings/profile");
-  const field = page.locator('main input[type="text"], main input:not([type])').first();
+  await go(page, "/settings/account/email");
+  const field = page.locator("main input").first();
   if (await field.count()) {
     await field.focus();
     await page.keyboard.press("3");
     await sleep(400);
-    ok("a digit typed into a field is typed, not travelled", path(page) === "/settings/profile");
+    ok("a digit typed into a field is typed, not travelled", path(page) === "/settings/account/email");
   }
 
   // Never under a sheet.
-  await go(page, "/games?paywall=1", '[role="dialog"]');
+  await go(page, "/?lessons", '[role="dialog"]');
   await sleep(700);
-  await page.keyboard.press("1");
+  await page.keyboard.press("2");
   await sleep(500);
-  ok("a digit under an open sheet goes nowhere", path(page) === "/games" && (await page.locator('[role="dialog"]').count()) === 1);
+  ok("a digit under an open sheet goes nowhere", path(page) === "/" && (await page.locator('[role="dialog"]').count()) === 1);
   await context.close();
 }
 

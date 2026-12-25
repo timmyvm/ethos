@@ -2,11 +2,14 @@
 <!--
   The iPhone app's one local page (#570, capacitor.config.ts webDir and
   server.errorPath). The app loads https://speakethos.com; this shows only when
-  that cannot load: no connection, or the site down. It is in the binary, so it
-  has everything it needs on it and nothing it needs from the network: the app's
-  colours and its key, copied out of app/globals.css (lib/shells.test.ts
-  keeps them the same), the app's face (Lexend's latin cut, OFL-Lexend.txt) and
-  Demos asleep on the key, drawn from the rig by scripts/make-icons.mjs.
+  that cannot load: no connection, or the site down, on a phone that has not
+  kept it (public/sw.js keeps it from the first time it is open). It is in the
+  binary, so it has everything it needs on it and nothing it needs from the
+  network: the app's colours and its key, copied out of app/globals.css
+  (lib/shells.test.ts keeps them the same), the app's face (Lexend's latin cut,
+  OFL-Lexend.txt) and Demos on the key with the plug of his headphones in his
+  hand, drawn from the rig by scripts/make-icons.mjs. It is the same page as any
+  that did not load (components/ui/ErrorState.tsx).
 -->
 <html lang="en">
   <head>
@@ -30,13 +33,14 @@
       * { box-sizing: border-box; margin: 0; }
       html, body { height: 100%; background: var(--ground); color: var(--ink); font-family: Lexend, -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; text-rendering: geometricPrecision; }
       body { -webkit-user-select: none; user-select: none; }
-      main { display: flex; flex-direction: column; min-height: 100%; max-width: 430px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 30px) 16px calc(env(safe-area-inset-bottom) + 16px); }
+      main { display: flex; flex-direction: column; min-height: 100%; max-width: 430px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 28px) 16px calc(max(34px, env(safe-area-inset-bottom)) + 16px); }
       h1 { font-size: 30px; line-height: 37px; font-weight: 800; letter-spacing: -0.012em; }
-      p { margin-top: 8px; font-size: 18px; line-height: 1.45; letter-spacing: -0.003em; color: var(--ink-2); }
-      p span { display: block; }
+      h1, p { text-wrap: balance; }
+      p { margin-top: 4px; font-size: 17px; line-height: 25px; letter-spacing: -0.003em; color: var(--ink-2); }
 
-      /* Demos on the thing you press: he goes down with it (components/demos/OnKey.tsx) */
-      .him { display: block; width: min(400px, 100%); margin: auto auto 0; padding-top: 16px; transition: transform var(--let-go-ms) var(--let-go); pointer-events: none; }
+      /* Demos on the thing you press, in all the room there is, and he goes down with it (components/ui/StandsOn.tsx) */
+      .room { display: grid; flex: 1 1 0; min-height: 12px; place-items: end center; container-type: size; }
+      .him { display: block; width: min(318px, 100cqw, (100cqh - 16px) * 0.977); transition: transform var(--let-go-ms) var(--let-go); pointer-events: none; }
 
       /* the key: 44 of face on 4 of lip, down in one frame and up past its place in one more */
       .key {
@@ -50,7 +54,7 @@
       .key[data-down], .key[aria-busy="true"] { transform: translateY(var(--depth)); box-shadow: 0 0 0 var(--go-lip); transition: none; }
       .key[data-down]::after { inset: calc(var(--depth) * -1) 0 0 0; }
       .key:focus-visible { outline: 3px solid var(--go); outline-offset: 3px; }
-      .him:has(+ .key[data-down]), .him:has(+ .key[aria-busy="true"]) { transform: translateY(4px); transition: none; }
+      .room:has(+ .key[data-down]) > .him, .room:has(+ .key[aria-busy="true"]) > .him { transform: translateY(4px); transition: none; }
       .dots { display: none; gap: 8px; height: 24px; align-items: center; }
       .dots i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: dot 0.9s ease-in-out infinite; }
       .dots i:nth-child(2) { animation-delay: 0.15s; }
@@ -63,9 +67,9 @@
   </head>
   <body>
     <main>
-      <h1>You’re offline</h1>
-      <p><span>Ethos needs the internet to open.</span> <span>Connect, then try again.</span></p>
-      <img class="him" src="demos.svg" alt="" />
+      <h1 id="says">No signal, and nothing kept here yet</h1>
+      <p id="then">It opens by itself when you’re back.</p>
+      <div class="room"><img class="him" src="demos.svg" alt="" /></div>
       <button type="button" class="key" id="again"><span class="word">Try again</span><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span></button>
     </main>
     <script>
@@ -76,6 +80,11 @@
         var ask = function (plugin, method, options) {
           try { if (cap && cap.nativePromise) cap.nativePromise(plugin, method, options || {}).catch(function () {}); } catch (e) {}
         };
+        // A phone that has a signal is here because Ethos did not answer.
+        if (navigator.onLine) {
+          document.getElementById("says").textContent = "That one’s on me";
+          document.getElementById("then").textContent = "Ethos isn’t answering. Give it a minute.";
+        }
         // The launch screen waits for a page to say it has painted.
         ask("SplashScreen", "hide");
 

@@ -1,26 +1,19 @@
 "use client";
 
-import { CompanyKey } from "@/components/auth/CompanyKey";
+import { Way } from "@/components/auth/Way";
 
 /**
- * Google's button, as Google has it (developers.google.com/identity/branding-guidelines,
- * read again on 23 Dec 2026): white with a 1px #747775 line and #1f1f1f words, or
- * #131314, #8e918f and #e3e3e3 in the dark; their mark in its own colours, 20
- * across, 12 before the words; and one of the three things it may say. What it
- * shares with ours is what theirs leaves open: its height, its corner, and the
- * lip it goes down on, which is their own line's grey (`.google-key`).
+ * Google, as one of the ways in (components/auth/Way.tsx). The key is ours, as Apple's and the
+ * email's are; what is Google's is its mark, in its own four colours and never redrawn, and
+ * one of the three things it may say (developers.google.com/identity/branding-guidelines).
  */
-export function GoogleButton({ pending, disabled, onPress, describedBy }: { /** the browser is leaving for Google. Held down, in its own colours: a faded one is what read as dead to somebody who came back (25 Sep). */ pending: boolean; disabled?: boolean; onPress: () => void; describedBy?: string }) {
-  return (
-    <CompanyKey className="key google-key" pending={pending} disabled={disabled} onPress={onPress} describedBy={describedBy}>
-      <span className="way-in"><GoogleMark /><span>Continue with Google</span></span>
-    </CompanyKey>
-  );
+export function GoogleButton({ pending = false, off = false, onPress }: { /** the browser is leaving for Google */ pending?: boolean; /** another way in has been pressed */ off?: boolean; onPress: () => void }) {
+  return <Way data-way="google" mark={<GoogleMark />} pending={pending} off={off} onPress={onPress}>Continue with Google</Way>;
 }
 
 /** Google's G, from the artwork they give out for this button (signin-assets.zip, June 2026: the one in one sweep of colour, not the older four flat ones, which they ask nobody to use any more). A picture because theirs is: it is never redrawn, recoloured or stood on its own. */
 function GoogleMark() {
   // eslint-disable-next-line @next/next/no-img-element -- three kilobytes that are in the page already
-  return <img src={G} width={20} height={20} alt="" aria-hidden="true" draggable={false} className="block flex-none" />;
+  return <img src={G} width={20} height={20} alt="" draggable={false} />;
 }
 const G = "data:image/webp;base64,UklGRngMAABXRUJQVlA4WAoAAAAQAAAATwAATwAAQUxQSFwFAAAB8HZrt2nbtm1P6E055W5z2rZt27Zt27Zt27ZtuzPMbnvUnFJ6P9Q2cs6llIiYAHQXVQBy8bu/5FM/33nstPtZR3b+5lMvuvslEgBVwcglAzjXnd/+x5NsPvXnd99zEwCVMYkCi+/0hSMk6WYeC0S4mZPkwU/efjGQZTQKbHzK30la8WBzeDGSf3viGkDHkQRrn7uLdAt2D3Ny25OWQWUEGXjgVrI4B3Yj/3ZbQIeShEt9kyzBEUYh378JeZgEPPYYzTlSd267MVQGUCz/CGkccaE/HgMqzvdLluCoPfimVUk6ZVx+GwvHHmf4AGgfxZX3s3D0ha9flNBVcdn9NI6+8I0QdE04/w4au0e4R/QofCO0j6SVf2RhXy8luGBY8YbCN0IFXTM+xcKeXjh/YteWnftOcL5EReGboIKuisdyxo5hJP/4lgdc7dwrFy9bc+6r3vdNvydpsVDhm6GCrgmXPm3Rwcgdr7kKGq/yml2kzRW+CSroq/IzGpvDufPxawDknGTBlDOADc8+RCML3wwV9FU8jIXNRr5jE5ATGlMGLvQFxoxvhgr6iqzb495UuOt2QBZ0lAw8OfhmqKBzxnNZ2Fr4i/MjCzonxd1ehyToLLJmT3hL4fdWIGNABQTdM55IY6PxZyugGDQpuoss+k94g/PfG5Aw1Yxb01kfduaKUExW8akoDcYnIWPCaw8y6oy/FpUp3YHGeo/rQjHlt0WpM34Niinrn+h1zhtLHx1nAi58ilHl/JsKJn1nBqsLX4ncQbD0Vrcd4W1uf3nIC2l1zhtAOyScj+P8NvSTDcF9qyFdznvcig0+s78m/JpeZfwBEvqcYnDw4P7V2MaoKnwH8pRmF8RR1hc+fUokL48zTQ+alPM68KZ7TuymHe41KeOtcLrpIRO7JQ4zGp41KedNsKXpXRO7Nn5FrzL+CDIh8rL4JK0quG81ZDLBs86HFzTQeX1on5Ph0bFtzwrciVFX+BrkPjOO0PknyIVOMqqcW5eItAGLLn+Fjle+wtdoVYWfh+qf6VV03gG5R+8/0Rteioy3R6kz/gTaJXVcpJfzYLXxLsi4C62OzptDe/TMeCFLVXB2ESSsP8yos/hTVhmDpKXb6FXOvySB4jNR6mh8HhaNIeMRNFaXeCsyMm5DbwibXQs6XErrdofXOW8Jhcji/4bX0bnzXNDBFuFDNFY7d62AABlPpjXQ+OtV0IEW4VEsrC98OzIAkTV7wxtY+NN1yIMswp3cosHjalAAyHgGrYWFf7wosnRLCfeYRbDe4idImJe0ckd4Cwv33g7I0kUy8CJGsIV3RF4AivuwNNHId2wGcmoRVeBy36QHG42/Swlnq/gerYnh3PWM9QBy1iTzSbMCuMDrz9DYbLwl9OySXOS4RxNp5M5XXxmNa277kaOksdn4VSgqFQ9g6cAwkn948/2ueb41y5au2HTpWz3p87tIWrA57NRFJdUg4z2cdSCjcP7Uvh3b/3+E827BjoVPgaJadPGvWHqQ9GLBhb1YsGvh16BoTDj3Flqf+Qj3iGBv45YNklqguNReWreBPY5fEYp2xRX2skzBY3YzKHoqLrOFZXzG2e2Q0Vdxnp+zxMgKj90SGb0Vyz5I2pii8H9XRUb/BDzkKM1HY+SXNyNjSFFc8ptkiVG489iTAMXAGXjgVrL4UGFOfuGSSILBk2Dtc3eRbjGAF5I/ux2QMUoFNj717ySteHQIK0Ha128LpISRigJLbvfJAyTpZh4xF+Fmzvm/v/LyABQjlgxg453f+adTbN/1jWdePQNJMXJRBZAufo+XfurnWw6cdj/ryM7ff+V1D7nmegDICd0BVlA4IPYGAACwIgCdASpQAFAAPjEUiEKiISEYWxYAIAMEtgBXn7kBZ9Y/Hr8jPlUpz8p+5f7s/43oWS3dev538uP8d8EP6T+TPy1/KvsAfpx/o+sN5qv1f/4H+V96f0QegB/TP8J6wf+v9gj+hf5z2AP1y9Kn/h/6/4E/2n/a74DP5x/WP+v+f/cAZ2fyky0fcymUxRHg0TD/676CWch6f9gT+R/0v/ndiH9mfYc/YUr1zZ8osjhZf3geN47r5u2TXWFSycCGw9+1NIiSSp2+HNK4sEY4w2U9hbVm/4+v1Lw1gy6dA4Qj0Jx7ZHVrX0e4DoKUh2XDTCLDSZRupKyfEUnP2rokMv6jZb66DVhCpzH6O7UCaUUJQ5YTm9jp9Lzo9FXWTUQAAP7//hidO6qIKhGDAVf/7lI+ZeRXHFgu3sISCSzwMpKW/vxlVopOFdRe3yaLsMvaIEWHHAfO4cyBc/AIHR+o+xWPbFnFJhPbJAL+4btDZX8Vr65Cj4P0vS0c7nL2KTXTwLQhcoYh8ivRqBw0nrkFBmsveFfTszUY8z2T1saEPD0dMu4e4Es+eWtozau47mWGihxqia2gPK1qIM3uTHRhjTJ3dICkOnegDTFi0zkSAPYYvZV/jCU4rIEX3wIrPNl8d432+6Zs7wEYbfKk8WN39pG61cmOAyYBY4tduQh4aN9CZm0Dp/K3JouY9D/lHcjE0k5AY4WEc37CGeAbVhsZlJe5oydaI/vKz4RYQWK6VgrMIxQq05gnOMNHeCEcvdUa3kaHtBR6SeytRTSb7+VcrcBcj6QohRftuQIhzccD1WUG9bONvZdw+v5kVZQGLE8Z+fjg4SQQQDH8ipsBn8bLzcq2MxDA/CjBHn7ZPijcRWVaiKE2CQtZNh+TH1wU9U9eyubvhKlDXGaqMi12gDHvz3GRIsnQ6TISwUdHwLr6SurYrXyY1rZyrimE9tmXV9BJJ3KuVOAq3BD929LxdSTnq97IcwJvhKiMo3KqrY1d6rQyTWW+tbZYutj5vpPLnN4tv/iuWPHiCauGuAZe8XUlrbX2pI8TfAp5ZA0xlHjfPDliVEcYu/BukOsEU3JQGDHLNDR2uKS7HAgEd2vRGp5auUR/VVwHtUmZcc2BYt5TskCuC7Bll7hcYhc6U55pOe1uHyfFnth4z//BuyWzv/22EfBi8f8e6pLHDSv5bhXl+aNqKSegMuITF1rbM+QkxNF5unw44edWvF909j3xdrx7kvaSblP04XdVdM7Lvy3HrVA4IbBcaIFSWTpjmOZvZrPmi6muwSIKqvDC2+ZcwNwMRmvK62R9yjD7su8t92WZn1ktEB8GAFKfkTGozXUqnCtdYmPz/7GbpV362HvPzla4HSmX7ea3lpeCRKUhCGOyRrdie2xEQG1+PO9fx9xWvF5IpCQRKiBf3TMQE4hmn/LriF7U5RO8Rt56w24qxedix/is9JenM8q9c7PvojWjrLuPe6wBRc5HyxpN/pF0NV+dai7da3/9irsDAWUliOvFKUK7bBlsqPi3l7mbkOwEp9T+hq+tCnP2XCxTp94OtQgom6ieoVEUuxvxu3M/xKSZwZ2pVNlt9w2uLpQMc/Cqi6FMiOBjozNqSAwtHAiiWFSs09Q/4eoW0JgBMLC9haj5mkZLNLKqPcTkHucx8v4t5dKJImA5FUjwPVFFehN6yMHRnCrXVz6SuB8chfzPTalqNMuC2Dz9j481Qt1xGf+TFJXgw+HFxpb2jmg9VY0kTQUHqoZyFGkXxuoQbqC7/xFKUZzjpAq2OkkxJl8F9gqHESCoXyPDdkbFT91SVnu5xmKBNPWn7UcjWLFCGVmzjVwj4bcSNGi09XfvJCiB0qR2vFc6bSLJLT/XmTR84m3FmG8uy3ivCoC3R/sL8v7RX+/bb/7zxxLA+0RGvpQjYx6HyuZOnCO3B3p6p1F7NevlQxKjCkDNR+Xgcy+yl40xcpiA4TLPqKRkuw9PlT59eOjPkDNnDJgBRKiv279WKE4X//4rWvJbdwdFpSwv6iIdyYje2eJ2DnQr2uk9lht1rang0oTQYWORy3/kaGSjMOBLq4h6NaP7iwdXV2DxKIc4tDrhIazMqN/n5tA+NPENChcSNoF8HoCa42A2vYWU5uqhBRTNtyJ+hTtuV2J+af7oO7cmBrGcbBfiyEpo6/1JO0q34+ezlv0G+iZOJ0gtHyoiIyoLjQSxg8honz4mCOLbar4OK6g/hEgaY2ALNVnL95HsKP9IQo37NYkAXw2qXN9Ip/tnObWPPw0SdM++986i4dXq6eOXglkzvvhjbxw8iqdlnK7FElv8E5C4IHvJYiFgAoij1iSJAX5jQIr9aXl9oV+fXNMrirvHGWoPjhqglXyElf6o20K5CQrQQAA=";

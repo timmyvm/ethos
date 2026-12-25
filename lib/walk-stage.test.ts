@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BIG, FEET, stageOf, type Room } from "@/components/press/stage";
+import { BIG, FEET, stageOf, type Room } from "./walk-stage";
 
 /*
  * Where he and his words go on a walk (the first run, a skill), on every phone
@@ -35,17 +35,14 @@ describe("leaning on an answer", () => {
   it("his tail ends where the answers do", () => {
     for (const [w, tall] of PHONES) { const { him } = stageOf(phone(w, tall), "corner", 0); expect(him.x + him.size).toBe(w - 16); }
   });
-  it("beside something to look at he stands whole, at the same height", () => {
-    for (const [w, tall] of PHONES) expect(stageOf(phone(w, tall), "corner", 400, true).him.y).toBe(stageOf(phone(w, tall), "corner", 0).him.y);
-  });
 });
 
 describe("standing on the key", () => {
   it("his feet are on its top edge, over the middle of it, and he is clear of his own words", () => {
     for (const [w, tall] of PHONES) for (const said of [60, 120, 200, 260]) {
       const room = phone(w, tall);
-      const { him, feet } = stageOf(room, "key", said);
-      expect(feet).toBeCloseTo(room.key[1], 6);
+      const { him } = stageOf(room, "key", said);
+      expect(him.y + him.size * FEET).toBeCloseTo(room.key[1], 6);
       expect(him.x + him.size / 2).toBeCloseTo(room.key[0], 6);
       if (him.shown) expect(him.y - said, `${said} at ${w}x${tall}`).toBeGreaterThanOrEqual(24 - 1e-6);
     }
@@ -61,21 +58,7 @@ describe("standing on the key", () => {
 
 it("his words start at one height, whatever is on the screen and however many keys are under it", () => {
   for (const [w, tall] of PHONES) {
-    const at = [false, true].flatMap((two) => (["corner", "floor", "key"] as const).map((place) => stageOf(phone(w, tall, undefined, two), place, 0).words));
+    const at = [false, true].flatMap((two) => (["corner", "key"] as const).map((place) => stageOf(phone(w, tall, undefined, two), place, 0).words));
     expect(new Set(at).size, `${w}x${tall}`).toBe(1);
   }
-});
-
-describe("on the line the recorder has", () => {
-  it("is where the recorder has him, wherever this stage is on the phone, and his feet are over it", () => {
-    for (const [w, tall] of PHONES) {
-      /* the stage starts under the arrow, and on a tablet the column is in from the side */
-      const at = [w > 400 ? 40 : 0, 52] as const, stands = { left: w - 134, top: 292.47, width: 117.48 };
-      const { him, feet, words } = stageOf({ ...phone(w, tall), at }, "line", 90, false, stands);
-      expect(him).toEqual({ size: 117.48, x: stands.left - at[0], y: stands.top - at[1], shown: true });
-      expect(feet).toBeCloseTo(him.y + him.size * FEET, 6);
-      /* and what he says starts where it does on the key */
-      expect(words).toBe(stageOf(phone(w, tall), "key", 90).words);
-    }
-  });
 });

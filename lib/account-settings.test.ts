@@ -50,7 +50,7 @@ import {
   appleLinkWords,
   accountView,
   appleStillBills,
-  setPasswordLine,
+  waysNow,
   changeEmail,
   changePassword,
   linkGoogle,
@@ -109,7 +109,7 @@ describe("what a failed Link Apple says", () => {
 
 describe("what the account holds", () => {
   it("reads an email account: a password, no Google", () => {
-    expect(accountView(EMAIL_USER)).toEqual({ kind: "account", email: "tim@example.com", pendingEmail: null, google: false, apple: false, password: true, guestLogin: false });
+    expect(accountView(EMAIL_USER)).toEqual({ kind: "account", email: "tim@example.com", pendingEmail: null, pendingSince: null, google: false, apple: false, password: true, guestLogin: false });
   });
 
   it("reads an account made with Apple as having no password until one is set (plan C2)", () => {
@@ -122,10 +122,10 @@ describe("what the account holds", () => {
     expect(accountView({ email: "a@b.co", is_anonymous: false, identities: [], app_metadata: { providers: ["apple"] } })).toMatchObject({ apple: true, password: false });
   });
 
-  it("names the ways in on the set-a-password line", () => {
-    expect(setPasswordLine({ google: true, apple: false })).toBe("To sign in with your email as well as Google.");
-    expect(setPasswordLine({ google: false, apple: true })).toBe("To sign in with your email as well as Apple.");
-    expect(setPasswordLine({ google: true, apple: true })).toBe("To sign in with your email as well as Apple and Google.");
+  it("names the ways they sign in now, for the page where they get a first password", () => {
+    expect(waysNow({ google: true, apple: false })).toBe("Google");
+    expect(waysNow({ google: false, apple: true })).toBe("Apple");
+    expect(waysNow({ google: true, apple: true })).toBe("Apple and Google");
   });
 
   it("knows an account the guest login made, by the server's flag and its own address (docs/guest-login.md)", () => {

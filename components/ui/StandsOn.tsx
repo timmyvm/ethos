@@ -1,0 +1,44 @@
+"use client";
+
+import { useEffect, useRef, type ReactNode } from "react";
+import { Demos, type DemosHandle, type DemosPose } from "@/components/demos/Demos";
+
+/** He has come up with the key, and it can be seen that it is him who is saying no. */
+const NO_MS = 160;
+
+/**
+ * Demos on the one key of a page that has nothing else on it, in all the room the words above leave
+ * him: 326 from his ears to his feet at the most, and nowhere at all where there is not a hundred. He
+ * goes down with the key and comes up with it. It is what holds a page that failed, that is not there,
+ * or that waits, and it goes last in a column that has the height of the phone.
+ *
+ *   <StandsOn pose="unplugged" says={<Key tone="quiet">Write to us</Key>}><Key onClick={again}>Try again</Key></StandsOn>
+ *
+ * What comes under the key later (`says`, with `open`) makes its own room there, and he and the key
+ * ride up on it.
+ */
+export function StandsOn({ pose, no = 0, children, says, open = true }: {
+  pose: DemosPose;
+  /** Each time this goes up he shakes his head, once: no, still not. */
+  no?: number;
+  /** The key. */
+  children: ReactNode;
+  /** One thing in quiet words under it. */
+  says?: ReactNode;
+  /** Whether that is there yet. */
+  open?: boolean;
+}) {
+  const him = useRef<DemosHandle>(null);
+  useEffect(() => {
+    if (!no) return;
+    const id = window.setTimeout(() => him.current?.beat("no"), NO_MS);
+    return () => window.clearTimeout(id);
+  }, [no]);
+  return (
+    <>
+      <div className="stands-room" data-gap-stage=""><span className="stands-him"><Demos ref={him} pose={pose} size="100%" /></span></div>
+      {children}
+      {says ? <div className="stands-says" data-open={open ? "" : undefined} inert={!open}><div>{says}</div></div> : null}
+    </>
+  );
+}

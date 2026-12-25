@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fmtRaw } from "./trait-readings";
+import { PLACE_FROM, fmtRaw, placeWords } from "./trait-readings";
 
 describe("fmtRaw", () => {
   it("keeps one decimal under ten and drops it above", () => {
@@ -14,5 +14,24 @@ describe("fmtRaw", () => {
     expect(fmtRaw(1)).toBe("1.0");
     expect(fmtRaw(0)).toBe("0");
     expect(fmtRaw(NaN)).toBe("0");
+  });
+});
+
+describe("a percentile says which way is up, and what it is against (#471)", () => {
+  const place = (id: Parameters<typeof placeWords>[0]["id"], percentile: number) => placeWords({ id, percentile });
+  it("says where you sit in words, the right way up for every trait", () => {
+    expect(place("fillers", 93)).toBe("Fewer than 93 in 100 people");
+    expect(place("repairs", 60)).toBe("Fewer than 60 in 100 people");
+    expect(place("pause", 58)).toBe("More than 58 in 100 people");
+    expect(place("range", 68)).toBe("More varied than 68 in 100 people");
+    expect(place("pace", 72)).toBe("Nearer an easy pace than 72 in 100 people");
+  });
+  it("never claims everyone or no one", () => {
+    expect(place("fillers", 100)).toContain("than 99 in 100");
+    expect(place("fillers", 0)).toContain("than 1 in 100");
+  });
+  it("is an estimate, from research and not from the people on Ethos", () => {
+    expect(PLACE_FROM).toBe("Estimated from published research");
+    for (const id of ["fillers", "repairs", "pause", "range", "pace"] as const) expect(place(id, 80)).not.toMatch(/leaderboard|rank|users|percentile/i);
   });
 });

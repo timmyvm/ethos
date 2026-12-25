@@ -43,15 +43,16 @@ describe("terracotta is the tap's (#448)", () => {
   it("the recorder's last ten seconds warn in red, never in the colour of a key", () => {
     expect(LATE_S).toBe(10);
     expect(readFileSync("app/rep/page.tsx", "utf8")).toMatch(/late=\{live && config\.maxSeconds - seconds <= LATE_S\}/);
-    expect(readFileSync("components/rep/Minute.tsx", "utf8")).toContain('data-late={late ? "" : undefined}');
+    expect(readFileSync("components/rep/Stage.tsx", "utf8")).toContain('data-late={late ? "" : undefined}');
     expect(readFileSync("app/globals.css", "utf8")).toMatch(/\.clock\[data-late\] \{ color: var\(--bad-ink\); \}/);
   });
 
   it("Hostile's do too: it is the recorder's clock and the recorder's red key", () => {
-    const hostile = readFileSync("app/hostile/page.tsx", "utf8");
-    expect(hostile).toContain("late={live && turnSeconds(turn) - take.seconds <= LATE_S}");
-    expect(hostile).toMatch(/<RecordKey [^>]*state=\{live \? "live"/);
-    expect(hostile).not.toMatch(/terracotta|className="clock/);
+    expect(readFileSync("app/hostile/page.tsx", "utf8")).toContain("late={live && turnSeconds(turn) - take.seconds <= LATE_S}");
+    const floor = readFileSync("components/hostile/Floor.tsx", "utf8");
+    expect(floor).toMatch(/<p className="clock [^"]*"[^>]* data-late=\{p\.late \? "" : undefined\}/);
+    expect(floor).toMatch(/<RecordKey [^>]*state=\{key\.current\}/);
+    expect(floor).not.toMatch(/terracotta/);
   });
 });
 
@@ -65,25 +66,23 @@ const rule = (selector: string): string => {
 describe("the marks on their words are shapes, not only colours (#453)", () => {
   /* A filler's and a vague word's underline were both a 3px bar once, told
      apart by rose against violet alone. */
-  it("a filler is a filled chip, and a word to change is a line under it", () => {
+  it("a filler is a filled chip, and a word with a better one has a line under it", () => {
     expect(rule(".um")).toMatch(/background: var\(--um\);/);
-    const line = rule(".words .tw[data-word-mark]");
+    const line = rule(".words [data-better] > u");
     /* the long way: an older iPhone throws the short one away for having a thickness in it */
-    expect(line).toMatch(/text-decoration-line: underline; text-decoration-color: var\(--violet-ink\); text-decoration-thickness: 2px;/);
+    expect(line).toMatch(/text-decoration-line: underline; text-decoration-color: var\(--[a-z-]+\); text-decoration-thickness: 2px;/);
     expect(line).not.toMatch(/background/);
   });
 
-  it("a pause says its seconds, filled when it did its job and hollow when it did not", () => {
-    expect(rule(".words .hush")).toMatch(/background: var\(--blue-tint\);/);
-    expect(rule(".words .hush[data-miss]:not([data-lit])")).toMatch(/background: none; box-shadow: inset 0 0 0 1\.5px var\(--edge\);/);
-    expect(readFileSync("components/result/Words.tsx", "utf8")).toContain("{p.len.toFixed(1)}s");
+  it("a pause is a chip with its seconds in it", () => {
+    expect(rule(".chip[data-pause]")).toMatch(/background: var\(--blue-tint\);/);
+    expect(readFileSync("components/press/Player.tsx", "utf8")).toContain('{len.toFixed(1)}s<span className="sr-only"> of quiet</span>');
   });
 
   it("a screen reader is told which, in words", () => {
     const words = readFileSync("components/result/Words.tsx", "utf8");
-    expect(words).toContain('filler: ", filler"');
-    expect(words).toContain('vague: ", vague"');
-    expect(words).toContain('repeat: ", said 3 or more times"');
-    expect(words).toContain("pause, {PAUSE_WHY_WORDS[why]}");
+    expect(words).toContain('<span className="sr-only">, counted</span>');
+    expect(words).toContain('<span className="sr-only">, has a better one</span>');
+    expect(words).toContain("<PauseChip len={w.len}");
   });
 });

@@ -124,7 +124,7 @@ if (want("bench")) {
   {
     const { context, page } = await open({ app: false, ua: VIDEO_WEB });
     const got = await bench(page);
-    ok("browser that offers Video: no camera bench there either, and Think time is", !got.link && !got.words && got.switches.includes("Think time"), JSON.stringify(got));
+    ok("browser that offers Video: no camera bench there either, and Half a minute to think is", !got.link && !got.words && got.switches.includes("Half a minute to think"), JSON.stringify(got));
     await context.close();
   }
 }
@@ -191,7 +191,7 @@ if (want("sweep")) {
   const { context, page, errors } = await open({ app: true, ua: IPHONE });
   const screens = [
     "/", "/lessons", "/games", "/history", "/you", "/shop", "/say", "/boss", "/hostile", "/interview", "/upload", "/lessons/the-cold-open", "/practice/pause", "/settings",
-    "/settings/profile", "/settings/profile/goal", "/settings/account", "/settings/account/email", "/settings/account/password", "/settings/notifications", "/settings/plan",
+    "/settings/practice/goal", "/settings/account", "/settings/account/email", "/settings/account/password", "/settings/notifications", "/settings/plan",
     "/settings/practice/daily", "/settings/practice/focus", "/settings/appearance", "/settings/data", "/settings/data/stored", "/settings/help",
   ];
   for (const where of screens) {

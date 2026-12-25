@@ -5,7 +5,8 @@ import type { RepRow } from "./client-data";
 import { lifeOf, type Filed } from "./life";
 import { skillRows as resultRows } from "./numbers";
 import { computeMetrics } from "./metrics";
-import { FIVE, JUDGED, LINE_BARS, ROW_BARS, TO_COME, UNIT, WORTH, lessonNext, placed, practiseHref, practiseLabel, printed, readingOf, sinceDayOne, skillLine, skillRows, waysOf } from "./trait-sheet";
+import { BAND_WORD, bandOf } from "./dimension-rows";
+import { FIVE, JUDGED, LINE_BARS, ROW_BARS, UNIT, WORTH, bandIn, barsOf, lessonNext, placed, practiseHref, practiseLabel, printed, readingOf, sinceDayOne, skillLine, skillRows, waysOf } from "./trait-sheet";
 
 const SAID = "The best part of my week was a long walk by the river with my sister after work on Friday, talking about nothing much.";
 let made = 0;
@@ -55,7 +56,30 @@ describe("one number a skill, by the minute", () => {
   });
 });
 
+/* Fillers went down and Pausing up, and nothing said that both were good: a number with a unit and no meaning. */
+describe("how it went, in one word", () => {
+  it("is the word its recording's own page has for it, off the score it got there", () => {
+    const r = rep({ dimensions: { tier1: { fillers: 78, pause: 61, repairs: 70, pace: 32, range: 49.6 }, anchors: {}, tier2: { structure: { score: 71.6 } } } as never });
+    expect(FIVE.map((key) => [key, BAND_WORD[bandIn(key, r)!]])).toEqual(expect.arrayContaining([["fillers", "Strong"], ["pause", "Okay"], ["repairs", "Strong"], ["pace", "Work on this"], ["range", "Okay"]]));
+    expect(bandIn("structure", r)).toBe(bandOf(72));
+  });
+  it("is the newest recording's that has a number for it, and none where that one was not scored for it", () => {
+    const scored = rep({ dimensions: { tier1: { fillers: 80 }, anchors: {}, tier2: null } as never });
+    expect(skillRows(["fillers"], [rep(), scored], null)[0].band).toBe("strong");
+    expect(skillRows(["fillers"], [scored, rep()], null)[0].band).toBeNull();
+    expect(skillRows(["fillers"], [], null)[0].band).toBeNull();
+  });
+});
+
 describe("which way it has gone since day one", () => {
+  it("says what it was on day one for every one of the five, and only whether it is better", () => {
+    const one = rep({ filler_count: 9, wpm: 180 });
+    const [fillers, pace, pause] = skillRows(["fillers", "pace", "pause"], [one, rep({ filler_count: 2, wpm: 182 })], one);
+    expect(fillers.since).toEqual({ says: "9.0 on day 1", good: true });
+    expect(pace.since).toEqual({ says: "180 on day 1", good: false });
+    expect(pause.since).toEqual({ says: "1.0 on day 1", good: false });
+    expect(skillRows(["fillers"], [one], one)[0].since).toBeNull();
+  });
   it("is said in words, and only when it is better", () => {
     expect(sinceDayOne("fillers", 2.8, 9.3)).toBe("Down from 9.3 on day 1");
     expect(sinceDayOne("fillers", 9.3, 2.8)).toBeNull();
@@ -168,6 +192,20 @@ describe("a skill all the way", () => {
 describe("its line in the row", () => {
   const rows = Array.from({ length: 60 }, (_, i) => rep({ filler_count: Math.max(0, 12 - Math.floor(i / 5)) }));
   const bars = (some: RepRow[], ways: ReturnType<typeof waysOf> | null = waysOf(some)) => skillRows(["fillers"], some, some[0] ?? null, ways)[0].bars;
+  /* Twenty two recordings at 60 to 64 different words in a hundred were one block of the same bar. */
+  it("stands on a floor a little under the lowest of them, so what is seen is what changed", () => {
+    const steady = barsOf("range", [62, 60, 64, 61]);
+    expect(Math.min(...steady)).toBeLessThan(0.4);
+    expect(Math.max(...steady) - Math.min(...steady)).toBeGreaterThan(0.1);
+    /* a small change is still drawn as a small one, and never stretched into a big one */
+    expect(Math.max(...steady)).toBeLessThan(0.7);
+    /* none at all is none at all: there is no floor under nothing */
+    expect(barsOf("fillers", [12, 6, 0])).toEqual([1, 0.5, 0]);
+    /* all the same is a low even line, and one by itself has nothing to be held against */
+    expect(new Set(barsOf("pace", [150, 150, 150])).size).toBe(1);
+    expect(barsOf("pace", [150])).toEqual([0.5]);
+    for (const key of [...FIVE, ...JUDGED]) for (const b of barsOf(key, [3, 90, 41, 0, 200])) { expect(b).toBeGreaterThanOrEqual(0); expect(b).toBeLessThanOrEqual(1); }
+  });
   it("is a bar for each recording while there is room, and then the same whole way as its sheet, in fewer steps", () => {
     expect([0, 1, 2, 22, 60].map((n) => bars(rows.slice(0, n)).length)).toEqual([0, 1, 2, ROW_BARS, ROW_BARS]);
     expect(bars(rows.slice(0, 1))[0]).toBeGreaterThan(0);
@@ -192,8 +230,8 @@ describe("its line in the row", () => {
   it("stands on a floor, there and on the sheet, because each bar is a recording and not a voice", () => {
     expect(readFileSync("components/you/Five.tsx", "utf8").match(/<Line stands /g)).toHaveLength(2);
   });
-  it("says which way it has gone to somebody who cannot see it", () => {
-    expect(readFileSync("components/you/Five.tsx", "utf8")).toMatch(/aria-label=\{`\$\{row\.name\}, [^\n]*row\.better \? `\. \$\{row\.better\}` : ""/);
+  it("says how it went to somebody who cannot see it", () => {
+    expect(readFileSync("components/you/Five.tsx", "utf8")).toMatch(/aria-label=\{`\$\{row\.name\}, [^\n]*row\.band \? `\. \$\{BAND_WORD\[row\.band\]\}` : ""/);
   });
 });
 
@@ -204,20 +242,26 @@ describe("what the sheet says about it", () => {
       expect(UNIT[key], key).toBeTruthy();
       expect(`${WORTH[key]} ${UNIT[key]}`, key).not.toMatch(/—|\bconfidence\b|\breps?\b/i);
     }
-    for (const key of FIVE) expect(TO_COME[key], key).toBeTruthy();
   });
   it("places the five in words that say which way is better, and always with what that is against (#471)", () => {
     const p = placed("fillers", [rep()])!;
-    expect(p).toMatch(/^Fewer ums and uhs than \d+ in 100 speakers, estimated from published research\.$/);
+    expect(p).toMatch(/^Fewer than \d+ in 100 people$/);
     expect(p).not.toMatch(/percentile|\d+(st|nd|rd|th)\b/);
+    expect(readFileSync("components/you/Five.tsx", "utf8")).toMatch(/\{where\}<\/p><p className="text-caption text-ink-2">\{PLACE_FROM\}<\/p>/);
     expect(placed("structure", [rep()])).toBeNull();
     expect(placed("pace", [])).toBeNull();
+  });
+  /* A first recording said "3.1 a minute, Work on this" and right under it "More than 80 in 100 people". */
+  it("never beside the word that says there is work to do", () => {
+    const scored = (score: number) => rep({ filler_count: 1, dimensions: { tier1: { fillers: score }, anchors: {}, tier2: null } } as never);
+    expect(placed("fillers", [scored(90)])).toMatch(/^Fewer than/);
+    expect(placed("fillers", [scored(20)])).toBeNull();
   });
   /* Somebody opened Pausing after one recording and read "More pauses between sentences than 4 in 100 speakers": the bottom four, said as praise. */
   it("only when it is good news, so nobody is told they are near the bottom", () => {
     const pauses = (n: number) => rep({ pauses: Array.from({ length: n }, (_, i) => ({ t: 3 + i * 5, len: 1.2, kind: "pre" as const })) });
     expect(placed("pause", [pauses(1)])).toBeNull();
-    expect(placed("pause", [pauses(6)])).toMatch(/^More pauses between sentences than [5-9]\d in 100 speakers/);
+    expect(placed("pause", [pauses(6)])).toMatch(/^More than [5-9]\d in 100 people$/);
     const said = [...Array.from({ length: 12 }, (_, i) => pauses(i)), rep({ wpm: 60 }), rep({ wpm: 240 }), rep({ fillers: Array.from({ length: 9 }, (_, i) => ({ word: "um", t: i })) }), rep({ dimensions: { tier1: { repairs: 0 }, anchors: {}, tier2: null } as never })];
     for (const r of said) for (const key of FIVE) { const line = placed(key, [r]); if (line) expect(Number(line.match(/than (\d+) in 100/)![1])).toBeGreaterThanOrEqual(50); }
   });

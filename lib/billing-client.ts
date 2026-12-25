@@ -5,8 +5,11 @@
  *
  * Each call carries this session's token and answers a discriminated
  * result instead of throwing: `{ ok: true, ... }`, or `{ ok: false,
- * status, error }` where `error` is the server's own sentence (short and
- * safe to show as it is) or a calm one of ours. A network failure or a
+ * status, error }` where `error` is one short sentence to show as it is,
+ * which stands on the one line over a key of a narrow phone
+ * (components/premium/Said.tsx). A no about the person or their plan (a
+ * 4xx) is the server's own; when it is the server that failed (a 5xx) what
+ * it says is for its log, and the line is ours. A network failure or a
  * request that hangs past `TIMEOUT_MS` is status 0. Nothing here polls:
  * sync asks Stripe and is rate limited, so it is called once, on a
  * return from Checkout or the portal.
@@ -52,23 +55,23 @@ export type PortalResult = { ok: true; url: string } | BillingFailure;
 /** sync, cancel and resume: the plan as the server now has it. */
 export type PlanResult = { ok: true; billing: BillingRow | null; premium: boolean } | BillingFailure;
 
-export const OFFLINE = "The server didn’t answer. Check your connection and try again.";
+export const OFFLINE = "No answer. Check your connection.";
 export const NO_SESSION = "You’re signed out. Sign in, then try again.";
 export const NEEDS_ACCOUNT = "Premium needs an account. Make one and everything you’ve practised stays.";
 /** Checkout's `{ manage: "apple" }`: the account's plan is the App Store's. */
-export const APPLE_MANAGED = "Your plan is billed by Apple. Manage it in your Apple Account’s subscriptions.";
+export const APPLE_MANAGED = "You have Premium already, with Apple.";
 /** Checkout asked for inside the app: refused before any request. */
 export const CHECKOUT_NOT_IN_APP = APP_PAYWALL_COPY.unavailable;
 /** The portal, or resuming a plan set to end, asked for inside the app: refused before any request. */
 export const PAYMENTS_NOT_IN_APP = "Your plan’s payments can’t be changed in the app.";
 
-/** The server's own fallbacks, for an answer that carries no sentence. */
+/** What is said when it was not the person's doing, or the answer carries no sentence. */
 const FALLBACK = {
-  checkout: "Checkout didn’t open, and nothing was charged. Try again in a minute.",
-  portal: "Your plan’s page didn’t open. Try again in a minute.",
+  checkout: "It didn’t open. Nothing was charged.",
+  portal: "Stripe didn’t open. Try again in a minute.",
   sync: "Your plan didn’t load. Try again in a minute.",
-  cancel: "Your plan didn’t cancel. Try again in a minute.",
-  resume: "Your plan didn’t change. Try again in a minute.",
+  cancel: "It didn’t cancel. Try again in a minute.",
+  resume: "Nothing changed. Try again in a minute.",
 } as const;
 
 type Route = keyof typeof FALLBACK;
@@ -123,7 +126,7 @@ async function post(route: Route, body?: Record<string, unknown>): Promise<Answe
     if (route !== "checkout" && route !== "portal") forgetProfile();
     return { ok: true, status: res.status, body: json };
   }
-  const error = typeof json.error === "string" && json.error.trim() ? json.error.trim() : FALLBACK[route];
+  const error = res.status < 500 && typeof json.error === "string" && json.error.trim() ? json.error.trim() : FALLBACK[route];
   return {
     ok: false,
     status: res.status,

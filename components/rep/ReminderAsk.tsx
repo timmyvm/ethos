@@ -2,12 +2,11 @@
 
 /**
  * The reminder, asked for on the way out of the day's first scored recording,
- * when this phone has none the server holds (lib/reminder-ask.ts, #430, #554): the
- * hour they have just spoken at, as one key to change and one to say yes. In an
- * iPhone's Safari it says once what would make it possible: how to put Ethos on the
- * Home Screen. Where they turned notifications off it is not asked at all, because
- * nothing on this screen could change that; it is only said to somebody who has just
- * been asked by the phone and said no.
+ * when this phone has none the server holds (lib/reminder-ask.ts, #430, #554): what it
+ * will look like, the hour they have just spoken at, as one row that changes it, and him
+ * on the key that says yes. Where nothing could ring it is never asked at all: there is
+ * no key here that would change that. What is said about a phone that refuses is said to
+ * somebody who has just been asked by it and said no.
  *
  * Whether it is due is decided once, as the results open, because the tap has to
  * raise the phone's own prompt inside itself and the registration it subscribes
@@ -19,32 +18,28 @@
  */
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
-import { Ask, plainLine } from "@/components/press/Bubble";
-import { Foot, Go, TOP } from "@/components/press/Flow";
+import { Go, TOP } from "@/components/press/Flow";
 import { Key } from "@/components/press/Key";
 import { Notice } from "@/components/press/Notice";
-import { Stand } from "@/components/press/Stand";
+import { UNPLUGGED } from "@/components/ui/ErrorState";
+import { StandsOn } from "@/components/ui/StandsOn";
 import { dayKey } from "@/lib/days";
 import { inAppBrowser } from "@/lib/in-app";
 import { haptic } from "@/lib/haptics";
 import { isNativeApp } from "@/lib/native";
 import { readPrefs } from "@/lib/prefs";
 import { saveAccountHour } from "@/lib/reminder-account";
-import { ASK_COPY, askHour, askHours, askPlatform, askedOn, clearNotNow, declined, deniedLine, homeScreenSteps, installTold, markAnswered, markAsked, markInstallTold, markNotNow, markSwitchedOff, markUnanswered, notificationState, reminderAsk, restUntil, settleUnanswered, type AskKind } from "@/lib/reminder-ask";
+import { ASK_COPY, askHour, askHours, askPlatform, askedOn, clearNotNow, declined, deniedLine, markAnswered, markAsked, markNotNow, markSwitchedOff, markUnanswered, notificationState, reminderAsk, restUntil, settleUnanswered } from "@/lib/reminder-ask";
 import { reminderCopy, type LastTake } from "@/lib/reminder-copy";
 import { armedHere, armInTap, readyRegistration, type ArmResult } from "@/lib/reminders";
 import type { Cue } from "@/lib/carried-cue";
 import { testerNote } from "@/lib/tester-signal";
 import { useWindowLabel } from "@/lib/time-label";
 import { curly } from "@/lib/typeset";
-import { knock } from "@/lib/welcome-steps";
 
 interface ReminderDue {
-  kind: AskKind;
   /** the hour first offered: the one already chosen, else this recording's */
   hour: number;
-  /** that hour was already chosen (the introduction, Settings, the account) */
-  chosen: boolean;
   ios: boolean;
   hours: number[];
   reg: ServiceWorkerRegistration | null;
@@ -59,24 +54,24 @@ export function useReminderDue({ scored, firstToday, startedAt }: { scored: bool
     const plat = askPlatform();
     /* one shown on an earlier day that got no answer was a Not now */
     settleUnanswered(today);
-    const kind = reminderAsk({
+    if (!reminderAsk({
       scored, firstToday, armed: armedHere(prefs), declined: declined(), notifications: notificationState(),
-      push: plat.push, ios: plat.ios, standalone: plat.standalone, askedOn: askedOn(), today, restUntil: restUntil(),
-      installTold: installTold(), inApp: inAppBrowser(navigator.userAgent) !== null,
+      push: plat.push, askedOn: askedOn(), today, restUntil: restUntil(), inApp: inAppBrowser(navigator.userAgent) !== null,
       /* the iPhone app's reminder is the phone's own, set in Settings (#570) */
       native: isNativeApp(),
-    });
-    if (!kind) return;
-    const hour = askHour(new Date(startedAt || Date.now()), prefs.reminderHour, prefs);
-    setDue({ kind, hour, chosen: prefs.reminderHour === hour, ios: plat.ios, hours: askHours(prefs), reg: null });
-    if (kind === "ask") void readyRegistration().then((reg) => setDue((d) => (d ? { ...d, reg } : d)));
+    })) return;
+    setDue({ hour: askHour(new Date(startedAt || Date.now()), prefs.reminderHour, prefs), ios: plat.ios, hours: askHours(prefs), reg: null });
+    void readyRegistration().then((reg) => setDue((d) => (d ? { ...d, reg } : d)));
     // Once: the recording does not change under its results.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return due;
 }
 
-type Status = "ask" | "saving" | "saved" | "failed" | "denied" | "install";
+type Status = "ask" | "saving" | "saved" | "failed" | "denied";
+
+/** There is no bar over it, and its first line is where every other page of the walk has its own. */
+const UP = { paddingTop: `calc(${TOP} + min(4px, 0.4cqh))` };
 
 /** Everything after its first sentence, for a screen whose title is that sentence. */
 const rest = (line: string) => line.replace(/^[^.]*\.\s*/, "");
@@ -84,7 +79,7 @@ const rest = (line: string) => line.replace(/^[^.]*\.\s*/, "");
 export function ReminderAsk({ due, last, cue, busy = false, onDone }: { due: ReminderDue; /** pressed, and what comes next is still being read */ busy?: boolean; /** the one they have just made, and what they carry out of it: what tomorrow's says is worked out from them (lib/reminder-copy.ts) */ last: LastTake | null; cue: Pick<Cue, "kind" | "word" | "last"> | null; onDone: () => void }) {
   const hourLabel = useWindowLabel();
   const [hour, setHour] = useState(due.hour);
-  const [status, setStatus] = useState<Status>(due.kind);
+  const [status, setStatus] = useState<Status>("ask");
   const head = useRef<HTMLHeadingElement>(null);
   const asks = status === "ask" || status === "saving" || status === "failed";
   useEffect(() => { head.current?.focus({ preventScroll: true }); }, [asks]);
@@ -92,9 +87,7 @@ export function ReminderAsk({ due, last, cue, busy = false, onDone }: { due: Rem
   useEffect(() => {
     const today = dayKey(new Date());
     markAsked(today);
-    if (due.kind === "ask") markUnanswered(today);
-    if (due.kind === "install") { markInstallTold(); testerNote("Reminder: Home Screen steps shown"); }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    markUnanswered(today);
   }, []);
 
   /* They have gone on. What they asked for may still be saved, and it is not said, or felt, on the page they are on by then. */
@@ -124,48 +117,38 @@ export function ReminderAsk({ due, last, cue, busy = false, onDone }: { due: Rem
 
   const label = hourLabel(hour);
   if (!asks) {
-    /* On an iPhone's browser there is nothing to say yes to here, so it is not asked. */
-    const title = status === "saved" ? "That’s set" : status === "denied" ? "Notifications are off" : "I can nudge you tomorrow";
-    const steps = homeScreenSteps();
-    const line = curly(status === "saved" ? `Tomorrow, ${label}. I’ll come and find you.` : status === "denied" ? `${rest(deniedLine(due.ios))} Then I can knock.` : `Only from your Home Screen. ${steps[0].toUpperCase()}${steps.slice(1)}`);
+    const line = curly(status === "saved" ? `Tomorrow, ${label}. I’ll come and find you.` : `${rest(deniedLine(due.ios))} Then I can knock.`);
     return (
-      <>
-        <div data-reminder-ask={status} className="flex min-h-0 flex-1 flex-col overflow-y-auto" style={{ padding: `${TOP} var(--gutter) 18px` }}>
-          <h1 ref={head} tabIndex={-1} className="topic" style={{ marginTop: "min(26px, 3cqh)", outline: "none" }}>{title}</h1>
-          <p className="tip" role="status" style={{ marginTop: 8, textWrap: "balance" }}>{line}</p>
-          <Stand pose={status === "saved" ? "pleased" : "neutral"} arrive={status !== "saved"} />
+      <div key="told" data-reminder-ask={status} className="flow-stands" style={UP}>
+        <div className="flow-stands-words">
+          <h1 ref={head} tabIndex={-1} className="topic rise" style={{ outline: "none" }}>{status === "saved" ? "That’s set" : "Notifications are off"}</h1>
+          <p className="tip rise" role="status" style={{ marginTop: 8, textWrap: "balance", "--i": 1 } as CSSProperties}>{line}</p>
         </div>
-        <Foot><Go key={status} onClick={onDone}>Continue</Go></Foot>
-      </>
+        <StandsOn pose={status === "saved" ? "pleased" : UNPLUGGED}><Go onClick={onDone}>Continue</Go></StandsOn>
+      </div>
     );
   }
-  /* The same words and the same picture as the introduction's (app/welcome), with what tomorrow's would really say. */
-  const { quietFrom, quietTo } = readPrefs();
+  /* what tomorrow's would really say */
   const now = new Date();
-  const say = `${due.chosen ? "Your reminder isn’t on yet.\n" : ""}${knock({ hour, quietFrom, quietTo, now })?.say ?? ASK_COPY.fresh}`;
   const { title, body } = reminderCopy({ hour, onTime: true, last, cue, day: dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)) });
   return (
-    <>
-      <div data-reminder-ask={status} className="flex min-h-0 flex-1 flex-col overflow-y-auto" style={{ padding: `${TOP} var(--gutter) 18px` }}>
-        <h1 ref={head} tabIndex={-1} className="sr-only">{plainLine(say)}</h1>
-        <div aria-hidden="true" style={{ paddingTop: "min(14px, 1.6cqh)" }}><Ask pose="clock" say={say} /></div>
-        <div className="rise relative" style={{ "--i": 4 } as CSSProperties}><Notice title={title} body={body} when={label} /></div>
-        <label className="choice rise" data-press="" style={{ marginTop: 14, "--i": 6 } as CSSProperties} aria-disabled={status === "saving" || undefined}>
+    <div key="asks" data-reminder-ask={status} className="flow-stands" style={UP}>
+      <div className="flow-stands-words">
+        <h1 ref={head} tabIndex={-1} className="topic rise" style={{ outline: "none" }}>{ASK_COPY.title}</h1>
+        <div className="rise" style={{ marginTop: "min(20px, 2.4cqh)", "--i": 2 } as CSSProperties}><Notice title={title} body={body} /></div>
+        <label className="choice rise" data-press="" style={{ marginTop: "min(14px, 1.7cqh)", "--i": 3 } as CSSProperties} aria-disabled={status === "saving" || undefined}>
           <span className="min-w-0"><span className="sr-only">{ASK_COPY.picker}</span>{label}</span>
-          <span className="aside" aria-hidden="true">Change</span>
+          <span className="aside" aria-hidden="true" style={status === "saving" ? { color: "inherit" } : undefined}>Change</span>
           {/* the phone's own wheel */}
           <select data-reminder-hour="" value={hour} disabled={status === "saving"} onChange={(e) => setHour(Number(e.target.value))} className="absolute inset-0 cursor-pointer appearance-none opacity-0">
             {due.hours.map((h) => <option key={h} value={h}>{hourLabel(h)}</option>)}
           </select>
         </label>
-        {status === "failed"
-          ? <p role="alert" className="tip" style={{ marginTop: 14, fontSize: 16, lineHeight: "24px", color: "var(--bad-ink)" }}>{curly(ASK_COPY.failed)}</p>
-          : <p className="tip" style={{ marginTop: 14, fontSize: 16, lineHeight: "24px" }}>Only on a day you haven’t talked yet.</p>}
+        <p key={status === "failed" ? "failed" : "when"} role={status === "failed" ? "alert" : undefined} className="tip rise" style={{ marginTop: 14, ...(status === "failed" ? { color: "var(--bad-ink)" } : null), "--i": status === "failed" ? 0 : 4 } as CSSProperties}>{curly(status === "failed" ? ASK_COPY.failed : ASK_COPY.line)}</p>
       </div>
-      <Foot>
+      <StandsOn pose="clock" says={<Key tone="quiet" busy={busy} onClick={goOn}>{ASK_COPY.notNow}</Key>}>
         <Key data-reminder-remind="" busy={status === "saving"} onClick={remind}>{status === "failed" ? ASK_COPY.retry : ASK_COPY.remind}</Key>
-        <Key tone="quiet" busy={busy} onClick={goOn}>{ASK_COPY.notNow}</Key>
-      </Foot>
-    </>
+      </StandsOn>
+    </div>
   );
 }

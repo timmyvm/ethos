@@ -1,23 +1,40 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useRouter } from "next/navigation";
 import type { PaywallProps } from "@/components/Paywall";
 import { trialCopyOn } from "@/lib/app-money";
 import { useAttempts } from "@/lib/attempt";
 import { currentPath } from "@/lib/billing-client";
 import { bought, buy, onBought, owe, told } from "@/lib/bought";
 import { fetchProfile } from "@/lib/client-data";
+import { triedAgain, tryOnce } from "@/lib/again";
 import { haptic } from "@/lib/haptics";
 import { forgetProfile } from "@/lib/held";
 import { bookTrialReminder, permission, remindersOffered, trialReminderAt } from "@/lib/native-reminders";
 import { PREMIUM_PRODUCT_IDS, STORE_CONFIRMED_EVENT, accountId, buyPremium, premiumOrder, products, restorePlan, type PlanOutcome, type StoreProduct } from "@/lib/native-store";
 import type { SpineFacts } from "@/lib/paywall-gives";
-import { MONEY_COPY, MONEY_KEPT_HELP, MONEY_LINES, MONEY_REFUSED_HELP, buyFailedLine, heldSpineFacts, readBusy, readPremiumWay, readSpineFacts, youreInFor, type PremiumWay, type ReminderReach } from "@/lib/paywall-v2-copy";
-import { APP_PAYWALL_COPY } from "@/lib/plan-view";
+import { MONEY_LINES, buyFailedLine, heldSpineFacts, readBusy, readSpineFacts, restoreSays, youreInFor, type MoneyLine, type ReminderReach } from "@/lib/paywall-v2-copy";
 import { PREMIUM_YEARLY } from "@/lib/premium-plans";
 import type { PeriodLike } from "@/lib/trial";
 import { withPaywall } from "@/lib/use-paywall-return";
-import { AppPages, chosen, offered, sheetKind, type Store, type StoreSays, type Unlocked } from "./AppPages";
+import { AppPages, chosen, offered, sheetKind, type Out, type Store, type Unlocked } from "./AppPages";
+
+/** StoreKit's plans, as this visit last had them. */
+let kept: StoreProduct[] = [];
+/**
+ * Asked for once the app is idle, so the sheet is whole in its first frame: the offer, the
+ * plans and their prices, and not dots that turn into them (components/LazyPaywall.tsx).
+ * They are asked for again each time it opens, because a price or a trial can change.
+ */
+export async function warmPlans(): Promise<void> {
+  const out = await products(PREMIUM_PRODUCT_IDS);
+  if (out.status === "ok") kept = premiumOrder(out.products);
+}
+
+/** What is tried again here, as lib/again.ts counts it. */
+const PRODUCTS = "Premium from the App Store";
+const BUYING = "Buying Premium";
 
 /**
  * The Premium sheet in the iPhone app, where the App Store sells it (3.1.1):
@@ -28,7 +45,8 @@ import { AppPages, chosen, offered, sheetKind, type Store, type StoreSays, type 
  * It can be put away at any moment of a purchase, and the purchase goes on without
  * it: that is kept in lib/bought.ts, and said by whichever sheet is up next.
  */
-export function AppSheet({ headline, taste, first, onClose, onUnlocked, returnTo }: PaywallProps) {
+export function AppSheet({ headline, taste, first, go, onClose, onIn, onUnlocked, returnTo }: PaywallProps) {
+  const router = useRouter();
   /* This phone's own dates, taken again whenever the app comes back to the front: a sheet left open past midnight is a day early, which is the safe way to be wrong. */
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -43,14 +61,20 @@ export function AppSheet({ headline, taste, first, onClose, onUnlocked, returnTo
     };
   }, []);
 
-  const [store, setStore] = useState<Store>("loading");
-  const [plans, setPlans] = useState<StoreProduct[]>([]);
+  const [store, setStore] = useState<Store>(() => (!kept.length ? "loading" : bought() ? "busy" : "ready"));
+  const [plans, setPlans] = useState<StoreProduct[]>(kept);
   const [picked, setPicked] = useState<string>(PREMIUM_YEARLY);
   const product = chosen(plans, picked);
   const productRef = useRef<StoreProduct | null>(null);
   productRef.current = product;
-  const [storeLine, setStoreLine] = useState<StoreSays | null>(null);
-  const [asked, setAsked] = useState(0);
+  /** The one line over the key. */
+  const [line, setLine] = useState<MoneyLine | null>(null);
+  /** StoreKit has had nothing for them more than once. */
+  const [lostAgain, setLostAgain] = useState(false);
+  /** What Restore came to, under its own name. */
+  const [restored, setRestored] = useState<string | null>(null);
+  /** A purchase that is out, since when, and how often it has been looked for. */
+  const [out, setOut] = useState<Out | null>(null);
   const [otherAccount, setOtherAccount] = useState<string | null>(null);
   const [needsAccount, setNeedsAccount] = useState(false);
   const [unlocked, setUnlocked] = useState<Unlocked | null>(null);
@@ -87,21 +111,21 @@ export function AppSheet({ headline, taste, first, onClose, onUnlocked, returnTo
   const load = useCallback(async () => {
     const out = await products(PREMIUM_PRODUCT_IDS);
     const found = out.status === "ok" ? premiumOrder(out.products) : [];
+    /* what it had is still true where it could not be asked again */
+    if (!found.length && kept.length) return;
+    kept = found;
     setPlans(found);
     setPicked((id) => (found.some((p) => p.id === id) ? id : (found[0]?.id ?? id)));
     /* A purchase that is still out, from a sheet since put away, holds this one's key down too. */
     setStore((s) => (s !== "loading" ? s : found.length === 0 ? "noProduct" : bought() ? "busy" : "ready"));
+    if (!found.length) setLostAgain(triedAgain(PRODUCTS) > 0);
   }, []);
-  /* With Premium already on, how it is cancelled and who refunds it depend on where it came from (#792, #796): undefined while that is read. */
-  const [way, setWay] = useState<PremiumWay | undefined>(undefined);
   useEffect(() => {
     let live = true;
     void load();
     fetchProfile()
       .then((p) => {
-        if (!live || !p?.premium) return;
-        setStore("have");
-        void readPremiumWay(p).then((w) => live && setWay(w));
+        if (live && p?.premium) setStore("have");
       })
       .catch(() => {
         // Unread, the sheet sells as it would; the server never sells a second plan.
@@ -113,14 +137,19 @@ export function AppSheet({ headline, taste, first, onClose, onUnlocked, returnTo
 
   const [copyOn] = useState(() => trialCopyOn());
   const offer = offered(product, copyOn);
-  const kind = sheetKind({ unlocked, store, needsAccount, storeLine });
+  const kind = sheetKind({ unlocked, store, needsAccount, out });
   const loading = store === "loading";
   const working = store === "busy" || store === "restoring" || store === "checking";
 
-  /* After a purchase the page behind reads again, once, by whichever way they leave. */
+  /* After a purchase the page behind reads again, once: as “You’re in” comes up where it can, and otherwise by whichever way they leave. So it does for somebody who had it already, because what is behind did not know. */
   const moved = useRef(false);
   const inNow = useRef(false);
-  inNow.current = !!unlocked;
+  const theirs = !!unlocked || store === "have";
+  inNow.current = theirs;
+  useEffect(() => {
+    if (theirs) onIn?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [theirs]);
   const moveOn = useCallback(() => {
     if (moved.current) return;
     moved.current = true;
@@ -130,53 +159,50 @@ export function AppSheet({ headline, taste, first, onClose, onUnlocked, returnTo
   const close = useCallback(() => (inNow.current ? moveOn() : onClose()), [onClose, moveOn]);
 
   /** What a purchase or a restore came to. `length`: the trial it was offered with. */
-  function land(out: PlanOutcome, from: "buy" | "restore", length: PeriodLike | null = offer?.length ?? null) {
+  function land(came: PlanOutcome, from: "buy" | "restore", length: PeriodLike | null = offer?.length ?? null) {
     setStore((s) => (s === "busy" || s === "restoring" || s === "checking" ? (productRef.current ? "ready" : "noProduct") : s));
-    switch (out.status) {
+    switch (came.status) {
       case "on":
         forgetProfile();
-        haptic("purchaseDone");
-        setUnlocked(youreInFor(out, length, new Date()));
+        setOut(null);
+        setUnlocked(youreInFor(came, length, new Date()));
         return;
       case "other":
-        setOtherAccount(out.account);
+        setOtherAccount(came.account);
         setStore("other");
         return;
       case "needsAccount":
         setNeedsAccount(true);
         return;
-      case "none":
-        setStoreLine(MONEY_LINES.none);
-        return;
-      case "testOnly":
-        setStoreLine(MONEY_LINES.testOnly);
-        return;
       case "pending":
-        setStoreLine({ ...MONEY_LINES.pending, kind: "pending" });
+        setOut({ kind: "pending", at: new Date(), looks: 0 });
         return;
       case "kept":
         /* Apple took it and our server has not confirmed it: a warning, never an error, since nothing they did failed. */
         haptic("warning");
-        setStoreLine({ text: MONEY_COPY.kept, alert: false, help: MONEY_KEPT_HELP, kind: "kept" });
+        setOut({ kind: "kept", at: new Date(), looks: 0 });
         return;
       case "refused":
         /* Apple completed it and our server turned it down: never the payment's fault, and never a second purchase. A person is the way on. */
         haptic("error");
-        setStoreLine({ text: MONEY_COPY.refused, alert: true, help: MONEY_REFUSED_HELP, kind: "refused" });
+        setOut({ kind: "refused", at: new Date(), looks: 0 });
         return;
       case "cancelled":
-        return;
       case "unavailable":
-        setStoreLine({ text: APP_PAYWALL_COPY.unavailable, alert: false, help: null });
         return;
+      case "testOnly":
+      case "none":
       case "failed":
+        if (from === "restore") return setRestored(restoreSays(came));
+        if (came.status !== "failed") return setLine(MONEY_LINES.testOnly);
         haptic("error");
         /* No network is the network's, never the payment method's. */
-        setStoreLine(from === "buy" ? buyFailedLine(out.message, typeof navigator === "undefined" || navigator.onLine !== false) : MONEY_LINES.restoreFailed);
+        setLine(buyFailedLine(came.message, typeof navigator === "undefined" || navigator.onLine !== false, tryOnce(BUYING) > 1));
         return;
       default:
+        if (from === "restore") return setRestored(restoreSays({ status: "failed", message: "" }));
         haptic("error");
-        setStoreLine(from === "buy" ? MONEY_LINES.failed : MONEY_LINES.restoreFailed);
+        setLine(MONEY_LINES.failed);
     }
   }
 
@@ -185,7 +211,7 @@ export function AppSheet({ headline, taste, first, onClose, onUnlocked, returnTo
     if (working || loading) return;
     if (!product) {
       if (store !== "noProduct") return;
-      setStoreLine(null);
+      tryOnce(PRODUCTS);
       setStore("loading");
       void load();
       return;
@@ -193,7 +219,7 @@ export function AppSheet({ headline, taste, first, onClose, onUnlocked, returnTo
     const id = attempts.start();
     /* Down from the press itself, before the account is read; and `buy` takes one at a time, so a second press inside that moment asks nobody. */
     setStore("busy");
-    setStoreLine(null);
+    setLine(null);
     void buy(async () => {
       const me = await accountId();
       /* Put away before Apple was asked: Apple is not asked. */
@@ -208,7 +234,7 @@ export function AppSheet({ headline, taste, first, onClose, onUnlocked, returnTo
   useLayoutEffect(() => {
     if (!sale?.out || going.current || bought() !== sale) return;
     told();
-    setStoreLine(null);
+    setLine(null);
     land(sale.out, "buy", sale.length);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sale]);
@@ -221,51 +247,44 @@ export function AppSheet({ headline, taste, first, onClose, onUnlocked, returnTo
   async function restore() {
     if (working) return;
     const id = attempts.start();
-    const waiting = storeLine?.kind === "pending";
     setStore("restoring");
-    if (!waiting) setStoreLine(null);
-    const out = await restorePlan();
-    if (!attempts.live(id)) return left(out);
-    /* Nothing to restore, because it is still waiting to be approved: it says so again, and sells nothing. */
-    if (waiting && out.status === "none") {
-      setStore(productRef.current ? "ready" : "noProduct");
-      setAsked((n) => n + 1);
-      return;
-    }
-    land(out, "restore");
+    setRestored(null);
+    const came = await restorePlan();
+    if (!attempts.live(id)) return left(came);
+    land(came, "restore");
   }
 
   /** Walked away from, and it worked: Premium is on, so that is owed. Anything else is as it was. */
-  function left(out: PlanOutcome) {
-    if (out.status === "on") owe(out, offer?.length ?? null);
+  function left(came: PlanOutcome) {
+    if (came.status === "on") owe(came, offer?.length ?? null);
   }
 
-  /** Check again, while it is kept: the held transaction goes to our server again by Restore's way. Anything short of an answer leaves it kept. */
+  /** Look again, while it is kept: the held transaction goes to our server again by Restore's way. Anything short of an answer leaves it kept. */
   async function checkAgain() {
     if (working) return;
     const id = attempts.start();
     setStore("checking");
-    const out = await restorePlan();
-    if (!attempts.live(id)) return left(out);
-    if (out.status === "on" || out.status === "other" || out.status === "needsAccount" || out.status === "testOnly") {
-      setStoreLine(null);
-      land(out, "restore");
+    const came = await restorePlan();
+    if (!attempts.live(id)) return left(came);
+    if (came.status === "on" || came.status === "other" || came.status === "needsAccount") {
+      setOut(null);
+      land(came, "restore");
       return;
     }
     setStore((s) => (s === "checking" ? (productRef.current ? "ready" : "noProduct") : s));
     /* Nothing to send any more: the shell's own listener may have had it confirmed. */
-    if (out.status === "none" && (await premiumNow())) {
+    if (came.status === "none" && (await premiumNow())) {
       if (!attempts.live(id)) return;
-      setStoreLine(null);
+      setOut(null);
       land({ status: "on" }, "restore");
       return;
     }
     haptic("warning");
-    setAsked((n) => n + 1);
+    setOut((o) => (o ? { ...o, looks: o.looks + 1 } : o));
   }
 
-  /* While it is kept, a confirm the shell makes turns Premium on here, as the line says it will. */
-  const keptNow = kind === "kept";
+  /* While it is kept, or waits for a yes, a confirm the shell makes turns Premium on here, as the line says it will. */
+  const keptNow = kind === "kept" || kind === "pending";
   useEffect(() => {
     if (!keptNow) return;
     let live = true;
@@ -273,8 +292,7 @@ export function AppSheet({ headline, taste, first, onClose, onUnlocked, returnTo
       void premiumNow().then((on) => {
         /* a trial's own answer comes by lib/bought.ts, with its dates */
         if (!live || !on || inNow.current) return;
-        haptic("purchaseDone");
-        setStoreLine(null);
+        setOut(null);
         setUnlocked({ kind: "plain" });
       });
     };
@@ -294,16 +312,17 @@ export function AppSheet({ headline, taste, first, onClose, onUnlocked, returnTo
     if (trialReminderAt({ end, cancelBy: by, now: new Date() }) === null) return;
     booking.current = true;
     setUnlocked({ ...unlocked, booking: "busy" });
-    void bookTrialReminder({ end, cancelBy: by, now: new Date(), environment }).then((out) => setUnlocked((u) => (u?.kind === "trial" ? { ...u, booking: out } : u)));
+    void bookTrialReminder({ end, cancelBy: by, now: new Date(), environment }).then((came) => setUnlocked((u) => (u?.kind === "trial" ? { ...u, booking: came } : u)));
   }, [unlocked, reach]);
 
   return (
     <AppPages
-      {...{ headline, taste, first, now, store, plans, picked, storeLine, asked, otherAccount, needsAccount, unlocked, reach, spine, busyDays, way, copyOn, here }}
+      {...{ headline, taste, first, go, now, store, plans, picked, line, lostAgain, restored, out, otherAccount, needsAccount, unlocked, reach, spine, busyDays, copyOn, here }}
       onClose={close}
       onLeave={leave}
       onDone={moveOn}
-      onPick={setPicked}
+      onGo={(href) => { onClose(); router.push(href); }}
+      onPick={(id) => { setPicked(id); setLine(null); }}
       subscribe={subscribe}
       restore={() => void restore()}
       checkAgain={() => void checkAgain()}

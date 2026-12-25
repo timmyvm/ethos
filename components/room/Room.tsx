@@ -7,20 +7,28 @@
  *   door      the room in a frame, Demos on top of it, and one key
  *   scene     the frame has opened out to the whole phone. His lines stream into
  *             his bubble; your turns open the mic
- *   ending    Demos comes up on the foot of the screen and says how it went, and
- *             the key under him is the next recording. With no mic it comes at the
- *             first turn there would have been, and says how to let him have it
+ *   ending    Demos stands on the edge of the desk and says how it went, and the key
+ *             under him is up from his first word: pressed, he stops and it goes
+ *   blocked   there is no mic to hear anybody with, so nobody is turned down: it is the
+ *             page the whole app has for that (components/PermissionHelp.tsx)
+ *
+ * The cross is where it was at the door from the first frame to the last, microphone
+ * open or not: your turn is when somebody on a train wants it. There is one moment
+ * without it, in the iPhone app and only the first time: a screen of ours that says why
+ * and also has a way out may not stand right before iOS's own question about the mic
+ * (App Review, 5.1.1(iv)), so it steps out until that has been answered.
  *
  * Everything that is not the drawing lives here: the asks the key carries, the
  * script's timing, the streamed text and its pops, the mic and its level, the
- * verdict. No server is called, nothing is recorded, nothing is sent (Timothy,
- * 12 Nov). The mic is open for your turns and for nothing else
- * (lib/room-media.ts), and there is no way out on the screen while it is.
+ * verdict. No server is called, nothing is recorded and nothing is sent. The mic
+ * is open for your turns and for nothing else (lib/room-media.ts).
  */
 
 import { useRouter } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent } from "react";
+import { flushSync } from "react-dom";
 import { Demos } from "@/components/demos/Demos";
+import { MicBlocked, useMicBlock, type MicBlock } from "@/components/PermissionHelp";
 import { Bubble } from "@/components/press/Bubble";
 import { Flow, FlowBar, Foot } from "@/components/press/Flow";
 import { Key } from "@/components/press/Key";
@@ -29,10 +37,8 @@ import { still } from "@/components/press/still";
 import { setAudioSession } from "@/lib/audio-session";
 import { closeIntroSound, unlockIntroSound } from "@/lib/intro-sound";
 import { isNativeApp } from "@/lib/native";
-import { browserFamily, permissionSteps } from "@/lib/permission-help";
-import { askPlatform } from "@/lib/reminder-ask";
 import { askMic, askMotion, openMic, whenVisible, type Ask } from "@/lib/room-media";
-import { INTERVIEW, ROOM_COPY, ruleOf, type RoomBeat, type RoomMood, type RoomVerdict } from "@/lib/room-script";
+import { INTERVIEW, ROOM_COPY, ruleOf, saysNow, type RoomBeat, type RoomMood } from "@/lib/room-script";
 import { createPopper, type Popper } from "@/lib/room-sound";
 import { createVoiceGate, roomVerdict, type LevelSample, type TurnTrace } from "@/lib/room-verdict";
 import { stepFor } from "@/lib/talk";
@@ -49,8 +55,6 @@ const OPEN_MS = 620;
 const TRAVEL = "cubic-bezier(0.5, 0, 0.18, 1)";
 /** Between your turn ending and his next line. */
 const AFTER_TURN_MS = 650;
-/** Where a turn would be, when there is no mic to hear it. */
-const NO_MIC_BEAT_MS = 900;
 /**
  * In the app, "Your turn" standing before the mic is asked for: most of its rise
  * and all of reduced motion's fade, so iOS's prompt comes up over the panel that
@@ -65,8 +69,11 @@ const DOOR_FADE_MS = 200;
 const PANEL_OUT_MS = 200;
 
 type Stage = "door" | "scene" | "ending";
-/** A turn heard. `cut`: the page was put away before it ended. */
-type Heard = { trace: TurnTrace; cut: boolean };
+/** A turn heard. `spoke`: there was a voice in it. `cut`: the page was put away before it ended. */
+type Heard = { trace: TurnTrace; spoke: boolean; cut: boolean };
+
+/** How many times he has been sold his pen since the app was opened: from the second on he has more to say. */
+let goes = 0;
 
 /** A store that never changes: read once per render, from the phone after hydration. */
 const unchanging = () => () => {};
@@ -94,11 +101,16 @@ export function Room() {
   const [turn, setTurn] = useState<string | null>(null);
   const [mic, setMic] = useState<Ask | "asking" | null>(null);
   const [said, setSaid] = useState("");
-  const [verdict, setVerdict] = useState<RoomVerdict | null>(null);
   /** What Demos has to say, and how much of it he has got to. */
   const [demos, setDemos] = useState<{ lines: readonly string[]; upTo: number }>({ lines: [], upTo: 0 });
   const [talking, setTalking] = useState(false);
   const [ready, setReady] = useState(false);
+  /** the phone said no, or has none */
+  const [noMic, setNoMic] = useState<MicBlock | null>(null);
+  const [asking, setAsking] = useState(false);
+  const blocked = useMicBlock(noMic, asking);
+  /** iOS is about to ask about the mic, or is asking */
+  const [iosAsks, setIosAsks] = useState(false);
 
   const popper = useRef<Popper | null>(null);
   const abort = useRef<AbortController | null>(null);
@@ -214,7 +226,7 @@ export function Room() {
              before a frame is heard, and ask for the turn once back. */
           if (document.visibilityState === "hidden") {
             m.close();
-            resolve({ trace: { samples: [] }, cut: true });
+            resolve({ trace: { samples: [] }, spoke: false, cut: true });
             return;
           }
           const rule = ruleOf(b);
@@ -223,6 +235,7 @@ export function Room() {
           const t0 = performance.now();
           let raf = 0;
           let over = false;
+          let spoke = false;
           const finish = (why?: "hidden") => {
             if (over) return;
             over = true;
@@ -230,7 +243,7 @@ export function Room() {
             m.close();
             endTurn.current = null;
             setTurn(null);
-            resolve({ trace: { samples }, cut: why === "hidden" });
+            resolve({ trace: { samples }, spoke, cut: why === "hidden" });
           };
           endTurn.current = finish;
           signal.addEventListener("abort", () => finish(), { once: true });
@@ -246,6 +259,7 @@ export function Room() {
             const level = m.level();
             samples.push({ at, level });
             const g = gate.push(level, at);
+            spoke = g.started;
             const place = Math.min(SLOTS - 1, Math.floor((at / rule.capMs) * SLOTS));
             if (place !== at_) { at_ = place; tall = 0; }
             tall = Math.max(tall, g.voiced ? 0.16 + 0.84 * g.meter : 0);
@@ -267,10 +281,11 @@ export function Room() {
    * press that opened the room (the web); null in the app, where the first turn
    * asks for it.
    */
-  const direct = async (keyAsk: Promise<Ask> | null, signal: AbortSignal) => {
+  const direct = async (keyAsk: Promise<Ask> | null, go: number, signal: AbortSignal) => {
     await sleep(reduced ? 300 : ENTER_MS, signal);
     const traces: TurnTrace[] = [];
-    let heard = true;
+    /** they have said something, at some turn */
+    let spoke = false;
     /* The mic's answer, when it comes: the first line streams while the
        phone is still asking, and only a turn waits for it. */
     const asked: { answer: Ask | null; pending: Promise<Ask> | null } = { answer: null, pending: null };
@@ -279,9 +294,18 @@ export function Room() {
       void p.then((a) => {
         asked.answer = a;
         setMic(a);
+        setIosAsks(false);
         /* The prompt's stream is let go: the pops follow the switch again. */
         setAudioSession("ambient");
       });
+    };
+    /* Nobody is turned down for a turn they never had: with no mic it stops here, and the page is about that. */
+    const nobody = async (missing: boolean) => {
+      setTurn(null);
+      setWho(null);
+      setMic(missing ? "unavailable" : "denied");
+      await sleep(PANEL_OUT_MS, signal);
+      if (!signal.aborted) setNoMic({ missing });
     };
     if (keyAsk) ask(keyAsk);
     for (const b of script.beats) {
@@ -290,9 +314,10 @@ export function Room() {
       if (signal.aborted) return;
       setBeat(b.id);
       if (b.kind === "line") {
-        setMood(b.mood);
+        const now = saysNow(b, { spoke: spoke || !traces.length, go });
+        setMood(now.mood);
         setWho("interviewer");
-        const plan = await stream(b.text, signal);
+        const plan = await stream(now.text, signal);
         setWho(null);
         await sleep(plan.holdMs, signal);
         continue;
@@ -301,16 +326,18 @@ export function Room() {
       /*
        * The app's first turn (C11 of the App Store plan; App Review
        * 5.1.1(iv)): "Your turn" rises, then the mic is asked for, so
-       * iOS's prompt stands over the panel that says why and nothing of
-       * ours with a way out comes right before it (the cross goes while a
-       * turn stands). Done pressed while it asks ends the turn before it
-       * begins.
+       * iOS's prompt stands over the panel that says why. Done pressed
+       * while it asks ends the turn before it begins.
        */
       const early = { done: false };
       if (!asked.pending) {
-        setWho("you");
-        setTurn(b.id);
-        setSaid(ROOM_COPY.yourTurn);
+        /* on the page before the wait begins, however busy the phone is */
+        flushSync(() => {
+          setIosAsks(isNativeApp());
+          setWho("you");
+          setTurn(b.id);
+          setSaid(ROOM_COPY.yourTurn);
+        });
         endTurn.current = (why) => {
           if (why !== "hidden") early.done = true;
         };
@@ -323,20 +350,12 @@ export function Room() {
       const a = asked.answer ?? (await asked.pending!);
       if (signal.aborted) return;
       endTurn.current = null;
-      if (a !== "granted" || !heard) {
-        heard = false;
-        setTurn(null);
-        setWho(null);
-        /* Nobody is turned down for a turn they never had: with no mic it stops here, and says so. */
-        if (!traces.length) { await sleep(PANEL_OUT_MS, signal); break; }
-        await sleep(NO_MIC_BEAT_MS, signal);
-        continue;
-      }
+      if (a !== "granted") return nobody(a === "unavailable");
       setWho("you");
       let got: Heard | null;
       if (early.done) {
         setTurn(null);
-        got = { trace: { samples: [] }, cut: false };
+        got = { trace: { samples: [] }, spoke: false, cut: false };
       } else {
         got = await listen(b, signal);
       }
@@ -349,24 +368,17 @@ export function Room() {
       }
       setWho(null);
       if (signal.aborted) return;
-      if (!got) {
-        heard = false;
-        setTurn(null);
-        setMic("unavailable");
-        if (!traces.length) break;
-      } else {
-        traces.push(got.trace);
-      }
+      if (!got) return nobody(true);
+      traces.push(got.trace);
+      spoke ||= got.spoke;
       await sleep(AFTER_TURN_MS, signal);
     }
     await whenVisible(document, signal);
     if (signal.aborted) return;
 
-    /* Demos comes up. What he will say is known before he says it, so its
+    /* Demos steps up. What he will say is known before he says it, so its
        room is held from the first frame and nothing moves as he talks. */
-    const call = heard ? roomVerdict(traces) : null;
-    const lines = call ? [script.verdict[call], ...script.after] : script.noMic;
-    setVerdict(call);
+    const lines = [spoke ? script.verdict[roomVerdict(traces)] : script.silent, ...script.after];
     setDemos({ lines, upTo: 0 });
     setBeat("demos");
     setWho(null);
@@ -377,21 +389,20 @@ export function Room() {
       if (signal.aborted) return;
       setDemos({ lines, upTo: k + 1 });
       setSaid(lines[k]);
+      /* the way on is up from his first word: whoever reads faster than he talks goes */
+      setReady(true);
       const n = lines[k].split(/\s+/).length;
       await sleep((reduced ? 0 : stepFor(n) * n) + (k < lines.length - 1 ? holdFor(lines[k]) : 260), signal);
     }
-    if (signal.aborted) return;
-    setReady(true);
   };
 
   /**
    * Inside the press: the sound and the tilt asked, the mic on the web, then the
-   * scene. In the iPhone app the mic waits for "Your turn" (`direct`): at the
-   * door, the last thing of ours before iOS's prompt would be a way out, and App
-   * Review rejects a custom screen with an exit right before the permission
-   * request (5.1.1(iv)). The tilt still needs this press, and the app grants it
-   * without a prompt (Capacitor answers WebKit's ask); the mic needs no gesture
-   * in WebKit, and its prompt is iOS's own.
+   * scene. In the iPhone app the mic waits for "Your turn" (`direct`), because App
+   * Review wants the reason for it on the screen as it is asked for (5.1.1(iv)).
+   * The tilt still needs this press, and the app grants it without a prompt
+   * (Capacitor answers WebKit's ask); the mic needs no gesture in WebKit, and its
+   * prompt is iOS's own.
    */
   const enter = (e: MouseEvent) => {
     /* No finger and no mouse: it was a keyboard, or somebody's screen reader. */
@@ -400,23 +411,38 @@ export function Room() {
     popper.current.wake();
     const micAnswer = isNativeApp() ? null : askMic();
     void askMotion();
+    play(micAnswer);
+  };
+  /** Try again, on the page that says there is no mic: asked for inside the press, and the scene from the top once there is one. */
+  const tryMic = async () => {
+    setNoMic(null);
+    setAsking(true);
+    const answer = await askMic();
+    setAsking(false);
+    setAudioSession("ambient");
+    if (answer === "granted") play(Promise.resolve(answer));
+    else setNoMic({ missing: answer === "unavailable" });
+  };
+  const play = (micAnswer: Promise<Ask> | null) => {
     setMic(micAnswer ? "asking" : null);
     abort.current?.abort();
     const ctl = new AbortController();
     abort.current = ctl;
     recentre();
     if (stage === "door") {
-      was.current = frame.current?.getBoundingClientRect() ?? null;
+      const room = frame.current?.querySelector("[data-room-stage]");
+      was.current = frame.current && room ? { frame: frame.current.getBoundingClientRect(), room: room.getBoundingClientRect() } : null;
       setDoorGoing(true);
       window.setTimeout(() => setDoorGoing(false), DOOR_FADE_MS);
     }
     setHis(null);
-    setVerdict(null);
+    setNoMic(null);
     setReady(false);
+    setOn(false);
     setMood("idle");
     setStage("scene");
     setBeat("enter");
-    void direct(micAnswer, ctl.signal);
+    void direct(micAnswer, ++goes, ctl.signal);
   };
 
   /*
@@ -424,21 +450,25 @@ export function Room() {
    * up to its own size, from exactly where both were. The art fills whatever holds
    * it, so what is behind the frame before and after is the same picture.
    */
-  const was = useRef<DOMRect | null>(null);
+  const was = useRef<{ frame: DOMRect; room: DOMRect } | null>(null);
   useLayoutEffect(() => {
     const el = frame.current;
     const from = was.current;
     was.current = null;
-    if (!el || !from || reduced || typeof el.animate !== "function") return;
-    const to = el.getBoundingClientRect();
-    const across = (w: number, h: number) => Math.max(w, h * 0.5625);
-    const small = across(from.width, from.height) / across(to.width, to.height);
-    const x = from.left + from.width / 2 - (to.left + to.width / 2);
-    const y = from.top + from.height / 2 - (to.top + to.height / 2);
+    const room = el?.querySelector("[data-room-stage]");
+    if (!el || !room || !from || reduced || typeof el.animate !== "function") return;
+    const [to, at] = [el.getBoundingClientRect(), room.getBoundingClientRect()];
+    const x = from.room.left + from.room.width / 2 - (at.left + at.width / 2);
+    const y = from.room.top + from.room.height / 2 - (at.top + at.height / 2);
     const how = { duration: OPEN_MS, easing: TRAVEL };
-    el.animate([{ clipPath: `inset(${from.top - to.top}px ${to.right - from.right}px ${to.bottom - from.bottom}px ${from.left - to.left}px round 16px)` }, { clipPath: "inset(0px 0px 0px 0px round 0px)" }], how);
-    el.querySelector("[data-room-stage]")?.animate([{ transform: `translate(calc(-50% + ${x}px), calc(-50% + ${y}px)) scale(${small})` }, { transform: "translate(-50%, -50%) scale(1)" }], how);
+    el.animate([{ clipPath: `inset(${from.frame.top - to.top}px ${to.right - from.frame.right}px ${to.bottom - from.frame.bottom}px ${from.frame.left - to.left}px round 16px)` }, { clipPath: "inset(0px 0px 0px 0px round 0px)" }], how);
+    room.animate([{ transform: `translate(calc(-50% + ${x}px), calc(-50% + ${y}px)) scale(${from.room.width / at.width})` }, { transform: "translate(-50%, -50%) scale(1)" }], how);
   }, [stage, reduced]);
+
+  /* What comes up at the foot may be taller than the desk is low, so the room goes up with it until whoever stands on the desk is over the edge of it. */
+  const foot = useRef<HTMLDivElement>(null);
+  const [tall, setTall] = useState(0);
+  useLayoutEffect(() => { setTall(stage === "ending" ? foot.current?.offsetHeight ?? 0 : 0); }, [stage, demos.lines]);
 
   /* The panel is still there while it goes back down. */
   const [panel, setPanel] = useState<{ id: string; out: boolean } | null>(null);
@@ -454,10 +484,9 @@ export function Room() {
   }, [turn]);
 
   const door = stage === "door";
-  /* On a short phone his last line reaches up into the cross's row, and it is over in a moment. */
-  const last = beat === script.beats[script.beats.length - 1]?.id;
-  /* The last of them is always "come back and try", which is the key under them. */
-  const steps = mic === "denied" && stage === "ending" ? permissionSteps(browserFamily(navigator.userAgent, askPlatform().standalone), false).filter((s) => !/^(Come back|Reload)/.test(s)) : [];
+  if (blocked) return (
+    <Flow><MicBlocked {...blocked} onAgain={() => void tryMic()} onLeave={() => leave()} leaveLabel={ROOM_COPY.out} /></Flow>
+  );
   return (
     <Flow
       className="room"
@@ -468,28 +497,32 @@ export function Room() {
       data-beat={beat}
       data-turn={turn ?? undefined}
       data-mic={mic ?? undefined}
-      data-verdict={verdict ?? undefined}
       data-live={turn ? "" : undefined}
+      style={{ "--panel": `${tall}px` } as CSSProperties}
     >
       <h1 className="sr-only">{script.name}</h1>
       {/* Every line, once, whole, as it begins. */}
       <p className="sr-only" aria-live="polite" aria-atomic="true">{said}</p>
-      <div className="room-bar"><FlowBar onClose={() => leave()} label={ROOM_COPY.out} hidden={!!turn || last} /></div>
+      <div className="room-bar"><FlowBar onClose={() => leave()} label={ROOM_COPY.out} hidden={iosAsks} /></div>
 
       <div className="room-door" data-out={door ? undefined : ""} style={door || doorGoing ? undefined : { visibility: "hidden" }}>
         <Bubble bare say={ROOM_COPY.guide} onTalk={setTalking} />
         <div className="room-him"><Demos pose="hello" size="100%" talking={door && talking} arrive /></div>
       </div>
       <div className="room-slot">
-        <div ref={frame} className="room-window" aria-hidden="true">
-          <TiltedArt store={store} who={who} mood={mood} reduceMotion={reduced} bubble={his && stage === "scene" ? <HisBubble key={his.key} line={his} /> : undefined} />
+        <div ref={frame} className="room-window" aria-hidden={stage === "ending" ? undefined : true}>
+          <TiltedArt
+            store={store} who={who} mood={mood} reduceMotion={reduced}
+            bubble={his && stage === "scene" ? <HisBubble key={his.key} line={his} /> : undefined}
+            guest={stage === "ending" ? <Demos pose="neutral" size="100%" talking={talking} arrive /> : undefined}
+          />
         </div>
         {/* beside the picture and over its edge: inside it, the picture's own colour showed round the corners */}
         {door ? <i className="room-frame" aria-hidden="true" /> : null}
       </div>
       <div className="room-foot" data-out={door ? undefined : ""} style={door || doorGoing ? undefined : { visibility: "hidden" }}>
         <p className="tip" style={{ fontSize: 16, lineHeight: "23px", padding: "12px var(--gutter) 0" }}>{ROOM_COPY.quiet}</p>
-        <Foot><Key onClick={enter} disabled={!door} data-room-enter="">{ROOM_COPY.enter}</Key></Foot>
+        <Foot><Key onClick={enter} disabled={!door} data-held={door ? undefined : ""} data-room-enter="">{ROOM_COPY.enter}</Key></Foot>
       </div>
 
       {panel ? (
@@ -502,21 +535,15 @@ export function Room() {
       ) : null}
 
       {stage === "ending" ? (
-        <div className="room-panel" data-room-ending="">
-          <div className="room-him"><Demos pose={verdict === "alright" ? "pleased" : verdict ? "speak" : "listen"} size="100%" talking={talking} arrive /></div>
+        <div ref={foot} className="room-panel" data-room-ending="">
           <div data-room-demos="">
             {demos.lines.map((line, k) => (k < demos.upTo
               ? <Bubble key={line} told bare say={line} from={40} onTalk={setTalking} />
               : <div key={line} className="bub" data-bare="" aria-hidden="true" style={{ visibility: "hidden" }}><span className="said">{line}</span></div>))}
           </div>
-          {steps.length ? <ol className="room-steps">{steps.slice(0, 4).map((s, i) => <li key={s}><b aria-hidden="true">{i + 1}</b>{s}</li>)}</ol> : null}
           <div className="flex flex-col" style={{ gap: 8, marginTop: "min(22px, 2.6cqh)" }}>
-            {verdict ? (
-              <>
-                <Key ref={onKey} disabled={!ready || leaving} data-held={on ? "" : undefined} onClick={() => { setOn(true); leave(todayHrefHere()); }}>{ROOM_COPY.talk}</Key>
-                <Key tone="quiet" disabled={!ready || leaving} onClick={enter}>{ROOM_COPY.again}</Key>
-              </>
-            ) : <Key ref={onKey} disabled={!ready || leaving} data-held={leaving ? "" : undefined} onClick={enter}>{ROOM_COPY.again}</Key>}
+            <Key ref={onKey} disabled={!ready || leaving} data-held={on ? "" : undefined} onClick={() => { setOn(true); leave(todayHrefHere()); }}>{ROOM_COPY.talk}</Key>
+            <Key tone="quiet" disabled={!ready || leaving} onClick={enter}>{ROOM_COPY.again}</Key>
           </div>
         </div>
       ) : null}

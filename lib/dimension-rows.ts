@@ -44,6 +44,13 @@ export const BAND_WORD: Record<Band, string> = {
   work: "Work on this",
 };
 
+/** And its colour, wherever the word stands: green is earned, and the other two are only said. */
+export const BAND_INK: Record<Band, string> = {
+  strong: "var(--good-ink)",
+  okay: "var(--ink-2)",
+  work: "var(--ink)",
+};
+
 /**
  * The band from a row's share of its max, 0 to 1. Every row is out of
  * 100 now, so this is score / 100; the share keeps it right for any max
@@ -80,8 +87,6 @@ export const DIMENSION_NAME: Record<TraitKey, string> = {
   confidence: "Steadiness",
 };
 
-/** The row names that are plural nouns, so a line about one takes "are". */
-const PLURAL_NAMES = new Set<string>([TRAIT.fillers.name, TRAIT.repairs.name]);
 
 /** The measured five, the traits content/traits.ts teaches. */
 export function isTraitKey(key: string): key is TraitId {
@@ -152,54 +157,6 @@ export function listWords(names: string[]): string {
  */
 
 /**
- * What a Strong row says the take did, after "You": the plan's "one
- * headline in words, numbers underneath" (docs/plan-next.md §7, "You
- * sounded steady and got to the point"). Each names its row, which
- * stands right under it with its number.
- */
-export const STRONG_PHRASE: Record<TraitKey, string> = {
-  /* "let your points land" (#490): what a Strong Pausing row measured,
-     in the house's words for it. */
-  pause: "paused between sentences",
-  /* "down", never "out": Strong is up to 2.4 fillers a minute, so the
-     row under it can say "2 in 60 seconds" (#471 review). */
-  fillers: "kept fillers down",
-  repairs: "finished your sentences",
-  pace: "spoke at a good pace",
-  range: "varied your words",
-  structure: "got to the point",
-  credibility: "backed up your points",
-  engagement: "held attention",
-  confidence: "sounded steady",
-};
-
-/**
- * The rows' headline (#471): the two strongest Strong rows as what you
- * did, then the lowest row by name, as the one to work on (under half)
- * or the one with the most to gain (Okay). Every clause is a row under
- * it, so the words trace to its numbers.
- *
- *   "You got to the point and sounded steady. Pausing is the one to work on."
- *   "You spoke at a good pace. The most to gain is in Variety."
- *   "Pausing is the one to work on."            (nothing Strong)
- *   "You spoke at a good pace and kept fillers down. Strong on all 9."
- */
-export function rowsHeadline(rows: DimensionRow[]): string {
-  if (rows.length === 0) return "";
-  const byScore = [...rows].sort((a, b) => b.score - a.score || ORDER.indexOf(a.key) - ORDER.indexOf(b.key));
-  const strong = byScore.filter((r) => r.band === "strong").slice(0, 2);
-  const lowest = [...rows].sort((a, b) => a.score - b.score || ORDER.indexOf(a.key) - ORDER.indexOf(b.key))[0];
-  const said: string[] = [];
-  if (strong.length > 0) said.push(`You ${listWords(strong.map((r) => STRONG_PHRASE[r.key]))}.`);
-  /* A plural name takes a plural verb: "Restarts are the one to work on". */
-  const many = PLURAL_NAMES.has(lowest.name);
-  if (lowest.band === "work") said.push(`${lowest.name} ${many ? "are" : "is"} the one to work on.`);
-  else if (lowest.band === "okay") said.push(`The most to gain is in ${lowest.name}.`);
-  else said.push(`Strong on all ${rows.length}.`);
-  return said.join(" ");
-}
-
-/**
  * A count against the take's length, as people feel it (§7: "about one
  * 'um' every 20 seconds"). Null under two, where "one every 62 seconds"
  * is the length again. Under 10 seconds to the second, under a minute to
@@ -235,14 +192,11 @@ const rate1 = (count: number, durationS: number) => Math.round(((count * 60) / d
 const fmt1 = (n: number) => n.toFixed(1).replace(/\.0$/, "");
 
 /**
- * The trend in words (§7: "Half the ums of your first week"), for the
- * Fillers row: this take's fillers a minute (every filler, the
- * rate the row's score runs on) against the median of the first week's,
- * said as words with both numbers after them, so the sentence still
- * points to a number. A minute against a minute, so a longer take is no
- * excuse and a shorter one no gift.
+ * Their fillers against their first week's, for the Fillers row: a minute of this one (every
+ * filler, the rate the row's score runs on) beside a minute of the median one then. A minute
+ * against a minute, so a longer one is no excuse and a shorter one no gift.
  *
- *   "About half your first week's fillers a minute: 3.9, from 7.6."
+ *   "That’s 3.9 a minute. It was 7.6 in your first week."
  *
  * Null where there is nothing honest to say: this take too short to
  * score (`now.scorable` false: it measured nothing, #55), the first week
@@ -273,16 +227,6 @@ export function fillerTrend(p: {
   const then = Math.round((week.length % 2 ? week[mid] : (week[mid - 1] + week[mid]) / 2) * 10) / 10;
   if (!(then > 0)) return null;
   const now = rate1(p.now.fillerCount, p.now.durationS);
-  const r = now / then;
-  const lead =
-    r < 0.35
-      ? "Under a third of your first week’s"
-      : r < 0.6
-        ? "About half your first week’s"
-        : r < 0.85
-          ? "Fewer than your first week’s"
-          : r <= 1.15
-            ? "About your first week’s"
-            : "More than your first week’s";
-  return `${lead} fillers a minute: ${fmt1(now)}, from ${fmt1(then)}.`;
+  /* both numbers, and nobody is told which of them is the better one */
+  return p.now.fillerCount ? `That’s ${fmt1(now)} a minute. It was ${fmt1(then)} in your first week.` : `Not one. It was ${fmt1(then)} a minute in your first week.`;
 }

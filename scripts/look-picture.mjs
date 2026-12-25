@@ -1,7 +1,7 @@
 /**
  * The one picture of a person (#488, lib/picture.ts), in every state it can be in and
- * everywhere it is worn: the coin on You and the sheet it opens, the six in Settings'
- * Profile, and the Shop's row for the one they bought. Side by side, both themes.
+ * everywhere it is worn: the coin on You and the sheet it opens, the big one in Settings'
+ * Your account, and the Shop with the one they bought in its mirror. Side by side, both themes.
  *
  *   npx next dev -p 3123      (as scripts/peek.mjs says)
  *   node scripts/look-picture.mjs                        all of it, 393x852
@@ -13,8 +13,8 @@
  *   hello    his hello, which everybody has
  *   both     the speaking pose chosen, with a photo kept behind it
  *
- * It leaves with 1 where the picture on You is not the one picked on its own sheet, in
- * Profile and in the Shop, where something is wider than the phone, or a page threw.
+ * It leaves with 1 where the picture on You is not the one picked on its own sheet, drawn
+ * in Your account and worn in the Shop, where something is wider than the phone, or a page threw.
  * What goes wrong with a photo, and what the Shop does, is scripts/look-you.mjs.
  */
 import { mkdirSync } from "node:fs";
@@ -79,19 +79,17 @@ async function run(name, w, h, theme) {
     await sleep(900);
     const onSheet = await picked();
     await shot("sheet");
-    await wake(page, "/settings/profile", said, "[data-look=picture-section] [data-picture-row][aria-checked=true]");
-    await page.locator("[data-look=picture-section]").evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 70));
+    await wake(page, "/settings/account", said, "[data-look=avatar] [data-picture]:not([data-picture=unknown])");
     await sleep(900);
-    const inProfile = await picked();
-    await shot("profile");
-    await wake(page, "/shop", said, "[data-item=pose_speaking][data-state]:not([data-state=unread])");
-    await page.locator("[data-item=pose_speaking]").evaluate((el) => el.scrollIntoView({ block: "center" }));
+    const inAccount = await page.locator("[data-look=avatar] [data-picture]").getAttribute("data-picture");
+    await shot("account");
+    await wake(page, "/shop?try=pose_speaking", said, "[data-look=mirror][data-item=pose_speaking]");
     await sleep(900);
-    const inShop = await page.locator("[data-item=pose_speaking]").getAttribute("data-state");
+    const inShop = (await page.locator("main.shop > .key").innerText()).trim();
     await shot("shop");
-    ok(`${at}: the coin on You draws it, and it is the one picked on its sheet, in Profile and in the Shop`,
-      kind === s.kind && seen && onSheet === s.row && inProfile === s.row && inShop === (s.row === "pose_speaking" ? "worn" : "wear"),
-      JSON.stringify({ kind, seen, onSheet, inProfile, inShop }));
+    ok(`${at}: the coin on You draws it, it is the one picked on its sheet, and Your account and the Shop say the same`,
+      kind === s.kind && seen && onSheet === s.row && inAccount === s.kind && inShop === (s.row === "pose_speaking" ? "That’s you now" : "Wear it"),
+      JSON.stringify({ kind, seen, onSheet, inAccount, inShop }));
   } catch (e) { ok(`${at}: every page came`, false, e.message.split("\n")[0]); await shot("stuck").catch(() => {}); }
   for (const x of new Set(said)) if (/^THREW/.test(x)) ok(`${at}: nothing threw`, false, x);
   await context.close();

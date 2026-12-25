@@ -1,0 +1,186 @@
+"use client";
+
+/**
+ * The line across the page, and him on it. It is the whole picture of the recorder.
+ *
+ * Before anybody has talked it is a row of dots, as long as the time they have, and he stands
+ * in the middle of it with his eyes on them. As the microphone opens he walks along it to its
+ * right end and shuts his eyes, the clock comes up where he is not, and the first dot stands
+ * up. So nobody has to be told whether it is on. When he cuts in he is as big again as he was.
+ *
+ * The line never moves: it is the floor, and all the rest happens on it. What stands up under
+ * his feet lifts him, so nothing they have said is ever hidden behind him, and where he cut in
+ * the line keeps the print of his paw.
+ *
+ * How big each thing is is a share of the room between the words and the key (app/globals.css,
+ * `.stage`), so a long topic on a small phone makes him smaller and never pushes the key.
+ */
+
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from "react";
+import { Demos, type DemosHandle, type DemosPose } from "@/components/demos/Demos";
+import { Goes } from "@/components/hostile/moves";
+import { boxOf, type Box } from "@/components/press/carry";
+import { Line, SLOTS } from "@/components/press/Line";
+import { clock } from "@/lib/rep-screen";
+
+/** Where he is on it: in the middle, at its right end, where the clock is (their own picture has his place), or not here at all. */
+export type OnLine = "middle" | "end" | "clock" | "off";
+
+const WALK_MS = 420;
+const GOES = "cubic-bezier(0.42, 0, 0.3, 1)";
+/** where his feet are in the box he is drawn in (components/demos/rig.ts) */
+const FEET = { x: 208 / 420, y: 430 / 450 };
+/** From a place on the line to another: his feet go along it, and he is the size he is there once he is there. */
+function along(el: HTMLElement, from: Box, ms: number, frames: Keyframe[]) {
+  const to = boxOf(el);
+  if (!to.width || !from.width) return;
+  const feet = (b: Box) => ({ x: b.left + b.width * FEET.x, y: b.top + b.height * FEET.y });
+  const [a, b] = [feet(from), feet(to)];
+  el.style.transformOrigin = `${FEET.x * 100}% ${FEET.y * 100}%`;
+  el.animate([{ transform: `translate(${a.x - b.x}px, ${a.y - b.y}px) scale(${from.width / to.width})` }, { transform: "none" }], { duration: ms, easing: GOES });
+  (el.firstElementChild as HTMLElement | null)?.animate(frames, { duration: ms, easing: "ease-in-out" });
+}
+/** Three steps, leaning into them, with his weight in the first of them and in the last. */
+const STEPS: Keyframe[] = [
+  { transform: "none" },
+  { transform: "scale(1.05, 0.93)", offset: 0.1 },
+  { transform: "translateY(-7%) rotate(6deg) scale(0.98, 1.03)", offset: 0.28 },
+  { transform: "translateY(0) rotate(3deg) scale(1.03, 0.97)", offset: 0.42 },
+  { transform: "translateY(-6%) rotate(6deg) scale(0.99, 1.02)", offset: 0.58 },
+  { transform: "translateY(0) rotate(1deg) scale(1.05, 0.94)", offset: 0.78 },
+  { transform: "scale(0.985, 1.02)", offset: 0.9 },
+  { transform: "none" },
+];
+/** He has something to say: up from his feet, and a little over. */
+const POPS: Keyframe[] = [{ transform: "none" }, { transform: "scale(1.05, 0.9)", offset: 0.14 }, { transform: "scale(0.95, 1.1)", offset: 0.5 }, { transform: "scale(1.03, 0.97)", offset: 0.76 }, { transform: "none" }];
+const POP_MS = 260;
+/** `was` and `at` are where he is and whether he is big there. */
+const moves = (at: string) => (el: HTMLElement, from: Box, was: string) => (was.split(" ")[0] !== at.split(" ")[0] ? along(el, from, WALK_MS, STEPS) : along(el, from, POP_MS, at.endsWith("big") ? POPS : [{ transform: "none" }, { transform: "none" }]));
+/** The line, where the room it is in has changed: it goes there under his feet. */
+const goesToo = (el: HTMLElement, from: Box) => { const to = boxOf(el); if (to.height) el.animate([{ transformOrigin: "0 0", transform: `translateY(${from.top - to.top}px) scaleY(${from.height / to.height})` }, { transformOrigin: "0 0", transform: "none" }], { duration: POP_MS, easing: GOES }); };
+
+export function Stage({ at, big = false, pose, talking = false, him, line, live = false, seconds, end, goal = null, mark = null, late = false, cuts = [], self, selfShown = false, says = null, short = false, said, room = "", className = "", ref, children }: {
+  at: OnLine;
+  /** he has something to say, and is as big as he was before they began */
+  big?: boolean;
+  pose: DemosPose;
+  talking?: boolean;
+  him?: Ref<DemosHandle>;
+  line: RefObject<HTMLDivElement | null>;
+  live?: boolean;
+  seconds: number;
+  /** what the row of dots comes to, in seconds */
+  end: number;
+  /** what they were asked for, where they may go on past it. Reached, the clock and the bars up to it are what they have earned. */
+  goal?: number | null;
+  /** the second from which to finish, where that is asked for: the dots after it say so */
+  mark?: number | null;
+  /** the last of the time there is */
+  late?: boolean;
+  /** the seconds he has cut in at */
+  cuts?: readonly number[];
+  /** them, where he would stand, while the camera is on. It is always given where a recording can start, and drawn only when it is `selfShown`. */
+  self?: ReactNode;
+  selfShown?: boolean;
+  /** over their picture, for as long as something about how they stand has slipped */
+  says?: string | null;
+  /** nothing is said about how long it is */
+  short?: boolean;
+  /** a line that has stopped growing: it is one they have made */
+  said?: { bars: readonly number[]; to: number; gold?: number; label: string };
+  /** which room the stage is in, where it has more than one: when that changes the line goes there, and he goes with it */
+  room?: string;
+  className?: string;
+  ref?: Ref<HTMLDivElement>;
+  /** in the line's place, or over it */
+  children?: ReactNode;
+}) {
+  const there = live && !!goal && seconds >= goal;
+  const here = at === "off" ? null : at;
+  /* he goes down behind the line again before he is gone from it */
+  const last = useLast(here, 180);
+  const place = here ?? last;
+  return (
+    <div ref={ref} className={`minute stage ${className}`} data-stage="" data-gap-stage="" data-at={place ?? "off"} data-big={big ? "" : undefined} data-on={live ? "" : undefined} data-self={selfShown ? "" : undefined}>
+      {live ? <p className="clock" data-clock="" data-on="" data-there={there ? "" : undefined} data-late={late ? "" : undefined} data-away={at === "clock" ? "" : undefined} role="timer">{clock(seconds)}</p> : null}
+      {children && !said ? children : (
+        <Goes at={room} className="stage-line" how={goesToo}>
+          {said ? <Line key="said" ref={line} bars={said.bars} to={said.to} gold={said.gold} label={said.label} height="100%" /> : <Line key="line" ref={line} bars={[]} to={0} live={live} mark={mark && end > 0 ? mark / end : undefined} height="100%" />}
+          {cuts.map((t) => <Print key={t} at={t / Math.max(1, end)} />)}
+          {said ? children : null}
+        </Goes>
+      )}
+      {short ? null : (
+        <div className="ends stage-ends" aria-hidden="true">
+          {mark && mark < end ? <span style={{ left: `${(mark / end) * 100}%` }}>{clock(mark)}</span> : null}
+          {there ? <span style={{ left: `${(goal / Math.max(goal, end)) * 100}%`, translate: "-100%" }}>{clock(goal)}</span> : <span style={{ right: 0 }}>{clock(end)}</span>}
+        </div>
+      )}
+      {place ? <Him key={place === "clock" ? "clock" : "him"} at={place} room={room} big={big} pose={pose} talking={talking} him={him} line={line} live={live} said={said?.bars} out={!here} /> : null}
+      {self ? <div className="stage-self" data-shown={selfShown ? "" : undefined}>{self}{says ? <b key={says} className="stage-says land"><span>{says}</span></b> : null}</div> : null}
+    </div>
+  );
+}
+
+/** Where a thing begins on the stage, whatever it is in the middle of doing: a move is a transform, and is not in it. */
+function leftOf(el: HTMLElement): number {
+  let left = 0;
+  for (let e: HTMLElement | null = el; e && !e.classList.contains("stage"); e = e.offsetParent as HTMLElement | null) left += e.offsetLeft;
+  return left;
+}
+
+function Him({ at, room, big, pose, talking, him, line, live, said, out }: { at: Exclude<OnLine, "off">; room: string; big: boolean; pose: DemosPose; talking: boolean; him?: Ref<DemosHandle>; line: RefObject<HTMLDivElement | null>; live: boolean; said?: readonly number[]; out: boolean }) {
+  const body = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const el = body.current;
+    if (!el) return;
+    /* what stands up in the line under his feet lifts him: as wide as they are, wherever that is and however big he is */
+    const his = el.closest<HTMLElement>(".stage-him"), row = line.current;
+    if (!his || !row) return;
+    const feet = leftOf(his) + his.offsetWidth * FEET.x - leftOf(row);
+    const [from, to] = [-0.19, 0.19].map((w) => Math.min(SLOTS - 1, Math.max(0, Math.floor(((feet + his.offsetWidth * w) / row.offsetWidth) * SLOTS))));
+    const look = () => {
+      let most = 0;
+      for (let i = from; i <= to; i++) {
+        const bar = line.current?.children[i] as HTMLElement | undefined;
+        if (bar?.dataset.up !== undefined) most = Math.max(most, Number(bar.style.getPropertyValue("--h")) || 0);
+      }
+      el.style.setProperty("--lift", most.toFixed(2));
+    };
+    look();
+    if (!live) return;
+    /* the mic writes the line straight to the page, so it is read from there */
+    const id = window.setInterval(look, 90);
+    return () => window.clearInterval(id);
+  }, [at, room, big, line, live, said]);
+  const place = [at, room, big ? "big" : ""].filter(Boolean).join(" ");
+  return (
+    <Goes at={place} className="stage-him" how={moves(place)}>
+      <span className="stage-body" data-out={out ? "" : undefined} data-comes={at === "clock" ? "" : undefined}><span ref={body} className="stage-lift"><Demos ref={him} pose={pose} talking={talking} size="100%" /></span></span>
+    </Goes>
+  );
+}
+
+/**
+ * Where he cut in: the print of his paw, in the line itself. The line parts for it, and it
+ * stays there through the wait and on what became of the round.
+ */
+export const Print = ({ at }: { /** how far along the line, 0 to 1 */ at: number }) => (
+  <svg className="cut-print" viewBox="0 0 24 24" aria-hidden="true" style={{ left: `${Math.min(1, Math.max(0, at)) * 100}%` }}>
+    <path d="M12 11.2c3.3 0 6.4 3.4 6.4 6.5 0 2.5-1.9 3.7-3.9 3.7-1 0-1.6-.4-2.5-.4s-1.5.4-2.5.4c-2 0-3.9-1.2-3.9-3.7 0-3.1 3.1-6.5 6.4-6.5z" />
+    {TOES.map(([x, y, rx, ry, turn]) => <ellipse key={x} cx={x} cy={y} rx={rx} ry={ry} transform={`rotate(${turn} ${x} ${y})`} />)}
+  </svg>
+);
+
+const TOES = [[3.9, 10.8, 2.1, 2.9, -24], [8.7, 5.6, 2.3, 3.2, -8], [15.3, 5.6, 2.3, 3.2, 8], [20.1, 10.8, 2.1, 2.9, 24]] as const;
+
+/** What this was a moment ago, for as long as that takes to go. */
+function useLast<T>(now: T | null, ms: number): T | null {
+  const [was, setWas] = useState<T | null>(now);
+  useEffect(() => {
+    if (now !== null) return setWas(now);
+    const id = window.setTimeout(() => setWas(null), ms);
+    return () => window.clearTimeout(id);
+  }, [now, ms]);
+  return now ?? was;
+}

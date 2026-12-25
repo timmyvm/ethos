@@ -114,6 +114,33 @@ function stepOff(sheet: HTMLElement | null) {
 }
 
 /**
+ * A sheet taken away while it is up, with another there in the same moment, is one sheet with
+ * something else to say: the code it was waiting for has come (components/ui/Late.tsx), or what was
+ * asked on it leads to the next thing. So the new one does not fall away and climb back up. It is
+ * there already, the page behind it stays as dark as it was, and only its top edge goes from where
+ * the last one's was to where its own is.
+ */
+let handed: { panel: HTMLElement; opener: Element | null; top: number; height: number; at: number } | null = null;
+/** Both are in one commit, however slow the phone. */
+const HANDED_MS = 150;
+function edgeFrom(el: HTMLElement, was: { top: number; height: number }) {
+  if (prefersReducedMotion() || window.matchMedia("(min-width: 900px)").matches) return;
+  const by = was.top - el.getBoundingClientRect().top;
+  if (Math.abs(by) < 2) return;
+  /* one with a foot (SheetPage.tsx) grows between its two ends, so its key stays where the last one's was */
+  const footed = el.firstElementChild?.firstElementChild?.nextElementSibling?.classList.contains("sheet-page") ? (el.firstElementChild as HTMLElement) : null;
+  const [moves, frames]: [HTMLElement, Keyframe[]] = footed || by < 0
+    ? [footed ?? el, [{ height: `${was.height}px` }, { height: `${(footed ?? el).offsetHeight}px` }]]
+    : [el, [{ transform: `translateY(${by}px)` }, { transform: "none" }]];
+  try {
+    moves.animate(frames, { duration: 400, easing: getComputedStyle(el).getPropertyValue("--move").trim() });
+  } catch {
+    /* an iPhone from before linear() */
+    moves.animate(frames, { duration: 400, easing: "cubic-bezier(0.23, 1, 0.32, 1)" });
+  }
+}
+
+/**
  * A computed `touch-action` that keeps sideways moves for the page: the
  * element handles them itself (a slider's `pan-y`, or `none`).
  */
@@ -175,6 +202,8 @@ type Grip = {
   scroller: HTMLElement | null;
   /** A touchmove has been seen: iOS settles the browser's scroll on the first. */
   touched: boolean;
+  /** Let go of here, it goes. */
+  goes: boolean;
 };
 
 /**
@@ -450,14 +479,28 @@ function Sheet({ label, onClose, onLeave, felt = true, className = "", children 
   // What had the keyboard when the sheet was drawn is what opened it: by the time
   // it is up, a field that asked for the focus has it, or nothing has.
   const before = useRef(typeof document === "undefined" ? null : document.activeElement);
+  /** It has taken another's place, so it is up already. */
+  const [took, setTook] = useState(false);
+  const tookOver = useRef(false);
   // On top, and all the rest out of reach, before it is seen. One that is taken away
-  // without having left (the page went) steps off here.
+  // without having left (the page went, or another has its place) steps off here.
   useLayoutEffect(() => {
     const me = panel.current;
     if (!me) return;
+    const was = handed;
+    handed = null;
+    if (was && was.panel !== me && performance.now() - was.at < HANDED_MS) {
+      tookOver.current = true;
+      before.current = was.opener;
+      setTook(true);
+      edgeFrom(me, was);
+    }
     openSheets.push(me);
     reach();
-    return () => stepOff(me);
+    return () => {
+      if (!leaving.current) handed = { panel: me, opener: before.current, top: me.getBoundingClientRect().top, height: me.offsetHeight, at: performance.now() };
+      stepOff(me);
+    };
   }, []);
   // Once per sheet: the page's scroll locked, focus in; and out of both when it goes.
   useEffect(() => {
@@ -469,7 +512,7 @@ function Sheet({ label, onClose, onLeave, felt = true, className = "", children 
     /* A sheet rising under the tap that asked for it is felt as it
        starts (#571). One that opens by itself (the price drop, the
        reminder's ask) rises unfelt: nobody touched anything. */
-    if (felt) haptic("sheetOpen", { fromTap: true });
+    if (felt && !tookOver.current) haptic("sheetOpen", { fromTap: true });
 
     function onKey(e: KeyboardEvent) {
       // A sheet under another one leaves the key to the top one.
@@ -731,6 +774,7 @@ function Sheet({ label, onClose, onLeave, felt = true, className = "", children 
         : null,
       scroller: e.pointerType === "touch" ? scroller : null,
       touched: false,
+      goes: false,
     };
   }
 
@@ -874,6 +918,17 @@ function Sheet({ label, onClose, onLeave, felt = true, className = "", children 
     // Down is 1:1. Up is past where a sheet lives, so it gives a
     // little and pulls back, the way a real thing at its limit does.
     d.y = dy >= 0 ? dy : rubberband(dy, el.offsetHeight);
+    /* One detent as it passes where letting go closes it, so a thumb knows before it lifts. Once it has, it has to come back by a third to be told again: a thumb resting on the line would buzz. */
+    const goes = sheetDismisses({
+      travel: d.y - d.held,
+      from: d.held,
+      velocity: 0,
+      height: el.offsetHeight,
+      room: Math.max(0, window.innerHeight - d.y0),
+      run: (d.yNow - d.y0) * (d.goes ? 1.3 : 1),
+    });
+    if (goes && !d.goes && felt) haptic("detent");
+    d.goes = goes;
     d.samples.push({ t: e.timeStamp, y: d.y });
     if (d.samples.length > 8) d.samples.shift();
     el.style.transform = `translateY(${d.y}px)`;
@@ -1021,6 +1076,7 @@ function Sheet({ label, onClose, onLeave, felt = true, className = "", children 
   return (
     <div
       className="sheet-scrim fixed inset-0 z-50 flex items-end justify-center"
+      data-took={took || undefined}
       data-closing={closing || undefined}
       onPointerDown={(e) => {
         downOnScrim.current = e.target === e.currentTarget;
@@ -1040,7 +1096,7 @@ function Sheet({ label, onClose, onLeave, felt = true, className = "", children 
         tabIndex={-1}
         data-closing={closing || undefined}
         data-dragging={dragging || undefined}
-        data-held={held || undefined}
+        data-held={held || took || undefined}
         onClick={(e) => e.stopPropagation()}
         onClickCapture={(e) => {
           // The press that stopped a glide presses nothing (a keyboard's

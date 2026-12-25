@@ -16,10 +16,9 @@
  * moves the app without moving the page; and at rest nothing is left
  * behind.
  *
- * Against a BUILD (a tab not opened yet slides in as its prerendered
- * first paint, which only a build has; lib/tab-stand-in.ts). Against a
- * dev server (LOOK_BASE on 3123) everything else is held the same and
- * that one is said to be skipped:
+ * Against a BUILD (a tab not opened yet slides in as it would open,
+ * which only a build draws; components/TabPictures.tsx). Against a dev
+ * server (LOOK_BASE on 3123) everything else is held the same and that one is said to be skipped:
  *
  *   export NEXT_DIST_DIR=.next-swipe NEXT_PUBLIC_SUPABASE_URL=http://supabase.local \
  *     NEXT_PUBLIC_SUPABASE_ANON_KEY=anon
@@ -93,6 +92,7 @@ async function phone({ reduced = false } = {}) {
         pane: x(pane),
         paneShown: !!clip && !clip.hidden,
         paneKind: pane?.dataset.kind ?? null,
+        down: !!document.querySelector("[data-page] [data-down]"),
         paneText: (pane?.innerText ?? "").replace(/\s+/g, " ").slice(0, 200),
         paneKids: pane?.childElementCount ?? 0,
         well: x(well),
@@ -116,7 +116,7 @@ async function phone({ reduced = false } = {}) {
     }
     await page.waitForSelector("main");
     await page.waitForFunction(() => !document.querySelector("main .skeleton"), null, { timeout: 60000 });
-    // Past the idle moment the neighbours' first paints are asked for, and answered.
+    // Past the idle moment the neighbours nobody has opened are drawn.
     await sleep(3200);
   };
   const landed = async (path, ms = DEV ? 30000 : 4000) => {
@@ -140,11 +140,12 @@ if (want("follow")) {
   // 120px of travel, less the 10 that decided it was a swipe.
   ok("the page is under the finger, 1:1", near(held.page, -110), `page at ${held.page}`);
   ok("its neighbour is beside it, a page's width to the right", held.paneShown && near(held.pane, held.page + 390), `pane at ${held.pane}`);
-  if (DEV) console.log("SKIP  the neighbour is a picture of Games as it first paints (a build's alone)");
-  else ok("the neighbour is a picture of Games as it first paints", held.paneKind === "first" && /Games/.test(held.paneText), `${held.paneKind}: ${held.paneText.slice(0, 40)}`);
+  /* a build's alone: under next dev it is bare ground (components/TabPictures.tsx) */
+  if (DEV) console.log("SKIP  the neighbour nobody has opened is Games as it would open, with what this phone knows on it (a build's alone)");
+  else ok("the neighbour nobody has opened is Games as it would open, with what this phone knows on it", held.paneKind === "drawn" && /Games/.test(held.paneText) && /rounds left/.test(held.paneText), `${held.paneKind}: ${held.paneText.slice(0, 90)}`);
   ok("the bar's well is under the same thumb", near(held.well, (110 / 390) * held.step, 0.8), `well at ${held.well?.toFixed(1)} of a ${held.step.toFixed(1)} step`);
   ok("nothing has navigated while the finger is down", held.path === "/");
-  ok("the button under the finger is not held down by a swipe", held.swiping);
+  ok("the button under the finger is not held down by a swipe", held.swiping && !held.down);
   ok("the bar still lights the tab the finger has not left", held.lit === 0 && held.named === 0, `lit ${held.lit}`);
   await p.finger.move(180, 60);
   await p.finger.up();
@@ -183,10 +184,9 @@ if (want("follow")) {
 /* ---- 4b. The picture lets go of a page that has already arrived ------------ */
 if (want("handoff")) {
   /* There and back: Today returns as it was left, and its own page
-     mounts under that picture. The picture is the tab whole, so the page
-     under it must have nothing still arriving when the picture fades, or
-     the screen is half of each for a moment (a washed frame the look
-     loop caught 240ms after the lift). */
+     mounts under that picture. The picture is the tab, so the page under
+     it must have nothing still arriving when it takes the picture's place,
+     and it takes it in one frame: the screen is never half of each. */
   const p = await phone();
   await p.open("/");
   await p.finger.down(300);
@@ -195,15 +195,18 @@ if (want("handoff")) {
   await p.landed("/games");
   await p.page.evaluate(() => {
     window.__handoff = null;
+    let kind = null, faint = 0;
     const tick = () => {
-      const pane = document.querySelector(".swipe-pane");
+      const pane = document.querySelector(".swipe-clip:not([hidden]) .swipe-pane");
       const pg = document.querySelector("[data-page]");
-      if (pane?.hasAttribute("data-leaving") && pg) {
+      if (pane) { kind = pane.dataset.kind; if (Number(getComputedStyle(pane).opacity) < 1) faint++; }
+      if (!pane && kind && pg) {
         const arriving = pg
           .getAnimations({ subtree: true })
           .filter((a) => a.playState === "running" && Number.isFinite(Number(a.effect?.getComputedTiming().endTime)));
         window.__handoff = {
-          kind: pane.dataset.kind,
+          kind,
+          faint,
           path: pg.getAttribute("data-page"),
           arriving: arriving.length,
           placeholders: pg.querySelectorAll(".skeleton").length,
@@ -221,7 +224,7 @@ if (want("handoff")) {
   const handoff = await p.page.evaluate(() => window.__handoff);
   ok(
     "a tab's own picture lets go only of a page that has arrived",
-    home.path === "/" && handoff?.kind === "seen" && handoff.path === "/" && handoff.arriving === 0 && handoff.placeholders === 0,
+    home.path === "/" && handoff?.kind === "seen" && handoff.faint === 0 && handoff.path === "/" && handoff.arriving === 0 && handoff.placeholders === 0,
     `${home.path} ${JSON.stringify(handoff)}`
   );
   await p.context.close();
@@ -348,7 +351,7 @@ if (want("not")) {
   await sleep(400);
 
   // A sheet is up: the finger is the sheet's.
-  await p.open("/games?paywall=1");
+  await p.open("/?lessons");
   await p.page.waitForSelector("[role='dialog'][aria-modal='true']", { timeout: 15000 });
   await sleep(700);
   await p.finger.down(300, 500);
@@ -356,7 +359,7 @@ if (want("not")) {
   await sleep(100);
   const sheet = await p.where();
   await p.finger.up();
-  ok("with a sheet up, a sideways drag moves no page", sheet.page === 0 && !sheet.paneShown && sheet.path === "/games", `page at ${sheet.page}`);
+  ok("with a sheet up, a sideways drag moves no page", sheet.page === 0 && !sheet.paneShown && sheet.path === "/", `page at ${sheet.page}`);
   await p.context.close();
 }
 
@@ -487,8 +490,8 @@ if (want("lands")) {
   await p.finger.down(300, 200); await p.finger.move(300, 120, { y: 200, steps: 6, gap: 0 }); await p.finger.up();
   await p.page.waitForFunction(() => location.pathname === "/history", null, { timeout: 8000 }).catch(() => {});
   await sleep(1500);
-  const through = (await p.page.evaluate(() => window.__film)).filter((f) => f.o < 0.99 && f.o > 0.01 && f.picture !== null && f.page !== null);
-  ok("as its picture goes, everything on it is where the picture has it", through.length > 1 && through.every((f) => Math.abs(f.picture - f.page) < 0.6), through.map((f) => `${f.picture.toFixed(1)} on ${f.page.toFixed(1)}`).join(", "));
+  const film = (await p.page.evaluate(() => window.__film)).filter((f) => f.picture !== null && f.page !== null), last = film.at(-1);
+  ok("as its picture goes, everything on it is where the picture has it, and it is never seen through", !!last && Math.abs(last.picture - last.page) < 0.6 && film.every((f) => f.o > 0.99), last ? `${last.picture.toFixed(1)} on ${last.page.toFixed(1)}, ${film.filter((f) => f.o <= 0.99).length} faint` : "no picture");
   /* and the first row, pressed as soon as the page is there */
   await p.page.locator('.tab[href="/games"]').click(); await p.landed("/games");
   const spot = await p.page.evaluate(() => { const r = document.querySelector(".swipe-pane")?.getBoundingClientRect(); return r ? 1 : 0; });
@@ -520,19 +523,23 @@ if (want("roll")) {
   const p = await phone();
   await p.open("/games");
   const results = [];
+  let lit = 0;
   for (let i = 0; i < 6; i++) {
-    const left = i % 2 === 0;
+    const left = i % 2 === 0; // on the Log's rows, under its line: a thumb on that has the line
     const [x0, x1] = left ? [300, 120] : [100, 280];
-    await p.finger.down(x0, 500);
-    await p.finger.move(x0, x1, { y: 500, steps: 8, gap: 12 });
+    await p.finger.down(x0, 640);
+    await p.finger.move(x0, x1, { y: 640, steps: 8, gap: 12 });
+    /* what it landed on is not being pressed: a row is as wide as the swipe, and stayed lit all the way across */
+    if ((await p.where()).down) lit++;
     // The roll: the last few pixels come back toward where the thumb began.
-    await p.finger.move(x1, x1 + (left ? 8 : -8), { y: 500, steps: 2, gap: 8 });
+    await p.finger.move(x1, x1 + (left ? 8 : -8), { y: 640, steps: 2, gap: 8 });
     await p.finger.up();
     const want = left ? "/history" : "/games";
     const there = await p.landed(want, DEV ? 30000 : 3000);
     results.push(there.path === want ? "ok" : `MISS ${there.path}`);
   }
   ok("six swipes with a roll back at the lift all change the tab", results.every((r) => r === "ok"), results.join(" "));
+  ok("and nothing they started on stays lit while the page is pulled", lit === 0, `${lit} of 6`);
   await p.context.close();
 }
 

@@ -611,7 +611,11 @@ describe("a watched take that lands after its screen was left", () => {
   });
 
   it("reads a take's length off its envelope, and none off a missing one", () => {
-    expect(envelopeSeconds(JSON.stringify({ rate: 20, levels: Array(680).fill(0.2) }))).toBe(34);
+    const long = (samples: number) => envelopeSeconds(JSON.stringify({ rate: 20, levels: Array(samples).fill(0.2) }));
+    expect(long(680)).toBe(34);
+    /* 25 Dec: "Your 0:10 is safe" on the recorder, and "Your 0:11 recording is safe" on Today, of the same one */
+    expect(long(212)).toBe(10);
+    expect(long(1198)).toBe(60);
     expect(envelopeSeconds(null)).toBeNull();
     expect(envelopeSeconds("not json")).toBeNull();
   });

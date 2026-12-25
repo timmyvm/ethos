@@ -6,10 +6,9 @@ import { flushSync } from "react-dom";
 import { AuthPage } from "@/components/auth/AuthPage";
 import { Inbox } from "@/components/auth/Inbox";
 import { Key } from "@/components/press/Key";
-import { Address } from "@/components/settings/Address";
 import { Field } from "@/components/ui/Field";
 import { emailFrom, sendReset, withEmail } from "@/lib/auth";
-import { LETTER, WENT_AGAIN } from "@/lib/auth-words";
+import { WENT_AGAIN } from "@/lib/auth-words";
 import { goBack, pathUnder } from "@/lib/back";
 import { curly } from "@/lib/typeset";
 import { AGAIN_MS } from "@/lib/use-seconds-left";
@@ -31,7 +30,7 @@ export default function ForgotPage() {
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState<{ to: string; at: number } | null>(null);
-  /** `here`: it is the address that is wrong. A lost signal is no fault of the field's, so it is not marked. */
+  /** `here`: it is the address that is wrong, and not the signal */
   const [error, setError] = useState<{ line: string; here: boolean } | null>(null);
   const field = useRef<HTMLInputElement>(null);
 
@@ -70,36 +69,48 @@ export default function ForgotPage() {
 
   if (sent) {
     return (
-      <Inbox subject={LETTER.reset} asked={sent.at} onAgain={() => send(sent.to)} went={WENT_AGAIN.reset} onBack={() => setSent(null)} action={{ href: withEmail("/signin", sent.to), label: "Back to sign in" }}>
-        If <Address onFix={() => { flushSync(() => setSent(null)); field.current?.focus(); }}>{sent.to}</Address> has an Ethos account, a link to set a new password is on its way.
+      <Inbox
+        to={sent.to}
+        onFix={() => { flushSync(() => setSent(null)); field.current?.focus(); }}
+        said="has a link on its way, if it has an Ethos account."
+        asked={sent.at}
+        onAgain={() => send(sent.to)}
+        went={WENT_AGAIN.reset}
+        onBack={() => setSent(null)}
+        onward={{ href: withEmail("/signin", sent.to), label: "Back to sign in" }}
+      >
+        Open it and pick a new password.
       </Inbox>
     );
   }
   return (
-    <AuthPage title="Forgot your password?" line="We’ll send you a link to set a new one." onBack={() => (pathUnder() ? goBack() : router.push("/signin"))}>
-      <form onSubmit={submit} noValidate className="flex-none" style={{ marginTop: "min(22px, 2.6cqh)" }}>
-        <Field
-          ref={field}
-          id="email"
-          name="email"
-          label="Email"
-          type="email"
-          autoComplete="username"
-          autoCapitalize="none"
-          spellCheck={false}
-          enterKeyHint="send"
-          required
-          value={email}
-          onChange={(e) => {
-            setEmail(e.target.value);
-            setError(null);
-          }}
-          placeholder="you@email.com"
-          error={error?.here ? curly(error.line) : undefined}
-        />
-        {error && !error.here ? <p role="alert" id="form-error" className="pt-2 text-caption text-pretty text-bad-ink">{curly(error.line)}</p> : null}
-        <Key type="submit" className="mt-5" disabled={email.trim() === ""} busy={busy}>Send me the link</Key>
-      </form>
+    <AuthPage
+      title="Forgot your password?"
+      line="We’ll send you a link to set a new one."
+      onBack={() => (pathUnder() ? goBack() : router.push("/signin"))}
+      onSubmit={submit}
+      foot={<Key type="submit" wants="Write your email" disabled={email.trim() === ""} busy={busy}>Send me the link</Key>}
+    >
+      <Field
+        ref={field}
+        id="email"
+        name="email"
+        label="Email"
+        type="email"
+        autoComplete="username"
+        autoCapitalize="none"
+        spellCheck={false}
+        enterKeyHint="send"
+        required
+        value={email}
+        onChange={(e) => {
+          setEmail(e.target.value);
+          setError(null);
+        }}
+        placeholder="you@email.com"
+        error={error ? <span className="said-here">{curly(error.line)}</span> : undefined}
+        help={<span className="said-here" />}
+      />
     </AuthPage>
   );
 }

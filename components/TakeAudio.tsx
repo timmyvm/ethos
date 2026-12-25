@@ -64,11 +64,13 @@ export function hushOthers(media: Iterable<MediaLike>, own: unknown): void {
 export function useTakeAudio(src: string | null | undefined, durationS: number): TakeAudio {
   const ref = useRef<HTMLAudioElement | null>(null);
   const stopAt = useRef<number | null>(null);
+  const ends = useRef(0);
   const [span, setSpan] = useState<TakeSpan | null>(null);
   /** The source that failed, so a new take starts out playable again. */
   const [failed, setFailed] = useState<string | null>(null);
 
   const endSpan = useCallback(() => {
+    window.clearTimeout(ends.current);
     stopAt.current = null;
     setSpan(null);
   }, []);
@@ -143,6 +145,13 @@ export function useTakeAudio(src: string | null | undefined, durationS: number):
       src={src}
       preload="metadata"
       data-take
+      /* Its own clock ticks four times a second, and an um is over in half of one: so the end of a stretch is timed from the frame it is heard in. */
+      onPlaying={(e) => {
+        const a = e.currentTarget;
+        window.clearTimeout(ends.current);
+        if (stopAt.current !== null) ends.current = window.setTimeout(() => a.pause(), Math.max(0, (stopAt.current - a.currentTime) * 1000));
+      }}
+      onWaiting={() => window.clearTimeout(ends.current)}
       onTimeUpdate={(e) => {
         if (shouldStop(e.currentTarget.currentTime, stopAt.current)) e.currentTarget.pause();
       }}

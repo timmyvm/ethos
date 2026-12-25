@@ -52,65 +52,68 @@ describe("the one 'are you sure'", () => {
 
 describe("everything that can't be taken back asks through it", () => {
   const read = (f: string) => readFileSync(f, "utf8");
-  const asks = (f: string) => read(f).split("<Confirm\n").slice(1).map((s) => s.slice(0, s.indexOf("onClose=")));
+  const LEAVING = "components/settings/Leaving.tsx", DATA = "app/settings/data/page.tsx";
+  /** Each asking, from its title to what it does. */
+  const asks = (f: string) => read(f).split(/<Confirm\n|<RedRow\b/).slice(1).map((s) => (s.includes("onClose=") ? s.slice(0, s.indexOf("onClose=")) : s));
 
-  it("deleting recordings, deleting the account and withdrawing the yes", () => {
-    const page = asks("app/settings/data/page.tsx");
-    expect(page).toHaveLength(3);
-    const [withdraw, recordings, account] = page;
-    expect(withdraw).toMatch(/tone="go"/);
-    expect(withdraw).toMatch(/onYes=\{withdraw\}/);
-    // The number they are about to lose is on the key.
-    expect(recordings).toMatch(/action=\{count \? `Delete \$\{recordings\(count\)\}` : "Delete every recording"\}/);
-    expect(recordings).not.toMatch(/tone=/);
-    // Two deletions a finger apart are never headed alike: over a keyboard on a small phone the heading is all that is left to tell them by.
-    expect(recordings).toMatch(/title=\{!count \? "Every recording" : count === 1 \? "Your one recording" : `All \$\{recordings\(count\)\}`\}/);
-    expect(account).toMatch(/title="Your whole account"/);
-    for (const gone of [recordings, account]) expect(gone).toMatch(/final=\{NO_UNDO\}/);
-    // The account still has to be typed for, and an App Store plan is still said before it is (C10).
-    expect(account).toMatch(/ready=\{typed\.trim\(\) === "DELETE"\}/);
-    expect(account).toMatch(/APPLE_BILLING\.account/);
-    expect(account).toMatch(/APPLE_BILLING\.manage/);
-    expect(account).toMatch(/\{deleteLine \?/);
-    expect(account).not.toMatch(/tone=/);
+  it("an account is deleted from one place, which has it typed out and says what becomes of a plan", () => {
+    const src = read(LEAVING);
+    expect(src.match(/<RedRow /g)).toHaveLength(2);
+    const [del] = asks(LEAVING).filter((s) => s.includes('title="Delete your account?"'));
+    expect(del).toMatch(/action="Delete everything"/);
+    expect(del).toMatch(/ready=\{typed\.trim\(\) === "DELETE"\}/);
+    expect(del).toMatch(/\{planLine \?/);
+    // An App Store plan goes on being billed by Apple, and it is said before they delete, with the way to it (App Review 3.1.2).
+    expect(del).toMatch(/stays=\{apple \? <KeepsBilling line=\{APPLE_BILLING\.account\} \/> : undefined\}/);
+    expect(src).toMatch(/onClick=\{\(\) => void openAppleSubscriptions\(true\)\} className="text-link">\{APPLE_BILLING\.manage\}/);
+    // Nobody else in the app deletes one, and the page about what is kept has a row that goes there (App Review 5.1.1(v)).
+    expect(read(DATA)).toMatch(/<LinkRow href="\/settings\/account" label=\{account\.guestLogin \? "Delete everything here" : "Delete your account"\} \/>/);
   });
 
   it("signing out everywhere, a guest's sign out, and stopping the test", () => {
-    const everywhere = asks("app/settings/account/page.tsx");
-    expect(everywhere).toHaveLength(1);
-    expect(everywhere[0]).toMatch(/onYes=\{leaveEverywhere\}/);
-    const guest = asks("components/settings/GuestSignOut.tsx");
-    expect(guest).toHaveLength(1);
-    // Signing out of a guest account deletes it: red, and the plan that keeps billing is named.
-    expect(guest[0]).toMatch(/title="This guest account"/);
-    expect(guest[0]).toMatch(/action="Delete and sign out"/);
-    expect(guest[0]).toMatch(/APPLE_BILLING\.guest/);
-    expect(guest[0]).not.toMatch(/tone=/);
+    const [everywhere] = asks(LEAVING).filter((s) => s.includes('title="Sign out everywhere?"'));
+    expect(everywhere).toMatch(/onYes=\{everywhere\}/);
+    expect(everywhere).toMatch(/tone="go"/);
+    // Signing out of a guest account deletes it: it is red, it says so on the row and on the key, and the plan that keeps billing is named.
+    const [guest] = asks(LEAVING).filter((s) => s.includes("This guest account, and every recording on it."));
+    expect(read(LEAVING)).toMatch(/<RedRow look="settings-guest-out"[^>]*onPress=\{\(\) => void ask\(\)\}>Sign out and delete everything here<\/RedRow>/);
+    expect(guest).toMatch(/action="Delete it and sign out"/);
+    expect(guest).toMatch(/APPLE_BILLING\.guest/);
+    expect(guest).not.toMatch(/tone=/);
     expect(read("app/tester/page.tsx")).toMatch(/<Confirm\b/);
   });
 
+  it("deleting recordings has the number they are about to lose on the row and over the sheet, and withdrawing the yes is not red", () => {
+    const data = read(DATA);
+    for (const says of ["Delete every recording?", "Delete your one recording?", "Delete all ${recordings(count)}?"]) expect(data).toContain(says);
+    expect(data).toMatch(/stays: "Your account, XP, coins and saved phrases\."/);
+    const [withdraw] = asks(DATA).filter((s) => s.includes('title="Withdraw your yes?"'));
+    expect(withdraw).toMatch(/tone="go"/);
+    expect(withdraw).toMatch(/onYes=\{withdraw\}/);
+  });
+
   it("an answer that comes once its sheet has been put away is still said, by the page it was over", () => {
-    expect(read("app/settings/account/page.tsx")).toMatch(/\{stayed && !asking \? <p role="alert"/);
-    expect(read("app/settings/data/page.tsx")).toMatch(/\{undeleted && asking !== "account" \? <p role="alert"/);
-    const tester = read("app/tester/page.tsx");
-    expect(tester).toMatch(/\{unstopped && !asking \? <p role="alert"/);
-    expect(tester).toMatch(/if \(stopped && !asking\) \{\s*return \(\s*<main className="whole-page" data-no-tabs="">/);
-    expect(tester).toMatch(/busy=\{stopping\} onClick=\{\(\) => setAsking\(true\)\}/);
+    const leaving = read(LEAVING);
+    expect(leaving).toMatch(/\{stayed && !asking \? <p role="alert"/);
+    expect(leaving).toMatch(/\{undeleted && !asking \? <p role="alert"/);
+    expect(read(DATA)).toMatch(/\{wiped \? <p role=\{wiped\.wrong \? "alert" : "status"\}/);
+    expect(read("app/tester/page.tsx")).toMatch(/\{unstopped && !asking \? <p role="alert"/);
   });
 
   it("the goodbye waits for them: nothing behind it to press by mistake, no clock on it, and one way on that forgets this visit", () => {
-    const data = read("app/settings/data/page.tsx");
-    expect(data).toMatch(/<main className="whole-page" data-no-tabs="">/);
+    const leaving = read(LEAVING), gone = leaving.slice(leaving.indexOf("export function AllGone"));
+    expect(gone).toMatch(/<main className="whole-page[^"]*" data-no-tabs="">/);
     expect(read("app/globals.css")).toMatch(/:root:has\(\.whole-page\[data-no-tabs\]\) nav\.tabs \{ display: none; \}/);
-    expect(data).not.toMatch(/setTimeout|router\.push/);
-    expect(data).toMatch(/<a href="\/about" className=\{[^}]*\} data-tone=\{bills \? "quiet" : "go"\}>Back to the start<\/a>/);
+    expect(gone).not.toMatch(/setTimeout|router\.push|<Link/);
+    expect(gone).toMatch(/<a href="\/welcome" className="key" data-tone=\{tone\}>Start again<\/a>/);
+    for (const f of ["app/settings/account/page.tsx", DATA]) expect(read(f), f).toMatch(/<AllGone /);
   });
 
-  it("nothing in Settings deletes, withdraws or signs out from the first press", () => {
-    const data = read("app/settings/data/page.tsx");
-    for (const call of ["deleteAllRecordings()", "withdrawAiConsent()", "deleteAccount("]) expect(data.split(call).length - 1, call).toBe(1);
-    // Each of the three is called by the function its asking runs, and no key on the page runs one of those.
-    expect(data).not.toMatch(/onClick=\{\(\) => (?:void )?(?:wipe|withdraw|runDelete)\(/);
-    expect(read("app/settings/account/page.tsx")).not.toMatch(/onClick=\{\(\) => (?:void )?leaveEverywhere\(/);
+  it("nothing in Settings deletes, withdraws or signs out everywhere from the first press", () => {
+    const data = read(DATA), leaving = read(LEAVING);
+    for (const [src, call] of [[data, "deleteAllRecordings()"], [data, "withdrawAiConsent()"], [data, "deleteAccount("], [leaving, "deleteAccount("], [leaving, "signOutEverywhere()"], [leaving, "signOutGuest()"]] as const) expect(src.split(call).length - 1, call).toBe(1);
+    // Each is called by the function its asking runs, and nothing on either page runs one of those from a press.
+    expect(data).not.toMatch(/onClick=\{\(\) => (?:void )?(?:wipe|withdraw|everything)\(/);
+    expect(leaving).not.toMatch(/onClick=\{\(\) => (?:void )?everywhere\(/);
   });
 });

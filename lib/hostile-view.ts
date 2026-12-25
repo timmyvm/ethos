@@ -9,82 +9,102 @@
  * recorder says it (lib/take-outcome.ts, lib/rep-screen.ts), in the same words.
  */
 
-import { problemMailto } from "@/content/settings-help";
-import { nextRound } from "./allowance-copy";
 import { BAND_WORD, bandOf, type Band } from "./dimension-rows";
 import { FILLER_LEAD_S, FILLER_TAIL_S } from "./glance";
 import type { HeardMoment } from "./heard";
-import { ANSWER_SECONDS, HOSTILE_FREE_ROUNDS, HOSTILE_ROUNDS, TAKE_SECONDS, quoteAppears, type HostileVerdict, type HostileVerdictDimension } from "./hostile";
+import { ANSWER_SECONDS, HOSTILE_ROUNDS, TAKE_SECONDS, quoteAppears, type HostileVerdict, type HostileVerdictDimension } from "./hostile";
 import type { Word } from "./metrics";
-import { clock, micLostLine, type AboutMinute } from "./rep-screen";
+import { clock, micLostLine } from "./rep-screen";
 import { hostileWon } from "./sound-recipes";
-import { EMAIL_US, ONLY_HERE, RECORD_NEW, SEND_AGAIN, WAITING_FOR_NETWORK, limitWindow, reopensAt, takeOutcome, type TakeOutcome } from "./take-outcome";
+import { RECORD_NEW, SEND_AGAIN, WAITING_FOR_NETWORK, limitWindow, reopensAt, takeOutcome, type TakeOutcome } from "./take-outcome";
 import { backAt, clockTime } from "./time-label";
-import { asTitle } from "./title";
 import { curly } from "./typeset";
 
 /* ------------------------------------------------------------ the sides */
 
 /** For it or against it. It is only between the two of them: he argues with what was said, whichever it was. */
 export type Side = "for" | "against";
-export const SIDES: readonly { value: Side; label: string }[] = [
-  { value: "for", label: "For" },
-  { value: "against", label: "Against" },
-];
 export const otherSide = (side: Side): Side => (side === "for" ? "against" : "for");
 
-const times = (n: number) => (n === 1 ? "once" : n === 2 ? "twice" : `${n} times`);
 /** before there is a side */
 export const TAKE_A_SIDE = "Take a side. I’ll take the other.";
-/** he takes the one that is left, and says how many times he will push */
-export const takesOther = (yours: Side): string => `Then I’m ${otherSide(yours)} it. I’ll push back ${times(HOSTILE_ROUNDS)}.`;
-/** the one thing to do, while they open */
+/** what he says as he comes down on the one that is left */
+export const takesOther = (yours: Side): string => `Then I’m ${otherSide(yours)} it.`;
+/** the one thing to do, over the mic; and beside it the way back to the two of them */
 export const openWith = (yours: Side): string => `You’re ${yours} it. Say so, then say why.`;
+export const SWITCH = "Switch";
 /** how the two of them stand, while it is being settled */
 export const standOff = (yours: Side): string => `You’re ${yours} it. I’m not.`;
-/** and while they answer him: what the verdict asks of an answer, in the order it asks it */
-export const ANSWER_WITH = "Answer it first. Then hold your side.";
 /** Whose question it is (#563): his are written by a model from what they said. */
 export const AI_QUESTION = "AI-generated question";
+/** and which of the two, because nothing else on the page says how many are coming */
+export const questionNote = (turn: number): string => `${AI_QUESTION} ${turn} of ${HOSTILE_ROUNDS}`;
 
-/** Which of theirs this is: the opening, and then an answer to each of his. */
-export const turnName = (turn: number): string => (turn === 0 ? "Your opening" : `Answer ${turn} of ${HOSTILE_ROUNDS}`);
-/** How long one runs. */
+/** How long one of theirs runs: the opening, and then an answer to each of his. */
 export const turnSeconds = (turn: number): number => (turn === 0 ? TAKE_SECONDS : ANSWER_SECONDS);
-const lengthOf = (seconds: number) => (seconds === 60 ? "a minute" : `${seconds} seconds`);
 
-/** The one line over the key, the first of these that is true. */
-export function overKey(p: { waiting: boolean; blocked: boolean; /** when the next round opens, where there are none left */ next: string | null; online: boolean; turn: number; side: Side | null }): { text: string; kind: "wait" | "blocked" | "spent" | "offline" | "side" | "talk" } {
+/** Over the key, and only where there is something to say: the phone is asking about its mic, or an answer will have to wait for the network. */
+export function overKey(p: { waiting: boolean; online: boolean }): { text: string; kind?: "wait" | "offline" } {
   if (p.waiting) return { kind: "wait", text: "Waiting for the mic" };
-  if (p.blocked) return { kind: "blocked", text: "Press to try again" };
-  if (p.next) return { kind: "spent", text: nextRound(p.next) };
-  if (!p.online) return { kind: "offline", text: p.turn === 0 ? "I need the internet to argue" : "You’re offline. It’s kept here and sent when you’re back" };
-  /* TAKE_A_SIDE has just said it, over the two of them */
-  if (p.turn === 0 && !p.side) return { kind: "side", text: "" };
-  return { kind: "talk", text: `Talk for ${lengthOf(turnSeconds(p.turn))}` };
+  if (!p.online) return { kind: "offline", text: "You’re offline. It’s kept here and sent when you’re back" };
+  return { text: "" };
 }
+/** A day's rounds, had: what the page says to somebody who got to it all the same. `next` is "tomorrow at 7:24 am". */
+export const todaysRounds = (next: string): { title: string; line: string } => ({ title: "That’s today’s rounds", line: `The next one is ${next}.` });
+/** One was made that the server had no round for. It is on this screen and nowhere else, and it is said so there and then. */
+export const turnedAway = (next: string): string => `I can’t hear this one until ${next}, and it isn’t kept.`;
 
-/** All of a day's rounds had. He is worn out, and that is on him. */
-export const WORN_OUT = `${HOSTILE_FREE_ROUNDS} rounds down.\nI need a lie down.`;
-/** One was made that the server had no round for. It is not thrown away: it is on this screen, and goes to him when a round opens. */
-export const turnedAway = (seconds: number): string => `I never heard your ${clock(seconds)}. Keep this screen open and I’ll hear it when I’m up.`;
+/* ------------------------------------------------ the biggest it can be said */
+
+/** How wide each word is, and the space between two, in parts of the size it is set at. */
+export interface Widths { words: readonly number[]; space: number }
+/** Lines and their size: `leading` is a line's height in parts of that. */
+export interface Set { size: number; lines: number; height: number }
+const linesOf = ({ words, space }: Widths, across: number): { lines: number; /** one of them, after the first, is not half as long as the longest */ gap: boolean } => {
+  const long: number[] = [0];
+  for (const w of words) {
+    const at = long[long.length - 1];
+    if (w > across) return { lines: Infinity, gap: false };
+    if (at && at + space + w > across) long.push(w);
+    else long[long.length - 1] = at + (at ? space : 0) + w;
+  }
+  return { lines: long.length, gap: long.some((l, i) => i > 0 && l < Math.max(...long) / 2) };
+};
+/** How much smaller, in parts of it, words may be set to close such a gap. */
+const CLOSES = 0.8;
+/**
+ * The biggest these words can be in a box, and how tall that makes them. Smaller than `least` is no
+ * use to anybody, so there they are that, and take the room they need. `tidy`: how much
+ * smaller they may be, in parts of that, where it saves a whole line. Three lines that fill the page
+ * read better than four, and much better than four with one short word alone on the last.
+ */
+export function biggest(of: Widths, box: { w: number; h: number; most: number; least: number; leading: number; lines?: number; tidy?: number }): Set {
+  const at = (size: number): Set => { const { lines } = linesOf(of, box.w / size); return { size, lines, height: Math.round(lines * size * box.leading) }; };
+  let size = box.most;
+  for (; size > box.least; size--) {
+    const set = at(size);
+    if (set.height <= box.h && set.lines <= (box.lines ?? Infinity)) break;
+  }
+  const set = at(size);
+  if (!box.tidy) return set;
+  const to = size * Math.min(box.tidy, linesOf(of, box.w / size).gap ? CLOSES : 1);
+  for (let less = size - 1; less >= Math.max(box.least, to); less--) if (at(less).lines < set.lines) return at(less);
+  return set;
+}
 
 /* ---------------------------------------------- a minute that came to nothing */
 
-/** Stopped before there was anything to hear, or let go while they were being asked whether they were leaving. */
-export function stoppedShort(seconds: number, turn: number): AboutMinute {
-  return { title: `Stopped at ${clock(Math.max(1, Math.round(seconds)))}`, line: turn === 0 ? "Nothing was sent, and you keep the round." : "Nothing was sent. The question stands." };
-}
+/** Stopped before there was anything to hear, or let go while they were being asked whether they were leaving. Nothing else on the page changes for it. */
+export const stoppedShort = (seconds: number): string => `That was ${clock(Math.max(1, Math.round(seconds)))}. Nothing was sent.`;
 
-/** Sent, and there were not enough words in it to argue with; or none at all, which is the mic and is said as the recorder says it. */
-export function notEnough(p: { words: number | null; seconds: number; turn: number }): AboutMinute & { nothing: boolean } {
+/** Sent, and there were not enough words in it to argue with; or none at all, which is the mic and is said as the recorder says it (`line`). */
+export function notEnough(p: { words: number | null; seconds: number }): { title: string; line: string | null } {
   if (p.words === 0) {
     const { title, body } = takeOutcome({ status: 422, data: { unheard: true }, online: true, tries: 1, now: new Date(0), seconds: p.seconds });
-    return { title, line: body, nothing: true };
+    return { title, line: body };
   }
   /* how many it was, where the server said: he is not calling anything short that he has not counted */
-  const title = p.words === null ? "Too few words" : `Only ${p.words} word${p.words === 1 ? "" : "s"}`;
-  return { title, line: p.turn === 0 ? "Not enough to argue with. You keep the round." : "Not enough for an answer. The question stands.", nothing: false };
+  return { title: p.words === null ? "Say more than that" : `Say more than ${p.words} word${p.words === 1 ? "" : "s"}`, line: null };
 }
 
 /* ------------------------------------------------------------- he thinks */
@@ -93,27 +113,26 @@ export function notEnough(p: { words: number | null; seconds: number; turn: numb
 export interface Lost { at: number; why: "hidden" | "mic" }
 
 const WAITS = {
-  question: { says: ["My turn", "Looking for the weak spot", "Give me a second"], long: "Still thinking" },
-  verdict: { says: ["Let me weigh that up", "Your opening, then both answers", "Give me a second"], long: "Still weighing it up" },
+  question: { title: "Thinking of a nasty one", long: "Still thinking" },
+  verdict: { title: "Weighing it up", long: "Still weighing it up" },
 } as const;
-/** How long each stands, and when it has been long enough to say how long. */
-export const WAIT_STEP_MS = 3400;
+/** How long before he owns up to it. */
 export const WAIT_LONG_MS = 15_000;
+/** The first time, how long he is likely to take; after that, as long as he took over the last one. */
+export const LIKELY_MS = 6000;
 
 /** What he is doing with what they said, and nothing about it that is not known: no hole found before there is one. */
 export function thinks(p: { about: keyof typeof WAITS; ms: number; lost?: Lost | null }): { title: string; line: string | null } {
-  const { says, long } = WAITS[p.about];
-  if (p.ms >= WAIT_LONG_MS) return { title: long, line: `${clock(p.ms / 1000)} so far. Keep this screen open.` };
-  const at = Math.min(says.length - 1, Math.floor(p.ms / WAIT_STEP_MS));
-  if (p.lost && at === 0) return { title: asTitle(micLostLine(p.lost)), line: "I have everything before that." };
-  return { title: says[at], line: null };
+  const { title, long } = WAITS[p.about];
+  return { title: p.ms >= WAIT_LONG_MS ? long : title, line: p.lost ? `${micLostLine(p.lost)} I have everything before that.` : null };
+}
+
+/** How much of what they said he has been through, `ms` in: quick at first and slower the longer it takes, so that it is nearly all of it by the time he usually has his question, and never all of it before he does. */
+export function readSoFar(ms: number, likely: number, places: number): number {
+  return Math.min(places - 1, Math.floor(places * (1 - Math.exp((-2.2 * Math.max(0, ms)) / likely))));
 }
 
 /* ----------------------------------------------------- it did not come back */
-
-/** Where the support mail says it came from. */
-export const MAIL_WHERE = { send: "Hostile Q&A, not sent", verdict: "Hostile Q&A, verdict" } as const;
-const mail = (where: string) => ({ kind: "email" as const, label: EMAIL_US, href: problemMailto(where) });
 
 /**
  * A recording that did not go through. It is the recorder's own answer, for one
@@ -126,15 +145,16 @@ export function notSent(p: { status: number; data: unknown; online: boolean; now
   const told = takeOutcome({ ...p, tries: 1, held: false });
   /* its words are kept with a keyboard's quotes, and drawn with real ones */
   const o = { ...told, title: curly(told.title), body: curly(told.body) };
-  if (!o.kept) return { ...o, links: o.links.map((l) => (l.kind === "email" ? mail(MAIL_WHERE.send) : l)) };
-  /* At a limit a new one would not go either, and the way out is the mark at the top, which asks first: this is nowhere else. */
-  if (o.cause === "limit-day" || o.cause === "limit-hour") return { ...o, links: [] };
+  if (!o.kept) return o;
+  /* At a limit it may be hours, and nobody is asked to hold a phone open for hours: it says when, and that this is up to them. A new one would not go either. */
+  const goes = (at: Date) => `It sends ${backAt(at, p.now, p.clock ?? clockTime)}, if you’re still here.`;
+  if (o.cause === "limit-day" || o.cause === "limit-hour") return { ...o, links: [], body: o.sendsAt ? o.body.replace(/It’s only on this screen.*? It sends .*?\.(?= |$)/, goes(o.sendsAt)) : o.body };
   if (o.cause === "guest-full") {
     /* An account is the way on now; and it still goes from here, by itself, when there is room again. */
     const at = reopensAt((p.data as { retryAfterS?: number } | null)?.retryAfterS, p.now);
-    return { ...o, links: [], body: at ? `${o.body} ${ONLY_HERE}. It sends ${backAt(at, p.now, p.clock ?? clockTime)}.` : o.body, sendsAt: at };
+    return { ...o, links: [], body: at ? `${o.body} ${goes(at)}` : o.body, sendsAt: at };
   }
-  return { ...o, links: [{ kind: "record", label: RECORD_NEW }, ...o.links.filter((l) => l.kind === "email").map(() => mail(MAIL_WHERE.send))] };
+  return { ...o, links: [{ kind: "record", label: RECORD_NEW }] };
 }
 
 /** The verdict did not come. Every recording is with him already, so it is only asked for again and nothing is ever sent twice. At a limit it says when, and it is asked for then. */
@@ -149,7 +169,7 @@ export function noVerdict(p: { online: boolean; status?: number; data?: unknown;
       kept: true,
       held: false,
       title: "The verdict didn’t come back",
-      body: `${day ? "That’s today’s practice limit." : "That’s a lot of practice in one hour."} Keep this screen open and it comes ${when}.`,
+      body: `${day ? "That’s today’s practice limit." : "That’s a lot of practice in one hour."} It comes ${when}, if you’re still here.`,
       tap: { kind: "send", label: `Comes ${when}`, disabled: true },
       links: [],
       play: SEND_AGAIN,
@@ -163,7 +183,7 @@ export function noVerdict(p: { online: boolean; status?: number; data?: unknown;
     title: "The verdict didn’t come back",
     body: p.online ? "Your opening and both answers are still on this screen. Ask him again." : "You’re offline. Your opening and both answers are still on this screen.",
     tap: { kind: "send", label: p.online ? "Get the verdict" : WAITING_FOR_NETWORK, disabled: !p.online },
-    links: p.online ? [mail(MAIL_WHERE.verdict)] : [],
+    links: [],
     play: SEND_AGAIN,
     sendsAt: null,
   };
@@ -176,7 +196,7 @@ export function leaveRound(p: { turn: number; at: "live" | "sending" | "kept" | 
   const stay = p.at === "live" ? "Keep talking" : "Stay";
   if (p.turn === 0) {
     const round = !p.counted ? "" : p.at === "sending" ? "He’s reading it now, so the round is used." : "You keep the round.";
-    return { title: "Leave this one?", line: [p.at === "kept" ? "It’s only on this screen, so it goes." : "This recording goes.", round].filter(Boolean).join(" "), stay };
+    return { title: "Leave without this one?", line: [p.at === "kept" ? "It’s only on this screen, so it goes." : "This recording goes.", round].filter(Boolean).join(" "), stay };
   }
   const log = p.inLog === false ? "" : p.inLog ? "Your opening stays in your Log." : "Your opening still goes to your Log.";
   return { title: "Leave this round?", line: [p.counted ? "You’d go without a verdict, and the round is used." : "You’d go without a verdict.", log].filter(Boolean).join(" "), stay };
@@ -254,8 +274,10 @@ export const turnPlace = (turn: number): string => (turn === 0 ? "your opening" 
 
 export interface Note { key: "held" | "answered" | "composed"; name: string; score: number; went: { band: Band; word: string }; /** what he heard, with their words in it */ heard: string; /** the one thing to do about it */ next: string; where: Where | null }
 
-/** The one thing to do next time: his way up from whichever of them went worst. Three would be none. */
-export const nextTime = (notes: readonly Note[]): string => notes.reduce((low, n) => (n.score < low.score ? n : low)).next;
+/** Whichever of them went worst; of two alike, the first, because holding their side is what the game is. */
+export const worst = (notes: readonly Note[]): Note => notes.reduce((low, n) => (n.score < low.score ? n : low));
+/** The one thing to do next time: his way up from that one. Three would be none. */
+export const nextTime = (notes: readonly Note[]): string => worst(notes).next;
 
 /** What held and what did not, each with the words it is about. */
 export function notesOf(v: HostileVerdict, said: readonly SaidTurn[]): Note[] {
@@ -266,9 +288,6 @@ export function notesOf(v: HostileVerdict, said: readonly SaidTurn[]): Note[] {
   return [one("held", "Holding your side", v.held), one("answered", "Answering the question", v.answered), one("composed", "Staying steady", v.composed)];
 }
 
-/** How big his line can be at the top of the notes: it is the coach's own, and can be anything from four letters to two hundred and forty. */
-export const sayingSize = (line: string): "l" | "m" | "s" | "xs" => (line.length <= 58 ? "l" : line.length <= 104 ? "m" : line.length <= 168 ? "s" : "xs");
-
 /** A long quote of theirs, cut between two words so that the question under it stays the biggest thing there. */
 export function quoteOf(quoted: string, most = 60): string {
   const whole = quoted.trim().replace(/^["“”']+|["“”']+$/g, "").replace(/[.,;:]+$/, "");
@@ -277,8 +296,5 @@ export function quoteOf(quoted: string, most = 60): string {
   return `${curly(cut.slice(0, Math.max(cut.lastIndexOf(" "), 24)).replace(/[.,;:]+$/, ""))}…`;
 }
 
-/** What the opening came to, under its name in the row that opens it: how many fillers and in how long, on the shortest phone there is. */
-export function openingLine(m: { fillerCount: number; durationS: number }, scorable: boolean): { day: string; more: string | null } {
-  if (!scorable) return { day: clock(m.durationS), more: "too short to score" };
-  return { day: `${m.fillerCount || "No"} filler${m.fillerCount === 1 ? "" : "s"} in ${clock(m.durationS)}`, more: null };
-}
+/** Under its name in the row that opens it: how long it was and where it lives now. Its number is on its own page, because three numbers out of a hundred are on this one. */
+export const openingLine = (seconds: number): string => `${clock(seconds)}, in your Log`;

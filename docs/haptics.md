@@ -55,7 +55,7 @@ Every pattern, and every score laid out in `lib/score-show.ts`, keeps `HAPTIC_BU
 | `sheetOpen` | a sheet rising under the tap that asked for it | medium | 20 | 0 |
 | `sheetSnap` | a sheet let go after a drag, home or away, or closed from its scrim | medium | 20 | 0 |
 | `swipeLand` | a tab swipe landing on its neighbour, as the app moves | medium | 20 | 0 |
-| `detent` | the record on Today turned past a groove, each record going gold as the first run makes theirs, the price's line dragged past a month (several at once 50 ms apart on Android, a guard apart in the app), each push in Hostile Q&A's verdict | medium | 20 | 0 |
+| `detent` | one notch of anything that has notches: a record turned past a groove, a thumb on to the next bar of the Log's line, the next hour, the next stripe or the next month (several at once 50 ms apart on Android, a guard apart in the app), an um going by under the needle, each record going gold as the first run makes theirs, each push in Hostile Q&A's verdict; and the point where letting go of a tab or a sheet that is being pulled will do it | medium | 20 | 0 |
 | `countdownTick` | the last three seconds of think time and of the boss's reading | medium | 20 | 0 |
 | `recordStart` | the take starts: the mic open, the clock running (the recorder, Hostile Q&A) | heavy | 30 | 1 |
 | `recordStop` | Stop claims the take, once the mic is closed (the recorder, Hostile Q&A); Stop on the say test. No key carries it, so an iPhone's Safari does not feel it | heavy, medium at 100 | 30, 40, 20 | 1 |

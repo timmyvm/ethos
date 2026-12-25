@@ -45,48 +45,54 @@ const talk = async (page, ms) => { for (let k = 0; k < 9 && !(await page.$(STOP)
 /** a recording made, stopped and scored, with its key up */
 const scored = async (page) => { await page.waitForSelector(START, { timeout: 25_000 }); await talk(page, 2600); await page.evaluate((s) => document.querySelector(s).click(), STOP); await page.waitForSelector("[data-results]", { timeout: 30_000 }); };
 const whole = async (page) => { await page.mouse.click(200, 14); await page.waitForFunction(() => { const k = document.querySelector(".flow .shelf .key"); return k && k.getAttribute("aria-disabled") !== "true"; }, null, { timeout: 15_000 }); await sleep(700); };
-const onward = async (page) => { await page.locator(".flow .shelf .key").first().click(); await page.waitForSelector("[data-heard]", { timeout: 9000 }); await sleep(600); await whole(page); };
-const WORD = ".words .tw[data-word-key=mistake]";
+/* one of the few he has something better for (components/result/Words.tsx) */
+const WORD = ".words [data-better]";
 const words = (context) => context.route("**/api/words", (r) => r.fulfill(F.json({ v: 2, verdict: "swap", replaces: "mistake", alternatives: ["slip", "trap", "wrong turn"], note: "", source: "model" })));
 const analysed = (body = F.analyzeBody) => (context) => context.route("**/api/analyze", async (r) => { await sleep(400); await r.fulfill(F.json({ ...body, repId: "rep-live" })); });
 const asksForAYes = (context) => context.route("**/api/ai-consent*", (r) => r.fulfill(F.json({ required: true, consent: false, version: 1 })));
 
-/** The one piece of the app that says this never comes, as when the signal goes or a deploy takes the file away. */
-const without = (context, says) => context.route("**/_next/static/chunks/**", async (r) => { const got = await r.fetch().catch(() => null); if (!got || (await got.text()).includes(says)) return r.abort().catch(() => {}); return r.fulfill({ response: got }).catch(() => {}); });
 
 /** One row a sheet: the file that draws it, where it is opened from, what makes it so, and what a finger does. `by` opens itself, so there is nothing to give the keyboard back to. */
 export const DOORS = {
-  "lessons": { file: "components/home/LessonsSheet.tsx", at: "/", rows: () => F.lifeRows(12), go: press(".up-next") },
+  /* by its address, which every link back to it is: what is in the row under the record is not always the lessons */
+  "lessons": { file: "components/lessons/LessonsSheet.tsx", at: "/?lessons", rows: () => F.lifeRows(12), by: true, go: () => {} },
   "gold": { file: "components/home/ShelfSheet.tsx", at: "/", rows: () => F.lifeRows(82), go: async (page) => { await page.locator("button.rc-gold").waitFor({ timeout: 25_000 }); await sleep(500); await page.evaluate(() => { const b = document.querySelector("button.rc-gold"); b.focus(); b.click(); }); } },
-  "test": { file: "components/home/Today.tsx", at: "/", rows: () => F.lifeRows(5), clock: () => new Date("2026-11-05T01:00:00Z"), tester: true, set: { "ethos.tester": "1" }, go: press("[data-row=test]") },
-  "consent": { file: "components/AiConsentGate.tsx", at: "/", seed: waiting, context: asksForAYes, set: { "ethos.aiConsent": "" }, rows: () => F.lifeRows(12), go: async (page) => { await page.locator("[data-row=waiting]").waitFor({ timeout: 25_000 }); await press(".today-foot .key")(page); } },
+  "consent": { file: "components/AiConsentGate.tsx", at: "/", seed: waiting, context: asksForAYes, set: { "ethos.aiConsent": "" }, rows: () => F.lifeRows(12), go: press("[data-row=waiting]", 1500) },
   "every-number": { file: "components/result/Every.tsx", at: "/rep?lesson=the-cold-open&q=1", context: analysed(), go: async (page) => { await scored(page); await whole(page); await press("[data-glance-door]")(page); } },
   "word-in-every-number": { file: "components/WordSheet.tsx", at: "/rep?lesson=the-cold-open&q=1", context: async (c) => { await analysed()(c); await words(c); }, over: 2, go: async (page) => { await DOORS["every-number"].go(page); await sleep(900); await page.locator(`[data-look=every-number] ${WORD}`).first().scrollIntoViewIfNeeded(); await press(`[data-look=every-number] ${WORD}`)(page); } },
-  "word-in-what-he-heard": { file: "components/WordSheet.tsx", at: "/rep?lesson=the-cold-open&q=1", context: async (c) => { await analysed()(c); await words(c); }, go: async (page) => { await scored(page); await whole(page); await onward(page); await press("[data-heard] .words .tw")(page); } },
   "word-in-a-stored-one": { file: "components/WordSheet.tsx", at: "/rep/s-kept", extra: () => [KEPT], context: words, go: async (page) => { await page.locator(WORD).first().scrollIntoViewIfNeeded({ timeout: 25_000 }); await press(WORD)(page); } },
   "support": { file: "components/SupportSheet.tsx", at: "/rep?lesson=the-cold-open&q=1", context: analysed({ ...F.analyzeBody, transcript: "Some days I want to kill myself and I do not know who to tell about it, so I talk to my phone in the car instead and then I go in." }), by: true, go: scored },
   "leave": { file: "components/rep/LeaveSheet.tsx", at: "/rep?lesson=the-cold-open&q=1", go: async (page) => { await page.waitForSelector(START, { timeout: 25_000 }); await talk(page, 5200); await press('main button[aria-label="Leave"]')(page); } },
+  /* a recording only this screen has, and nowhere to send it: every way off it asks first */
+  "let-it-go": { file: "components/rep/Kept.tsx", at: "/rep?lesson=the-cold-open&q=1", context: async (c) => { await c.route("**/api/analyze", (r) => r.abort("internetdisconnected")); await c.addInitScript(() => Object.defineProperty(IDBFactory.prototype, "open", { value: () => { throw new DOMException("refused", "UnknownError"); }, configurable: true })); }, go: async (page) => { await page.waitForSelector(START, { timeout: 25_000 }); await talk(page, 5200); await page.context().setOffline(true); await page.evaluate((s) => document.querySelector(s).click(), STOP); await press("[data-take-links]")(page); } },
+  "let-it-go-in-the-wait": { file: "components/rep/Reading.tsx", at: "/rep?lesson=the-cold-open&q=1", context: async (c) => { await c.route("**/api/analyze", () => {}); await c.addInitScript(() => Object.defineProperty(IDBFactory.prototype, "open", { value: () => { throw new DOMException("refused", "UnknownError"); }, configurable: true })); }, go: async (page) => { await page.waitForSelector(START, { timeout: 25_000 }); await talk(page, 5200); await page.evaluate((s) => document.querySelector(s).click(), STOP); await page.waitForSelector("[data-scoring-wait]", { timeout: 25_000 }); await sleep(900); await page.locator("[data-scoring-wait] button[aria-label], main button[aria-label^=Back], main button[aria-label^=Go]").first().click(); } },
+  "report": { file: "components/AiReport.tsx", at: "/rep/s-kept", extra: () => [KEPT], go: async (page) => { await page.locator("[data-ai-report]").first().scrollIntoViewIfNeeded({ timeout: 25_000 }); await press("[data-ai-report]")(page); } },
+  "delete-one": { file: "app/rep/[id]/page.tsx", at: "/rep/s-kept", extra: () => [KEPT], go: async (page) => { await page.locator("[data-delete]").scrollIntoViewIfNeeded({ timeout: 25_000 }); await press("[data-delete] button")(page); } },
   "level": { file: "components/rep/LevelKey.tsx", at: "/rep?game=qa&level=2", games: true, go: press("main [data-level]") },
-  "topic": { file: "components/games/TopicSheet.tsx", at: "/boss", plan: "code", go: named("Pick your own") },
-  "premium": { file: "components/premium/PremiumSheet.tsx", at: "/you", go: press("[data-look=premium-door]") },
-  "never-came": { file: "components/ui/Late.tsx", at: "/you", context: (context) => without(context, "paywall-app-line"), go: press("[data-look=premium-door]") },
-  "youre-in": { file: "components/premium/Moments.tsx", at: "/you?checkout=done", plan: "month1", by: true, go: () => {} },
+  "topic": { file: "components/games/TopicSheet.tsx", at: "/boss", plan: "code", go: named("Pick a topic") },
+  /* Premium's: a browser has nothing for sale while Checkout is shut, so its sheet is opened there on the two things it says all the same, a code and that it is theirs */
+  "cancel-premium": { file: "app/settings/plan/page.tsx", at: "/settings/plan", plan: "active3", go: named("Cancel Premium") },
+  "code": { file: "components/premium/Code.tsx", at: "/settings/plan", go: press("[data-look=premium-code-door]") },
+  /* its own bench: the one sheet that comes late today is Premium's, and in a browser nothing is for sale */
+  "never-came": { file: "components/ui/Late.tsx", at: "/workbench/wrong?of=never", go: press("main .key") },
+  "youre-in": { file: "components/premium/YoureIn.tsx", at: "/you?checkout=done", plan: "month1", by: true, go: () => {} },
   "price-dropped": { file: "components/premium/Moments.tsx", at: "/you", plan: "drop4", set: { "ethos.ladder.seen": "3" }, by: true, go: () => {} },
-  "plan": { file: "components/premium/PlanPages.tsx", at: "/you", plan: "active3", go: press("[data-look=plan-card]") },
-  "have": { file: "components/premium/PremiumHave.tsx", at: "/you", plan: "code", go: press("[data-look=premium-explore]") },
+  "plan": { file: "components/premium/ManageSheet.tsx", at: "/you", plan: "active3", go: press("[data-look=plan-row]") },
+  "have": { file: "components/premium/YoureIn.tsx", at: "/you", plan: "code", go: press("[data-look=premium-explore]") },
   "name": { file: "components/you/Who.tsx", at: "/you", go: press("[data-look=you-name]") },
   "picture": { file: "components/picture/PictureChoices.tsx", at: "/you", go: press("[data-look=avatar]") },
   "skill": { file: "components/you/Five.tsx", at: "/you", go: press("[data-skill=pause]") },
   "earned": { file: "components/you/Earned.tsx", at: "/you", go: async (page) => { await page.locator("[data-badge]").first().scrollIntoViewIfNeeded({ timeout: 25_000 }); await press("[data-badge]")(page); } },
-  "level-up": { file: "components/you/LevelUp.tsx", at: "/you", set: { "ethos.level.heard": "6" }, by: true, go: () => {} },
-  "buy": { file: "components/shop/Thing.tsx", at: "/shop", go: press("[data-item=pose_workout] .key") },
+  "all-earned": { file: "components/you/Earned.tsx", at: "/you", go: async (page) => { await page.locator("[data-look=you-all]").scrollIntoViewIfNeeded({ timeout: 25_000 }); await press("[data-look=you-all]")(page); } },
+  "your-tail": { file: "components/demos/TailSheet.tsx", at: "/you", go: press("[data-look=you-tail]") },
   "phrase": { file: "components/say/SwapSheet.tsx", at: "/say", say: true, go: press("[data-say-list] button.go-row") },
+  "held": { file: "components/log/Held.tsx", at: "/history?view=daily", seed: waiting, rows: () => F.lifeRows(12), go: press("[data-log-waiting] .on-its-way-press") },
   "keep-it": { file: "components/account/KeepIt.tsx", at: "/welcome/name?next=%2F", rows: () => F.lifeRows(1), set: { ...signedInAs(nobody), "ethos.onboarding": walked, "ethos.first.scored": "2026-12-01T00:00:00Z" }, go: press(".flow .shelf .key", 700) },
-  "withdraw": { file: "app/settings/data/page.tsx", at: "/settings/data", set: signedInAs({ ...F.session.user, ...YES }), user: YES, go: named("Withdraw") },
-  "wipe": { file: "app/settings/data/page.tsx", at: "/settings/data", go: named("Delete my recordings") },
-  "delete": { file: "app/settings/data/page.tsx", at: "/settings/data", go: named("Delete my account") },
-  "everywhere": { file: "app/settings/account/page.tsx", at: "/settings/account", go: named("Sign out of all devices") },
-  "guest-out": { file: "components/settings/GuestSignOut.tsx", at: "/settings/account", set: signedInAs(guest), user: guest, go: named(/^Sign out/) },
+  "withdraw": { file: "app/settings/data/page.tsx", at: "/settings/data", set: signedInAs({ ...F.session.user, ...YES }), user: YES, go: named("Stop sending your recordings to OpenAI and Anthropic") },
+  "wipe": { file: "app/settings/data/page.tsx", at: "/settings/data", go: press("[data-look=settings-wipe]") },
+  "delete": { file: "components/settings/Leaving.tsx", at: "/settings/account", go: press("[data-look=settings-delete]") },
+  "everywhere": { file: "components/settings/Leaving.tsx", at: "/settings/account", go: named("Sign out everywhere") },
+  "guest-out": { file: "components/settings/Leaving.tsx", at: "/settings/account", set: signedInAs(guest), user: guest, go: press("[data-look=settings-guest-out]") },
   "was-this-you": { file: "components/auth/FromBefore.tsx", at: "/", set: { "ethos.bring": JSON.stringify([{ id: "guest-before", access: "a", refresh: "r", to: F.session.user.id, sure: false }]) }, by: true, go: () => {} },
   "stop-testing": { file: "app/tester/page.tsx", at: "/tester?from=settings", tester: true, set: { "ethos.tester": "1" }, go: named("Stop testing") },
   "search": { file: "components/CommandSheet.tsx", at: "/", desk: true, go: async (page) => { await page.locator("nav.tabs").waitFor(); await sleep(900); await page.keyboard.press("Control+k"); } },

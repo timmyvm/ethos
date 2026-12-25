@@ -36,13 +36,13 @@ export async function deleteAllRecordings(): Promise<DeleteRecordingsResult> {
   const token = data.session?.access_token;
   const me = data.session?.user?.id ?? null;
   /* A token that has run out with nobody there to renew it is not signed out. */
-  if (!token) return { ok: false, error: unread && !sessionOver(unread) ? "The server didn’t answer. Nothing was deleted; try again." : "You’re signed out, so nothing was deleted. Sign in, then try again." };
+  if (!token) return { ok: false, error: unread && !sessionOver(unread) ? "That didn’t go through. Nothing was deleted, so try again." : "You’re signed out, so nothing was deleted. Sign in, then try again." };
   let res: Response;
   try {
     res = await fetch("/api/recordings", { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });
   } catch {
     // It may have answered after all: never told it did nothing.
-    return { ok: false, error: "The server didn’t answer. Try again." };
+    return { ok: false, error: "That didn’t go through. Try again." };
   }
   const body = (await res.json().catch(() => null)) as { error?: string; deleted?: number } | null;
   if (!res.ok) return { ok: false, error: body?.error ?? "That didn’t go through. Try again." };

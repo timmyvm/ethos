@@ -11,19 +11,23 @@ import {
   bridgedDays,
   earnsFreeze,
   FREEZE_CHIP,
-  freezeLine,
-  keptLine,
   longestEarlierRun,
   passesBest,
+  ROUND_MS,
+  savedBy,
+  savedDays,
   STREAK_HAPTIC,
   streakCheer,
   streakMoment,
   stripeClock,
   stripeSay,
+  stripesOf,
   tierCues,
   type StreakMomentView,
 } from "./streak-moment";
 import { dayKey } from "./days";
+import { COILED, lengthOf, newest, side, wound } from "@/components/demos/tail";
+import { tailRun } from "@/components/demos/tail-days";
 
 /* Thursday 19 November 2026, 19:30 local: the week runs Monday 16 to Sunday 22. */
 const NOW = new Date(2026, 10, 19, 19, 30);
@@ -87,7 +91,11 @@ describe("when the streak's moment shows", () => {
     expect(m!.from).toBe(3);
     expect(m!.to).toBe(4);
     expect(m!.bridged.map(dayKey)).toEqual([dayKey(ago(1))]);
-    expect(stripeSay(m!)).toBe("A day off covered Wednesday.\nYou did the rest.");
+    /* the title says what saved it, and nothing explains that; the day itself is a stripe with nothing in it, just before today's */
+    expect(savedBy(m!)).toBe("Saved by a day off");
+    expect(stripeSay(m!)).toBe("");
+    expect(m!.tail).toEqual({ all: 5, hollow: [3] });
+    expect(savedDays(m!)).toEqual([{ at: 3, says: "Wed" }]);
   });
 
   it("goes 0 to 1 for a new account's first take", () => {
@@ -181,7 +189,9 @@ describe("the moment on the day two recordings keep a missed one", () => {
     expect(m!.to).toBe(6);
     expect(m!.bridged).toEqual([]);
     expect(dayKey(m!.kept!)).toBe(dayKey(new Date(2026, 10, 17)));
-    expect(stripeSay(m!)).toBe("Two recordings covered Tuesday.\nGood save.");
+    expect(savedBy(m!)).toBe("Saved by two recordings");
+    expect(m!.tail).toEqual({ all: 7, hollow: [5] });
+    expect(savedDays(m!)).toEqual([{ at: 5, says: "Tue" }]);
   });
 
   it("is still once a day on this phone", () => {
@@ -223,11 +233,8 @@ describe("the moment on the day two recordings keep a missed one", () => {
     expect(m!.from).toBe(6);
     expect(m!.to).toBe(7);
     expect(m!.tier).toBe("milestone");
-    expect(keptLine(m!.kept)).toBe("Two recordings covered Tuesday.");
-  });
-
-  it("says nothing on a day nothing was kept", () => {
-    expect(keptLine(null)).toBeNull();
+    expect(savedBy(m!)).toBe("Saved by two recordings");
+    expect(savedDays(m!)).toEqual([{ at: 6, says: "Tue" }]);
   });
 });
 
@@ -242,7 +249,7 @@ describe("the days a freeze carried to today", () => {
     expect(bridgedDays([ago(1, 0)], NOW, [ago(1)])).toEqual([]);
     // Tuesday frozen, Wednesday spoken: the gap ended before yesterday.
     expect(bridgedDays([ago(2, 0), ago(1, 0)], NOW, [ago(1)])).toEqual([]);
-    // The stripe agrees: no "A day off covered Wednesday." about a day they spoke.
+    // The page agrees: nothing saved a day they spoke, and its stripe is full.
     const repDates = [ago(3), ago(2), ago(1), TODAY];
     const frozenDays = [ago(1, 0)];
     const m = streakMoment({
@@ -254,13 +261,38 @@ describe("the days a freeze carried to today", () => {
       shownOn: null,
     });
     expect(m!.bridged).toEqual([]);
-    expect(freezeLine(m!.bridged)).toBeNull();
+    expect(savedBy(m!)).toBeNull();
+    expect(m!.tail).toEqual({ all: 4, hollow: [] });
   });
 
-  it("name themselves in one line", () => {
-    expect(freezeLine([])).toBeNull();
-    expect(freezeLine([ago(2), ago(1)])).toBe("Days off covered Tuesday and Wednesday.");
-    expect(freezeLine([ago(3), ago(2), ago(1)])).toBe("Days off covered Monday, Tuesday and Wednesday.");
+  it("are the title, and each is named beside its own stripe", () => {
+    expect(savedBy({ bridged: [], kept: null })).toBeNull();
+    expect(savedBy({ bridged: [ago(3), ago(2), ago(1)], kept: null })).toBe("Saved by 3 days off");
+    const m = moment({ spoke: [3, 4], frozen: [1, 2] })!;
+    expect([m.to, m.tail]).toEqual([3, { all: 5, hollow: [2, 3] }]);
+    expect(savedDays(m)).toEqual([{ at: 2, says: "Tue" }, { at: 3, says: "Wed" }]);
+  });
+});
+
+/* The number is the days they spoke. His tail has the others on it too, as it has wherever it can be pressed (components/demos/tail-days.ts), so it is one tail and not two. */
+describe("stripesOf: every day of the run, the ones that were saved with nothing in them", () => {
+  it("goes back a day at a time for as long as each was spoken or covered", () => {
+    expect(stripesOf([ago(0), ago(1), ago(2)], [], NOW)).toEqual({ all: 3, hollow: [] });
+    expect(stripesOf([ago(0), ago(2), ago(3), ago(6), ago(7)], [ago(1), ago(4), ago(5)], NOW)).toEqual({ all: 8, hollow: [2, 3, 6] });
+    expect(stripesOf([ago(0), ago(2)], [], NOW)).toEqual({ all: 1, hollow: [] });
+  });
+  it("begins with a day somebody spoke, and a day that was both is a day they spoke", () => {
+    expect(stripesOf([ago(0), ago(1)], [ago(2), ago(3)], NOW)).toEqual({ all: 2, hollow: [] });
+    expect(stripesOf([ago(0), ago(1), ago(2)], [ago(1)], NOW)).toEqual({ all: 3, hollow: [] });
+  });
+  it("is the same tail as the sheet his tail opens in", () => {
+    const [spoke, off, kept] = [[0, 2, 3, 5, 6, 7].map((n) => ago(n)), [ago(4)], [ago(1)]];
+    const sheet = tailRun({ spine: spoke.map((d, i) => ({ id: String(i), created_at: d.toISOString() })), frozenDays: off, keptDays: kept, now: NOW });
+    expect(stripesOf(spoke, [...off, ...kept], NOW)).toEqual({ all: sheet.all.length, hollow: sheet.all.flatMap((d, i) => (d.how === "spoke" ? [] : [i])) });
+  });
+  it("is a stripe a day where what was read does not add up to the count", () => {
+    const m = streakMoment({ streak: { ...computeStreak([ago(1), TODAY], NOW, []), current: 9 }, before: { didToday: false }, repDates: [ago(1), TODAY], frozenDays: [], now: NOW, shownOn: null })!;
+    expect(m.tail).toEqual({ all: 9, hollow: [] });
   });
 });
 
@@ -269,20 +301,34 @@ describe("what he says", () => {
   const view = (over: Partial<StreakMomentView>) => stripeSay({ to: 4, pastRun: null, bridged: [], kept: null, back: false, ...over });
   const days = Array.from({ length: 1200 }, (_, i) => i + 1);
 
-  it("is the best run passed, then what carried the run, then that they are back, then the day's own line", () => {
-    expect(view({ to: 13, pastRun: 12, bridged: [ago(1)] })).toBe("Longest run yet, past your 12.\nMy tail’s never been longer.");
-    expect(view({ bridged: [ago(1)], kept: ago(2) })).toBe("A day off covered Wednesday.\nYou did the rest.");
-    expect(view({ kept: ago(2), back: true })).toBe("Two recordings covered Tuesday.\nGood save.");
+  it("is nothing under a title that says what saved it, then the best run passed, then that they are back, then the day's own line", () => {
+    expect(view({ to: 13, pastRun: 12, bridged: [ago(1)] })).toBe("");
+    expect(view({ kept: ago(2), back: true })).toBe("");
+    expect(view({ to: 13, pastRun: 12 })).toBe("Longest run yet, past your 12.\nMy tail’s never been longer.");
     expect(view({ to: 1, back: true })).toMatch(/^Good to have you back\./);
     expect(view({})).toBe(streakCheer(4));
   });
 
   it("gives the first two days and every day that is a bigger one its own line", () => {
-    const own = [1, 2, 7, 14, 30, 50, 100, 200, 365];
+    const own = [1, 2, 7, 13, 14, 30, 50, 100, 200, 365];
     expect(new Set(own.map(streakCheer)).size).toBe(own.length);
     const others = new Set(days.filter((d) => !own.includes(d) && d % 365 !== 0).map(streakCheer));
     for (const d of own) expect(others.has(streakCheer(d)), String(d)).toBe(false);
     expect(streakCheer(730)).toMatch(/^Another year, out loud\./);
+  });
+
+  /* What he says about it can be seen under it: how tall it is on the seventh, and how far round him it goes (components/demos/tail.ts). */
+  it("is true of the tail that is drawn", () => {
+    const beside = side(393, 640, 1, 105);
+    expect(streakCheer(7)).toBe("It’s taller than I am now.");
+    expect(640 - newest(beside, 7)[1]).toBeGreaterThan(190);
+    const round = (days: number) => wound(days, 393, 460, 446);
+    const over = (days: number) => { const { shape, him } = round(days); return shape.way.pts.some(([, y], i) => shape.way.s[i] < lengthOf(shape, days) && 460 - y > him); };
+    expect(streakCheer(COILED + 1)).toMatch(/won’t fit beside me/);
+    expect([over(14), round(30).turns.length, round(100).turns.length]).toEqual([true, 0, 2]);
+    expect([streakCheer(14), streakCheer(30), streakCheer(100)]).toEqual(["It goes right over my head now.", "It goes all the way round me now.", "It goes round me twice."]);
+    /* and past a hundred the gold is more of it than all the rest */
+    for (const days of [104, 200, 365]) { const { shape } = round(days); expect(shape.stripe / shape.pitch, `${days}`).toBeGreaterThan(0.5); }
   });
 
   it("changes from one day to the next, and says the same thing for the same count", () => {
@@ -292,14 +338,14 @@ describe("what he says", () => {
     }
   });
 
-  it("is two short sentences: no figure, no dash, no shout, no loss and no threat", () => {
+  it("is a line or two: no figure, no dash, no shout, no loss and no threat", () => {
     for (const l of new Set(days.map(streakCheer))) {
       expect(l).toMatch(/^[A-Z][^]*[.]$/);
       for (const part of l.split("\n")) expect(part.length, l).toBeLessThanOrEqual(34);
       expect(l).not.toMatch(/[—–!\d]/);
       expect(l).not.toMatch(/lose|lost|break|broke|miss|don['’]t|keep it|alive|risk|streak/i);
     }
-    for (const l of [view({ bridged: [ago(2), ago(1)] }), view({ kept: ago(1) }), view({ pastRun: 12 }), view({ to: 1, back: true })]) expect(l).not.toMatch(/lose|lost|break|broke|miss|don['’]t|alive|risk|—/i);
+    for (const l of [savedBy({ bridged: [ago(2), ago(1)], kept: null }), savedBy({ bridged: [], kept: ago(1) }), view({ pastRun: 12 }), view({ to: 1, back: true })]) expect(l).not.toMatch(/lose|lost|break|broke|miss|don['’]t|alive|risk|—/i);
   });
 });
 
@@ -309,27 +355,37 @@ describe("its clock", () => {
     for (const tier of TIERS) {
       const c = stripeClock(tier);
       const land = Math.round(SOUND_HITS[STREAK_SOUND[tier]].land * 1000);
-      expect(c.soundAt + land, tier).toBe(c.at);
-      expect(c.soundAt, tier).toBeGreaterThanOrEqual(0);
+      for (const x of [c, stripeClock(tier, true)]) { expect(x.soundAt + land, tier).toBe(x.at); expect(x.soundAt, tier).toBeGreaterThanOrEqual(0); }
       const landing = renderingFor(STREAK_HAPTIC[tier]).score!.transients.find((x) => "land" in x && x.land);
       expect(Math.abs(landing!.at - land), tier).toBeLessThanOrEqual(10);
     }
   });
 
   it("lets him speak once it is out, and has somewhere to go inside two and a quarter seconds", () => {
-    for (const tier of TIERS) {
-      const c = stripeClock(tier);
+    for (const tier of TIERS) for (const round of [false, true]) {
+      const c = stripeClock(tier, round);
       expect(c.at < c.sayAt && c.sayAt < c.keyAt, tier).toBe(true);
-      expect(c.keyAt, tier).toBeLessThanOrEqual(2250);
+      /* on the few days it goes all the way round him first, a third of a second more */
+      expect(c.keyAt, tier).toBeLessThanOrEqual(c.turns ? 2600 : 2250);
+      /* his tail is there before a stripe is added to it */
+      expect(c.comes.after + c.comes.ms, tier).toBeLessThan(c.at);
     }
+  });
+
+  /* A hundred is the flattest there was: him small, on nothing, and it all there at once. */
+  it("takes its tail round him first on a bigger day, and only there, where it is long enough to", () => {
+    expect(TIERS.filter((t) => stripeClock(t, true).turns)).toEqual(["milestone", "century", "year"]);
+    expect(TIERS.filter((t) => stripeClock(t).turns)).toEqual([]);
+    expect(stripeClock("century", true).comes.ms).toBe(ROUND_MS);
+    expect(ROUND_MS).toBe(1200);
   });
 
   /* Android has one vibrator: a key's tap inside a running pattern is dropped, and to
      call the pattern off after it stops the tap. So it is all over before there is a key. */
   it("has felt all of it before there is a key to press, a freeze earned with it", () => {
     const length = (v: number | readonly number[]) => (typeof v === "number" ? v : v.reduce((a, b) => a + b, 0));
-    for (const tier of TIERS) {
-      const c = stripeClock(tier);
+    for (const tier of TIERS) for (const round of [false, true]) {
+      const c = stripeClock(tier, round);
       const r = renderingFor(STREAK_HAPTIC[tier]);
       const ends = Math.max(length(r.vibrate), ...r.score!.transients.map((x) => x.at), r.score!.continuous ? r.score!.continuous.at + r.score!.continuous.ms : 0);
       expect(c.soundAt + ends, tier).toBeLessThan(c.sayAt);
@@ -526,7 +582,7 @@ describe("a streak freeze earned", () => {
 
 /* The screen, drawn (server markup: what the first frame holds, before anything has moved). */
 describe("the screen", () => {
-  const view = (over: Partial<StreakMomentView> = {}): StreakMomentView => ({ from: 3, to: 4, back: false, bridged: [], kept: null, day: dayKey(NOW), tier: "daily", pastRun: null, freezeEarned: false, ...over });
+  const view = (over: Partial<StreakMomentView> = {}): StreakMomentView => ({ from: 3, to: 4, back: false, bridged: [], kept: null, day: dayKey(NOW), tier: "daily", pastRun: null, freezeEarned: false, tail: { all: over.to ?? 4, hollow: [] }, ...over });
   const draw = (v: StreakMomentView, coins: string | null = null) => renderToStaticMarkup(createElement(Stripe, { moment: v, coins, onContinue: () => {} }));
   const heading = (html: string) => /<h1[^>]*>([^]*?)<\/h1>/.exec(html)![1].replace(/<[^>]+>/g, "").replace(/&#x27;/g, "'");
 
@@ -546,6 +602,22 @@ describe("the screen", () => {
     expect(draw(view())).toMatch(/class="huge"[^>]*>3</);
     expect(draw(view({ from: 0, to: 1, back: true }))).toMatch(/class="huge"[^>]*>0</);
     expect(readFileSync("components/StreakMoment.tsx", "utf8")).not.toMatch(/pastRun\}|longestEarlierRun|from - /);
+  });
+
+  it("says first what saved it, on a day it was saved, with the count under that", () => {
+    const html = draw(view({ from: 5, to: 6, kept: ago(1), tail: { all: 7, hollow: [5] } }));
+    expect(heading(html)).toMatch(/^Saved by two recordings\. 6 days in a row\./);
+    expect(html.indexOf('class="topic"')).toBeLessThan(html.indexOf('class="huge"'));
+    expect(draw(view())).not.toContain('class="topic"');
+  });
+
+  it("stands him on the floor of the page with it round him, once it is too long to be beside him", () => {
+    const html = draw(view({ from: 99, to: 100, tier: "century" }));
+    expect(html).toContain('class="bare"');
+    expect(html).toMatch(/data-pose="neutral"/);
+    /* he watches it go round, and it is felt each time */
+    const tsx = readFileSync("components/StreakMoment.tsx", "utf8");
+    expect(tsx).toMatch(/onEnd=\{follow\} turns=\{turns \? lay\.turns : undefined\} onTurn=\{\(\) => haptic\("detent"\)\}/);
   });
 
   it("has one way on, and it comes last", () => {

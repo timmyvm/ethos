@@ -414,6 +414,7 @@ const sayRep = (n, ago, transcript) => ({
   lesson_id: "h4",
   transcript,
   words: timedWords(transcript),
+  audio_path: `reps/look-say-${n}.webm`,
 });
 export const SAY_REPS = [
   sayRep(1, 2, "I want to talk about habits. Most people think it comes down to motivation. So the thing is, habits compound when nobody's watching. Five minutes a day is enough."),
@@ -691,12 +692,12 @@ function gameRows() {
       round: {
         v: 1, game: "hostile", claimId: "zoos",
         verdict: {
-          held: { score: 72, citedMoment: "kept the claim", improve: "Name the cost." },
-          answered: { score: 64, citedMoment: "answered it", improve: "Shorter." },
-          composed: { score: 70, citedMoment: "steady", improve: "Slow down." },
-          coachLine: "You held it.",
+          held: { score: 72, citedMoment: "“they are the only place a child sees an elephant” stood all the way to the end.", improve: "Say it once more as your last line." },
+          answered: { score: 64, citedMoment: "I asked about the elephant, and you went to “most of them are rescued”.", improve: "Answer for the elephant first. Then the rescued ones." },
+          composed: { score: 70, citedMoment: "“That is fair” bought you a second and a half.", improve: "Take that second without the words in it." },
+          coachLine: "You held the claim. The first answer was about other animals.",
         },
-        questions: [],
+        questions: [{ question: "What does the elephant get out of a child seeing it?", quoted: "a child sees an elephant" }, { question: "Rescued from what, and to where?", quoted: "most of them are rescued" }],
       },
     }
   );

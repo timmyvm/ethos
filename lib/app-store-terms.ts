@@ -1,5 +1,13 @@
-import { TRIAL_CANCEL_SENTENCE } from "@/content/settings-help";
 import type { StoreProduct } from "./native-store";
+import { CANCEL_PATH } from "./plan-view";
+
+/**
+ * What cancelling keeps where the app sells a free trial. True from the code: a cancelled
+ * App Store plan keeps Premium to its `expires_at`, a trial's last day included, and only
+ * a refund ends it sooner (lib/apple-plan.ts `appleEntitledUntil`, pinned with auto-renew
+ * off in lib/apple-billing.test.ts).
+ */
+export const TRIAL_CANCEL_SENTENCE = "Cancelled in a free trial, Premium runs to the trial’s last day. A paid week, month or year runs to its end.";
 
 /**
  * Terms' App Store lines where StoreKit says there is no offer (Billing,
@@ -11,7 +19,7 @@ export const APP_STORE_PLAN_TERMS = {
   billing: "Apple charges your Apple Account when you confirm the purchase, then again each time your weekly, monthly or yearly plan renews.",
   renewal: "It renews automatically until you turn renewal off, at least 24 hours before the end of the week, month or year you’ve paid for.",
   cancelling:
-    "In Ethos, Settings, Plan, Manage plan, then Manage subscription opens your Apple Account’s subscriptions, where you cancel. Premium stays on to the end of the week, month or year you’ve paid for.",
+    `In Ethos, ${CANCEL_PATH} opens your Apple Account’s subscriptions, where you cancel. Premium stays on to the end of the week, month or year you’ve paid for.`,
 } as const;
 
 /** Whichever of StoreKit's Premium products says the most about the offer: the first, in the sheet's order, that carries one, else the first; null for none. */
@@ -28,16 +36,15 @@ export function offerProduct<T extends Pick<StoreProduct, "intro">>(list: readon
  *  - renewal is turned off at least 24 hours before the end of the current period, the
  *    trial's included (Apple's rule; the sheet's cancel-by date keeps a day's margin
  *    inside it, lib/trial.ts `cancelBy`);
- *  - cancelled, Premium runs to the row's `expires_at`, a trial's last day included, in
- *    Help's own sentence (content/settings-help.ts `TRIAL_CANCEL_SENTENCE`), so the app
- *    says one thing.
+ *  - cancelled, Premium runs to the row's `expires_at`, a trial's last day included
+ *    (`TRIAL_CANCEL_SENTENCE`).
  */
 export const APP_STORE_TRIAL_TERMS = {
   billing:
     "Apple charges your Apple Account when you confirm the purchase, or when the free trial ends if you start with one, then again each time your weekly, monthly or yearly plan renews.",
   renewal:
     "It renews automatically until you turn renewal off, at least 24 hours before the end of the free trial or the week, month or year you’ve paid for.",
-  cancelling: `In Ethos, Settings, Plan, Manage plan, then Manage subscription opens your Apple Account’s subscriptions, where you cancel. ${TRIAL_CANCEL_SENTENCE}`,
+  cancelling: `In Ethos, ${CANCEL_PATH} opens your Apple Account’s subscriptions, where you cancel. ${TRIAL_CANCEL_SENTENCE}`,
 } as const;
 
 /**

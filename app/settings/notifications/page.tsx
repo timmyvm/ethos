@@ -1,12 +1,17 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { Demos, type DemosHandle } from "@/components/demos/Demos";
+import { Key } from "@/components/press/Key";
+import { Tick } from "@/components/press/icons";
 import { Notice } from "@/components/press/Notice";
-import { KeyRow, PAGE_CLASS, Section, Toggle } from "@/components/settings/Rows";
+import { still } from "@/components/press/still";
+import { HourDrum, HourLine } from "@/components/settings/Hours";
+import { ActionRow, PAGE_CLASS, Toggle } from "@/components/settings/Rows";
 import { ErrorLine } from "@/components/ui/ErrorState";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
-import { Segmented } from "@/components/ui/Segmented";
+import { StandsOn } from "@/components/ui/StandsOn";
 import { fetchReps, heldReps, type RepRow } from "@/lib/client-data";
 import { inAppBrowser } from "@/lib/in-app";
 import {
@@ -20,9 +25,10 @@ import {
   type Outcome,
   type Permission,
 } from "@/lib/native-reminders";
+import { openAppSettings } from "@/lib/open-settings";
 import { DEFAULT_PREFS, readPrefs, writePrefs, type Prefs } from "@/lib/prefs";
 import { saveAccountHour } from "@/lib/reminder-account";
-import { ASK_COPY, askHours, askPlatform, deniedLine, homeScreenSteps, markSwitchedOff } from "@/lib/reminder-ask";
+import { askHours, askPlatform, markSwitchedOff } from "@/lib/reminder-ask";
 import { lastTake, titleFor } from "@/lib/reminder-copy";
 import {
   armInTap,
@@ -30,8 +36,6 @@ import {
   cancelReminder,
   currentTier,
   disarmPush,
-  nextFireTime,
-  noNotificationsNote,
   readyRegistration,
   reminderTier,
   sendTestPush,
@@ -39,43 +43,43 @@ import {
   type TestOutcome,
 } from "@/lib/reminders";
 import { localDayKey } from "@/lib/scored-left";
+import { windowHours } from "@/lib/send-time";
+import { ringsWords } from "@/lib/settings-index";
 import { computeStreak } from "@/lib/streak";
 import { testerNote } from "@/lib/tester-signal";
-import { formatHour, useWindowLabel } from "@/lib/time-label";
+import { formatHour } from "@/lib/time-label";
 import { useNativeApp } from "@/lib/use-native";
 
 /** Where the switch lands when it goes on for the first time: the evening, after the day. */
 const DEFAULT_HOUR = 20;
-/** An iPhone keeps a switch of its own that outranks this one, in a Settings that is not this Settings. */
-const OFF_ON_THIS_PHONE = "Your iPhone has notifications off for Ethos. Turn them on in its Settings, Notifications, Ethos.";
 
 /**
- * Reminder: one a day, and when. The message is at the top, as it will arrive,
- * so nobody turns on something they have not seen. Under it a switch, and the
- * hours are inside it: there while it is on, and turning it on is seen to open
- * them.
+ * Reminder: one a day, and when. The message is at the top, as it will arrive, so nobody
+ * turns on something they have not seen, and under it the switch. Neither of them moves.
+ * What is under the switch is what the switch does: he is asleep with the watch in his arms,
+ * and turned on he wakes, gets up and goes to stand at the end of the hours, and the hour is
+ * the page (components/settings/Hours.tsx).
  *
- * What the switch says is what is true on this phone. It is on when something
- * will ring (or would, but for quiet hours that have covered the hour since, which
- * the line under the hours says: they have to be up for another to be pressed). An hour somebody picked on another phone, or in the first run, that
- * this one has never been asked about is not on, and pressing the switch asks.
- * One that did not reach the server goes back to off and says so. Where the
- * phone or the browser says no, the switch itself is down, and the line under it
- * says what would change that.
+ * What the switch says is what is true on this phone. It is on when something will ring (or
+ * would, but for quiet hours that have covered the hour since, which the words under the
+ * hour say). An hour somebody picked on another phone, or in the first run, that this one has
+ * never been asked about is not on, and pressing the switch asks. One that did not reach the
+ * server goes back to off and says so. Where the phone or the browser says no, that is the
+ * page, with the way to let it in again. And where nothing could ever ring there is no page:
+ * Settings has no row for it, and an old link goes back there.
  *
  * Only the daily reminder is here: nothing else is ever sent without being asked
  * for (app/api/push/cron, and a free trial's last day, which is on Plan).
  *
  * Two of these pages, one drawing (`Ringing`). In a browser the server rings it;
  * in the iPhone app, which has no Web Push, the phone does (lib/native-reminders.ts).
- * Either way it comes at the hour in the two after theirs when they are likeliest
- * to be home (lib/send-time.ts). The phone has booked it, so it says which; the
- * server has not chosen yet, so it says between when and when.
  */
 export default function ReminderPage() {
   const native = useNativeApp();
   return native ? <OnThePhone /> : <InABrowser />;
 }
+
+const BACK = { href: "/settings", label: "Settings" };
 
 /* ------------------------------------------------------------------ the page */
 
@@ -84,63 +88,111 @@ interface Shown {
   on: boolean | null;
   /** it heard them, and is asking the phone or the server */
   busy: boolean;
-  /** this phone, or this browser, will not let one ring, and what would change that */
-  cannot: ReactNode;
   /** it was asked to and did not */
   failed: { says: string; retry: () => void } | null;
   prefs: Prefs;
   onHour: (h: number | null) => void;
   /** the server, this phone, or a browser of its own, which rings on the very hour they picked */
   rings: "server" | "phone" | "tab";
-  /** when it comes next, and what rings it */
-  next: { at: Date | null; by: string } | null;
-  test: { says: string; busy: boolean; send: () => void } | null;
+  test: { says: string | null; /** it is on its way; or it is not, and that is all right, or it is wrong */ how?: "sent" | "not yet" | "wrong"; busy: boolean; send: () => void } | null;
 }
 
-function Ringing({ on, busy, cannot, failed, prefs, onHour, rings, next, test }: Shown) {
+function Ringing({ on, busy, failed, prefs, onHour, rings, test }: Shown) {
   /* Only the phone knows whether its clock says 6 pm or 18:00: until it has woken, an hour holds its place and says nothing. */
   const [awake, setAwake] = useState(false);
   useLayoutEffect(() => setAwake(true), []);
-  const hour = (h: number) => (awake ? formatHour(h) : "\u00a0");
-  const span = useWindowLabel(prefs.quietFrom, prefs.quietTo);
+  const say = (h: number) => (awake ? formatHour(h) : "\u00a0");
   const picked = prefs.reminderHour ?? DEFAULT_HOUR;
-  const notice = useNotice(picked, prefs, rings === "tab");
-  const up = !!on && !cannot;
-  /* Not known yet, and there is an hour it may be on at: they hold their place, down. */
-  const there = up || (on === null && !cannot && prefs.reminderHour !== null);
-  const [opened, setOpened] = useState(false);
-  /* An hour kept from before that quiet hours have since covered is still listed: the page never shows a time it does not hold. */
-  const open = askHours(prefs);
-  const hours = open.includes(picked) ? open : [...open, picked].sort((a, b) => a - b);
+  /** the one under a thumb, until it is let go */
+  const [over, setOver] = useState<number | null>(null);
+  const hour = over ?? picked;
+  const comes = (h: number) => windowHours(h, prefs.quietFrom, prefs.quietTo);
+  const notice = useNotice(comes(picked).length ? picked : DEFAULT_HOUR, prefs, rings === "tab");
+  /* Not known yet, and there is an hour it may be on at: the page is as it was, and the switch says that it is being asked. */
+  const up = on === null ? prefs.reminderHour !== null && awake : on;
+  const { him, woke: out } = useWakes(up, awake);
+  const woke = out && over === null;
+  /* his eyes go with the thumb, and the hand of his watch to the hour under it */
+  const eyes = useRef<DemosHandle>(null);
   return (
-    <main className={PAGE_CLASS}>
-      <ScreenHeader title="Reminder" back={{ href: "/settings", label: "Settings" }} />
+    <main className={`${PAGE_CLASS} fills-page`}>
+      <ScreenHeader title="Reminder" back={BACK} />
 
-      {notice === null ? null : <div className="mt-4 min-h-[91px]">{notice ? <Notice title={notice.title} body={notice.body} when={hour(notice.at)} /> : null}</div>}
+      {/* its room is there before its words are, and at an hour when nothing would come it says none */}
+      <div className="ring-notice">{notice ? <Notice title={notice.title} body={notice.body} when={comes(hour).length ? say(hour) : ""} /> : null}</div>
 
-      <div className="mt-3">
-        <Toggle label="Daily reminder" note="One a day, if you haven’t talked yet." on={awake ? on : null} busy={busy} disabled={!!cannot} onChange={(v) => { if (v) setOpened(true); onHour(v ? picked : null); }} />
+      <div className="ring-switch">
+        <Toggle label="Daily reminder" on={awake ? on : null} busy={busy} onChange={(v) => onHour(v ? picked : null)} />
         {busy ? <p role="status" className="sr-only">Saving</p> : null}
-        {cannot ? <p data-reminder-line="" className="text-body text-pretty text-ink-2">{cannot}</p> : failed ? <div data-reminder-line=""><ErrorLine onRetry={failed.retry}>{failed.says}</ErrorLine></div> : null}
       </div>
 
-      {there ? (
-        <Section title="What time?" look="reminder-hours" className={opened ? "mt-3 opens" : "mt-3"}>
-          <Segmented className="hours pt-1.5" label="Reminder time" columns={4} options={hours.map((h) => ({ value: h, label: hour(h), disabled: !up }))} value={up ? picked : null} onChange={onHour} />
-          {up && next ? (
-            <p data-reminder-line="" className="mt-4 text-body text-pretty text-ink-2">
-              {next.at ? <><b className="font-semibold text-ink">Next: {next.at.toLocaleString(undefined, { weekday: "short" })}, {rings === "server" ? span(picked) : hour(next.at.getHours())}.</b> {next.by}</> : <>{hour(picked)} is in your quiet hours, {hour(prefs.quietFrom)} to {hour(prefs.quietTo)}, so nothing comes. Pick another.</>}
-            </p>
-          ) : null}
-        </Section>
-      ) : null}
-      {up && test ? <div className="mt-1"><KeyRow label="Try it" note={test.says} said action="Send" name="Send a test" busy={test.busy} onClick={test.send} /></div> : null}
+      <div className="ring-says" data-on={up ? "" : undefined} data-woke={woke ? "" : undefined}>
+        {up ? <HourDrum hours={askHours(prefs)} value={hour} say={say} /> : null}
+        {failed ? <ErrorLine onRetry={failed.retry}>{failed.says}</ErrorLine> : <p role="status">{up ? ringsWords(rings, hour, comes(hour), say) : awake ? "One a day, and only if you haven’t talked." : null}</p>}
+      </div>
+
+      <div className="ring-room" data-on={up ? "" : undefined} data-woke={woke ? "" : undefined}>
+        {up ? <HourLine hours={askHours(prefs)} value={hour} say={say} onOver={setOver} onHour={(h) => { setOver(null); if (h !== prefs.reminderHour) onHour(h); }} onThumb={(x, y) => { if (x === null) eyes.current?.look(null); else eyes.current?.look(x, y!); }} /> : null}
+        <span ref={him} className="ring-him" style={{ "--hour": hour } as CSSProperties}>{awake ? <Demos ref={eyes} pose={up ? "clock" : "snoozing"} size="100%" /> : null}</span>
+      </div>
+      {/* until it is known whether one can be sent, the row's room is kept: he stands on what is under him */}
+      {up && (test || on === null) ? <div className="ring-test min-h-14" data-woke={woke ? "" : undefined}>{test ? <ActionRow label="Send me one now" busy={test.busy} onClick={test.send} trailing={<span role="status" className="ring-came" data-how={test.how}>{test.how === "sent" ? <Tick size={14} /> : null}{test.says}</span>} /> : null}</div> : null}
     </main>
   );
 }
 
-/** The next one and its hour, worded by what words the real one (lib/native-reminders.ts planReminders), from their own last recording. `sharp`: it comes at the hour they picked and no other. Undefined until that has been read, and null at an hour nothing would come. */
-function useNotice(hour: number, prefs: Prefs, sharp: boolean): { title: string; body: string; at: number } | null | undefined {
+/** How long he takes to be up and at the end of the hours: as long as he takes to change from the one into the other (components/demos/Demos.tsx). */
+const WAKES_MS = 420;
+/** And until the last of the hours is out and the one it is set to is up. */
+const OUT_MS = 900;
+/**
+ * He is asleep in the middle, and awake he stands at the end of the line. He goes from the one
+ * place to the other as he changes. `woke`: it was turned on while they looked, so the hours come
+ * out from where he lay once he has gone; and once they are out it is over, or every hour a thumb
+ * came to would come out again. On a page that opens with it on, all of it is there.
+ */
+function useWakes(up: boolean, awake: boolean) {
+  const him = useRef<HTMLSpanElement>(null);
+  const was = useRef<{ up: boolean; at: DOMRect } | null>(null);
+  const [woke, setWoke] = useState(false);
+  useLayoutEffect(() => {
+    const el = him.current, from = was.current;
+    if (!el || !awake) return;
+    const to = el.getBoundingClientRect();
+    was.current = { up, at: to };
+    if (!from || from.up === up) return;
+    setWoke(up);
+    if (still() || !to.width || !from.at.width) return;
+    el.animate(
+      [
+        { transformOrigin: "50% 100%", transform: `translate(${from.at.left + from.at.width / 2 - to.left - to.width / 2}px, ${from.at.bottom - to.bottom}px) scale(${from.at.width / to.width})` },
+        { transformOrigin: "50% 100%", transform: "none" },
+      ],
+      { duration: WAKES_MS, easing: "cubic-bezier(0.5, 0, 0.18, 1)" },
+    );
+  }, [up, awake]);
+  useEffect(() => {
+    if (!woke) return;
+    const id = window.setTimeout(() => setWoke(false), OUT_MS);
+    return () => window.clearTimeout(id);
+  }, [woke]);
+  /* where he is at rest, for when he next goes: the page may have been turned on its side since */
+  useEffect(() => {
+    const look = () => { if (him.current && was.current && !him.current.getAnimations().length) was.current.at = him.current.getBoundingClientRect(); };
+    const watch = new ResizeObserver(look);
+    if (him.current) watch.observe(him.current);
+    return () => watch.disconnect();
+  }, []);
+  return { him, woke };
+}
+
+/**
+ * The next one, worded by what words the real one (lib/native-reminders.ts planReminders), from
+ * their own last recording. `sharp`: it comes at the hour they picked and no other. Undefined until
+ * that has been read; and from then on it stays the same one, or its title, which is the day's,
+ * would change under a thumb that only moved the hour.
+ */
+function useNotice(hour: number, prefs: Prefs, sharp: boolean): { title: string; body: string } | null | undefined {
   const [reps, setReps] = useState<RepRow[] | null>(null);
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => {
@@ -152,24 +204,59 @@ function useNotice(hour: number, prefs: Prefs, sharp: boolean): { title: string;
     fetchReps().then((r) => live && setReps(r), () => live && setReps((was) => was ?? []));
     return () => { live = false; };
   }, []);
-  return useMemo(() => {
+  const kept = useRef<{ title: string; body: string } | null>(null);
+  const next = useMemo(() => {
     if (!now || !reps) return undefined;
     const spokeOn = reps.some((r) => localDayKey(new Date(r.created_at)) === localDayKey(now)) ? localDayKey(now) : null;
     const starts = reps.map((r) => new Date(Date.parse(r.created_at) - (Number(r.duration_s) || 0) * 1000));
     const first = planReminders({ hour, quietFrom: prefs.quietFrom, quietTo: prefs.quietTo, now, spokeOn, starts, last: lastTake([...reps].reverse()), days: 3 })[0];
     if (!first) return null;
-    return sharp ? { title: titleFor(hour, first.day), body: first.body, at: hour } : { title: first.title, body: first.body, at: first.at.getHours() };
+    return { title: sharp ? titleFor(first.day) : first.title, body: first.body };
   }, [hour, prefs.quietFrom, prefs.quietTo, sharp, now, reps]);
+  useEffect(() => { kept.current ??= next ?? null; }, [next]);
+  return kept.current ?? next;
 }
 
-/* -------------------------------------------------------------- in the iPhone app */
+/** What will not let one in, and where that is changed. */
+const HOW = {
+  app: { who: "Your phone", how: "Let notifications in, and I can knock.", byHand: "In your phone’s own Settings, open Notifications, then Ethos, and turn them on." },
+  home: { who: "Your phone", how: "In your phone’s own Settings, open Notifications, then Ethos, and turn them on.", byHand: null },
+  browser: { who: "This browser", how: "Allow notifications for this site in the browser’s settings, and I can knock.", byHand: null },
+} as const;
 
-/** A build that cannot ring one (TestFlight 5.1 and 7): Settings has no row for it, so only an old link lands here, and it goes back. */
+/**
+ * The phone, or the browser, says no. Nothing on this page can change that, so the page is the
+ * way to what can: in the app the phone's own page for Ethos, one press away; in a browser how to
+ * get there. Whoever comes back from there having let it in finds the reminder and not this.
+ */
+function Blocked({ at, look }: { at: keyof typeof HOW; /** asks again what it says, and answers whether it still says no */ look: () => Promise<boolean> }) {
+  const [byHand, setByHand] = useState(false);
+  const [no, setNo] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const { who, how } = HOW[at], opens = at === "app" && !byHand;
+  async function press() {
+    setBusy(true);
+    if (opens) setByHand(!(await openAppSettings()));
+    else if (await look()) setNo((n) => n + 1);
+    setBusy(false);
+  }
+  return (
+    <main className={`${PAGE_CLASS} fills-page`}>
+      <ScreenHeader title={no ? "Still blocked" : `${who} is blocking it`} back={BACK} />
+      <p className="mt-1 text-body text-pretty text-ink-2">{byHand ? HOW.app.byHand : how}</p>
+      <StandsOn pose="unplugged" no={no}><Key busy={busy} onClick={() => void press()}>{opens ? "Open Settings" : "Look again"}</Key></StandsOn>
+    </main>
+  );
+}
+
+/** Nothing could ever ring one here (lib/settings-index.ts canEverRing): Settings has no row for it, so only an old link lands on this page, and it goes back. */
 function NoReminder() {
   const router = useRouter();
   useEffect(() => router.replace("/settings"), [router]);
-  return <main className={PAGE_CLASS}><ScreenHeader title="Reminder" back={{ href: "/settings", label: "Settings" }} /></main>;
+  return <main className={PAGE_CLASS}><ScreenHeader title="Reminder" back={BACK} /></main>;
 }
+
+/* -------------------------------------------------------------- in the iPhone app */
 
 /**
  * The switch asks iOS from the press, and nothing says it is on until the phone
@@ -180,7 +267,6 @@ function OnThePhone() {
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
   /* What iOS holds; null until it has answered. */
   const [perm, setPerm] = useState<Permission | null>(null);
-  const [next, setNext] = useState<Date | null>(null);
   const [state, setState] = useState<"idle" | "saving" | "failed">("idle");
   const [test, setTest] = useState<"idle" | "sending" | "sent" | "failed">("idle");
   /* While it is being booked the switch says what it said before the press. */
@@ -188,11 +274,9 @@ function OnThePhone() {
 
   function show(r: Outcome) {
     // Off says nothing about a press still asking iOS (the page's own first booking, landing late).
-    if (r.state === "off") return setNext(null);
-    if (r.state === "set") {
-      setNext(r.next);
-      setState("idle");
-    } else if (r.state === "failed") setState("failed");
+    if (r.state === "off") return;
+    if (r.state === "set") setState("idle");
+    else if (r.state === "failed") setState("failed");
     else {
       setState("idle");
       if (r.state === "unavailable") setPerm("unavailable");
@@ -224,7 +308,6 @@ function OnThePhone() {
     markSwitchedOff(h === null);
     setTest("idle");
     if (h === null) {
-      setNext(null);
       setState("idle");
       void reschedule().then(show);
       return;
@@ -261,41 +344,35 @@ function OnThePhone() {
   }
 
   if (perm === "unavailable" || remindersOffered() === "no") return <NoReminder />;
+  if (perm === "denied" && state !== "saving") return <Blocked at="app" look={async () => { const p = await permission(); setPerm(p); return p === "denied"; }} />;
 
   return (
     <Ringing
       on={state === "saving" ? was : hour !== null && perm === null ? null : rings}
       busy={state === "saving"}
-      cannot={perm === "denied" && state !== "saving" ? OFF_ON_THIS_PHONE : null}
-      failed={state === "failed" ? { says: "The reminder didn’t save.", retry: () => turnOn(hour ?? DEFAULT_HOUR) } : null}
+      failed={state === "failed" ? { says: "It didn’t save.", retry: () => turnOn(hour ?? DEFAULT_HOUR) } : null}
       prefs={prefs}
       onHour={setHour}
       rings="phone"
-      next={state === "idle" ? { at: next, by: "It rings on this phone with Ethos closed." } : null}
-      test={state === "idle" ? {
-        busy: test === "sending",
-        send: sendTest,
-        says: test === "sent" ? `Sent. It arrives in ${TEST_DELAY_S} seconds.` : test === "failed" ? "That didn’t send." : `One arrives in ${TEST_DELAY_S} seconds.`,
-      } : null}
+      test={state === "failed" ? null : { busy: test === "sending", send: sendTest, says: test === "sent" ? `In ${TEST_DELAY_S} seconds` : test === "failed" ? "That didn’t send" : null, how: test === "sent" ? "sent" : test === "failed" ? "wrong" : undefined }}
     />
   );
 }
 
 /* ------------------------------------------------------------------- in a browser */
 
-const TEST_SAYS: Record<TestOutcome | "idle", string> = {
-  idle: "One arrives in a few seconds.",
-  sent: "Sent. It arrives in a few seconds.",
-  wait: "One test a minute.",
-  gone: "This phone’s reminder had lapsed.",
-  failed: "That didn’t send.",
+const TEST_SAYS: Record<TestOutcome, string | null> = {
+  sent: "On its way",
+  wait: "One a minute",
+  gone: null,
+  failed: "That didn’t send",
 };
 
 function InABrowser() {
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
   const [perm, setPerm] = useState<string | null>(null);
-  const [canNotify, setCanNotify] = useState(true);
-  const [app, setApp] = useState<string | null>(null);
+  /* An iPhone's Safari tab has no notifications to turn on, and another app's browser never lets one through. */
+  const [never, setNever] = useState(false);
   const [tier, setTier] = useState<ReminderTier>("unsupported");
   /* The tier the browser really holds has been read (a push subscription
      takes an async look): until then nothing says it failed. */
@@ -308,18 +385,11 @@ function InABrowser() {
   /* While the server is asked the switch says what it said before the press. */
   const [was, setWas] = useState(false);
   const [test, setTest] = useState<"idle" | "sending" | TestOutcome>("idle");
-  const [didToday, setDidToday] = useState(false);
-  /* When it rings next, read after mount and after every change that moves it, never while drawing (#418). */
-  const [fireAt, setFireAt] = useState<Date | null>(null);
 
   useLayoutEffect(() => setPrefs(readPrefs()), []);
   useEffect(() => {
-    if (typeof Notification !== "undefined") setPerm(Notification.permission);
-    else {
-      setCanNotify(false);
-      setPerm("default");
-    }
-    setApp(inAppBrowser(navigator.userAgent));
+    if (typeof Notification === "undefined" || inAppBrowser(navigator.userAgent) !== null) return setNever(true);
+    setPerm(Notification.permission);
     setTier(reminderTier());
     currentTier()
       .then(setTier)
@@ -327,18 +397,11 @@ function InABrowser() {
       .finally(() => setTierRead(true));
     setPlat(askPlatform());
     void readyRegistration().then(setReg);
-    fetchReps()
-      .then((reps) => setDidToday(computeStreak(reps.map((r) => new Date(r.created_at))).didToday))
-      .catch(() => {});
     /* Back from the phone's or the browser's own settings, where they have just allowed it. */
     const back = () => { if (document.visibilityState === "visible" && typeof Notification !== "undefined") setPerm(Notification.permission); };
     document.addEventListener("visibilitychange", back);
     return () => document.removeEventListener("visibilitychange", back);
   }, []);
-
-  useEffect(() => {
-    setFireAt(prefs.reminderHour !== null ? nextFireTime(prefs.reminderHour, new Date(), prefs, didToday) : null);
-  }, [prefs, didToday]);
 
   const hour = prefs.reminderHour;
   const granted = perm === "granted";
@@ -347,7 +410,6 @@ function InABrowser() {
   const lapsed = granted && byServer && tierRead && tier !== "push";
   const unread = hour !== null && (perm === null || (granted && byServer && !tierRead));
   const on = arm === "saving" ? was : unread ? null : hour !== null && granted && !lapsed && (arm === "idle" || was);
-  const noWay = plat.ios && !plat.standalone && !app ? <>{ASK_COPY.install} {homeScreenSteps()} Then open Ethos from there.</> : noNotificationsNote(app);
 
   /* Off is an answer the results respect (markSwitchedOff). */
   function setHour(h: number | null) {
@@ -404,7 +466,6 @@ function InABrowser() {
   async function rearm() {
     const reps = await fetchReps().catch(() => []);
     const s = computeStreak(reps.map((r) => new Date(r.created_at)));
-    setDidToday(s.didToday);
     const armed = await armReminder({ streak: s.current, didToday: s.didToday });
     if (armed) setTier(armed);
   }
@@ -418,17 +479,20 @@ function InABrowser() {
     });
   }
 
+  if (never) return <NoReminder />;
+  if (perm === "denied" && arm !== "saving") {
+    return <Blocked at={plat.ios ? "home" : "browser"} look={async () => { const p = Notification.permission; setPerm(p); return p === "denied"; }} />;
+  }
+
   return (
     <Ringing
       on={on}
       busy={arm === "saving"}
-      cannot={arm === "saving" || perm === null ? null : !canNotify ? noWay : perm === "denied" ? (plat.ios ? OFF_ON_THIS_PHONE : deniedLine(false)) : null}
-      failed={arm === "failed" || (arm === "idle" && lapsed && hour !== null) ? { says: test === "gone" ? "This phone’s reminder had lapsed, so nothing would have come." : "The reminder didn’t reach the server.", retry: () => { setTest("idle"); turnOn(hour ?? DEFAULT_HOUR); } } : null}
+      failed={arm === "failed" || (arm === "idle" && lapsed && hour !== null) ? { says: test === "gone" ? "It had stopped on this phone, so nothing would have come." : "It didn’t get through, so nothing will come.", retry: () => { setTest("idle"); turnOn(hour ?? DEFAULT_HOUR); } } : null}
       prefs={prefs}
       onHour={setHour}
       rings={on ? (tier === "push" ? "server" : "tab") : plat.push ? "server" : "tab"}
-      next={arm === "idle" ? { at: fireAt, by: tier === "open-tab" ? "This browser can only ring it while Ethos is open in a tab." : "It rings with Ethos closed." } : null}
-      test={arm === "idle" && tier === "push" ? { busy: test === "sending", send: sendTest, says: TEST_SAYS[test === "sending" ? "idle" : test] } : null}
+      test={arm !== "failed" && tier === "push" ? { busy: test === "sending", send: sendTest, says: test === "idle" || test === "sending" ? null : TEST_SAYS[test], how: test === "sent" ? "sent" : test === "wait" ? "not yet" : test === "failed" ? "wrong" : undefined } : null}
     />
   );
 }

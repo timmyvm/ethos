@@ -2,7 +2,7 @@
  * What comes after a recording, one thing a screen, in order.
  *
  *   how did it feel   a friend testing the scores only, before any number
- *   the points        the week's boss: he goes through it, and each one they covered stands up
+ *   the round         a game, or the week's boss: whether they won it, and what decided that
  *   the score         always, and it tells the truth of every kind of recording
  *   was that right    the same friend, straight after the number
  *   what he heard     when there is something to say
@@ -26,11 +26,11 @@
  * lib/groove-note.ts and lib/streak-moment.ts.
  */
 
-/** The things asked on the way out, the first that is due and never two: an account, a reminder, what Premium would add, how far they have come. */
-const ASKS = ["name", "save", "reminder", "taste", "since"] as const;
+/** The things asked on the way out, the first that is due and never two: an account, a reminder, how far they have come. */
+const ASKS = ["name", "save", "reminder", "since"] as const;
 type Ask = (typeof ASKS)[number];
 /** Every screen there can be, in the order they come. This list is the order, and nothing else knows it: to move one, move it here. */
-export const ORDER = ["felt", "points", "score", "match", "heard", "groove", "stripe", ...ASKS] as const;
+export const ORDER = ["felt", "round", "score", "match", "heard", "groove", "stripe", ...ASKS] as const;
 export type Beat = (typeof ORDER)[number];
 /** The recording's own screens. The others are owed on the way out. */
 export type Step = Exclude<Beat, "stripe" | Ask>;
@@ -43,8 +43,8 @@ export interface TakeFacts {
   scorable: boolean;
   /** a friend testing the scores: asked twice, or told that testing is paused */
   tester: "asked" | "paused" | null;
-  /** the week's boss, and its fact check came back (lib/boss-fight.ts) */
-  fight?: boolean;
+  /** it was a game or the week's boss, so somebody won it */
+  round?: boolean;
   /** he has something to say about it (lib/heard.ts) */
   said: boolean;
   /** the recordings before this one are in hand, so the record is drawn true. Never a wrong one: without them the screen is not shown. */
@@ -56,7 +56,7 @@ export interface TakeFacts {
 /** The screens of one recording, in order. One too short to score is one screen: what it was, and Try again. */
 export function sitting(t: TakeFacts): Step[] {
   const more = t.scorable && !t.heavy;
-  const due: Record<Step, boolean> = { felt: more && t.tester === "asked", points: more && !!t.fight, score: true, match: more && t.tester !== null, heard: more && t.said, groove: t.scorable && t.record };
+  const due: Record<Step, boolean> = { felt: more && t.tester === "asked", round: more && !!t.round, score: true, match: more && t.tester !== null, heard: more && t.said, groove: t.scorable && t.record };
   return ORDER.filter((s): s is Step => s in due && due[s as Step]);
 }
 

@@ -49,6 +49,13 @@ export const SPIN = {
 
 type Spin = { [K in keyof typeof SPIN]: number };
 
+/**
+ * The same reel where another one is only another one, and people press for one after
+ * another: today's topic, a claim to argue about. Six go past in 520ms, it gives a little
+ * as it stops, and there is nothing to celebrate.
+ */
+export const QUICK: Spin = { ms: 640, lead: 5, travel: 520 / 640, carry: 0.34, bounce: 90, pop: 0 };
+
 /** The ms from the tap at which the reel reaches the landing. */
 export function spinStop(spec: Spin = SPIN): number {
   return spec.ms * spec.travel;
@@ -76,7 +83,7 @@ export function spinAt(t: number, landing: number, spec: Spin = SPIN): number {
   return landing + (speed / w) * Math.exp((-2 * since) / spec.bounce) * Math.sin(w * since);
 }
 
-/** When the topic it lands on takes the window, half a cell in: from here it comes up from dim, and is full at the stop. */
+/** When what it lands on takes the window, half a cell in: from here it comes up from dim, and is full at the stop. */
 export function spinArrives(landing: number, spec: Spin = SPIN): number {
   let t = 0;
   while (spinAt(t, landing, spec) < landing - 0.5) t += 4;

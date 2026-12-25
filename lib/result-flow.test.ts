@@ -23,7 +23,7 @@ const result = (transcript: string, o = {}) => ({ transcript, words: [], metrics
 const page = (r: Props["result"], o: Partial<Props> = {}) =>
   renderToStaticMarkup(createElement(Results, {
     result: r, config: { lessonId: "lesson:the-cold-open:1", kind: "daily" } as unknown as Props["config"], bests: [{ headline: "Best Ethos yet", detail: "past your 660" }] as Props["bests"], levelUp: null, rulesNote: null, presence: null, tester: null, resultKey: "k", wave: [], clipUrl: null, audioUrl: null,
-    premium: false, coined: 1, comeback: false, rideTo: null, first: null, plateau: null, anonymous: false, repCountBefore: 22, line: 662, takesBefore: 0, streakNow: 7, repair: null, repsNow: [], spineNow: [], settled: true, firstToday: true, cueBefore: null, onCue() {}, say: null, startedAt: Date.UTC(2026, 11, 23, 9), walkRows: null,
+    premium: false, coined: 1, comeback: false, rideTo: null, plateau: null, anonymous: false, repCountBefore: 22, line: 662, takesBefore: 0, streakNow: 7, repair: null, repsNow: [], spineNow: [], settled: true, firstToday: true, cueBefore: null, onCue() {}, say: null, startedAt: Date.UTC(2026, 11, 23, 9), walkRows: null,
     streakMoment: null, onStreakShown() {}, onUpgrade() {}, onRetake() {}, lost: null, support: false, ...o,
   }));
 const text = (h: string) => h.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
@@ -34,7 +34,8 @@ describe("the score of any other recording", () => {
     const html = page(result(SAID));
     expect(html).toContain('aria-label="3 of 3 stars"');
     expect(text(html)).toContain("Your best yet, past 660");
-    expect(keys(html)).toEqual(["Continue", "Every number"]);
+    /* the way on says what it is waiting for, until the number has landed */
+    expect(keys(html).slice(-2)).toEqual(["Adding it up", "Every number"]);
     expect(html).toMatch(/data-um=""/);
   });
 });
@@ -49,8 +50,8 @@ describe("after words the support line came up for", () => {
 
   it("the score is the number and what it is: no star, no best, nothing counted at them, nothing to press but the way on", () => {
     const html = page(result(DARK));
-    expect(text(html)).toMatch(/905 Your Ethos number, out of 1000/);
-    expect(html).not.toMatch(/data-star|class="stars"|data-um=""/);
+    expect(text(html)).toMatch(/905 Out of 1000\./);
+    expect(html).not.toMatch(/data-star|class="stars"|data-um=""|role="slider"/);
     expect(text(html)).not.toMatch(/best|usual|slip|filler|\bums?\b|words a minute|better/i);
     expect(html).not.toContain("kill");
     expect(html).toContain('data-pose="neutral"');
@@ -62,7 +63,8 @@ describe("after words the support line came up for", () => {
       const html = page(result(DARK, o));
       expect(text(html)).toContain("It’s kept This one isn’t scored.");
       expect(keys(html)).toEqual(["Continue"]);
-      expect(text(html)).not.toMatch(/more and I can|midnight|Premium|Hear it back|What you said/);
+      expect(text(html)).not.toMatch(/It takes 20|midnight|Premium|Try again|Leave it|What you said/);
+      expect(html).not.toContain('role="slider"');
     }
   });
 
@@ -76,14 +78,13 @@ describe("after words the support line came up for", () => {
   });
 });
 
-/* The same words opened from the Log on another day, or out of a file: the page itself hands RepResult its player and what stands under it. */
-it("marks nothing on the line, and offers nothing again, on a stored recording or an upload of such words", () => {
+/* The same words opened from the Log on another day, or out of a file: the page itself hands RepResult what stands under it. */
+it("offers nothing again, and asks nothing, on a stored recording or an upload of such words", () => {
   const stored = readFileSync("app/rep/[id]/page.tsx", "utf8"), upload = readFileSync("app/upload/page.tsx", "utf8");
-  for (const page of [stored, upload]) {
-    expect(page).toMatch(/const heavy = useMemo\(\(\) => needsSupport\(/);
-    for (const [, fillers] of page.matchAll(/<AudioScrubber [^\n]*? fillers=\{([^}]*)\}/g)) expect(fillers).toMatch(/^heavy \? \[\] : /);
-  }
-  expect(stored).toMatch(/\{lesson && practice && !heavy \? /);
+  for (const page of [stored, upload]) expect(page).toMatch(/const heavy = useMemo\(\(\) => needsSupport\(/);
+  expect(stored).toMatch(/\{!heavy && rep\.client_id && showsMatchCheck\(/);
+  expect(stored).toMatch(/\{!heavy && pausedTester\(tester\) /);
+  expect(stored).toMatch(/best=\{!heavy && /);
   expect(upload).toMatch(/\{heavy \? null : <Key tone="quiet" onClick=\{another\}>/);
 });
 

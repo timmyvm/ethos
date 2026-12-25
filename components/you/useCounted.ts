@@ -10,7 +10,7 @@
  * newest ninety, and took back what somebody had won before those.
  */
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { achievements, goesOn, isWhole, tallyOf, type Achievement } from "@/lib/achievements";
 import { fetchRepsBefore, type RepNumbers, type RepRow, type RepSpine } from "@/lib/client-data";
 import { phoneAccount } from "@/lib/held";
@@ -23,7 +23,7 @@ import type { Told } from "./useYou";
 const LONG_READ_MS = 20_000;
 
 /** `rows` are the newest, whole, `spine` every one of them, both the oldest first, and `bridged` the days nobody spoke that carry a run, or null while they are read. */
-export function useCounted(rows: RepRow[] | null, spine: RepSpine[] | null, bridged: Date[] | null): { badges: Told<Achievement[]>; ways: Told<Ways>; retry: () => void } {
+export function useCounted(rows: RepRow[] | null, spine: RepSpine[] | null, bridged: Date[] | null): { badges: Told<Achievement[]>; ways: Told<Ways>; /** over when it has been read, or has not */ retry: () => Promise<void> } {
   const [before, setBefore] = useState<{ at: string; rows: RepNumbers[] } | null>(null);
   const [unread, setUnread] = useState(false);
   const oldest = rows?.[0]?.created_at ?? null;
@@ -44,18 +44,20 @@ export function useCounted(rows: RepRow[] | null, spine: RepSpine[] | null, brid
   const tally = useMemo(() => (all && all !== "part" && spine && bridged ? tallyOf(all.rows, { all: spine, bridged, was: all.was }) : null), [all, spine, bridged]);
   useEffect(() => { if (tally && ways) keepCount(phoneAccount(), { ...tally, ways }); }, [tally, ways]);
 
+  const read = useCallback(async (at: string, live: () => boolean = () => true) => {
+    const r = await readable(() => fetchRepsBefore(at), LONG_READ_MS);
+    if (!live()) return;
+    if (r.ok) setBefore({ at, rows: r.data });
+    setUnread(!r.ok);
+  }, []);
   useEffect(() => {
     if (all !== "part" || !oldest || unread) return;
     let live = true;
-    void readable(() => fetchRepsBefore(oldest), LONG_READ_MS).then((r) => {
-      if (!live) return;
-      if (r.ok) setBefore({ at: oldest, rows: r.data });
-      else setUnread(true);
-    });
+    void read(oldest, () => live);
     return () => { live = false; };
-  }, [all, oldest, unread]);
+  }, [all, oldest, unread, read]);
 
   const badges = useMemo(() => tally && achievements(tally), [tally]);
   const late = all === "part" && unread ? "failed" : null;
-  return { badges: badges ?? late, ways: ways ?? late, retry: () => setUnread(false) };
+  return { badges: badges ?? late, ways: ways ?? late, retry: async () => { if (oldest) await read(oldest); } };
 }

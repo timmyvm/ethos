@@ -9,219 +9,170 @@
  * `displayPrice`, a trial's length from StoreKit's offer and its dates from
  * lib/trial.ts.
  *
- * It is the ledger's voice (COPY-RULES.md) but for one line of Demos's, when a trial
- * begins. Each state says one "no" at most: "No payment due now" over a trial's key,
- * and the closing line wherever that is not. No outcome is promised, and a date is a
- * date, never a countdown.
+ * Where there is a trial the title is the offer, all of it in one size: how long it is
+ * free and what it costs after that. No outcome is promised, and a date is a date,
+ * never a countdown.
  */
-import {
-  CODE_CANCEL_ANSWER,
-  DECLINED_ENDING_CANCEL_ANSWER,
-  ENDING_CANCEL_ANSWER,
-  NATIVE_CANCEL_ANSWER,
-  NATIVE_CANCEL_ANSWER_TRIAL,
-  SETTLING_CANCEL_ANSWER,
-  TRIAL_CANCEL_SENTENCE,
-  WEB_CANCEL_ANSWER,
-  trialCancelSentence,
-} from "@/content/settings-help";
 import { FREE_DAYS } from "./allowance-copy";
-import { fetchApplePlan, fetchBilling, fetchProfile, fetchRepSpine, heldSpine, type ProfileRow, type RepSpine } from "./client-data";
-import { PROFILE_KEY, forgetFlight } from "./held";
+import { fetchRepSpine, heldSpine, type RepSpine } from "./client-data";
 import { READ_TIMEOUT_MS, withTimeout } from "./load";
 import { DAILY_GRANT } from "./metering";
 import { own } from "./own-rows";
 import { FREE_A_DAY, type SpineFacts } from "./paywall-gives";
-import { DECLINED_CANCEL, PENDING_LINE, planView, settledPlan, type PlanView, type SettledPlan } from "./plan-view";
+import { CANCEL_PATH, MANAGE_COPY } from "./plan-view";
 import { currentSession, supabaseBrowser } from "./supabase-browser";
-import type { StoreProduct, TrialFacts } from "./native-store";
+import type { PlanOutcome, StoreProduct, TrialFacts } from "./native-store";
 import { PERIOD_WORDS, planPeriodOf, periodOfIso, type PlanPeriod } from "./premium-plans";
 import { cancelBy, shownEnd, trialSpan, type PeriodLike, type TrialLength } from "./trial";
 
-/** The cancel path, always whole (content/settings-help.ts). */
-export const CANCEL_PATH = "Settings, Plan, Manage plan, then Manage subscription";
-
-/** Said where the phone has said no to Ethos's notifications. */
-const NOTIFICATIONS_OFF = "Notifications are off for Ethos on this phone.";
+/**
+ * Help's "How do I cancel Premium?": one answer that is true of a plan bought on the web,
+ * of Apple's and of a free trial, in a browser and in the app, so it needs no plan to be
+ * read. It names no way to pay, which the app may not (App Review 3.1.1).
+ */
+export const CANCEL_HELP = `Settings, Plan. The last row there is ${MANAGE_COPY.cancel}, or ${MANAGE_COPY.apple} if Apple bills you. Premium stays on until the time you have is up.`;
 
 export const SHEET_V2_COPY = {
   /**
-   * The headline where the opener brings none: what Premium does, in five
-   * words, true for an account with no recordings and one with hundreds
-   * (it was their count, "22 recordings since 22 Nov", a stat that sold
-   * nothing and said nothing to a new account). Every recording gets its
-   * Ethos score; free scores 3 a day (lib/allowance-copy.ts). No trial
-   * word: the billed price outranks every trial word on the sheet (3.1.2).
+   * The title where the opener brings none and there is no trial: what Premium does, in
+   * five words, true for an account with no recordings and one with hundreds. Every
+   * recording gets its Ethos number; free scores 3 a day (lib/allowance-copy.ts).
    */
   headline: "Every recording scored, every day",
-  /** Under the sheet's own headline, what free keeps beside it, so a new account can tell what it lacks. */
+  /** Under it, what free keeps beside it, so a new account can tell what it lacks. */
   allowance: FREE_A_DAY,
-  /** Over the trial's tap: a trial charges nothing at the purchase, so nothing is due now (Apple bills at its end). */
+  /** The first words of what the key agrees to: a trial charges nothing at the purchase (Apple bills at its end). */
   noPaymentNow: "No payment due now",
+  /** The picker's head and its radio group's name: the subscription's title (3.1.2). */
+  plans: "Ethos Premium",
+  gives: "What it opens",
   questions: "Questions",
   worth: "Is it worth it?",
   refund: "Can I get a refund?",
   forget: "What if I forget to cancel?",
   cancel: "How do I cancel?",
   refundAnswer: "Apple takes every payment in the app, so refunds go through Apple: reportaproblem.apple.com, then Request a refund.",
-  /**
-   * The same question for a plan bought on the web, paid to Ethos through
-   * Stripe: the web Terms' refund rule (components/TermsBilling.tsx,
-   * Refunds) said without its negation, since the mantra is the sheet's
-   * one, and Terms' own address for questions.
-   */
-  refundWebAnswer: "Ethos refunds part of a month only where the Australian Consumer Law says it must. Ask at hello@speakethos.com.",
-  /** Demos, once, under a trial's "You're in": speech, so it keeps its stop. */
-  listening: "I’ll be listening.",
-  notificationsOff: NOTIFICATIONS_OFF,
-  deniedLine: `${NOTIFICATIONS_OFF} To cancel: ${CANCEL_PATH}.`,
-  absentLine: `To cancel: ${CANCEL_PATH}.`,
-  remove: "Remove",
-  /** The trial's timeline (Timothy, 17 Dec): its head, for a screen reader and the eye. */
+  restore: "Restore purchases",
+  notificationsOff: "Notifications are off for Ethos on this phone.",
+  /** A trial's three days (Timothy, 17 Dec): their name, for a screen reader. */
   timelineLabel: "How your free trial works",
   today: "Today",
-  /** Day 0: everything Premium has, from the purchase. One line a step beside its day (18 Dec). */
-  opens: "Full access",
-  /** The cancel-by day where the phone rings the reminder Ethos books after the purchase (lib/native-reminders.ts, id 4390). */
-  remindStep: "We remind you",
-  /**
-   * The same where iOS hasn't been asked yet: it is asked on "You're in",
-   * and only a yes books it, so the reminder is one Ethos can send, not
-   * one it will. "What if I forget to cancel?" says the rest.
-   */
-  remindAskStep: "We can remind you",
-  /** Where iOS said no: nothing will ring, so the day is the date to keep. Never "the last day": Apple's limit is 24 hours before the end. */
-  deniedStep: "Notifications are off. Cancel by then and it stays free",
-  /** Where the phone can't ring one (a build without the plugin). */
-  cancelStep: "Cancel by then and it stays free",
-  /** The picker's head and its radio group's name: the subscription's title (3.1.2). */
-  plans: "Ethos Premium",
-  /** On the trial's "You're in" while the reminder is being booked (and iOS asked, where it never was). */
-  setting: "Setting your reminder…",
+  opens: "Everything opens",
+  /** The day to cancel by, where the phone rings the reminder booked after the purchase (lib/native-reminders.ts, id 4390). */
+  remindStep: "I remind you",
+  /** The same where iOS has not been asked yet: it is asked on "You’re in", and only a yes books it. */
+  remindAskStep: "I can remind you",
+  /** Where nothing will ring. Never "the last day": Apple's limit is 24 hours before the end. */
+  cancelStep: "Cancel by then",
+  startsStep: "It starts",
+  /** the rest of those two, where the phone has the room */
+  cancelMore: ", pay nothing",
+  startsMore: ", unless you stop it",
+  /** Settings, Plan: the reminder's row, and what it says once it is set. */
+  remind: "Remind me that morning",
+  reminded: "Reminder set",
+  remove: "Remove",
 } as const;
 
-/* ---- the money states (the premium-states plan, P4; S5) ------------------- */
+/* ---- the money states ----------------------------------------------------- */
 
 /**
- * What the sheet says when money goes wrong. Each says what happened and
- * what is safe in one sentence, never anything the phone cannot know
- * (whether money moved, a charge, a refund): Apple's purchase sheet
- * answered, the server did or didn't, StoreKit did or didn't. No joke, no
- * figure, at most one negation a line.
+ * What the sheet says when money goes wrong. Each says what happened and what is safe,
+ * never anything the phone cannot know (whether money moved, a charge, a refund):
+ * Apple's purchase sheet answered, our server did or didn't, StoreKit did or didn't.
  *
- * The kept state is its own (the B04 finding): Apple took the purchase
- * and the server has not confirmed it, so the sheet stops selling (a
- * second purchase is never invited), says so, and offers the one thing
- * that can work now, Check again.
+ * The kept state is its own: Apple took the purchase and our server has not confirmed
+ * it, so the sheet stops selling (a second purchase is never invited), says the money is
+ * safe, and offers the one thing that can work now.
  */
 export const MONEY_COPY = {
-  /** The kept state's title: the one fact the phone holds. */
-  keptHead: "Your purchase went through with Apple",
-  /** Under it: what is still out, and what Ethos does about it by itself (lib/native-store.ts startStore). */
-  kept: "Ethos is still confirming it. Premium turns on here once it’s confirmed, and Ethos checks again each time it opens.",
-  /** The kept state's one tap: the held transaction sent to the server again (restorePlan). */
-  checkAgain: "Check again",
-  /** The kept state's way out: nothing is lost by leaving, so it is a plain Close. */
-  close: "Close",
+  safeHead: "Your money is safe",
+  kept: "Apple has it and I can’t see it yet.",
+  /** and once it has been looked for again: the press is seen to have done something */
+  stillKept: "Not yet. I look again each time Ethos opens, and Premium turns on by itself.",
+  lookAgain: "Look again",
+  /** Apple completed the purchase and our server turned it down (400, 422; lib/native-store.ts `refused`). A person is the way on, and never a second purchase. */
+  refused: "Apple has it, and something on my side won’t match it to you. Write to us and we’ll put it right.",
+  writeToUs: "Write to us",
+  /** StoreKit gave no product, so there is nothing to sell and that is the page: Try again reads it again, and from the second time there is somebody to write to. */
+  lostHead: "Premium didn’t load",
+  lost: "The App Store didn’t answer.",
+  lostAgain: "Still nothing from the App Store. Look again later, or write to us.",
+  lostLetter: "Premium, which didn’t load",
   /** Ask to Buy, or a bank's check: Apple's to approve. */
-  pendingHead: "Waiting for approval on your Apple Account",
-  pending: "Premium turns on here once it’s approved.",
-  /** The support door's words everywhere (Help's own label). */
-  emailUs: "Email us",
-  /** Ask to Buy's tap: the sheet closes; a second purchase is never invited. */
+  pendingHead: "Waiting for a yes",
+  pending: "It turns on by itself when they say so.",
   done: "Done",
-  /**
-   * Apple completed the purchase and Ethos's server refused it (400,
-   * 422; lib/native-store.ts `refused`): the kept panel's recipe, headed
-   * with what the phone knows, and the one thing that can help now, a
-   * person. No Subscribe, so a second purchase is never invited.
-   */
-  refusedHead: "Apple took the purchase and Ethos couldn’t confirm it",
-  refused: "Email us with the time you bought it.",
+  /** The plan is another Ethos account's, its address masked by the server. */
+  otherHead: (account: string | null) => (account ? `This plan is on ${account}` : "This plan is on another account"),
+  other: "Sign in there to use it. What’s on this account stays on this account.",
+  otherKey: "Sign in there",
 } as const;
 
-/** The refused state's Email us (content/settings-help.ts problemMailto). */
-export const MONEY_REFUSED_HELP = "Premium purchase refused";
+/** What the letter to us says it came from (content/settings-help.ts problemMailto), with when it was bought in it, so nobody has to go and find out. */
+export const moneyLetter = (what: "not confirmed" | "refused" | "slow", at: Date): string =>
+  `a Premium purchase that is ${what}, ${at.toLocaleString("en-AU", { day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" })}`;
 
-/** What a line in the sheet's one status slot (S5) says, and whether it offers a person to email (problemMailto's `where`). */
+/** What the one line over the key says, and whether it offers a person to write to. */
 export interface MoneyLine {
   text: string;
   /** A failure is an alert; anything else a status. */
   alert: boolean;
-  /** problemMailto's `where` for the line's Email us, or null where nothing on Ethos's side can help. */
+  /** The letter's `where`, or null where nothing on our side can help. */
   help: string | null;
 }
 
-/** The kept state's Email us (content/settings-help.ts problemMailto). */
-export const MONEY_KEPT_HELP = "Premium purchase not confirmed";
-
 export const MONEY_LINES = {
   /**
-   * StoreKit's network error, or a phone that says it is offline: the
-   * App Store never took it. Not a payment problem, so never the payment
-   * method; the phone's own, so no one to email.
+   * StoreKit's network error, or a phone that says it is offline: the App Store never
+   * took it. Not a payment problem, so never the payment method; the phone's own, so
+   * there is nobody to write to.
    */
-  offline: {
-    text: "You’re offline, so the App Store didn’t take the purchase. Try again once you’re back.",
-    alert: true,
-    help: null,
-  },
-  /** StoreKit refused the purchase (not a cancel, which says nothing, nor the network). Advice, never a cause the phone can't know. */
-  failed: {
-    text: "The App Store didn’t complete the purchase. Check the payment method in your Apple Account, then try again.",
-    alert: true,
-    help: "Premium purchase failed",
-  },
-  /** Ask to Buy, or a bank's check: Apple's to approve. The tap becomes Done. */
-  pending: {
-    text: `${MONEY_COPY.pendingHead}. ${MONEY_COPY.pending}`,
-    alert: false,
-    help: null,
-  },
-  /** Restore found no running plan: the one way it can be another Apple Account's, said before the person asks. */
-  none: {
-    text: "No App Store plan is running on this Apple Account. If another Apple Account paid, sign in to it in the Settings app, then tap Restore again.",
-    alert: false,
-    help: "Premium restore found nothing",
-  },
-  restoreFailed: {
-    text: "Restore didn’t finish. Try again, or email us.",
-    alert: true,
-    help: "Premium restore failed",
-  },
-  /** StoreKit gave no product: Try again reads it again. */
-  noProduct: {
-    text: "Premium didn’t load from the App Store. Try again, or email us.",
-    alert: true,
-    help: "Premium didn’t load",
-  },
+  offline: { text: "You’re offline. Try again once you’re back.", alert: true, help: null },
+  /** StoreKit refused the purchase (not a cancel, which says nothing, nor the network). */
+  failed: { text: "The App Store didn’t take it.", alert: true, help: null },
+  /** The second time: advice, never a cause the phone can't know, and somebody to write to. */
+  failedAgain: { text: "Still no luck.", alert: true, help: "a Premium purchase that failed" },
   /** A sandbox purchase on an account the server gives no test Premium (lib/apple-sandbox.ts). */
-  testOnly: {
-    text: "Test purchases unlock Premium on test accounts only.",
-    alert: false,
-    help: null,
-  },
+  testOnly: { text: "Test purchases only work on test accounts.", alert: false, help: null },
 } as const satisfies Record<string, MoneyLine>;
 
 /**
  * The line for a purchase StoreKit did not complete, by its cause: the
  * network (StoreKit's network error, or `navigator.onLine` false), which
- * is the phone's, or anything else, the payment-method advice.
+ * is the phone's, or anything else, and then by whether it is the first time.
  */
-export function buyFailedLine(message: string | null | undefined, online: boolean): MoneyLine {
+export function buyFailedLine(message: string | null | undefined, online: boolean, again = false): MoneyLine {
   const net = /network|internet|offline|connection|connect\b|not connected/i.test(message ?? "");
-  return !online || net ? MONEY_LINES.offline : MONEY_LINES.failed;
+  if (!online || net) return MONEY_LINES.offline;
+  return again ? MONEY_LINES.failedAgain : MONEY_LINES.failed;
 }
 
-/**
- * A line that says "or email us." carries its door in those words: the
- * phrase is the link, never a second "Email us" after it. Null for a
- * line without it (its Email us follows the line).
- */
-export function emailUsParts(text: string): { before: string; link: string; after: string } | null {
-  const at = text.lastIndexOf("email us");
-  if (at < 0 || !text.endsWith("email us.")) return null;
-  return { before: text.slice(0, at), link: "email us", after: "." };
+/** What Restore came to, as the second line of its own row, on the sheet and in Settings, Plan. Null says nothing: they called Apple's own question off. */
+export function restoreSays(out: PlanOutcome): string | null {
+  switch (out.status) {
+    case "on":
+      return "Found it. Premium is on.";
+    case "none":
+      return "Nothing to restore on this Apple Account. If another one paid, sign in to it in the Settings app, then try again.";
+    case "testOnly":
+      return MONEY_LINES.testOnly.text;
+    case "other":
+      return `${MONEY_COPY.otherHead(out.account)}. Sign in there to use it.`;
+    case "needsAccount":
+      return "Premium needs an account. Make one first, then try again.";
+    case "pending":
+      return `${MONEY_COPY.pendingHead}. ${MONEY_COPY.pending}`;
+    case "kept":
+      return `${MONEY_COPY.kept} It’s looked for again each time Ethos opens.`;
+    case "refused":
+      return MONEY_COPY.refused;
+    case "cancelled":
+    case "unavailable":
+      return null;
+    default:
+      return "That didn’t go through. Try again.";
+  }
 }
 
 /* ---- the three plans (lib/premium-plans.ts) ------------------------------- */
@@ -279,16 +230,6 @@ export function perMonthLine(yearly: Pick<StoreProduct, "price" | "displayPrice"
 }
 
 /**
- * "How do I cancel?" as the sheet asks it: the Help answer, in its trial
- * words when the sheet offered a trial. That is only while a purchase is
- * still out (Ask to Buy, or kept unconfirmed), which may turn out to be a
- * free trial, so "the month you paid for" may be false (#775).
- */
-export function cancelAnswer(trialOffered: boolean): string {
-  return trialOffered ? NATIVE_CANCEL_ANSWER_TRIAL : NATIVE_CANCEL_ANSWER;
-}
-
-/**
  * What the sheet is saying (components/premium/AppSheet.tsx). `pending`, `kept`
  * and `refused` are a purchase that is out: waiting on somebody's approval, taken
  * by Apple and not yet confirmed by our server, taken by Apple and turned down by
@@ -297,8 +238,8 @@ export function cancelAnswer(trialOffered: boolean): string {
 export type SheetKind = "sell" | "account" | "other" | "have" | "pending" | "kept" | "refused" | "inPaid" | "inTrial";
 
 /**
- * The trial's dates as the sheet says them (the days, "Is it worth it?" and "What if
- * I forget to cancel?"): only while it can still start one, on the sheet that sells
+ * The trial's dates as the sheet says them (the three days, "Is it worth it?" and "What
+ * if I forget to cancel?"): only while it can still start one, on the sheet that sells
  * or the account it asks for on the way. A purchase that is out may have been a
  * trial or not, and started when Apple says (#775); one already made, or somebody
  * else's, cannot start one at all (#784).
@@ -308,188 +249,8 @@ export function sheetDates(p: { kind: SheetKind; cancelBy: string | null; endSho
   return p.kind === "sell" || p.kind === "account" ? { cancelBy: p.cancelBy, endShort: p.endShort } : null;
 }
 
-/**
- * How Premium already on this account is cancelled, from where it came
- * (#792), read as Settings, Plan reads it (lib/plan-view.ts `planView`):
- * - `apple`: an App Store plan, cancelled in Apple's subscriptions;
- * - `web`: a plan bought on the web that renews, which Manage plan's
- *   Cancel plan sets to end with the paid month, in the app too
- *   (components/premium/ManageSheet.tsx);
- * - `declined`: a plan bought on the web whose renewal was declined
- *   (past due, or unpaid once the retries ran out), which the same
- *   Cancel plan ends at once, cancelling the declined charge (lib/plan-view.ts
- *   `appConfirmBody`, `DECLINED_CANCEL`; lib/billing.ts cancelPlan);
- * - null: nothing to cancel or nothing known: a code (no plan, no end),
- *   a plan already set to end, one still pending, or a read that failed.
- */
-type CancelWay = "apple" | "web" | "declined";
-
-export function cancelWayOf(view: PlanView): CancelWay | null {
-  if (view.cancelling) return null;
-  if (view.kind === "apple") return "apple";
-  if (view.kind === "pastDue" || view.kind === "unpaid") return "declined";
-  return view.kind === "active" || view.kind === "floor" ? "web" : null;
-}
-
-/**
- * Who took Premium's payments, and so who refunds them (#796): Apple for
- * an App Store plan, Ethos (through Stripe) for a plan bought on the web
- * in any state that has been paid, set to end and declined included.
- * Null for a code, which paid nothing, a first payment still pending,
- * and a source that couldn't be read.
- */
-type PremiumSource = "apple" | "web";
-
-export function premiumSourceOf(view: PlanView): PremiumSource | null {
-  if (view.kind === "apple") return "apple";
-  return view.kind === "active" || view.kind === "floor" || view.kind === "ending" || view.kind === "pastDue" || view.kind === "unpaid"
-    ? "web"
-    : null;
-}
-
-/** Where Premium already on came from, for the sheet's two answers about it. */
-export interface PremiumWay {
-  source: PremiumSource | null;
-  cancel: CancelWay | null;
-}
-
-/**
- * The plan's three reads as Settings, Plan makes them, once: the profile
- * (as read, or undefined where it failed), the billing row and the App
- * Store row, each with the page's read ceiling. A read that fails is
- * undefined, which planView reads as unknown.
- */
-async function planReads(profile: Promise<ProfileRow | null | undefined>) {
-  const [p, billing, apple] = await Promise.all([
-    profile,
-    withTimeout(fetchBilling(), READ_TIMEOUT_MS).catch(() => undefined),
-    withTimeout(fetchApplePlan(), READ_TIMEOUT_MS).catch(() => undefined),
-  ]);
-  return { p, billing, apple };
-}
-
-/** The plan as Settings, Plan reads it, once. */
-async function planOnce(profile: Promise<ProfileRow | null | undefined>): Promise<PlanView> {
-  const { p, billing, apple } = await planReads(profile);
-  return planView(p, billing, new Date(), apple);
-}
-
-/**
- * Where Premium came from, for the sheet that says it is on: the billing row and the
- * App Store row with the page's read ceiling, beside the profile that
- * says Premium is on. A read that fails is a source unknown (nulls).
- */
-export async function readPremiumWay(profile: ProfileRow): Promise<PremiumWay> {
-  const view = await planOnce(Promise.resolve(profile));
-  return { source: premiumSourceOf(view), cancel: cancelWayOf(view) };
-}
-
-/**
- * The plan as Help reads it: as Settings, Plan does (lib/plan-view.ts
- * `settledPlan`), or `settling`, Premium a paid plan wrote that outlives
- * its plan's row while the plan's news is on its way (#805), which
- * planView alone would call a code.
- */
-export type HelpPlan = SettledPlan;
-
-/**
- * Help's read of where Premium came from (#800): the profile, the billing
- * row and the App Store row, at once. Premium with no live plan reads as
- * a code only once the App Store's read has answered (#802): Help tells a
- * code its Premium is free, so an App Store row that couldn't be read
- * (undefined, lib/client-data.ts `fetchApplePlan`) leaves it unknown,
- * and Help offers the read again rather than call a subscription free.
- * And only as Settings, Plan says it (lib/plan-view.ts `settledPlan`):
- * an App Store row past its end that Apple may still renew is Apple's
- * (#809), and Premium with an end and no plan that runs is a paid plan
- * whose row has moved on first: `settling` (#805).
- *
- * `again` is Try again's read (#807): the profile's request still out is
- * no longer shared (lib/held.ts `forgetFlight`), so a request that stalled
- * when the connection did is asked afresh, and the row lands as soon as
- * the connection is back. Only that request is let go (#808): the held
- * profile, the record kept between opens and every other read in flight
- * stay, so a Try again that fails offline takes nothing from the other
- * screens. Help's first read shares whatever read is already out.
- */
-export async function readHelpPlan(again = false): Promise<HelpPlan> {
-  if (again) forgetFlight(PROFILE_KEY);
-  const { p, billing, apple } = await planReads(withTimeout(fetchProfile(), READ_TIMEOUT_MS).catch(() => undefined));
-  const now = new Date();
-  const view = planView(p, billing, now, apple);
-  if (view.kind !== "code") return view;
-  /* An unread billing row is planView's unknown. */
-  if (apple === undefined) return planView(p, undefined, now, apple);
-  return settledPlan(view, p, apple, now);
-}
-
-/** How a declined web plan is cancelled: the web path, then what its confirm says the cancel does. */
-const DECLINED_CANCEL_ANSWER = `${WEB_CANCEL_ANSWER.slice(0, WEB_CANCEL_ANSWER.indexOf(".") + 1)} ${DECLINED_CANCEL}`;
-
-/**
- * "How do I cancel?" by what the sheet is saying: in the trial's words where a
- * trial is offered (`cancelAnswer`). With Premium already on, by where it came from
- * (`way`, #792), in Help's own words for that source: an App Store plan
- * in Help's answer (true of a trial and of a
- * paid month, #784), a plan bought on the web in Help's web answer, one
- * whose renewal was declined in the same path with what its cancel does
- * (`DECLINED_CANCEL`, the confirm's words), and null, the question left
- * out, where there is nothing to cancel or nothing known.
- */
-export function sheetCancelAnswer(kind: SheetKind, trialShelf: boolean, way?: CancelWay | null): string | null {
-  if (kind !== "have") return cancelAnswer(trialShelf);
-  if (way === "apple") return NATIVE_CANCEL_ANSWER_TRIAL;
-  if (way === "web") return WEB_CANCEL_ANSWER;
-  if (way === "declined") return DECLINED_CANCEL_ANSWER;
-  return null;
-}
-
-/**
- * Help's "How do I cancel Premium?" (#800, content/settings-help.ts
- * `faqFor`): the sheet's answer for the same account, in the app and
- * on the web, since Manage plan offers the same way in both
- * (components/premium/ManageSheet.tsx: Apple's subscriptions for an App
- * Store plan, Cancel plan for a plan bought on the web). With no plan, the
- * way a plan bought here would be cancelled: Apple's in the app, in the
- * words true of a trial and a paid month (#798), Cancel plan on the web.
- * Where the sheet leaves the question out, Help says what is true (#802),
- * so its row always lands at the height of the row it held: a code is
- * free and stays on, a plan already set to end says so and where its date
- * is (Settings, Plan's row, or Manage plan for a declined one, whose row
- * has none, #806), a first payment pending says when Premium switches on
- * (`PENDING_LINE`, You's card's words), and a paid plan whose row has
- * moved on first says the plan is being updated and where to ask (#805).
- * Null only for a read that failed, where Help offers the read again.
- */
-export function helpCancelAnswer(view: HelpPlan, native: boolean): string | null {
-  if (view.kind === "settling") return SETTLING_CANCEL_ANSWER;
-  const way = cancelWayOf(view);
-  // An App Store plan whose period its row names says its own: "A paid year runs to its end."
-  if (way === "apple" && view.kind === "apple" && view.apple?.period) {
-    return NATIVE_CANCEL_ANSWER_TRIAL.replace(TRIAL_CANCEL_SENTENCE, trialCancelSentence(PERIOD_WORDS[view.apple.period].noun));
-  }
-  if (way) return sheetCancelAnswer("have", true, way);
-  if (view.kind === "free" || view.kind === "ended") return native ? NATIVE_CANCEL_ANSWER_TRIAL : WEB_CANCEL_ANSWER;
-  if (view.kind === "code") return CODE_CANCEL_ANSWER;
-  /* Before `cancelling`: a pending plan's Settings, Plan says no end date, only that its first payment is pending. */
-  if (view.kind === "incomplete") return PENDING_LINE;
-  /* A declined plan set to end: its row says "set to end" with no date; Manage plan has it. */
-  if (view.cancelling && view.declined && view.kind === "ending") return DECLINED_ENDING_CANCEL_ANSWER;
-  if (view.cancelling) return ENDING_CANCEL_ANSWER;
-  return null;
-}
-
-/**
- * "Can I get a refund?" by what the sheet is saying: Apple's answer wherever it
- * sells or has just sold, since that purchase is Apple's. With Premium
- * already on, by who took the payment (`source`): Apple's for an App
- * Store plan, the web Terms' rule for a plan bought on the web, and null,
- * the question left out, for a code or a source unknown.
- */
-export function sheetRefundAnswer(kind: SheetKind, source?: PremiumSource | null): string | null {
-  if (kind !== "have" || source === "apple") return SHEET_V2_COPY.refundAnswer;
-  return source === "web" ? SHEET_V2_COPY.refundWebAnswer : null;
-}
+/** "How do I cancel?" on the sheet that sells: Apple's plan, and what is left of what they paid for. */
+export const CANCEL_ANSWER = `${CANCEL_PATH}. Premium runs to the end of the week, month or year you paid for.`;
 
 /* ---- the trial in words -------------------------------------------------- */
 
@@ -498,13 +259,18 @@ export function trialWords(length: TrialLength): string {
   return trialSpan(length).noun;
 }
 
-/** The tap while a trial is offered (Timothy, 17 Dec): "Start 2-week free trial", the length StoreKit's. */
+/** The title where there is a trial, on two lines: "2 weeks free," and "then A$79.99 a year". `price` is said on its own, because it turns to another plan's. */
+export function trialTitle(p: { trial: string; price: string; period: PlanPeriod }): { free: string; then: string; price: string; after: string } {
+  return { free: `${p.trial} free,`, then: "then", price: p.price, after: `\u00a0${PERIOD_WORDS[p.period].per.replace(" ", "\u00a0")}` };
+}
+
+/** The key while a trial is offered: "Start 2 weeks free", the length StoreKit's. */
 export function trialTap(length: TrialLength): string {
-  return `Start ${trialSpan(length).adjective} free trial`;
+  return `Start ${trialWords(length)} free`;
 }
 
 /**
- * The terms under the tap (App Review 3.1.2): with a trial, its length and
+ * What the key agrees to (App Review 3.1.2): with a trial, its length and
  * what it renews into; the selected plan's price and period, StoreKit's;
  * that it renews by itself; and where it is cancelled. Who bills it is
  * Apple's own purchase sheet's to say, and Terms'.
@@ -515,19 +281,33 @@ export function planTerms(p: { trial: string | null; price: string; period: Plan
   return `${head}. Renews automatically until you cancel in Settings, Plan.`;
 }
 
-/** Under the tap, and on the trial's "You're in" and Settings, Plan. */
+/** Settings, Plan and the sheet on You, in a trial: the line that matters. */
 export function cancelByLine(cancelBy: string): string {
-  return `Cancel by ${cancelBy} and it stays free.`;
+  return `Cancel by ${cancelBy} and it stays free`;
 }
 
-/** The reminder's tap. */
-export function remindLabel(cancelBy: string): string {
-  return `Remind me on ${cancelBy}`;
+/** "6th", "22nd", "1st". */
+export function nth(n: number): string {
+  const tens = n % 100;
+  const end = tens > 10 && tens < 14 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th");
+  return `${n}${end}`;
 }
 
-/** Once booked. `hour` is the shared hour formatter's 9:00 ("9 am" in Melbourne). */
-export function reminderSetLine(cancelBy: string, hour: string): string {
-  return `Reminder set for ${cancelBy}, ${hour}.`;
+const LONG_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const dayMonth = (d: Date) => `${d.getDate()} ${LONG_MONTHS[d.getMonth()]}`;
+
+/**
+ * The one line a trial adds to "You’re in": when it stops being free, and who will say
+ * so. "Free until 8 January. I’ll remind you on the 6th." Where nothing will ring, the
+ * day to keep is the one to cancel by, never the last one, which is too late (Apple's
+ * limit is 24 hours before the end). `rings` null: iOS is being asked.
+ */
+export function trialLine(p: { end: Date | null; by: Date | null; rings: boolean | null }): string | null {
+  if (!p.end) return null;
+  const free = `Free until ${dayMonth(p.end)}.`;
+  if (!p.by || p.rings === null) return free;
+  const on = p.by.getMonth() === p.end.getMonth() ? `the ${nth(p.by.getDate())}` : dayMonth(p.by);
+  return p.rings ? `${free} I’ll remind you on ${on}.` : `${free} Cancel by ${on} and you pay nothing.`;
 }
 
 /**
@@ -544,19 +324,15 @@ export type ReminderReach = "granted" | "prompt" | "denied" | "absent";
  * it never has. `hour` is the shared hour formatter's 9:00 ("9 am").
  */
 export function forgetAnswer(cancelBy: string, reach: ReminderReach, hour: string): string {
-  if (reach === "denied") {
-    return `Notifications are off for Ethos on this phone, so keep the date: cancel by ${cancelBy} in ${CANCEL_PATH}.`;
-  }
+  if (reach === "denied") return `${SHEET_V2_COPY.notificationsOff} So keep the date: cancel by ${cancelBy} in ${CANCEL_PATH}.`;
   if (reach === "absent") return `Keep the date: cancel by ${cancelBy} in ${CANCEL_PATH}.`;
-  if (reach === "prompt") {
-    return `Once you start, Ethos asks to send you notifications, then reminds you at ${hour} on ${cancelBy}. To cancel: ${CANCEL_PATH}.`;
-  }
-  return `Ethos reminds you at ${hour} on ${cancelBy}. To cancel: ${CANCEL_PATH}.`;
+  if (reach === "prompt") return `Once you start, I ask to send you notifications, then remind you at ${hour} on ${cancelBy}. To cancel: ${CANCEL_PATH}.`;
+  return `I remind you at ${hour} on ${cancelBy}. To cancel: ${CANCEL_PATH}.`;
 }
 
 /**
  * "Is it worth it?": their own busy days when there are any (a figure
- * of theirs, from their own capped takes); otherwise, with a trial, its
+ * of theirs, from their own capped recordings); otherwise, with a trial, its
  * cancel-by date; otherwise what free keeps. `busy` null is a read that
  * failed: the busy-0 answer, which states no figure of theirs. The trial
  * answer names no length: the cancel-by date comes about two days before
@@ -571,54 +347,36 @@ export function worthAnswer(p: { busy: number | null; trial: string | null; canc
   if (p.trial && p.cancelBy) {
     return `Use it the way you practise now, then decide by ${p.cancelBy}. Your recordings stay on your account either way.`;
   }
-  return `Free keeps ${DAILY_GRANT} scored recordings a day. Its Log shows day 1 and the last ${FREE_DAYS} days. The list above is what Premium adds.`;
+  return `Free keeps ${DAILY_GRANT} scored recordings a day, and your Log shows day 1 and the last ${FREE_DAYS} days. The list here is what Premium adds.`;
 }
 
-/** One step of the trial's timeline. */
+/** One of the three days of a trial. */
 export interface TimelineStep {
   key: "start" | "cancel" | "charge";
   when: string;
   what: string;
+  /** the end of the sentence, which a short phone only says out loud */
+  more?: string;
 }
 
 /**
- * The trial's timeline (Timothy, 17 Dec: "Today get full access; Day 12 we
- * remind you; Day 14 we charge you"), one short line a step beside its
- * day so the three steps stand in three lines (18 Dec); the last says
- * "You pay", since Apple, not Ethos, takes the payment. Every figure is true: the days are
- * counted from today on this phone's calendar to the cancel-by date and
- * the end (lib/trial.ts `trialDay`: 12 and 14 for a free 14 days, 11 when
- * bought in the hour after midnight), the dates are lib/trial.ts's, the
- * price is the selected plan's from StoreKit, and the reminder is named
- * only where the phone can ring one.
+ * A trial in three days side by side: today, the day it can still be cancelled by for
+ * nothing, and the day it starts. The dates are lib/trial.ts's, and the reminder is
+ * named only where the phone can ring one.
  */
-export function timelineSteps(p: {
-  cancelDay: number;
-  cancelBy: string;
-  endDay: number;
-  endShort: string;
-  price: string;
-  reach: ReminderReach;
-}): TimelineStep[] {
-  const middle =
-    p.reach === "granted"
-      ? SHEET_V2_COPY.remindStep
-      : p.reach === "prompt"
-        ? SHEET_V2_COPY.remindAskStep
-        : p.reach === "denied"
-          ? SHEET_V2_COPY.deniedStep
-          : SHEET_V2_COPY.cancelStep;
+export function timelineSteps(p: { cancelBy: string; endShort: string; reach: ReminderReach }): TimelineStep[] {
+  const rings = p.reach === "granted" ? SHEET_V2_COPY.remindStep : p.reach === "prompt" ? SHEET_V2_COPY.remindAskStep : null;
   return [
     { key: "start", when: SHEET_V2_COPY.today, what: SHEET_V2_COPY.opens },
-    { key: "cancel", when: `Day ${p.cancelDay}, ${p.cancelBy}`, what: middle },
-    { key: "charge", when: `Day ${p.endDay}, ${p.endShort}`, what: `You pay ${p.price}` },
+    { key: "cancel", when: p.cancelBy, ...(rings ? { what: rings } : { what: SHEET_V2_COPY.cancelStep, more: SHEET_V2_COPY.cancelMore }) },
+    { key: "charge", when: p.endShort, what: SHEET_V2_COPY.startsStep, more: SHEET_V2_COPY.startsMore },
   ];
 }
 
 /* ---- which "You're in" ---------------------------------------------------- */
 
 /** "You're in", plain, or the trial's with its dates (null where they can't be known). */
-export type YoureIn =
+export type InFor =
   | { kind: "plain" }
   | { kind: "trial"; end: Date | null; cancelBy: Date | null; environment: TrialFacts["environment"] };
 
@@ -631,7 +389,7 @@ export type YoureIn =
  * customer's date), with `introPeriod` the offer StoreKit showed, and
  * its cancel-by date null once it would be before today.
  */
-export function youreInFor(out: { trial?: TrialFacts }, introPeriod: PeriodLike | null, now: Date, timeZone?: string): YoureIn {
+export function youreInFor(out: { trial?: TrialFacts }, introPeriod: PeriodLike | null, now: Date, timeZone?: string): InFor {
   const trial = out.trial;
   if (trial?.offer !== "free_trial") return { kind: "plain" };
   const end = shownEnd(trial, introPeriod, timeZone);

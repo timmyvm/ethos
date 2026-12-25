@@ -10,18 +10,20 @@ import type { Said } from "./life";
  * Today itself (components/home/Today.tsx), drawn for every state its reads can be in.
  * What each line says is lib/home.test.ts; this holds the page to its one shape: a
  * record that is always the key, named by what pressing it does, over one row and never
- * two. How it looks is scripts/look-today.mjs, and what a finger does is
- * scripts/check-today.mjs.
+ * two; lit while there is something left to say today, and white once there is not. How it
+ * looks is scripts/look-today.mjs, and what a finger does is scripts/check-today.mjs.
  */
-const at = vi.hoisted(() => ({ state: null as unknown, tester: false, resting: false }));
+const at = vi.hoisted(() => ({ state: null as unknown, resting: false, lost: null as unknown }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push() {}, replace() {}, prefetch() {} }), useSearchParams: () => new URLSearchParams(), usePathname: () => "/" }));
 vi.mock("@/components/home/useToday", () => ({ useToday: () => at.state }));
-vi.mock("./tester-client", async (real) => ({ ...(await real<typeof import("./tester-client")>()), useTestPresence: () => ({ shown: at.tester, day: 3, phase: "during", tester: null }) }));
+vi.mock("@/components/OutboxRetry", async (real) => ({ ...(await real<typeof import("@/components/OutboxRetry")>()), useUnheard: () => ({ landing: at.lost, done() {} }) }));
 vi.mock("./account-gate", async (real) => ({ ...(await real<typeof import("./account-gate")>()), resting: () => at.resting }));
 vi.mock("./supabase-browser", () => ({ supabaseBrowser: () => null, sessionToken: async () => null, currentSession: async () => null }));
 const { Today } = await import("@/components/home/Today");
+/** what the page behind it says, word for word */
+const { NEXT_ONE } = await import("./auth-words");
 
-/** Six in the evening on a Tuesday, so it is not the day the boss opens. */
+/** Six in the evening on a Tuesday. They were here on the Monday, so they have met this week's boss (lib/once-a-day.ts). */
 const NOW = new Date(2026, 10, 10, 18);
 const day = (ago: number) => new Date(NOW.getTime() - ago * 86_400_000).toISOString();
 const PRACTICES = ["the-cold-open", "closed-mouth", "the-crutch", "the-landing", "inside-or-after", "the-long-one", "finish-it", "know-the-landing", "or-rather", "room-to-land", "one-gear-down", "change-gear", "name-it-once", "short-and-concrete", "second-pass"].flatMap((l) => [1, 2, 3].map((n) => `lesson:${l}:${n}`));
@@ -30,54 +32,61 @@ function spoken(n: number, last = 1) {
   const rows = spine.map((r) => ({ ...r, duration_s: 60, fillers: [{ word: "um", t: 4 }], pauses: [{ t: 20, len: 1.5 }] })) as unknown as Said[];
   return { spine, said: { rows, weakest: [] as never[] } };
 }
-const quiet = { sending: null, failed: null, send: async () => {} };
 const state = (over: Partial<TodayState> = {}): TodayState => ({
-  ...spoken(12), streak: { current: 12, longest: 12, atRisk: true, didToday: false, frozenInRun: 0 } as never, now: NOW, me: { pool: "all", focus: null, minutes: 1 }, premium: false, anon: false, used: 0, rescued: 0,
-  reading: false, failed: false, retry() {}, trying: false, online: true, kept: null, waiting: null, refresh() {}, send: quiet as never, ...over,
+  ...spoken(12), streak: { current: 12, longest: 12, atRisk: true, didToday: false, frozenInRun: 0 } as never, now: NOW, me: { pool: "all", focus: null, minutes: 1 }, premium: false, used: 0, rescued: 0, counted: null, saves: 0, signs: false,
+  reading: false, failed: false, retry: async () => {}, online: true, kept: null, waiting: null, asked: true, refresh() {}, send: { sending: null, failed: null, send: async () => {} } as never, ...over,
 });
-const draw = (over: Partial<TodayState> = {}) => {
+const NOT_READ = { spine: null, said: null, streak: null } as const;
+type Over = Partial<TodayState> & { unheard?: unknown; /** the last day they had Today open */ here?: string };
+const draw = ({ unheard = null, here = "2026-11-09", ...over }: Over = {}) => {
   at.state = state(over);
+  at.lost = unheard;
+  localStorage.setItem("ethos.today.once", JSON.stringify({ day: here, said: ["lit"] }));
   const html = renderToStaticMarkup(createElement(Today));
   return {
     html,
     rows: [...html.matchAll(/data-look="today-row" data-row="(\w+)"/g)].map((m) => m[1]),
+    row: html.match(/<(?:a|button|div)[^>]*data-look="today-row"[\s\S]*$/)?.[0] ?? "",
+    deck: html.match(/<div class="rc"[^>]*data-deck="(\w+)"/)?.[1] ?? null,
     record: html.match(/<button[^>]*class="rc-disc"[^>]*>/)?.[0] ?? "",
+    says: html.match(/<span class="rc-label"><span[^>]*>[\s\S]*?<span>([^<]*)<\/span>/)?.[1] ?? null,
     talk: html.match(/data-talk="([^"]*)"/)?.[1].replace(/&amp;/g, "&") ?? null,
-    text: html.replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").replace(/&#x27;/g, "'").trim(),
+    text: html.replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<[^>]+>/g, " ").replace(/&nbsp;|\u00a0/g, " ").replace(/\s+/g, " ").replace(/&#x27;/g, "'").trim(),
   };
 };
 const label = (record: string) => record.match(/aria-label="([^"]*)"/)?.[1];
 const TAKE = { id: "1-x", name: "Your first sentence", topic: "x", seconds: 62, at: 0, consent: false, sending: false };
 const LEFT = { id: "2-x", href: "/rep?lesson=the-landing&q=1", name: "x", seconds: 14, keptOn: "2026-11-10", rep: { createdAt: NOW.getTime() } } as never;
+const LOST = { id: "3-x", repId: null, lessonId: "lesson:the-landing:1", seconds: 14, ethosIndex: null, dropped: true, unheard: true, at: NOW.getTime() };
 
 beforeEach(() => {
-  at.tester = at.resting = false;
+  at.resting = false;
   const disk = new Map<string, string>();
   vi.stubGlobal("localStorage", { getItem: (k: string) => disk.get(k) ?? null, setItem: (k: string, v: string) => void disk.set(k, v), removeItem: (k: string) => void disk.delete(k), key: () => null, length: 0 });
 });
 afterEach(() => vi.unstubAllGlobals());
 
 /** Each kind of row, by the state that brings it. */
-const BRINGS: Record<RowKind, Partial<TodayState>> = {
-  waiting: { waiting: TAKE }, kept: { kept: LEFT }, failed: { failed: true }, test: {}, frozen: { rescued: 1 }, spent: { used: 3 }, offline: { online: false },
-  boss: { now: new Date(2026, 10, 9, 18) }, guest: { anon: true }, lessons: {},
+const BRINGS: Record<RowKind, Over> = {
+  unheard: { unheard: LOST }, waiting: { waiting: TAKE }, kept: { kept: LEFT }, failed: { failed: true, ...NOT_READ }, frozen: { rescued: 1 }, spent: { used: 3 }, offline: { online: false },
+  boss: { here: "2026-11-08" }, today: spoken(12, 0), lessons: {},
 };
 
 describe("Today is one thing to do", () => {
   it("has one row under the record, whatever is so, and the one lib/home.ts puts first", () => {
     for (const [i, first] of ROW_ORDER.entries()) {
       /* everything from this one down, all at once */
-      const all = Object.assign({}, ...ROW_ORDER.slice(i).map((k) => BRINGS[k]).reverse()) as Partial<TodayState>;
-      at.tester = i <= ROW_ORDER.indexOf("test");
+      const all = Object.assign({}, ...ROW_ORDER.slice(i).map((k) => BRINGS[k]).reverse()) as Over;
       expect(draw(all).rows, first).toEqual([first]);
     }
   });
 
   it("has the record as its key in every one of them, named by what pressing it does", () => {
-    for (const k of ROW_ORDER) {
-      const { record, talk } = draw(BRINGS[k]);
+    for (const k of ROW_ORDER.filter((k) => k !== "failed" && k !== "today")) {
+      const { record, talk, deck, says } = draw(BRINGS[k]);
       expect(label(record), k).toBe("Talk for a minute about: A time you were completely wrong in public");
       expect(record, k).not.toMatch(/aria-disabled|data-low/);
+      expect([deck, says], k).toEqual(["lit", "Talk"]);
       expect(talk, k).toMatch(/^\/rep\?lesson=inside-or-after&q=1&/);
     }
   });
@@ -89,60 +98,127 @@ describe("Today is one thing to do", () => {
   });
 });
 
+describe("a day that is done", () => {
+  const done = (over: Partial<TodayState> = {}) => draw({ ...spoken(12, 0), ...over });
+
+  it("is white, and says so where the topic was; the record is still a key, for one more", () => {
+    const { deck, says, text, html, record, talk } = done();
+    expect([deck, says]).toEqual(["done", "One more"]);
+    expect(text).toContain("That’s today done");
+    expect(text).toContain("Your 1:00 is on the record.");
+    expect(html).not.toMatch(/Another topic|today-topic/);
+    expect(html.match(/<h1\b/g)).toHaveLength(1);
+    expect(label(record)).toMatch(/^One more, a minute/);
+    expect(record).not.toMatch(/aria-disabled/);
+    expect(talk).toMatch(/^\/rep\?/);
+  });
+
+  it("has no orange on the record: no place waiting for the next one, and the needle on what they said", () => {
+    const disc = done().html.match(/<div class="rc"[\s\S]*?<div class="today-foot"/)![0];
+    expect(disc).not.toMatch(/var\(--go\)/);
+    expect(disc).not.toMatch(/class="[^"]*rc-next/);
+    expect(draw().html).toMatch(/rc-next/);
+  });
+
+  it("is not done part of the way through two or three minutes, nor while one more keeps a run", () => {
+    const part = done({ me: { pool: "all", focus: null, minutes: 3 } });
+    expect([part.deck, part.says]).toEqual(["lit", "Talk"]);
+    expect(part.text).toContain("1:00 of 3:00 so far");
+    const saves = done({ saves: 5 });
+    expect(saves.deck).toBe("lit");
+    expect(saves.text).toContain("One more keeps your 5 days");
+  });
+
+  it("is done as well when what they said is still waiting to be sent, and does not say that it is on the record", () => {
+    const { deck, text, rows } = draw({ waiting: { ...TAKE, at: NOW.getTime() } });
+    expect(deck).toBe("done");
+    expect(text).toContain("It goes on the record once it’s sent.");
+    expect(rows).toEqual(["waiting"]);
+    expect(draw({ waiting: { ...TAKE, at: NOW.getTime() - 86_400_000 } }).deck).toBe("lit");
+  });
+});
+
 describe("what it says when it does not know", () => {
-  it("says nothing at all while it reads: no number, no days, no topic, and a record that is not a key yet", () => {
-    const { text, record, rows, talk } = draw({ spine: null, said: null, streak: null, reading: true });
-    /* the key's own word, which record.css hides until it is one */
-    expect(text).toBe("Talk");
-    expect(label(record)).toBe("Loading your record");
-    expect(record).toMatch(/aria-disabled="true"/);
+  it("says nothing of theirs while it reads, and never looks wiped: rings of dots, on a record that is lit and can be pressed", () => {
+    const { text, record, rows, deck, html } = draw({ ...NOT_READ, reading: true });
+    expect(text.replace(/\s/g, "")).toBe("Talk");
+    expect(deck).toBe("lit");
+    expect(label(record)).toBe("Talk for a minute");
+    expect(record).not.toMatch(/aria-disabled|data-low/);
+    expect(html).toMatch(/rc-unread/);
     expect(rows).toEqual([]);
-    expect(talk).toBeNull();
+  });
+
+  it("has as many rings of dots as the phone has counted, and the gold ones behind it", () => {
+    const rings = (counted: number | null) => { const { html } = draw({ ...NOT_READ, reading: true, counted }); return { rings: (html.match(/rc-unread[\s\S]*?<\/svg>/)?.[0].match(/<circle/g) ?? []).length, gold: /class="rc-gold"/.test(html) }; };
+    expect(rings(12)).toEqual({ rings: 12, gold: false });
+    expect(rings(51)).toEqual({ rings: 6, gold: true });
+    expect(rings(45)).toEqual({ rings: 45, gold: false });
+    /* and some, where it has counted nothing */
+    expect(rings(null)).toEqual({ rings: 9, gold: false });
   });
 
   it("never prints a nought for something it could not read, and still lets them talk", () => {
-    const { text, record, talk, rows } = draw({ spine: null, said: null, streak: null, failed: true });
+    const { text, record, talk, rows, html } = draw({ ...NOT_READ, failed: true });
     expect(text).not.toMatch(/\d/);
     expect(text).not.toMatch(/days?\b/);
     expect(rows).toEqual(["failed"]);
+    expect(text).toContain("Your record didn’t load It’s safe. Try again");
+    expect(html).toMatch(/rc-unread/);
     expect(label(record)).toMatch(/^Talk for a minute/);
     /* a topic by itself: it does not know which lesson is next, so it files it under none */
     expect(talk).toMatch(/^\/rep\?topic=t2&/);
   });
 
+  it("offers to try again only where there is something to try it on", () => {
+    expect(draw({ ...NOT_READ, failed: true, online: false }).text).not.toMatch(/try again/i);
+  });
+
   it("is a record with nothing on it for somebody who has never spoken, and starts their first", () => {
     const { text, talk, rows, html } = draw({ spine: [], said: { rows: [], weakest: [] }, streak: { current: 0 } as never });
     expect(rows).toEqual(["lessons"]);
-    expect(text).toContain("Your first sentence Lesson 1 of 15");
+    expect(text).toContain("Your first sentence Your first lesson");
     expect(text).not.toMatch(/\b0\b|days/);
     expect(talk).toMatch(/&first=1/);
     expect(html).toContain('data-name=""');
+    expect(html).not.toMatch(/rc-unread/);
+  });
+});
+
+describe("the number at the top", () => {
+  it("says what it is out of, and is the way to the Log", () => {
+    const { html, text } = draw();
+    expect(html).toMatch(/<a[^>]*class="today-number"[^>]*href="\/history"/);
+    expect(html).toContain('aria-label="Your Ethos number, 611 out of 1000. Open the Log"');
+    expect(text).toMatch(/^611 out of 1000/);
   });
 });
 
 describe("the days in a row", () => {
-  const days = (over: Partial<TodayState>) => draw(over).html.match(/<a[^>]*class="today-days"[^>]*>/)?.[0] ?? null;
+  const days = (over: Partial<TodayState>) => draw(over).html.match(/<button[^>]*class="today-days"[^>]*>/)?.[0] ?? null;
   const run = (current: number) => ({ streak: { current } as never });
 
-  it("are the way to You, and say whether today is one of them", () => {
+  it("open his whole tail, and say whether today is one of them", () => {
     expect(days({})).toMatch(/aria-label="12 days in a row, not yet today"/);
-    expect(days({})).toMatch(/href="\/you"/);
+    expect(days({})).toMatch(/aria-haspopup="dialog"/);
     expect(days({})).not.toMatch(/data-today/);
     expect(days(spoken(12, 0))).toMatch(/data-today=""/);
     expect(days(spoken(12, 0))).toMatch(/aria-label="12 days in a row"/);
     expect(days({ ...spoken(1, 0), ...run(1) })).toMatch(/aria-label="1 day in a row"/);
   });
 
-  it("are seen to change: the stripe at the tip is only its edge until they have spoken", () => {
+  const tail = (over: Partial<TodayState>) => draw(over).html.match(/<span class="today-tail"[^>]*>.*?<\/svg>/)?.[0] ?? "";
+  it("are seen to change: the stripe at the tip is only its edge until they have spoken, and then it swings", () => {
     const hollow = /stroke="var\(--ground\)"/;
-    const tail = (over: Partial<TodayState>) => draw(over).html.match(/<span class="today-tail">.*?<\/span>/)?.[0] ?? "";
     expect(tail({})).toMatch(hollow);
+    expect(tail({})).not.toMatch(/data-swings/);
     expect(tail(spoken(12, 0))).toContain("#ffc21a");
     expect(tail(spoken(12, 0))).not.toMatch(hollow);
+    expect(tail(spoken(12, 0))).toMatch(/data-swings/);
   });
 
   it("are on a tail that is whole: its round end is inside its own box, and its stripes come after it", () => {
-    const svg = draw(spoken(12, 0)).html.match(/<span class="today-tail">(.*?)<\/span>/)?.[1] ?? "";
+    const svg = tail(spoken(12, 0));
     const [left, top, , high] = (svg.match(/viewBox="([^"]+)"/)?.[1] ?? "").split(" ").map(Number);
     const coat = svg.match(/<path d="M([\d.]+) ([\d.]+)[^"]*" stroke="#ec6438" stroke-width="(\d+)" stroke-linecap="round"/);
     expect(coat, svg).not.toBeNull();
@@ -167,58 +243,97 @@ describe("the days in a row", () => {
   });
 });
 
-describe("the row's own key", () => {
-  const foot = (over: Partial<TodayState>) => { const { html } = draw(over); const at = html.slice(html.indexOf('class="today-foot"')); return { key: at.match(/<button[^>]*class="key[^>]*>(.*?)<\/button>/)?.[0] ?? null, row: at.match(/<(a|button|div)[^>]*data-look="today-row"[^>]*>/)?.[0] ?? "" }; };
-
-  it("is the good act, plain, and nothing on Today deletes anything", () => {
-    for (const [over, word] of [[{ waiting: TAKE }, "Send it"], [{ waiting: TAKE, send: { ...quiet, failed: TAKE.id } as never }, "Send again"], [{ waiting: { ...TAKE, consent: true } }, "Agree"], [{ failed: true }, "Try again"]] as const) {
-      const { key } = foot(over);
-      expect(key, word).toMatch(new RegExp(`>${word}<`));
-      expect(key, word).toMatch(/data-tone="plain" data-size="s"/);
-      expect(key, word).not.toMatch(/data-danger/);
-    }
-    expect(draw({ waiting: TAKE }).text).not.toMatch(/delete/i);
-  });
-
-  it("names the recording it is about, and the words beside it lead to the Log", () => {
-    const { key, row } = foot({ waiting: TAKE });
-    expect(key).toMatch(/aria-label="Send it, 1:02 of Your first sentence"/);
-    expect(row).toMatch(/^<a/);
-    expect(row).toMatch(/href="\/history"/);
-  });
-
-  it("stays where it is, down, while it is being done", () => {
-    expect(foot({ waiting: { ...TAKE, sending: true } }).key).toMatch(/aria-busy="true"/);
-    expect(foot({ failed: true, trying: true }).key).toMatch(/aria-busy="true"/);
-  });
-
-  it("is not there with no network: nothing would come of it, and the line says what happens instead", () => {
-    expect(foot({ waiting: TAKE, online: false }).key).toBeNull();
-    expect(draw({ waiting: TAKE, online: false }).text).toContain("Sends itself when you’re online");
-    expect(foot({ failed: true, online: false }).key).toBeNull();
+describe("the week's boss", () => {
+  it("has the row the first time they are here in his week, whichever day that is, and never over a guest who has a name to sign", () => {
+    expect(draw({ here: "2026-11-08" }).rows).toEqual(["boss"]);
+    expect(draw({ here: "2026-11-09" }).rows).toEqual(["lessons"]);
+    expect(draw({ ...spoken(1, 1), here: "2026-11-08", signs: true }).rows).toEqual([]);
   });
 });
 
-describe("a guest", () => {
-  it("is told where their recordings are, and the way to keep them is the page that asks for a name", () => {
-    const { html, text } = draw({ ...spoken(1), anon: true, streak: { current: 1 } as never });
-    expect(text).toContain("1 recording, only here");
-    expect(html).toMatch(/<a[^>]*data-row="guest"[^>]*href="\/welcome\/name\?next=%2F"/);
+describe("what in the row can be pressed", () => {
+  const chevron = /M2 2 7 7-7 7|m2 2 7 7-7 7/;
+  it("has a chevron, and goes to what it says", () => {
+    for (const [kind, to] of [["unheard", "/rep?lesson=the-landing"], ["waiting", "/history"], ["kept", "/rep?lesson=the-landing&amp;q=1&amp;kept="], ["boss", "/boss?from=today"], ["today", "/rep/r11?from=today"]] as const) {
+      const { row } = draw(BRINGS[kind]);
+      expect(row, kind).toMatch(/^<a/);
+      expect(row, kind).toContain(`href="${to}`);
+      expect(row.slice(0, row.indexOf("</a>")), kind).toMatch(chevron);
+    }
+    const { row } = draw();
+    expect(row).toMatch(/^<button[^>]*aria-haspopup="dialog"/);
+    expect(row.slice(0, row.indexOf("</button>"))).toMatch(chevron);
+  });
+
+  it("asks for the yes to the AI services itself, where that is all a recording is waiting for", () => {
+    const { row, text } = draw({ waiting: { ...TAKE, consent: true } });
+    expect(row).toMatch(/^<button[^>]*aria-haspopup="dialog"/);
+    expect(text).toContain("It needs your yes first");
+    /* with no network there is nothing a yes would do, and the Log is where it can be heard or deleted */
+    expect(draw({ waiting: { ...TAKE, consent: true }, online: false }).row).toMatch(/^<a[^>]*href="\/history"/);
+  });
+
+  it("and what is only news is only words", () => {
+    for (const kind of ["frozen", "spent", "offline", "failed"] as const) {
+      const { row } = draw(BRINGS[kind]);
+      expect(row, kind).toMatch(/^<div/);
+      expect(row, kind).not.toMatch(chevron);
+      expect(row, kind).not.toMatch(/^<div[^>]*data-press/);
+    }
+  });
+
+  it("says that it is offline itself, so the strip over the tabs need not", () => {
+    for (const over of [{ online: false }, { online: false, waiting: TAKE }, { online: false, failed: true, ...NOT_READ }]) expect(draw(over).row).toMatch(/^<\w+[^>]*data-says="offline"/);
+    expect(draw({ waiting: TAKE }).row).not.toMatch(/data-says/);
+  });
+
+  it("deletes nothing, and sends nothing: that is the Log's", () => {
+    for (const k of ROW_ORDER) expect(draw(BRINGS[k]).text, k).not.toMatch(/delete|send it/i);
+  });
+
+  it("is good news in green only where it is better than the first", () => {
+    const today = spoken(12, 0);
+    expect(draw(today).row).not.toMatch(/data-good/);
+    today.said.rows[0] = { ...today.said.rows[0], fillers: Array.from({ length: 7 }, (_, i) => ({ word: "um", t: i })) };
+    expect(draw(today).row).toMatch(/<b data-good="">1 um today, 7 on day 1<\/b>/);
+  });
+});
+
+describe("a guest who has had their one recording", () => {
+  const guest = (over: Partial<TodayState> = {}) => draw({ ...spoken(1, 0), signs: true, streak: { current: 1 } as never, ...over });
+
+  it("reads on the record what pressing it does, and is asked for nothing else", () => {
+    const { deck, says, text, html, record, talk, rows } = guest();
+    expect([deck, says]).toEqual(["lit", "Sign it"]);
+    expect(text).toContain("Put your name on it");
+    expect(text).toContain(NEXT_ONE);
+    expect(label(record)).toMatch(/^Sign it/);
+    expect(talk).toBe("/welcome/name?next=%2F");
+    expect(html).not.toMatch(/Another topic|today-topic/);
+    expect(text).not.toMatch(/one more|today done/i);
+    expect(rows).toEqual([]);
+  });
+
+  it("is still told what is theirs to deal with", () => {
+    expect(guest({ kept: LEFT }).rows).toEqual(["kept"]);
+    expect(guest({ waiting: TAKE }).rows).toEqual(["waiting"]);
   });
 });
 
 describe("home after words the support line came up for", () => {
-  it("counts nothing at them, asks for no more, and he is quiet; the record and the way to the lessons are as ever", () => {
+  it("counts nothing at them, asks for nothing, and lights nothing; he is quiet, and the record can be pressed as ever", () => {
     const today = spoken(12, 0);
     today.said.rows[0] = { ...today.said.rows[0], fillers: Array.from({ length: 7 }, (_, i) => ({ word: "um", t: i })) };
-    const any = draw(today);
-    expect(any.text).toMatch(/One more\?/);
-    expect(any.text).toMatch(/\d+ (ums?|fillers?) today/);
+    expect(draw(today).text).toMatch(/\d+ (um|filler)s? today/);
     at.resting = true;
-    const after = draw(today);
-    expect(after.text).not.toMatch(/One more|today done|(ums?|fillers?) today|on day 1/i);
-    expect(after.html).toMatch(/data-pose="neutral"/);
-    expect(after.rows).toEqual(["lessons"]);
-    expect(label(after.record)).toMatch(/^Talk for a minute|^Take a minute/);
+    for (const signs of [false, true]) {
+      const after = draw({ ...today, signs });
+      expect(after.deck).toBe("done");
+      expect(after.text).not.toMatch(/One more|on the record|(ums?|likes) today|on day 1|needs an account/i);
+      expect(after.html).toMatch(/data-pose="neutral"/);
+      expect(after.record).not.toMatch(/aria-disabled/);
+    }
+    expect(draw(today).rows).toEqual(["lessons"]);
+    expect(draw(today).says).toBe("Talk");
   });
 });

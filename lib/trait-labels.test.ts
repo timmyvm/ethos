@@ -6,6 +6,7 @@ import { openingLine } from "./hostile-view";
 import { MEASURES } from "./lesson-view";
 import { computeMetrics, type RepMetrics } from "./metrics";
 import { skillRows } from "./numbers";
+import { cameraRows } from "./result-camera";
 import {
   FILLERS_A_MINUTE,
   PAUSES_BETWEEN,
@@ -79,10 +80,6 @@ describe("a count under the name Fillers", () => {
     const row = skillRows({ metrics: { ...computeMetrics([], 62), durationS: 62, fillerCount: 4, fillersPerMin: 3.9, fillers: [] } as RepMetrics, tier1: { pause: 72, fillers: 55, repairs: 66, pace: 93, range: 66 }, scored: true })[0];
     expect([row.name, row.value, row.why]).toEqual(["Fillers", "4", "About one every 15 seconds"]);
     expect(readFileSync("lib/numbers.ts", "utf8")).not.toMatch(/fillersPerMin/);
-    // A Hostile opening is a row of the Log on his notes, and says how many the same way.
-    expect(openingLine({ fillerCount: 4, durationS: 44 }, true).day).toBe("4 fillers in 0:44");
-    expect(openingLine({ fillerCount: 1, durationS: 44 }, true).day).toBe("1 filler in 0:44");
-    expect(openingLine({ fillerCount: 0, durationS: 44 }, true).day).toBe("No fillers in 0:44");
   });
 });
 
@@ -111,8 +108,8 @@ describe("one recording's pauses between sentences (#495)", () => {
     expect(src).toMatch(/pausesBetween\(/);
   });
 
-  it("says Hostile's opening in the same words: no WPM and no /min (#541)", () => {
-    expect(openingLine({ fillerCount: 4, durationS: 6 }, false).more).toBe("too short to score");
+  it("a Hostile opening is a row that says how long it was, and its numbers are on its own page (#541)", () => {
+    expect(openingLine(44)).toBe("0:44, in your Log");
     for (const file of ["app/hostile/page.tsx", "components/hostile/Notes.tsx", "lib/hostile-view.ts"]) expect(readFileSync(file, "utf8"), file).not.toMatch(/"WPM"|"Held pauses"|\/min`|≥0\.8s/);
   });
 });
@@ -126,9 +123,9 @@ describe("a unit is said in words (#495)", () => {
   /* The review of #495: Presence's gesture rate read "per minute" beside
      its own moments' "4 gestures a minute". One rate, one spelling. */
   it("Presence's gesture rate says a minute, as its moments do", () => {
-    const card = readFileSync("components/PresenceCard.tsx", "utf8");
-    expect(card).toMatch(/name="Gestures"[\s\S]{0,80}why="A minute"/);
-    expect(card).not.toMatch(/"[Pp]er minute"/);
+    const rows = cameraRows({ presenceScore: 720, gestureRate: 6.4, postureDrift: 0.12, headStability: 0.9, eyeLinePct: 82, headLift: null, neckGap: null });
+    expect(rows.find((r) => r.name === "Gestures")?.why).toMatch(/^6\.4 a minute\./);
+    for (const r of rows) expect(r.why).not.toMatch(/per minute/i);
     expect(readFileSync("lib/presence.ts", "utf8")).toMatch(/gestures a minute/);
   });
 });

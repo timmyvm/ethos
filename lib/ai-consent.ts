@@ -29,7 +29,7 @@
  * device's, sent as a header the server reads only then.
  */
 
-import { phoneStore, tabStore } from "./store";
+import { phoneStore } from "./store";
 import { supabaseBrowser } from "./supabase-browser";
 
 /** The consent's version. Raise it, and Privacy, in the same commit as a processor changes. */
@@ -44,25 +44,26 @@ export interface AiConsentRecord {
   at: string;
 }
 
-/** Who gets what, in the order a recording reaches them (Privacy names the same two). */
+/** Who gets what, in the order a recording reaches them (Privacy names the same two): what goes to them, and what comes of it. */
 export const AI_PROCESSORS = [
   {
     name: "OpenAI",
     does: "speech to words",
-    line: "OpenAI turns your voice into words.",
+    line: "OpenAI gets your voice and turns it into words.",
   },
   {
     name: "Anthropic",
     does: "feedback",
-    line: "Anthropic writes Demos's feedback from those words and your numbers.",
+    line: "Anthropic gets those words and your numbers and writes my feedback.",
   },
 ] as const;
 
 /**
  * Where the yes is asked, which names the sheet: the recorder, a round's
- * first question, an upload, or a word looked up in a stored recording.
+ * first question, an upload, a word looked up in a stored recording, or
+ * Settings, where somebody who took it back can give it again.
  */
-export type AiConsentPlace = "recorder" | "hostile" | "say" | "upload" | "words";
+export type AiConsentPlace = "recorder" | "hostile" | "say" | "upload" | "words" | "settings";
 
 /** What the four routes answer without the yes: 428, Precondition Required. */
 export const AI_CONSENT_STATUS = 428;
@@ -73,32 +74,36 @@ export const AI_CONSENT_HEADER = "x-ethos-ai-consent";
 /** This device's yes, for a take sent with no session (localStorage). */
 const DEVICE_KEY = "ethos.aiConsent";
 
-/** Today's one line after Not now on the recorder (sessionStorage, read once). */
-export const KEPT_MARK_KEY = "ethos.aiConsent.kept";
-
 /**
- * Every word the yes is asked in (COPY-RULES: the ledger's register, one
- * negation, no em dash, no full stop on a title). The four sentences of
- * the body are Help's own facts (content/settings-help.ts, "Who hears my
- * recordings?"), the last in its words.
+ * Every word the yes is asked in (COPY-RULES: no em dash, no full stop on a
+ * title). It is a real question at the worst moment there is: they have just
+ * talked for the first time and want one thing, their number. So it is as short
+ * as it can be with every fact in it: both companies by name, what goes to each
+ * and what comes back, that nothing goes before the yes, what neither may do
+ * with it (Help's own sentence, content/settings-help.ts), and where the rest is.
  */
 export const AI_CONSENT_COPY = {
   title: {
-    recorder: "Before Ethos scores this",
-    upload: "Before Ethos scores this",
+    recorder: "Before I score this",
+    upload: "Before I score this",
     hostile: "Before your first round",
-    say: "Before your first round",
-    words: "Before Ethos looks this up",
+    say: "Before you say one",
+    words: "Before I look this up",
+    settings: "Before I score anything",
   } satisfies Record<AiConsentPlace, string>,
-  lead: "To score a recording, Ethos sends it to two services.",
+  /** Before a better word, in the word's own sheet, where the better words will be: what this one is for. */
+  word: "To find a better one, Ethos sends this sentence to Anthropic.",
+  /** And, because there is one yes for all of it, what else it is a yes to. */
+  wordToo: "The same yes lets me score you: OpenAI gets your voice, Anthropic gets the words and your numbers.",
+  /** where the better words would be, after Not now */
+  wordNo: "No better words without your yes.",
+  first: "Nothing goes until you agree.",
   close: "Neither may use it to build their AI.",
   privacy: "Privacy",
   agree: "Agree",
   notNow: "Not now",
-  failed: "Your answer didn't save.",
+  failed: "Your answer didn’t save.",
   retry: "Try again",
-  /** Today, after Not now on the recorder: the take is in the outbox, waiting (one toast line, 320 wide). */
-  kept: "Recording kept until you agree",
   /** The 428's own words, for a screen that shows a route's error as it is. */
   refused: "Ethos needs your yes before it scores this.",
 } as const;
@@ -144,18 +149,6 @@ export function deviceConsentHeaders(): Record<string, string> {
   return deviceAiConsent() ? { [AI_CONSENT_HEADER]: String(AI_CONSENT_VERSION) } : {};
 }
 
-/** Marks Today's one line, for the screen the recorder hands back to. */
-export function markKeptForConsent(): void {
-  tabStore.setItem(KEPT_MARK_KEY, "1");
-}
-
-/** Today's line, once: true if the recorder just kept a take for want of a yes. */
-export function takeKeptMark(): boolean {
-  if (tabStore.getItem(KEPT_MARK_KEY) !== "1") return false;
-  tabStore.removeItem(KEPT_MARK_KEY);
-  return true;
-}
-
 // ---- What the page knows --------------------------------------------------
 
 /** The page's Supabase client, or null (local mode, or none to be had). */
@@ -186,6 +179,28 @@ export async function aiConsentHere(): Promise<boolean> {
 }
 
 /**
+ * What they have said, and when, as this page holds it: Settings says it back
+ * to them. `at` is null where nobody was ever asked, and where the yes is only
+ * this device's, which has no day on it.
+ */
+export async function aiConsentSaid(): Promise<{ yes: boolean; at: number | null }> {
+  const db = client();
+  if (db) {
+    try {
+      const { data } = await db.auth.getSession();
+      if (data.session) {
+        const meta = data.session.user?.user_metadata;
+        const at = hasAiConsent(meta) ? Date.parse((meta as Record<string, AiConsentRecord>)[AI_CONSENT_KEY].at) : NaN;
+        return { yes: hasAiConsent(meta), at: Number.isFinite(at) ? at : null };
+      }
+    } catch {
+      // Unreadable: as no session.
+    }
+  }
+  return { yes: deviceAiConsent(), at: null };
+}
+
+/**
  * Whether the server would refuse this caller for want of the yes
  * (`GET /api/ai-consent`, the same check the four routes run). Unknown
  * (offline, an error) is no: the routes still guard, and a sheet that
@@ -212,27 +227,40 @@ export async function aiConsentMissing(): Promise<boolean> {
 /** The mounted gate's way to ask: resolves true on Agree, false on Not now. */
 export type AiConsentAsker = (where: AiConsentPlace) => Promise<boolean>;
 
-let asker: AiConsentAsker | null = null;
+const askers: AiConsentAsker[] = [];
 
 /**
- * The gate on screen registers here (components/AiConsentGate.tsx); the
- * returned function takes it off again. One at a time: the latest wins.
+ * The gate on screen registers here (components/AiConsentGate.tsx), and so does
+ * a sheet that asks in its own place while it is up; the returned function takes
+ * it off again. The latest is asked, and when it has gone the one before it is
+ * again: a word's sheet that has been shut leaves the page its gate.
  */
 export function onAiConsentAsk(next: AiConsentAsker): () => void {
-  asker = next;
+  askers.push(next);
   return () => {
-    if (asker === next) asker = null;
+    const at = askers.lastIndexOf(next);
+    if (at >= 0) askers.splice(at, 1);
   };
 }
 
+let asking = 0;
+const watching = new Set<() => void>();
+const count = (by: number): void => { asking += by; for (const hear of watching) hear(); };
+/** Whether the question is up and nobody has answered it. What waits behind it is not being sent, and does not say that it is. */
+export const isAskingAiConsent = (): boolean => asking > 0;
+export function watchAsking(hear: () => void): () => void { watching.add(hear); return () => { watching.delete(hear); }; }
+
 /** Ask now, through the gate on screen. No gate is no: nothing is sent unasked. */
 export async function askAiConsent(where: AiConsentPlace): Promise<boolean> {
-  const ask = asker;
+  const ask = askers[askers.length - 1];
   if (!ask) return false;
+  count(1);
   try {
     return await ask(where);
   } catch {
     return false;
+  } finally {
+    count(-1);
   }
 }
 

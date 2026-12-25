@@ -8,17 +8,22 @@
  * opened from Games (app/interview), for whoever goes looking for it.
  *
  * Timothy's calls, 12 and 16 Nov: no AI here (no Whisper, no Claude, no
- * server call), no numbers, his lines scripted and the same for
- * everyone, text only (no voice), and the rejection whatever was said.
- * That last one breaks CLAUDE.md's "we never manufacture insecurity" on
- * purpose, and the log says so.
+ * server call), no numbers, his lines scripted, text only (no voice), and
+ * the rejection whatever was said. That last one breaks CLAUDE.md's "we
+ * never manufacture insecurity" on purpose, and the log says so.
+ *
+ * Two things change what he says between the first line and the last, and
+ * neither is what you said, because he does not hear it (`saysNow`). To
+ * somebody who has said nothing at all he does not say that they make no
+ * sense. And from the second go on he has a few more lines, taken in turn,
+ * so that he is a man and not a recording of one.
  *
  * A script is data, so a second scene (the pitch, small talk) is a
  * second object of this shape and nothing else: the flow
  * (components/room/Room.tsx) plays whatever it is handed, the art
  * (components/room/RoomArt.tsx) draws the room, and neither holds a
- * word of what is said. Every line the interviewer has is Timothy's, word
- * for word.
+ * word of what is said. The four lines the interviewer has for whoever
+ * speaks to him for the first time (`text`) are Timothy's, word for word.
  */
 
 /** The interviewer's pose (RoomArtProps["mood"]). */
@@ -46,6 +51,10 @@ export type RoomBeat =
       text: string;
       /** His pose while he says it and until the next beat. */
       mood: RoomMood;
+      /** What he says here instead to somebody who has not said a word, and how he looks saying it. */
+      silence?: { text: string; mood: RoomMood };
+      /** What else he has here, from the second go on. */
+      more?: readonly string[];
     }
   | {
       kind: "turn";
@@ -63,10 +72,10 @@ export type RoomScript = {
   beats: readonly RoomBeat[];
   /** Demos, once the scene is over: one of these, from the mic level only. */
   verdict: Record<RoomVerdict, string>;
+  /** Or this, where neither turn had a voice in it: it is what happened, and there was nothing to be horrible. */
+  silent: string;
   /** Demos again, after the verdict. */
   after: readonly string[];
-  /** Demos, when there was no mic to hear you: said plainly, and what to do. */
-  noMic: readonly string[];
 };
 
 /**
@@ -80,8 +89,24 @@ export const INTERVIEW: RoomScript = {
   beats: [
     { kind: "line", id: "open", who: "interviewer", text: "Sell me this pen.", mood: "idle" },
     { kind: "turn", id: "pitch", mood: "listening" },
-    { kind: "line", id: "push", who: "interviewer", text: "What are you even saying?", mood: "unimpressed" },
-    { kind: "line", id: "why", who: "interviewer", text: "Why would I need this pen?", mood: "unimpressed" },
+    {
+      kind: "line",
+      id: "push",
+      who: "interviewer",
+      text: "What are you even saying?",
+      mood: "unimpressed",
+      silence: { text: "Hello?", mood: "listening" },
+      more: ["Sorry, was that it?"],
+    },
+    {
+      kind: "line",
+      id: "why",
+      who: "interviewer",
+      text: "Why would I need this pen?",
+      mood: "unimpressed",
+      silence: { text: "Take your time. I’ve got till five.", mood: "idle" },
+      more: ["I’ve got a pen. Look.", "What’s wrong with a pencil?"],
+    },
     { kind: "turn", id: "answer", mood: "listening" },
     {
       kind: "line",
@@ -92,10 +117,9 @@ export const INTERVIEW: RoomScript = {
     },
   ],
   verdict: { alright: "That was alright.", horrible: "That was horrible." },
+  silent: "You didn’t say a word.",
   /* Timothy's line, then the guide's (#501), and the key under it is what gets them ready: the next recording. */
   after: ["What if that was real?", "Let’s get you ready for it."],
-  /* True whether the phone said no or has no mic at all. */
-  noMic: ["I couldn’t hear you.", "Let me have the mic, then go again."],
 };
 
 /** The flow's own words, around the script. */
@@ -116,7 +140,7 @@ export const ROOM_COPY = {
   turnHint: "Talk out loud, then tap Done.",
   /** Ends your turn early. */
   done: "Done",
-  /** After Demos's last line: what he has just said he would do, and under it the same scene. With no mic there is only the scene. */
+  /** After Demos's last line: what he has just said he would do, and under it the same scene. */
   talk: "Talk for a minute",
   again: "Go again",
   out: "Back to Games",
@@ -125,4 +149,11 @@ export const ROOM_COPY = {
 /** A turn's rule, the script's own values over the defaults. */
 export function ruleOf(beat: Extract<RoomBeat, { kind: "turn" }>): TurnRule {
   return { ...TURN, ...beat.rule };
+}
+
+/** What he says at a line of his, and how he looks saying it: `spoke` is whether they have said anything at all yet, and `go` which time round this is, from 1. */
+export function saysNow(line: Extract<RoomBeat, { kind: "line" }>, p: { spoke: boolean; go: number }): { text: string; mood: RoomMood } {
+  if (!p.spoke && line.silence) return line.silence;
+  const all = [line.text, ...(line.more ?? [])];
+  return { text: all[(Math.max(1, p.go) - 1) % all.length], mood: line.mood };
 }

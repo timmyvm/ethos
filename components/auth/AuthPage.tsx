@@ -1,48 +1,56 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Flow, FlowBar, FlowBody, Foot } from "@/components/press/Flow";
+import { useEffect, useRef, useState, type AnimationEvent, type FormEvent, type ReactNode } from "react";
+import { Demos } from "@/components/demos/Demos";
+import { Flow, FlowBar } from "@/components/press/Flow";
 import { useKeyboardUp } from "@/lib/keyboard-up";
 
-/** How big Demos is on a page's key: as big as this, or as there is room for. */
-export const HIS = "min(270px, 72cqw, 97.9cqh)";
+/** How wide he is, standing on a page's key: 326 from his ears to his feet, or as much of that as there is room for with 16 over him. */
+export const HIS = "min(318px, 88cqw, (100cqh - 16px) * 0.977)";
 
 /** What the last of these pages was called. */
 let lastTitle: string | null = null;
 
 /**
- * A page of signing in. It is a flow (DESIGN.md, section 5), like the first run
- * and the recording that brings most people here: words at the top left, one
- * thing under them, and what there is to press at the foot, where the last
- * screen's key was. So an account is asked for, and answered, without the page
- * ever turning into another app's.
+ * The page of any form, and of whatever a form, a link or another company came to.
  *
- *   foot    what there is to press. It stands where every key does.
- *   him     who is standing on it: as big as the room the words leave him, and he
- *           goes down with it (components/demos/OnKey.tsx is the same thing on a
- *           page that is not a flow).
- *   after   a form has its key under what is typed, so a keyboard never covers it.
- *           This is what else there is, at the foot of the page while there is room
- *           for it and after the form when there is not.
+ *   <AuthPage title="Change email" line="We’ll send a link to it." onBack={back} onSubmit={send}
+ *     foot={<Key type="submit" wants="Write your email" disabled={!email} busy={busy}>Send the link</Key>}>
+ *     <Field id="email" label="New email" type="email" value={email} onChange={…} error={wrong} />
+ *   </AuthPage>
+ *
+ * It is a flow (DESIGN.md, section 5): it has the whole phone and no tabs, wherever it is
+ * opened from. The words are at the top left and what is typed is under them. The key is at
+ * the foot, 50 from the bottom of the phone, where the last screen's was; and while a
+ * keyboard is up it sits on that.
+ *
+ *   children  the fields, 16 apart, and anything small that belongs to them
+ *   foot      the key. Then what else there is, in quiet words: one thing, never two. A second
+ *             way to do it goes over the key, as a `plain` one.
+ *   stands    who stands on the key in all the room that is left, and goes down and comes up
+ *             with it: him, listening, unless it says otherwise. Their record is `Signed`
+ *             (components/auth/Made.tsx), and null is nobody. With less than 180 for it over a
+ *             form there is nobody either.
+ *   by        something they should know, beside whoever stands there and over the key
+ *   onSubmit  there is something to send, so the page is a <form> and its key sends it
  *
  * When one of these takes another's place (a form was sent, a link was read), the
  * heading takes the focus: a screen reader starts there, and Tab goes on to what comes
  * next. Never from under somebody who is typing.
  */
-export function AuthPage({ title, line, onBack, children, foot, footHidden = false, him, after, busy = false }: {
+export function AuthPage({ title, line, onBack, children, foot, stands, by, busy = false, onSubmit, onAnimationStart }: {
   title: ReactNode;
   line?: ReactNode;
   /** none: there is nowhere to go back to, and its place is kept */
   onBack?: () => void;
-  /** the one thing: a form, their record, a letter, Demos on his line */
   children?: ReactNode;
   foot?: ReactNode;
-  /** it is coming, and its place is kept until it can be pressed */
-  footHidden?: boolean;
-  him?: ReactNode;
-  after?: ReactNode;
+  stands?: ReactNode;
+  by?: ReactNode;
   /** the page does not know yet what it is */
   busy?: boolean;
+  onSubmit?: (e: FormEvent<HTMLFormElement>) => void;
+  onAnimationStart?: (e: AnimationEvent<HTMLFormElement>) => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -52,29 +60,41 @@ export function AuthPage({ title, line, onBack, children, foot, footHidden = fal
     heading.current?.focus({ preventScroll: true });
   });
   const keys = useKeys();
-  const words = (
-    <>
-      <h1 ref={heading} tabIndex={-1} className="under flex-none outline-none!">{title}</h1>
-      {line ? <div className="tip flex-none">{line}</div> : null}
-      {children}
-    </>
-  );
+  const [room, setRoom] = useState<HTMLElement | null>(null);
+  const under = useUnder(room);
   return (
+    /* always a form, so that a page with something to type in is the same page going on, and whoever stands on its key is the same one */
+    <form onSubmit={onSubmit ?? stop} onAnimationStart={onAnimationStart} noValidate>
     <Flow data-wide="" data-look="auth" data-typing={keys ? "" : undefined} aria-busy={busy || undefined} style={keys ? { height: `calc(100dvh - ${keys}px)` } : undefined}>
       <FlowBar onBack={onBack} />
-      {him ? (
-        <>
-          <div className="auth-words">{words}</div>
-          <div className="on-key fills shelf"><span className="on-key-him">{him}</span>{foot}</div>
-        </>
-      ) : (
-        <>
-          <FlowBody style={after ? { paddingBottom: "calc(16px + var(--safe-b))" } : undefined}>{words}{after ? <div className="auth-after">{after}</div> : null}</FlowBody>
-          {foot ? <Foot hidden={footHidden}>{foot}</Foot> : null}
-        </>
-      )}
+      <div className="auth-words">
+        <h1 ref={heading} tabIndex={-1} className="under outline-none!">{title}</h1>
+        {line ? <div className="tip">{line}</div> : null}
+        {children ? <div className="auth-fields rise">{children}</div> : null}
+      </div>
+      <div className="on-key fills shelf" data-over={onSubmit ? "form" : undefined} data-by={by ? "" : undefined} data-ruled={under ? "" : undefined}>
+        {by ? <p className="on-key-by">{by}</p> : null}
+        <span ref={setRoom} className="on-key-him">{stands === undefined ? <Demos pose="listen" size={HIS} arrive /> : stands}</span>
+        {foot}
+      </div>
     </Flow>
+    </form>
   );
+}
+const stop = (e: FormEvent) => e.preventDefault();
+
+/** Whether what is typed runs on under the key, and then the foot draws its line: it does once there is no room left for anybody between the two. */
+function useUnder(room: HTMLElement | null): boolean {
+  const [under, setUnder] = useState(false);
+  useEffect(() => {
+    if (!room) return;
+    const look = () => setUnder(room.clientHeight < 1);
+    const watch = new ResizeObserver(look);
+    watch.observe(room);
+    look();
+    return () => watch.disconnect();
+  }, [room]);
+  return under;
 }
 
 /**
@@ -98,9 +118,7 @@ function useKeys(): number {
     /* An iPhone slides a page up to show a field, and leaves it there: this one has already made room. */
     window.scrollTo(0, 0);
     const on = document.activeElement;
-    if (!(on instanceof HTMLInputElement)) return;
-    on.form?.querySelector("[type='submit']")?.scrollIntoView({ block: "nearest" });
-    on.scrollIntoView({ block: "nearest" });
+    if (on instanceof HTMLInputElement) on.scrollIntoView({ block: "nearest" });
   }, [tall]);
   return tall;
 }

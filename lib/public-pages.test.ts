@@ -33,7 +33,7 @@ const terms = () => html(import("@/app/(marketing)/terms/page"));
 describe("About", () => {
   it("is all there before any code is: the sentence, the three things, the plans and the key", async () => {
     const said = words(await about());
-    for (const line of ["Speaking practice that counts your ums.", "A minute is a line", "A recording is a groove", "A day is a stripe", "What’s free, and what isn’t", "your turn"]) expect(said).toContain(line);
+    for (const line of ["Speaking practice that counts your ums.", "A minute is a line", "A recording is a groove", "A day is a stripe", "What you get", "your turn"]) expect(said).toContain(line);
     expect(said.match(/Get started/g)).toHaveLength(2);
   });
 
@@ -44,17 +44,29 @@ describe("About", () => {
     expect(readFileSync("app/welcome/FirstRun.tsx", "utf8")).toContain('window.location.hash === "#hello"');
   });
 
-  it("says what each plan gives in the figures the code keeps", async () => {
+  it("while nothing is on sale, says what you get and not a word about a plan nobody can have", async () => {
+    const h = await about(), table = h.slice(h.indexOf('<table class="about-plans"'), h.indexOf("</table>"));
+    const rows = Object.fromEntries([...table.matchAll(/<tr><th scope="row">([^<]+)<\/th><td>([^<]+)<\/td><\/tr>/g)].map((m) => [m[1], m[2]]));
+    expect(Object.keys(rows)).toHaveLength(7);
+    expect(rows["Recordings scored"]).toBe(`${DAILY_GRANT} a day`);
+    expect(h.replace(/<[^>]+>/g, " ")).not.toMatch(/Premium|invite code/);
+  });
+
+  it("where it is, says what each plan gives in the figures the code keeps", async () => {
+    vi.resetModules();
+    vi.doMock("@/lib/use-on-sale", () => ({ useOnSale: () => true }));
     const h = await about();
+    vi.doUnmock("@/lib/use-on-sale");
+    vi.resetModules();
     const rows = Object.fromEntries([...h.matchAll(/<tr><th scope="row">([^<]+)<\/th><td>([^<]+)<\/td><td>([^<]+)<\/td><\/tr>/g)].map((m) => [m[1].replace(/&amp;/g, "&"), [m[2], m[3]]]));
     expect(rows["Lessons"]).toEqual([`All ${LESSONS.length}`, `All ${LESSONS.length}`]);
     expect(rows["Recordings scored"]).toEqual([`${DAILY_GRANT} a day`, "Every one"]);
     /* Day 1 is never held back (lib/log.ts logList), or the first run's "you can play day one back" is not true. */
     expect(rows["Your Log"].map((x) => x.replace(/\u00a0/g, " "))).toEqual([`Last ${FREE_DAYS} days, and day 1`, "All of it"]);
     expect(rows["Hostile Q&A"][0]).toBe(`${HOSTILE_FREE_ROUNDS} rounds a day`);
-    /* Q&A is free, and the two that are not are free one round a day (lib/games.ts gameOpen). */
+    /* Interrupted is free, and the two that are not are free one round a day (lib/games.ts gameOpen). */
     expect(needsPremium(gameById("qa")!)).toBe(false);
-    expect(rows["Q&A"]).toEqual(["Any time", "Any time"]);
+    expect(rows["Interrupted"]).toEqual(["Any time", "Any time"]);
     expect([needsPremium(gameById("rush")!), needsPremium(gameById("interview")!)]).toEqual([true, true]);
     expect(rows["Speed rush, Interview"]).toEqual(["1 round a day", "Any time"]);
     expect(Object.keys(rows)).toHaveLength(7);
@@ -88,7 +100,7 @@ describe("About", () => {
 describe("Privacy and Terms", () => {
   it("open on a list of every part on the page, and each one is there", async () => {
     for (const [page, least] of [[await privacy(), 12], [await terms(), 8]] as const) {
-      const listed = [...page.matchAll(/<a href="#([\w-]+)" class="go-row">([^<]+)</g)].map((m) => [m[1], m[2]]);
+      const listed = [...page.matchAll(/<a href="#([\w-]+)" class="legal-jump">([^<]+)</g)].map((m) => [m[1], m[2]]);
       const parts = [...page.matchAll(/<section id="([\w-]+)" class="legal-part">/g)].map((m) => m[1]);
       expect(listed.length).toBeGreaterThanOrEqual(least);
       expect(listed.map(([id]) => id)).toEqual(parts);

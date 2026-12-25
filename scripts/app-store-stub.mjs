@@ -19,9 +19,10 @@
  *     each StoreKit product the ids asked name, in StoreKit's own order
  *     (weekly, monthly, yearly: never the sheet's), priced by `storefront`:
  *     "US" (the default: US$2.99 a week, US$9.99 a month,
- *     US$49.99 a year) or "AU" (Timothy's: A$4.99, A$12.99,
+ *     US$49.99 a year), "AU" (Timothy's: A$4.99, A$12.99,
  *     A$79.99, for the camera; the gate never asks it, since the app may
- *     never type "A$");
+ *     never type "A$") or "ID" (IDR 799,000.00 a year: as long as a price
+ *     gets on a phone in English, for the camera);
  *   - `intro`: the introductory offer on every plan (one group, one
  *     offer). Unset or "none": none, `introductoryPrice: null`, as
  *     StoreKit answers a product with no offer. "trial": a free 2 weeks,
@@ -53,6 +54,10 @@
  *   - `apple`: the account's App Store row and profile, by state
  *     (`APPLE_ROWS`), or null for none; `appleProduct` its product id
  *     (monthly unless named);
+ *   - `remembers`: what is bought stays bought. Once a purchase has been
+ *     verified the account has its App Store row and Premium, as the server
+ *     writes them, so whatever reads them next has them (a phone somebody
+ *     holds; a gate names the state it wants instead);
  *   - `notify`: @capacitor/local-notifications on the bridge. Unset or
  *     "absent": not listed (a build without the plugin). "granted", "prompt" or "denied": listed, with iOS's
  *     permission at that, and `answer` ("granted" by default, or
@@ -180,23 +185,26 @@ export async function withStore(context, store) {
         }
         if (plugin !== "NativePurchases") return Promise.reject({ code: "UNIMPLEMENTED", message: "not in this stub" });
         const bought = (options && options.productIdentifier) || "com.speakethos.app.premium.monthly";
-        const tx = { transactionId: "2000000999000002", productIdentifier: bought, purchaseDate: new Date().toISOString(), jwsRepresentation: "eyJ.check.jws", willCancel: false };
+        const tx = { transactionId: "2000000999000002", productIdentifier: bought, purchaseDate: new Date().toISOString(), jwsRepresentation: store.remembers ? `eyJ.${bought}.jws` : "eyJ.check.jws", willCancel: false };
         if (method === "getProducts") {
           if (store.products === "hang") return new Promise(() => {});
           if (store.products === "fail") return Promise.reject({ message: "Cannot connect to iTunes Store" });
           if (store.products === "none") return Promise.resolve({ products: [] });
-          const au = store.storefront === "AU";
-          const money = au ? { currencyCode: "AUD", currencySymbol: "$", sign: "A$" } : { currencyCode: "USD", currencySymbol: "$", sign: "US$" };
+          const money = {
+            US: { currencyCode: "USD", currencySymbol: "$", say: (n) => `US$${n.toFixed(2)}`, week: 2.99, month: 9.99, year: 49.99 },
+            AU: { currencyCode: "AUD", currencySymbol: "$", say: (n) => `A$${n.toFixed(2)}`, week: 4.99, month: 12.99, year: 79.99 },
+            ID: { currencyCode: "IDR", currencySymbol: "Rp", say: (n) => `IDR ${n.toLocaleString("en-US", { minimumFractionDigits: 2 })}`, week: 49000, month: 129000, year: 799000 },
+          }[store.storefront ?? "US"];
           // capgo's iOS mapping of a StoreKit introductory offer (Product+CapacitorPurchasesPlugin.swift): a free 2 weeks.
-          const free = { identifier: "", type: 0, price: 0, priceString: `${money.sign}0.00`, currencySymbol: "$", currencyCode: money.currencyCode, paymentMode: 0, numberOfPeriods: 1, subscriptionPeriod: { numberOfUnits: 2, unit: 1, unitString: "week" } };
+          const free = { identifier: "", type: 0, price: 0, priceString: money.say(0), currencySymbol: money.currencySymbol, currencyCode: money.currencyCode, paymentMode: 0, numberOfPeriods: 1, subscriptionPeriod: { numberOfUnits: 2, unit: 1, unitString: "week" } };
           // A pay-up-front week: an introductory offer that is not a free trial (plan 4.1, Fallbacks).
-          const paidWeek = { ...free, price: 1.99, priceString: `${money.sign}1.99`, paymentMode: 1, subscriptionPeriod: { numberOfUnits: 1, unit: 1, unitString: "week" } };
+          const paidWeek = { ...free, price: 1.99, priceString: money.say(1.99), paymentMode: 1, subscriptionPeriod: { numberOfUnits: 1, unit: 1, unitString: "week" } };
           const intro = { trial: [free, 2], used: [free, 1], unknown: [free, 0], paid: [paidWeek, 2] }[store.intro];
           // StoreKit's own order, never the sheet's: the page sorts them.
           const plans = [
-            { identifier: "com.speakethos.app.premium.weekly", price: au ? 4.99 : 2.99, unit: 1 },
-            { identifier: "com.speakethos.app.premium.monthly", price: au ? 12.99 : 9.99, unit: 2 },
-            { identifier: "com.speakethos.app.premium.yearly", price: au ? 79.99 : 49.99, unit: 3 },
+            { identifier: "com.speakethos.app.premium.weekly", price: money.week, unit: 1 },
+            { identifier: "com.speakethos.app.premium.monthly", price: money.month, unit: 2 },
+            { identifier: "com.speakethos.app.premium.yearly", price: money.year, unit: 3 },
           ];
           const asked = new Set((options && options.productIdentifiers) || []);
           const answer = {
@@ -207,7 +215,7 @@ export async function withStore(context, store) {
                 title: "Ethos Premium",
                 description: "",
                 price: p.price,
-                priceString: `${money.sign}${p.price.toFixed(2)}`,
+                priceString: money.say(p.price),
                 currencyCode: money.currencyCode,
                 currencySymbol: money.currencySymbol,
                 subscriptionPeriod: { numberOfUnits: 1, unit: p.unit },
@@ -265,11 +273,16 @@ export async function appleRoutes(context, store) {
     if (v === "testOnly") return route.fulfill(json({ error: "Test purchases unlock Premium on test accounts only.", testOnly: true }, 422));
     if (v === "refused") return route.fulfill(json({ error: "This purchase couldn’t be verified." }, 422));
     const trial = trialAnswer(store, (bought ||= Date.now()));
+    if (store.remembers) {
+      const until = trial?.expiresAt ?? isoIn(30);
+      store.row = { ...APPLE_ROWS.renews, product_id: /eyJ\.(com[\w.]+)\.jws/.exec(route.request().postData() ?? "")?.[1] ?? MONTHLY, environment: trial?.environment ?? "Sandbox", expires_at: until, in_trial: trial?.offer === "free_trial", trial_started_at: trial?.purchasedAt ?? null, cancelled_in_trial_at: null };
+      Object.assign(profile, { premium: true, premium_until: until, premium_source: "apple" });
+    }
     if (!trial) return route.fulfill(json({ premium: true, plan: { status: 1, expiresAt: isoIn(30), graceUntil: null, autoRenew: true, environment: "Sandbox" } }));
     return route.fulfill(json({ premium: true, plan: { status: 1, expiresAt: trial.expiresAt, graceUntil: null, autoRenew: true, environment: trial.environment }, trial }));
   });
   await context.route("http://supabase.local/rest/v1/apple_subscriptions**", (route) =>
-    route.fulfill(json(store.apple ? [{ original_transaction_id: "2000000999000001", product_id: store.appleProduct ?? MONTHLY, environment: "Sandbox", updated_at: isoIn(-1), ...APPLE_ROWS[store.apple] }] : []))
+    route.fulfill(json(store.row || store.apple ? [{ original_transaction_id: "2000000999000001", product_id: store.appleProduct ?? MONTHLY, environment: "Sandbox", updated_at: isoIn(-1), ...(store.row ?? APPLE_ROWS[store.apple]) }] : []))
   );
   if (store.apple) {
     const on = ON.includes(store.apple);

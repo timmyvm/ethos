@@ -57,6 +57,11 @@ class Param {
   cancelScheduledValues(t: number) {
     this.calls.push(["cancel", 0, t]);
   }
+  setTargetAtTime(v: number, t: number, k: number) {
+    this.calls.push(["to", v, t]);
+    this.k = k;
+  }
+  k = 0;
 }
 class Node {
   outs: Node[] = [];
@@ -982,6 +987,60 @@ describe("battery: an idle context sleeps, and wakes for the next tap or sound",
     await settle();
     expect(c.of("osc").length).toBe(before);
     expect(q).toBeDefined();
+  });
+});
+
+describe("a record under a finger", () => {
+  const { SCRATCH, scratchAt, startScratch } = Kit;
+  type Gained = Node & { gain: Param };
+  /** the scratch's own level: what the last source that was started runs into, past its filter */
+  const level = (c: FakeContext) => ((c.of("buffer").at(-1)!.outs[0] as Node).outs[0] as Gained).gain;
+
+  it("is as high as it is fast, up to a top, and lower on the way back", () => {
+    expect(scratchAt(1).hz).toBe(2100);
+    expect(scratchAt(0.5).hz).toBe(1400);
+    expect(scratchAt(9).hz).toBe(3500);
+    expect(scratchAt(-1).hz).toBeCloseTo(2100 * SCRATCH.back);
+    expect(scratchAt(0).gain).toBe(0);
+    expect(scratchAt(2).gain).toBeGreaterThan(scratchAt(0.5).gain);
+    expect(scratchAt(9).gain).toBe(SCRATCH.loudest);
+  });
+  it("is gone within 40 ms of the finger standing still, though nobody says that it does", () => {
+    const c = unlockSound() as unknown as FakeContext;
+    startScratch()!.at(1.5);
+    const [, up, down] = level(c).calls;
+    expect(up[0]).toBe("to");
+    expect(up[1]).toBeGreaterThan(0.1);
+    expect(down.slice(0, 2)).toEqual(["to", 0]);
+    /* the time it starts to fall, and four times its constant: under 2% of what it was */
+    expect((down[2]! - c.currentTime) * 1000 + level(c).k * 4 * 1000).toBeLessThanOrEqual(40.001);
+  });
+  it("makes none with Sound off, before a tap, with a mic open or over a voice, and lies at a third under one that is being turned", () => {
+    expect(startScratch()).toBeNull();
+    const c = unlockSound() as unknown as FakeContext;
+    soundOff();
+    expect(startScratch()).toBeNull();
+    expect(startScratch({ under: true })).toBeNull();
+    store.clear();
+    vi.stubGlobal("document", { querySelector: (q: string) => (q === "[data-live]" ? {} : null), querySelectorAll: () => [], addEventListener: () => {} });
+    expect(startScratch()).toBeNull();
+    vi.stubGlobal("document", { querySelector: () => null, querySelectorAll: () => [{ paused: false, ended: false, muted: false, volume: 1 }], addEventListener: () => {} });
+    expect(startScratch()).toBeNull();
+    startScratch({ under: true })!.at(9);
+    expect(level(c).calls.find(([k]) => k === "to")![1]).toBeCloseTo(SCRATCH.loudest / 3);
+    vi.unstubAllGlobals();
+  });
+  it("stops with everything else, and lets the context sleep again", () => {
+    const c = unlockSound() as unknown as FakeContext;
+    const it = startScratch()!;
+    it.at(1);
+    const src = c.of("buffer").at(-1) as Source;
+    expect(src.stopped).toBeNull();
+    silenceAll();
+    expect(src.stopped).not.toBeNull();
+    const calls = level(c).calls.length;
+    it.at(3);
+    expect(level(c).calls).toHaveLength(calls);
   });
 });
 

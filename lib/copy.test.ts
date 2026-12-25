@@ -276,7 +276,7 @@ describe("the two headlines", () => {
    * naming one to stand beside is the same argument. About says what Ethos does.
    */
   it("names no other product, and never says what no one else does", () => {
-    const shown = ["app/(marketing)/about/page.tsx", "app/(marketing)/about/Shown.tsx", "app/(marketing)/about/Price.tsx"].map((f) => readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\//g, "")).join("\n");
+    const shown = ["app/(marketing)/about/page.tsx", "app/(marketing)/about/Shown.tsx", "app/(marketing)/about/Plans.tsx", "app/(marketing)/about/Price.tsx"].map((f) => readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\//g, "")).join("\n");
     expect(shown).not.toMatch(/Yoodli|Toastmasters|Duolingo|Orai|Speeko/i);
     expect(shown).not.toMatch(/\b(No one|no other app|the only|unlike)\b/i);
     /* "a minute nobody's said yet" is about the minute. */
@@ -314,8 +314,8 @@ describe("the screen template", () => {
     }
 
     // The room's lines (#475): every one said in a bubble, and short.
-    for (const b of INTERVIEW.beats) if (b.kind === "line" && count(b.text) > WORDS) over.push(b.text);
-    for (const s of [...Object.values(INTERVIEW.verdict), ...INTERVIEW.after, ...INTERVIEW.noMic, ...Object.values(ROOM_COPY)]) {
+    for (const b of INTERVIEW.beats) if (b.kind === "line") for (const s of [b.text, ...(b.more ?? []), ...(b.silence ? [b.silence.text] : [])]) if (count(s) > WORDS) over.push(s);
+    for (const s of [...Object.values(INTERVIEW.verdict), INTERVIEW.silent, ...INTERVIEW.after, ...Object.values(ROOM_COPY)]) {
       if (count(s) > WORDS) over.push(s);
     }
 
@@ -328,7 +328,7 @@ describe("the screen template", () => {
     for (const t of TRAITS) {
       for (const s of [t.walkthrough.ask, t.walkthrough.before.name, t.walkthrough.after.name, ...t.howTo]) if (count(s) > WORDS) over.push(s);
       for (const step of SKILL_STEPS) if (count(saysOf(t.id, step)) > WORDS + 2) over.push(saysOf(t.id, step));
-      for (const s of [t.distinction, t.walkthrough.note]) if (count(s) > 20) over.push(s);
+      if (count(t.walkthrough.note) > 20) over.push(t.walkthrough.note);
     }
 
     const baseline = DRILLS.find((d) => d.id === "f1")!;
@@ -363,7 +363,7 @@ describe("the screen template", () => {
     expect(page).toMatch(/const ask = askOf\(config, warmCue\);/);
     expect(page).toMatch(/<Topic\s+tip=\{tip\}/);
     expect(page).not.toMatch(/TipStrip|config\.tips\.map/);
-    expect(readFileSync("components/rep/Minute.tsx", "utf8")).toMatch(/<h1 className="topic"/);
+    expect(readFileSync("components/rep/Minute.tsx", "utf8")).toMatch(/<h1 className="topic" data-size=\{size\}/);
   });
 
   /**
@@ -397,13 +397,11 @@ describe("the shop names where a pose shows", () => {
   const page = readFileSync("app/shop/page.tsx", "utf8");
   const shop = copyOnly(page);
 
-  it("wears a pose as your picture, and says so on its row and to somebody who cannot see it", () => {
-    expect(SHOP_PICTURE.blurb).toBe("Wear it as your picture.");
-    expect(SHOP_PICTURE.worn).toBe("Your picture now.");
+  it("wears a pose as your picture, and says so to somebody who cannot see it", () => {
     // The pose names carry a comma ("Demos, on the clock"), so a note that
     // led with the name read as Demos being spoken to. It names no item.
     expect(SHOP_PICTURE.bought).toBe("It’s yours, and it’s your picture now.");
-    expect(page).toMatch(/\? SHOP_PICTURE\.bought/);
+    expect(page).toMatch(/<p role="status" className="sr-only">\{got \? gotWords\(/);
     expect(shop).not.toMatch(/\bon You\b|"On You"/);
     expect(shop).not.toMatch(/\$\{item\.name\} bought, and/);
   });
@@ -417,7 +415,7 @@ describe("the shop names where a pose shows", () => {
 
   it("sells every pose as your picture, never on a place that does not draw it", () => {
     for (const item of SHOP.filter((i) => i.kind === "cosmetic")) {
-      expect(item.blurb, item.id).toBe("Wear it as your picture.");
+      expect(item.blurb, item.id).toMatch(/^Your picture, /);
       expect(item.blurb, item.id).not.toMatch(/\bon You\b/);
     }
   });
@@ -459,9 +457,8 @@ describe("no deferred reveal", () => {
   });
 
   it("lets the allowance say when it resets", async () => {
-    const { SCORED_BACK, CAPPED_SHEET } = await import("./allowance-copy");
+    const { SCORED_BACK } = await import("./allowance-copy");
     expect(SCORED_BACK).not.toMatch(DEFERRED_REVEAL);
-    expect(CAPPED_SHEET).not.toMatch(DEFERRED_REVEAL);
   });
 
   it("is in no line of the allowance's or the reminder's", async () => {
@@ -523,16 +520,17 @@ describe("the sound workbench's words (YAY, WP1)", () => {
 describe("what the weekly boss is held against (plan row 13)", () => {
   /* read from where they are said (lib/score-view.ts), held to COPY-RULES and the wave's guardrails */
   const metrics = { ...computeMetrics([], 62), stars: 2 } as RepMetrics;
-  const under = (last: number | null | undefined) => scoreView({ metrics, scorable: true, index: 665, trait: "fillers", usual: 600, boss: { last, covered: 3, of: 4 } }).under;
+  const under = (last: number | null | undefined) => scoreView({ metrics, scorable: true, index: 665, trait: "fillers", usual: 600, boss: { last } }).under;
 
   it("is the last boss, whenever it was, a first where there was none, and nothing at all where nobody knows", () => {
-    expect(under(690)).toBe("25 short of your last boss");
-    expect(under(null)).toBe("Your first weekly boss");
-    expect(under(undefined)).toBe("Your Ethos number, out of 1000");
+    expect(under(690)).toBe("Your last boss was 690");
+    expect(under(640)).toBe("25 over your last boss");
+    expect(under(null)).toBe("Out of 1000. The next one has 665 to beat.");
+    expect(under(undefined)).toBe("Out of 1000.");
   });
 
-  it("keeps hype, the gym, the em dash, the exclamation mark and a title's full stop out", () => {
-    const banned = /\b(gyms?|workouts?|drills?|reps?|training|unstoppable|beast|grind|discipline|crush(ed)?|smash(ed)?|destroy(ed)?|last week)\b|—|!|\.$/i;
+  it("keeps hype, the gym, the em dash, the exclamation mark and how far under it they were out", () => {
+    const banned = /\b(gyms?|workouts?|drills?|reps?|training|unstoppable|beast|grind|discipline|crush(ed)?|smash(ed)?|destroy(ed)?|last week|short of|under|below)\b|—|!/i;
     for (const line of [640, null, undefined, 700].map(under)) expect(line).not.toMatch(banned);
   });
 });
@@ -573,12 +571,12 @@ describe("the streak moment's words (YAY, WP6)", async () => {
 });
 
 /*
- * Settings' Sound and Haptics are a word and a switch each. They had a note
+ * Settings' Sounds and Buzz when I press are a name and a switch each. They had a note
  * under them that listed what plays (YAY, WP7), and every change to the kit made
  * one of those lists untrue. "True or gone" (COPY-RULES): turning one on plays it,
  * which says what it does better than a list, and claims nothing.
  */
-describe("Settings' Sound and Haptics", () => {
+describe("Settings' Sounds and Buzz when I press", () => {
   const page = readFileSync("app/settings/page.tsx", "utf8");
   const row = (label: string) => {
     const at = page.indexOf(`label="${label}"`);
@@ -586,21 +584,21 @@ describe("Settings' Sound and Haptics", () => {
   };
 
   it("claim nothing under them", () => {
-    for (const label of ["Sound", "Haptics"]) {
+    for (const label of ["Sounds", "Buzz when I press"]) {
       expect(row(label), label).not.toBe("");
       expect(row(label), label).not.toMatch(/note=/);
     }
   });
 
   it("play the thing itself from the press that turns them on, and nothing from the one that turns them off", () => {
-    expect(row("Sound")).toMatch(/if \(v\) \{\s*unlockSound\(\);\s*playSound\("star-1", \{ force: true \}\);/);
-    expect(row("Haptics")).toMatch(/if \(v\) \{\s*haptic\("toggle"\);\s*hapticAt\("starLand"/);
+    expect(row("Sounds")).toMatch(/if \(v\) \{\s*unlockSound\(\);\s*playSound\("star-1", \{ force: true \}\);/);
+    expect(row("Buzz when I press")).toMatch(/if \(v\) \{\s*haptic\("toggle"\);\s*hapticAt\("starLand"/);
     expect(readFileSync("lib/sound-recipes.ts", "utf8")).toContain('"star-1"');
   });
 
-  it("Haptics is offered only where this phone can make one", () => {
+  it("the buzz is offered only where this phone can make one", () => {
     expect(page).toMatch(/setCanBuzz\(hapticsHere\(\)\)/);
-    expect(page).toMatch(/\{canBuzz \? \(\s*<Toggle\s*label="Haptics"/);
+    expect(page).toMatch(/\{canBuzz \? \(\s*<Toggle\s*label="Buzz when I press"/);
   });
 });
 

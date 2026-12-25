@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { ethosIndex } from "./index-score";
 import { heardOf } from "./heard";
@@ -142,7 +143,8 @@ describe("a capped take that says the better phrase (#514 with #507)", () => {
     const flow = repSource();
     expect(flow).toMatch(/scorable && \(result\.ethosIndex !== null \|\| capped\) && sayThen/);
     /* no other condition stands between what was proved and the screen it is said on */
-    expect(flow).toMatch(/proof=\{proof \? \{ say: proof\.better, not: proof\.said/);
+    expect(flow).toMatch(/const \[heard\] = useState\(\(\) => heardOf\(\{[\s\S]*?\n    proof,\n/);
+    expect(readFileSync("lib/heard.ts", "utf8")).toMatch(/if \(p\.proof\) \{[\s\S]*?\}\n  if \(p\.round\) return null;/);
     expect(flow).toMatch(/onSeen=\{showsProof\}/);
   });
 });

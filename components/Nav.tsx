@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { Face, art } from "@/components/press/art";
@@ -23,6 +23,12 @@ import { STORED_RECORDING, TAB_HREFS, tabIndexFor } from "@/lib/tabs";
  * bar, which slides across when you change (components/press/Line.tsx is the
  * same idea: a dot is what nobody has said, a bar is where you are).
  *
+ * They are pictures of things that move, so each does its one thing, once, as it is
+ * chosen: the record turns, the die lands on another face, the disc slides out of its
+ * sleeve, the face winks (components/press/art.tsx has the parts, app/globals.css
+ * `.tab[data-does]` the moves). It starts on the frame the tab is chosen, by a press, a key
+ * or a swipe that lands, and the page never waits for it. The tab you are on does nothing.
+ *
  * Lessons is not a tab: today's recording is the next practice, and all fifteen
  * are under the record on Today (docs/duo/plan.md, decisions 3 and 4).
  */
@@ -30,8 +36,18 @@ const TABS = [
   { href: "/", label: "Today", pic: art.record },
   { href: "/games", label: "Games", pic: art.games },
   { href: "/history", label: "Log", pic: art.sleeve },
-  { href: "/you", label: "You", pic: <Face size={33} /> },
+  { href: "/you", label: "You", pic: <Face size={33} winks /> },
 ] satisfies readonly { href: (typeof TAB_HREFS)[number]; label: string; pic: ReactNode }[];
+
+/** Inside a tab that was pressed: whether its page is still on its way. */
+function OnItsWay({ tell }: { tell: (yes: boolean) => void }) {
+  const { pending } = useLinkStatus();
+  useEffect(() => { if (pending) { tell(true); return () => tell(false); } }, [pending, tell]);
+  return null;
+}
+
+/** as long as the longest of the four moves, and a little over */
+const DOES_MS = 460;
 
 /** On a computer the tabs are a rail, and it goes off the side it stands at, with Search under it (app/globals.css `rail-out`). A phone's bar is gone with the page it was on: the next one's key is in its place. */
 const GOES_MS = 200;
@@ -118,6 +134,41 @@ export function Nav() {
   const [lastTab, setLastTab] = useState(-1);
   const current = hidden ? lastTab : tabIndexFor(path);
   if (current !== lastTab) setLastTab(current);
+  /*
+   * A tab is chosen the moment it is pressed, whatever its page is doing: the light is on it and the bar under
+   * it on its way from the frame of the press, and the page comes when it comes. With no page on its way after
+   * all, a second later the light is back where they are.
+   */
+  const [pressed, setPressed] = useState<number | null>(null);
+  const [coming, setComing] = useState(false);
+  if (pressed !== null && pressed === current) setPressed(null);
+  useEffect(() => {
+    if (pressed === null || coming) return;
+    const id = window.setTimeout(() => setPressed(null), 1000);
+    return () => window.clearTimeout(id);
+  }, [pressed, coming]);
+  const lit = heading ?? pressed ?? current;
+  /*
+   * Its picture does its one thing as it is chosen, which is when the light comes to it: on a press, on the lift
+   * of a swipe that goes, on its number, on a link. Not when the light comes back to the tab they never left, and
+   * not when the bar is only back from a screen that has none.
+   */
+  const [does, setDoes] = useState<number | null>(null);
+  /** a die stays as it fell */
+  const [thrown, setThrown] = useState(false);
+  const last = useRef({ lit, current, hidden });
+  useLayoutEffect(() => {
+    const was = last.current;
+    last.current = { lit, current, hidden };
+    if (lit === was.lit || lit === was.current || lit < 0 || was.lit < 0 || hidden || was.hidden) return;
+    setDoes(lit);
+    if (TAB_HREFS[lit] === "/games") setThrown((x) => !x);
+  });
+  useEffect(() => {
+    if (does === null) return;
+    const id = window.setTimeout(() => setDoes(null), DOES_MS);
+    return () => window.clearTimeout(id);
+  }, [does]);
   /* and as it does, a second tap on Not now is not a press on what has come under the thumb */
   const second = useSecondTap(!hidden);
   /* A swipe carried the mark here under the finger (components/TabSwipe.tsx): it does not travel twice. */
@@ -128,10 +179,10 @@ export function Nav() {
   /* `nav.tabs` is how the rest of the app asks whether a page has them: one that is leaving is only a picture of it */
   const Bar = going ? "div" : "nav";
   return (
-    <Bar {...(going ? { inert: true, "data-leaving": "" } : { "aria-label": "Sections" })} className={`tabs fixed bottom-0 left-1/2 z-40 w-full max-w-[var(--app)] -translate-x-1/2 ${returned ? "nav-return" : ""}`}>
+    <Bar {...(going ? { inert: true, "data-leaving": "" } : { "aria-label": "Sections" })} className={`tabs fixed bottom-0 z-40 w-full max-w-[var(--app)] ${returned ? "nav-return" : ""}`}>
       {/* on a computer this is a rail down the left with the name over it (app/globals.css, the computer) */}
       <span aria-hidden="true" className="rail-name"><Wordmark size={30} /></span>
-      {current >= 0 ? <i aria-hidden className="nav-well" style={{ "--at": current, transform: `translateX(${current * 100}%)`, transition: carried ? "none" : undefined } as CSSProperties} /> : null}
+      {current >= 0 ? <i aria-hidden className="nav-well" style={{ "--at": pressed ?? current, transform: `translateX(${(pressed ?? current) * 100}%)`, transition: carried && pressed === null ? "none" : undefined } as CSSProperties} /> : null}
       {TABS.map((t, i) => (
         <Link
           key={t.href}
@@ -140,14 +191,17 @@ export function Nav() {
           scroll={false}
           onClick={(e) => {
             if (second(e)) return e.preventDefault();
-            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || path !== t.href) return;
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+            if (path !== t.href) return setPressed(i);
             e.preventDefault();
             toTop();
           }}
           aria-current={i === current ? "page" : undefined}
           /* Its number opens it from a keyboard (components/CommandMenu.tsx). */
           aria-keyshortcuts={String(i + 1)}
-          data-lit={i === (heading ?? current) ? "" : undefined}
+          data-lit={i === lit ? "" : undefined}
+          data-does={i === does ? "" : undefined}
+          data-thrown={thrown ? "" : undefined}
           draggable={false}
           className="tab nav-tab"
         >
@@ -155,6 +209,7 @@ export function Nav() {
             <span aria-hidden="true" style={{ width: 29, height: 29, display: "grid", placeItems: "center" }}>{t.pic}</span>
             <small>{t.label}</small>
           </span>
+          <OnItsWay tell={setComing} />
         </Link>
       ))}
     </Bar>

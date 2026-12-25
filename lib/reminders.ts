@@ -58,26 +58,6 @@ export function reminderTier(): ReminderTier {
   return "open-tab";
 }
 
-export function reminderTierNote(tier: ReminderTier): string {
-  switch (tier) {
-    case "push":
-      return "Sent from our server. It rings on this device with Ethos closed.";
-    case "scheduled":
-      return "Scheduled with your OS. It fires whether Ethos is open or not.";
-    case "open-tab":
-      return "Your browser can only fire this while Ethos is open in a tab. Install it to the home screen for a real alarm.";
-    case "unsupported":
-      return "This browser can’t show notifications. Add Ethos to your home screen first.";
-  }
-}
-
-/** The way to a reminder from a browser with no notifications, inside an app's own (`app`) or not. */
-export function noNotificationsNote(app: string | null): string {
-  return app
-    ? `Notifications don’t work inside ${app}. Open Ethos in your browser.`
-    : reminderTierNote("unsupported");
-}
-
 /**
  * Next occurrence of `hour` in local time, skipping quiet hours.
  *

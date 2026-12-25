@@ -14,10 +14,11 @@ import type { RepairState } from "./streak";
  * Another recording is the quiet one under it:
  *   a close finish        Run it back, inside the day's first three.
  *   a win                 somewhere harder, once a day (lib/ride-win.ts).
- *   a game                Another round, while there is one.
+ *   a game                Another round, while there is one; once the day's free one is
+ *                         spent, with Premium, where there is Premium to have.
  * and the orange one only where it is what they are in the middle of:
  *   too short to score    Try again. The way out is under it.
- *   the day after a miss  One more keeps the run (lib/streak.ts repairState).
+ *   the day after a miss  One more keeps the run (lib/streak.ts repairState), and that is the title.
  *   a lesson, walked      its next practice, when they came from its own page.
  *
  * After words the support line came up for there is the way home, and nothing else.
@@ -45,13 +46,15 @@ interface WayOn {
 
 /** The tap on the day after a miss, once its first recording of 20+ words is in (closure.md row 14). */
 export const ONE_MORE = "One more";
-/** What the second recording does that day, by the run it keeps. */
-export const oneMoreLine = (run: number) => `One more keeps your ${run} days in a row`;
+/** What the second recording does that day, by the run it keeps: it is the title of the record it would go on (lib/groove-note.ts). */
+export const oneMoreLine = (run: number) => `One more keeps your ${run}\u00a0days`;
 
 export function wayOn(p: {
   scorable: boolean;
   /** words the support line came up for */
   heavy: boolean;
+  /** something can be bought where this is running (lib/use-on-sale.ts) */
+  onSale?: boolean;
   /** nobody has an account yet. One recording is theirs, so nothing here offers another. */
   guest: boolean;
   game: { /** the day's free round of a Premium game was this one */ spent: boolean } | null;
@@ -72,9 +75,9 @@ export function wayOn(p: {
   const only = (key: Way): WayOn => ({ key, quiet: null, line: null });
 
   if (p.heavy) return only(on);
-  if (!p.scorable) return { key: { label: "Try again", does: { do: "again" } }, quiet: { label: "Not now", does: out }, line: null };
+  if (!p.scorable) return { key: { label: "Try again", does: { do: "again" } }, quiet: { label: "Leave it", does: out }, line: null };
   if (p.guest) return only(on);
-  if (p.game) return { key: on, quiet: p.game.spent ? { label: "Another round with Premium", does: { do: "premium" } } : { label: "Another round", does: { do: "round" } }, line: null };
+  if (p.game) return { key: on, quiet: !p.game.spent ? { label: "Another round", does: { do: "round" } } : p.onSale ? { label: "Another round with Premium", does: { do: "premium" } } : null, line: null };
   if (p.boss) return only(on);
   if (p.walk?.next) {
     const { lesson, of, next, back } = p.walk;

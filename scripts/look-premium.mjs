@@ -1,18 +1,18 @@
 /**
  * Everything about money, in every state it can be in (docs/duo/audit/CHECKLIST.md,
- * section L): the Premium sheet on the web, with Checkout shut and open; the
- * iPhone app's, on the App Store stub scripts/check-app-money.mjs asserts
- * against; "You’re in"; Your plan; the month's price drop; what Premium gives;
- * and Settings, Plan in a trial.
+ * section L): a browser while Checkout is shut, which is one page in Settings and a
+ * code; the Premium sheet on the web once it is open; the iPhone app's, on the App
+ * Store stub scripts/check-app-money.mjs asserts against; "You’re in"; your plan, on
+ * its page in Settings and on You; a payment on its way; the month's price drop; Terms.
  *
  *   node scripts/look-premium.mjs                    what there is to look at
- *   node scripts/look-premium.mjs web                a group: web app plan
- *   node scripts/look-premium.mjs web-rest app-trial --size 320x568,430x932 --theme dark
+ *   node scripts/look-premium.mjs shut               a group: shut web app plan terms
+ *   node scripts/look-premium.mjs web-open app-trial --size 320x568,430x932 --theme dark
  *   node scripts/look-premium.mjs plan --dir <folder> --out plans --cols 6
  *
  * Needs the dev server (scripts/peek.mjs says how to start one). It shoots the
  * light and the dark one of each scene side by side, lays them all on one sheet,
- * and says aloud whatever the page threw. A scene that never got where it was
+ * and says aloud whatever the page threw, and how much of what is for sale the foot cuts. A scene that never got where it was
  * going is said, and the run exits 1.
  *
  * The web's launch switch is read at build time (NEXT_PUBLIC_CHECKOUT_OPEN). A dev
@@ -34,79 +34,105 @@ const REDUCE = !!flag("reduce", false);
 
 const SHEET = '[role="dialog"][aria-label="Premium"]';
 const look = (name) => `${SHEET} [data-look="${name}"]`;
-const PLAN = '[role="dialog"][aria-label="Manage plan"]';
+const PLAN = '[role="dialog"][aria-label="Your plan"]';
 
 /* ---- how to get somewhere ---- */
 const at = async (page, sel, ms = 25000) => { await page.waitForSelector(sel, { timeout: ms }); await sleep(900); };
 const press = (page, sel) => page.locator(sel).first().click({ timeout: 6000 });
+const rest = async (page) => { await at(page, SHEET); };
 const subscribe = async (page) => { await at(page, look("paywall-terms")); await press(page, look("paywall-subscribe")); };
-const restore = async (page) => { await at(page, look("paywall-terms")); await page.locator(`${SHEET} button`, { hasText: /^Restore$/ }).first().click({ timeout: 6000 }); };
-const said = async (page) => { await at(page, look("paywall-store-line")); };
-const start = async (page) => { await at(page, SHEET); await page.locator(`${SHEET} button`, { hasText: /^Start at/ }).first().click({ timeout: 6000 }); };
-/** On a short phone the line is further down the sheet: pressed where it was, the press was the key's under it, and the sheet had gone. */
+const restore = async (page) => { await at(page, look("paywall-terms")); await press(page, look("restore")); };
+const said = async (page) => { await page.waitForSelector(`${look("paywall-store-line")}:not(:empty)`, { timeout: 8000 }); await sleep(700); };
+const start = async (page) => { await at(page, SHEET); await press(page, look("paywall-start")); };
+/** On a short phone the staircase is further down the sheet: pressed where it was, the press was the key's under it, and the sheet had gone. */
 const month = (n) => async (page) => { await at(page, SHEET); const bar = page.locator(`${SHEET} [role="slider"] [data-month="${n}"]`); await bar.scrollIntoViewIfNeeded(); await sleep(300); const box = await bar.boundingBox(); await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2); await page.waitForSelector(`${SHEET} [role="slider"][aria-valuenow="${n}"]`, { timeout: 4000 }); await sleep(700); };
-const code = (words) => async (page) => { await at(page, SHEET); await page.locator(`${SHEET} button`, { hasText: /^I have an? (invite )?code/ }).last().click({ timeout: 6000 }); await at(page, "#premium-code"); if (words) await page.locator("#premium-code").fill(words); };
+/** The code's sheet: from its row in Settings, Plan, or from the row on the sheet that sells. */
+const code = (words, door = "premium-code-door") => async (page) => { const row = page.locator(`[data-look="${door}"]`).first(); await row.waitFor({ timeout: 25000 }); await sleep(700); await row.scrollIntoViewIfNeeded(); await row.click({ timeout: 6000 }); await at(page, "#premium-code"); if (words) await page.locator("#premium-code").fill(words); };
 const redeem = (words) => async (page) => { await code(words)(page); await page.locator(`${SHEET} button`, { hasText: /^Unlock$/ }).click({ timeout: 6000 }); await sleep(1000); };
-const question = (which) => async (page) => { await at(page, look("paywall-terms")); const row = page.locator(`${look(`paywall-q-${which}`)} button`).first(); await row.scrollIntoViewIfNeeded(); await row.click({ timeout: 6000 }); await sleep(500); await row.evaluate((el) => el.closest("li").scrollIntoView({ block: "center" })); };
-const youreIn = async (page) => { await subscribe(page); await at(page, look("paywall-youre-in")); await sleep(2200); };
+const question = (which) => async (page) => { await at(page, look("paywall-terms")); const row = page.locator(`${look(`paywall-q-${which}`)} button`).first(); await row.scrollIntoViewIfNeeded(); await row.click({ timeout: 6000 }); await sleep(500); await row.evaluate((el) => el.scrollIntoView({ block: "center" })); };
+const youreIn = async (page) => { await subscribe(page); await at(page, look("paywall-youre-in")); await sleep(1400); };
 /* put away while our server still has it, and back up by itself to say what it came to (lib/bought.ts) */
 const putAway = async (page) => { await subscribe(page); await sleep(700); await page.keyboard.press("Escape"); await page.waitForSelector(SHEET, { state: "detached", timeout: 6000 }); };
-const back = (name) => async (page) => { await putAway(page); await at(page, look(name)); await sleep(2200); };
-const manage = async (page) => { await press(page, '[data-look="manage-plan"]'); await at(page, PLAN); };
+const back = (name) => async (page) => { await putAway(page); await at(page, look(name)); await sleep(1400); };
+const foot = async (page) => page.evaluate(() => { const s = document.querySelector('[role="dialog"] [data-sheet-scroll]'); if (s) s.scrollTop = s.scrollHeight; });
+/* the plan: its page in Settings, and its sheet, which You's row opens */
+const page_ = async (page) => { await page.waitForSelector("main h1:not(:has(.skeleton))", { timeout: 25000 }); await sleep(1100); };
+const manage = async (page) => { await at(page, '[data-look="plan-row"]'); await press(page, '[data-look="plan-row"]'); await at(page, PLAN); };
 const cancelling = async (page) => { await manage(page); await press(page, `${PLAN} [data-look="cancel-plan"]`); await sleep(700); };
 const cancelled = async (page) => { await cancelling(page); await press(page, `${PLAN} [data-look="cancel-now"]`); await sleep(500); };
-const foot = async (page) => page.evaluate(() => { const s = document.querySelector('[role="dialog"] [data-sheet-scroll]'); if (s) s.scrollTop = s.scrollHeight; });
-const card = async (page) => { await page.locator('[data-look="plan-card"]').first().scrollIntoViewIfNeeded({ timeout: 8000 }); await sleep(300); };
-
+const sure = async (page) => { await page_(page); await press(page, '[data-look="cancel-plan"]'); await at(page, '[data-look="plan-cancel"]'); };
+const row = async (page) => { await page.locator('[data-look="plan-row"]').first().waitFor({ timeout: 25000 }); await page.locator('[data-look="plan-row"]').first().scrollIntoViewIfNeeded({ timeout: 8000 }); await sleep(500); };
 const terms = async (page) => { await page.evaluate(() => { document.querySelector("[data-terms-billing]").scrollIntoView(); window.scrollBy(0, -100); }); await sleep(500); };
 
 /* ---- what there is ---- */
-const web = (go, rest = {}) => ({ path: "/you?paywall=1", go, ...rest });
-const app = (store, go, rest = {}) => ({ path: "/you?paywall=1", store: { storefront: "AU", notify: "granted", intro: "trial", ...store }, go, ...rest });
-const plan = (name, go = manage, rest = {}) => ({ path: "/settings/plan", plan: name, go, ...rest });
-const rest = async (page) => { await at(page, SHEET); };
+const web = (go, more = {}) => ({ path: "/settings/plan?paywall=1", go, checkout: "slow", ...more });
+const app = (store, go, more = {}) => ({ path: "/settings/plan?paywall=1", store: { storefront: "AU", notify: "granted", intro: "trial", ...store }, go, ...more });
+const shut = (go, more = {}) => ({ path: "/settings/plan", go, ...more });
+const sheet = (name, go = manage, more = {}) => ({ path: "/you", plan: name, go, ...more });
+const page = (name, more = {}) => ({ path: "/settings/plan", plan: name, go: page_, ...more });
 
 export const SCENES = {
+  /* a browser while Checkout is shut, which is every browser today: one page says Premium, and a code opens it */
+  shut: {
+    "page-free": page("free"),
+    "web-code": shut(code("")),
+    "web-code-wrong": shut(redeem("not-a-code"), { redeem: "wrong" }),
+    "web-code-busy": shut(redeem("friday"), { redeem: "slow" }),
+    "web-in": shut(async (p) => { await redeem("friday")(p); await at(p, look("paywall-youre-in")); await sleep(1400); }, { redeem: "ok" }),
+    "page-code": page("code"),
+    /* Premium that a paid plan wrote, whose own row has moved on first */
+    "page-settling": page("lapsed"),
+    "row-code": { path: "/you", plan: "code", go: async (p) => { await at(p, '[data-look="premium-explore"]'); await p.locator('[data-look="premium-explore"]').scrollIntoViewIfNeeded(); await sleep(400); } },
+    "row-none": { path: "/you", plan: "free", go: async (p) => { await sleep(1500); await p.evaluate(() => window.scrollTo(0, 1e6)); await sleep(400); } },
+    "old-link": { path: "/you?paywall=1", go: async () => sleep(1500) },
+  },
+  /* and once it is open */
   web: {
-    "web-rest": web(rest),
-    "web-foot": web(async (p) => { await rest(p); await foot(p); await sleep(400); }),
+    "web-open": web(rest),
     "web-month-4": web(month(4)),
     "web-month-7": web(month(7)),
     "web-key": web(async (p) => { await rest(p); await p.locator(`${SHEET} [role="slider"]`).focus(); await p.keyboard.press("ArrowRight"); await p.keyboard.press("ArrowRight"); await sleep(700); }),
-    "web-ask": { path: "/history", go: async (p) => { await press(p, 'button:has-text("older recordings")'); await rest(p); } },
-    "web-code": web(code("")),
-    "web-code-wrong": web(redeem("not-a-code"), { redeem: "wrong" }),
-    "web-code-busy": web(redeem("friday"), { redeem: "slow" }),
-    "web-open": web(rest, { checkout: "slow" }),
-    "web-open-code": web(code("fri"), { checkout: "slow" }),
-    "web-busy": web(async (p) => { await start(p); await sleep(700); }, { checkout: "slow" }),
+    "web-more": web(async (p) => { await rest(p); const more = p.locator(`${look("paywall-more")} button`); await more.scrollIntoViewIfNeeded(); await more.click(); await sleep(600); await foot(p); await sleep(400); }),
+    "web-foot": web(async (p) => { await rest(p); await foot(p); await sleep(400); }),
+    "web-open-code": web(code("fri", "paywall-code")),
+    "web-busy": web(async (p) => { await start(p); await sleep(700); }),
     "web-error": web(async (p) => { await start(p); await sleep(1200); }, { checkout: "error" }),
     "web-account": web(async (p) => { await start(p); await sleep(1200); }, { checkout: "account" }),
-    "web-unpaid": web(async (p) => { await rest(p); await sleep(700); }, { checkout: "slow", plan: "unpaid" }),
-    "web-pending": web(async (p) => { await rest(p); await sleep(700); }, { checkout: "slow", plan: "incomplete" }),
-    "web-in": web(async (p) => { await redeem("friday")(p); await at(p, look("paywall-youre-in")); await sleep(2200); }, { redeem: "ok" }),
+    "web-unpaid": web(async (p) => { await at(p, look("paywall-held")); }, { plan: "unpaid" }),
+    "web-pending": web(async (p) => { await at(p, look("paywall-held")); }, { plan: "incomplete" }),
+    "page-free-open": page("free", { checkout: "slow" }),
   },
   app: {
-    "app-closed": { path: "/you?paywall=1", shell: true, go: rest },
+    /* a build of the app with no store in it */
+    "app-closed": page("free", { shell: true }),
+    "page-free-app": page("free", { store: { storefront: "AU", notify: "granted" } }),
     "app-loading": app({ products: "hang" }, async (p) => { await rest(p); }),
     "app-trial": app({}, rest),
     "app-foot": app({}, async (p) => { await rest(p); await foot(p); await sleep(400); }),
+    "app-more": app({}, async (p) => { await rest(p); await p.evaluate(() => { document.querySelector('[role="dialog"] [data-sheet-scroll]').scrollTop = 300; }); await sleep(400); }),
     "app-no-trial": app({ intro: "used" }, rest),
-    "app-monthly": app({}, async (p) => { await at(p, look("paywall-terms")); await press(p, look("paywall-plan-month")); await sleep(500); }),
+    "app-monthly": app({}, async (p) => { await at(p, look("paywall-terms")); await press(p, look("paywall-plan-month")); await sleep(700); }),
     "app-weekly": app({ intro: "used" }, async (p) => { await at(p, look("paywall-terms")); await press(p, look("paywall-plan-week")); await sleep(500); }),
+    /* as long as a price gets: a shop whose money has no small coin */
+    "app-long-price": app({ storefront: "ID" }, rest),
+    "app-long-price-none": app({ storefront: "ID", intro: "used" }, rest),
     "app-denied": app({ notify: "denied" }, rest),
+    /* iOS has not been asked yet, which is most phones: the longest thing the middle day says */
+    "app-unasked": app({ notify: "prompt" }, rest),
     "app-worth": app({}, question("worth")),
     "app-forget": app({}, question("forget")),
     "app-refund": app({}, question("refund")),
     "app-no-product": app({ products: "none" }, async (p) => { await rest(p); await said(p); }),
     "app-busy": app({ purchase: "hang" }, async (p) => { await subscribe(p); await sleep(300); }),
     "app-failed": app({ purchase: "fail" }, async (p) => { await subscribe(p); await said(p); }),
+    "app-failed-again": app({ purchase: "fail" }, async (p) => { await subscribe(p); await said(p); await press(p, look("paywall-subscribe")); await sleep(1200); }),
     "app-offline": app({ purchase: "offline" }, async (p) => { await subscribe(p); await said(p); }),
     "app-test-only": app({ verify: "testOnly" }, async (p) => { await subscribe(p); await said(p); }),
-    "app-pending": app({ purchase: "pending" }, async (p) => { await subscribe(p); await said(p); }),
+    "app-pending": app({ purchase: "pending" }, async (p) => { await subscribe(p); await at(p, look("paywall-pending")); }),
     "app-restoring": app({ restore: "hang" }, async (p) => { await restore(p); await sleep(700); }),
-    "app-restore-none": app({ owned: false }, async (p) => { await restore(p); await said(p); }),
+    "app-restore-none": app({ owned: false }, async (p) => { await restore(p); await p.waitForSelector(`${look("restore-line")}:not(:empty)`, { timeout: 8000 }); await foot(p); await sleep(500); }),
     "app-kept": app({ verify: "down" }, async (p) => { await subscribe(p); await at(p, look("paywall-kept")); }),
+    "app-looked": app({ verify: "down", owned: true }, async (p) => { await subscribe(p); await at(p, look("paywall-kept")); await press(p, look("paywall-check-again")); await sleep(1600); }),
     /* asked again (by Restore's way, components/premium/AppSheet.tsx), and the answer on its way */
     "app-checking": app({ verify: "down", restore: "hang" }, async (p) => { await subscribe(p); await at(p, look("paywall-kept")); await press(p, look("paywall-check-again")); await p.waitForSelector(`${look("paywall-check-again")} .dots`, { timeout: 4000 }); }),
     "app-refused": app({ verify: "refused" }, async (p) => { await subscribe(p); await at(p, look("paywall-refused")); }),
@@ -122,45 +148,68 @@ export const SCENES = {
     "app-back-refused": app({ verify: "refused", verifyAfter: 2500 }, back("paywall-refused")),
     "app-out-again": app({ trial: "free_trial", verifyAfter: 60000 }, async (p) => { await putAway(p); await press(p, '[data-look="premium-door"]'); await at(p, look("paywall-terms")); }),
   },
+  /* somebody's own plan: the page in Settings, the row and the sheet on You */
   plan: {
-    "plan-month-1": plan("month1"),
-    "plan-month-3": plan("active3"),
-    "plan-floor": plan("floor"),
-    "plan-ending": plan("ending"),
-    "plan-declined": plan("pastdue"),
-    "plan-declined-ending": plan("pastdueending"),
-    "plan-unpaid": plan("unpaid"),
-    "plan-unpaid-ending": plan("unpaidending"),
-    "plan-pending": plan("incomplete"),
-    "plan-cancel": plan("active3", cancelling),
-    "plan-cancel-declined": plan("pastdue", cancelling),
-    "plan-cancel-busy": plan("active3", cancelled, { billing: "slow" }),
-    "plan-cancelled": plan("active3", cancelled, { alone: true }),
-    "plan-ended": plan("pastdue", async (p) => { await cancelled(p); await sleep(700); }, { alone: true }),
-    "plan-kept": plan("ending", async (p) => { await manage(p); await press(p, `${PLAN} button:has-text("Keep my plan")`); await sleep(700); }, { alone: true }),
-    "plan-error": plan("active3", async (p) => { await cancelled(p); await sleep(700); }, { billing: "error" }),
-    "plan-app": plan("active3", manage, { shell: true }),
-    "plan-app-cancel": plan("active3", cancelling, { shell: true }),
-    "plan-apple": plan("free", manage, { apple: "renews" }),
-    "plan-apple-ending": plan("free", manage, { apple: "ending" }),
-    "plan-apple-grace": plan("free", manage, { apple: "grace" }),
-    "plan-apple-retry": plan("free", manage, { apple: "retry" }),
-    "plan-apple-trial": plan("free", manage, { apple: "trialRenews" }),
+    "page-month-1": page("month1"),
+    "page-month-3": page("active3"),
+    "page-floor": page("floor"),
+    "page-ending": page("ending"),
+    "page-declined": page("pastdue"),
+    "page-unpaid": page("unpaid"),
+    "page-pending": page("incomplete"),
+    "page-app": page("active3", { shell: true }),
+    "page-app-declined": page("pastdue", { shell: true }),
+    "page-apple": page("free", { apple: "renews" }),
+    "page-apple-app": page("free", { apple: "renews", store: { notify: "granted" }, shell: true }),
+    "page-apple-ending": page("free", { apple: "ending" }),
+    "page-apple-retry": page("free", { apple: "retry" }),
+    "settings-trial": page("free", { apple: "trialRenews", shell: true, store: { notify: "granted" } }),
+    "settings-trial-over": page("free", { apple: "trialEnding", shell: true, store: { notify: "granted" } }),
+    "page-restored": { path: "/settings/plan", plan: "free", store: { notify: "granted", owned: false }, go: async (p) => { await page_(p); await press(p, '[data-look="restore"]'); await p.waitForSelector('[data-look="restore-line"]:not(:empty)', { timeout: 8000 }); await sleep(400); } },
+    "page-sure": page("active3", { go: sure }),
+    "page-sure-declined": page("pastdue", { go: sure }),
+    "page-loading": page("free", { hang: true, go: async () => sleep(1500) }),
+    "page-failed": page("free", { fail: true, go: async (p) => { await at(p, "[data-stuck]"); } }),
+    "plan-month-1": sheet("month1"),
+    "plan-month-3": sheet("active3"),
+    "plan-floor": sheet("floor"),
+    "plan-ending": sheet("ending"),
+    "plan-declined": sheet("pastdue"),
+    "plan-declined-ending": sheet("pastdueending"),
+    "plan-unpaid": sheet("unpaid"),
+    "plan-unpaid-ending": sheet("unpaidending"),
+    "plan-pending": sheet("incomplete"),
+    "plan-cancel": sheet("active3", cancelling),
+    "plan-cancel-declined": sheet("pastdue", cancelling),
+    "plan-cancel-busy": sheet("active3", cancelled, { billing: "slow" }),
+    "plan-cancelled": sheet("active3", async (p) => { await cancelled(p); await sleep(700); }, { alone: true }),
+    "plan-ended": sheet("pastdue", async (p) => { await cancelled(p); await sleep(700); }, { alone: true }),
+    "plan-kept": sheet("ending", async (p) => { await manage(p); await press(p, `${PLAN} [data-look="plan-keep"]`); await sleep(1100); }, { alone: true }),
+    "plan-error": sheet("active3", async (p) => { await cancelled(p); await sleep(700); }, { billing: "error" }),
+    "plan-app": sheet("active3", manage, { shell: true }),
+    "plan-app-cancel": sheet("active3", cancelling, { shell: true }),
+    "plan-apple": sheet("free", manage, { apple: "renews" }),
+    "plan-apple-ending": sheet("free", manage, { apple: "ending" }),
+    "plan-apple-grace": sheet("free", manage, { apple: "grace" }),
+    "plan-apple-retry": sheet("free", manage, { apple: "retry" }),
+    "plan-apple-trial": sheet("free", manage, { apple: "trialRenews" }),
     "plan-dropped": { path: "/you", plan: "drop4", seen: "3", go: async (p) => { await at(p, '[role="dialog"][aria-label="Your price dropped"]'); await sleep(1800); } },
     "plan-dropped-floor": { path: "/you", plan: "floor", seen: "5", go: async (p) => { await at(p, '[role="dialog"][aria-label="Your price dropped"]'); await sleep(1800); } },
-    "plan-gives": { path: "/you", plan: "code", go: async (p) => { await press(p, '[data-look="premium-explore"]'); await at(p, '[role="dialog"]'); } },
-    "card-month-3": { path: "/you", plan: "active3", go: card },
-    "card-floor": { path: "/you", plan: "floor", go: card },
-    "card-ending": { path: "/you", plan: "ending", go: card },
-    "card-declined": { path: "/you", plan: "pastdue", go: card },
-    "card-pending": { path: "/you", plan: "incomplete", go: card },
-    "card-apple": { path: "/you", plan: "free", apple: "renews", go: card },
-    "card-back": { path: "/you?checkout=done", plan: "month1", go: async (p) => { await at(p, '[data-look="checkout-return"]'); await p.locator('[data-look="checkout-return"]').scrollIntoViewIfNeeded(); await sleep(1600); } },
-    "card-back-row": { path: "/you?checkout=done", plan: "month1", go: async (p) => { await at(p, look("paywall-youre-in")); await p.waitForSelector(`${look("paywall-done")}:not([aria-disabled="true"])`, { timeout: 8000 }); await press(p, look("paywall-done")); await p.waitForSelector(SHEET, { state: "detached", timeout: 6000 }); await p.locator('[data-look="checkout-return"]').scrollIntoViewIfNeeded(); await sleep(500); } },
-    "settings-trial": { path: "/settings/plan", plan: "free", apple: "trialRenews", shell: true, store: { notify: "granted" }, go: async () => sleep(900) },
-    "settings-trial-over": { path: "/settings/plan", plan: "free", apple: "trialEnding", shell: true, store: { notify: "granted" }, go: async () => sleep(900) },
+    "row-month-3": { path: "/you", plan: "active3", go: row },
+    "row-declined": { path: "/you", plan: "pastdue", go: row },
+    "row-pending": { path: "/you", plan: "incomplete", go: row },
+    "row-apple": { path: "/you", plan: "free", apple: "renews", go: row },
+    "row-failed": { path: "/you", plan: "active3", fail: true, go: async (p) => { await sleep(3500); await p.evaluate(() => window.scrollTo(0, 1e6)); await sleep(500); } },
+    /* back from paying: the first thing on You, then after two minutes, then what it becomes */
+    "news-soon": { path: "/you?checkout=done", plan: "free", go: async (p) => { await at(p, '[data-look="plan-news"]'); } },
+    "news-slow": { path: "/you?checkout=done", plan: "free", late: 121000, go: async (p) => { await at(p, '[data-look="plan-news"] a'); } },
+    "news-in": { path: "/you?checkout=done", plan: "month1", go: async (p) => { await at(p, look("paywall-youre-in")); await sleep(1400); } },
+  },
+  terms: {
     "terms-web": { path: "/terms", go: async (p) => { await terms(p); } },
     "terms-app": { path: "/terms", shell: true, store: {}, go: async (p) => { await terms(p); } },
+    /* before the page knows where it is: the server's page, with nothing of it awake */
+    "terms-first": { path: "/terms", asleep: true, go: async (p) => { await terms(p); } },
   },
 };
 const ALL = Object.assign({}, ...Object.values(SCENES));
@@ -183,6 +232,11 @@ async function shoot(name, w, h, theme, again = 1) {
   billingMode.checkout = s.checkout ?? "account";
   /* the names a build would have had written into it, for a server that was started without them */
   await context.addInitScript((open) => { window.process = { env: { ...(open ? { NEXT_PUBLIC_CHECKOUT_OPEN: "1" } : {}) } }; }, !!s.checkout);
+  /* a page left open: its own clock runs on, so nobody waits two minutes for a picture */
+  if (s.late) await context.addInitScript((ms) => { const later = window.setTimeout.bind(window); window.setTimeout = (fn, t, ...a) => later(fn, t >= 60000 ? Math.max(400, t - ms) : t, ...a); }, s.late);
+  if (s.hang) await context.route(/supabase\.local\/rest\/v1\/(billing|profiles|apple_subscriptions)/, () => sleep(30000));
+  if (s.fail) await context.route(/supabase\.local\/rest\/v1\/billing/, (r) => r.fulfill({ status: 500, headers: { "access-control-allow-origin": "*" }, body: "{}" }));
+  if (s.asleep) await context.route(/\/_next\/static\/.*\.js/, (r) => r.abort());
   if (s.redeem) await context.route("**/api/redeem", async (r) => { if (s.redeem === "slow") return sleep(20000); return r.fulfill({ status: s.redeem === "ok" ? 200 : 404, contentType: "application/json", body: JSON.stringify(s.redeem === "ok" ? { ok: true } : { error: "That code doesn’t match. Check it and try again." }) }); });
   if (s.billing) await context.route(/\/api\/billing\/(cancel|resume|sync)/, async (r) => { if (s.billing === "slow") return sleep(20000); return r.fulfill({ status: 502, contentType: "application/json", body: JSON.stringify({ error: "Stripe didn’t answer. Your plan is as it was. Try again." }) }); });
   if (inApp) {
@@ -196,7 +250,7 @@ async function shoot(name, w, h, theme, again = 1) {
   let went = true;
   try {
     await page.goto(`${BASE}${s.path}`, { waitUntil: "domcontentloaded", timeout: 90000 });
-    await page.waitForFunction(() => document.querySelectorAll("main .skeleton").length === 0, null, { timeout: 20000 }).catch(() => {});
+    if (!s.hang && !s.asleep) await page.waitForFunction(() => document.querySelectorAll("main .skeleton").length === 0, null, { timeout: 20000 }).catch(() => {});
     await page.evaluate(() => document.fonts.ready);
     await s.go(page);
     await sleep(500);
@@ -204,11 +258,15 @@ async function shoot(name, w, h, theme, again = 1) {
     went = false;
     heard.push(`NEVER GOT THERE ${e.message.split("\n")[0]}`);
   }
+  /* what is for sale is whole on the first screen: whatever of it goes under the foot is said */
+  const cut = await page.evaluate(() => { const part = document.querySelector('[role="dialog"] [data-sheet-scroll]'), sell = part?.querySelector(".sell"); return sell && part.scrollTop === 0 ? sell.getBoundingClientRect().bottom - part.getBoundingClientRect().bottom : 0; }).catch(() => 0);
+  if (cut > 1) heard.push(`CUT ${Math.round(cut)}px of what is for sale is under the foot`);
   if (!went && again > 0) { await context.close(); await sleep(4000); return shoot(name, w, h, theme, again - 1); }
   if (!went) missed++;
   await page.screenshot({ path: `${DIR}${file}.png` }).catch(() => {});
   shots.push({ file, name, w, h, theme });
-  for (const x of [...new Set(heard)].filter((x) => !/api\/avatar|HTTP 404 .*redeem|HTTP \d+ .*api\/billing/.test(x))) console.log(`${name} ${w}x${h} ${theme}: ${x}`);
+  /* a server that was started with Checkout shut draws its first page without it, and this one is told that it is open */
+  for (const x of [...new Set(heard)].filter((x) => !/api\/avatar|HTTP 404 .*redeem|HTTP \d+ .*api\/billing/.test(x) && !(s.checkout && /Hydration failed/.test(x)))) console.log(`${name} ${w}x${h} ${theme}: ${x}`);
   await context.close();
 }
 /* The plan the mock answers with is one for the whole script, so scenes go one at a time. The two themes of one go together, unless it changes the plan. */

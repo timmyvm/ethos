@@ -488,7 +488,8 @@ export default function Privacy() {
           deletes that one, with the upgrade pulled from it and the sentence
           around any word you saved from it. Settings, under Privacy and
           data, deletes every recording with its audio, transcript and scores
-          and keeps the account, or deletes the account. Deleting your
+          and keeps the account. Under Your account it deletes the account.
+          Deleting your
           recordings keeps your progress, including the words you saved,
           without their sentences, and the upgrades pulled from your
           recordings. Take one off the list in Say it better and it is

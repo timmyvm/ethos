@@ -92,8 +92,8 @@ async function run(theme, lite) {
     /* a switch that has not been read yet is busy */
     await to("/settings/appearance", "main [role=switch]:not([aria-busy])");
     await sleep(600);
-    seen.row = (await page.locator("main .go-row", { hasText: "Lite graphics" }).innerText()).replace(/\s+/g, " ").trim();
-    seen.on = (await page.getByRole("switch", { name: /Lite graphics/ }).getAttribute("aria-checked")) === "true";
+    seen.row = (await page.locator("main .go-row", { hasText: "Fewer moving things" }).innerText()).replace(/\s+/g, " ").trim();
+    seen.on = (await page.getByRole("switch", { name: /Fewer moving things/ }).getAttribute("aria-checked")) === "true";
     await shot("appearance", "main [role=radio][aria-checked=true]");
     seen.down = await goesDown(page, 'main [role=radio][aria-checked="false"]');
   } catch (e) { ok(`${theme} ${mode}: every screen came`, false, String(e.message ?? e).split("\n")[0]); }
@@ -106,7 +106,7 @@ for (const theme of flag("theme", "light,dark").split(",")) {
   const full = await run(theme, false), lite = await run(theme, true);
   ok(`${theme}: Demos moves by himself, and in lite he holds still`, full.idle === true && lite.idle === false, `${full.idle}, ${lite.idle}`);
   ok(`${theme}: the camera is offered here, and in lite it is not`, full.camera === true && lite.camera === false, `${full.camera}, ${lite.camera}`);
-  ok(`${theme}: Appearance says both, and why it came on by itself`, full.on === false && /No video, and Demos holds still, for (?:phone|device)s that struggle\./.test(full.row) && lite.on === true && /On because Ethos closed by itself on this (?:phone|device)\. No video, and Demos holds still\./.test(lite.row), lite.row);
+  ok(`${theme}: Appearance has it off, with what it takes away; and on by itself, it says why`, full.on === false && /No video while it.s on\./.test(full.row) && lite.on === true && /On because Ethos closed by itself here\./.test(lite.row), `${full.row} | ${lite.row}`);
   ok(`${theme}: a key goes down as far in lite as in full`, full.down > 0 && lite.down === full.down, `${full.down}, ${lite.down}`);
 }
 await sheet(browser, shots, `${DIR}lite.png`, 5);

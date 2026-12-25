@@ -1,16 +1,18 @@
 /**
  * The undo toast on Say it better, in a real browser (#435, #507).
  *
- * A removal acts at once and offers itself back for six seconds. It is
- * made from a swap's sheet: Remove closes the sheet, the row leaves and
- * the toast says so as a status. This walks what that promises: Undo
+ * A phrase is taken off from its own sheet: the last row there asks once, and yes to that
+ * closes both, the row leaves and the strip over the tabs says so as a status, and offers
+ * it back until they leave the page. This walks what that promises: Undo
  * puts the same swap (its id, its date) back in its own place; the offer
- * lapses by itself; a second removal replaces the first's offer; the
+ * stands, however slow somebody is to reach it, until it is pulled down behind the
+ * tabs or they go; a second removal replaces the first's offer; the
  * keyboard lands on the next row and Ctrl+Z undoes, never from inside a
  * field; an undo tapped before its removal has answered never overtakes
  * it; a removal or an undo that fails says so with a retry; and a coach's
  * pair, which has no row of its own to take off, is hidden and shown
  * again through the test's table, and goes for good once the offer has.
+ * The strip itself is components/ui/Strip.tsx, and one at a time (lib/strip-line.test.ts).
  *
  *   npx next dev -p 3123      (as for scripts/peek.mjs)
  *   node scripts/check-undo.mjs
@@ -72,34 +74,50 @@ async function open() {
   return { context, page };
 }
 
-/** The better phrases a list shows, top to bottom. One that is today's to find does not say its own. */
-const list = (page, which) => page.evaluate((w) => [...document.querySelectorAll(`[data-say-list='${w}'] .say-swap > b`)].map((el) => el.textContent.trim()), which);
-const row = (page, better) => page.locator("button[data-say-row]").filter({ has: page.locator(".say-swap > b", { hasText: new RegExp(`^${better}$`) }) });
-/** Open a swap's sheet from its row, and Remove from it. */
+/** The better phrases a list shows, top to bottom. */
+const list = (page, which) => page.evaluate((w) => [...document.querySelectorAll(`[data-say-list='${w}'] .say-pair > b`)].map((el) => el.textContent.trim()), which);
+const row = (page, better) => page.locator("button[data-say-row]").filter({ has: page.locator(".say-pair > b", { hasText: new RegExp(`^${better}$`) }) });
+/** Open a phrase's sheet from its row, and take it off the list from there. What it was asked is handed back. */
 async function removeFromSheet(page, better) {
   await row(page, better).click();
-  await page.waitForSelector("[data-say-remove]");
+  await page.waitForSelector("[data-look='say-off']");
   await sleep(500);
-  await page.locator("[data-say-remove]").click();
+  await page.locator("[data-look='say-off']").click();
+  const yes = page.getByRole("button", { name: "Take it off", exact: true });
+  await yes.waitFor();
+  await sleep(500);
+  const asked = await page.locator("[role='dialog'] h2").last().textContent();
+  await yes.click();
+  return asked;
 }
 const toast = (page) =>
   page.evaluate(() => {
     const t = document.querySelector(".toast");
-    return t ? { role: t.getAttribute("role"), text: t.querySelector(".toast-text")?.textContent, leaving: t.hasAttribute("data-leaving") } : null;
+    return t ? { role: t.closest("[role]").getAttribute("role"), text: t.querySelector(".toast-text")?.textContent, leaving: t.hasAttribute("data-leaving") } : null;
   });
+
+/** Pulled down behind the tabs it came from. */
+async function pull(page) {
+  const b = await page.locator(".toast .toast-text").boundingBox();
+  const [x, y] = [b.x + 20, b.y + b.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  for (let i = 1; i <= 6; i++) { await page.mouse.move(x, y + i * 7); await sleep(16); }
+  await page.mouse.up();
+}
 
 // ---- 1. remove, then undo ---------------------------------------------------
 {
   const { context, page } = await open();
   const before = await list(page, "learning");
-  await removeFromSheet(page, "freezing");
+  const asked = await removeFromSheet(page, "freezing");
   await page.waitForSelector(".toast");
   const t = await toast(page);
-  ok("Remove closes the sheet and the swap is off the list at once", (await page.locator("[data-say-sheet]").count()) === 0 || !(await list(page, "learning")).includes("freezing"));
+  ok("Yes closes the sheet and the swap is off the list at once", (await page.locator("[data-say-sheet]").count()) === 0 || !(await list(page, "learning")).includes("freezing"));
   await sleep(600);
   ok("the sheet has gone and so has the row", (await page.locator("[data-say-sheet]").count()) === 0 && !(await list(page, "learning")).includes("freezing"), (await list(page, "learning")).join("|"));
   ok("the toast is a status and says what left", t?.role === "status" && t.text === "“freezing” is off the list", JSON.stringify(t));
-  ok("no dialog asked first", (await page.locator('[role="alertdialog"]').count()) === 0);
+  ok("it was asked once, with the thing in the question", asked === "Take it off the list?" && (await page.locator('[role="dialog"]').count()) === 0, String(asked));
   const box = await page.evaluate(() => {
     const a = document.querySelector(".toast .key");
     const r = a.getBoundingClientRect();
@@ -125,7 +143,7 @@ const toast = (page) =>
   await context.close();
 }
 
-// ---- 2. it lapses by itself, and a second removal replaces the first --------
+// ---- 2. it stands until they let it go, and a second removal replaces the first --
 {
   const { context, page } = await open();
   await removeFromSheet(page, "freezing");
@@ -137,12 +155,13 @@ const toast = (page) =>
   await sleep(100);
   const t = await toast(page);
   ok("a second removal replaces the offer: one toast, the newest", (await page.locator(".toast").count()) === 1 && t?.text === "“landed” is off the list", JSON.stringify(t));
-  await sleep(4200);
-  ok("still offered just short of six seconds", (await toast(page)) !== null);
-  await sleep(2300);
-  ok("gone by itself after six", (await toast(page)) === null);
+  await sleep(8000);
+  ok("still offered after eight seconds: nobody is hurried", (await toast(page)) !== null);
+  await pull(page);
+  await sleep(500);
+  ok("pulled down, it goes back behind the tabs", (await toast(page)) === null);
   ok(
-    "what lapsed stays removed",
+    "what was let go stays removed",
     !(await list(page, "learning")).includes("freezing") && !(await list(page, "now")).includes("landed") && savedWordsMode.rows.length === 1,
     `${savedWordsMode.rows.length} saved`
   );
@@ -154,14 +173,19 @@ const toast = (page) =>
   const { context, page } = await open();
   await row(page, "freezing").focus();
   await page.keyboard.press("Enter");
-  await page.waitForSelector("[data-say-remove]");
+  await page.waitForSelector("[data-look='say-off']");
   await sleep(500);
-  await page.locator("[data-say-remove]").focus();
+  await page.locator("[data-look='say-off']").focus();
+  await page.keyboard.press("Enter");
+  const yes = page.getByRole("button", { name: "Take it off", exact: true });
+  await yes.waitFor();
+  await sleep(500);
+  await yes.focus();
   await page.keyboard.press("Enter");
   await page.waitForSelector(".toast");
   await sleep(700);
   const focused = await page.evaluate(() => {
-    const w = document.activeElement?.querySelector?.(".say-swap > b");
+    const w = document.activeElement?.querySelector?.(".say-pair > b");
     return w ? w.textContent.trim() : document.activeElement?.tagName;
   });
   ok("the keyboard lands on the next row once the sheet has gone", focused === "heavy rain", String(focused));
@@ -243,8 +267,9 @@ const toast = (page) =>
   await page.waitForSelector(".toast");
   await sleep(1500);
   ok("nothing is asked for while it can still be put back, or once it was", dropped.length === 0, JSON.stringify(dropped));
-  await sleep(5600);
-  ok("once it can't, the phrase itself is deleted", JSON.stringify(dropped) === JSON.stringify([[off.swap]]), JSON.stringify(dropped));
+  await page.locator('nav.tabs a[href="/you"]').click();
+  await sleep(1500);
+  ok("once they have left, the phrase itself is deleted", JSON.stringify(dropped) === JSON.stringify([[off.swap]]), JSON.stringify(dropped));
   await context.close();
 }
 

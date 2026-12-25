@@ -69,7 +69,7 @@
  * | sheetOpen       | a sheet rising under the tap that asked for it                | medium                                                             | 20                                 | 0    |
  * | sheetSnap       | a sheet let go after a drag, or closed from its scrim         | medium                                                             | 20                                 | 0    |
  * | swipeLand       | a tab swipe landing on its neighbour                          | medium                                                             | 20                                 | 0    |
- * | detent          | past a groove or a month; a record gone gold in the first run | medium                                                             | 20                                 | 0    |
+ * | detent          | one notch of what has them, or where letting go of a pull goes  | medium                                                             | 20                                 | 0    |
  * | countdownTick   | the last three seconds of think time and the boss's reading   | medium                                                             | 20                                 | 0    |
  * | recordStart     | the take starts: the mic is open and the clock runs           | heavy                                                              | 30                                 | 1    |
  * | recordStop      | Stop claims the take                                          | heavy, medium at 100                                               | 30, 40, 20                         | 1    |

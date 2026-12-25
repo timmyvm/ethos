@@ -14,12 +14,12 @@
  * same questions of a request's user agent (`codeAccepted`), since the
  * shell names itself there (lib/native.ts `inEthosShell`).
  *
- * What asks: the Premium sheet (components/Paywall.tsx), the plan on You and in
- * Settings and your plan (components/premium/), the price drop and the Stripe
- * returns (lib/use-plan.ts, components/LazyPaywall.tsx), the browser's billing
- * calls (lib/billing-client.ts), the code's route (app/api/redeem/route.ts) and
- * Terms (components/TermsBilling.tsx). scripts/check-app-money.mjs walks them in a
- * production build.
+ * What asks: every door to Premium (`onSaleHere`), the Premium sheet
+ * (components/LazyPaywall.tsx), the plan on You and in Settings
+ * (components/premium/), the price drop and the Stripe returns
+ * (lib/use-plan.ts), the browser's billing calls (lib/billing-client.ts), the
+ * code's route (app/api/redeem/route.ts) and Terms (components/TermsBilling.tsx).
+ * scripts/check-app-money.mjs walks them in a production build.
  */
 import { inEthosShell } from "./native";
 
@@ -39,7 +39,7 @@ export function checkoutHere(native: boolean, flag: boolean): boolean {
   return flag && !native;
 }
 
-/** The invite code's field and "I have a code": on the web only. */
+/** The invite code: its row, its sheet and its field, on the web only. */
 export function codeHere(native: boolean): boolean {
   return !native;
 }
@@ -51,9 +51,9 @@ export function ladderHere(native: boolean): boolean {
 
 /**
  * Stripe's portal (a web plan's card and receipts, "Update card") and
- * Keep my plan (resuming a web plan set to end): on the web only. Each
- * pays, or agrees to pay, outside the App Store (3.1.1, 3.1.3). Cancel
- * plan stays in the app: it is a server call that sells nothing.
+ * keeping a web plan that was set to end: on the web only. Each pays, or
+ * agrees to pay, outside the App Store (3.1.1, 3.1.3). Cancelling stays
+ * in the app: it is a server call that sells nothing.
  */
 export function portalHere(native: boolean): boolean {
   return !native;
@@ -76,6 +76,39 @@ export function premiumOffered(native: boolean): boolean {
 export function priceHere(native: boolean, flag: boolean): "web" | "shut" | "app" | "none" {
   if (!native) return checkoutHere(native, flag) ? "web" : "shut";
   return premiumOffered(native) ? "app" : "none";
+}
+
+/** The App Store's purchase, by its name on the bridge (lib/native-store.ts `STORE_PLUGIN`). */
+const STORE = "NativePurchases";
+
+/**
+ * Whether the app this page is open in carries the App Store's purchase. The first builds on
+ * TestFlight did not, and one that does not can sell nothing. The same rule as lib/native-store.ts
+ * `storeAvailable`, asked here without the rest of that file, because every page asks it.
+ */
+export function carriesStore(w: unknown = typeof window === "undefined" ? null : window): boolean {
+  try {
+    const shell = (w as { Capacitor?: { getPlatform?: () => string; PluginHeaders?: { name?: string }[]; isPluginAvailable?: (name: string) => boolean } } | null)?.Capacitor;
+    if (shell?.getPlatform?.() !== "ios") return false;
+    return Array.isArray(shell.PluginHeaders) ? shell.PluginHeaders.some((h) => h?.name === STORE) : shell.isPluginAvailable?.(STORE) === true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Whether anything is for sale here at all, and it is what every door to Premium asks before it is
+ * drawn. False is a browser while Checkout is shut, and an app that sells nothing: there what is
+ * locked says when it is free, or "Not open yet", flat and grey, and no violet, no price and no word
+ * Premium is on a page but Settings, Plan. It is about doors, and never about what somebody has:
+ * a subscriber sees their own plan whatever this says.
+ *
+ * `flag` is this build's own unless a test passes one. A component asks `useOnSale`
+ * (lib/use-on-sale.ts), which knows the app from a browser without the two hydrating apart.
+ */
+export function onSaleHere(native: boolean, flag: boolean = process.env.NEXT_PUBLIC_CHECKOUT_OPEN === "1", store: boolean = native && carriesStore()): boolean {
+  const here = priceHere(native, flag);
+  return here === "web" || (here === "app" && store);
 }
 
 const TRIAL_COPY = process.env.NEXT_PUBLIC_APP_TRIAL_COPY;

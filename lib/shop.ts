@@ -25,6 +25,7 @@ export interface ShopItem {
   name: string;
   price: number;
   kind: ShopKind;
+  /** what it is, in one line under its name: a picture is said to be one, and a day off to be what it is for */
   blurb: string;
 }
 
@@ -33,21 +34,10 @@ export function reasonFor(item: ShopItem): string {
   return `shop:${item.id}`;
 }
 
-/**
- * What the Shop says about a pose. A pose is a picture (#488): bought, it is worn as
- * yours, which every screen that shows a picture of you draws (lib/picture.ts). Each
- * is said once, on its row: what it is for, that it is yours, that it is on; and
- * `bought` is what somebody hears who cannot see the row change.
- */
-export const SHOP_PICTURE = {
-  blurb: "Wear it as your picture.",
-  yours: "It’s yours.",
-  worn: "Your picture now.",
-  bought: "It’s yours, and it’s your picture now.",
-} as const;
+/** What somebody hears who cannot see the mirror turn over: what they got, and that it is on them. */
+export const SHOP_PICTURE = { bought: "It’s yours, and it’s your picture now." } as const;
 /** The same for a day off, which the code and the ledger still call a freeze. "Streak freeze" is another app's name for it. */
 export const FREEZE_BOUGHT = "A day off is yours. It’ll wait until you need it.";
-const FREEZE = "Covers a day you miss.";
 
 export const SHOP: ShopItem[] = [
   {
@@ -55,7 +45,7 @@ export const SHOP: ShopItem[] = [
     name: "A day off",
     price: 14,
     kind: "utility",
-    blurb: `${FREEZE} You can hold ${MAX_EQUIPPED_FREEZES}.`,
+    blurb: "Covers a day you miss.",
   },
   {
     /*
@@ -69,7 +59,7 @@ export const SHOP: ShopItem[] = [
     name: "Demos, talking",
     price: 8,
     kind: "cosmetic",
-    blurb: SHOP_PICTURE.blurb,
+    blurb: "Your picture, with a lot to say.",
   },
   {
     /*
@@ -85,14 +75,14 @@ export const SHOP: ShopItem[] = [
     name: "Demos, on the clock",
     price: 8,
     kind: "cosmetic",
-    blurb: SHOP_PICTURE.blurb,
+    blurb: "Your picture, keeping time.",
   },
   {
     id: "pose_celebrate",
     name: "Demos, celebrating",
     price: 12,
     kind: "cosmetic",
-    blurb: SHOP_PICTURE.blurb,
+    blurb: "Your picture, on a very good day.",
   },
 ];
 
@@ -170,50 +160,101 @@ export function canBuy(
   return { ok: true };
 }
 
-/* ------------------------------------------------- what a row in the Shop says */
+/* --------------------------------------------- what is in the mirror, and its key */
 
-/** Where one thing stands with somebody. `is` is what its key does, `off` is said under a key that is down, and `line` is its second line. */
-export type Stands =
-  | { is: "buy" | "wear" | "worn" | "unread"; line: string }
-  | { is: "short" | "full"; line: string; off: string };
+/** What the one key does to the thing in the mirror, and the words on it. Where it does nothing it is down, and the words say what would bring it up, or that there is nothing left to do. */
+export interface Stands {
+  does: "buy" | "wear" | null;
+  says: string;
+}
 
 interface Has {
   coins: number;
   owned: Owned;
-  /** freezes they are holding, or null where that did not load */
+  /** days off they are holding, or null where that did not load */
   held: number | null;
   /** the picture they wear, by its id */
   worn: string | null;
 }
 
+/** How many days off can wait at once: the places under him while he sleeps. */
+export const PLACES = MAX_EQUIPPED_FREEZES;
+
+const coinsOf = (n: number) => `${n} ${n === 1 ? "coin" : "coins"}`;
+
 export function stands(item: ShopItem, { coins, owned, held, worn }: Has): Stands {
-  if (item.kind === "cosmetic" && owned.ids.has(item.id)) return worn === item.id ? { is: "worn", line: SHOP_PICTURE.worn } : { is: "wear", line: SHOP_PICTURE.yours };
-  const line = item.kind === "cosmetic" || held === null ? item.blurb : `${FREEZE} You have ${held} of ${MAX_EQUIPPED_FREEZES}.`;
-  const may = canBuy(item, coins, owned, held ?? 0, MAX_EQUIPPED_FREEZES);
-  if (may.ok) return { is: "buy", line };
-  return held !== null && item.id === "streak_freeze" && held >= MAX_EQUIPPED_FREEZES ? { is: "full", line, off: `all ${MAX_EQUIPPED_FREEZES} held` } : { is: "short", line, off: `${item.price - coins} to go` };
+  if (item.kind === "cosmetic" && owned.ids.has(item.id)) return worn === item.id ? { does: null, says: "That’s you now" } : { does: "wear", says: "Wear it" };
+  if (canBuy(item, coins, owned, held ?? 0, PLACES).ok) return { does: "buy", says: `Get it for ${coinsOf(item.price)}` };
+  if (item.kind === "utility" && held !== null && held >= PLACES) return { does: null, says: `You have all ${PLACES}` };
+  const short = item.price - coins;
+  return { does: null, says: `${short} more ${short === 1 ? "coin" : "coins"} to go` };
 }
 
-/** The same while their coins could not be read: what it is and what it costs were never the server's to say, and the picture they have on is this phone's. */
-export const unread = (item: ShopItem, worn: string | null): Stands => (worn === item.id ? { is: "worn", line: SHOP_PICTURE.worn } : { is: "unread", line: item.blurb });
+/** Whether there is nothing left of it to get: its tile has a tick where its price was. */
+export const theirs = (item: ShopItem, { owned, held }: Pick<Has, "owned" | "held">): boolean => (item.kind === "cosmetic" ? owned.ids.has(item.id) : held !== null && held >= PLACES);
 
-/** Before it is bought: what happens when it is theirs, and what it leaves. */
-export function buyWords(item: ShopItem, coins: number, held: number | null): { what: string; cost: string } {
-  const left = coins - item.price;
-  return {
-    what: item.kind === "cosmetic" ? "He goes straight on as your picture. The one you have now stays in your list." : `It covers one day you miss, by itself. That day isn’t counted, and your run goes on.${held ? ` You have ${held} of ${MAX_EQUIPPED_FREEZES}.` : ""}`,
-    cost: left > 0 ? `${item.price} of your ${coins} coins. That leaves ${left}.` : `That’s all ${coins} of your coins.`,
-  };
+/** The line under its name. It says what the thing is, and never whose, so trying one on after another moves nothing. */
+export const lineOf = (item: ShopItem, held: number | null): string => (item.kind === "cosmetic" ? item.blurb : `${item.blurb} ${held === null ? `You can hold ${PLACES}.` : `You have ${held} of ${PLACES}.`}`);
+
+/**
+ * What is in the mirror as the Shop opens: what they pressed to get here, or the first
+ * thing they have the coins for, or the one they are nearest to. With nothing left to get
+ * it is what they have on.
+ */
+export function firstUp(has: Has, asked: string | null = null): ShopItem {
+  const want = asked === null ? undefined : itemById(asked);
+  if (want) return want;
+  const left = SHOP.filter((i) => !theirs(i, has));
+  const cheapest = (all: ShopItem[]) => all.reduce<ShopItem | undefined>((a, i) => (!a || i.price < a.price ? i : a), undefined);
+  return cheapest(left) ?? SHOP.find((i) => i.id === has.worn) ?? SHOP.find((i) => i.kind === "cosmetic")!;
 }
 
-/** What its row says the moment it is theirs, until they do something else here. */
-export const gotWords = (item: ShopItem, held: number | null): string => (item.kind === "cosmetic" ? SHOP_PICTURE.bought : held === null ? FREEZE_BOUGHT : `It’s yours. You have ${held} of ${MAX_EQUIPPED_FREEZES}.`);
+/** Said when it is theirs, to somebody who cannot see it. */
+export const gotWords = (item: ShopItem, held: number | null): string => (item.kind === "cosmetic" ? SHOP_PICTURE.bought : held === null ? FREEZE_BOUGHT : `A day off is yours. You have ${held} of ${PLACES}.`);
 
-/** Over the key while there is no network to buy it on: it is down, and comes up by itself. */
-export const BUY_OFFLINE = "You’re offline. Your coins are untouched.";
+/** The key while there is no network to buy on: it comes up by itself with the connection. */
+export const BUY_OFFLINE = "Needs a signal";
+
+/**
+ * The key as it is this moment. `at` is null while their coins are read. `again`: the last
+ * thing did not go through, and the key is that thing once more. `resting`: it has just got
+ * them this, and a thumb that was still pressing does not get them another.
+ */
+export function keyNow({ at, online, busy, again, resting }: { at: Stands | null; online: boolean; busy: boolean; again: boolean; resting: boolean }): { says: string; down: boolean } {
+  if (again) return { says: "Try again", down: false };
+  if (!at) return { says: "One moment", down: true };
+  if (resting) return { says: "It’s yours", down: true };
+  if (at.does === "buy" && !online && !busy) return { says: BUY_OFFLINE, down: true };
+  return { says: at.says, down: at.does === null };
+}
 
 /** How many times this has been bought, by what the server has written down. */
 export const timesBought = (rows: readonly CoinRow[], item: ShopItem): number => rows.filter((r) => r.kind === "spent" && r.reason === reasonFor(item)).length;
 
 /** What a purchase that did not go through says. The server's own words never reach anybody. `sure`: their coins have been read since, so nothing is said of them that is only likely. */
-export const buyFailed = (detail: string, sure = true): string => (detail === "not enough coins" ? "Not enough coins yet." : sure ? "That didn’t go through. Your coins are untouched." : "That didn’t reach us. Look at your coins before you try again.");
+export const buyFailed = (detail: string, sure = true): string => (detail === "not enough coins" ? "Not enough coins yet." : sure ? "That didn’t go through. Your coins are untouched." : "That didn’t reach us. Check your coins, then try again.");
+
+/* ------------------------------------------------------ where their coins came from */
+
+const days = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
+const worth = (rows: readonly CoinRow[]) => rows.reduce((n, r) => n + (r.kind === "earned" ? r.amount : -r.amount), 0);
+/**
+ * Pressed, the coins at the top say where they came from: one for each day somebody
+ * spoke, and two more on a day they came back. After something was bought it is what was
+ * left then, and what has come since. It is read off the same rows as the number they are
+ * pressing, so the two always agree.
+ */
+export function cameFrom(ledger: readonly CoinRow[]): string {
+  const when = (r: CoinRow) => Date.parse(r.created_at);
+  const bought = Math.max(-Infinity, ...ledger.filter((r) => r.kind === "spent").map(when));
+  const left = worth(ledger.filter((r) => when(r) <= bought));
+  const since = ledger.filter((r) => when(r) > bought);
+  const came = worth(since);
+  const spoke = since.filter((r) => r.reason === "streak_day").length;
+  if (left + came <= 0) return bought > 0 ? "All spent. Talk today for the next one." : "None yet. Talk today for the first one.";
+  if (left > 0) return came === 0 ? `${left} left over from last time.` : came === spoke ? `${left} left over, then ${days(spoke)} you spoke.` : `${left} left over, and ${came} since.`;
+  /* some have more in them from a weekly challenge there once was */
+  const more = came - spoke;
+  if (more > 0) return `${days(spoke)} you spoke, and ${more} ${worth(since.filter((r) => r.reason === "comeback")) === more ? "for coming back" : "more"}.`;
+  return bought > 0 ? `${days(spoke)} you spoke since you last bought.` : `${days(spoke)} you spoke, a coin each.`;
+}

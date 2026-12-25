@@ -5,6 +5,7 @@ import { Overlay, useOverlayClose } from "@/components/ui/Overlay";
 import { SheetHead } from "@/components/ui/SheetHead";
 import { gameLevel, type Game, type LevelN } from "@/lib/games";
 import { levelChoices } from "@/lib/round-live";
+import { asTitle } from "@/lib/title";
 
 /**
  * The level a game is on, at the top right. With one level open it is only a
@@ -20,16 +21,16 @@ export function LevelKey({ level, open, onChoose }: { level: LevelN; open: Level
 
 const choicesOf = (level: LevelN, open: LevelN | null) => (open === null ? [level] : levelChoices(Math.max(open, level) as LevelN));
 
-/** The levels that are open, each with what it changes and what it pays. Pressing one is choosing it. */
-export function LevelSheet({ game, level, open, pays, onPick, onClose }: { game: Game; level: LevelN; open: LevelN | null; /** "×1.25 XP" */ pays: (n: LevelN) => string | null; onPick: (n: LevelN) => void; onClose: () => void }) {
+/** The levels that are open, each with what happens in it. Pressing one is choosing it. */
+export function LevelSheet({ game, level, open, onPick, onClose }: { game: Game; level: LevelN; open: LevelN | null; onPick: (n: LevelN) => void; onClose: () => void }) {
   return (
     <Overlay label="Which level?" className="w-full max-w-[var(--app)]" onClose={onClose}>
-      <Levels {...{ game, level, open, pays, onPick, onClose }} />
+      <Levels {...{ game, level, open, onPick, onClose }} />
     </Overlay>
   );
 }
 
-function Levels({ game, level, open, pays, onPick, onClose }: Parameters<typeof LevelSheet>[0]) {
+function Levels({ game, level, open, onPick, onClose }: Parameters<typeof LevelSheet>[0]) {
   const close = useOverlayClose(onClose);
   return (
     <div style={{ padding: "0 var(--gutter) calc(16px + var(--safe-b))" }}>
@@ -37,8 +38,7 @@ function Levels({ game, level, open, pays, onPick, onClose }: Parameters<typeof 
       <div className="mt-4 flex flex-col gap-3">
         {choicesOf(level, open).map((n) => (
           <button key={n} type="button" className="choice" data-on={n === level ? "" : undefined} aria-current={n === level ? "true" : undefined} onClick={() => { if (n !== level) onPick(n); close(); }}>
-            <span className="min-w-0">Level {n}<small>{gameLevel(game, n).condition}</small></span>
-            {pays(n) ? <span className="aside">{pays(n)}</span> : null}
+            <span className="min-w-0">Level {n}<small>{asTitle(gameLevel(game, n).condition)}</small></span>
           </button>
         ))}
       </div>

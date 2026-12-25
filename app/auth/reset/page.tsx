@@ -2,7 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, type FormEvent } from "react";
-import { NewPasswordField, PASSWORD_HELP } from "@/components/NewPassword";
+import { NewPasswordField, PASSWORD_HELP, passwordWants } from "@/components/NewPassword";
 import { AuthPage } from "@/components/auth/AuthPage";
 import { ItsYours } from "@/components/auth/ItsYours";
 import { Landed, waysOn } from "@/components/auth/Landed";
@@ -13,8 +13,9 @@ import { Field } from "@/components/ui/Field";
 import { Skeleton, SkeletonRegion } from "@/components/ui/Skeleton";
 import { backToApp, resetReady, sessionState, setNewPassword, withEmail, type SessionState } from "@/lib/auth";
 import { INTRO_PATH, finishedWithin } from "@/lib/auth-landing";
-import { called, deadLinkWords, LETTER, NOT_SAVED } from "@/lib/auth-words";
+import { called, deadLinkWords, NOT_SAVED } from "@/lib/auth-words";
 import { forgetEmailAsked } from "@/lib/email-asked";
+import { passwordState } from "@/lib/password";
 import { curly } from "@/lib/typeset";
 import { authHref, nextFrom, onwardLink } from "@/lib/use-paywall-return";
 
@@ -43,14 +44,18 @@ export default function ResetPage() {
 /** How long the words wait for what they made, so that nothing changes over a field somebody has begun to type in. */
 const READ_CAP_MS = 1500;
 
-/** Until the link is read the page does not know which screen it is, so it says neither: "Pick a new password" swapped out under a cursor is worse than a wait. */
+/** Until the link is read the page does not know which screen it is, so its words are on their way: "Pick a new password" swapped out under a cursor is worse than a wait. What both of them have is there: the field, the key that saves it, down, and the way out. */
 function Checking() {
+  const router = useRouter();
   return (
-    <AuthPage busy title={<span className="sr-only">Checking your link</span>}>
-      <SkeletonRegion label="Checking your link" className="flex-none">
-        <Skeleton className="h-9 w-4/5" />
-        <Skeleton className="mt-6 h-14 w-full" />
-      </SkeletonRegion>
+    <AuthPage
+      busy
+      title={<SkeletonRegion label="Checking your link"><Skeleton type="under" lines={["76%"]} /></SkeletonRegion>}
+      line={<Skeleton type="tip" lines={["58%"]} />}
+      onBack={() => router.push("/")}
+      foot={<Key disabled wants="One moment">Save it</Key>}
+    >
+      <Skeleton shape="box" className="h-14 w-full" />
     </AuthPage>
   );
 }
@@ -73,7 +78,7 @@ function ResetScreen() {
   const [over, setOver] = useState<string | null>(null);
   /** the iPhone app sent the link, and their mail opened it out here */
   const [outside, setOutside] = useState<ReturnType<typeof backToApp>>(null);
-  /** `here`: it is the password that is wrong. A lost signal is no fault of the field's, so it is not marked. */
+  /** `here`: it is the password that is wrong, and not the signal */
   const [error, setError] = useState<{ line: string; here: boolean } | null>(null);
   const field = useRef<HTMLInputElement>(null);
   /* Theirs to show while they are being asked for the last thing, and where a link was dead on the phone that made it. An old account's password has nothing to do with any of them. */
@@ -105,7 +110,7 @@ function ResetScreen() {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (busy || password === "") return;
+    if (busy || passwordState(password, who?.email ?? "") !== "good") return;
     setBusy(true);
     setError(null);
     const result = await setNewPassword(password, who?.email ?? "");
@@ -120,7 +125,7 @@ function ResetScreen() {
     else setError({ line: result.error ?? "That didn’t go through. Try again.", here: result.field === "password" || /password/.test(result.error ?? "") });
   }
 
-  if (over) return <Landed title={NOT_SAVED.title} line={NOT_SAVED.line} theirs={theirs} so={40} action={{ href: over, label: "Sign in" }} quiet={{ href: withEmail("/auth/forgot", who?.email), label: "Get a new link" }} />;
+  if (over) return <Landed title={NOT_SAVED.title} line={NOT_SAVED.line} wrong="unplugged" theirs={theirs} action={{ href: over, label: "Sign in" }} quiet={{ href: withEmail("/auth/forgot", who?.email), label: "Get a new link" }} />;
   if (done && first) return <ItsYours email={who?.email || null} theirs={theirs} onward={onward} outside={outside} />;
   if (done) {
     return (
@@ -140,39 +145,28 @@ function ResetScreen() {
       <Landed
         title="That link has expired"
         line={deadLinkWords(first, theirs)}
+        wrong="expired"
         theirs={theirs}
-        letter={first ? LETTER.confirm : LETTER.reset}
         action={first && !here ? { href: "/signin", label: "Sign in" } : { href: first ? authHref("signup", asked) : "/auth/forgot", label: "Get a new link" }}
       />
     );
   }
-  const form = (
-    <>
+  /* It opens from an email, often in a fresh tab with nothing under it: the way off it is Today's (auth-2, #279). */
+  return (
+    <AuthPage
+      title={first ? "Pick a password" : "Pick a new password"}
+      line={!first ? (who?.email ? <>For <Address strong then=".">{who.email}</Address></> : undefined)
+        : theirs ? `It opens ${called(theirs).your} wherever you sign\u00a0in.` : "It opens your account wherever you sign\u00a0in."}
+      onBack={() => router.push("/")}
+      onSubmit={submit}
+      stands={theirs ? <Signed theirs={theirs} /> : undefined}
+      foot={<Key type="submit" wants={passwordWants(password, who?.email ?? "")} disabled={passwordState(password, who?.email ?? "") !== "good"} busy={busy}>Save it</Key>}
+    >
       {/* The account this password belongs to, for the password manager that saves it (auth-7). */}
       <input type="email" name="email" autoComplete="username" value={who?.email ?? ""} readOnly hidden />
       <Field id="password" label={first ? "Password" : "New password"} named={first}>
-        <NewPasswordField inputRef={field} value={password} onChange={(v) => { setPassword(v); setError(null); }} email={who?.email ?? ""} error={error ? curly(error.line) : undefined} invalid={error?.here === true} help={PASSWORD_HELP} />
+        <NewPasswordField inputRef={field} value={password} onChange={(v) => { setPassword(v); setError(null); }} email={who?.email ?? ""} error={error ? curly(error.line) : undefined} help={PASSWORD_HELP} />
       </Field>
-    </>
-  );
-  /* It opens from an email, often in a fresh tab with nothing under it: the way off it is Today's (auth-2, #279). */
-  const back = () => router.push("/");
-  if (first) {
-    return (
-      <form onSubmit={submit} noValidate>
-        <AuthPage title="Pick a password" line={theirs ? `That’s the last bit. It opens ${called(theirs).your} wherever you sign in.` : "Your email is confirmed. This opens your account wherever you sign in."} onBack={back} foot={<Key type="submit" disabled={password === ""} busy={busy}>Save it</Key>}>
-          <div className="flex-none" style={{ marginTop: "min(18px, 2.2cqh)" }}>{form}</div>
-          {theirs ? <Signed theirs={theirs} /> : null}
-        </AuthPage>
-      </form>
-    );
-  }
-  return (
-    <AuthPage title="Pick a new password" line={who?.email ? <>For <Address strong then=".">{who.email}</Address></> : undefined} onBack={back}>
-      <form onSubmit={submit} noValidate className="flex-none" style={{ marginTop: "min(22px, 2.6cqh)" }}>
-        {form}
-        <Key type="submit" className="mt-5" disabled={password === ""} busy={busy}>Save it</Key>
-      </form>
     </AuthPage>
   );
 }

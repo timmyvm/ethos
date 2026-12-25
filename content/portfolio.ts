@@ -13,9 +13,8 @@
  * (thinking time, the reminder's hour), narrow the prompt pool, and put one line
  * in Demos's mouth. What it never does: score, or award a star (#10, #46).
  *
- * WHAT DEMOS SAYS BACK. Every question of the first run is answered in the
- * place the question stood (components/press/Walk.tsx), so every answer has a
- * `reply`. A reply to something they notice says what Ethos will count for it,
+ * WHAT DEMOS SAYS BACK. Every question of the first run is answered under the
+ * question itself (components/press/Walk.tsx), so every answer has a `reply`. A reply to something they notice says what Ethos will count for it,
  * and it is a promise: lib/portfolio.test.ts holds each to the skill it names.
  * The others are him being himself. None of them praises the choice, and none
  * says a thing the app does not then do.
@@ -39,8 +38,9 @@ export const AGE_BANDS = [
   { id: "35_plus", label: "35 and up", pool: "all" },
 ] as const satisfies readonly { id: string; label: string; pool: Pool }[];
 
-/** What he says to an age, whichever it is. Under 16 gets nothing: the row must not say which one gets in (lib/age-gate.ts). */
+/** What he says to an age, whichever it is, and to Under 16: as much, in the same voice, so that nothing on the page says which of them gets in (lib/age-gate.ts). */
 export const AGE_REPLY = "Thanks.\nI’m four, if anyone asks.";
+export const FLOOR_REPLY = "Under 16, then.\nI’m four, if anyone asks.";
 
 export const BOSSES = {
   "cold-topic": { name: "Weekly boss", href: "/boss" },
@@ -78,8 +78,8 @@ export const PAINS = [
 /** To the third of them, which is as many as he takes, whichever it is. The first is the skill their record starts on (`trait`, above). */
 export const PAINS_FULL = "Three will do.\nI’ll start with the first.";
 
-/** In place of a Skip: nobody has to diagnose themselves to get past. It is no pain, so nothing is stored but that it was said. */
-export const UNSURE = { id: "unsure", label: "Not sure yet", reply: "That’s what I’m for. I’ll listen for all of it." } as const;
+/** The quiet words under the key: nobody has to diagnose themselves to get past, and there is nothing more to press. What he says to it is over the next question. It is no pain, so nothing is stored but that it was said. */
+export const UNSURE = { id: "unsure", label: "I’m not sure yet", reply: "That’s what I’m for. I’ll listen for all of it." } as const;
 
 /**
  * How much they have done this. `frameStep` is the 30 seconds of think time

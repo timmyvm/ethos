@@ -172,7 +172,8 @@ async function open({ native = false, theme = "light", mic = "granted", size = [
 
 const START = 'button[data-record="start"]';
 const STOP = 'button[aria-label="Stop and score this recording"]';
-const SHEET = "[data-ai-consent]";
+/* the sheet, or whatever the question is asked in: its title is over it */
+const SHEET = "[role=dialog]:has([data-ai-consent])";
 const events = (page) => page.evaluate(() => window.__events.map((e) => e.what));
 const outboxCount = (page) =>
   page.evaluate(
@@ -227,9 +228,9 @@ for (const theme of ["light", "dark"]) {
   const ev = await events(page);
   ok(`${theme}: the sheet comes after Record and Stop, over the scoring screen`, ev.indexOf("sheet") > ev.findIndex((e) => e.startsWith("mic")) && wire.length >= 1 && wire[0].at >= stopAt - 50, ev.join(" > "));
   ok(`${theme}: it names both services and what each does, with Agree and Not now, and never says Allow`,
-    /Before Ethos scores this/.test(sheetText) && /OpenAI turns your voice into words\./.test(sheetText) &&
-      /Anthropic writes Demos’s feedback from those words and your numbers\./.test(sheetText) &&
-      /Neither may use it to build their AI\./.test(sheetText) && /Agree/.test(sheetText) && /Not now/.test(sheetText) && !/allow/i.test(sheetText),
+    /Before I score this/.test(sheetText) && /OpenAI gets your voice and turns it into words\./.test(sheetText) &&
+      /Anthropic gets those words and your numbers and writes my feedback\./.test(sheetText) &&
+      /Nothing goes until you agree\. Neither may use it to build their AI\. Privacy/.test(sheetText.replace(/\s+/g, " ")) && /Agree/.test(sheetText) && /Not now/.test(sheetText) && !/allow/i.test(sheetText),
     sheetText.replace(/\s+/g, " ").slice(0, 200));
   ok(`${theme}: nothing is scored before Agree (every send so far refused 428)`, wire.every((w) => !w.yes) && account.writes.length === 0, JSON.stringify(wire.map((w) => w.yes)));
   if (SHOTS) {
@@ -262,11 +263,12 @@ for (const theme of ["light", "dark"]) {
   const firstId = wire[0]?.clientId;
   await page.click("[data-ai-consent-not-now]");
   await page.waitForURL((u) => new URL(u).pathname === "/", { timeout: 10000 }).catch(() => {});
-  const toast = page.locator("[data-ai-consent-kept]");
-  await toast.waitFor({ timeout: 8000 }).catch(() => {});
-  // The line itself; its Agree (the premium-states plan, S4) is the action beside it.
-  const line = (await toast.count()) ? await toast.locator(".toast-text").innerText() : "";
-  ok("Not now goes back to Today, which says the recording is kept", new URL(page.url()).pathname === "/" && line === "Recording kept until you agree", `${page.url()} "${line}"`);
+  /* Today's own row says so, and nothing says it again over it (components/AiConsentKept.tsx) */
+  const row = page.locator("[data-row=waiting]");
+  await row.waitFor({ timeout: 8000 }).catch(() => {});
+  await sleep(1500);
+  const line = (await row.innerText().catch(() => "")).replace(/\s+/g, " ").trim();
+  ok("Not now goes back to Today, whose row says the recording is safe and needs their yes", new URL(page.url()).pathname === "/" && /It needs your yes first$/.test(line) && (await page.locator(".toast").count()) === 0, `${page.url()} "${line}"`);
   if (SHOTS) {
     await sleep(900);
     await page.screenshot({ path: `${SHOTS}today-kept-light.png` });
@@ -337,7 +339,7 @@ for (const theme of ["light", "dark"]) {
   await page.goto(`${BASE}/upload`);
   await page.waitForSelector(SHEET, { timeout: 15000 }).catch(() => {});
   const title = (await page.locator(SHEET).count()) ? await page.locator(`${SHEET} h2`).innerText() : "";
-  ok("Upload asks on entry", title === "Before Ethos scores this", title);
+  ok("Upload asks on entry", title === "Before I score this", title);
   await page.click("[data-ai-consent-not-now]");
   await page.waitForURL((u) => new URL(u).pathname === "/games", { timeout: 8000 }).catch(() => {});
   ok("Not now on Upload goes back to Games", new URL(page.url()).pathname === "/games", page.url());
@@ -348,7 +350,7 @@ for (const theme of ["light", "dark"]) {
   await page.goto(`${BASE}/say/test`);
   await page.waitForSelector(SHEET, { timeout: 15000 }).catch(() => {});
   const sayTitle = (await page.locator(SHEET).count()) ? await page.locator(`${SHEET} h2`).innerText() : "";
-  ok("Say it better's test asks on entry", sayTitle === "Before your first round", sayTitle);
+  ok("Say it better's test asks on entry", sayTitle === "Before you say one", sayTitle);
   await page.click("[data-ai-consent-agree]");
   await page.waitForSelector(SHEET, { state: "detached", timeout: 10000 }).catch(() => {});
   ok("Agree there closes the sheet and stays on the test", new URL(page.url()).pathname === "/say/test" && account.writes.length === 1);
@@ -375,15 +377,17 @@ for (const theme of ["light", "dark"]) {
   await page.goto(`${BASE}/rep/rep-22`);
   await page.waitForSelector("main", { timeout: 15000 });
   await sleep(1500);
-  const word = page.locator('.tw[data-word-key="habits"]').first();
+  /* one of the few with something better (components/result/Words.tsx) */
+  const word = page.locator("main [data-better]").first();
   if (await word.count()) {
     await word.click({ force: true });
     await page.waitForSelector(SHEET, { timeout: 10000 }).catch(() => {});
-    const title = (await page.locator(SHEET).count()) ? await page.locator(`${SHEET} h2`).innerText() : "";
-    ok("a word looked up in a stored recording asks with its own title", title === "Before Ethos looks this up" && wire.some((w) => w.route === "words" && !w.yes), title);
+    const asks = (await page.locator(SHEET).count()) ? (await page.locator(SHEET).innerText()).replace(/\s+/g, " ") : "";
+    ok("a word looked up in a stored recording is asked about in its own sheet, and what for", (await page.locator("[role=dialog]").count()) === 1 && /To find a better one, Ethos sends this sentence to Anthropic\./.test(asks) && wire.some((w) => w.route === "words" && !w.yes), asks.slice(0, 200));
     await page.click("[data-ai-consent-not-now]");
     await sleep(800);
-    ok("Not now there just closes, and stays on the recording", (await page.locator(SHEET).count()) === 0 && new URL(page.url()).pathname === "/rep/rep-22");
+    const after = (await page.locator("[role=dialog]").innerText().catch(() => "")).replace(/\s+/g, " ");
+    ok("Not now there leaves the word where it is, and says why there is nothing better", /No better words without your yes\./.test(after) && new URL(page.url()).pathname === "/rep/rep-22", after.slice(0, 160));
   } else {
     ok("a stored recording shows its words to tap", false, "no word button found");
   }

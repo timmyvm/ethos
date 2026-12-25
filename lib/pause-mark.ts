@@ -1,4 +1,4 @@
-import type { Pause } from "./metrics";
+import { HELD_MIN_S, type Pause, type RepMetrics } from "./metrics";
 import type { PauseVerdict } from "./pause-quality";
 
 /**
@@ -19,6 +19,10 @@ export type MarkedPause = { kind?: Pause["kind"]; verdict?: PauseVerdict };
 export function landedPause(p: MarkedPause): boolean {
   return p.verdict ? p.verdict === "landing" || p.verdict === "opening" : p.kind === "pre";
 }
+
+type Judged = Pause & { verdict?: string; note?: string };
+/** The pauses the score counts, in the order they came: long enough to be one, and never a beat between two words. */
+export const heldPauses = (m: Pick<RepMetrics, "pauses">): Judged[] => [...((m.pauses ?? []) as Judged[])].sort((a, b) => a.t - b.t).filter((p) => p.kind !== "beat" && p.len >= HELD_MIN_S);
 
 /** The pauses that were held, and how many of them did their job. A beat between two words is rhythm, and is in neither. */
 export function heldPauseMarks(pauses: readonly MarkedPause[]): { held: number; landed: number; searching: number } {

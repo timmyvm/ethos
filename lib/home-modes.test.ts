@@ -1,16 +1,15 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { BOSS_ASK_LINE, BOSS_NAME, heldWords, waitingAction, waitingState } from "./home-modes";
+import { BOSS_NAME, waitingState } from "./home-modes";
 
 const src = (f: string) => readFileSync(path.resolve(__dirname, "..", f), "utf8");
 
 describe("the weekly boss's one name", () => {
   /* #494: it had three names on four screens. #486: "they don't need to know any time frame". */
-  it("is said by Today, Games and its own screen from here, with what it asks and no countdown", () => {
+  it("is said by Games and its own screen from here. Today calls him by what he is about, once, when he is new", () => {
     expect(BOSS_NAME).toBe("Weekly boss");
-    for (const f of ["lib/home.ts", "components/games/BossKey.tsx"]) expect(src(f), f).toMatch(/\bBOSS_NAME\b/);
-    expect(BOSS_ASK_LINE).not.toMatch(/day|second|minute|\d/i);
+    expect(src("components/games/BossKey.tsx")).toMatch(/\bBOSS_NAME\b/);
   });
 });
 
@@ -52,36 +51,11 @@ describe("a recording waiting to be sent", () => {
     expect(at({ failed: true, online: false })).toBe(at({ online: false }));
   });
 
-  it("says what is so on its line, and has the good act on its key", () => {
-    const says = (p: Parameters<typeof at>[0]) => { const { line, key } = heldWords(at(p)); return [line, key]; };
-    expect(says({})).toEqual(["Not sent yet", "Send it"]);
-    expect(says({ failed: true })).toEqual(["Didn’t go through", "Send again"]);
-    expect(says({ consent: true })).toEqual(["Needs your yes first", "Agree"]);
-    expect(says({ sending: true })[0]).toBe("Sending now");
-    expect(says({ online: false })[0]).toBe("Sends itself when you’re online");
-    for (const s of ALL) expect(heldWords(s).line).not.toContain(heldWords(s).key);
-  });
-
-  it("has a key that does nothing only where nothing would come of it", () => {
-    expect(ALL.filter((s) => !heldWords(s).can)).toEqual(["offline"]);
-  });
-
-  it("names that key by which recording it is about", () => {
-    expect(waitingAction({ name: "Your first sentence", seconds: 12 }, "Send it")).toBe("Send it, 0:12 of Your first sentence");
-    expect(waitingAction({ name: "Your first sentence", seconds: null }, "Send again")).toBe("Send again, Your first sentence");
-  });
-
-  it("speaks plainly", () => {
-    for (const s of ALL) for (const words of [heldWords(s).line, heldWords(s).key]) {
-      expect(words).not.toMatch(/—|–|'|\.$/);
-      expect(words).not.toMatch(/\b(gym|workout|drill|reps?|training|confidence|phone)\b/i);
-    }
-  });
-
   it("is deleted in the Log and never on Today, where its words lead there", () => {
     const today = src("components/home/Today.tsx") + src("components/home/Row.tsx") + src("components/home/useToday.ts");
     expect(today).not.toMatch(/WAITING_DELETE|useDeleteWaiting|\bdanger\b/);
     expect(src("components/home/Today.tsx")).toMatch(/<Row look="waiting"[^\n]*href="\/history"/);
-    expect(src("components/log/DailyLog.tsx")).toMatch(/data-waiting-delete/);
+    /* and there on its own sheet, behind a question, and not beside the key that sends it */
+    expect(src("components/log/Held.tsx")).toMatch(/<RedRow ask=\{\{ title: "Delete this recording\?"/);
   });
 });

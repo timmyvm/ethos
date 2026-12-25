@@ -193,7 +193,7 @@ describe("a screen that broke", () => {
     expect(said()).toContain("Your recordings are safe.");
     vi.unstubAllGlobals();
     blocked();
-    expect(said()).toContain("It lost its place mid-sentence.");
+    expect(said()).toContain("That one’s on me");
     expect(said()).not.toContain("safe");
     phoneStore.setItem("sb-project-auth-token", JSON.stringify({ access_token: "t", user: { id: "u1", is_anonymous: false } }));
     expect(said()).toContain("Your recordings are safe.");

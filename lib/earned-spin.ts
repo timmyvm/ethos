@@ -26,6 +26,3 @@ export function earnedSpin(
   if (comebackDays(reps.map((r) => new Date(r.created_at))).some((d) => d >= monday && d <= sunday)) return "comeback";
   return null;
 }
-
-/** The counter's words while the earned spin is unspent. Not what it was for: that ran onto a second line on every phone up to 402 wide. */
-export const SPIN_EARNED = "one you earned";

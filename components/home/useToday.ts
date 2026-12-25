@@ -8,33 +8,40 @@
  * what this visit last read (lib/held.ts), and on a fresh open from what the phone
  * kept (lib/kept-grooves.ts), so it is never seen empty by somebody who has
  * recordings, and an open with no network has all of it. The reads run behind it.
+ * Where the phone has only counted them (lib/kept-count.ts), that is what it says:
+ * how many there are, and not yet what is on them.
  */
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { NAME_PAGE, accountState, gateTo, readAccountState, readGuest, resting } from "@/lib/account-gate";
 import { readOnboarding } from "@/lib/answers";
 import { syncOnboarding } from "@/lib/answers-sync";
-import { localSessionState } from "@/lib/auth";
 import { fetchProfile, fetchRepSpine, fetchReps, heldPremium, heldReps, heldSpine, type RepSpine } from "@/lib/client-data";
 import { readDaily } from "@/lib/daily-goal";
+import { EMAIL_ASKED_KEY } from "@/lib/email-asked";
 import { expectDraw, markDrawn, whenIdle } from "@/lib/first-draw";
 import { heldFreezes, syncFreezes } from "@/lib/freeze-sync";
 import { heldMark, phoneAccount, restoreHeld } from "@/lib/held";
 import { dayTurned } from "@/lib/home";
+import { keptCount } from "@/lib/kept-count";
 import { asHeard, heldGrooves, keepGrooves, weakestOf, type KeptGrooves } from "@/lib/kept-grooves";
 import { KEPT_EVENT, dropKept, keptTakes, keptToday, pastMidnight, type KeptTake } from "@/lib/kept-take";
+import { isOnRecord } from "@/lib/life";
 import { readable } from "@/lib/load";
 import { dayKey } from "@/lib/days";
 import { focusOf } from "@/lib/next-practice";
 import { firstRun, markWelcomed } from "@/lib/onboarding";
+import { phoneUser } from "@/lib/phone-session";
 import { poolFor, poolHere } from "@/lib/pool";
 import { armReminder } from "@/lib/reminders";
 import { LANDED_EVENT } from "@/lib/rep-outbox";
 import { readScoredLeft, scoredUsedToday } from "@/lib/scored-left";
-import { computeStreak, type StreakState } from "@/lib/streak";
+import { phoneStore } from "@/lib/store";
+import { computeStreak, repairState, type StreakState } from "@/lib/streak";
 import { useRevalidate } from "@/lib/use-revalidate";
 import { useWarm } from "@/lib/use-warm";
-import { useSendWaiting, useWaitingTakes } from "@/lib/waiting-takes";
+import { useSendWaiting, useWaitingTakes, type WaitingTake } from "@/lib/waiting-takes";
 import { warmYou } from "@/lib/warm-you";
 import type { Pool } from "@/content/portfolio";
 import type { TraitId } from "@/content/traits";
@@ -51,12 +58,33 @@ function heldSaid(): KeptGrooves | null {
 }
 const heldRun = (all: readonly RepSpine[]): StreakState => heldFreezes()?.streak ?? computeStreak(daysOf(all));
 
+/** The newest one that was waiting when this page last looked. It takes a moment to be read from the phone, and in that moment today is not still to be done. */
+let waited: WaitingTake | null = null;
+
+type Whose = Awaited<ReturnType<typeof readAccountState>>;
+/** Whose session is on this phone, in the first frame. What the auth client says of it a moment later is the same, but for a guest whose email was asked for on another phone. */
+function whoseHere(): Whose {
+  const id = phoneAccount(), user = phoneUser();
+  return accountState({ data: { session: id && user ? { user: { id, is_anonymous: user.is_anonymous } } : null }, error: null }, phoneStore.getItem(EMAIL_ASKED_KEY));
+}
+/** Whether the record would open "Put your name on it" and not the recorder. The gate decides that (lib/account-gate.ts), so it is asked, and the page says so before anybody presses. */
+function wouldSign(whose: Whose, spoken: boolean, online: boolean): boolean {
+  if (!whose?.anonymous) return false;
+  const guest = readGuest(whose);
+  return gateTo(whose, "/rep", false, { ...guest, scored: guest.scored || spoken }, online, resting())?.startsWith(NAME_PAGE) ?? false;
+}
+
 export function useToday() {
   const router = useRouter();
   /* Never while the server's page wakes up: that was drawn without any of it, and the two have to agree. */
   const warm = useWarm();
   /** every recording, a few columns of each: what is on the record, what is next, the number, the days in a row */
-  const [spine, setSpine] = useState<RepSpine[] | null>(() => (warm ? heldSpine() : null));
+  const [spine, setSpine] = useState<RepSpine[] | null>(() => {
+    if (!warm) return null;
+    /* from a tab that had no need of all this, it is still only on the phone */
+    if (!heldSpine()) restoreHeld();
+    return heldSpine();
+  });
   /** the newest of them with their pauses and their ums: what the grooves are drawn from */
   const [said, setSaid] = useState<KeptGrooves | null>(() => (warm && heldSpine() ? heldSaid() : null));
   const [streak, setStreak] = useState<StreakState | null>(() => {
@@ -70,7 +98,9 @@ export function useToday() {
   const [failed, setFailed] = useState(false);
   const [rescued, setRescued] = useState(0);
   const [premium, setPremium] = useState<boolean | null>(() => (warm ? heldPremium() : null));
-  const [anon, setAnon] = useState(false);
+  const [whose, setWhose] = useState<Whose>(() => (warm ? whoseHere() : null));
+  /** how many there are by the phone's own count, for as long as they are not here themselves. Null: it has never counted them. */
+  const [counted, setCounted] = useState<number | null>(() => (warm ? (keptCount(phoneAccount())?.of ?? null) : null));
   const [me, setMe] = useState<Me>(() => (warm ? meHere() : { pool: "all", focus: null, minutes: 1 }));
   /** the device's clock, never read while the server's page wakes up */
   const [now, setNow] = useState<Date | null>(() => (warm ? new Date() : null));
@@ -83,6 +113,16 @@ export function useToday() {
     if (!cold.current) return leave;
     setNow(new Date());
     setMe(meHere());
+    setWhose(whoseHere());
+    setCounted(keptCount(phoneAccount())?.of ?? null);
+    /* With nobody's session on the phone there is nothing to be read of theirs: the record is empty, and not on its way. */
+    if (!phoneAccount()) {
+      setSpine([]);
+      setSaid({ rows: [], weakest: [] });
+      setStreak(computeStreak([]));
+      drawn.current = "kept";
+      return leave;
+    }
     if (!restoreHeld()) return leave;
     const all = heldSpine();
     const kept = all ? heldSaid() : null;
@@ -98,6 +138,8 @@ export function useToday() {
     return leave;
   }, []);
 
+  /** One that has landed and is not among what has been read: it was made today all the same. It goes in the same step as the read that has it on the record comes. */
+  const [landing, setLanding] = useState<WaitingTake | null>(null);
   /** the day the screen belongs to */
   const loadedAt = useRef<Date | null>(null);
   const load = useCallback(async (again = false) => {
@@ -106,6 +148,7 @@ export function useToday() {
     const mark = heldMark();
     /* The newest ninety as the lists have them, and every one a few columns each. */
     const read = await readable(() => Promise.all([fetchReps(), fetchRepSpine()]));
+    setLanding(null);
     if (!read.ok) return drawn.current === "read" ? undefined : setFailed(true);
     drawn.current = "read";
     setFailed(false);
@@ -138,7 +181,7 @@ export function useToday() {
       return;
     }
     markWelcomed();
-    localSessionState().then((s) => setAnon(s.signedIn && s.anonymous)).catch(() => {});
+    void readAccountState().then((w) => { if (w) setWhose(w); });
     fetchProfile()
       /* A failed read leaves the plan unknown, never free (#353). */
       .then((p) => setPremium(p?.premium ?? false), () => {})
@@ -174,13 +217,8 @@ export function useToday() {
   }, [load]);
 
   const there = spine !== null && said !== null;
-  /* With nothing drawn, asking again is the page reading again. With last time's under it, the row says so, for long enough to be seen. */
-  const [trying, setTrying] = useState(false);
-  const retry = useCallback(() => {
-    if (!there) setFailed(false);
-    setTrying(true);
-    void Promise.all([load(), new Promise((done) => window.setTimeout(done, 600))]).finally(() => setTrying(false));
-  }, [there, load]);
+  /* The row that says it did not load stays while it is asked for again, and does the counting (components/ui/ErrorState.tsx). */
+  const retry = useCallback(() => load(), [load]);
 
   /* The splash may lift once the page is drawn, and waits for the days in a row that stay (its own cap still bounds it). */
   useEffect(() => {
@@ -213,26 +251,36 @@ export function useToday() {
   const waiting = useWaitingTakes();
   const { refresh } = waiting;
   const send = useSendWaiting(refresh);
+  useEffect(() => { if (waiting.takes) waited = waiting.takes[0] ?? null; }, [waiting.takes]);
   useEffect(() => {
-    const landed = () => { refresh(); void load(true); };
+    const landed = () => { setLanding(waited && { ...waited, sending: true }); refresh(); void load(true); };
     window.addEventListener(LANDED_EVENT, landed);
     return () => window.removeEventListener(LANDED_EVENT, landed);
   }, [load, refresh]);
 
   /** today's scored recordings used, as the recorder counts them (lib/scored-left.ts) */
   const used = useMemo(() => (now ? scoredUsedToday({ entry: readScoredLeft(), uid: phoneAccount(), now, rows: spine }) : null), [now, spine]);
+  /** the days in a row that one more recording today keeps, the day after one was missed (lib/streak.ts repairState), or nought */
+  const saves = useMemo(() => {
+    const repair = spine && now ? repairState(spine, heldFreezes()?.frozenDays ?? [], now) : null;
+    return repair?.counted === 1 ? repair.run : 0;
+    // the days off come with the streak
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [spine, now, streak]);
+  const spokenEver = !!spine?.some(isOnRecord);
+  const signs = useMemo(() => wouldSign(whose, spokenEver, waiting.online), [whose, spokenEver, waiting.online]);
 
   return {
-    spine, said, streak, now, me, premium, anon, used, rescued,
-    /** nothing to draw yet and still asking; nothing to draw and it did not come; what is drawn is from the last visit and the rest did not come */
+    spine, said, streak, now, me, premium, used, rescued, counted, saves, signs,
+    /** nothing to draw yet and still asking; and nothing to draw, because it did not come. What is drawn already is never called failed: a read behind it that did not come leaves it as it is. */
     reading: !there && !failed,
-    failed,
+    failed: failed && !there,
     retry,
-    /** asked again, over a page that is already drawn */
-    trying,
     online: waiting.online,
     kept: after ? null : kept,
-    waiting: waiting.takes?.[0] ?? null,
+    waiting: waiting.takes ? (waiting.takes[0] ?? landing) : waited,
+    /** the phone has been asked whether one is waiting */
+    asked: waiting.takes !== null,
     refresh,
     send,
   };

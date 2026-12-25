@@ -101,7 +101,7 @@ async function trail(page, still = 4000, most = 40000) {
   for (let last = Date.now(); Date.now() - t0 < most && Date.now() - last < still; await sleep(50)) {
     const p = await path(page);
     if (p !== "?" && p !== seen.at(-1)) { seen.push(p); last = Date.now(); }
-    if (Date.now() - last > 1500 && /That screen didn’t load/.test(await text(page))) { await page.reload({ waitUntil: "domcontentloaded" }).catch(() => {}); last = Date.now(); }
+    if (Date.now() - last > 1500 && /That one’s on me/.test(await text(page))) { await page.reload({ waitUntil: "domcontentloaded" }).catch(() => {}); last = Date.now(); }
   }
   return seen;
 }
@@ -144,7 +144,7 @@ if (want("short")) {
   const s = await stage({ set: NEW, says: (n) => (n === 0 ? { scorable: false, ethosIndex: null, coach: null, transcript: "Um so yes.", words: [], metrics: { ...analyzeBody.metrics, stars: 0, wordCount: 3 } } : {}) });
   await wake(s.page, COLD_OPEN, s.said, "main button");
   await record(s.page);
-  await s.page.getByRole("button", { name: "Not now", exact: true }).click({ timeout: 25000 });
+  await s.page.getByRole("button", { name: "Leave it", exact: true }).click({ timeout: 25000 });
   await onward(s.page);
   const pages = await trail(s.page);
   ok("too short to score: the way home asks for nothing", pages.at(-1) === "/" && !pages.includes("/welcome/name") && (await s.page.locator(NAME).count()) === 0, pages.join(" > "));
@@ -184,13 +184,13 @@ if (want("refused")) {
   const s = await stage({ set: NEW, refuse: () => down });
   await wake(s.page, COLD_OPEN, s.said, "main button");
   await record(s.page);
-  const said = await s.page.getByText("That didn’t go through").waitFor({ timeout: 25000 }).then(() => true, () => false);
+  const said = await s.page.getByText("I’ve got it").first().waitFor({ timeout: 25000 }).then(() => true, () => false);
   const page = await text(s.page);
   ok("no session to keep it under: nothing is sent", s.sent.length === 0, s.sent.join(", "));
-  ok("and the page says it has not gone, and where it is", said && /Your recording is saved on this device\./.test(page), page.slice(0, 200));
+  ok("and the page says he has it, and that he tries again", said && /Trying again/.test(page), page.slice(0, 200));
   ok("which it is", (await waits(s.page)) === 1, await waits(s.page));
   down = false;
-  await s.page.getByRole("button", { name: "Send it now" }).click({ timeout: 5000 });
+  await s.page.getByRole("button", { name: "Try now" }).click({ timeout: 5000 });
   await s.page.getByText("612").first().waitFor({ timeout: 25000 }).catch(() => {});
   ok("once there is one it goes, once, as theirs, and is off the phone", s.sent.join() === "theirs" && (await waits(s.page)) === 0, `${s.sent.join(", ")} ${await waits(s.page)}`);
   await s.close();
@@ -226,6 +226,8 @@ if (want("young")) {
   for (const [name, over, goes] of [["a grown-up's account", { row: AGED("35_plus") }, true], ["one with recordings", { rows: [FIRST] }, true], ["one that has said nothing and has nothing", {}, false]]) {
     const t = await stage({ who: OLD, set: { "ethos.welcomed": now, "ethos.under16": "1" }, ...over });
     await wake(t.page, "/rep?topic=t95", t.said, "main");
+    /* a server that is still building the page it is sent to has it stand on this one for longer than a trail waits */
+    if (!goes) await t.page.waitForURL(/\/welcome/, { timeout: 40_000 }).catch(() => {});
     const on = await trail(t.page);
     ok(`on a phone that has heard Under 16, ${name} ${goes ? "goes on" : "meets the stop"}`, goes ? on.at(-1) === "/rep" && t.asked.length === 0 : on.at(-1) === "/welcome" && /16 and up/.test(await text(t.page)), `${on.join(" > ")} ${t.asked.join()}`);
     await t.close();
@@ -260,7 +262,7 @@ if (want("forgets")) {
   ok("an account is made with an email, and Google is not on the way", (await path(s.page)) === "/signup" && (await s.page.locator("#email").count()) === 1 && (await s.page.getByRole("button", { name: /Google/ }).count()) === 0, await path(s.page));
   await s.page.getByRole("link", { name: "I already have an account" }).click({ timeout: 8000 }).catch(() => {});
   await s.page.getByRole("button", { name: "Continue with email" }).waitFor({ timeout: 15000 }).catch(() => {});
-  ok("signing in says what Google would cost, before it is pressed", /Sign in with your email and your\s612 comes with you\. This browser forgets it on the way to Google\./.test(await text(s.page)), (await text(s.page)).slice(0, 200));
+  ok("signing in says what Google would cost, before it is pressed", /Sign in with your email and your recording comes with you\. This browser forgets it on the way to Google\./.test(await text(s.page)), (await text(s.page)).slice(0, 200));
   await s.page.getByRole("button", { name: "Continue with email" }).click({ timeout: 8000 }).catch(() => {});
   await s.page.locator("#email").fill(OLD.email);
   await s.page.locator("#password").fill("my red bike");
@@ -268,7 +270,7 @@ if (want("forgets")) {
   await sleep(700);
   await s.page.locator("button[type='submit']").click();
   const strip = await s.page.locator(".toast[data-note]").first().textContent({ timeout: 25000 }).catch(() => "");
-  ok("by email it comes, and that is said", /Your\s612 came with you\./.test(strip) && s.brought.join() === "true true", `${strip} ${s.brought.join()}${again()}`);
+  ok("by email it comes, and that is said", /Your recording came with you\./.test(strip) && s.brought.join() === "true true", `${strip} ${s.brought.join()}${again()}`);
   await s.page.waitForURL((u) => !u.pathname.startsWith("/signin"), { timeout: 15000 }).catch(() => {});
   await sleep(2500);
   ok("and they are still in on the page they land on", (await path(s.page)) !== "/signin" && s.as.at(-1) === token(OLD), `${await path(s.page)}${again()}`);

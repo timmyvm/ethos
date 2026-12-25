@@ -366,21 +366,6 @@ export function cancelByLabel(date: Instant, now: Instant, timeZone?: string): s
 }
 
 /**
- * The trial day a date falls on, counted on the local calendar from
- * `now`'s date as day 0 (the timeline's "Day 12", "Day 14"). For a free
- * 14 days bought at any hour but the first after midnight, the cancel-by
- * date is day 12 and the end day 14; bought in that hour, the cancel-by
- * date is day 11, and the timeline says so. Never below 0.
- */
-export function trialDay(date: Instant, now: Instant, timeZone?: string): number {
-  const t = ms(date);
-  const n = ms(now);
-  if (!Number.isFinite(t) || !Number.isFinite(n)) return 0;
-  const zone = timeZone ?? deviceTimeZone();
-  return Math.max(0, Math.round((midnight(dateAt(t, zone)) - midnight(dateAt(n, zone))) / DAY));
-}
-
-/**
  * A trial's length as the sheet says it: whole weeks as weeks ("2 weeks",
  * "2-week"), everything else as StoreKit gave it ("3 days", "1 month").
  * `noun` for the terms ("2 weeks free"), `adjective` for the tap ("Start

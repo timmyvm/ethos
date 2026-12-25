@@ -11,41 +11,43 @@
  * Nothing on it is decoration (lib/record.ts). A groove breaks where they
  * paused, a white mark is an um, its colour is the skill it was for. So the
  * record gets fuller by talking and cleaner by getting better at it.
+ *
+ * What it lies in says whether it can be pressed, and what for (`deck`). Orange is
+ * today still to be spoken. White is a day that is done, and one more if they like.
+ * Grey, with nothing under it, is only a picture of one.
  */
 
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { Demos, type DemosHandle, type DemosPose } from "@/components/demos/Demos";
 import { NEW_MS, still } from "@/components/press/still";
 import { TapTick } from "@/components/ui/TapTick";
+import { CARRIED } from "@/lib/entrances";
+import { CUT, PRESSED } from "@/lib/groove";
+import { haptic } from "@/lib/haptics";
 import { PER_RECORD, PIVOT, R, REACH, bars, lay, line, marks, n1, polar, ringDots, swing, type Flat, type Groove, type Hue } from "@/lib/record";
+import { useHold } from "./use-hold";
 import { spin, useTurn } from "./use-turn";
 import "./record.css";
 
 const css = (o: Record<string, string | number>) => o as CSSProperties;
 const VIEW = "0 0 400 400";
 
-/** The first is black. Every one after it is pressed in a colour of its own, so there is something to turn over for. */
-export const PRESSED: readonly [vinyl: string, ghost: string][] = [["#2a2523", "#403937"], ["#18294f", "#2b3f6c"], ["#12352c", "#244f42"], ["#3a1d4a", "#533265"], ["#4a1826", "#682c3c"], ["#0d3341", "#214d5e"], ["#2c2a5c", "#444179"], ["#3c2d18", "#57452b"]];
-
 /** a ring wide enough to read is drawn as bars, and a settled one as a thread. A thread is one solid stroke, so it has to be a thin one: any wider and an old ring would shout over the newest. */
 const READABLE = 2.4;
-/** The first so many grooves of a record that has `n` on it. `tone` gives the colour of one, `um` of the marks. */
-function Grooves({ grooves, n, tone, um = "#fff" }: { grooves: readonly Groove[]; n: number; tone: (g: Groove) => string; um?: string }) {
+/** One groove where it lies. `tone` is its colour, `um` that of the marks. `held`: a finger is on it, so it is wide enough to be told from its neighbours. */
+function Ring({ g, r, wide, tone, um = "#fff", held = false }: { g: Groove; r: number; wide: number; tone: string; um?: string; held?: boolean }) {
+  const { at } = swing(r);
+  if (wide > READABLE) {
+    const b = bars(g, r, wide, at);
+    const fat = Math.min(b.fat, 1.4 + wide * 0.24);
+    return <g strokeLinecap="round" strokeWidth={fat}><path d={b.quiet} stroke={tone} strokeWidth={Math.min(b.dot, fat)} /><path d={b.talk} stroke={tone} /><path d={b.ums} stroke={um} /></g>;
+  }
+  return <g><path d={line(g, r, at)} stroke={tone} strokeWidth={held ? 5 : wide} /><path d={marks(g, r, at, held ? 9 : undefined)} stroke={um} strokeWidth={held ? 2.6 : 1.9} /></g>;
+}
+/** The first so many grooves of a record that has `n` on it. */
+function Grooves({ grooves, n, tone, um }: { grooves: readonly Groove[]; n: number; tone: (g: Groove) => string; um?: string }) {
   const { at: places } = lay(n);
-  return (
-    <>
-      {grooves.map((g, i) => {
-        const { r, wide } = places[i];
-        const { at } = swing(r);
-        if (wide > READABLE) {
-          const b = bars(g, r, wide, at);
-          const fat = Math.min(b.fat, 1.4 + wide * 0.24);
-          return <g key={i} strokeLinecap="round" strokeWidth={fat}><path d={b.quiet} stroke={tone(g)} strokeWidth={Math.min(b.dot, fat)} /><path d={b.talk} stroke={tone(g)} /><path d={b.ums} stroke={um} /></g>;
-        }
-        return <g key={i}><path d={line(g, r, at)} stroke={tone(g)} strokeWidth={wide} /><path d={marks(g, r, at)} stroke={um} strokeWidth="1.9" /></g>;
-      })}
-    </>
-  );
+  return <>{grooves.map((g, i) => <Ring key={i} g={g} {...places[i]} tone={tone(g)} um={um} />)}</>;
 }
 
 const wedge = (a: number, b: number, inner: number, outer: number) => {
@@ -56,18 +58,44 @@ const arc = (r: number, a: number, b: number) => { const [[x1, y1], [x2, y2]] = 
 /** what light does on vinyl: it falls across it from both sides of the middle */
 const LIGHT = wedge(-68, -46, R.label, R.vinyl) + wedge(112, 134, R.label, R.vinyl);
 
-/** The vinyl and every groove before the newest. The skill they are on is at its brightest; all five are once the record is full. */
-const Vinyl = memo(function Vinyl({ grooves, n, now }: { grooves: readonly Groove[]; /** how many are on it, the newest included */ n: number; now?: Hue }) {
+/** The vinyl, with the threads where nobody has cut anything yet: `n` are on it, or as many as it has room for. */
+const Vinyl = memo(function Vinyl({ n }: { n: number }) {
   const { next } = lay(n);
   const clear = lay(PER_RECORD).at.map((p) => p.r).filter((r) => !n || r < next + 3);
   return (
-    <svg className="rc-layer" viewBox={VIEW} aria-hidden="true" fill="none" strokeLinecap="butt">
+    <svg className="rc-layer" viewBox={VIEW} aria-hidden="true" fill="none">
       <circle cx="200" cy="200" r={R.vinyl} fill="var(--vinyl)" />
       {clear.map((r) => <circle key={r} cx="200" cy="200" r={r} stroke="var(--ghost)" strokeWidth="0.7" />)}
-      <Grooves grooves={grooves} n={n} tone={(g) => `var(--cut-${g.hue}${!now || g.hue === now ? "" : "-lo"})`} />
     </svg>
   );
 });
+/** Every groove before the newest. The skill they are on is at its brightest; all five are once the record is full. */
+const Cut = memo(function Cut({ grooves, n, now }: { grooves: readonly Groove[]; /** how many are on it, the newest included */ n: number; now?: Hue }) {
+  return <svg className="rc-layer rc-cut" viewBox={VIEW} aria-hidden="true" fill="none" strokeLinecap="butt"><Grooves grooves={grooves} n={n} tone={(g) => `var(--cut-${g.hue}${!now || g.hue === now ? "" : "-lo"})`} /></svg>;
+});
+/**
+ * How many there are is known, and not yet what is on them: a ring of dots for each, where its
+ * groove will be. A dot is what nobody has said, and these are said, so they are the line's dots
+ * at rest: they stand up as the grooves come, from the rim inwards (record.css, `rc-stands`).
+ */
+const Unread = memo(function Unread({ n }: { n: number }) {
+  return (
+    <svg className="rc-layer rc-unread" viewBox={VIEW} aria-hidden="true" fill="none" strokeLinecap="round">
+      {lay(n).at.map(({ r, wide }, i) => {
+        const dot = Math.min(4.2, 1.5 + wide * 0.26), round = 2 * Math.PI * r;
+        return <circle key={i} cx="200" cy="200" r={r} strokeWidth={dot} strokeDasharray={`0.01 ${(round / Math.round(round / (dot * 2.7)) - 0.01).toFixed(3)}`} />;
+      })}
+    </svg>
+  );
+});
+
+/** Nothing is on it yet but its name, so that there is something to see going round. */
+const SideA = () => (
+  <svg className="rc-layer rc-side" viewBox={VIEW} aria-hidden="true">
+    <path id="rc-round" d="M200 277A77 77 0 1 1 200.1 277" fill="none" />
+    <text textAnchor="middle"><textPath href="#rc-round" startOffset="50%">Ethos, side A</textPath></text>
+  </svg>
+);
 
 /** The same record in gold: every groove, every break and every um of theirs, so no two are alike. */
 const Leaf = memo(function Leaf({ grooves, r = 189 }: { grooves: readonly Groove[]; r?: number }) {
@@ -89,6 +117,18 @@ export const Gold = ({ grooves, children }: { grooves: readonly Groove[]; childr
     <circle cx="200" cy="200" r="60" fill="var(--paper)" />{children}
   </svg>
 );
+/** And the other side of it: the colours it was in, on the vinyl it was pressed in. Until what is on it has been read, a ring of dots for each. */
+export const Was = memo(function Was({ grooves, no, children }: { grooves: readonly Groove[] | null; /** which record of theirs it was, from nought */ no: number; children?: ReactNode }) {
+  const [vinyl, ghost] = PRESSED[no % PRESSED.length];
+  return (
+    <svg viewBox="0 0 400 400" aria-hidden="true" fill="none" style={{ display: "block", width: "100%", height: "auto" }}>
+      <circle cx="200" cy="200" r="198" fill={vinyl} />
+      {grooves ? <Grooves grooves={grooves} n={grooves.length} tone={(g) => CUT[g.hue]} /> : lay(PER_RECORD).at.map(({ r }) => <circle key={r} cx="200" cy="200" r={r} stroke={ghost} strokeWidth="1.9" strokeLinecap="round" strokeDasharray="0.01 5.2" />)}
+      <path d={LIGHT} fill="#fff" opacity="0.075" />
+      <circle cx="200" cy="200" r="60" fill="var(--paper)" />{children}
+    </svg>
+  );
+});
 
 /** The microphone, its arm, and the needle at the other end of it. */
 function Arm({ r, hue, up }: { r: number; hue: string; up: boolean }) {
@@ -134,6 +174,13 @@ const HOLD_MS = 440;
 const BEND_MS = 760;
 const TURN_MS = 860;
 
+/** How long the dots take to stand up, a ring after another, and a full record no longer than this. */
+const STANDS_MS = { ring: 30, most: 720 } as const;
+/** The day is lit: the orange goes round from the needle, the label turns over to it, and it comes up (record.css, `rc-lights`). The record drifts a quarter of the way round as it does, so that a hand learns that it turns. */
+const LIGHTS_MS = { wait: 160, up: 700, over: 1000 } as const;
+/** And a day that is done while they look at it: the label turns over to its paper side. */
+const RESTS_MS = 420;
+
 const NONE: readonly (readonly Groove[])[] = [];
 
 interface DiscProps {
@@ -157,21 +204,38 @@ interface DiscProps {
   pose?: DemosPose;
   /** false where he is already on the screen, saying something */
   him?: boolean;
+  /** what it can be pressed for: today, which is still to be spoken, or one more on a day that is done */
+  deck?: "lit" | "done";
+  /** the day it is lit for, where this is the first they see of it: the orange comes on as they look */
+  lights?: string | null;
   /** it is still down from the last recording, and comes up ready for the next this many ms after it is here */
   rise?: number;
-  /** it was going round until they came in, and comes to rest */
-  settle?: boolean;
   /** a full one in all its colours, for the picture of what it was before it went gold */
   plain?: boolean;
   /** pressed, and the next page is on its way: it stays down */
   going?: boolean;
-  /** what is on it is still being read: it is there, grey and down, and comes up once it is known */
-  reading?: boolean;
-  /** what is on it could not be read: it is still the key, with nothing said about what is on it */
-  unread?: boolean;
+  /** how many grooves there are on it, where nobody can say yet what is on them. Null once they are here. */
+  unread?: number | null;
+  /** a picture of one that can be turned all the same: the key always can */
+  turns?: boolean;
+  /** whose a ring is, the oldest nought, for a finger that rests on it: it is said on the label */
+  whose?: (ring: number) => { when: string; what: string };
+  /** him, for a page that has something for him to look at */
+  he?: RefObject<DemosHandle | null>;
 }
 
-export function Disc({ grooves, gold = NONE, cutting = false, hush = false, from, onCut, onPress, onGold, children, label, pose = "hello", him = true, rise = 0, settle = false, plain = false, going = false, reading = false, unread = false }: DiscProps) {
+/** Nothing is over the page any more: on a fresh open the way in is (components/Splash.tsx), and what is only seen once would be over before it had lifted. */
+function whenSeen(go: () => void): () => void {
+  const root = document.documentElement, over = () => root.getAttribute("data-splash") === "on";
+  let id = 0;
+  const soon = () => { id = window.setTimeout(go, LIGHTS_MS.wait); };
+  const eye = new MutationObserver(() => { if (!over()) { eye.disconnect(); soon(); } });
+  if (over()) eye.observe(root, { attributes: true, attributeFilter: ["data-splash"] });
+  else soon();
+  return () => { eye.disconnect(); window.clearTimeout(id); };
+}
+
+export function Disc({ grooves, gold = NONE, cutting = false, hush = false, from, onCut, onPress, onGold, children, label, pose = "hello", him = true, deck = "lit", lights = null, rise = 0, plain = false, going = false, unread = null, turns = false, whose, he }: DiscProps) {
   const n = grooves.length;
   const last = n - 1;
   const top = grooves[last];
@@ -187,7 +251,8 @@ export function Disc({ grooves, gold = NONE, cutting = false, hush = false, from
   const settled = useMemo(() => grooves.slice(0, -1), [grooves]);
   const done = useRef(onCut);
   done.current = onCut;
-  const demos = useRef<DemosHandle>(null);
+  const own = useRef<DemosHandle>(null);
+  const demos = he ?? own;
   const talk = useRef<SVGPathElement>(null);
   const ums = useRef<SVGPathElement>(null);
   const quiet = useRef<SVGPathElement>(null);
@@ -253,50 +318,111 @@ export function Disc({ grooves, gold = NONE, cutting = false, hush = false, from
     if (phase !== "turn") return;
     const ids = [180, 560].map((ms) => window.setTimeout(() => demos.current?.beat("nod"), ms));
     return () => ids.forEach((id) => window.clearTimeout(id));
-  }, [phase]);
+  }, [phase, demos]);
 
   /* it comes up once, higher than when it is only let go, and after that it is a key like any other */
-  const [up, setUp] = useState<boolean | "now">(!(rise || reading) || still());
-  useEffect(() => { if (up === true || reading) return; const id = window.setTimeout(() => setUp(up ? true : "now"), up ? 220 : rise || 60); return () => window.clearTimeout(id); }, [up, reading, rise]);
+  const [up, setUp] = useState<boolean | "now">(!rise || still());
+  /** what it is in the middle of: waiting to be seen and lit, being lit, or going out */
+  const [act, setAct] = useState<"waits" | "lights" | "rests" | null>(null);
+  const [drifts, setDrifts] = useState(false);
+  useEffect(() => {
+    if (up === true || act === "waits" || act === "lights") return;
+    const id = window.setTimeout(() => {
+      /* home with today on it: it comes up white, and that is felt */
+      if (!up && deck === "done") haptic("detent");
+      setUp(up ? true : "now");
+    }, up ? 240 : rise || 60);
+    return () => window.clearTimeout(id);
+  }, [up, act, rise, deck]);
+  useLayoutEffect(() => {
+    if (!lights || still()) return;
+    setAct("waits");
+    setDrifts(true);
+    setUp(false);
+    return whenSeen(() => setAct("lights"));
+  }, [lights]);
+  useEffect(() => {
+    if (act !== "lights" && act !== "rests") return;
+    const ids = act === "rests" ? [window.setTimeout(() => setAct(null), RESTS_MS)] : [
+      window.setTimeout(() => { setUp("now"); haptic("reelLand"); }, LIGHTS_MS.up),
+      window.setTimeout(() => setAct(null), LIGHTS_MS.over),
+    ];
+    return () => ids.forEach((id) => window.clearTimeout(id));
+  }, [act]);
+  /* the last of today lands while they are looking at it, or a new day begins */
+  const lies = useRef(deck);
+  useLayoutEffect(() => {
+    if (lies.current === deck) return;
+    lies.current = deck;
+    if (deck === "done" && !rise && !still()) setAct("rests");
+  }, [deck, rise]);
+
+  /* The dots stand up into what they stood for. */
+  const [stands, setStands] = useState(0);
+  const waited = useRef(unread !== null);
+  useLayoutEffect(() => {
+    const had = waited.current;
+    waited.current = unread !== null;
+    if (!had || unread !== null || !n || cutting || still()) return;
+    const ms = Math.min(STANDS_MS.most, 200 + n * STANDS_MS.ring);
+    setStands(ms);
+    const id = window.setTimeout(() => setStands(0), ms);
+    return () => { window.clearTimeout(id); setStands(0); };
+  }, [unread, n, cutting]);
+
+  /* None of this is a page arriving, so a tab that is come back to does not run it to its end at once (lib/entrances.ts). */
+  const all = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (act !== null || stands) for (const a of all.current?.getAnimations({ subtree: true }) ?? []) if (/^rc-(lights|turns|says|comes|rests|stands|drifts)/.test((a as CSSAnimation).animationName ?? "")) a.id = CARRIED;
+  }, [act, stands]);
 
   const [vinyl, ghost] = PRESSED[gold.length % PRESSED.length];
-  const turn = useTurn();
+  const turn = useTurn({ slack: onPress ? undefined : 4 });
+  const { held, bind } = useHold(whose && !going && phase === "on" && unread === null ? places : null, turn, demos);
+  /* they have spoken again since the finger came down, and it is another record */
+  const under = held && held.ring < n ? held.ring : null, theirs = under === null ? null : whose!(under);
   const gilt = full && !plain && !hush && phase === "on";
   const shelved = gold.length + (gilt ? 1 : 0);
+  /* On a day that is done the needle stays where it is, on what they said, and there is no place waiting for another. */
+  const rests = !cutting && deck === "done" && !!top;
   const inside = (
     <>
-      <span ref={face} className="rc-face" data-settle={settle ? "" : undefined}>
-        {gilt && !cutting ? null : <span className="rc-spin"><Vinyl grooves={settled} n={n} now={full && phase === "on" ? undefined : top?.hue} /></span>}
+      <span ref={face} className="rc-face" data-drifts={drifts ? "" : undefined}>
+        {gilt && !cutting ? null : <span className="rc-spin"><Vinyl n={unread ?? n} /><Cut grooves={settled} n={n} now={full && phase === "on" ? undefined : top?.hue} />{unread ?? (stands ? n : 0) ? <Unread n={unread ?? n} /> : null}{n || cutting || unread !== null ? null : <SideA />}</span>}
         <svg className="rc-layer" viewBox={VIEW} aria-hidden="true"><path d={LIGHT} fill="#fff" opacity="0.075" /></svg>
-        {full || cutting || reading || unread ? null : <svg className="rc-layer rc-next" viewBox={VIEW} aria-hidden="true"><circle cx="200" cy="200" r={next} fill="none" stroke="var(--go)" strokeWidth="3.8" strokeLinecap="round" strokeDasharray={`0.01 ${((2 * Math.PI * next) / ringDots(next)).toFixed(3)}`} /></svg>}
+        {full || cutting || unread !== null || rests ? null : <svg className="rc-layer rc-next" viewBox={VIEW} aria-hidden="true"><circle cx="200" cy="200" r={next} fill="none" stroke={onPress ? "var(--go)" : "var(--cut-cream)"} strokeWidth="3.8" strokeLinecap="round" strokeDasharray={`0.01 ${((2 * Math.PI * next) / ringDots(next)).toFixed(3)}`} /></svg>}
         {phase === "on" && plays ? <i className="rc-shock" style={css({ "--r": r / 200 })} aria-hidden="true" /> : null}
         {top && !(gilt && !cutting) ? (
           <span className="rc-spin rc-new" data-on={phase === "on" && plays ? "" : undefined} style={css({ "--hue": hue })}>
-            <svg className="rc-layer" viewBox={VIEW} aria-hidden="true" fill="none" strokeLinecap="round"><path ref={quiet} className="rc-talk" strokeWidth="3.4" /><path ref={talk} className="rc-talk" strokeWidth="4.8" /><path ref={ums} className="rc-ums" strokeWidth="4.8" /></svg>
+            <svg className="rc-layer rc-cut" viewBox={VIEW} aria-hidden="true" fill="none" strokeLinecap="round"><path ref={quiet} className="rc-talk" strokeWidth="3.4" /><path ref={talk} className="rc-talk" strokeWidth="4.8" /><path ref={ums} className="rc-ums" strokeWidth="4.8" /></svg>
           </span>
         ) : null}
         {gilt ? <span className="rc-leaf" data-in={cutting ? "" : undefined}><span className="rc-spin"><svg className="rc-layer" viewBox={VIEW} aria-hidden="true"><Leaf grooves={grooves} r={R.vinyl} /></svg></span><svg className="rc-layer" viewBox={VIEW} aria-hidden="true"><Shine r={R.vinyl} /></svg></span> : null}
+        {under === null ? null : <span className="rc-spin" style={{ transform: held!.lies }}><svg className="rc-layer" viewBox={VIEW} aria-hidden="true" fill="none" strokeLinecap="butt"><Ring key={under} held g={grooves[under]} {...places[under]} tone={gilt ? "#FFF4CC" : `var(--cut-${grooves[under].hue})`} um={gilt ? "#B97F00" : undefined} /></svg></span>}
         <span className="rc-paper" />
       </span>
-      <span className="rc-label">{phase === "on" ? children : null}</span>
+      <span className="rc-label">{theirs ? <span key="whose" className="rc-whose"><b>{theirs.when}</b><small>{theirs.what}</small></span> : phase === "on" ? children : null}</span>
     </>
   );
+  /* where the next one goes is orange while it can be pressed, and in a picture of a record nothing is */
+  const waits = onPress ? "var(--go)" : "var(--cut-cream)";
+  const needle = under !== null ? places[under].r : cutting || rests ? r : Math.max(next, R.label + 11);
   return (
-    <div className="rc" data-at={Math.round(at)} data-phase={phase} data-cutting={cutting ? "" : undefined} data-reading={reading ? "" : undefined} style={css({ "--vinyl": vinyl, "--ghost": ghost })}>
+    <div ref={all} className="rc" data-at={Math.round(at)} data-phase={phase} data-deck={onPress ? deck : undefined} data-act={act ?? undefined} data-cutting={cutting ? "" : undefined} data-stands={stands ? "" : undefined} data-held={under === null ? undefined : ""} style={css({ "--vinyl": vinyl, "--ghost": ghost, "--needle": swing(needle).at, ...(stands ? { "--stands": `${stands}ms`, "--inner": n1(next / 2 - 2) / 100 } : null) })}>
       {!gold.length ? null : onGold ? <button type="button" className="rc-gold" data-press="" aria-label={`${shelved} gold ${shelved === 1 ? "record" : "records"}`} onClick={onGold}><Pile gold={gold} /></button> : <span className="rc-gold"><Pile gold={gold} /></span>}
-      {him && !reading ? <div className="rc-him"><Demos ref={demos} pose={hush ? "neutral" : phase === "turn" || phase === "curl" ? "listen" : cutting && phase === "on" ? "celebrate" : pose} days={-1} size="100%" /></div> : null}
+      {him ? <div className="rc-him"><Demos ref={demos} pose={hush ? "neutral" : phase === "turn" || phase === "curl" ? "listen" : cutting && phase === "on" ? "celebrate" : pose} days={-1} size="100%" /></div> : null}
       {/* his forearm, coming up from behind the record to the microphone */}
-      {him && !reading ? <svg className="rc-arm" viewBox={VIEW} aria-hidden="true" fill="none" strokeLinecap="round"><path d={`M331 96Q346 70 ${PIVOT[0]} ${PIVOT[1] + 4}`} stroke="var(--demos-dark-lo, #561A10)" strokeWidth="18" /><path d={`M329 95Q344 69 ${PIVOT[0] - 1.5} ${PIVOT[1] + 4}`} stroke="var(--demos-dark, #6E2518)" strokeWidth="15" /></svg> : null}
+      {him ? <svg className="rc-arm" viewBox={VIEW} aria-hidden="true" fill="none" strokeLinecap="round"><path d={`M331 96Q346 70 ${PIVOT[0]} ${PIVOT[1] + 4}`} stroke="var(--demos-dark-lo, #561A10)" strokeWidth="18" /><path d={`M329 95Q344 69 ${PIVOT[0] - 1.5} ${PIVOT[1] + 4}`} stroke="var(--demos-dark, #6E2518)" strokeWidth="15" /></svg> : null}
       {onPress ? (
         /* a finger that goes across it is turning it, and never going to the next tab (components/TabSwipe.tsx) */
-        <button type="button" className="rc-disc" data-press="" data-no-swipe="" data-low={up && !going && !reading ? undefined : ""} data-ready={up === "now" ? "" : undefined} aria-label={label} aria-disabled={reading || undefined} aria-busy={going || reading || undefined} {...turn.bind} onClick={(e) => { if (!turn.turned(e) && !going && !reading && performance.now() - born.current > NEW_MS) onPress(); }}>
+        <button type="button" className="rc-disc" data-press="" data-no-swipe="" data-low={up && !going ? undefined : ""} data-ready={up === "now" ? "" : undefined} aria-label={label} aria-busy={going || undefined} {...bind} onClick={(e) => { if (!turn.turned(e) && !going && performance.now() - born.current > NEW_MS) onPress(); }}>
           {inside}
-          {going || reading ? null : <TapTick moment="primary" />}
+          {going ? null : <TapTick moment="primary" />}
         </button>
       ) : (
-        <div className="rc-disc" role="img" aria-label={label} data-still="">{inside}</div>
+        <div className="rc-disc" role="img" aria-label={label} data-still="" {...(turns ? { "data-no-swipe": "", "data-turns": "", ...turn.bind } : null)}>{inside}</div>
       )}
-      {him && !reading ? <Arm r={cutting ? r : Math.max(next, R.label + 11)} hue={cutting ? hue : "var(--go)"} up={phase === "flat" || phase === "curl"} /> : null}
+      {him ? <Arm r={needle} hue={under !== null ? `var(--cut-${grooves[under].hue})` : cutting || rests ? hue : waits} up={phase === "flat" || phase === "curl"} /> : null}
     </div>
   );
 }

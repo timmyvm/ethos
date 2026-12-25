@@ -12,7 +12,8 @@
  *
  * It exits 1 when a state could not be reached or a page threw.
  */
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync } from "node:fs";
+import sharp from "sharp";
 
 const argv = process.argv.slice(2);
 const flag = (name, fallback) => { const i = argv.indexOf(`--${name}`); return i < 0 ? fallback : argv.splice(i, 2)[1]; };
@@ -62,7 +63,11 @@ const till = (answer, ms, have = 9) => async (c) => {
 };
 /** as many recordings as this, a day apart, getting better all the way */
 const ums = (n) => ({ filler_count: n, fillers: Array.from({ length: n }, (_, k) => ({ t: 2 + k * 3, word: ["um", "uh", "um", "like"][k % 4] })) });
-const long = (n) => Array.from({ length: n }, (_, i) => ({ ...F.reps[i % F.reps.length], id: `long-${i}`, client_id: `long-${i}`, lesson_id: null, created_at: F.dayIso(n - i), ...ums(Math.max(0, 14 - Math.round((i / n) * 13))), ethos_index: 480 + Math.round((i / n) * 340), wpm: 184 - Math.round((i / n) * 34) }));
+const long = (n) => Array.from({ length: n }, (_, i) => {
+  const was = F.reps[i % F.reps.length], of = Math.max(0, 14 - Math.round((i / n) * 13));
+  /* and scored as that many are, so that the word beside the number is the one they would get */
+  return { ...was, id: `long-${i}`, client_id: `long-${i}`, lesson_id: null, created_at: F.dayIso(n - i), ...ums(of), ethos_index: 480 + Math.round((i / n) * 340), wpm: 184 - Math.round((i / n) * 34), dimensions: { ...was.dimensions, tier1: { ...was.dimensions?.tier1, fillers: Math.max(20, 100 - of * 8), pace: Math.min(96, 40 + Math.round((i / n) * 56)) } } };
+});
 
 /** somebody with recordings and no account, who has said Later once */
 const guest = (extra = {}, asked = {}) => {
@@ -70,6 +75,8 @@ const guest = (extra = {}, asked = {}) => {
   const token = JSON.stringify({ ...F.session, user });
   return { "sb-supabase-auth-token": token, "sb-supabase.local-auth-token": token, "ethos.first.scored": day(1), "ethos.first.later": day(1), "ethos.onboarding": JSON.stringify({ answers: { ageBand: "18_24", goal: "sharper", pains: ["fillers"], level: "some", ...extra }, step: 14, done: true, start: "easy", synced: true, walk: 4 }) };
 };
+/** the letter this phone asked for, so long ago (lib/email-asked.ts) */
+const letter = (email, ago) => ({ "ethos.email-asked": JSON.stringify({ user: F.session.user.id, email, at: Date.now() - ago }) });
 const apple = (over = {}) => table("apple_subscriptions", [{ original_transaction_id: "a1", product_id: "com.speakethos.app.premium.monthly", status: 1, expires_at: new Date(Date.now() + 12 * 86_400_000).toISOString(), auto_renew: true, environment: "Production", in_trial: false, trial_started_at: null, updated_at: day(1), ...over }]);
 
 /* -------------------------------------------------------- what is done there */
@@ -89,14 +96,29 @@ const wonOnOneThatIsGone = JSON.stringify({ v: 1, uid: F.session.user.id, to: da
 /** a tap first, on another page, so a sound may play; then over to You along the tabs */
 const fromLog = async (page) => { await page.touchscreen.tap(200, 90); await sleep(1200); await page.locator("nav a[href='/you']").first().click(); await page.locator("[data-look=you-level]").waitFor(); };
 const offline = async (_, context) => { await context.setOffline(true); await sleep(300); };
-const shop = see("[data-item=streak_freeze][data-state]");
-const PHOTO = readFileSync(new URL("../app/icon.png", import.meta.url));
+/** the mirror has somebody in it */
+const shop = see("[data-look=mirror]");
+/* somebody's own: a dusk over hills, drawn here so that it needs no file and can never be mistaken for him */
+const PHOTO = await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 256 256">
+  <defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b4a7a"/><stop offset="0.55" stop-color="#e98a5d"/><stop offset="1" stop-color="#f6c58a"/></linearGradient></defs>
+  <rect width="256" height="256" fill="url(#s)"/><circle cx="170" cy="150" r="34" fill="#ffe2a8"/>
+  <path d="M0 190 Q60 150 120 180 T256 170 V256 H0Z" fill="#3a2f45"/><path d="M0 220 Q80 190 160 215 T256 205 V256 H0Z" fill="#231c2e"/>
+</svg>`)).png().toBuffer();
+/** an account that keeps one already, and wears it */
+const LINK = "http://supabase.local/storage/v1/object/sign/avatars/u1/1.png?token=look";
+const kept = async (c) => {
+  await c.route("http://supabase.local/storage/v1/**", (r) => r.fulfill({ status: 200, headers: { ...F.cors, "Content-Type": "image/png" }, body: PHOTO }));
+  await c.route("**/api/avatar", (r) => r.fulfill(json({ url: LINK })));
+  await c.route("**/rest/v1/profiles**", (r) => { const row = { ...F.profile, equipped_pose: "photo" }; return r.request().method() === "GET" ? r.fulfill(json(/pgrst\.object/.test(r.request().headers().accept ?? "") ? row : [row])) : r.fallback(); });
+};
 const pickPhoto = (page) => page.setInputFiles("input[type=file]", { name: "me.png", mimeType: "image/png", buffer: PHOTO });
 
 /** name, path, then what makes it so (rows, plan, set, context, say) and what to do there (then) */
 const STATES = [
   ["you", "/you", { then: ready }],
   ["you-end", "/you", { then: does(ready, foot) }],
+  ["you-tail-pressed", "/you", { then: does(ready, hold("[data-look=you-tail]")), settle: 0 }],
+  ["you-tail", "/you", { then: does(ready, press("[data-look=you-tail]")) }],
   ["you-pressed", "/you", { then: does(ready, hold("[data-skill=pace]")), settle: 0 }],
   ["you-picture-pressed", "/you", { then: does(ready, hold("[data-look=avatar]")), settle: 0 }],
   ["you-premium", "/you", { plan: "code", then: ready }],
@@ -108,27 +130,32 @@ const STATES = [
   ["you-two", "/you", { rows: F.reps.slice(0, 2), context: all(xp(20), coins(2)), then: ready }],
   ["you-ninety", "/you", { rows: long(90), context: xp(5200), then: ready }],
   ["you-older-coming", "/you", { rows: long(96), context: older(() => {}), then: does(ready, foot) }],
-  ["you-older-failed", "/you", { rows: long(96), context: older((r) => r.fulfill(json({ message: "look" }, 500))), then: does(ready, foot, see("text=What you’ve earned didn")) }],
+  ["you-older-failed", "/you", { rows: long(96), context: older((r) => r.fulfill(json({ message: "look" }, 500))), then: does(ready, see("text=Some of this didn")) }],
   /* opened again with that long read never answered: what the phone counted the first time is enough */
   ["you-older-kept", "/you", { rows: long(96), then: async (page, context) => { await see("[data-look=you-earned]")(page); await older(() => {})(context); await page.reload(); await see("[data-look=you-earned]")(page); await foot(page); } }],
   ["you-none", "/you", { rows: [], context: all(xp(0), coins(0), table("lexicon", [])), then: see("[data-look=you-none]") }],
   ["you-none-end", "/you", { rows: [], context: all(xp(0), coins(0), table("lexicon", [])), then: does(see("[data-look=you-none]"), foot) }],
-  ["you-guest", "/you", { set: guest(), rows: F.reps.slice(0, 1), context: named(null), then: does(ready, see("text=only in this browser")) }],
-  ["you-guest-signed", "/you", { set: guest({ name: "Timothy" }), rows: F.reps.slice(0, 3), context: named(null), then: does(ready, see("text=only in this browser")) }],
-  ["you-guest-asked", "/you", { set: guest({ name: "Timothy" }, { new_email: "tim@example.com" }), rows: F.reps.slice(0, 3), context: named(null), then: does(ready, see("text=Open the link")) }],
+  ["you-guest", "/you", { set: guest(), rows: F.reps.slice(0, 1), context: named(null), then: does(ready, see("text=The next one needs an account")) }],
+  ["you-guest-signed", "/you", { set: guest({ name: "Timothy" }), rows: F.reps.slice(0, 3), context: named(null), then: does(ready, see("text=The next one needs an account")) }],
+  ["you-guest-asked", "/you", { set: { ...guest({}, { new_email: "sam@example.com" }), ...letter("sam@example.com", 9 * 60_000) }, rows: F.reps.slice(0, 3), context: named(null), then: does(ready, see("text=Open the link")) }],
+  ["you-guest-just-asked", "/you", { set: { ...guest({ name: "Bartholomew" }, { new_email: "b.featherstone@protonmail.com" }), ...letter("b.featherstone@protonmail.com", 15_000) }, rows: F.reps.slice(0, 1), context: named(null), then: does(ready, see("text=Open the link")) }],
+  ["you-guest-not-sent", "/you", { set: { ...guest({}, { new_email: "sam@example.com" }), ...letter("sam@example.com", 9 * 60_000) }, rows: F.reps.slice(0, 3), context: all(named(null), broken("**/auth/v1/user**")), then: does(ready, press("button:has-text('Send it again')", 1200)) }],
   ["you-loading", "/you", { quick: true, context: all(never("**/rest/v1/reps**"), never("**/rest/v1/profiles**"), never("**/rest/v1/xp_events**"), never("**/rest/v1/coin_ledger**"), never("**/rest/v1/billing**")), then: async () => sleep(1200) }],
   ["you-loading-end", "/you", { quick: true, context: all(never("**/rest/v1/reps**"), never("**/rest/v1/profiles**"), never("**/rest/v1/xp_events**"), never("**/rest/v1/coin_ledger**"), never("**/rest/v1/billing**")), then: foot }],
-  ["you-failed", "/you", { context: broken("**/rest/v1/reps**"), then: see("text=Your numbers didn") }],
-  ["you-all-failed", "/you", { context: all(broken("**/rest/v1/reps**"), broken("**/rest/v1/profiles**"), broken("**/rest/v1/xp_events**"), broken("**/rest/v1/billing**"), broken("**/rest/v1/lexicon**")), then: does(see("text=Your numbers didn"), foot) }],
+  ["you-failed", "/you", { context: broken("**/rest/v1/reps**"), then: see("text=Some of this didn") }],
+  ["you-all-failed", "/you", { context: all(broken("**/rest/v1/reps**"), broken("**/rest/v1/profiles**"), broken("**/rest/v1/xp_events**"), broken("**/rest/v1/billing**"), broken("**/rest/v1/lexicon**")), then: see("text=Some of this didn") }],
+  ["you-all-failed-end", "/you", { context: all(broken("**/rest/v1/reps**"), broken("**/rest/v1/profiles**"), broken("**/rest/v1/xp_events**"), broken("**/rest/v1/billing**"), broken("**/rest/v1/lexicon**")), then: does(see("text=Some of this didn"), foot) }],
+  ["you-failed-twice", "/you", { context: broken("**/rest/v1/reps**"), then: does(see("text=Some of this didn"), press("text=Try again", 2600)) }],
   ["you-offline", "/you", { then: does(ready, offline) }],
-  ["you-level-failed", "/you", { context: broken("**/rest/v1/xp_events**"), then: does(ready, see("text=Your level")) }],
-  ["you-level-climbs", "/history", { set: { "ethos.level.heard": "6" }, then: does(fromLog, see("[data-look=level-sheet]"), async () => sleep(380)), settle: 0 }],
-  ["you-level-landed", "/history", { set: { "ethos.level.heard": "6" }, then: does(fromLog, see("[data-look=level-sheet]"), async () => sleep(1700)), settle: 0 }],
-  ["you-level-long", "/you", { rows: long(311), context: xp(14210), set: { "ethos.level.heard": "23" }, then: does(see("[data-look=level-sheet]"), async () => sleep(1700)), settle: 0 }],
+  ["you-level-failed", "/you", { context: broken("**/rest/v1/xp_events**"), then: does(ready, see("text=Some of this didn")) }],
+  ["you-level-before", "/history", { set: { "ethos.level.heard": "6" }, then: does(fromLog, async () => sleep(150)), settle: 0 }],
+  ["you-level-rolls", "/history", { set: { "ethos.level.heard": "6" }, then: does(fromLog, async () => sleep(700)), settle: 0 }],
+  ["you-level-landed", "/history", { set: { "ethos.level.heard": "6" }, then: does(fromLog, async () => sleep(1700)), settle: 0 }],
   ["you-badge-lands", "/history", { set: { "ethos.badges.seen": JSON.stringify(["first", "minute", "nolike"]) }, then: does(fromLog, foot) }],
   ["name", "/you", { then: does(ready, press("[data-look=you-name]")) }],
   ["name-typed", "/you", { then: does(ready, press("[data-look=you-name]"), type("#you-name", "Tim")) }],
   ["name-none", "/you", { context: named(null), then: ready }],
+  ["name-step", "/you", { context: named("Alexandra Smith"), then: ready }],
   ["name-long", "/you", { context: named("Bartholomew Featherstone"), then: ready }],
   ["name-failed", "/you", { context: named("Timothy", 500), then: does(ready, press("[data-look=you-name]"), type("#you-name", "Tim"), press("[data-look=name-sheet] .key", 900)) }],
   ["photo-saving", "/you", { context: never("**/api/avatar"), then: does(ready, pickPhoto, async () => sleep(700)) }],
@@ -138,6 +165,12 @@ const STATES = [
   ["photo-not-on", "/you", { context: refused("**/api/avatar", 503), then: does(ready, pickPhoto, see("[data-look=avatar-error]")) }],
   ["photo-expired", "/you", { context: refused("**/api/avatar", 401), then: does(ready, pickPhoto, see("[data-look=avatar-error]")) }],
   ["picture-sheet", "/you", { then: does(ready, press("[data-look=avatar]")) }],
+  ["picture-new", "/you", { rows: F.reps.slice(0, 1), context: coins(1), set: { "ethos.prefs": JSON.stringify({ pose: null }) }, then: does(ready, press("[data-look=avatar]")) }],
+  ["picture-photo", "/you", { context: kept, then: does(ready, press("[data-look=avatar]")) }],
+  ["picture-remove", "/you", { context: kept, then: does(ready, press("[data-look=avatar]"), press("text=Remove your photo")) }],
+  ["picture-no-photos", "/you", { context: refused("**/api/avatar", 503), then: does(ready, press("[data-look=avatar]")) }],
+  ["picture-coins-failed", "/you", { context: broken("**/rest/v1/coin_ledger**"), then: does(ready, press("[data-look=avatar]")) }],
+  ["picture-not-changed", "/you", { context: named("Timothy", 500), then: does(ready, press("[data-look=avatar]"), press("[data-picture-row=hello]", 3200)) }],
   ["skill-fillers", "/you", { then: does(ready, press("[data-skill=fillers]")) }],
   ["skill-pausing", "/you", { then: does(ready, press("[data-skill=pause]")) }],
   ["skill-pace", "/you", { then: does(ready, press("[data-skill=pace]")) }],
@@ -148,17 +181,18 @@ const STATES = [
   ["skill-judged", "/you", { plan: "code", then: does(see("[data-skill=structure]"), press("[data-skill=structure]")) }],
   ["skill-judged-none", "/you", { plan: "code", rows: F.LEVEL_MIX, then: does(see("[data-skill=engagement]"), press("[data-skill=engagement]")) }],
   ["earned", "/you", { then: does(ready, press("[data-badge=zone]")) }],
-  ["earned-gone", "/you", { set: { "ethos.count": wonOnOneThatIsGone }, then: does(ready, press("[data-badge=zone]")) }],
+  ["earned-next", "/you", { then: does(ready, press("[data-look=you-next]")) }],
+  ["earned-gone", "/you", { set: { "ethos.count": wonOnOneThatIsGone }, then: does(ready, press("[data-look=you-all]"), press("[data-look=all-earned] [data-badge=zone]", 900)) }],
   ["fourteen", "/you", { then: does(ready, press("[data-look=you-all]")) }],
   ["fourteen-end", "/you", { then: does(ready, press("[data-look=you-all]"), async (p) => { await p.locator("[data-sheet-scroll]").evaluate((el) => el.scrollTo(0, el.scrollHeight)); }) }],
   ["fourteen-one", "/you", { rows: F.reps.slice(0, 1), then: does(ready, press("[data-look=you-all]")) }],
   ["fourteen-far", "/you", { then: does(ready, press("[data-look=you-all]"), press("[data-look=all-earned] [data-badge=held]", 900)) }],
   ["fourteen-back", "/you", { then: does(ready, press("[data-look=you-all]"), press("[data-look=all-earned] [data-badge=held]", 900), press("[data-look=earned-sheet] .key[data-tone=quiet]", 900)) }],
-  ["earned-all", "/you", { rows: long(311), then: does(ready, foot, async (p) => { await p.locator(".you-shelf").evaluate((el) => { el.scrollLeft = 460; }); }) }],
+  ["earned-all", "/you", { rows: long(311), then: does(ready, press("[data-look=you-all]")) }],
   ["say-none-due", "/you", { say: { on: true, dry: true }, then: does(ready, foot) }],
   ["say-new", "/you", { say: { on: true, empty: true }, then: does(ready, foot) }],
-  ["say-failed", "/you", { context: broken("**/rest/v1/lexicon**"), then: does(ready, foot, see("text=Didn’t load")) }],
-  ["coins-failed", "/you", { context: broken("**/rest/v1/coin_ledger**"), then: does(ready, foot, see("text=Didn’t load")) }],
+  ["say-failed", "/you", { context: broken("**/rest/v1/lexicon**"), then: does(ready, see("text=Some of this didn")) }],
+  ["coins-failed", "/you", { context: broken("**/rest/v1/coin_ledger**"), then: does(ready, see("text=Some of this didn"), foot) }],
   ["plan-month-3", "/you", { plan: "active3", then: does(ready, foot) }],
   ["plan-floor", "/you", { plan: "floor", then: does(ready, foot) }],
   ["plan-ending", "/you", { plan: "ending", then: does(ready, foot) }],
@@ -172,28 +206,33 @@ const STATES = [
   ["plan-apple-declined", "/you", { context: apple({ billing_retry: true, expires_at: day(1), grace_until: day(-9) }), then: does(ready, foot) }],
   ["plan-apple-off", "/you", { context: apple({ billing_retry: true, expires_at: day(20), grace_until: day(4) }), then: does(ready, foot) }],
   ["plan-failed", "/you", { context: broken("**/rest/v1/billing**"), then: does(ready, foot, see("text=Your plan didn")) }],
-  ["plan-manage", "/you", { plan: "active3", then: does(ready, press("[data-look=plan-card]")) }],
+  ["plan-manage", "/you", { plan: "active3", then: does(ready, press("[data-look=plan-row]")) }],
   ["plan-have", "/you", { plan: "code", then: does(ready, press("[data-look=premium-explore]")) }],
-  ["plan-premium", "/you", { then: does(ready, press("[data-look=premium-door]", 1200)) }],
   ["plan-switching", "/you?checkout=done", { plan: "month1", context: never("**/api/billing/sync"), then: does(ready, async () => sleep(900)) }],
   ["plan-on", "/you?checkout=done", { plan: "month1", then: does(ready, async () => sleep(1800)) }],
   ["plan-slow", "/you?checkout=done", { context: broken("**/api/billing/sync"), then: does(ready, async () => sleep(5200)) }],
   ["plan-dropped", "/you", { plan: "drop4", set: { "ethos.ladder.seen": "3" }, then: does(ready, async () => sleep(1900)) }],
 
   ["shop", "/shop", { then: shop }],
-  ["shop-pressed", "/shop", { then: does(shop, hold("[data-item=pose_workout] .key")), settle: 0 }],
-  ["shop-rich", "/shop", { context: coins(212), set: { "ethos.prefs": JSON.stringify({ pose: null }) }, then: shop }],
-  ["shop-poor", "/shop", { context: coins(0), then: shop }],
-  ["shop-mine", "/shop", { context: coins(3, ["pose_speaking", 8], ["pose_workout", 8], ["pose_celebrate", 12]), then: shop }],
-  ["shop-full", "/shop", { rows: long(60), context: coins(40), then: see("text=all 3 held") }],
-  ["shop-ask-freeze", "/shop", { context: coins(23), then: does(shop, press("[data-item=streak_freeze] .key")) }],
-  ["shop-ask", "/shop", { then: does(shop, press("[data-item=pose_workout] .key")) }],
-  ["shop-buying", "/shop", { context: till({ ok: true, balance: 1, detail: "ok" }, 9000), then: does(shop, press("[data-item=pose_workout] .key"), press("[data-look=buy-sheet] .key", 400)) }],
-  ["shop-paying", "/shop", { context: till({ ok: true, balance: 1, detail: "ok" }, 60), then: does(shop, press("[data-item=pose_workout] .key"), press("[data-look=buy-sheet] .key", 430)), settle: 0 }],
-  ["shop-bought", "/shop", { context: till({ ok: true, balance: 1, detail: "ok" }, 60), then: does(shop, press("[data-item=pose_workout] .key"), press("[data-look=buy-sheet] .key", 500), see("[data-item=pose_workout][data-state=worn]"), async () => sleep(900)) }],
-  ["shop-bought-freeze", "/shop", { context: till({ ok: true, balance: 9, detail: "ok" }, 60, 23), then: does(shop, press("[data-item=streak_freeze] .key"), press("[data-look=buy-sheet] .key", 500), async () => sleep(1600)) }],
-  ["shop-refused", "/shop", { context: till({ ok: false, balance: 9, detail: "wrong price" }, 60), then: does(shop, press("[data-item=pose_workout] .key"), press("[data-look=buy-sheet] .key", 900)) }],
-  ["shop-not-worn", "/shop", { context: all(coins(3, ["pose_speaking", 8], ["pose_workout", 8]), (c) => c.route("**/rest/v1/profiles**", (r) => (["GET", "OPTIONS"].includes(r.request().method()) ? r.fallback() : r.fulfill(json({ message: "look" }, 500))))), then: does(shop, press("[data-item=pose_workout] .key", 100), see("[data-item=pose_workout] [role=alert]")) }],
+  ["shop-pressed", "/shop", { then: does(shop, hold("[data-item=pose_celebrate]")), settle: 0 }],
+  ["shop-day-off", "/shop", { rows: long(9), context: coins(23), then: does(shop, press(".tile[data-item=streak_freeze]")) }],
+  ["shop-ducks", "/shop", { then: does(shop, press(".tile[data-item=pose_celebrate]", 90)), settle: 0 }],
+  ["shop-short", "/shop", { then: does(shop, press(".tile[data-item=pose_celebrate]")) }],
+  ["shop-worn", "/shop", { then: does(shop, press(".tile[data-item=pose_speaking]")) }],
+  ["shop-asked", "/shop?try=pose_celebrate", { then: shop }],
+  ["shop-came", "/shop", { then: does(shop, press("button[data-look=purse]")) }],
+  ["shop-rich", "/shop", { rows: long(60), context: coins(212), set: { "ethos.prefs": JSON.stringify({ pose: null }) }, then: shop }],
+  ["shop-poor", "/shop", { rows: F.reps.slice(0, 2), context: coins(0), then: shop }],
+  ["shop-mine", "/shop", { context: coins(3, ["pose_speaking", 8], ["pose_workout", 8], ["pose_celebrate", 12]), then: does(shop, press(".tile[data-item=pose_workout]")) }],
+  ["shop-all", "/shop", { rows: long(60), context: coins(40, ["pose_speaking", 8], ["pose_workout", 8], ["pose_celebrate", 12]), then: shop }],
+  ["shop-full", "/shop", { rows: long(60), context: coins(40), then: does(shop, press(".tile[data-item=streak_freeze]")) }],
+  ["shop-buying", "/shop", { context: till({ ok: true, balance: 1, detail: "ok" }, 9000), then: does(shop, press(".shop > .key", 400)) }],
+  ["shop-turns", "/shop", { context: till({ ok: true, balance: 1, detail: "ok" }, 60), then: does(shop, press(".shop > .key", 180)), settle: 0 }],
+  ["shop-bought", "/shop", { context: till({ ok: true, balance: 1, detail: "ok" }, 60), then: does(shop, press(".shop > .key", 700)), settle: 0 }],
+  ["shop-bought-after", "/shop", { context: till({ ok: true, balance: 1, detail: "ok" }, 60), then: does(shop, press(".shop > .key", 2600)) }],
+  ["shop-bought-day-off", "/shop", { rows: long(9), context: till({ ok: true, balance: 9, detail: "ok" }, 60, 31), then: does(shop, press(".tile[data-item=streak_freeze]"), press(".shop > .key", 2600)) }],
+  ["shop-refused", "/shop", { context: till({ ok: false, balance: 9, detail: "wrong price" }, 60), then: does(shop, press(".shop > .key", 900)) }],
+  ["shop-not-worn", "/shop", { context: all(coins(3, ["pose_speaking", 8], ["pose_workout", 8]), (c) => c.route("**/rest/v1/profiles**", (r) => (["GET", "OPTIONS"].includes(r.request().method()) ? r.fallback() : r.fulfill(json({ message: "look" }, 500))))), then: does(shop, press(".tile[data-item=pose_workout]"), press(".shop > .key", 100), see(".mirror-line[data-wrong]")) }],
   ["shop-loading", "/shop", { quick: true, context: never("**/rest/v1/coin_ledger**"), then: async () => sleep(900) }],
   ["shop-failed", "/shop", { context: broken("**/rest/v1/coin_ledger**"), then: see("text=Your coins didn") }],
   ["shop-offline", "/shop", { then: does(shop, offline) }],

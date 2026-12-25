@@ -29,21 +29,36 @@ describe("what one more groove means", () => {
     expect(grooveNote(life(19)).line).toMatch(/^The first nine on this record had \d+ ums\. The last nine had \d+\.$/);
     expect(grooveNote(life(17)).line).not.toMatch(/first nine/);
   });
-  it("puts what matters today before a joke: the run it keeps, a ring, a lesson, a level", () => {
-    const at = life(12);
-    expect(grooveNote({ ...at, repair: "One more keeps your 5 days in a row", ring: "Fillers" })).toEqual({ title: "That’s on the record", line: "One more keeps your 5 days in a row." });
-    expect(grooveNote({ ...at, ring: "Fillers", lesson: { title: "The crutch", counts: "7, 7 and 4 fillers" } })).toEqual({ title: "That’s the whole Fillers ring", line: "Nine recordings. The last three had 7, 7 and 4 fillers." });
-    expect(grooveNote({ ...at, lesson: { title: "The crutch", counts: null }, earned: "Pace reached level 3." })).toEqual({ title: "That’s a lesson done", line: "“The crutch”, all three of them." });
-    expect(grooveNote({ ...at, earned: "First full minute: 1:02." }).line).toBe("First full minute: 1:02.");
-    /* a level is worth the heading: with its own line under it where it has one, and one of his where it has not */
-    expect(grooveNote({ ...at, won: { title: "Level 2 is open", line: "I cut in twice." }, earned: "Level 2 is open." })).toEqual({ title: "Level 2 is open", line: "I cut in twice." });
-    expect(grooveNote({ ...at, won: { title: "Level 3 in Pace", line: null } })).toEqual({ title: "Level 3 in Pace", line: "Side A’s coming along." });
-    expect(grooveNote({ ...at, won: { title: "Level 3 in Pace", line: null }, lesson: { title: "The crutch", counts: null } }).title).toBe("That’s a lesson done");
-    expect(grooveNote(at).line).toBe("Side A’s coming along.");
+  const at = life(12), HIS = "Side A’s coming along.";
+  const badge = { id: "seven", name: "Ethos 700", line: "A number of 700 or more. You got 706." };
+  const lesson = { title: "The crutch", counts: "7, 7 and 4 fillers" }, level = { title: "Steadier pace, level 3", line: "7 more like this one for level 4." };
+  const gold = { title: "You beat him", line: "All 5 points. This one is cut in gold." }, best = { title: "Your best yet, 706", line: "It was 690 before." };
+  it("puts why there is one more to do today before anything they won", () => {
+    expect(grooveNote({ ...at, repair: "One more keeps your 5 days", badge, lesson, level })).toEqual({ title: "One more keeps your 5 days", line: "You missed one yesterday. A second today covers it." });
+  });
+  it("then the rarest thing they won, and only that one", () => {
+    const won = { badge, mastered: { id: "qa", name: "Q&A" }, lesson, gold, level, best };
+    expect(grooveNote({ ...at, ...won })).toEqual({ title: "Ethos 700", line: badge.line, turned: { kind: "badge", id: "seven" } });
+    expect(grooveNote({ ...at, ...won, badge: null })).toEqual({ title: "Q&A, mastered", line: "Three days at level 3, three stars every time.", turned: { kind: "game", id: "qa" } });
+    expect(grooveNote({ ...at, lesson, gold, level, best })).toEqual({ title: "That’s a lesson done", line: "“The crutch”, all three of them: 7, 7 and 4 fillers.", turned: { kind: "lesson" } });
+    expect(grooveNote({ ...at, lesson: { title: "The crutch", counts: null } }).line).toBe("“The crutch”, all three of them.");
+    expect(grooveNote({ ...at, gold, level, best })).toEqual(gold);
+    expect(grooveNote({ ...at, level, best })).toEqual(level);
+    expect(grooveNote({ ...at, best })).toEqual(best);
+    /* a level whose next is far off has one of his lines under it, and nothing won is one of his lines */
+    expect(grooveNote({ ...at, level: { title: "Fewer fillers, level 6", line: null } })).toEqual({ title: "Fewer fillers, level 6", line: HIS });
+    expect(grooveNote(at)).toEqual({ title: "That’s on the record", line: HIS });
+    expect(grooveNote({ ...at, earned: "Your Presence was 720, up 40" })).toEqual({ title: "That’s on the record", line: "Your Presence was 720, up 40." });
+  });
+  it("a boss cut in gold goes before a badge that nearly everybody has in a week, and after one that few do", () => {
+    expect(grooveNote({ ...at, gold, badge: { ...badge, easy: true } })).toEqual(gold);
+    expect(grooveNote({ ...at, gold, badge }).title).toBe("Ethos 700");
+  });
+  it("turns the label over for a badge, a game and a lesson, and for nothing else", () => {
+    for (const p of [{ gold }, { level }, { best }, { repair: "One more keeps your 5 days" }, {}]) expect(grooveNote({ ...at, ...p }).turned).toBeUndefined();
   });
   it("only says it is kept, after words nobody should joke about", () => {
-    const won = { title: "Level 2 is open", line: "I cut in twice." };
-    expect(grooveNote({ ...life(12), plain: true, won, earned: "Cleanest recording yet." })).toEqual({ title: "That’s on the record", line: "It’s kept, with the others." });
+    expect(grooveNote({ ...at, plain: true, badge, lesson, level, best, earned: "Your Presence was 720" })).toEqual({ title: "That’s on the record", line: "It’s kept, with the others." });
     expect(grooveNote({ ...life(PER_RECORD), plain: true }).title).toBe("That’s on the record");
     expect(grooveNote({ ...life(1), plain: true }).line).toBe("It’s kept.");
   });

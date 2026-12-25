@@ -3,7 +3,7 @@ import { OG_BASE } from "@/lib/og";
 
 /* A client page's own metadata, which the App Router reads from the
  * segment's layout. Renders nothing of its own. */
-const description = "The weekly boss, two kinds of Q&A, a practice interview, and scores for recordings made elsewhere.";
+const description = "The weekly boss, Demos cutting in and arguing back, a practice interview, and a number for a recording you made earlier.";
 
 export const metadata: Metadata = {
   title: "Games · Ethos",

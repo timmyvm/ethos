@@ -2,12 +2,12 @@
  * A recording is protected, in a real browser (#440).
  *
  * Four promises: the screen is held awake from Record to the result and
- * let go after; a send that stalls gives its screen a way off, and the
- * take is not lost for leaving ("Try 2 of 4 in 0:02."; the 15-second
- * stall and the 90-second cut are scripts/check-in-transit.mjs's); a
+ * let go after; a send that does not get through says when the next goes,
+ * and the take is not lost for leaving by the cross ("Trying again in 2.";
+ * the rest of it is scripts/check-in-transit.mjs's); a
  * blocked microphone on an iPhone that runs Ethos from its Home Screen
- * gets steps for a phone with no address bar; and Hostile gets the same
- * steps where it had one line.
+ * gets steps for a phone with no address bar; and Hostile has the same
+ * page for it.
  *
  * The wake lock is counted, not felt: `navigator.wakeLock` is replaced
  * by a stub that records each request and release.
@@ -120,22 +120,18 @@ const STOP = 'button[data-record="stop"]';
   await page.waitForSelector(STOP, { timeout: 15000 });
   await sleep(2800);
   await page.click(STOP, { force: true });
-  // The first try has no way off: scoring is a few seconds, and a link there is a way to lose it.
+  // The way out is the cross, on it from the first second: the phone has the take, so nothing is lost by it.
   await sleep(500);
-  const early = await page.locator("main a").filter({ hasText: /^Back to / }).count();
-  ok("no way off before anything has gone wrong", early === 0);
+  const cross = page.locator("main .flow-bar .ico");
+  ok("the way out is there from the start, and says where it goes", /^Back to \S/.test((await cross.getAttribute("aria-label").catch(() => "")) ?? ""), await cross.getAttribute("aria-label").catch(() => "none"));
   await page.waitForSelector("[data-in-transit]", { timeout: 15000 });
-  const said = await page.evaluate(() => ["h1", '[role="status"]'].map((q) => document.querySelector(`main [data-in-transit] ${q}`)?.textContent.replace(/’/g, "'").trim()).join(" | "));
-  ok("a try that failed says so, and when the next goes", /^That didn't go through \| Try 2 of 4 in 0:0\d\./.test(said), said);
-  const link = page.locator("main a").filter({ hasText: /^Back to / });
-  await link.waitFor({ timeout: 5000 }).catch(() => {});
-  const box = await link.evaluate((el) => {
-    const r = el.getBoundingClientRect();
-    return { text: el.textContent, href: el.getAttribute("href"), h: r.height };
-  }).catch(() => null);
-  ok("a send that stalls offers the way back, named for where it goes", !!box && /^Back to \S/.test(box.text) && !!box.href && box.h >= 44, JSON.stringify(box));
+  await sleep(500);
+  const said = await page.evaluate(() => ["h1", ".wait-says"].map((q) => document.querySelector(`main [data-in-transit] ${q}`)?.innerText.replace(/’/g, "'").replace(/\s+/g, " ").trim()).join(" | "));
+  ok("a try that failed says he has it, and when the next one goes", /^I've got it \| Trying again in \d+\. Try now$/.test(said), said);
+  const box = await cross.boundingBox();
+  ok("and the cross is as big as a thumb", !!box && box.width >= 44 && box.height >= 44, JSON.stringify(box));
   if (SHOTS) await page.screenshot({ path: `${SHOTS}scoring-stalled-after-light.png` });
-  await link.click();
+  await cross.click();
   /* that it leaves, not how fast: a dev server can take ten seconds to build Today */
   await page.waitForURL((u) => new URL(u).pathname !== "/rep", { timeout: 30000 }).catch(() => {});
   ok("it leaves the screen", new URL(page.url()).pathname !== "/rep", page.url());
@@ -171,21 +167,20 @@ const STOP = 'button[data-record="stop"]';
   await context.close();
 }
 
-// ---- 4. Hostile gets the steps too ---------------------------------------------
-const takeASide = async (page) => { await page.goto(`${BASE}/hostile`); await page.getByRole("radio", { name: "For", exact: true }).click({ timeout: 30000 }); await page.waitForSelector(`${START}:not([aria-disabled])`, { timeout: 10000 }); };
+// ---- 4. Hostile has the same page for it ------------------------------------------
+const takeASide = async (page) => { await page.goto(`${BASE}/hostile`); await page.locator('main [data-pair="a"]').click({ timeout: 30000 }); await page.waitForSelector(`${START}:not([aria-disabled])`, { timeout: 10000 }); };
 {
   const { context, page } = await open({ iphone: true, micDenied: true });
   await takeASide(page);
   await page.click(START, { force: true });
-  await page.waitForSelector("main ol li", { timeout: 10000 }).catch(() => {});
+  const there = await page.waitForSelector("main [data-mic-blocked]", { timeout: 10000 }).then(() => true, () => false);
   const state = await page.evaluate(() => ({
-    steps: [...document.querySelectorAll("main ol li")].length,
-    first: document.querySelector("main ol li")?.textContent ?? "",
-    again: [...document.querySelectorAll("main button")].filter((b) => /Check again/.test(b.textContent)).length,
+    title: document.querySelector("main h1")?.textContent ?? "",
+    again: [...document.querySelectorAll("main .key")].filter((b) => /Try again/.test(b.textContent)).length,
     record: document.querySelectorAll('main button[data-record="start"]:not([aria-disabled])').length,
   }));
-  ok("Hostile shows this phone's steps where it had one line", state.steps >= 3 && /Close Ethos/.test(state.first), JSON.stringify(state));
-  ok("and keeps one key: its own Record is the check", state.again === 0 && state.record === 1);
+  ok("Hostile says that the mic is blocked, on the page the whole app has for it", there && state.title === "The mic is blocked", JSON.stringify(state));
+  ok("and the key is the check: there is no microphone beside it that cannot be pressed", state.again === 1 && state.record === 0);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}hostile-mic-blocked-after-light.png` });
   await context.close();
 }
@@ -210,7 +205,7 @@ const takeASide = async (page) => { await page.goto(`${BASE}/hostile`); await pa
     await sleep(2200);
     ok(`Hostile: held while they talk, ${turn}`, (await awake(page)).held === 1);
     await page.click(STOP, { force: true });
-    await page.waitForSelector("[data-thinks]", { timeout: 10000 });
+    await page.waitForSelector('main .hq[data-at="thinks"]', { timeout: 10000 });
     await sleep(300);
     ok(`Hostile: and while he thinks about ${turn}`, (await awake(page)).held === 1);
     await answer();
@@ -219,7 +214,7 @@ const takeASide = async (page) => { await page.goto(`${BASE}/hostile`); await pa
     await sleep(600);
     ok(`Hostile: and while his question waits, after ${turn}`, (await awake(page)).held === 1);
   }
-  await page.waitForSelector('[data-thinks="verdict"]', { timeout: 15000 });
+  await page.waitForFunction(() => /Weighing it up/.test(document.querySelector("main .hq-title")?.textContent ?? ""), null, { timeout: 15000 });
   await answer();
   await page.waitForSelector("[data-verdict]", { timeout: 20000 });
   await sleep(400);

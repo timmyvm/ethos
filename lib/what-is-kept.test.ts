@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { STORED } from "@/content/settings-help";
+import { KEPT, STORED } from "@/content/settings-help";
 import { clearAccount } from "./clear-account";
 import { ABOUT_NOBODY, ON_ACCOUNT, ON_PHONE, isAt } from "./what-is-kept";
 
@@ -90,7 +90,14 @@ describe("Settings and the privacy page say what the table says", () => {
     /* and no line is about something nobody keeps */
     const said = new Set<string | null>([...ON_ACCOUNT, ...ON_PHONE].map((k) => k.says));
     for (const l of phone) if (l !== "Reminders in the iPhone app") expect(said, l).toContain(l);
-    for (const l of account) if (l !== "Your camera" && l !== "Your numbers") expect(said, l).toContain(l);
+    /* what was said and what was counted are in a recording's own row, which the table calls "Your recordings" */
+    for (const l of account) if (l !== "Your camera" && l !== "Your words" && l !== "Your numbers") expect(said, l).toContain(l);
+  });
+  it("each line is inside one of the five things Settings opens, and in no other", () => {
+    const inside = KEPT.flatMap((k) => k.holds.map((h) => `${h.label}: ${h.note}`));
+    const every = [...STORED.account, ...STORED.phone, ...STORED.services].map((s) => `${s.label}: ${s.note}`);
+    expect([...inside].sort()).toEqual([...every].sort());
+    expect(KEPT.map((k) => k.label)).toEqual(["Your voice", "Your words and numbers", "Your account", "Your plan", "This phone"]);
   });
   it("and on the privacy page", () => {
     for (const says of new Set([...ON_ACCOUNT, ...ON_PHONE].map((k) => k.says))) {

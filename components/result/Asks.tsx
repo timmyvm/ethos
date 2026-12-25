@@ -12,13 +12,12 @@ import { Paywall } from "@/components/LazyPaywall";
 import { Foot, TOP } from "@/components/press/Flow";
 import { Key, KeyLink } from "@/components/press/Key";
 import { Tail } from "@/components/StreakMoment";
-import { PRO_MOMENT_LINE } from "@/lib/allowance-copy";
 import { readOnboarding } from "@/lib/answers";
 import type { RepRow } from "@/lib/client-data";
 import { markGateShown } from "@/lib/onboarding";
 import { buildPortfolio } from "@/lib/portfolio";
 import { markProMomentShown } from "@/lib/pro-moment";
-import { boardLine, saveWallLine, sinceDayOneCard, sinceShows } from "@/lib/since-day-one";
+import { boardLine, saveWallLine, SINCE_LINE, sinceDayOneCard, sinceShows } from "@/lib/since-day-one";
 
 /**
  * The save wall (DECISIONS #134): three days in a row that live only in this
@@ -33,7 +32,7 @@ export function SaveWall({ streak, busy = false, onSkip }: { streak: number; /**
   return (
     <>
       <div data-save-wall="" style={{ position: "relative", zIndex: 3, padding: `${TOP} var(--gutter) 0` }}>
-        <h1 ref={head} tabIndex={-1} className="topic" style={{ marginTop: "min(26px, 3cqh)", outline: "none" }}>{boardLine(days)}</h1>
+        <h1 ref={head} tabIndex={-1} className="topic" style={{ marginTop: "min(14px, 1.6cqh)", outline: "none" }}>{boardLine(days)}</h1>
         <p className="tip" style={{ marginTop: 8, textWrap: "pretty" }}>{saveWallLine(days)}</p>
       </div>
       <Tail days={days} struck />
@@ -64,7 +63,7 @@ export function SinceDayOne({ reps, total, days, busy = false, onSkip }: { reps:
       <div data-since-stage="" className="flex min-h-0 flex-1 flex-col overflow-y-auto" style={{ padding: `${TOP} var(--gutter) 18px` }}>
         <h1 ref={head} tabIndex={-1} className="topic" style={{ marginTop: "min(14px, 1.6cqh)", outline: "none" }}>Since day one</h1>
         <ComparisonCard reps={reps} total={total} lead={lead} />
-        <p className="tip" style={{ marginTop: "auto", paddingTop: 20, fontSize: 16, lineHeight: "23px", textWrap: "pretty" }}>{PRO_MOMENT_LINE}</p>
+        <p className="take-hint" style={{ margin: "auto 0 0", paddingTop: "min(20px, 2.2cqh)" }}>{SINCE_LINE}</p>
       </div>
       <Foot><Key tone="royal" onClick={() => setSheet(true)}>See Premium</Key><Key tone="quiet" busy={busy} onClick={onSkip}>Not now</Key></Foot>
       {/* This is gone after a reload, so signing in comes back to You, which opens the sheet again. */}

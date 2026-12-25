@@ -7,12 +7,25 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { EASE_IN_OUT, EASE_OUT, SPIN, spinArrives, spinAt, spinStop } from "@/lib/motion";
+import { EASE_IN_OUT, EASE_OUT, QUICK, SPIN, spinArrives, spinAt, spinStop } from "@/lib/motion";
 import { haptic } from "@/lib/haptics";
 import { prefersReducedMotion } from "@/lib/prefs";
 
 /**
  * The reel: another topic for the weekly boss, drawn at random (DECISIONS #278).
+ *
+ * `quick` is the same thing for something that is swapped and not won: today's topic, a claim
+ * to take a side on. Six go past in 520ms and it lands with `reelLand`; it can be pressed
+ * again while it runs, and goes on from where it is; and `back` brings one that was there
+ * before, through the same window the other way. Beside it stands a `SwapKey`.
+ *
+ *   const reel = useReel({ quick: true, current: topic, draw, onLand: setTopic });
+ *   <Reel state={reel} current={topic} render={(t) => <h1 className="head">{t.prompt}</h1>} className="…" />
+ *   <SwapKey label="Another topic" onClick={reel.spin} />
+ *
+ * The window is as tall as `--reel-cell` says, whatever is in it: set it to the most lines
+ * one of them can have. While it runs `reel.coming` is the one it will stop on, for whoever
+ * presses on before it has.
  *
  * About twenty candidates go past in one strip behind one window, fast off the mark and
  * braking steadily (`SPIN` and `spinAt` in lib/motion.ts), so the last few tick past
@@ -35,10 +48,17 @@ const PASSING = 0.42;
 interface ReelState<T> {
   /** The strip, or null at rest. */
   strip: T[] | null;
-  /** Index within `strip` it lands on. */
+  /** Where in it the window starts, which is between two of them when it was pressed again on the way, and the index it lands on. */
+  from: number;
   landing: number;
+  /** What it will land on, from the press until it has. */
+  coming: T | null;
   rolling: boolean;
   spin: () => void;
+  /** This one, and the other way: the one that was there before. */
+  back: (to: T) => void;
+  /** How long it takes and how it stops (lib/motion.ts). */
+  how: typeof QUICK;
 }
 
 /**
@@ -49,12 +69,16 @@ export function useReel<T extends { id: string }>({
   current,
   draw,
   onLand,
+  quick = false,
 }: {
   current: T;
   draw: (excludeId: string | null) => T;
   onLand: (item: T) => void;
+  /** six in half a second, and it can be pressed again on the way */
+  quick?: boolean;
 }): ReelState<T> {
-  const [strip, setStrip] = useState<T[] | null>(null);
+  const how = quick ? QUICK : SPIN;
+  const [run, setRun] = useState<{ strip: T[]; from: number; landing: number; at: number } | null>(null);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   useEffect(
@@ -64,10 +88,10 @@ export function useReel<T extends { id: string }>({
     []
   );
 
-  function spin() {
-    if (strip) return;
+  function start(to: T | null, way: 1 | -1) {
+    if (run && !quick) return;
     /* Felt as the spin tap's TapTick, under the finger: nothing here. */
-    const landed = draw(current.id);
+    const landed = to ?? draw(run ? run.strip[run.landing].id : current.id);
     if (prefersReducedMotion()) {
       onLand(landed);
       return;
@@ -83,37 +107,55 @@ export function useReel<T extends { id: string }>({
       for (let tries = 0; tries < 8 && ids.includes(t.id); tries++) t = draw(ids[0]);
       return t;
     };
+    /* pressed again on the way: from the two that are in the window, and from as far between them as it has got */
+    const is = run ? placeAt(run, performance.now() - run.at, how) : 0;
+    const top = Math.max(0, Math.min((run?.strip.length ?? 1) - 1, Math.floor(is)));
+    const there = run ? run.strip.slice(top, top + 2) : [current];
     const lead: T[] = [];
-    let last = current.id;
-    for (let i = 0; i < SPIN.lead; i++) {
+    let last = there[way > 0 ? there.length - 1 : 0].id;
+    for (let i = there.length - 1; i < how.lead; i++) {
       const t = avoid(last, landed.id, current.id);
       lead.push(t);
       last = t.id;
     }
-    const next = [current, ...lead, landed, avoid(landed.id, last)];
-    setStrip(next);
+    const under = avoid(landed.id, last);
+    const strip = way > 0 ? [...there, ...lead, landed, under] : [under, landed, ...lead.reverse(), ...there];
+    const begins = (way > 0 ? 0 : strip.length - there.length) + (run ? is - top : 0);
+    const next = { strip, from: begins, landing: way > 0 ? strip.length - 2 : 1, at: performance.now() };
+    setRun(next);
 
-    /* Its one tick and the hand-back together at the stop. The keys wait
+    /* Its one tick and the hand-back together at the stop. The boss's keys wait
        for the bounce: `rolling` holds until the strip clears. */
+    for (const t of timers.current) clearTimeout(t);
     timers.current = [
       setTimeout(() => {
         haptic("reelLand");
         onLand(landed);
-      }, spinStop()),
+      }, spinStop(how)),
       setTimeout(() => {
         timers.current = [];
-        setStrip(null);
-      }, SPIN.ms),
+        setRun(null);
+      }, how.ms),
     ];
   }
 
   return {
-    strip,
-    landing: strip ? strip.length - 2 : 0,
-    rolling: strip !== null,
-    spin,
+    strip: run?.strip ?? null,
+    from: run?.from ?? 0,
+    landing: run?.landing ?? 0,
+    coming: run ? run.strip[run.landing] : null,
+    rolling: run !== null,
+    spin: () => start(null, 1),
+    back: (to) => start(to, -1),
+    how,
   };
 }
+
+/** Which of the strip is at the top of the window `t` ms in, in cells. */
+const placeAt = ({ from, landing }: { from: number; landing: number }, t: number, how: typeof QUICK) => {
+  const far = Math.abs(landing - from);
+  return far ? from + Math.sign(landing - from) * spinAt(t, far, how) : landing;
+};
 
 /**
  * The window. Fixed height, one cell per frame, the whole column
@@ -130,7 +172,7 @@ export function Reel<T extends { id: string }>({
   render: (item: T) => ReactNode;
   className?: string;
 }) {
-  const { strip, landing } = state;
+  const { strip, from, landing, how } = state;
   const win = useRef<HTMLDivElement>(null);
   const column = useRef<HTMLDivElement>(null);
   const landed = useRef<HTMLDivElement>(null);
@@ -151,21 +193,21 @@ export function Reel<T extends { id: string }>({
        tapped during that entrance would measure every cell short and
        snap by twenty-odd pixels when the animation hands back. */
     const cell = win.current.offsetHeight;
-    const { ms, pop } = SPIN;
-    const stop = spinStop();
+    const { ms, pop } = how;
+    const stop = spinStop(how);
     const at = (t: number) => Math.min(1, t / ms);
     /* The path, sampled about once a frame, linear in between. */
     const path: Keyframe[] = [];
     for (let t = 0; t < ms; t += 16) {
-      path.push({ offset: at(t), transform: `translateY(${-spinAt(t, landing) * cell}px)` });
+      path.push({ offset: at(t), transform: `translateY(${-placeAt({ from, landing }, t, how) * cell}px)` });
     }
     path.push({ offset: 1, transform: `translateY(${-landing * cell}px)` });
     /* The last candidate taking the window: from here the landed prompt
        brightens, and the one under it fades, both done by the stop. */
-    const arriving = at(spinArrives(landing));
-    const live = [
-      column.current.animate(path, { duration: ms }),
-      /* The pop: the window lifts a few percent at the stop, and back. */
+    const arriving = at(spinArrives(Math.abs(landing - from), how));
+    const live = [column.current.animate(path, { duration: ms })];
+    /* The pop: the window lifts a few percent at the stop, and back. */
+    if (pop) live.push(
       win.current.animate(
         [
           { offset: 0, transform: "scale(1)" },
@@ -175,8 +217,8 @@ export function Reel<T extends { id: string }>({
           { offset: 1, transform: "scale(1)" },
         ],
         { duration: ms }
-      ),
-    ];
+      )
+    );
     /* The highlight: the landed prompt arrives dim like every other
        candidate and comes up to full as it stops. */
     const fade = (el: Element | null | undefined, from: number, to: number) => {
@@ -194,11 +236,11 @@ export function Reel<T extends { id: string }>({
       );
     };
     fade(landed.current, PASSING, 1);
-    fade(landed.current?.nextElementSibling, PASSING, 0);
+    fade(landing > from ? landed.current?.nextElementSibling : landed.current?.previousElementSibling, PASSING, 0);
     return () => {
       for (const a of live) a.cancel();
     };
-  }, [strip, landing]);
+  }, [strip, from, landing, how]);
 
   /*
    * `off` is DERIVED rather than stored, which is not a style
@@ -242,7 +284,7 @@ export function Reel<T extends { id: string }>({
               height: CELL,
               /* The prompt it leaves stays full, so frame 0 is exactly
                  the window at rest; everything passing is dim. */
-              opacity: strip && i !== 0 && i !== landing ? PASSING : undefined,
+              opacity: strip && i !== from && i !== landing ? PASSING : undefined,
             }}
             className="overflow-hidden"
             aria-hidden={strip ? i !== landing : undefined}

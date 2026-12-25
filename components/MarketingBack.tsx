@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
-import { BackLink, ScreenHeader } from "@/components/ui/ScreenHeader";
+import { BackBar, ScreenHeader } from "@/components/ui/ScreenHeader";
 import { authHref, useNextPath } from "@/lib/use-paywall-return";
 
 /**
@@ -58,19 +58,14 @@ function useFromSettings(): SettingsOrigin | null {
 }
 
 /**
- * About's top row. From Settings: the back, on the leading edge where
- * every back in the app sits (BackLink's own geometry), and nothing
- * else. Otherwise: the stranger's row the page hands in (the wordmark
- * and Sign in).
+ * About's top row. From Settings: the bar every page of Settings has, which
+ * stays as the page goes up under it. Otherwise: the stranger's row the page
+ * hands in (the wordmark and Sign in).
  */
 export function MarketingBack({ stranger }: { stranger: ReactNode }) {
   const from = useFromSettings();
   if (!from) return stranger;
-  return (
-    <div className="flex min-h-11 items-center">
-      <BackLink href={SETTINGS_ORIGINS[from].href} label={SETTINGS_ORIGINS[from].label} />
-    </div>
-  );
+  return <BackBar back={SETTINGS_ORIGINS[from]} title="What Ethos is" />;
 }
 
 /**

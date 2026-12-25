@@ -185,6 +185,9 @@ export const DRAWN: Record<PicturePose, { pose: DemosPose; ground: string; lip: 
   celebrate: { pose: "celebrate", ground: "#ffd05a", lip: "#d99b0b" },
 };
 
+/** And a day off, which is worn by nobody: him asleep on a night of its own, the one blue it has in the Shop, on Today's row and in the strip (`art.dayoff`, components/press/art.tsx). */
+export const DAY_OFF: { pose: DemosPose; ground: string; lip: string } = { pose: "asleep", ground: "#24367a", lip: "#18265a" };
+
 /** What a coin that is a key stands on: its own colour in shade, the record's for a letter, and a plain key's until it is known. */
 export function lipOf(picture: Picture): string {
   switch (picture.kind) {
@@ -213,15 +216,10 @@ export function rowName(row: PictureRow, letter: string | null): string {
 export const PICTURE_COPY = {
   /** The sheet's title on You, and the coin's name. */
   sheetTitle: "Your picture",
-  /** Settings' Profile section. */
-  section: "Picture",
   /** The coin on You: a tap opens the choices. */
   change: "Change your picture",
   photo: "Your photo",
   initial: "Your initial",
   /** The initial's row when there is no name to take a letter from. */
   none: "No picture",
-  /** A choice that did not reach the account; the account's picture is put back. */
-  failed: "Your picture didn’t change. Try again.",
-  shop: "More poses in the Shop",
 } as const;

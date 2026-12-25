@@ -38,28 +38,33 @@ describe("Try again", () => {
     expect(tryAgain(MISSING[0], () => {}, w)).toBe(false);
     expect(reload).not.toHaveBeenCalled();
   });
-  it("comes back by itself with the signal, if that was all it needed", () => {
-    const page = readFileSync("components/Broken.tsx", "utf8");
-    expect(page).toMatch(/if \(!codeMissing\(error\)\) return;\s*const back = \(\) => setGoing\(tryAgain\(error, reset\)\);\s*window\.addEventListener\("online", back\);/);
+  it("comes back by itself with the signal, as every page that did not load does", () => {
+    expect(readFileSync("components/Broken.tsx", "utf8")).toMatch(/<ErrorState\s+page[\s\S]*?onRetry=\{again\}/);
+    expect(readFileSync("components/ui/ErrorState.tsx", "utf8")).toMatch(/const back = \(\) => void again\(\);\s*window\.addEventListener\("online", back\);/);
   });
 });
 
 describe("the page a broken screen becomes", () => {
   const drawn = (over: object = {}) => renderToStaticMarkup(createElement(Broken, { error: Object.assign(new Error("Cannot read properties of null"), { digest: "3417720098" }), reset: () => {}, ...over }));
-  const words = (html: string) => html.replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<[^>]+>/g, "|").split("|").map((w) => w.trim()).filter(Boolean);
+  /* the bar that comes in over a page that is scrolled has its title too, for the eye only */
+  const words = (html: string) => html.replace(/<svg[\s\S]*?<\/svg>|<div class="screen-bar-title" aria-hidden="true">.*?<\/div>/g, "").replace(/<[^>]+>/g, "|").split("|").map((w) => w.trim()).filter(Boolean);
 
-  it("says what happened, that what they said is safe, and one thing to do, and never a code", () => {
-    expect(words(drawn())).toEqual(["That screen didn’t load", "It lost its place mid-sentence.", "Your recordings are safe.", "Email us about it", "Try again", "Back to Today"]);
+  it("says whose fault it was, that what they said is safe, and one thing to do, and never a code", () => {
+    /* somebody to write to is in the page from the first, shut, and comes in when it has failed twice */
+    expect(words(drawn())).toEqual(["That one’s on me", "Your recordings are safe.", "Try again", "Write to us"]);
+    expect(drawn()).toMatch(/class="stands-says" inert=""/);
     expect(words(drawn()).join(" ")).not.toMatch(/3417720098|null/);
     /* the code goes in the mail, for whoever reads it */
-    expect(drawn()).toMatch(/data-look="error-email" href="mailto:[^"]*3417720098/);
-    expect(drawn({ error: new Error("x") })).not.toMatch(/error-email/);
+    expect(drawn()).toMatch(/href="mailto:[^"]*3417720098[^"]*"[^>]*data-error-email/);
   });
   it("is the same page when everything around it broke, and its way back is then a fresh load", () => {
-    expect(words(drawn({ whole: true }))).toEqual(words(drawn()));
-    expect(drawn({ whole: true })).toMatch(/<main class="whole-page" data-no-tabs="">/);
-    expect(drawn({ whole: true })).toMatch(/<a href="\/" class="key/);
+    expect(words(drawn({ whole: true }))).toEqual(["That one’s on me", "Your recordings are safe.", "Try again", "Back to Today"]);
+    expect(drawn({ whole: true })).toMatch(/<a href="\/" class="key"/);
     for (const f of ["app/error.tsx", "app/global-error.tsx"]) expect(readFileSync(f, "utf8"), f).toMatch(/<Broken error=\{error\} reset=\{reset\}( whole)? \/>/);
+  });
+  it("has him with the plug in his hand and awake: asleep is for nothing yet, and never for a fault", () => {
+    expect(drawn()).toMatch(/data-pose="unplugged"/);
+    for (const f of ["app/not-found.tsx", "components/Broken.tsx", "components/ui/ErrorState.tsx", "native/www/index.html"]) expect(readFileSync(f, "utf8"), f).not.toMatch(/asleep/);
   });
   it("one piece that is loaded after the page never takes the page with it: a sign-in's note is nothing without its code", () => {
     expect(readFileSync("components/LazyAuthNote.tsx", "utf8")).toMatch(/import\("@\/components\/AuthNote"\)\.then\(\(m\) => m\.AuthNote, \(\) => Nothing\)/);

@@ -224,7 +224,7 @@ for (const tab of TABS) {
   const state = await page.evaluate(() => ({
     error: !!document.querySelector("main [role='alert']"),
     retry: [...document.querySelectorAll("main button")].some((b) => /try again/i.test(b.textContent ?? "")),
-    card: !!document.querySelector("main button.rc-disc") && !document.querySelector(".rc[data-reading]"),
+    card: !!document.querySelector("main button.rc-disc") && !document.querySelector(".rc-unread"),
     bones: document.querySelectorAll("main .skeleton").length,
   }));
   ok("offline behind a drawn Today: the screen stands, no error card, no skeleton", state.card && !state.retry && state.bones === 0, JSON.stringify(state));

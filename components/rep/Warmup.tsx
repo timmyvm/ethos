@@ -1,47 +1,22 @@
-"use client";
-
 import { Fragment, type ReactNode } from "react";
-import { Said } from "@/components/rep/Minute";
-import { cueClock, cueTitle, warmupPieces, warmupSentence, type Cue } from "@/lib/carried-cue";
+import { PauseChip } from "@/components/press/Player";
+import { Before } from "@/components/rep/Minute";
+import { warmupPieces, warmupSentence, type Cue } from "@/lib/carried-cue";
+import { curly } from "@/lib/typeset";
+
+/** How long the pause in it is held: the shortest that is heard as one, and the easiest to count. */
+const HOLD_S = 1;
 
 /**
- * Yesterday's word, tried once before Record (#477): where the clock is, on the
- * day's first recording. The topic's own line has the number and what to do
- * instead; this is one sentence to say it with, their own where there was one,
- * and where the pause goes it has the line's dots. Nothing is recorded, scored or
- * sent, Record works from the first frame, and Skip puts the clock back.
+ * What came out of the last recording, tried once before the next one (#477), on the
+ * day's first: one sentence, their own where there was one, with a pause where the word
+ * was. It has the page to itself, and the topic comes after it. Nothing is recorded,
+ * scored or sent.
  */
-export function Warmup({ cue, onSkip }: { cue: Cue; onSkip: () => void }) {
-  const at = cue.line?.at;
-  return (
-    <section data-warmup="" aria-label={cueTitle(cue)} className="flex min-w-0" style={{ flex: 1 }}>
-      <Said title={<span data-warmup-line="">“{said(cue)}”</span>}>
-        {typeof at === "number" ? <span className="warm-at">You at {cueClock(at)}. </span> : null}Say it twice, out loud.{" "}
-        <button type="button" onClick={onSkip} className="text-link">Skip</button>
-      </Said>
-    </section>
-  );
-}
+export const Warmup = ({ cue }: { cue: Cue }) => <Before says="Say this once first">{said(cue)}</Before>;
 
-/** The sentence with its pause drawn. The pause is held to the word after it, so a line never ends on one. */
+/** The sentence, with its pause as the chip a pause is everywhere. The chip holds on to the word before it, so a line never begins with one. */
 function said(cue: Cue): ReactNode[] {
   const pieces = warmupPieces(warmupSentence(cue));
-  const out: ReactNode[] = [];
-  pieces.forEach((p, i) => {
-    if (p.kind === "words") {
-      if (pieces[i - 1]?.kind !== "pause") out.push(<span key={i}>{p.text}</span>);
-      return;
-    }
-    const next = pieces[i + 1];
-    const [, head = "", rest = ""] = (next?.kind === "words" ? next.text : "").match(/^(\S*)(.*)$/s) ?? [];
-    out.push(
-      <Fragment key={i}>
-        {i > 0 ? " " : ""}
-        <span className="whitespace-nowrap"><span className="hush" role="img" aria-label="pause"><i /><i /><i /></span>{head ? ` ${head}` : ""}</span>
-        {rest}
-        {pieces[i + 2] ? " " : ""}
-      </Fragment>,
-    );
-  });
-  return out;
+  return pieces.map((p, i) => (p.kind === "pause" ? <PauseChip key={i} len={HOLD_S} first={i === 0} /> : <Fragment key={i}>{i ? " " : ""}{curly(p.text)}</Fragment>));
 }

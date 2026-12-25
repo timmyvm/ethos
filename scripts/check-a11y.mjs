@@ -7,15 +7,16 @@
  *      score, the stars and what was counted are said once, when they are all there.
  *   2. Record is called Record, so "Tap Record" finds it; Stop's
  *      name starts with the word shown.
- *   3. A change is "Up 3" or "Down 3", never the triangle's own name.
- *   4. A swap says which half is which: "Say … instead of …".
+ *   3. How far up they are is "up 51", never the triangle's own name, and the Log's line
+ *      says which of its bars it is on.
+ *   4. A word with a better one says that it has one.
  *   5. A Log row says what it shows: its topic, its day and its number.
  *   6. A badge says whether it is earned.
  *   7. Increase Contrast makes every edge, second line and key that is down firmer, in
  *      both themes.
  *   8. The marks on their words are told apart by their shape (#453): a filler in a
- *      box, a word worth another underlined, a pause a chip with its seconds, and one
- *      that missed a hollow chip, so none is told from another by its colour alone.
+ *      box, a word with a better one underlined, a pause a chip with its seconds, so
+ *      none is told from another by its colour alone.
  *
  *   NEXT_PUBLIC_SUPABASE_URL=http://supabase.local \
  *   NEXT_PUBLIC_SUPABASE_ANON_KEY=anon npx next dev -p 3123
@@ -111,47 +112,41 @@ const heard = (el) => {
   await page.locator("main [data-glance-door]").click();
   await page.waitForSelector("[data-look=every-number]", { timeout: 4000 });
   await sleep(700);
-  const swap = await page.evaluate((heardSrc) => {
+  /* The words, as the browser draws them and as they are heard: each kind is told from the others with no colour at all, and in words. */
+  const words = await page.evaluate((heardSrc) => {
     const heard = new Function(`return (${heardSrc})`)();
-    const row = document.querySelector("[data-look=every-number] [data-better]");
-    return row ? { heard: heard(row), seen: row.innerText.replace(/\s+/g, " ").trim() } : null;
-  }, heard.toString());
-  ok("a swap says which half is which", !!swap && /^Say this instead Say “.+” instead of “.+”/.test(swap.heard), JSON.stringify(swap));
-
-  // 8. The transcript's marks, as the browser draws them: each is told from the others with no colour at all, and in words.
-  const marks = await page.evaluate(() => {
     const one = (sel) => {
-      const w = document.querySelector(`[data-look=every-number] .words ${sel}`);
+      const w = document.querySelector(`[data-look=every-number] .words .spoken${sel}`);
       if (!w) return null;
-      const s = getComputedStyle(w);
-      return { line: s.textDecorationLine, box: !/, 0\)$|transparent/.test(s.backgroundColor) || s.boxShadow !== "none", hollow: /, 0\)$|transparent/.test(s.backgroundColor) && s.boxShadow !== "none", heavy: Number(s.fontWeight) >= 700, said: w.getAttribute("aria-label") ?? w.textContent };
+      const s = getComputedStyle(w.querySelector(".chip") ?? w);
+      return { heard: heard(w), line: s.textDecorationLine, box: !/, 0\)$|transparent/.test(s.backgroundColor), heavy: Number(s.fontWeight) >= 700 };
     };
-    return { filler: one(".um"), marked: one(".tw[data-word-mark=vague], .words .tw[data-word-mark=repeat]"), plain: one(".tw:not([data-word-mark])"), pause: one(".hush:not([data-miss])"), missed: one(".hush[data-miss]") };
-  });
+    return { filler: one("[data-word-mark=filler]"), better: one("[data-better]"), plain: one(":not([data-better], [data-word-mark], [data-pause-moment])"), pause: one("[data-pause-moment]") };
+  }, heard.toString());
+  ok("a word with a better one says so, and not only in green", /^\S.*, has a better one$/.test((words.better?.heard ?? "").replace(/\s+,/, ",")), JSON.stringify(words.better));
   ok(
-    "a filler stands in a box, a word worth another is underlined, and the rest is only words",
-    marks.filler?.box && marks.filler.heavy && marks.marked?.line === "underline" && !marks.marked.box && marks.plain?.line === "none" && !marks.plain.box && !marks.plain.heavy,
-    JSON.stringify(marks)
+    "a filler stands in a box, a word with a better one is underlined, and the rest is only words",
+    words.filler?.box && words.filler.heavy && words.better?.line === "underline" && !words.better.box && words.plain?.line === "none" && !words.plain.box && !words.plain.heavy,
+    JSON.stringify(words)
   );
-  ok("a pause says how long it was, and one that missed is hollow", /\d/.test(marks.pause?.said ?? "") && !marks.pause.hollow && !!marks.missed?.hollow, JSON.stringify([marks.pause, marks.missed]));
+  ok("a filler is counted aloud, and a pause says how long it was", /, counted$/.test((words.filler?.heard ?? "").replace(/\s+,/, ",")) && (words.pause === null || /^\d+\.\ds of quiet$/.test(words.pause.heard)), JSON.stringify([words.filler?.heard, words.pause?.heard]));
   ok("the recorder threw nothing", errors.length === 0, errors.join(" | "));
   await context.close();
 }
 
-// ---- 3. the top of the Log is one picture, in words ----------------------------
+// ---- 3. the top of the Log, in words ---------------------------------------------
 {
   const { context, page } = await open();
   await page.goto(`${BASE}/history`);
   await settle(page);
-  /* How far up they are is said in words, and only when it is up; the bars and the
-     numbers round them are one picture with one name. */
+  /* The number is a key, so its name is all of what it shows and how far up they are; the bars are one thing to
+     run a thumb or the arrows along, and it says which one it is on. */
   const top = await page.evaluate(() => {
-    const el = document.querySelector("main [data-look='log-top']");
-    const line = el?.querySelector("[role='img']");
-    return { said: el?.querySelector("p")?.textContent.replace(/\s+/g, " ").trim() ?? "", line: line?.getAttribute("aria-label") ?? "", marks: /[▲▼]/.test(el?.textContent ?? "") };
+    const el = document.querySelector("main .log-top"), line = el?.querySelector("[role='slider']");
+    return { said: el?.querySelector("button")?.getAttribute("aria-label") ?? "", line: line?.getAttribute("aria-label") ?? "", on: line?.getAttribute("aria-valuetext") ?? "", marks: /[▲▼]/.test(el?.textContent ?? "") };
   });
-  ok("the Log says the number and how far up it is in words, with no triangle", /^\d+Your Ethos number, (up \d+ since your first|out of 1000)$/.test(top.said) && !top.marks, JSON.stringify(top));
-  ok("its line is one picture, named with its two ends", /^A bar for each of your (last )?\d+ recordings, from \d+ to \d+/.test(top.line), top.line);
+  ok("the Log says the number and how far up it is in words, with no triangle", /^\d+ out of 1000(, up \d+ since day 1)?$/.test(top.said.replace(/\s/g, " ")) && !top.marks, JSON.stringify(top));
+  ok("its line is one thing, named with its two ends, and says which bar it is on", /^A bar for each of your (last )?\d+ recordings, from \d+ to \d+/.test(top.line) && /^\d+, .+, .+/.test(top.on), `${top.line} / ${top.on}`);
 
   // ---- 5. a Log row says every number it shows --------------------------------
   /* A row shows what was talked about, its day and its number, and its name says

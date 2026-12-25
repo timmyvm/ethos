@@ -1,10 +1,9 @@
 /**
  * What Premium gives, in words: a name, and a second line that finishes it, so
- * somebody who has never seen the thing knows what they would get. The web's sheet
- * has them all, in the order people ask for them (#199); the iPhone app's has three,
- * because its headline already says the first, no iPhone records video, and its first
- * screen is for the plans. Each says only what Premium adds, and what App Review was
- * told of it (docs/native/app-review.md, section 3):
+ * somebody who has never seen the thing knows what they would get. Three of them are
+ * said big on both sheets, the web's and the iPhone app's, and the rest fold under one
+ * row. Each says only what Premium adds, and what App Review was told of it
+ * (docs/native/app-review.md, section 3):
  *
  *  - every recording scored, where free scores `DAILY_GRANT` a day (#514);
  *  - what the camera saw, only where this device can record it (lib/pose-client.ts
@@ -35,18 +34,34 @@ const LOG: Give = { id: "log", name: "Your whole Log", more: "Every recording, b
 const BOSS: Give = { id: "boss", name: "The weekly boss, any day", more: "You pick the topic" };
 const GAMES: Give = { id: "games", name: "Every game, every day", more: "Speed rush, Interview, more Hostile Q&A" };
 
-/** What they pressed to get here, before the rest: nobody should have to find it at the foot of a list. */
-const led = (rows: Give[], first?: GiveId): Give[] => [...rows].sort((a, b) => Number(b.id === first) - Number(a.id === first));
+/** What somebody who has never met them is told first. */
+const FIRST_THREE: readonly GiveId[] = ["scored", "games", "log"];
 
-/** The web's six; five where this device cannot record video. */
-export function webGives(video: boolean, first?: GiveId): Give[] {
-  return led([
+/**
+ * What Premium gives, in the order it is read: three that are said big, and the rest
+ * under a row that folds ("And three more"). What they pressed to get here comes first,
+ * so nobody has to find it at the foot of a list.
+ */
+export interface Given {
+  three: Give[];
+  more: Give[];
+}
+function told(all: readonly Give[], first?: GiveId): Given {
+  const order = [...FIRST_THREE, ...all.map((g) => g.id).filter((id) => !FIRST_THREE.includes(id))];
+  const ids = first && order.includes(first) ? [first, ...order.filter((id) => id !== first)] : order;
+  const rows = ids.flatMap((id) => all.find((g) => g.id === id) ?? []);
+  return { three: rows.slice(0, 3), more: rows.slice(3) };
+}
+
+/** All of it; without the camera's where this device cannot record it (no iPhone app does). */
+export function webGives(video: boolean, first?: GiveId): Given {
+  return told([
     { id: "scored", name: SCORED_BENEFIT, more: FREE_A_DAY },
-    ...(video ? [{ id: "video", name: "You on video", more: "What the camera saw, to the second" } as const] : []),
+    GAMES,
     LOG,
     SKILLS,
     BOSS,
-    GAMES,
+    ...(video ? [{ id: "video", name: "You on video", more: "What the camera saw, to the second" } as const] : []),
   ], first);
 }
 
@@ -60,13 +75,20 @@ export interface SpineFacts {
 const outsideFreeLog = (first: Date, now: Date) => first.getTime() < now.getTime() - FREE_DAYS * 86_400_000;
 
 /**
- * The app's three. The Log's says how many recordings the whole of it holds
- * where the free one already hides some of them; otherwise, and where the read
- * failed, no figure of theirs. Somebody who pressed the four skills on You has
- * them in the last one's place, or the sheet would never say what they asked for.
+ * The app's: the same five. The Log's says how many recordings the whole of it holds
+ * where the free one already hides some of them; otherwise, and where the read failed,
+ * no figure of theirs.
  */
-export function appGives(spine: SpineFacts | null, now: Date, first?: GiveId): Give[] {
+export function appGives(spine: SpineFacts | null, now: Date, first?: GiveId): Given {
   const hides = !!spine && spine.n > 1 && !!spine.first && outsideFreeLog(spine.first, now);
-  const log = hides ? { ...LOG, more: `All ${spine.n} recordings` } : LOG;
-  return led(first === "skills" ? [SKILLS, log, GAMES] : [log, GAMES, BOSS], first);
+  const { three, more } = webGives(false, first);
+  const log = (g: Give) => (g.id === "log" && hides ? { ...g, more: `All ${spine.n} recordings` } : g);
+  return { three: three.map(log), more: more.map(log) };
+}
+
+/** The same said in one sentence, for the line under an offer: "Every recording scored, every game, your whole Log." */
+const SAID: Record<GiveId, string> = { scored: "every recording scored", games: "every game", log: "your whole Log", skills: "four more skills", boss: "any boss topic", video: "you on video" };
+export function givesLine({ three }: Given): string {
+  const s = three.map((g) => SAID[g.id]).join(", ");
+  return `${s[0].toUpperCase()}${s.slice(1)}.`;
 }

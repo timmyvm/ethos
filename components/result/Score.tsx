@@ -6,12 +6,16 @@
  * He is reading their recording when they get here. The line is the one they have
  * just made and he is on the end of it, where the recorder left him, and their words
  * are still over him, where the wait had them. He goes through it once, first word to
- * last, and every filler is caught as he gets to it, in the sentence and on the line,
+ * last, and every um is caught as he gets to it, in the sentence and on the line,
  * in silence, because a slip never has a sound. This is the one place they are counted
  * out. Then the words lift away and it is what it came to: the stars, caught over his
  * paws one at a time, each on its own note and saying what it was for; then the number,
  * what it is held against once it has stopped, and what was counted. A tap brings all
  * of it at once, and the way on comes last.
+ *
+ * And then it can be heard. A finger on an um plays that um; the key with how many there
+ * were plays every one of them, one after another, while he counts them; anywhere else
+ * on the line plays from there (TakeLine.tsx). A star that is pressed says what it is for.
  *
  * After words the support line came up for (`plain`) there is no show: the number is
  * there, and what it is.
@@ -21,31 +25,40 @@
  */
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
-import { Demos, type DemosPose } from "@/components/demos/Demos";
+import { Demos, type DemosHandle, type DemosPose } from "@/components/demos/Demos";
 import { art } from "@/components/press/art";
 import { useShow } from "@/components/press/beats";
 import { comeFrom, titleWas } from "@/components/press/carry";
 import { Foot, Go, TOP } from "@/components/press/Flow";
 import { Key } from "@/components/press/Key";
-import { Line, SLOTS } from "@/components/press/Line";
+import { SLOTS } from "@/components/press/Line";
 import { Reel } from "@/components/press/Reel";
 import { still } from "@/components/press/still";
 import { TheirWords, type Spoken } from "@/components/rep/TheirWords";
+import type { TakeAudio } from "@/components/TakeAudio";
+import { TapTick } from "@/components/ui/TapTick";
 import { clock } from "@/lib/glance";
 import { preloadHaptics } from "@/lib/haptics";
-import { HIS_FEET, numbered } from "@/lib/result-line";
+import { hapticsForCues } from "@/lib/haptic-cues";
+import { HIS_FEET } from "@/lib/result-line";
+import { roomForNumbers, type UmClip } from "@/lib/result-ums";
 import { LOOK_UP_MS, READ_MS, WORDS_GO_MS, lateCues, scoreShow } from "@/lib/score-show";
+import type { Fact, ScoreView } from "@/lib/score-view";
 import type { GlanceWin } from "@/lib/sound-recipes";
-import type { ScoreView } from "@/lib/score-view";
 import { curly } from "@/lib/typeset";
-import { INK } from "./ink";
 import { useHapticCues } from "@/lib/use-haptic-cues";
 import { useSoundCues } from "@/lib/use-sound-cues";
-import { hapticsForCues } from "@/lib/haptic-cues";
+import { INK } from "./ink";
+import { PlayMark } from "./PlayMark";
+import { TakeLine } from "./TakeLine";
+import { useRoom } from "./use-room";
+import { useUms, type Ums } from "./use-ums";
 
 /** where a star comes from: over his left paw, over his head, over his right paw, as parts of his own size */
 const FROM: readonly [number, number][] = [[0.1, 0.14], [0.46, -0.16], [0.74, 0.02]];
 const Rays = () => <span className="burst" aria-hidden="true"><svg viewBox="0 0 100 100">{[0, 60, 120, 180, 240, 300].map((a) => <path key={a} d="M50 6v9" stroke="currentColor" strokeWidth="6" strokeLinecap="round" transform={`rotate(${a + 30} 50 50)`} />)}</svg></span>;
+/** how long the line under the stars says what the one that was pressed is for */
+const SAYS_MS = 2600;
 
 /** A star is caught over his paws, full size, and then goes to its seat. One that a tap brought is in its seat already. */
 function Star({ i, him, quick }: { i: number; him: RefObject<HTMLDivElement | null>; quick: boolean }) {
@@ -68,11 +81,14 @@ function Star({ i, him, quick }: { i: number; him: RefObject<HTMLDivElement | nu
   return <span ref={el} className={quick ? "lit land" : "lit"} data-star={i + 1}><Rays />{art.star}</span>;
 }
 
-export function Score({ view, bars, ums, said, gold, seconds, reads, plain = false, win, pose, name, door = null, busy = false, go, under }: {
+export function Score({ view, bars, places, quiets, clips, take, said, gold, seconds, reads, plain = false, win, pose, name, busy = false, go, under }: {
   view: ScoreView;
-  /** the line they made, and the place of each filler on it, in the order they were said */
+  /** the line they made, the place of each um on it in the order they were said, and where they went quiet */
   bars: readonly number[];
-  ums: readonly number[];
+  places: readonly number[];
+  quiets: ReadonlyMap<number, string>;
+  clips: readonly UmClip[];
+  take: TakeAudio;
   /** what they said, for him to go through */
   said: Spoken;
   /** how much of the line is the minute they reached: it is still gold while he goes through it */
@@ -87,29 +103,34 @@ export function Score({ view, bars, ums, said, gold, seconds, reads, plain = fal
   pose: DemosPose;
   /** what was practised, for somebody who cannot see where they are */
   name: string;
-  /** one more thing that can be opened from here: what Premium does about a day whose scores are used */
-  door?: ReactNode;
   /** the next screen is on its way */
   busy?: boolean;
   go: { label: string; onClick: () => void };
   /** the quiet one under it */
   under: ReactNode;
 }) {
+  const stage = useRef<HTMLDivElement>(null);
   const him = useRef<HTMLDivElement>(null);
+  const demos = useRef<DemosHandle>(null);
+  const words = useRef<HTMLDivElement>(null);
   const row = useRef<HTMLDivElement>(null);
   const head = useRef<HTMLHeadingElement>(null);
-  useLayoutEffect(() => { comeFrom("line", row.current); comeFrom("him", (him.current?.querySelector(".demos") as HTMLElement | null) ?? null); }, []);
+  const [wide, setWide] = useState(361);
+  /* with no number there is more room for him, and nothing else to look at */
+  useRoom(stage, words, row, { most: view.big.kind === "none" ? 250 : 176 });
+  useLayoutEffect(() => { setWide(row.current?.offsetWidth || 361); comeFrom("line", row.current); comeFrom("him", (him.current?.querySelector(".demos") as HTMLElement | null) ?? null); }, []);
   useEffect(() => { head.current?.focus({ preventScroll: true }); preloadHaptics(["starLand", "threeStars", "ding", "newBest", "bossBeaten", "roundWon"]); }, []);
 
   const [over] = useState(titleWas);
+  const ums = useUms(take, clips);
 
   /* once through it */
   const [pass] = useState(() => reads && !still());
   /* the last of a row is always the way on, and this one has none, so its end is there twice */
-  const [readAt] = useState(() => (pass ? [...ums.map((s) => Math.round(((s + 1) / SLOTS) * READ_MS)).sort((a, b) => a - b), WORDS_GO_MS, READ_MS + LOOK_UP_MS, READ_MS + LOOK_UP_MS] : null));
+  const [readAt] = useState(() => (pass ? [...places.map((s) => Math.round(((s + 1) / SLOTS) * READ_MS)).sort((a, b) => a - b), WORDS_GO_MS, READ_MS + LOOK_UP_MS, READ_MS + LOOK_UP_MS] : null));
   const read = useShow(readAt);
-  const done = !pass || read.hurried || read.n > ums.length + 1;
-  const them = done ? ums.length : Math.min(read.n, ums.length);
+  const done = !pass || read.hurried || read.n > places.length + 1;
+  const them = done ? places.length : Math.min(read.n, places.length);
 
   /* and then what it came to: its times are fixed as it starts, from what is known by then */
   const digits = view.big.kind === "none" ? 0 : String(view.big.value).length;
@@ -124,59 +145,91 @@ export function Score({ view, bars, ums, said, gold, seconds, reads, plain = fal
   useSoundCues(cues);
   useHapticCues(cues ? hapticsForCues(cues) : null);
 
-  const line = useMemo(() => ums.slice(0, them), [ums, them]);
-  const pins = useMemo(() => numbered(ums, them), [ums, them]);
-  const caption = factsIn || !starsIn ? view.rest : n ? { text: view.goals[Math.min(n, starsIn) - 1], met: true } : null;
-  const words = view.big.kind === "words";
+  /* a star that is pressed says what it is for, and then the line says its own thing again */
+  const [asked, setAsked] = useState<{ i: number; n: number } | null>(null);
+  useEffect(() => { if (!asked) return; const id = window.setTimeout(() => setAsked(null), SAYS_MS); return () => window.clearTimeout(id); }, [asked]);
+
+  /* he counts them as they go by: his thumb goes down on each, once he has the counter in his paw */
+  const { run } = ums;
+  const [last, setLast] = useState(0);
+  if (run !== null && run !== last) setLast(run);
+  useEffect(() => {
+    if (run === null) return;
+    const id = window.setTimeout(() => demos.current?.beat("click"), run === 1 ? 300 : 0);
+    return () => window.clearTimeout(id);
+  }, [run]);
+
+  const pins = useMemo(() => (roomForNumbers(places, wide) ? new Map(places.map((p) => [p, 0] as const)) : false), [places, wide]);
+  const goal = asked ? { text: view.goals[asked.i], met: asked.i < view.stars } : factsIn || !starsIn ? view.rest : n ? { text: view.goals[Math.min(n, starsIn) - 1], met: true } : null;
+  const { big } = view;
+  const counts = run !== null;
   return (
     <>
       {/* `--q` is a hundredth of the height, as cqh is, less the strips at the top and the foot of the phone where its text is turned up (app/globals.css) */}
-      <div data-glance="" className="flex flex-1 flex-col" style={{ padding: `${TOP} var(--gutter) 0`, minHeight: 0 }}>
+      <div data-glance="" className="score" style={{ paddingTop: TOP }}>
         <h1 ref={head} tabIndex={-1} className="sr-only">{name}</h1>
         <p className="sr-only" role="status">{numberIn ? view.told : ""}</p>
         {/* What is over him: the words he is going through, and then what it came to. */}
-        <div className="relative flex flex-col" style={{ flex: "1 0 auto" }}>
-          {view.stars || view.rest ? (
-            <div data-star-goals="" style={{ visibility: done ? undefined : "hidden" }}>
-              <div className="stars" role="img" aria-label={`${view.stars} of 3 stars`} style={{ marginTop: "min(14px, var(--q) * 1.4)" }}>
-                {view.goals.map((goal, i) => <span key={goal} data-star-goal={i < view.stars ? "met" : ""}>{art.slot}{i < view.stars && n > i ? <Star i={i} him={him} quick={quick} /> : null}</span>)}
+        <div ref={stage} className="score-stage">
+          <div ref={words} className="score-words">
+            {view.stars || view.rest ? (
+              <div data-star-goals="" style={{ visibility: done ? undefined : "hidden" }}>
+                <div className="stars" role="group" aria-label={`${view.stars} of 3 stars`}>
+                  {view.goals.map((what, i) => (
+                    <button key={what} type="button" className="star-seat" data-press="" data-star-goal={i < view.stars ? "met" : ""} aria-label={`Star ${i + 1}, ${i < view.stars ? "yours" : "not yet"}. ${what}`} onClick={() => setAsked((was) => ({ i, n: (was?.n ?? 0) + 1 }))}>
+                      {art.slot}{i < view.stars && n > i ? <Star i={i} him={him} quick={quick} /> : null}<TapTick moment="tap" />
+                    </button>
+                  ))}
+                </div>
+                <p key={asked ? `asked${asked.n}` : goal?.met ? "met" : "next"} className={`score-goal ${goal && (asked || !goal.met) ? "rise" : ""}`} data-met={goal?.met ? "" : undefined}>{goal?.text ?? "\u00a0"}</p>
               </div>
-              <p key={caption?.met ? "met" : "next"} className={`score-goal ${caption && !caption.met ? "rise" : ""}`} data-met={caption?.met ? "" : undefined}>{caption?.text ?? "\u00a0"}</p>
-            </div>
-          ) : null}
-          <div key={numberIn ? "in" : "out"} data-glance-score="" className={numberIn && !quick ? "land" : ""} style={{ transformOrigin: "0 50%", marginTop: "min(18px, var(--q) * 1.9)", visibility: numberIn ? undefined : "hidden" }}>
-            {view.big.kind === "none"
-              ? <p className="topic" style={{ marginBottom: 6 }}>{view.big.title}</p>
-              : <p aria-hidden="true" className="huge" style={{ "--big": digits > 3 ? "min(120px, var(--q) * 15, 31cqw)" : view.more || door ? "min(118px, var(--q) * 14.4, 31cqw)" : "min(158px, var(--q) * 19.5, 41cqw)", color: "var(--ink)" } as CSSProperties}>{plain ? view.big.value : <Reel to={view.big.value} />}</p>}
-            {/* never read before the number it is about */}
-            <div key={underIn ? "said" : "rolling"} className={underIn && digits && !quick ? (view.won ? "land" : "rise") : ""} style={{ visibility: underIn ? undefined : "hidden", transformOrigin: "0 0" }}>
-              <p className={view.won ? "score-under won" : "score-under"} data-up={view.up ? "" : undefined}>{curly(view.under)}</p>
-              {view.more ? <p className="score-more" data-glance-more="">{curly(view.more)}</p> : null}
-              {door}
+            ) : null}
+            <div key={numberIn ? "in" : "out"} data-glance-score="" className={numberIn && !quick ? "land" : ""} style={{ transformOrigin: "0 50%", visibility: numberIn ? undefined : "hidden" }}>
+              {big.kind === "none"
+                ? <p className="score-title">{big.title}</p>
+                : <p aria-hidden="true" className="huge" data-long={digits > 3 ? "" : undefined} style={big.kind === "ums" ? ({ "--hue-ink": "var(--pink-ink)", color: "var(--pink-ink)" } as CSSProperties) : undefined}>{plain ? big.value : <Reel to={big.value} />}</p>}
+              {/* never read before the number it is about */}
+              <div key={underIn ? "said" : "rolling"} className={underIn && digits && !quick ? (view.tone === "won" ? "land" : "rise") : ""} style={{ visibility: underIn ? undefined : "hidden", transformOrigin: "0 0" }}>
+                {view.under ? <p className="score-under" data-tone={view.tone ?? undefined}>{curly(view.under)}</p> : null}
+                {view.more ? <p className="score-more" data-glance-more="">{curly(view.more)}</p> : null}
+              </div>
             </div>
           </div>
           {done ? null : (
-            <div className="once-more" data-gone={read.n > ums.length ? "" : undefined} aria-hidden="true">
+            <div className="once-more" data-gone={read.n > places.length ? "" : undefined} aria-hidden="true">
               <p className="topic" data-size="m">{over}</p>
               <TheirWords said={said} caught={them} pass={{ ms: READ_MS, seconds }} />
             </div>
           )}
+          <div ref={him} className="score-him"><Demos ref={demos} pose={!done ? "listen" : counts ? "count" : factsIn || !starsIn ? pose : "celebrate"} count={last} size="var(--him)" /></div>
         </div>
-        <div ref={him} className="perch"><Demos pose={!done ? "listen" : factsIn || !starsIn ? pose : "celebrate"} size="min(138px, var(--q) * 17)" /></div>
         <div style={{ position: "relative" }}>
-          <Line ref={row} bars={bars} ums={line} counted={pins} hang={HIS_FEET} height="min(96px, var(--q) * 11)" gold={!done ? gold : view.won && underIn ? SLOTS : 0} className={view.won ? "gilds" : ""} tone={done ? "var(--voice-2)" : undefined} label={`Your recording, ${clock(seconds)}`} />
+          <TakeLine ref={row} take={take} ums={ums} clips={clips} places={places} seconds={seconds} bars={bars} hues={done ? quiets : undefined} pins={pins} hang={HIS_FEET} shown={them} height="var(--tall-line)" gold={!done ? gold : view.tone === "won" && underIn ? SLOTS : 0} tone={done ? "var(--voice-2)" : undefined} className={view.tone === "won" ? "gilds" : ""} label={`Your recording, ${clock(seconds)}`} ready={done && !plain} />
           {done ? null : <span className="reads" aria-hidden="true" style={{ "--ms": `${READ_MS}ms` } as CSSProperties} />}
         </div>
-        <div className="ends" aria-hidden="true"><span>0:00</span><span>{clock(seconds)}</span></div>
-        <div className="flex" style={{ minHeight: "min(62px, var(--q) * 8)", margin: "min(14px, var(--q) * 1.6) 0 4px" }}>
-          {done ? (
-            <div className={`flex flex-1 ${factsIn && !quick ? "rise" : ""}`} style={{ visibility: factsIn ? undefined : "hidden" }}>
-              {view.facts.map((f) => <p key={f.label} className="fact"><b style={{ color: INK[f.ink] }}>{f.value}</b>{f.label}</p>)}
+        <div className="score-facts" data-none={!done || view.fact || view.ums || big.kind === "ums" ? undefined : ""}>
+          {!done ? <p className="tip rise" style={{ textWrap: "balance", "--i": 4 } as CSSProperties}>Once more, for the ums.</p> : (
+            <div className={factsIn && !quick ? "rise" : ""} style={{ visibility: factsIn ? undefined : "hidden" }}>
+              {view.ums || big.kind === "ums" ? <Counted ums={ums} n={view.ums?.n ?? (big.kind === "ums" ? big.value : 0)} which={view.ums?.which ?? null} plays={take.playable && clips.length > 0} /> : null}
+              {view.fact ? <One fact={view.fact} /> : null}
             </div>
-          ) : <p className="tip" style={{ textWrap: "balance" }}>Once more, for the ums.</p>}
+          )}
         </div>
       </div>
-      <Foot hidden={!done}>{busy ? <Key busy>{go.label}</Key> : <Go after={0} ready={ready} onClick={go.onClick}>{go.label}</Go>}{under}</Foot>
+      <Foot hidden={!done}>{busy ? <Key busy>{go.label}</Key> : <Go after={0} ready={ready} wants={plain || big.kind === "none" ? undefined : "Adding it up"} onClick={go.onClick}>{go.label}</Go>}{under}</Foot>
     </>
   );
 }
+
+/** How many ums, on the key that plays every one of them, and which they were beside it. While they go by it says how many have. */
+function Counted({ ums, n, which, plays }: { ums: Ums; n: number; /** null where the page has said so in big letters already */ which: string | null; plays: boolean }) {
+  if (!n) return which === null ? null : <p className="score-fact"><span>Not one um</span><small>I listened hard</small></p>;
+  const on = ums.run !== null;
+  return (
+    <div className="score-ums">
+      {plays ? <Key tone="plain" size="s" className="ums-key" data-on={on ? "" : undefined} aria-pressed={on} aria-label={on ? "Stop" : n === 1 ? "Hear it" : `Hear all ${n}, one after another`} onClick={ums.all}><PlayMark on={on} size={11} /><b className="figures-fixed" style={{ minWidth: `${String(n).length}ch` }}>{ums.run ?? n}</b></Key> : <b className="ums-count">{n}</b>}
+      <p>{which ?? (n === 1 ? "Hear it" : "Hear them")}</p>
+    </div>
+  );
+}
+const One = ({ fact }: { fact: Fact }) => <p className="score-fact"><span><b style={{ color: INK[fact.ink] }}>{fact.value}</b> {fact.label}</span><small>{fact.means}</small></p>;

@@ -1006,6 +1006,99 @@ export function playBlips(blips: readonly Blip[]): void {
 }
 
 /* ------------------------------------------------------------------ */
+/* A record under a finger                                             */
+/* ------------------------------------------------------------------ */
+
+/**
+ * The scratch: a band of noise that is as high and as loud as the record is fast.
+ * Its middle is at 700 Hz and 1400 more for every turn a second, 3500 at the most, and
+ * a fifth lower on the way back, which is what makes rubbing one to and fro say two
+ * things. As it runs down after it was let go of it wavers a little, as a deck does.
+ */
+export const SCRATCH = {
+  base: 700, perTurn: 1400, top: 3500, back: 0.8, q: 1.7,
+  /** as loud as it gets, and how many turns a second that takes */
+  loudest: 0.52, atTurns: 2.2,
+  /** with nothing said for this long the finger stands still, and `fall` is how fast it goes then: gone inside 40 ms of it */
+  stillMs: 22, fall: 0.0045,
+  under: 1 / 3,
+} as const;
+
+/** Where the band is and how loud, for a record going `turns` a second (signed), with `wow` of the waver in it, -1 to 1. */
+export function scratchAt(turns: number, wow = 0): { hz: number; gain: number } {
+  const fast = Math.abs(turns);
+  const hz = Math.min(SCRATCH.top, SCRATCH.base + SCRATCH.perTurn * fast) * (turns < 0 ? SCRATCH.back : 1) * (1 + 0.07 * wow);
+  return { hz, gain: fast < 0.02 ? 0 : SCRATCH.loudest * Math.min(1, fast / SCRATCH.atTurns) ** 0.75 };
+}
+
+export interface Scratch {
+  /** how fast it goes round now, in turns a second, as often as that is known. It stops by itself when nobody says. */
+  at(turns: number, wow?: number): void;
+  stop(): void;
+}
+
+/**
+ * Starts one, or null where nothing may sound: Sound off, no tap yet, a mic open, a
+ * recording of theirs playing. `under` is for a record that is being played while it is
+ * turned: then it is laid under the voice, at a third.
+ */
+export function startScratch({ under = false }: { under?: boolean } = {}): Scratch | null {
+  if (typeof document !== "undefined" && document.querySelector("[data-live]")) return null;
+  const c = under ? (readPrefs().sound ? soundContext() : null) : live(false);
+  if (!c || c.state !== "running") return null;
+  try {
+    const m = master(c);
+    comeBack(c, m, c.currentTime);
+    if (!under) ambient();
+    const src = c.createBufferSource();
+    src.buffer = m.noise;
+    src.loop = true;
+    const band = c.createBiquadFilter();
+    band.type = "bandpass";
+    band.Q.value = SCRATCH.q;
+    band.frequency.value = SCRATCH.base;
+    const g = c.createGain();
+    g.gain.value = 0;
+    src.connect(band).connect(g).connect(m.input);
+    src.start();
+    const awake = holdAwake();
+    let over = false;
+    const stop = () => {
+      if (over) return;
+      over = true;
+      sounding.delete(handle);
+      const now = c.currentTime;
+      try {
+        g.gain.cancelScheduledValues(now);
+        g.gain.setTargetAtTime(0, now, SCRATCH.fall);
+        src.stop(now + 0.06);
+      } catch {}
+      awake();
+    };
+    /* `silenceAll` reaches it as it does every other sound */
+    const handle: Playing = { startsAt: c.currentTime, endsAt: c.currentTime + 3600, stop, drop: stop };
+    sounding.add(handle);
+    return {
+      at(turns, wow = 0) {
+        if (over) return;
+        const now = c.currentTime;
+        const { hz, gain } = scratchAt(turns, wow);
+        try {
+          band.frequency.cancelScheduledValues(now);
+          band.frequency.setTargetAtTime(hz, now, 0.008);
+          g.gain.cancelScheduledValues(now);
+          g.gain.setTargetAtTime(gain * (under ? SCRATCH.under : 1), now, 0.007);
+          g.gain.setTargetAtTime(0, now + SCRATCH.stillMs / 1000, SCRATCH.fall);
+        } catch {}
+      },
+      stop,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/* ------------------------------------------------------------------ */
 /* Cues on a moment's clock                                            */
 /* ------------------------------------------------------------------ */
 

@@ -10,10 +10,14 @@ import {
   bestRecording,
   byMonth,
   dayWords,
+  LINE_MOST,
   LOG_BARS,
+  NO_TOPIC,
   lineSaid,
+  logCaption,
   logLine,
   logList,
+  placesFor,
   recordingName,
   recordingTopic,
   recordingTrait,
@@ -65,7 +69,7 @@ describe("recordingName", () => {
     // The boss's one name (#494 review), filed under its topic or not.
     expect(recordingName({ lesson_id: null, mode: "boss" })).toBe("Weekly boss");
     expect(recordingName({ lesson_id: "boss:great-vowel-shift", mode: "daily" })).toBe("Weekly boss");
-    expect(recordingName({ lesson_id: "nope", mode: "daily" })).toBe("Recording");
+    expect(recordingName({ lesson_id: "nope", mode: "daily" })).toBe(NO_TOPIC);
     expect(recordingName({ lesson_id: "upload", mode: "daily" })).toBe("Uploaded recording");
     expect(recordingTopic({ lesson_id: "upload", mode: "daily" })).toBe("Uploaded recording");
   });
@@ -87,7 +91,7 @@ describe("recordingName", () => {
 describe("recordingName, every stored shape", () => {
   it("names a lesson practice, a path item and a game by title", () => {
     expect(recordingName({ lesson_id: "lesson:the-landing:2", mode: "daily" })).toBe("Finish, then go quiet");
-    expect(recordingName({ lesson_id: "pause-1-1", mode: "daily" })).not.toBe("Recording");
+    expect(recordingName({ lesson_id: "pause-1-1", mode: "daily" })).not.toBe(NO_TOPIC);
     expect(recordingName({ lesson_id: "game:qa:x", mode: "daily" })).toBe("Q&A");
   });
 
@@ -114,9 +118,9 @@ describe("recordingName, Today's take and a trait's walk", () => {
     expect(recordingName({ lesson_id: "topic:t4", mode: "daily" })).toBe("Today’s practice");
     expect(recordingName({ lesson_id: "practice:trait-pause", mode: "daily" })).toBe("Pausing");
     expect(recordingName({ lesson_id: "practice:trait-range", mode: "daily" })).toBe("Variety");
-    // An id that names nothing stays a recording.
-    expect(recordingName({ lesson_id: "topic:nope", mode: "daily" })).toBe("Recording");
-    expect(recordingName({ lesson_id: "practice:trait-nope", mode: "daily" })).toBe("Recording");
+    // One that was filed under nothing we can name was still somebody talking: "Recording" is the name of all of them.
+    expect(recordingName({ lesson_id: "topic:nope", mode: "daily" })).toBe(NO_TOPIC);
+    expect(recordingName({ lesson_id: "practice:trait-nope", mode: "daily" })).toBe(NO_TOPIC);
   });
 
   it("gives a trait's walk its trait's tone, and Today's take none", () => {
@@ -233,8 +237,8 @@ describe("recordingTopic", () => {
 
   it("falls back to the recording's name, never an empty or raw id", () => {
     expect(recordingTopic({ lesson_id: "practice:trait-pause", mode: "daily" })).toBe("Pausing");
-    expect(recordingTopic({ lesson_id: "lesson:nope:1", mode: "daily" })).toBe("Recording");
-    expect(recordingTopic({ lesson_id: "topic:nope", mode: "daily" })).toBe("Recording");
+    expect(recordingTopic({ lesson_id: "lesson:nope:1", mode: "daily" })).toBe(NO_TOPIC);
+    expect(recordingTopic({ lesson_id: "topic:nope", mode: "daily" })).toBe(NO_TOPIC);
     expect(recordingTopic({ lesson_id: "game:qa:nope", mode: "daily" })).toBe("Q&A");
     expect(recordingTopic({ lesson_id: null, mode: "boss" })).toBe("Weekly boss");
   });
@@ -251,11 +255,12 @@ describe("recordingTopic", () => {
 });
 
 /*
- * The line of it all: a bar a recording, each as tall as its number, so the same
- * number is always the same height and a climb is seen to climb.
+ * The line of it all: every bar is a recording, as tall as its number and in the
+ * colour of what it was for, so a climb is seen to climb and any of them can be opened.
  */
 describe("logLine", () => {
-  const rows = (n: readonly (number | null)[]) => n.map((ethos_index, i) => ({ id: `r${i}`, created_at: new Date(Date.UTC(2026, 10, 1 + i)).toISOString(), ethos_index }));
+  const rows = (n: readonly (number | null)[], lesson: (i: number) => string | null = () => null) => n.map((ethos_index, i) => ({ id: `r${i}`, created_at: new Date(Date.UTC(2026, 10, 1 + i)).toISOString(), lesson_id: lesson(i), ethos_index }));
+  const tall = (n: readonly number[]) => logLine(rows(n))!.bars.map((b) => b.h);
   /* The look loop's person, oldest first: 611 to 662, their best 690. */
   const WEEKS = [611, 627, 643, 644, 660, 631, 632, 648, 664, 665, 636, 652, 653, 669, 685, 641, 657, 673, 674, 690, 661, 662];
 
@@ -264,67 +269,70 @@ describe("logLine", () => {
     expect(logLine(rows([null, null]))).toBeNull();
   });
 
-  it("is one bar for one recording, with room over it to climb and no best to beat", () => {
+  it("is one bar as tall as the line for one recording, and no best to beat", () => {
     const one = logLine(rows([604]))!;
-    expect(one).toMatchObject({ first: 604, last: 604, best: null, top: null, of: 1 });
-    expect(one.bars).toHaveLength(1);
-    expect(one.bars[0]).toBeGreaterThan(0.25);
-    expect(one.bars[0]).toBeLessThan(0.6);
+    expect(one).toMatchObject({ first: 604, last: 604, top: null, of: 1, places: 7 });
+    expect(one.bars).toMatchObject([{ r: { id: "r0" }, n: 604, h: 1, hue: null }]);
   });
 
-  it("says the numbers at its two ends, and which bar is the best there has been", () => {
+  it("has seven places at first, then always one more than they have filled, and never more than a record holds", () => {
+    expect([1, 3, 6, 7, 12, 44, 45, 372].map((n) => logLine(rows(Array.from({ length: n }, (_, i) => 600 + (i % 9))))!.places)).toEqual([7, 7, 7, 8, 13, 45, 45, 45]);
+    expect(placesFor(0)).toBe(7);
+    expect(LINE_MOST).toBe(45);
+  });
+
+  it("says the numbers at its two ends, and the best is gold and as tall as the line", () => {
     const line = logLine(rows(WEEKS))!;
-    expect(line).toMatchObject({ first: 611, last: 662, best: 19, top: 690, of: 22 });
+    expect(line).toMatchObject({ first: 611, last: 662, top: 690, of: 22 });
     expect(line.bars).toHaveLength(22);
+    expect(line.bars.filter((b) => b.hue === "gold")).toMatchObject([{ n: 690, h: 1 }]);
+  });
+
+  it("is in the colour of the skill each was for, as its record in the list is, and has none where it was for none", () => {
+    const { bars } = logLine(rows([600, 610, 620, 630, 900], (i) => ["lesson:the-cold-open:1", "topic:t4", "lesson:the-landing:2", "boss:crispr", "lesson:the-landing:1"][i]))!;
+    expect(bars.map((b) => b.hue)).toEqual(["pink", null, "blue", null, "gold"]);
   });
 
   it("stands a taller bar on a higher number and the same bar on the same one, whatever is between", () => {
-    const { bars } = logLine(rows(WEEKS))!;
-    for (const [i, a] of WEEKS.entries()) for (const [j, b] of WEEKS.entries()) expect(Math.sign(bars[i] - bars[j])).toBe(Math.sign(a - b));
-    const { bars: two } = logLine(rows([640, 655, 640]))!;
+    const h = tall(WEEKS);
+    for (const [i, a] of WEEKS.entries()) for (const [j, b] of WEEKS.entries()) expect(Math.sign(h[i] - h[j])).toBe(Math.sign(a - b));
+    const two = tall([640, 655, 640]);
     expect(two[0]).toBe(two[2]);
   });
 
-  it("shows a climb as a climb and a flat run as flat, and nobody's lowest as nothing", () => {
-    const climb = logLine(rows([611, 662]))!.bars;
-    expect(climb[1] - climb[0]).toBeGreaterThan(0.2);
-    const flat = logLine(rows([650, 653, 651]))!.bars;
+  it("stands the lowest a third as tall as the best, and a few points apart nearly level", () => {
+    expect(Math.min(...tall([548, 700, 868]))).toBeCloseTo(1 / 3);
+    expect(Math.min(...tall([0, 1000]))).toBeCloseTo(1 / 3);
+    const flat = tall([650, 653, 651]);
     expect(Math.max(...flat) - Math.min(...flat)).toBeLessThan(0.03);
-    for (const n of [[120, 900], [0, 1000], [3, 4], [998, 1000]]) {
-      const { bars } = logLine(rows(n))!;
-      for (const b of bars) { expect(b).toBeGreaterThanOrEqual(0); expect(b).toBeLessThanOrEqual(1); }
-      expect(Math.max(...bars)).toBeGreaterThan(0);
-    }
-    expect(Math.min(...logLine(rows([320, 610, 846]))!.bars)).toBeGreaterThan(0.1);
-    /* on a floor all of a bar is seen, so it starts near the lowest: a month from 590 to 662 is half as tall again at its end, and more */
-    const month = logLine(rows([590, 601, 622, 640, 662]))!.bars;
-    expect(month[4] / month[0]).toBeGreaterThan(2);
+    /* thirty five points down is a slope and not a cliff */
+    expect(Math.min(...tall([690, 684, 677, 681, 669, 662, 655]))).toBeGreaterThan(0.7);
+    /* and a month's climb is seen */
+    expect(tall([611, 662, 690])[0]).toBeLessThan(0.5);
   });
 
   /* It kept the newest forty eight: a year from 548 to 846 was a flat wall under "up 298 since your first". */
-  it("is the whole way from day 1 however many there are: the first by itself, the newest by itself, and the rest shared out", () => {
+  it("is the whole way from day 1 however many there are, and every bar of it is still a recording", () => {
     const year = Array.from({ length: 372 }, (_, i) => Math.round(548 + 298 * (i / 371)));
     const line = logLine(rows(year))!;
-    expect(line.bars).toHaveLength(LOG_BARS);
+    expect(line.bars).toHaveLength(LINE_MOST);
     expect(line).toMatchObject({ first: 548, last: 846, of: 372 });
-    line.bars.forEach((b, i) => { if (i) expect(b, String(i)).toBeGreaterThan(line.bars[i - 1]); });
-    expect(line.bars[LOG_BARS - 1] - line.bars[0]).toBeGreaterThan(0.75);
-    /* one more than there are places for moves nothing by much */
-    const most = Array.from({ length: 48 }, (_, i) => 560 + i * 2);
-    const [at48, at49] = [logLine(rows(most))!, logLine(rows([...most, 656]))!];
-    expect(at49.bars).toHaveLength(48);
-    at48.bars.forEach((b, i) => expect(Math.abs(b - at49.bars[i])).toBeLessThan(0.03));
+    expect([line.bars[0].r.id, line.bars[LINE_MOST - 1].r.id]).toEqual(["r0", "r371"]);
+    for (const [i, b] of line.bars.entries()) {
+      expect(b.n).toBe(year[Number(b.r.id.slice(1))]);
+      if (i) expect(Number(b.r.id.slice(1))).toBeGreaterThan(Number(line.bars[i - 1].r.id.slice(1)));
+    }
   });
 
-  it("stands the best at its own height wherever it falls, and never as the mean of the ones it is with", () => {
-    const n = Array.from({ length: 200 }, (_, i) => (i === 70 ? 900 : 600));
+  it("stands the middle one of a few for all of them, and the best always for itself", () => {
+    const n = Array.from({ length: 200 }, (_, i) => (i === 70 ? 900 : i % 5 === 2 ? 700 : 600));
     const line = logLine(rows(n))!;
-    expect(line.top).toBe(900);
-    expect(line.bars[line.best!]).toBe(1);
-    expect(line.bars.filter((b) => b === 1)).toHaveLength(1);
+    expect(line.bars.filter((b) => b.hue === "gold")).toMatchObject([{ r: { id: "r70" }, n: 900, h: 1 }]);
+    /* one good day in five is not what the week was */
+    expect(line.bars.filter((b) => b.n === 700).length).toBeLessThan(4);
     /* one that is day 1's, or the newest, is at that end */
-    expect(logLine(rows([900, ...Array(60).fill(600)]))).toMatchObject({ best: 0, first: 900, top: 900 });
-    expect(logLine(rows([...Array(60).fill(600), 900]))).toMatchObject({ best: 47, last: 900, top: 900 });
+    expect(logLine(rows([900, ...Array(60).fill(600)]))!.bars[0]).toMatchObject({ n: 900, hue: "gold" });
+    expect(logLine(rows([...Array(60).fill(600), 900]))!.bars[LINE_MOST - 1]).toMatchObject({ n: 900, hue: "gold" });
   });
 
   it("shares every one of them out once, in order, and as evenly as it can", () => {
@@ -343,8 +351,27 @@ describe("logLine", () => {
     const said = (n: number[]) => lineSaid(logLine(rows(n))!);
     expect(said([604])).toBe("One bar, for your first Ethos number");
     expect(said([611, 690, 662])).toBe("A bar for each of your 3 recordings, from 611 to 662. The best is 690");
-    expect(said(Array.from({ length: 372 }, (_, i) => 500 + i))).toBe("A bar for about every 8 of your 372 recordings, day 1 to today, from 500 to 871. The best is 871");
-    expect(said(Array.from({ length: 60 }, (_, i) => 500 + i))).toBe("Your 60 recordings, day 1 to today, from 500 to 559. The best is 559");
+    expect(said(Array.from({ length: 372 }, (_, i) => 500 + i))).toBe("372 recordings in 45 bars, day 1 to now, from 500 to 871. The best is 871");
+  });
+});
+
+/* What stands under the number: how far they have come, and where they have not, the best they have done. */
+describe("logCaption", () => {
+  const says = (n: number[]) => logCaption(logLine(n.map((ethos_index, i) => ({ id: `r${i}`, created_at: new Date(Date.UTC(2026, 10, 1 + i)).toISOString(), lesson_id: null, ethos_index })))!);
+  it("says how far up they are", () => {
+    expect(says([611, 690, 662])).toBe("out of 1000, up 51 since day\u00a01");
+  });
+  it("says their best where they are not up, and never that they are down", () => {
+    expect(says([690, 684, 655])).toBe("out of 1000. Your best is 690.");
+    expect(says([640, 655, 640])).toBe("out of 1000. Your best is 655.");
+    expect(says([640, 610, 640])).toBe("out of 1000. That’s your best.");
+    /* up since day 1, under a line that has come down off a cliff since */
+    expect(says([611, 858, 662])).toBe("out of 1000. Your best is 858.");
+    expect(says([600, 640, 610])).toBe("out of 1000. Your best is 640.");
+    for (const n of [[690, 655], [640, 640], [500, 900, 499], [500, 900, 510]]) expect(says(n)).not.toMatch(/down|under|fell|-\d|−/);
+  });
+  it("gives a first one something to beat", () => {
+    expect(says([604])).toBe("out of 1000. This is the one to beat.");
   });
 });
 
@@ -372,8 +399,7 @@ describe("logList", () => {
   const whole = spine.slice(10).map((r) => ({ ...r, round: { game: "qa", level: 2 } }));
 
   it("lists every recording, past the newest 90 whole reads (#506 review)", () => {
-    const { rows, total, hidden } = logList(spine, whole);
-    expect(total).toBe(100);
+    const { rows, hidden } = logList(spine, whole);
     expect(rows).toHaveLength(100);
     expect(hidden).toBe(0);
     expect(rows[0].id).toBe("r99");
@@ -389,15 +415,14 @@ describe("logList", () => {
   });
 
   it("holds back what the cutoff holds back, all but day one, and counts it", () => {
-    const { rows, hidden, total } = logList(spine, whole, new Date(at(93)).getTime());
+    const { rows, hidden } = logList(spine, whole, new Date(at(93)).getTime());
     expect(rows.map((r) => r.id)).toEqual(["r99", "r98", "r97", "r96", "r95", "r94", "r93"]);
     expect(hidden).toBe(92);
-    expect(total).toBe(100);
   });
 
   it("lists the whole reads when no spine has landed", () => {
     expect(logList([], whole.slice(-3)).rows.map((r) => r.id)).toEqual(["r99", "r98", "r97"]);
-    expect(logList([], []).total).toBe(0);
+    expect(logList([], []).rows).toEqual([]);
   });
 
   /* "In three months you can play day one back" is said to everybody, before
@@ -428,13 +453,13 @@ describe("logList", () => {
     expect(logList(spine.slice(0, 1), [], new Date(at(500)).getTime())).toMatchObject({ rows: [{ id: "r0" }], first: null, hidden: 0 });
   });
 
-  it("counts what is on the record, as Today and You do, and lists the rest without counting it", () => {
+  it("lists one too short to score like any other, and day one is the first with something in it", () => {
     const some = spine.slice(0, 4).map((r, i) => ({ ...r, scorable: i !== 0 && i !== 2 }));
-    expect(logList(some, [])).toMatchObject({ total: 2, dayOne: "r1" });
+    expect(logList(some, []).dayOne).toBe("r1");
     expect(logList(some, []).rows).toHaveLength(4);
-    expect(logList(some.map((r) => ({ ...r, scorable: false })), [])).toMatchObject({ total: 0, dayOne: null, first: null });
+    expect(logList(some.map((r) => ({ ...r, scorable: false })), [])).toMatchObject({ dayOne: null, first: null });
     /* a database from before the column says nothing, and nothing is taken off */
-    expect(logList(spine.slice(0, 4).map((r) => ({ ...r, scorable: null })), []).total).toBe(4);
+    expect(logList(spine.slice(0, 4).map((r) => ({ ...r, scorable: null })), []).dayOne).toBe("r0");
   });
 });
 

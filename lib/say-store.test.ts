@@ -201,15 +201,4 @@ describe("one taken off, once it is no longer offered back", () => {
     await fetchSay();
     expect(calls.map((c) => c.swaps)).toEqual([[C1]]);
   });
-
-  it("an empty list knows it had something on it, though what it had is gone", async () => {
-    const [item] = (await fetchSay()).items;
-    await removeSwap(item);
-    h.words = [];
-    h.pairs = [];
-    expect(await fetchSay()).toMatchObject({ items: [], had: true });
-    g.localStorage = new Memory();
-    resetHeld();
-    expect(await fetchSay()).toMatchObject({ items: [], had: false });
-  });
 });

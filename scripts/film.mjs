@@ -126,7 +126,7 @@ const camera = (async () => {
     const a = now(), r = await cdp.send("Page.captureScreenshot", { format: "jpeg", quality: 92, optimizeForSpeed: true, ...(clip ? { clip } : null) }).catch(() => null), t = (a + now()) / 2;
     if (!r || !part || t < part.from) continue;
     /* it went somewhere else in the middle of it, back to where it was scrolled to: the picture is of neither */
-    if (clip && (await down()) !== clip.y) continue;
+    if ((clip && (await down()) !== clip.y) || !part) continue; /* and the film may have been cut while that was asked */
     const f = `${tmp}/${String(shots.length).padStart(6, "0")}.jpg`;
     writeFileSync(f, Buffer.from(r.data, "base64")); shots.push({ f, t: part.at + t - part.from });
   }

@@ -1,6 +1,6 @@
 /**
- * Everything after a recording, in the live app: the score, what he heard, the groove,
- * the stripe, the one thing asked, Every number, and a recording opened from the Log.
+ * Everything after a recording, in the live app: how a round ended, the score, what he heard,
+ * the groove, the stripe, the one thing asked, Every number, and a recording opened from the Log.
  * It records, presses Stop, and walks out to Today, with the answer from the server
  * standing in for each kind of recording there is. Every screen is a picture, and
  * every number on it is held against the recording it is about. The record on the last of
@@ -20,7 +20,7 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import * as C from "./carried.mjs";
 import * as F from "./look-fixtures.mjs";
-import { BASE, IPHONE, LAUNCH, browserRings, open, phone, playwright, sheet, sleep } from "./phone.mjs";
+import { BASE, LAUNCH, open, phone, playwright, sheet, sleep } from "./phone.mjs";
 
 const argv = process.argv.slice(2);
 const flag = (name, d) => { const i = argv.indexOf(`--${name}`); if (i < 0) return d; const v = argv[i + 1]; if (v === undefined || v.startsWith("--")) { argv.splice(i, 1); return true; } argv.splice(i, 2); return v; };
@@ -69,7 +69,6 @@ const BROKE = { ...HELD, counted: false, best: null, cutIns: [{ ...HELD.cutIns[0
 const RUSH = { v: 1, game: "rush", level: 1, cap: 45, durationS: 38, stoppedBy: "you", lastWord: 37.4, stars: 2, scorable: true, counted: true, best: null, spare: 7.6, landed: true };
 const INTERVIEW = { v: 1, game: "interview", level: 1, cap: 90, durationS: 74, stoppedBy: "you", lastWord: 73, stars: 2, scorable: true, counted: true, best: 665, firstWord: 0.6, inWindow: true, numberAtEnd: null, cutIns: [] };
 /* The day's free one of those two, worked out as lib/games.ts gameOfTheDay does, on the phone's own calendar. */
-const FREE_GAME = ["rush", "interview"][Math.round(Date.parse(`${new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Melbourne" }).format(new Date())}T00:00:00Z`) / 86_400_000) % 2];
 /* spoke five days running, then not yesterday */
 const MISSED = [6, 5, 4, 3, 2].map((ago) => ({ ...F.reps[F.reps.length - 1], id: `run-${ago}`, client_id: `run-${ago}`, scorable: true, created_at: F.dayIso(ago) }));
 /* two days of three-star rounds that held at each level of Q&A: one more day at the third and it is mastered (lib/ladder.ts) */
@@ -101,8 +100,6 @@ const WALKS = {
   "game-lost": { path: "/rep?game=qa&level=1", lesson: "game:qa:q1", body: { ...A, round: BROKE, xp: 10, xpMultiplier: 1 } },
   "game-rush": { path: "/rep?game=rush&q=ru3", lesson: "game:rush:ru3", premium: true, body: { ...A, round: RUSH, xp: 15, xpMultiplier: 1.5 } },
   "game-interview": { path: "/rep?game=interview&q=iv9", lesson: "game:interview:iv9", premium: true, body: { ...A, round: INTERVIEW, xp: 10, xpMultiplier: 1 } },
-  /* the day's free round of a Premium game, spent: what Premium would add comes up over it on the way out */
-  taste: { path: `/rep?game=${FREE_GAME}&q=${FREE_GAME === "rush" ? "ru3" : "iv9"}`, lesson: `game:${FREE_GAME}:${FREE_GAME === "rush" ? "ru3" : "iv9"}`, body: { ...A, round: FREE_GAME === "rush" ? RUSH : INTERVIEW, xp: 10, xpMultiplier: 1 } },
   /* one more day at level 2, and level 3 is open */
   "game-up": { path: "/rep?game=qa&level=2", lesson: "game:qa:q1", games: true, body: { ...A, round: { ...HELD, level: 2 }, xp: 15, xpMultiplier: 1.5 } },
   "game-mastered": { path: "/rep?game=qa&level=3", lesson: "game:qa:q1", rows: [...F.lifeRows(9), ...QA_DAYS], body: { ...took({ stars: 3, fillerCount: 2, fillers: ums(12, 44), repairCount: 0 }), round: { ...HELD, level: 3, stars: 3 }, xp: 20, xpMultiplier: 2 } },
@@ -131,8 +128,8 @@ const WALKS = {
   save: { anonymous: true, letter: "sam@example.com", rows: F.lifeRows(2, "yesterday") },
   tester: { tester: true },
   /* what they were asked to change yesterday, "um" so many times, and what he says came of it (lib/carried-cue.ts) */
-  cue: { asked: 5, answers: "“um” twice, down from 5. That’s the one I asked for." },
-  "cue-again": { asked: 2, answers: "“um” twice, same as last time." },
+  cue: { asked: 5, answers: "2 “um” down from 5" },
+  "cue-again": { asked: 2, answers: "2 “um” the same as last time" },
   /* a better phrase they had saved, said (lib/say.ts proofIn): the fixtures' "making the habit small" is in this one */
   proof: { say: true },
   /* filmed: a headless browser has no pose model, so what the camera made of it is handed over */
@@ -146,8 +143,6 @@ const WALKS = {
   unsaved: { rows: F.lifeRows(3), phone: "granted", push: 502 },
   /* and one that is not heard from again */
   saving: { rows: F.lifeRows(3), phone: "granted", push: "hang" },
-  /* and an iPhone's own browser, which has none until Ethos is on the Home Screen */
-  install: { rows: F.lifeRows(3), ua: IPHONE, rings: { tab: true } },
 };
 
 /* --------------------------------------------------------------- stored recordings */
@@ -159,7 +154,7 @@ const rowOf = (body, o = {}) => ({
   delivery_metrics: null, delivery_moments: [], presence_score: null, boss_topic_id: null, voice: VOICE, ...o,
 });
 const KEPT = { created_at: "2026-12-19T07:12:00Z", lesson_id: "lesson:the-landing:2", audio_path: "reps/x.webm" };
-const CAMERA = { capture_mode: "voice_video", presence_score: 720, delivery_metrics: { presence_score: 720, gesture_rate: 6.4, posture_drift: 0.12, eye_line_pct: 82, head_stability: 0.9 }, delivery_moments: [{ t: 12, note: "0:12, looked down for 3 seconds", kind: "x" }] };
+const CAMERA = { capture_mode: "voice_video", presence_score: 720, delivery_metrics: { presence_score: 720, gesture_rate: 6.4, posture_drift: 0.12, eye_line_pct: 82, head_stability: 0.9 }, delivery_moments: [{ t: 12, seconds: 3, kind: "eyes-down", note: "0:12, looked down for 3 seconds" }, { t: 31, seconds: 24, kind: "hands-gone", note: "0:31, hands out of frame for 24s" }] };
 const STORED = {
   coached: rowOf(A, { ...KEPT, id: "s-coached" }),
   uncoached: rowOf(WALKS.uncoached.body, { ...KEPT, id: "s-uncoached", audio_path: null }),
@@ -181,8 +176,8 @@ const STORED = {
 };
 
 /** What the server says about a word (lib/words.ts), and what became of saving it. */
-const swap = { v: 2, verdict: "swap", replaces: "mistake", alternatives: ["slip", "trap", "wrong turn"], note: "", source: "model" };
-const WORDS = { um: swap, consent: "consent", swap, small: swap, saved: swap, unsaved: swap, phrase: { ...swap, replaces: "the mistake people make", alternatives: ["where most people go wrong", "the usual trap"] }, keep: { ...swap, verdict: "keep", alternatives: [], note: "The plain word is the clearest one here." }, loading: "slow", failed: 500, offline: "off" };
+const swap = { v: 2, verdict: "swap", replaces: "thing", alternatives: ["habit", "truth", "trick"], note: "", source: "model" };
+const WORDS = { um: swap, consent: "consent", swap, saved: swap, unsaved: swap, phrase: swap, keep: { ...swap, verdict: "keep", alternatives: [], note: "The plain word is the clearest one here." }, loading: "slow", failed: 500, offline: "off" };
 
 /**
  * Record, a few seconds, Stop, and the wait is there. A dev server builds a page as it is asked for, and
@@ -241,13 +236,14 @@ const READ = () => {
   const W = document.documentElement.clientWidth;
   return {
     step: flow?.dataset.step ?? null, path: location.pathname,
-    keys: [...document.querySelectorAll(".flow .shelf .key")].filter(seen).map((k) => { const w = document.createRange(); w.selectNodeContents(k); const a = w.getBoundingClientRect(), b = k.getBoundingClientRect(); return { says: k.innerText.trim(), tone: k.dataset.tone ?? "go", off: k.getAttribute("aria-disabled") === "true", fits: !/\n/.test(k.innerText.trim()) && a.height < 34 && a.left >= b.left && a.right <= b.right }; }),
+    keys: [...document.querySelectorAll(".flow :is(.shelf, .flow-stands) .key")].filter(seen).map((k) => { const w = document.createRange(); w.selectNodeContents(k); const a = w.getBoundingClientRect(), b = k.getBoundingClientRect(); return { says: k.innerText.trim(), tone: k.dataset.tone ?? "go", off: k.getAttribute("aria-disabled") === "true", fits: !/\n/.test(k.innerText.trim()) && a.height < 34 && a.left >= b.left && a.right <= b.right }; }),
     said: flow?.querySelector("[data-glance] [role=status]")?.textContent ?? "",
     stars: document.querySelectorAll("[data-star-goals] .lit").length, met: document.querySelectorAll('[data-star-goal="met"]').length,
     pins: document.querySelectorAll("[data-glance] .line [data-um]").length, numbers: [...document.querySelectorAll("[data-glance] .line [data-um] > b")].map((b) => b.textContent),
-    line: document.querySelector("[data-heard] h1")?.textContent ?? "", plays: [...document.querySelectorAll("[data-heard] .flat .key.hear")].map((k) => k.getAttribute("aria-label")),
-    points: { head: [...(document.querySelector("[data-points] h1")?.childNodes ?? [])].filter((e) => !e.classList?.contains("sr-only")).map((e) => e.textContent).join(""), rows: [...document.querySelectorAll("[data-points] .points > li")].map((li) => ({ up: li.dataset.up !== undefined, says: li.querySelector("span:not(.sr-only)")?.textContent.replace(/^(Covered|Missed): /, "") ?? "", seen: !li.querySelector(".invisible") })) },
-    wrongs: [...document.querySelectorAll("[data-wrong] > div")].map((e) => e.innerText.replace(/\s+/g, " ")), under: text("[data-glance] .score-under"), more: text("[data-glance-more]"), gold: /--cut-gold/.test(document.querySelector(".rc-new")?.getAttribute("style") ?? ""),
+    fact: text("[data-glance] .score-fact"), line: document.querySelector("[data-heard] h1")?.textContent ?? "", plays: [...document.querySelectorAll("[data-heard] .play-key")].map((k) => k.getAttribute("aria-label")),
+    round: { how: document.querySelector("[data-round]")?.dataset.round ?? null, title: text("[data-round] h1"), counts: text("[data-round] .round-counts"), dots: document.querySelectorAll("[data-round] .boss-dots > i").length, stood: document.querySelectorAll("[data-round] .boss-dots > [data-up]").length },
+    points: [...document.querySelectorAll("[data-round] .point-list > li:not([data-other])")].map((li) => ({ up: li.dataset.covered !== undefined, truth: li.querySelector("p")?.childNodes[0]?.textContent ?? "", said: li.querySelector(".point-said")?.innerText ?? null })),
+    wrongs: [...document.querySelectorAll(".point-wrong")].map((e) => e.innerText.replace(/\s+/g, " ")), under: text("[data-glance] .score-under"), more: text("[data-glance-more]"), gold: /--cut-gold/.test(document.querySelector(".rc-new")?.getAttribute("style") ?? ""),
     groove: document.querySelector("[data-groove] ~ .rc-deck [role=img], .rc-deck [aria-label]")?.getAttribute("aria-label") ?? "", note: text("[data-groove]"),
     days: (document.querySelector("[data-results][data-step=stripe] h1")?.textContent ?? document.querySelector("[data-results][data-step=stripe] .huge")?.textContent ?? "").match(/\d+/)?.[0] ?? null,
     scrolls: document.scrollingElement.scrollHeight > innerHeight + 1,
@@ -263,8 +259,7 @@ async function walk(name, { w, h, theme, at }) {
   F.session.user.is_anonymous = !!s.anonymous; F.session.user.new_email = s.letter;
   /* somebody who has been asked for an account already is never asked again, so whoever is asked here has not been */
   F.gamesMode.on = !!s.games; F.sayMode.on = !!s.say;
-  const { context, page, said } = await phone(browser, { w, h, theme, scale: 1.5, ua: s.ua });
-  if (s.rings) await context.addInitScript(browserRings, s.rings);
+  const { context, page, said } = await phone(browser, { w, h, theme, scale: 1.5 });
   /* somebody else's edit is not sent to the page: it dropped what was on it, half way through a walk */
   await context.routeWebSocket(/webpack-hmr/, () => {});
   await C.holdable(context);
@@ -275,7 +270,7 @@ async function walk(name, { w, h, theme, at }) {
   if (s.till) await context.route("**/rest/v1/coin_ledger**", (r) => (r.request().method() === "POST" ? r.fulfill(F.json(r.request().postDataJSON().map((_, i) => ({ id: `c${i}` })), 201)) : r.fallback()));
   /* the days off that were spent, by how many days ago; with none of them bought or held, a missed day is a missed day */
   if (s.off) await context.route(/supabase\.local\/rest\/v1\/(streak_freezes|coin_ledger)/, (r) => r.fulfill(F.json(/streak_freezes/.test(r.request().url()) ? s.off.map((ago) => ({ used_on: new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Melbourne" }).format(new Date(Date.now() - ago * 86_400_000)) })) : [])));
-  if (s.camera) await context.addInitScript(() => { globalThis.__ethosLookPresence = { scorable: true, metrics: { presenceScore: 720, gestureRate: 6.4, postureDrift: 0.12, headStability: 0.9, eyeLinePct: 82, headLift: null, neckGap: null }, moments: [{ t: 12, note: "0:12, looked down for 3 seconds" }] }; });
+  if (s.camera) await context.addInitScript(() => { globalThis.__ethosLookPresence = { scorable: true, metrics: { presenceScore: 720, gestureRate: 6.4, postureDrift: 0.12, headStability: 0.9, eyeLinePct: 82, headLift: null, neckGap: null }, moments: [{ t: 12, seconds: 3, kind: "eyes-down", note: "0:12, looked down for 3 seconds" }, { t: 31, seconds: 24, kind: "hands-gone", note: "0:31, hands out of frame for 24s" }] }; });
   if (s.premium) F.profile.premium = true;
   if (s.asked) await context.addInitScript((kept) => localStorage.setItem("ethos.cue", JSON.stringify(kept)), { uid: "u1", state: { v: 1, cue: { kind: "filler", word: "um", from: s.asked, last: s.asked, givenOn: F.dayIso(1).slice(0, 10), answeredOn: null, tries: 0, line: { text: "The thing about habits is, ‖ they compound.", at: 2.7 } }, aside: [], at: F.dayIso(1) } });
   await context.route("**/api/tester/collect", F.collectRoute);
@@ -299,11 +294,11 @@ async function walk(name, { w, h, theme, at }) {
       if (!was) { if (await page.$("[data-record]")) throw new Error("the page was opened again under it (a dev server that built something): run this one again"); break; }
       const [step, told] = was.split(" ");
       seen.push(step);
-      /* the boss's points, half way through him going through them */
-      if (step === "points") { await sleep(2300); await shot("points going"); }
+      /* the boss, half way through losing his footing */
+      if (step === "round" && s.topic && !s.unchecked) { await sleep(1900); await shot("round going"); }
       /* a tap brings all of it, and the way on is the last to come */
       await sleep(700); await page.mouse.click(w / 2, 14);
-      await page.waitForFunction(() => { const k = [...document.querySelectorAll(".flow .shelf .key")][0]; return !k || k.getAttribute("aria-disabled") !== "true"; }, null, { timeout: 9000 }).catch(() => hold(false, `${step}: the key never came on`));
+      await page.waitForFunction(() => { const k = [...document.querySelectorAll(".flow :is(.shelf, .flow-stands) .key")][0]; return !k || k.getAttribute("aria-disabled") !== "true"; }, null, { timeout: 9000 }).catch(() => hold(false, `${step}: the key never came on`));
       await sleep(1100);
       const is = await page.evaluate(READ);
       await shot(told && told !== "ask" ? `${step} ${told}` : step);
@@ -312,33 +307,38 @@ async function walk(name, { w, h, theme, at }) {
       hold(!is.wide, `${step}: wider than the phone`); hold(!is.scrolls, `${step}: the page itself scrolls`);
       hold(is.keys.filter((k) => ["go", "royal"].includes(k.tone)).length <= 1, `${step}: more than one key in colour (${is.keys.map((k) => k.says).join(", ")})`);
       hold(is.keys.every((k) => k.fits), `${step}: the words of a key do not fit on it in one line (${is.keys.filter((k) => !k.fits).map((k) => k.says).join(", ")})`);
-      if (step === "points") {
-        const { head, rows } = is.points, { truth } = s.topic, quotes = new Map(body.accuracy.claims.filter((c) => c.verdict === "supported").map((c) => [c.point, c.quote]));
-        hold(rows.length === truth.length && rows.every((r) => r.seen), `${rows.filter((r) => r.seen).length} of ${truth.length} points said`);
-        hold(rows.filter((r) => r.up).length === s.covered && head === (s.covered === truth.length ? `All ${truth.length} points` : s.covered ? `${s.covered} of ${truth.length} points` : `None of the ${truth.length} points`), `${rows.filter((r) => r.up).length} standing under “${head}”`);
-        const plain = (x) => x.replace(/[^\p{L}\p{N} ]/gu, "").replace(/\s+/g, " ").trim();
-        rows.forEach((r, i) => { const want = body.accuracy.covered.includes(i) ? (quotes.get(i) ?? truth[i]) : truth[i]; hold(plain(want).startsWith(plain(r.says)), `point ${i + 1} says “${r.says}”`); });
+      if (step === "round" && s.topic) {
+        const { truth } = s.topic, { how, title, counts, dots, stood } = is.round, plain = (x) => x.replace(/[^\p{L}\p{N} ]/gu, "").replace(/\s+/g, " ").trim();
+        hold(how === (s.won ? "won" : "lost") && title === (s.unchecked ? "I couldn’t check your points this time" : s.won ? "You beat him" : "He’s still standing"), `the boss ends on “${title}” (${how})`);
+        hold(dots === truth.length && stood === (s.unchecked ? 0 : s.covered), `${stood} of ${dots} dots standing for ${s.covered} of ${truth.length}`);
+        if (!s.unchecked) {
+          const quotes = new Map(body.accuracy.claims.filter((c) => c.verdict === "supported").map((c) => [c.point, c.quote]));
+          hold(counts.toLowerCase().startsWith(s.covered === truth.length ? `all ${truth.length} points` : s.covered ? `${s.covered} of ${truth.length} points` : `none of the ${truth.length} points`), `under it “${counts}”`);
+          hold(is.points.length === truth.length && is.points.every((r, i) => plain(r.truth) === plain(truth[i]) && r.up === body.accuracy.covered.includes(i)), `the points read “${is.points.map((r) => `${r.up ? "+" : "-"}${r.truth.slice(0, 18)}`).join(" / ")}”`);
+          is.points.forEach((r, i) => { const said = quotes.get(i); hold(said ? r.said !== null && plain(said).startsWith(plain(r.said)) : r.said === null, `point ${i + 1} quotes “${r.said}”`); });
+          hold(is.wrongs.length === s.wrong.length && s.wrong.every((x) => is.wrongs.some((w) => w.includes(x.quote.slice(0, 20)) && w.includes(x.why.slice(0, 20)))), `what was wrong reads “${is.wrongs.join(" / ")}”`);
+        }
       }
-      if (step === "heard" && s.topic && !s.unchecked) hold(is.wrongs.length === s.wrong.length && s.wrong.every((x, i) => is.wrongs[i].includes(x.quote.slice(0, 20)) && is.wrongs[i].includes(x.why.slice(0, 20))), `what was wrong reads “${is.wrongs.join(" / ")}”`);
-      if (step === "heard" && s.asked) hold(is.line === s.answers, `yesterday's one thing is answered with “${is.line}”`);
+      if (step === "round" && !s.topic) { const won = !!body.round && /game(-rush|-interview|-up|-mastered)?$/.test(name); hold(is.round.how === (won ? "won" : "lost") && is.round.title.length > 0, `the round is ${is.round.how}: “${is.round.title}”`); }
+      if (step === "score" && s.asked) hold(is.fact === s.answers, `yesterday's one thing is answered with “${is.fact}”`);
+      /* and after a round he has nothing more to say, unless they said a phrase they had saved */
+      if (step === "heard" && (s.say || body.round)) hold(is.line === "You said it", `a phrase they had saved is met with “${is.line}”`);
       if (step === "groove" && s.topic) hold(is.gold === !!s.won, `its groove is ${is.gold ? "gold" : "not gold"}`);
-      if (step === "score" && s.topic && body.scorable !== false) { hold((is.under === "Boss beaten") === !!s.won, `under the number: “${is.under}”`); hold(/couldn’t check the points/.test(is.more) === !!s.unchecked, `and “${is.more}”`); }
+      if (step === "score" && s.topic && body.scorable !== false) hold((is.under === "You beat him") === !!s.won, `under the number: “${is.under}”`);
       if (step === "score") {
         const scored = body.scorable !== false, quiet = name === "support"; const m = body.metrics;
         hold(is.stars === (scored && !quiet ? m.stars : 0) && is.met === is.stars, `${is.stars} stars lit and ${is.met} goals met, of ${m.stars}`);
         hold(is.pins === (quiet ? 0 : m.fillerCount) || !scored, `${is.pins} marks on the line for ${m.fillerCount} fillers`);
-        /* a number on every one of them, or one number, which is how many there are */
-        hold(!scored || quiet || !m.fillerCount || (is.numbers.length === m.fillerCount && is.numbers.every((x, i) => x === String(i + 1))) || (is.numbers.length === 1 && is.numbers[0] === String(m.fillerCount)), `the line is numbered ${is.numbers.join(", ")} for ${m.fillerCount} fillers`);
-        hold(!scored ? is.said.startsWith(`${m.substance.wordCount} words`) : body.ethosIndex === null ? !/Your Ethos number, \d/.test(is.said) : is.said.includes(`Your Ethos number, ${body.ethosIndex} of 1000`), `the score says “${is.said}”`);
+        /* a number on every one of them, or on none where they come too thick for it */
+        hold(!scored || quiet || !is.numbers.length || (is.numbers.length === m.fillerCount && is.numbers.every((x, i) => x === String(i + 1))), `the line is numbered ${is.numbers.join(", ")} for ${m.fillerCount} fillers`);
+        hold(!scored ? is.said.includes(`${m.substance.wordCount} words. It takes 20.`) : body.ethosIndex === null ? !/Your Ethos number, \d/.test(is.said) : is.said.includes(`Your Ethos number, ${body.ethosIndex} of 1000`), `the score says “${is.said}”`);
         if ((SHEET || s.camera) && scored && !quiet) { await page.locator("[data-glance-door]").click(); await sleep(900); await shot("every number");
           /* and down it, a screen at a time */
           if (SHEET) for (let k = 2, more = true; more && k < 8; k++) { more = await page.evaluate(() => { const el = [...document.querySelectorAll("[role=dialog] *")].find((x) => x.scrollHeight > x.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(x).overflowY)); if (!el) return false; const was = el.scrollTop; el.scrollTop += el.clientHeight - 90; return el.scrollTop > was + 4; }); if (more) { await sleep(350); await shot(`every number ${k}`); } }
-          if (s.camera) { await page.locator("[data-presence]").scrollIntoViewIfNeeded(); await sleep(300); await shot("what the camera saw"); hold((await page.locator("[data-presence]").innerText()).includes("720") === !!s.premium, s.premium ? "the camera's number is missing" : "the camera's number is given away"); } hold((await page.locator('[data-row="fillers"] .num > b').innerText()) === String(m.fillerCount), "the sheet counts other fillers"); await page.locator("[data-look=sheet-done]").click(); await sleep(600); }
-        /* one with no score has a way to its sound and its words, and they are on the same sheet */
-        if (SHEET && !scored && (await page.locator("[data-glance-door]").count())) { await page.locator("[data-glance-door]").click(); await sleep(900); await shot("every number"); await page.locator("[data-look=sheet-done]").click(); await sleep(600); }
+          if (s.camera) { const saw = page.locator("[data-presence]"); if (await saw.count()) { await saw.scrollIntoViewIfNeeded(); await sleep(300); await shot("what the camera saw"); } hold(((await saw.count()) ? await saw.innerText() : "").includes("720") === !!s.premium, s.premium ? "the camera's number is missing" : "the camera's number is given away"); } hold((await page.locator('[data-row="fillers"] > button > b').innerText()) === String(m.fillerCount), "the sheet counts other fillers"); await page.locator("[data-look=sheet-done]").click(); await sleep(600); }
       }
-      if (step === "heard") { const times = [...body.metrics.fillers, ...body.metrics.pauses, ...(body.words ?? []).map((x) => ({ t: x.start }))].map((x) => `${Math.floor(x.t / 60)}:${String(Math.floor(x.t % 60)).padStart(2, "0")}`); hold(is.plays.every((p) => /from the start|cut in/.test(p) || times.some((t) => p.includes(t))), `plays a second nothing was counted at (${is.plays.join(", ")})`); }
-      if (step === "groove") { const n = (F.repsMode.rows ?? [...F.reps, ...F.extraReps]).filter((r) => r.scorable !== false).length; /* the fixtures' rounds and phrases bring recordings of their own, which this does not count */ hold(s.games || s.say || is.groove.includes(`Recording ${n},`), `“${is.groove}” for ${n} recordings`); }
+      if (step === "heard") { const times = [...body.metrics.fillers, ...body.metrics.pauses, ...(body.words ?? []).map((x) => ({ t: x.start }))].map((x) => `${Math.floor(x.t / 60)}:${String(Math.floor(x.t % 60)).padStart(2, "0")}`); hold(is.plays.every((p) => /^Play the same/i.test(p) || times.some((t) => p.includes(t))), `plays a second nothing was counted at (${is.plays.join(", ")})`); }
+      if (step === "groove") { const n = (F.repsMode.rows ?? [...F.reps, ...F.extraReps]).filter((r) => r.scorable !== false).length; /* the fixtures' rounds and phrases bring recordings of their own, which this does not count */ hold(s.games || s.say || new RegExp(`recording ${n}\\b`, "i").test(is.groove), `“${is.groove}” for ${n} recordings`); }
       /* The orange key is the way on. Another recording is only ever on it where that is what they are in the middle of (lib/way-on.ts). */
       if (["score", "heard", "groove"].includes(step)) hold(body.scorable === false || (is.keys[0]?.says === (step === "groove" && s.lastKey ? s.lastKey : "Continue") && is.keys[0].tone === "go"), `${step}: the orange key says “${is.keys[0]?.says}”`);
       if (name === "support") hold(is.keys.length === 1, `${step}: asks for more than the way home (${is.keys.map((k) => k.says).join(", ")})`);
@@ -346,9 +346,9 @@ async function walk(name, { w, h, theme, at }) {
       /* from the last press on it until the next page is there, it is the stripe or what comes after it, and never a record they have already seen (on the way to Today the record is what comes after it, lib/result-steps.ts HOME) */
       if (step === "stripe" && seen.includes("groove")) await page.evaluate(() => { window.__back = null; const look = () => { if (document.querySelector("[data-results] [data-groove]")) window.__back = "the record came back after the stripe"; if (location.pathname.startsWith("/rep")) requestAnimationFrame(look); }; look(); });
       /* yes to the reminder, once; everything else is left the quiet way, where there is one */
-      const leave = is.keys.findIndex((k) => /^(Done for|Not now|Later|Skip)/.test(k.says));
+      const leave = is.keys.findIndex((k) => /^(Done for|Not now|Later|Leave it|Skip)/.test(k.says));
       const last = step === "groove" ? (await C.hold(page), await C.drawn(page)) : null;
-      await page.locator(".flow .shelf .key").nth(step === "reminder" && told === "ask" ? 0 : Math.max(leave, 0)).click({ timeout: 5000 }).catch(() => hold(false, `${step}: could not go on`));
+      await page.locator(".flow :is(.shelf, .flow-stands) .key").nth(step === "reminder" && told === "ask" ? 0 : Math.max(leave, 0)).click({ timeout: 5000 }).catch(() => hold(false, `${step}: could not go on`));
       /* home from the record: the same one, in the same place, seen once (components/press/carry.ts). Half a minute at the most, as below */
       if (last && (await page.waitForFunction((step) => window.__carried || document.querySelector("[data-results]")?.dataset.step !== step, step, { timeout: 33_000 }).then(() => page.evaluate(() => window.__carried), () => false))) {
         for (const ms of [0, 90, 200]) {
@@ -358,7 +358,6 @@ async function walk(name, { w, h, theme, at }) {
         }
       }
       if (last) await C.letGo(page).catch(() => {});
-      if (name === "taste" && !seen.includes("taste") && (await page.waitForSelector('[role=dialog][aria-label="Premium"]', { timeout: 3500 }).then(() => true, () => false))) { seen.push("taste"); await sleep(1200); await shot("taste"); await page.keyboard.press("Escape"); await page.waitForSelector('[role=dialog][aria-label="Premium"]', { state: "detached", timeout: 6000 }).catch(() => hold(false, "taste: the sheet stays")); }
       /* a dev server can take half a minute to build the page they are going to, and until it is there this one stays */
       for (let k = 0; k < 110; k++) { await sleep(300); const now = await mark(); if (now !== was && (s.push === "hang" || !/saving/.test(now ?? ""))) break; }
       const back = await page.evaluate(() => window.__back ?? null).catch(() => null); hold(!back, back);
@@ -366,8 +365,8 @@ async function walk(name, { w, h, theme, at }) {
     hold(asks.size <= 1, `${[...asks].join(" and ")} asked on the way out`);
     if (name === "support") hold(seen.join() === "score,groove", `after the support line: ${seen.join(", ")}`);
     if (s.sells || name === "save") hold(seen.includes(s.sells ? "since" : "save"), `${s.sells ? "since day one" : "the save wall"} never came: ${seen.join(", ")}`);
-    if (name === "taste") hold(seen.includes("taste"), `what Premium adds never came: ${seen.join(", ")}`);
-    if (s.topic) { const scored = body.scorable !== false; hold(seen.includes("points") === (scored && !s.unchecked) && seen.includes("heard") === (scored && (!!s.unchecked || s.wrong.length > 0)), `after a boss: ${seen.join(", ")}`); }
+    if (s.topic) { const scored = body.scorable !== false; hold(seen.includes("round") === scored && !seen.includes("heard"), `after a boss: ${seen.join(", ")}`); }
+    if (body.round) hold(seen[0] === "round" && seen[1] === "score", `after a round: ${seen.join(", ")}`);
     await sleep(700); hold(!(await page.$("[data-results]")), "never got home");
   } catch (e) { hold(false, e.message.split("\n")[0]); await shot("stuck").catch(() => {}); }
   for (const x of new Set(said)) if (!(s.push && /api\/push/.test(x))) wrong.push(`${at}: ${x}`);
@@ -376,8 +375,9 @@ async function walk(name, { w, h, theme, at }) {
 
 /**
  * The wait: the server has the recording and its words, and is not heard from again. It
- * is never still, it never counts the ums, and once the recording is safe there is a way
- * off it, which goes. Words the support line comes up for bring it up here.
+ * is never still, its title never changes, it never counts the ums, the cross is on it from
+ * the first second and goes, and after a while it says that they may. Words the support line
+ * comes up for bring it up here.
  */
 async function wait(name, { w, h, theme, at }) {
   F.repsMode.rows = null; F.extraReps.length = 0; F.testerMode.tester = false; F.session.user.is_anonymous = false; F.gamesMode.on = false; F.sayMode.on = false;
@@ -395,7 +395,7 @@ async function wait(name, { w, h, theme, at }) {
     const hair = document.querySelector(".reads"), left = () => (hair?.isConnected ? hair.getBoundingClientRect().left : 0), from = left();
     await new Promise((r) => setTimeout(r, 1300));
     const shown = (e) => { const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 0 && getComputedStyle(e).visibility !== "hidden"; };
-    return { moved: Math.abs(left() - from) > 2, says: [...document.querySelectorAll(".wait-says p")].filter(shown).map((p) => p.innerText.trim()).join(" "), out: [...document.querySelectorAll(".flow .shelf .key")].filter(shown).map((k) => k.innerText.trim()), marked: document.querySelectorAll(".wait-words [data-caught], .wait-words .um").length, words: document.querySelector(".wait-words p")?.innerText ?? "" };
+    return { moved: Math.abs(left() - from) > 2, says: [...document.querySelectorAll(".wait-says p")].filter(shown).map((p) => p.innerText.trim()).join(" "), title: document.querySelector(".wait .topic")?.innerText ?? "", out: [...document.querySelectorAll(".flow-bar .ico")].filter(shown).map((k) => k.getAttribute("aria-label") ?? ""), marked: document.querySelectorAll(".wait-words [data-caught], .wait-words .um").length, words: document.querySelector(".wait-words p")?.innerText ?? "" };
   });
   try {
     await recorded(page, undefined, said);
@@ -406,9 +406,9 @@ async function wait(name, { w, h, theme, at }) {
       await page.locator("[data-look=support-sheet] .key").last().click(); await sleep(700);
     }
     const lines = [];
-    for (const s of [7, 15, 20, 25, 29]) { await until(s); const is = await look(); lines.push(is.says); if (s !== 25) await shot(`${s}s`); hold(is.moved, `stands still at ${s} s`); hold(!is.marked && !/\d+ (um|filler)s?\b/.test(is.says), `the ums are counted at ${s} s (${is.says})`); hold(heavy ? !is.words : is.words.length > 40, `${heavy ? "" : "none of "}their words at ${s} s`); hold(s < 12 || (is.out.length === 1 && /Today/.test(is.out[0])), `no way off it at ${s} s (${is.out.join(", ")})`); }
-    hold(new Set(lines).size === lines.length, `says the same thing twice (${lines.join(" | ")})`);
-    await page.locator(".flow .shelf .key").last().click();
+    for (const s of [7, 15, 20, 25, 30]) { await until(s); const is = await look(); lines.push(is.says); if (s !== 25) await shot(`${s}s`); hold(is.moved, `stands still at ${s} s`); hold(!is.marked && !/\d+ (um|filler)s?\b/.test(is.says), `the ums are counted at ${s} s (${is.says})`); hold(heavy ? !is.words : is.words.length > 40, `${heavy ? "" : "none of "}their words at ${s} s`); hold(is.title === "Got all of that", `its title is “${is.title}” at ${s} s`); hold(is.out.length === 1 && /Today/.test(is.out[0]), `no way off it at ${s} s (${is.out.join(", ")})`); }
+    hold(lines.some((l) => /Go if you like/.test(l)) && new Set(lines).size > 1, `never says that they may go (${lines.join(" | ")})`);
+    await page.locator(".flow-bar .ico").click();
     hold(await page.waitForFunction(() => location.pathname === "/", null, { timeout: 25_000 }).then(() => true, () => false), "its way off goes nowhere");
   } catch (e) { hold(false, e.message.split("\n")[0]); await shot("stuck").catch(() => {}); }
   for (const x of new Set(said)) wrong.push(`${at}: ${x}`);
@@ -437,34 +437,37 @@ async function stored(name, { w, h, theme, at }) {
     if (which === "unsaved") await context.route("**/rest/v1/saved_words**", (r) => (r.request().method() === "POST" ? r.abort() : r.fallback()));
   }
   try {
-    const there = which === "loading" && kind === "stored" ? ".skeleton" : which === "failed" && kind === "stored" ? "main [role=alert]" : which === "missing" ? "[data-missing]" : "[data-stored]";
+    const there = which === "loading" && kind === "stored" ? "[data-stored=waits]" : which === "failed" && kind === "stored" ? "main [role=alert]" : which === "missing" ? "[data-missing]" : '[data-stored=""]';
     for (let i = 0; ; i++) {
       try { await page.goto(`${BASE}/rep/${row?.id ?? (which === "missing" ? "nope" : "rep-22")}`, { waitUntil: "domcontentloaded" }); await page.waitForSelector(there, { timeout: 15_000 }); break; } catch (e) { if (i === 2) throw e; said.length = 0; await sleep(3000); }
     }
     await sleep(1300);
     if (which === "support" && kind === "stored") {
       hold(!!(await page.$("[data-look=support-sheet]")), "the support line never comes up"); await shot("sheet"); await page.locator("[data-look=support-sheet] .key").last().click(); await sleep(700);
-      const is = await page.evaluate(() => { const d = document.querySelector("[data-stored]"); return { won: d.querySelectorAll(".stars, [data-star], [data-um]").length, again: d.querySelectorAll('a[href^="/lessons/"]').length, says: d.innerText.replace(/\s+/g, " ") }; });
+      const is = await page.evaluate(() => { const d = document.querySelector("[data-stored]"); return { won: d.querySelectorAll(".stars, [data-star], [data-um], [data-word-mark], [data-band-word]").length, again: d.querySelectorAll('a[href^="/lessons/"]').length, says: d.innerText.replace(/\s+/g, " ") }; });
       hold(!is.won, "stars or ums are counted at them"); hold(!is.again, "the practice is offered to them again"); hold(!/best yet|over your usual|under your usual|next star|slips?\b|Match|How it came across/i.test(is.says), `it is marked (${is.says.slice(0, 160)})`);
     }
     const wide = (await page.evaluate(READ)).wide;
     hold(!wide, "wider than the phone");
     if (kind === "stored") await shot(which, !!row);
     if (row && kind === "stored") {
-      const says = await page.evaluate(() => ({ number: document.querySelector("[data-stored]").innerText, fillers: document.querySelector('[data-row="fillers"] .num > b')?.innerText }));
+      const says = await page.evaluate(() => ({ number: document.querySelector("[data-stored]").innerText, fillers: document.querySelector('[data-row="fillers"] > button > b')?.innerText }));
       if (row.ethos_index !== null) hold(says.number.includes(String(row.ethos_index)), `never says ${row.ethos_index}`);
       if (row.scorable) hold(says.fillers === String(row.filler_count), `says ${says.fillers} fillers of ${row.filler_count}`);
     }
-    if (which === "broken") hold((await page.locator("[data-player] [role=alert]").count()) === 1 && (await page.locator("[data-player] .key").count()) === 0, "a sound that will not play has a key that does nothing");
+    /* the record is lit until it is asked for its sound, and then it says what became of it, with a way to ask again */
+    if (which === "broken") { await page.locator(".take-record .tr-disc").click(); await page.waitForSelector(".take-record .tr-none", { timeout: 9000 }).catch(() => {}); await sleep(300); await shot("pressed"); hold(/didn’t load. Try again/.test(await page.locator(".take-record").innerText()) && (await page.locator(".take-record button.tr-disc").count()) === 0, "a sound that will not play has a key that does nothing"); }
     if (which === "deleted") {
-      await page.locator("[data-delete]").scrollIntoViewIfNeeded(); await page.locator("[data-delete]").click(); await sleep(600); await shot("asked");
-      const yes = page.locator("[role=dialog] .key, [role=alertdialog] .key").first(); if (await yes.count()) { await yes.click(); await sleep(900); await shot("deleted"); }
-      hold(!!(await page.$("[data-deleted]")), "nothing says it is gone");
+      await page.locator("[data-delete]").scrollIntoViewIfNeeded(); await page.locator("[data-delete] button").click(); await sleep(600); await shot("asked");
+      await page.locator("[role=alertdialog] .key, [role=dialog] .key").first().click();
+      /* it is of something that is not there any more: the Log is, with a way to take it back */
+      hold(await page.waitForFunction(() => location.pathname === "/history", null, { timeout: 25_000 }).then(() => true, () => false), "its page stays when it is gone");
+      await page.waitForSelector("[data-strip=undo]", { timeout: 9000 }).catch(() => hold(false, "nothing says it is gone")); await sleep(700); await shot("deleted");
     }
     if (kind === "word") {
       /* a filler opens nothing: it is played where it stands, and is lit while it sounds */
-      if (which === "um") { await page.locator(".words [data-word-mark=filler][role=button]").first().click(); await page.waitForSelector(".words [data-word-mark=filler][data-lit]", { timeout: 6000 }).catch(() => hold(false, "the um they pressed never lights")); await shot(which); }
-      else { if (which === "offline") { await context.setOffline(true); await sleep(200); } await page.locator(`.words .tw[data-word-key=${which === "small" ? "the" : "mistake"}]`).first().click(); await page.waitForSelector(which === "consent" ? "[data-ai-consent]" : "[role=dialog]", { timeout: 6000 }); await sleep(1100); await shot(which); }
+      if (which === "um") { await page.locator(".words [data-word-mark=filler][role=button]").first().click(); await page.waitForSelector(".words [data-word-mark=filler][data-now]", { timeout: 6000 }).catch(() => hold(false, "the um they pressed never lights")); await shot(which); }
+      else { if (which === "offline") { await context.setOffline(true); await sleep(200); } /* the first that is underlined is a word of theirs, and the second a phrase he has a better way to say already */ await page.locator(".words [data-better]").nth(which === "phrase" ? 1 : 0).click(); await page.waitForSelector(which === "consent" ? "[data-ai-consent]" : "[role=dialog]", { timeout: 6000 }); await sleep(1100); await shot(which); }
       if (["saved", "unsaved"].includes(which)) { await page.locator("[role=dialog] [aria-pressed=false]").first().click(); await sleep(900); await shot(`${which} pressed`); hold(which === "saved" ? (await page.locator("[role=dialog] [aria-pressed=true]").count()) === 1 : (await page.locator("[role=dialog] [role=alert]").count()) === 1, `a save that ${which === "saved" ? "worked does not say so" : "failed does not say so"}`); }
     }
   } catch (e) { hold(false, e.message.split("\n")[0]); await shot("stuck").catch(() => {}); }

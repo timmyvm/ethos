@@ -76,7 +76,7 @@ export function Foot({ children, hidden = false }: { children: ReactNode; /** it
 }
 
 /** The way on: it comes up once the screen has settled, and when it is pressed it goes down for good, in its own colour, so moving on is one thing that happened and never a tap and then a wait. */
-export function Go({ after = 380, ready = true, onClick, children }: { /** ms after it is ready */ after?: number; ready?: boolean; onClick: () => void; children: ReactNode }) {
+export function Go({ after = 380, ready = true, wants, onClick, children }: { /** ms after it is ready */ after?: number; ready?: boolean; /** what it says for as long as it is not, where that is long enough to be read: "Listening" */ wants?: string; onClick: () => void; children: ReactNode }) {
   const [up, setUp] = useState(false);
   const [spent, setSpent] = useState(false);
   useEffect(() => {
@@ -84,5 +84,5 @@ export function Go({ after = 380, ready = true, onClick, children }: { /** ms af
     const id = window.setTimeout(() => setUp(true), after);
     return () => window.clearTimeout(id);
   }, [ready, after]);
-  return <Key disabled={!up || spent} data-held={spent ? "" : undefined} onClick={() => { setSpent(true); onClick(); }}>{children}</Key>;
+  return <Key disabled={!up || spent} wants={up ? undefined : wants} data-held={spent ? "" : undefined} onClick={() => { setSpent(true); onClick(); }}>{children}</Key>;
 }

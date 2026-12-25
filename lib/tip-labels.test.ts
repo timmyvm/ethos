@@ -8,17 +8,16 @@ import { LESSONS } from "@/content/lessons";
 import { tipLabel } from "@/lib/tip-labels";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { AudioScrubber } from "@/components/AudioScrubber";
-import { CoachRead, Said, Skills } from "@/components/result/Numbers";
+import { RepResult } from "@/components/RepResult";
 import type { TakeAudio } from "@/components/TakeAudio";
 import { PAINS } from "@/content/portfolio";
 import { EMPTY_ANSWERS } from "@/lib/answers";
-import { cueShortSentence, cueTitle, warmupLead } from "@/lib/carried-cue";
+import { cueTitle, warmupLead } from "@/lib/carried-cue";
 import type { RepRow } from "@/lib/client-data";
 import type { CoachOutput } from "@/lib/coach";
-import { DIMENSION_NAME, dimensionRows, rowsHeadline, STRONG_PHRASE } from "@/lib/dimension-rows";
+import { DIMENSION_NAME } from "@/lib/dimension-rows";
 import { threeCounts } from "@/lib/groove-note";
-import { heardOf, heldPauses, pauseMoment } from "@/lib/heard";
+import { answerFact, heardOf } from "@/lib/heard";
 import { computeMetrics, type Pause, type RepMetrics } from "@/lib/metrics";
 import { PAUSE_WHY_WORDS } from "@/lib/pause-mark";
 import { reportJudged, type JudgedPause, type PauseVerdict } from "@/lib/pause-quality";
@@ -177,7 +176,7 @@ function plainSweepLines(): string[] {
   const out: string[] = [];
   const add = (...s: (string | null | undefined)[]) => s.forEach((x) => x && out.push(x));
 
-  add(...Object.values(PAUSE_WHY_WORDS), ...Object.values(STRONG_PHRASE), ...Object.values(DIMENSION_NAME));
+  add(...Object.values(PAUSE_WHY_WORDS), ...Object.values(DIMENSION_NAME));
   for (const set of PAUSE_SETS) {
     const metrics = {
       ...computeMetrics([], 62),
@@ -190,34 +189,25 @@ function plainSweepLines(): string[] {
     } as RepMetrics;
     /* The report's own line. */
     add(reportJudged(set, 62).headline);
-    /* The score, his line and what he asks for next, and what every key says it plays. */
-    const heard = heardOf({ trait: "pause", metrics, scorable: true });
-    add(heard?.say, heard?.next?.line, ...heldPauses(metrics).map((p) => pauseMoment(p).label));
-    const view = scoreView({ metrics, scorable: true, index: 640, trait: "pause" });
-    add(view.told, ...view.facts.map((f) => f.label), view.rest?.text);
-    add(threeCounts("pause", [1, 0, 3]));
-    /* Hear it back, the words with every pause in its place, and every number, drawn. */
-    const take = { element: null, ref: { current: null }, playable: true, span: null, play: () => {}, pause: () => {} } as unknown as TakeAudio;
+    /* The score, and the one thing he asks for next. */
     const spoken = Array.from({ length: 60 }, (_, k) => ({ word: `word${k}`, start: k, end: k + 0.4 }));
+    const heard = heardOf({ trait: "pause", metrics, scorable: true, words: spoken, transcript: spoken.map((w) => w.word).join(" ") });
+    add(heard?.title, heard?.other);
+    const view = scoreView({ metrics, scorable: true, index: 640, trait: "pause" });
+    add(view.told, view.fact?.label, view.fact?.means, view.rest?.text);
+    add(threeCounts("pause", [1, 0, 3]));
+    /* The page of a recording, with its words, every number and the reasons folded under them, with a sound to play and without. */
+    const take = { element: null, ref: { current: null }, playable: true, failed: false, retry: () => {}, span: null, play: () => {}, pause: () => {} } as TakeAudio;
     const tier1 = { pause: 72, fillers: 55, repairs: 33, pace: 93, range: 66 };
-    for (const part of [
-      createElement(AudioScrubber, { take, durationS: 62, fillers: [{ word: "um", t: 10 }], pauses: set, marks: [{ t: 24, label: "Says who?" }] }),
-      createElement(Said, { transcript: spoken.map((w) => w.word).join(" "), words: spoken, metrics, take }),
-      createElement(Said, { transcript: spoken.map((w) => w.word).join(" "), words: spoken, metrics, take: null }),
-      createElement(Skills, { tier1, metrics, coach: SWEEP_COACH, scored: true }),
-      createElement(CoachRead, { tier1, anchors: { hedgeCount: 2, restartCount: 1 }, metrics, coach: SWEEP_COACH, where: "" }),
-    ]) add(visibleText(renderToStaticMarkup(part)));
+    const result = { transcript: spoken.map((w) => w.word).join(" "), words: spoken, repId: "sweep", metrics, tier1, anchors: { hedgeCount: 2, restartCount: 1 }, coach: SWEEP_COACH, ethosIndex: 640, scorable: true, day: "that day" };
+    for (const playable of [true, false]) add(visibleText(renderToStaticMarkup(createElement(RepResult, { result, take: { ...take, playable } }))));
     /* The cue carried to tomorrow, about pauses, and its answer the day after. */
     for (const kind of ["searching", "filled", "unheld"] as const) {
       const c = { kind, word: null, last: 2 };
-      add(warmupLead(c), cueTitle(c), cueShortSentence(c));
-      for (const [now, before] of [[0, 3], [1, 3], [2, 2], [3, 1]]) {
-        const answer = { kind, word: null, now, before, held: now < before };
-        add(heardOf({ trait: "pause", metrics, scorable: true, cue: { answer, cue: c, fresh: false, next: null } as never })?.say);
-      }
+      add(warmupLead(c), cueTitle(c));
+      for (const [now, before] of [[0, 3], [1, 3], [2, 2], [3, 1]]) { const f = answerFact({ kind, word: null, now, before, held: now < before }); add(`${f.value} ${f.label}, ${f.means}`); }
     }
   }
-  add(rowsHeadline(dimensionRows({ pause: 90, fillers: 40, repairs: 80, pace: 60, range: 66 }, null)));
 
   /* The records on Every number. */
   const clean = { ...computeMetrics([], 62), fillerCount: 0, wpm: 145, substance: SAID_WELL } as RepMetrics;
@@ -228,7 +218,7 @@ function plainSweepLines(): string[] {
   for (const l of LESSONS) add(l.title, l.blurb);
   for (const p of PATH) add(p.title);
   for (const t of Object.values(TRAIT)) {
-    add(t.why, t.distinction, t.walkthrough.ask, t.walkthrough.before.name, t.walkthrough.after.name, t.walkthrough.note);
+    add(t.why, t.walkthrough.ask, t.walkthrough.before.name, t.walkthrough.after.name, t.walkthrough.note);
     add(placeWords({ id: t.id, percentile: 40 }));
   }
 

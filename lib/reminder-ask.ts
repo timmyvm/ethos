@@ -9,25 +9,18 @@
  * themselves, on the person's first scored take of the day, whenever this
  * phone holds no reminder the server has acknowledged:
  *
- *   ask      one tap, "Remind me 6 to 8 pm", the hour they just practised
- *            (or the hour they already chose) and a picker to change it;
- *            Not now. A showing left with no tap counts as a Not now (the
- *            #430 review: people glance and swipe away, so the ask came
- *            back every day without end). Two declined showings rest it
- *            a week; after that each declined showing rests it 30 days.
- *            Never daily again.
- *   install  an iPhone's Safari tab, where there is no notification API to
- *            ask with: the two steps to the Home Screen, once, never a
- *            button that cannot work. Not inside another app's browser
- *            (Instagram's), which has no Share, Add to Home Screen.
- *   nothing  where they turned notifications off: there is no key here that
- *            would change it, and Settings, Notifications says where to.
+ * One tap, at the hour they just practised (or the one they already chose),
+ * with a picker to change it, and Not now. A showing left with no tap counts
+ * as a Not now (the #430 review: people glance and swipe away, so the ask came
+ * back every day without end). Two declined showings rest it a week; after
+ * that each declined showing rests it 30 days. Never daily again.
  *
- * Never inside the iPhone app (#570): its web view has no Web Push, so
- * this ask, which arms Web Push, could not ring there. The app's reminder
- * is a local notification the phone books (lib/native-reminders.ts, C5),
- * turned on in Settings, Notifications; the results never ask there or
- * shows the Home Screen steps.
+ * Never where the answer could not ring, because there is no key here that
+ * would change that, and Settings, Notifications says what would: a browser
+ * tab with no notifications in it (an iPhone's Safari until Ethos is on the
+ * Home Screen, and any other app's browser), a phone where they turned them
+ * off, and the iPhone app (#570), whose web view has no Web Push. The app's
+ * reminder is a local one the phone books (lib/native-reminders.ts, C5).
  *
  * Never where a reminder is on here, where the person turned it off in
  * Settings or answered Off in the introduction, on a take too short to
@@ -43,8 +36,6 @@ import { phoneStore } from "./store";
 export const ASKED_KEY = "ethos.reminder.asked";
 /** Not now's count and the day the ask may come back, after the second. */
 const NOT_NOW_KEY = "ethos.reminder.notnow";
-/** The install steps were shown on this phone. */
-const INSTALL_TOLD_KEY = "ethos.reminder.install";
 /** The reminder was switched off in Settings: the results do not ask. */
 const OFF_KEY = "ethos.reminder.off";
 
@@ -59,8 +50,6 @@ const LONG_REST_DAYS = 30;
 /** What the browser can do about a notification. */
 type NotificationState = "default" | "granted" | "denied" | "unsupported";
 
-export type AskKind = "ask" | "install";
-
 export function reminderAsk(p: {
   /** This take was scored. */
   scored: boolean;
@@ -73,30 +62,19 @@ export function reminderAsk(p: {
   notifications: NotificationState;
   /** A service worker and PushManager exist. */
   push: boolean;
-  /** An iPhone or iPad, and whether Ethos runs from its Home Screen. */
-  ios: boolean;
-  standalone: boolean;
   askedOn: string | null;
   today: string;
   /** The day the ask may come back after two Not nows, or null. */
   restUntil: string | null;
-  installTold: boolean;
   /** Inside another app's browser (lib/in-app.ts): no reminder can live there. */
   inApp?: boolean;
   /** Inside the iPhone app (lib/native.ts): its reminder is the phone's, set in Settings (C5). */
   native?: boolean;
-}): AskKind | null {
-  if (!p.scored || !p.firstToday) return null;
-  if (p.native) return null;
-  if (p.armed || p.declined) return null;
-  if (p.inApp) return null;
-  if (p.askedOn === p.today) return null;
-  if (p.notifications === "denied") return null;
-  if (p.notifications === "unsupported" || !p.push) {
-    return p.ios && !p.standalone && !p.installTold ? "install" : null;
-  }
-  if (p.restUntil !== null && p.today < p.restUntil) return null;
-  return "ask";
+}): boolean {
+  if (!p.scored || !p.firstToday) return false;
+  if (p.native || p.inApp || !p.push || p.notifications === "denied" || p.notifications === "unsupported") return false;
+  if (p.armed || p.declined) return false;
+  return p.askedOn !== p.today && (p.restUntil === null || p.today >= p.restUntil);
 }
 
 /**
@@ -144,27 +122,17 @@ export function askHours(prefs: Pick<Prefs, "quietFrom" | "quietTo">): number[] 
 
 /** The words, in one place (COPY-RULES: short, no dashes, one line each). */
 export const ASK_COPY = {
-  fresh: "Same time tomorrow?",
+  title: "Can I knock once a day?",
+  line: "Only on a day you haven’t talked yet.",
   notNow: "Not now",
   failed: "That didn’t save.",
   retry: "Try again",
-  install: "To get reminders,",
   deniedIos: "Notifications are off for Ethos. Turn them on in Settings, Notifications, Ethos.",
   deniedBrowser: "Notifications are blocked for Ethos. Allow them in this browser’s site settings.",
   picker: "Reminder hour",
   /* his own words for yes, the introduction's */
   remind: "Go on then",
 } as const;
-
-/**
- * How Safari puts a page on the Home Screen. From iOS 26 its Share is behind the menu
- * beside the address, unless they have moved the address bar, and then it is in sight
- * (Apple, "Bookmark a website in Safari on iPhone").
- */
-export function homeScreenSteps(ua: string = typeof navigator === "undefined" ? "" : navigator.userAgent): string {
-  const version = Number(/\bVersion\/(\d+)/.exec(ua)?.[1] ?? 0);
-  return version && version < 26 ? "tap Share, then Add to Home Screen." : "open the menu beside the address, tap Share, then Add to Home Screen.";
-}
 
 export const deniedLine = (ios: boolean) => (ios ? ASK_COPY.deniedIos : ASK_COPY.deniedBrowser);
 
@@ -285,9 +253,6 @@ export function clearNotNow(): void {
   set(NOT_NOW_KEY, null);
   set(UNANSWERED_KEY, null);
 }
-
-export const installTold = (): boolean => get(INSTALL_TOLD_KEY) === "1";
-export const markInstallTold = (): void => set(INSTALL_TOLD_KEY, "1");
 
 /** Settings' switch: off is an answer the results respect; on clears it. */
 export function markSwitchedOff(off: boolean): void {

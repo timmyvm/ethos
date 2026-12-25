@@ -1,12 +1,12 @@
 /**
- * POST /api/hostile — the interrogation's server half (DECISIONS #183).
+ * POST /api/hostile, the interrogation's server half (DECISIONS #183).
  *
  * Two phases, one route:
  *
  *   phase=question  multipart: the newest recording (the take, or an
  *                   answer) + the session so far. Transcribes, measures
  *                   deterministically, and returns Demos's next
- *                   question — which must quote the speaker verbatim
+ *                   question, which must quote the speaker verbatim
  *                   (lib/hostile.ts) or it doesn't ship.
  *   phase=verdict   JSON: the finished session. Returns the judged
  *                   verdict, every score citing a quote.
@@ -344,7 +344,7 @@ async function handle(req: NextRequest, spend: Spend) {
     return NextResponse.json({ verdict: v, stored });
   }
 
-  // phase=question — the default: transcribe the newest recording,
+  // phase=question, the default: transcribe the newest recording,
   // return the next question.
   const audio = form.get("audio");
   if (!(audio instanceof Blob) || audio.size === 0) {

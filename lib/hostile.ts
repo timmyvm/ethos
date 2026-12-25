@@ -1,12 +1,12 @@
 /**
- * Hostile Q&A — the shared half (DECISIONS #183). You give a 60-second
+ * Hostile Q&A, the shared half (DECISIONS #183). You give a 60-second
  * take; Demos comes back at your ACTUAL argument with a skeptical
  * question, twice; a verdict scores how the position held up under
  * opposition.
  *
  * This module is imported by the CLIENT page as well as the server, so
  * it holds only prompts, shapes and pure validation. The Claude calls
- * live in lib/hostile-server.ts — importing the SDK from here would
+ * live in lib/hostile-server.ts: importing the SDK from here would
  * bundle node built-ins into the browser build. So do the zod schemas
  * that check the model's answers (#508): zod is 90 KB on the wire and
  * Today, the Log, the recorder and the introduction all reach this file
@@ -15,7 +15,7 @@
  *
  * Adversarial is not abusive (mechanics.md): Demos challenges the
  * argument, never the person, and every question must quote the speaker
- * verbatim — the same no-horoscope contract the coach call runs under
+ * verbatim, the same no-horoscope contract the coach call runs under
  * (DECISIONS #19).
  */
 
@@ -102,9 +102,6 @@ export function hostileAllowance(
     nextAt: left > 0 ? null : new Date(times[times.length - cap] + HOSTILE_DAY_MS),
   };
 }
-
-/** "3 rounds left", "1 round left": on its key in Games, and at the top of its first screen. */
-export const roundsLeft = (n: number): string => `${n} ${n === 1 ? "round" : "rounds"} left`;
 
 /** A wait in words, rounded up so the line is never early: "15 hours", "an hour", "40 minutes", "a minute". */
 export function withinWait(seconds: number): string {

@@ -216,7 +216,7 @@ await page.evaluate(() => {
   requestAnimationFrame(look);
 });
 await page.locator(".landing .shelf .key").first().click();
-for (const [at, pick] of [["hello"], ["quick"], ["goal", 0], ["level", 1], ["pains", 0]]) {
+for (const [at, pick] of [["hello"], ["goal", 0], ["level", 1], ["pains", 0]]) {
   await page.waitForFunction((at) => document.querySelector("main")?.dataset.step === at, at);
   await sleep(900);
   if (pick !== undefined) await page.locator("main .choice").nth(pick).click();
@@ -408,7 +408,7 @@ await sleep(800);
 
 // 4. Reduced motion via the Settings switch reaches CSS at once.
 await page.goto(`${BASE}/settings/appearance`);
-await page.getByRole("switch", { name: /Reduced motion/ }).click();
+await page.getByRole("switch", { name: /Fewer moving things/ }).click();
 const reduced = await page.evaluate(() => document.documentElement.dataset.motion);
 ok("Settings switch flips data-motion", reduced === "reduce", reduced);
 await leftOn(5);

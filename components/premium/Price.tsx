@@ -8,7 +8,7 @@ import { RollNumber } from "./RollNumber";
  * no other price is ever on the screen on the way (the kit's `Reel` passes wrong digits,
  * which is right for a number arriving and wrong for money).
  */
-const PX = { s: 19, m: 28, l: 46, xl: 64 } as const;
+const PX = { l: 46, xl: 72 } as const;
 export function Price({ cents, size = "l", roll = false }: { cents: number; size?: keyof typeof PX; roll?: boolean }) {
   return (
     <span className="price" style={{ "--row": `${PX[size]}px` } as CSSProperties}>

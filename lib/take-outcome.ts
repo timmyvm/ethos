@@ -15,15 +15,14 @@
  * Two families:
  *   kept      the take sends again: offline, the server failing through
  *             the ladder, scoring down, a limit, signed out, no yes to
- *             the AI services, a guest's file over 4 MB. Title "Saved on
- *             this device" when the outbox (lib/rep-outbox.ts) holds it.
+ *             the AI services, a guest's file over 4 MB. Title "Your 0:41
+ *             is safe" when the outbox (lib/rep-outbox.ts) holds it.
  *             When it does not (`held` false: a private window, a full
  *             disk, Lockdown Mode refusing IndexedDB), the take is only
- *             in this screen's memory: the title says what happened, "Not
+ *             in this screen's memory: the title says so, "Your 0:41 isn't
  *             sent yet", and the line what that means, with no clause that
- *             needs the outbox ("next time Ethos opens", "lands in your
- *             Log"). It is the recording
- *             itself on the screen, where the wait had it
+ *             needs the outbox ("sends itself", "lands in your Log"). It is
+ *             the recording itself on the screen, and it plays
  *             (components/rep/Kept.tsx).
  *   rejected  the server will never take it (400, an account's 413,
  *             422), so the outbox let it go; the audio is still in
@@ -31,9 +30,13 @@
  *             recorder again, and these words are where the clock is:
  *             trying again is pressing Record.
  *
- * A kept take can be taken back (the video's second test): "Delete this
- * take" lets it go behind the undo toast, and "Record a new one", which
- * leaves a held take to send itself, says so under Record.
+ * Whose fault it was is not said, nor how often it was tried: neither is
+ * anything they can use, and "server" is a word of ours.
+ *
+ * Writing to somebody about a held one and deleting it are on its sheet in the
+ * Log, and not on a page that is there to say it is safe. "Record a new one"
+ * leaves a held take to send itself, and says so under Record; one only this
+ * screen has goes for it, so there it is asked about first.
  */
 import { problemMailto } from "@/content/settings-help";
 import { clockTime, backAt } from "./time-label";
@@ -66,9 +69,9 @@ export interface TakeTap {
   href?: string;
 }
 
-/** A door under the tap, as a `.text-link`. */
+/** What is under the tap, in quiet words, and there is never more than one of them. */
 export interface TakeLink {
-  /** delete: the take is let go, behind the undo toast ("Recording deleted", Undo). */
+  /** delete: this one is let go for it (only where nothing but this screen holds it), behind the undo toast ("Recording deleted", Undo). */
   kind: "record" | "email" | "leave" | "delete";
   label: string;
   href?: string;
@@ -90,26 +93,26 @@ export interface TakeOutcome {
   sendsAt: Date | null;
 }
 
-const KEPT_TITLE = "Saved on this device";
-/** A kept take the outbox refused (IndexedDB blocked or full): it lives only as long as this screen. */
-const ONLY_HERE_TITLE = "Not sent yet";
+/** "Your 0:41 is safe": the title of one the phone holds, and of one it does not (IndexedDB blocked or full), which lives only as long as this screen. */
+const keptTitle = (seconds: number | undefined, held: boolean): string => `${seconds && seconds >= 1 ? `Your ${takeClock(seconds)}` : "Your recording"} ${held ? "is safe" : "isn’t sent yet"}`;
 /** What there is to lose, and how not to. What gets it there comes after. */
 export const ONLY_HERE = "It’s only on this screen, so keep it open";
 /** The stalled wait's (components/rep/Reading.tsx), where "saved on this device" would be false. */
 export const ONLY_HERE_WAIT = `${ONLY_HERE} until it sends.`;
-/** The kept take's way to take it back. */
-const DELETE_TAKE = "Delete this recording";
+/** Asked before one that only this screen has is let go. */
+export const LET_IT_GO = { title: "Leave without this one?", line: "It’s only on this screen, so it goes.", action: "Let it go", keep: "Keep it" } as const;
 /** The undo toast's line once it is deleted (components/ui/Toast.tsx UndoToast). */
 export const TAKE_DELETED = "Recording deleted";
 /** On the recorder once "Record a new one" leaves a held one to send itself, where the clock is. */
 export const FIRST_STILL_SENDS = { title: "Your last one still sends", line: "It waits on Today until then." } as const;
 export const SEND_AGAIN = "Send it again";
+const SEND_NOW = "Send it now";
 export const RECORD_NEW = "Record a new one";
 export const EMAIL_US = "Email us";
 const PLAY_TAKE = "Play it";
 export const WAITING_FOR_NETWORK = "Waiting for a connection";
 /** Where the support mail says it came from (content/settings-help.ts problemMailto). */
-const MAIL_WHERE = { failed: "the recorder, scoring failed", unreadable: "the recorder, a recording that could not be read" } as const;
+const MAIL_WHERE = { unreadable: "the recorder, a recording that could not be read" } as const;
 
 /** "0:06": a take's length, as the panel and the titles say it. */
 export function takeClock(seconds: number): string {
@@ -121,11 +124,6 @@ export function takeClock(seconds: number): string {
 function lengthOf(seconds: number): string {
   const s = Math.max(1, Math.round(seconds));
   return s < 60 ? `${s} second${s === 1 ? "" : "s"}` : takeClock(s);
-}
-
-/** "4 times", "once": how many sends the ladder made. */
-function times(n: number): string {
-  return n === 1 ? "once" : `${n} times`;
 }
 
 /** A 429's window: the body's own when it says, else its words (lib/rate-limit.ts limitMessage). */
@@ -151,8 +149,8 @@ export function takeOutcome(p: {
   data: unknown;
   /** navigator.onLine at the moment it failed. */
   online: boolean;
-  /** How many sends the ladder made. */
-  tries: number;
+  /** How many sends the ladder made. Nobody is told. */
+  tries?: number;
   /** A 429's `retryAfterS` (read from the body). */
   retryAfterS?: number | null;
   now: Date;
@@ -166,29 +164,27 @@ export function takeOutcome(p: {
   clock?: (d: Date) => string;
   /** The outbox holds the take (outboxPut answered yes); false when only this screen's memory does. True by default. */
   held?: boolean;
+  /** what this is: "phone", or "device" where it is a laptop. Asked of the screen where nobody says. */
+  here?: "phone" | "device";
 }): TakeOutcome {
   const held = p.held !== false;
   const leave = p.leave ?? { href: "/", label: "Today" };
   const clock = p.clock ?? ((d: Date) => clockTime(d));
   const data = (p.data ?? null) as { unheard?: unknown; guestFull?: unknown; tooBig?: unknown; error?: unknown; retryAfterS?: unknown } | null;
-  const send = (disabled = false, ariaLabel?: string): TakeTap => ({ kind: "send", label: SEND_AGAIN, disabled, ...(ariaLabel ? { ariaLabel } : {}) });
-  const recordNew: TakeLink = { kind: "record", label: RECORD_NEW };
+  const here = p.here ?? (typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches ? "phone" : "device");
+  const send = (disabled = false, ariaLabel?: string): TakeTap => ({ kind: "send", label: SEND_NOW, disabled, ...(ariaLabel ? { ariaLabel } : {}) });
+  /* one only this screen holds goes for a new one, and that is a thing to ask about */
+  const recordNew: TakeLink = { kind: held ? "record" : "delete", label: RECORD_NEW };
   const email = (where: string): TakeLink => ({ kind: "email", label: EMAIL_US, href: problemMailto(where) });
   const back: TakeLink = { kind: "leave", label: `Back to ${leave.label}`, href: leave.href };
-  const del: TakeLink = { kind: "delete", label: DELETE_TAKE };
-  /*
-   * A kept take, held or not. Every one can be deleted (with Undo). Not
-   * held, "Record a new one" would let it go without a word, so it goes:
-   * Delete this take is that door, said.
-   */
   const kept = (cause: TakeCause, body: string, tap: TakeTap, links: TakeLink[], sendsAt: Date | null = null): TakeOutcome => ({
     cause,
     kept: true,
     held,
-    title: held ? KEPT_TITLE : ONLY_HERE_TITLE,
+    title: keptTitle(p.seconds, held),
     body,
     tap,
-    links: [...(held ? links : links.filter((l) => l.kind !== "record")), del],
+    links,
     play: PLAY_TAKE,
     sendsAt,
   });
@@ -314,17 +310,11 @@ export function takeOutcome(p: {
   if (p.status === 503) {
     return kept(
       "down",
-      held ? "Scoring is down right now. Send it again, or it sends itself next time Ethos opens." : `Scoring is down right now. ${stay}`,
+      held ? `Scoring is down right now. It’s on this ${here}, and it sends itself as soon as it can.` : `Scoring is down right now. ${stay}`,
       send(),
-      [recordNew, email(MAIL_WHERE.failed)]
+      [recordNew]
     );
   }
   /* A 5xx through the ladder, an empty body, no answer while online, or any other refusal. */
-  const n = Math.max(1, p.tries);
-  const then = held ? "Send it again now, or it sends itself next time Ethos opens." : stay;
-  const body =
-    p.status === 0
-      ? `Ethos couldn’t reach the scoring server in ${n} ${n === 1 ? "try" : "tries"}. ${then}`
-      : `The scoring server failed ${times(n)}. ${then}`;
-  return kept("server", body, send(), [recordNew, email(MAIL_WHERE.failed)]);
+  return kept("server", held ? `It’s on this ${here}. It sends itself as soon as it can.` : stay, send(), [recordNew]);
 }

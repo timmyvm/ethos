@@ -6,12 +6,12 @@
  * states; this one holds what they do and what they say.
  *
  *   short         stopped at a second: nothing is sent, the recorder is ready
- *                 again and says so where its clock is, and Record has the focus
- *   offline       the network gone at Stop: "Saved on this device", the key down
+ *                 again and says so under its topic, and Record has the focus
+ *   offline       the network gone at Stop: "Your 0:02 is safe", the key down
  *                 on "Waiting for a connection"; back online it sends by itself
  *   lapsed        the same on a phone put away for more than an hour, so their token has
  *                 run out as well: the phone has it at once all the same, under their name
- *   500, 503      through the ladder, four sends: a live Send it again, Email us
+ *   500, 503      through the ladder, four sends: a live Send it now
  *   429-day       the day's limit, 429-hour the hour's: a waiting "Sends at 3:40 pm",
  *                 no way to record another that could not be scored either
  *   401           signed out after the outbox's refresh: Sign in, with the address
@@ -22,21 +22,22 @@
  *                 recorder itself, and trying again is pressing Record
  *   413, 400      a file no score can take: the same, and nothing is kept
  *   idb-blocked   the phone would not store it (a private window, a full disk,
- *                 Lockdown Mode): "Not sent yet", only here, and nothing is said of later
- *   idb-stall     the same with the send held open: "so keep it open until it sends."
- *   delete        Delete this take leaves the outbox and is offered back where the
- *                 clock is; Undo brings it back to the outbox and the screen
+ *                 Lockdown Mode): "isn't sent yet", only here, and nothing is said of later.
+ *                 Going from it is asked about first, by either way there is
+ *   idb-stall     the same with the send held open: nobody is told they can go, and the
+ *                 cross asks as well
  *   held          a stream held open: the wait stays and nothing fails
  *   lost          the mic goes at 0:05: the wait says so, and so does the score
  *   count-2, count-0, count-premium, count-first
- *                 the count of scored recordings, and who is never shown one
+ *                 what is left of the day's numbers: said where this one will get none,
+ *                 and to nobody else
  *   stay          the cross half way through: the recording waits, its clock with
  *                 it, and Keep talking goes on from the same second
  *   leave         Leave keeps it: Today has it, nothing is sent until it is
  *                 pressed there, and then it is scored and Today's row is gone (#551)
  *   leave-early   under ten seconds is not kept, and the sheet says so first
- *   mic-late      Not now, or the cross, while the mic is still opening: it is shut
- *                 as it opens, and nothing of anybody is recorded on Today
+ *   mic-late      the cross while the mic is still opening: it is shut as it opens,
+ *                 and nothing of anybody is recorded on Today
  *   away, away-early
  *                 an iPhone puts the app away while the sheet asks: what the sheet
  *                 said would happen does, nothing is sent, and the recorder says so
@@ -47,7 +48,8 @@
  *   think         refused after think time, pressing again asks for the mic again
  *   reload        the page goes from under the wait: it opens on that wait again, and
  *                 lands as one recording, sent under one key
- *   behind        one from before lands behind the ready recorder: the count goes down
+ *   behind        one from before lands behind the ready recorder, and was the last with a
+ *                 number: it says so
  *   back          Back to another practice half way: kept as what it was
  *
  * In every state: at most one orange key, and one where there is something that
@@ -67,7 +69,7 @@ import * as F from "./look-fixtures.mjs";
 if (/speakethos\.com/.test(BASE)) throw new Error("never production");
 const OUT = process.env.OUT ? process.env.OUT.replace(/\/?$/, "/") : null;
 if (OUT) mkdirSync(OUT, { recursive: true });
-const ALL = ["short", "offline", "lapsed", "500", "503", "429-day", "429-hour", "401", "consent", "guest-full", "413-guest", "unheard", "413", "400", "idb-blocked", "idb-stall", "delete", "held", "lost", "count-2", "count-0", "count-premium", "count-first", "stay", "leave", "leave-early", "mic-late", "away", "away-early", "over", "over-early", "round", "double", "think", "reload", "behind", "back"];
+const ALL = ["short", "offline", "lapsed", "500", "503", "429-day", "429-hour", "401", "consent", "guest-full", "413-guest", "unheard", "413", "400", "idb-blocked", "idb-stall", "held", "lost", "count-2", "count-0", "count-premium", "count-first", "stay", "leave", "leave-early", "mic-late", "away", "away-early", "over", "over-early", "round", "double", "think", "reload", "behind", "back"];
 const LEGS = process.env.ONLY ? process.env.ONLY.split(",") : ALL;
 const THEMES = (process.env.THEMES ?? "light").split(",");
 const RETIRED = /didn't score|Score it again|back tomorrow|about \d+ hours|60 to 90 seconds|No speech heard|the floor/i;
@@ -87,6 +89,8 @@ const read = (page) => page.evaluate(() => {
   const shown = (el) => { if (!el) return false; const r = el.getBoundingClientRect(); const c = getComputedStyle(el); return r.width > 0 && r.height > 0 && c.visibility !== "hidden" && Number(c.opacity) > 0.05; };
   const text = (q) => document.querySelector(`main ${q}`)?.textContent?.replace(/\s+/g, " ").trim() ?? null;
   const rec = document.querySelector('main [data-record]');
+  /* what became of the last one, under the topic: its first words are the news */
+  const news = document.querySelector("main [data-news=last]"), head = news?.querySelector("b")?.textContent ?? null;
   const tap = document.querySelector("main [data-take-tap]");
   const a = document.activeElement;
   return {
@@ -95,14 +99,13 @@ const read = (page) => page.evaluate(() => {
     orange: [...document.querySelectorAll('main .key[data-tone="go"]:not([aria-disabled]), main .rec:not([aria-disabled]):not([data-tone="royal"])')].filter(shown).length,
     record: shown(rec) ? { kind: rec.getAttribute("data-record"), bottom: Math.round(rec.getBoundingClientRect().bottom) } : null,
     topicTop: Math.round(document.querySelector("main .topic")?.getBoundingClientRect().top ?? -1),
-    title: text(".said-title"), line: text(".said-line"),
-    over: text("[data-record-cue]"), left: text("[data-allowance]"),
+    title: head?.replace(/\.$/, "") ?? null, line: news ? news.textContent.slice(head.length).replace(/\s+/g, " ").trim() : null,
+    over: text("[data-record-cue]"), spent: text("[data-news=spent]"),
     outcome: document.querySelector("main [data-take-outcome]")?.getAttribute("data-take-outcome") ?? null,
     about: text("[data-take-about] h1"), body: text("[data-take-about] p"),
     tap: tap ? { text: tap.textContent.trim(), disabled: tap.getAttribute("aria-disabled") === "true", href: tap.getAttribute("href") } : null,
     quiet: text("[data-take-links]"), quietHref: document.querySelector("main [data-take-links]")?.getAttribute("href") ?? null,
-    del: !!document.querySelector("main [data-take-delete]"),
-    play: text("[data-play-take]"),
+    play: document.querySelector("main [data-player] .play-key")?.getAttribute("aria-label") ?? null,
     mail: document.querySelector('main a[href^="mailto:"]')?.textContent?.trim() ?? null,
     said: document.querySelector("main [data-recorder-said]")?.textContent ?? null,
     focus: a && a !== document.body ? { tag: a.tagName, record: a.getAttribute("data-record"), text: (a.textContent ?? "").trim().slice(0, 60) } : null,
@@ -184,17 +187,18 @@ function every(at, r, { can = true } = {}) {
   ok(`${at}: none of the retired words`, !RETIRED.test(r.main), r.main.match(RETIRED)?.[0]);
   ok(`${at}: no alarm`, !r.alert);
 }
+const SAFE = /^Your 0:0\d is safe$/;
 /** A kept one: the screen, the live region and the focus all say the same thing. */
-function kept(at, r, { title = "Saved on this device", body, can = true }) {
+function kept(at, r, { title = SAFE, body, can = true }) {
   every(at, r, { can });
-  ok(`${at}: ${title}`, r.about === title, r.about);
+  ok(`${at}: ${title}`, title instanceof RegExp ? title.test(r.about) : r.about === title, r.about);
   ok(`${at}: what happened and what is safe`, body instanceof RegExp ? body.test(r.body) : r.body.startsWith(body), r.body);
-  ok(`${at}: said once, in the live region`, r.said.startsWith(`${title}. `) && r.body.startsWith(r.said.slice(title.length + 2)), r.said);
-  ok(`${at}: its heading has the focus`, r.focus?.tag === "H1" && r.focus.text === title, JSON.stringify(r.focus));
-  ok(`${at}: it can be heard, and let go`, r.play === "Play it" && r.del, JSON.stringify([r.play, r.del]));
+  ok(`${at}: said once, in the live region`, r.said.startsWith(`${r.about}. `) && r.body.startsWith(r.said.slice(r.about.length + 2)), r.said);
+  ok(`${at}: its heading has the focus`, r.focus?.tag === "H1" && r.focus.text === r.about, JSON.stringify(r.focus));
+  ok(`${at}: it can be heard`, r.play === "Play your recording", r.play);
   ok(`${at}: no recorder under it`, r.record === null && !r.wait);
 }
-/** One nobody will score: it is the recorder again, and what happened is where the clock is. */
+/** One nobody will score: it is the recorder again, and what happened is where the advice was. */
 async function gone(at, it, r, { title, line }) {
   every(at, r);
   ok(`${at}: the recorder is ready again`, r.record?.kind === "start" && r.outcome === null && r.record.bottom <= r.h, JSON.stringify(r.record));
@@ -237,11 +241,11 @@ const LEG = {
     ok(`${at}: the phone has it at once, and it is theirs`, Date.now() - by < 3000 && JSON.stringify(has) === JSON.stringify([F.session.user.id]), `${Date.now() - by} ms, ${JSON.stringify(has)}`);
     await settled(page, "main [data-take-outcome]", 40000);
     const said = Date.now() - by; const r = await read(page);
-    ok(`${at}: and says so as soon as anybody else's would`, said < 6000 && r.about === "Saved on this device" && /You’re offline/.test(r.body), `${said} ms, ${r.about}, ${r.body}`);
+    ok(`${at}: and says so as soon as anybody else's would`, said < 6000 && SAFE.test(r.about) && /You’re offline/.test(r.body), `${said} ms, ${r.about}, ${r.body}`);
     return it;
   },
-  async "500"(at, theme) { return ladder(at, theme, (r) => r.fulfill({ status: 500, contentType: "text/html", body: "<html>bad gateway</html>" }), "The scoring server failed 4 times. Send it again now, or it sends itself next time Ethos opens."); },
-  async "503"(at, theme) { return ladder(at, theme, json(503, { error: "Scoring is offline" }), "Scoring is down right now. Send it again, or it sends itself next time Ethos opens."); },
+  async "500"(at, theme) { return ladder(at, theme, (r) => r.fulfill({ status: 500, contentType: "text/html", body: "<html>bad gateway</html>" }), "It’s on this phone. It sends itself as soon as it can."); },
+  async "503"(at, theme) { return ladder(at, theme, json(503, { error: "Scoring is offline" }), "Scoring is down right now. It’s on this phone, and it sends itself as soon as it can."); },
   async "429-day"(at, theme) { return limit(at, theme, "That’s the practice limit for today. It resets in about 40 minutes.", "That’s today’s practice limit."); },
   async "429-hour"(at, theme) { return limit(at, theme, "That’s a lot of practice in one hour. It opens again in about 40 minutes.", "That’s a lot of practice in one hour."); },
   async "401"(at, theme) {
@@ -265,43 +269,45 @@ const LEG = {
     ok(`${at}: Agree asks again`, r.tap.text === "Agree" && (await page.locator("[data-ai-consent]").count()) === 1, JSON.stringify(r.tap));
     return it;
   },
-  async "guest-full"(at, theme) { return account(at, theme, 429, { error: "Ethos is full of guests right now. Create an account to keep going.", guestFull: true, retryAfterS: 3600 }, "Saved on this device"); },
+  async "guest-full"(at, theme) { return account(at, theme, 429, { error: "Ethos is full of guests right now. Create an account to keep going.", guestFull: true, retryAfterS: 3600 }); },
   async "413-guest"(at, theme) { return account(at, theme, 413, { error: "Without an account, a recording can be up to 4 MB. Create an account to send a longer one.", tooBig: true }, "Too long to send without an account"); },
-  async unheard(at, theme) { const [it, r] = await refused(at, theme, 422, { error: "unheard", unheard: true }, { title: /^[2-4] seconds of nothing$/, line: "Is something covering the mic?" }); ok(`${at}: what the mic caught can be heard`, r.play === "Play it", r.play); return it; },
+  async unheard(at, theme) { const [it, r] = await refused(at, theme, 422, { error: "unheard", unheard: true }, { title: /^[2-4] seconds of nothing$/, line: "Is something covering the mic?" }); ok(`${at}: what the mic caught can be heard`, /^Play /.test(r.play ?? ""), r.play); return it; },
   async "413"(at, theme) { const [it, r] = await refused(at, theme, 413, { error: "too large" }, { title: "Too long to score", line: "It’s over 25 MB. Record a shorter one." }); ok(`${at}: no person to email: the file's size is no fault`, r.mail === null, r.mail); return it; },
   async "400"(at, theme) { const [it, r] = await refused(at, theme, 400, { error: "unreadable" }, { title: "This one can’t be scored", line: "The file arrived empty or unreadable. Record it again." }); ok(`${at}: Email us`, r.mail === "Email us", r.mail); return it; },
   async "idb-blocked"(at, theme) {
     const it = await start(theme, { noStore: true });
     await take(it.page, 2500, drop(it)); await settled(it.page);
     const r = await read(it.page);
-    kept(at, r, { title: "Not sent yet", body: "It’s only on this screen, so keep it open. It sends when you’re back online.", can: false });
-    ok(`${at}: nothing said of a later open`, !/next time Ethos opens|lands in your Log|saved on this device/i.test(r.main), r.main);
-    ok(`${at}: no Record a new one, which would let it go unsaid`, r.quiet === null, r.quiet);
+    kept(at, r, { title: /^Your 0:0\d isn’t sent yet$/, body: "It’s only on this screen, so keep it open. It sends when you’re back online.", can: false });
+    ok(`${at}: nothing said of a later open`, !/next time Ethos opens|lands in your Log|is safe/i.test(r.main), r.main);
+    /* a new one takes its place, so that is asked about, and so is the cross */
+    const { page } = it;
+    for (const [how, press] of [["Record a new one", "main [data-take-links]"], ["the cross", "main button.ico"]]) {
+      await page.click(press);
+      const asks = await letGo(page);
+      ok(`${at}: ${how} asks first`, asks?.title === "Leave without this one?" && asks.keys.join() === "Let it go,Keep it", JSON.stringify(asks));
+      await page.locator("[data-look=let-it-go] .key", { hasText: "Keep it" }).click(); await sleep(700);
+      ok(`${at}: and Keep it keeps it`, (await read(page)).about === r.about, (await read(page)).about);
+    }
+    await page.click("main [data-take-links]"); await letGo(page);
+    await page.locator("[data-look=let-it-go] .key", { hasText: "Let it go" }).click(); await sleep(1500);
+    const back = await read(page);
+    ok(`${at}: and Let it go is the recorder, with nothing said of it`, back.record?.kind === "start" && back.title === null, `${JSON.stringify(back.record)} ${back.title}`);
     return it;
   },
   async "idb-stall"(at, theme) {
     const it = await start(theme, { noStore: true, answer: () => {} }); const { page } = it;
     await take(page, 2500);
-    await page.waitForSelector('main [data-in-transit="stalled"]', { timeout: 25000 }); await sleep(400);
+    await page.waitForSelector("main [data-scoring-wait]", { timeout: 25000 });
+    /* past the time somebody whose recording is kept is told that they can go */
+    const heard = new Set();
+    for (const until = Date.now() + 24_000; Date.now() < until; await sleep(700)) heard.add((await page.locator("main .wait-says").innerText()).trim());
     const r = await read(page);
     every(at, r, { can: false });
-    ok(`${at}: Still sending, and to keep this screen open`, /Still sending.*0:1\d so far\. It[’']s only on this screen, so keep it open until it sends\./.test(r.main) && !/saved on this device/i.test(r.main), r.main.slice(0, 300));
-    ok(`${at}: no way off, which would lose it`, !/Back to/.test(r.main));
-    return it;
-  },
-  async delete(at, theme) {
-    const it = await start(theme); const { page } = it;
-    await take(page, 2500, drop(it)); await settled(page);
-    const held = await outbox(page);
-    ok(`${at}: it is in the outbox`, held?.length === 1, JSON.stringify(held));
-    await page.click("main [data-take-delete]"); await sleep(700);
-    const r = await read(page);
-    const offer = (await page.locator('main .toast[role="status"]').innerText().catch(() => "")).replace(/\s+/g, " ").trim();
-    ok(`${at}: the recorder is ready, and offers it back where the clock is`, r.record?.kind === "start" && r.outcome === null && offer === "Recording deleted Undo", offer);
-    ok(`${at}: it left the outbox`, JSON.stringify(await outbox(page)) === "[]");
-    await page.locator("main .toast button").click(); await settled(page);
-    const back = await read(page);
-    ok(`${at}: Undo puts it back, here and in the outbox`, back.about === "Saved on this device" && JSON.stringify(await outbox(page)) === JSON.stringify(held), back.about);
+    ok(`${at}: the wait stays, and nobody is told that they can go`, r.wait && ![...heard].some((s) => /Go if you like|Log/.test(s)), [...heard].join(" | "));
+    await page.click("main button.ico");
+    const asks = await letGo(page);
+    ok(`${at}: the cross asks first`, asks?.title === "Leave without this one?" && /only on this screen, so it goes/.test(asks.line), JSON.stringify(asks));
     return it;
   },
   async held(at, theme) {
@@ -309,7 +315,7 @@ const LEG = {
     await take(it.page, 2500); await sleep(5000);
     const r = await read(it.page);
     every(at, r, { can: false });
-    ok(`${at}: the wait stays, and nothing fails`, r.wait && r.outcome === null && r.transit === null && /Sending your 0:0\d\./.test(r.main), r.main.slice(0, 200));
+    ok(`${at}: the wait stays, and nothing fails`, r.wait && r.outcome === null && r.transit === null && /Got all of that.*Sending it/.test(r.main), r.main.slice(0, 200));
     return it;
   },
   async lost(at, theme) {
@@ -321,18 +327,18 @@ const LEG = {
     ok(`${at}: and it is scored all the same`, await scored(page));
     return it;
   },
-  async "count-2"(at, theme) { return count(at, theme, 1, "2 scores left today"); },
-  async "count-0"(at, theme) { return count(at, theme, 3, "No scores left today", "Scores are back at midnight. This one still counts"); },
+  async "count-2"(at, theme) { return count(at, theme, 1, null); },
+  async "count-0"(at, theme) { return count(at, theme, 3, "This one gets stars, not a number. Numbers are back at midnight."); },
   async "count-premium"(at, theme) {
     const it = await start(theme, { set: used(3), init: (c) => c.route("http://supabase.local/rest/v1/profiles**", (r) => r.request().method() === "GET" ? r.fulfill(F.json(/object/.test(r.request().headers().accept ?? "") ? { ...F.profile, premium: true } : [{ ...F.profile, premium: true }])) : r.fallback()) });
     const r = await read(it.page);
-    ok(`${at}: Premium is never counted`, r.left === null && !/scored left|midnight/.test(r.main), r.left);
+    ok(`${at}: Premium is never told of a limit`, r.spent === null && !/midnight/.test(r.main), r.spent);
     return it;
   },
   async "count-first"(at, theme) {
     const it = await start(theme, { url: `${URL_}&first=1`, set: used(3) });
     const r = await read(it.page);
-    ok(`${at}: a first recording is never counted at anybody`, r.left === null && !/scored left|midnight/.test(r.main), r.left);
+    ok(`${at}: and nor is somebody's first`, r.spent === null && !/midnight/.test(r.main), r.spent);
     ok(`${at}: and has no camera to choose`, (await it.page.locator("main [data-camera]").count()) === 0);
     return it;
   },
@@ -342,7 +348,7 @@ const LEG = {
     const was = await clock();
     await sleep(4000);
     ok(`${at}: the clock waits with it`, (await clock()) === was, `${was} then ${await clock()}`);
-    await page.locator("[data-leave-sheet] .key", { hasText: "Keep talking" }).click();
+    await page.locator("[data-look=leave] .key", { hasText: "Keep talking" }).click();
     await sleep(2600);
     const on = await clock();
     ok(`${at}: and goes on from the same second`, on >= was + 1 && on <= was + 3 && (await page.locator(STOP).count()) === 1, `${was}, then ${on} after 2.6 s`);
@@ -352,16 +358,16 @@ const LEG = {
   },
   async leave(at, theme) {
     const [it] = await half(at, theme, 11_000, /^Your 0:1[12] stays on this (phone|device) until midnight, or until you record another\.$/); const { page, wire } = it;
-    await page.click("[data-leave-sheet] [data-leave]");
+    await page.click("[data-look=leave] [data-leave]");
     await page.waitForURL((u) => u.pathname === "/", { timeout: 20000 });
     const row = page.locator('main [data-row="kept"]');
     await row.waitFor({ timeout: 20000 });
     const says = (await row.innerText()).replace(/\s+/g, " ").trim();
-    ok(`${at}: Today has it`, /^0:1[12] is still here/.test(says), says);
+    ok(`${at}: Today has it`, /^Your 0:1[12] recording is still here/.test(says), says);
     ok(`${at}: and nothing was sent without being asked`, wire.sends === 0);
     await row.click();
-    const wait = await page.waitForSelector("main [data-scoring-wait]", { timeout: 20000 }).then(() => page.evaluate(() => [...document.querySelectorAll("main .ends span")].at(-1)?.textContent ?? null), () => null);
-    ok(`${at}: pressing it is the wait, with its own length on it`, /^0:1[12]$/.test(wait ?? ""), String(wait));
+    const wait = await page.waitForSelector("main [data-scoring-wait]", { timeout: 20000 }).then(() => page.evaluate(() => document.querySelector("main .wait .line")?.getAttribute("aria-label") ?? null), () => null);
+    ok(`${at}: pressing it is the wait, with its own line and its length`, /, 0:1[12]$/.test(wait ?? ""), String(wait));
     ok(`${at}: and then its score`, (await scored(page)) && wire.sends === 1, `${wire.sends} sends`);
     await sleep(900);
     /* what it leaves for tomorrow is dated the day it was said, and not 1970: the same day's recorder said "Last time" */
@@ -373,7 +379,7 @@ const LEG = {
   },
   async "leave-early"(at, theme) {
     const [it] = await half(at, theme, 5000, "Under 10 seconds isn’t kept, so this one goes."); const { page } = it;
-    await page.click("[data-leave-sheet] [data-leave]");
+    await page.click("[data-look=leave] [data-leave]");
     await page.waitForURL((u) => u.pathname === "/", { timeout: 20000 });
     await page.waitForSelector('main [data-look="today-row"]', { timeout: 30000 }); await sleep(2000);
     ok(`${at}: and it is not`, (await page.locator('main [data-row="kept"]').count()) === 0);
@@ -381,7 +387,7 @@ const LEG = {
   },
   async "mic-late"(at, theme) {
     let it;
-    for (const [how, press] of [["Not now", 'main [data-under="not-now"]'], ["the cross", "main button.ico"]]) {
+    for (const [how, press] of [["the cross", "main button.ico"]]) {
       it = await start(theme, { url: `${URL_}&back=%2F` }); const { page, wire } = it;
       await page.evaluate(() => { window.__mic.slow = 1500; });
       await page.click(RECORD); await sleep(350);
@@ -406,7 +412,7 @@ const LEG = {
     const it = await putAway(at, theme, 11_000, /^Your 0:1[12] stays on this (phone|device)/); const { page } = it;
     const r = await read(page);
     ok(`${at}: it says where the recording is`, /^Your 0:1[12] is still here$/.test(r.title) && /^It waits on Today until midnight/.test(r.line), `${r.title} ${r.line}`);
-    await page.click('main [data-under="not-now"]');
+    await page.click("main button.ico");
     await page.waitForURL((u) => u.pathname === "/", { timeout: 20000 });
     ok(`${at}: and Today has it`, await page.locator('main [data-row="kept"]').waitFor({ timeout: 20000 }).then(() => true, () => false));
     return it;
@@ -420,20 +426,20 @@ const LEG = {
   async over(at, theme) {
     const it = await start(theme); const { page, wire } = it;
     await page.click(RECORD); await page.waitForSelector(STOP, { timeout: 15000 }); await sleep(11_000);
-    const ask = async () => { await page.click('main [data-under="over"]'); await page.waitForSelector("[data-leave-sheet]", { timeout: 5000 }); await sleep(500); };
+    const ask = async () => { await page.click('main [data-under="over"]'); await page.waitForSelector("[data-look=leave]", { timeout: 5000 }); await sleep(500); };
     await ask();
     const r = await sheet(page);
-    ok(`${at}: it asks, and says what goes`, r.title === "Start this one over?" && /^Your 0:1[12] goes\.$/.test(r.line) && r.keys.join() === "Keep talking,Start over", JSON.stringify(r));
+    ok(`${at}: it asks, and says what goes`, r.title === "Start over?" && /^Your 0:1[12] goes\.$/.test(r.line) && r.keys.join() === "Start over,Keep talking", JSON.stringify(r));
     ok(`${at}: the key that lets it go is the red one`, r.red === "Start over", r.red);
     await sleep(2500);
     ok(`${at}: the clock waits while it asks`, (await sheet(page)).behind === r.behind);
-    await page.locator("[data-leave-sheet] .key", { hasText: "Keep talking" }).click(); await sleep(1600);
+    await page.locator("[data-look=leave] .key", { hasText: "Keep talking" }).click(); await sleep(1600);
     const on = await clockOf(page);
     ok(`${at}: Keep talking goes on from there`, (await page.locator(STOP).count()) === 1 && on > 11 && on < 16, `${on}`);
     await ask();
-    await page.click("[data-leave-sheet] [data-leave]"); await sleep(1200);
+    await page.click("[data-look=leave] [data-leave]"); await sleep(1200);
     const back = await read(page);
-    ok(`${at}: Start over is the recorder again, with nothing on it`, back.record?.kind === "start" && (await page.locator("[data-leave-sheet]").count()) === 0 && (await clockOf(page)) === 0 && (await page.locator("main .line > i[data-up]").count()) === 0, JSON.stringify(back.record));
+    ok(`${at}: Start over is the recorder again, with nothing on it`, back.record?.kind === "start" && (await page.locator("[data-look=leave]").count()) === 0 && (await clockOf(page)) === 0 && (await page.locator("main .line > i[data-up]").count()) === 0, JSON.stringify(back.record));
     const hears = await page.evaluate(() => window.__hears());
     ok(`${at}: the mic is shut, nothing was sent and nothing is kept`, hears.live === 0 && hears.recording === 0 && wire.sends === 0 && (await keptOnPhone(page)).length === 0, JSON.stringify(hears));
     return it;
@@ -444,20 +450,19 @@ const LEG = {
     const wide = await page.evaluate(() => { const key = document.querySelector('main [data-under="over"]'); const words = document.createRange(); words.selectNodeContents(key); return { key: key.getBoundingClientRect().width, words: words.getBoundingClientRect().width, h: key.getBoundingClientRect().height }; });
     ok(`${at}: Start over is no wider than its words and a thumb's edge, and still 44 tall`, wide.key <= wide.words + 26 && wide.h >= 44, JSON.stringify(wide));
     await page.click('main [data-under="over"]'); await sleep(700);
-    ok(`${at}: three seconds go without a question`, (await read(page)).record?.kind === "start" && (await page.locator("[data-leave-sheet]").count()) === 0);
+    ok(`${at}: three seconds go without a question`, (await read(page)).record?.kind === "start" && (await page.locator("[data-look=leave]").count()) === 0);
     return it;
   },
   async round(at, theme) {
     const it = await start(theme, { url: "/rep?game=qa&q=qa2&back=%2Fgames" }); const { page } = it;
     await page.click(RECORD); await page.waitForSelector(STOP, { timeout: 15000 }); await sleep(2500);
-    await page.click('main button[aria-label="Leave"]'); await page.waitForSelector("[data-leave-sheet]", { timeout: 5000 }); await sleep(500);
+    await page.click('main button[aria-label="Leave"]'); await page.waitForSelector("[data-look=leave]", { timeout: 5000 }); await sleep(500);
     const was = await sheet(page);
     await sleep(4000);
     const is = await sheet(page); const s = (t) => t.split(":").reduce((m, x) => m * 60 + Number(x), 0);
     ok(`${at}: its clock runs on under the sheet`, s(is.behind) >= s(was.behind) + 3, `${was.behind} then ${is.behind}`);
-    ok(`${at}: and the sheet says so`, Math.abs(s(is.time) - s(is.behind)) <= 1, `${is.time} over ${is.behind}`);
     ok(`${at}: a round that is left goes, and its key is red`, is.line === "A round only counts when you finish it, so this one goes." && is.red === "Leave", JSON.stringify(is));
-    await page.locator("[data-leave-sheet] .key", { hasText: "Keep talking" }).click(); await sleep(900);
+    await page.locator("[data-look=leave] .key", { hasText: "Keep talking" }).click(); await sleep(900);
     ok(`${at}: Keep talking has not wound it back`, (await clockOf(page)) >= s(is.behind), `${await clockOf(page)}`);
     return it;
   },
@@ -475,10 +480,11 @@ const LEG = {
     const it = await start(theme, { init: (c) => c.addInitScript(() => { const p = JSON.parse(localStorage.getItem("ethos.prefs") ?? "{}"); localStorage.setItem("ethos.prefs", JSON.stringify({ ...p, frameStep: true })); }) }); const { page } = it;
     await page.evaluate(() => { window.__mic.no = true; });
     await page.click(RECORD); await page.waitForSelector("main [data-ready]"); await sleep(600);
-    await page.click("main [data-ready]"); await page.waitForSelector("main ol li", { timeout: 10000 }); await sleep(500);
-    ok(`${at}: refused, it says to press again`, (await read(page)).over === "Press to try again", (await read(page)).over);
+    await page.click("main [data-ready]"); await page.waitForSelector("main [data-mic-blocked]", { timeout: 10000 }); await sleep(500);
+    const again = page.locator("main [data-mic-again]");
+    ok(`${at}: refused, it is what to do about the mic, and a key that asks again`, (await again.innerText()) === "Try again", await again.innerText().catch(() => ""));
     await page.evaluate(() => { window.__mic.no = false; });
-    await page.click(RECORD);
+    await again.click();
     ok(`${at}: and pressing it does`, (await page.waitForSelector(STOP, { timeout: 8000 }).then(() => true, () => false)) && (await page.evaluate(() => window.__mic.asked)) === 2);
     return it;
   },
@@ -492,24 +498,24 @@ const LEG = {
     for (let i = 0; i < 5; i++) { await page.reload({ waitUntil: "domcontentloaded" }); if (await page.waitForSelector("main [data-scoring-wait], main[data-results], main [data-record='start']:not([aria-disabled])", { timeout: 15000 }).then(() => true, () => false)) break; }
     await sleep(600);
     const r = await read(page);
-    ok(`${at}: it opens on its own wait, and not on a recorder at 0:00`, r.wait && r.record === null && /0:06/.test(r.main), r.main.slice(0, 160));
+    ok(`${at}: it opens on its own wait, and not on a recorder at 0:00`, r.wait && r.record === null && /, 0:06$/.test(await page.locator("main .wait .line").getAttribute("aria-label")), r.main.slice(0, 160));
     ok(`${at}: and lands`, await scored(page));
     ok(`${at}: one recording, under one key`, keys.length >= 2 && new Set(keys).size === 1, JSON.stringify(keys));
     ok(`${at}: and the next recorder has forgotten it`, (await page.evaluate(() => sessionStorage.getItem("ethos.on-wait"))) === null);
     return it;
   },
   async behind(at, theme) {
-    const it = await start(theme, { set: used(0), answer: json(200, { ...F.analyzeBody, repId: "rep-live", judged: { ran: true, unlimited: false, remaining: 2, capped: false, counted: true } }) }); const { page, wire } = it;
-    ok(`${at}: three to begin with`, (await read(page)).left === "3 scores left today", (await read(page)).left);
+    const it = await start(theme, { set: used(2), answer: json(200, { ...F.analyzeBody, repId: "rep-live", judged: { ran: true, unlimited: false, remaining: 0, capped: false, counted: true } }) }); const { page, wire } = it;
+    ok(`${at}: there is a number left for this one, and nothing is said`, (await read(page)).spent === null, (await read(page)).spent);
     await page.evaluate(async () => {
       const db = await new Promise((res, rej) => { const r = indexedDB.open("ethos-outbox", 1); r.onupgradeneeded = () => r.result.createObjectStore("reps", { keyPath: "id" }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
       const t = Date.now() - 60_000;
       await new Promise((res) => { const tx = db.transaction("reps", "readwrite"); tx.objectStore("reps").put({ id: `${t}-h4-seeded`, createdAt: t, audio: new Blob([new Uint8Array(2000)], { type: "audio/webm" }), filename: "rep.webm", fields: { lessonId: "h4", recordedAt: String(t) }, owner: "u1" }); tx.oncomplete = res; });
       db.close(); window.dispatchEvent(new Event("online"));
     });
-    for (let i = 0; i < 40 && (await read(page)).left !== "2 scores left today"; i++) await sleep(250);
+    for (let i = 0; i < 40 && !(await read(page)).spent; i++) await sleep(250);
     const r = await read(page);
-    ok(`${at}: and two once it has landed`, wire.sends === 1 && r.left === "2 scores left today", `${wire.sends} sends, ${r.left}`);
+    ok(`${at}: and once it has landed there is none, and it says so`, wire.sends === 1 && /^This one gets stars, not a number\./.test(r.spent ?? ""), `${wire.sends} sends, ${r.spent}`);
     return it;
   },
   async back(at, theme) {
@@ -527,7 +533,7 @@ const LEG = {
   },
 };
 /** What the sheet over a recording says, and what is behind it. */
-const sheet = (page) => page.evaluate(() => { const el = document.querySelector("[data-leave-sheet]"); return { title: el.querySelector("h2").textContent, line: el.querySelector("p").textContent, keys: [...el.querySelectorAll(".key")].map((k) => k.textContent), red: el.querySelector(".key[data-danger]")?.textContent ?? null, time: el.querySelector(".clock").textContent, behind: document.querySelector("main [data-clock]").textContent }; });
+const sheet = (page) => page.evaluate(() => { const el = document.querySelector("[data-look=leave]"); return { title: el.querySelector("h2").textContent, line: el.querySelector("p:not(.sr-only)").textContent, keys: [...el.querySelectorAll(".key")].map((k) => k.textContent), red: el.querySelector('.key[data-tone="bad"]')?.textContent ?? null, behind: document.querySelector("main [data-clock]").textContent }; });
 const clockOf = (page) => page.evaluate(() => (document.querySelector("main [data-clock]")?.textContent ?? "").split(":").reduce((m, x) => m * 60 + Number(x), 0));
 /** What was left part way and put by (lib/kept-take.ts). */
 const keptOnPhone = (page) => page.evaluate(() => new Promise((res) => {
@@ -545,7 +551,7 @@ async function putAway(at, theme, ms, line) {
   await page.evaluate(() => window.__put("hidden")); await sleep(1200);
   await page.evaluate(() => window.__put("visible")); await sleep(900);
   const hears = await page.evaluate(() => window.__hears());
-  ok(`${at}: the sheet has gone, and it is the recorder again`, (await page.locator("[data-leave-sheet]").count()) === 0 && (await read(page)).record?.kind === "start");
+  ok(`${at}: the sheet has gone, and it is the recorder again`, (await page.locator("[data-look=leave]").count()) === 0 && (await read(page)).record?.kind === "start");
   ok(`${at}: the mic is shut and nothing was sent`, hears.live === 0 && hears.recording === 0 && wire.sends === 0, `${JSON.stringify(hears)}, ${wire.sends} sends`);
   return it;
 }
@@ -554,19 +560,20 @@ async function half(at, theme, ms, line, how) {
   const it = await start(theme, how); const { page } = it;
   await page.click(RECORD); await page.waitForSelector(STOP, { timeout: 15000 }); await sleep(ms);
   await page.click('main button[aria-label="Leave"]');
-  await page.waitForSelector("[data-leave-sheet]", { timeout: 5000 }); await sleep(500);
-  const r = await page.evaluate(() => { const el = document.querySelector("[data-leave-sheet]"); return { title: el.querySelector("h2").textContent, line: el.querySelector("p").textContent, keys: [...el.querySelectorAll(".key")].map((k) => k.textContent), time: el.querySelector(".clock").textContent, behind: document.querySelector("main [data-clock]").textContent }; });
-  ok(`${at}: Leave this one?`, r.title === "Leave this one?" && r.keys.join() === "Keep talking,Leave", JSON.stringify(r));
-  ok(`${at}: the time on it is the time behind it`, r.time === r.behind, `${r.time} over ${r.behind}`);
+  await page.waitForSelector("[data-look=leave]", { timeout: 5000 }); await sleep(500);
+  const r = await sheet(page);
+  /* the key does it, and the quiet words go back, as wherever something is asked twice (components/ui/Confirm.tsx) */
+  ok(`${at}: Leave without this one?`, /^Leave (?:without )?this one\?$/.test(r.title) && r.keys.join() === "Leave,Keep talking", JSON.stringify(r));
   ok(`${at}: what will happen to it`, line instanceof RegExp ? line.test(r.line) : r.line === line, r.line);
   return [it, r];
 }
+/** What is asked before one that only this screen holds is let go. */
+const letGo = (page) => page.waitForSelector("[data-look=let-it-go]", { timeout: 6000 }).then(async () => { await sleep(600); return page.evaluate(() => { const el = document.querySelector("[data-look=let-it-go]"); return { title: el.querySelector("h2").textContent, line: el.querySelector("p:not(.sr-only)").textContent, keys: [...el.querySelectorAll(".key")].map((k) => k.textContent) }; }); }, () => null);
 const used = (n) => ({ "ethos.scored.left": JSON.stringify({ uid: "u1", day: today(), left: 3 - n }) });
-async function count(at, theme, n, says, over) {
+async function count(at, theme, n, says) {
   const it = await start(theme, { set: used(n) });
   const r = await read(it.page);
-  ok(`${at}: ${says}`, r.left === says, r.left);
-  if (over) ok(`${at}: ${over}`, r.over === over, r.over); else ok(`${at}: and nothing about midnight`, !/midnight/.test(r.main));
+  ok(`${at}: ${says ?? "nothing is said of how many are left"}`, r.spent === says && (says || !/midnight|\bleft\b/.test(r.main)), r.spent ?? r.main);
   ok(`${at}: Record still records`, r.record?.kind === "start");
   return it;
 }
@@ -579,8 +586,8 @@ async function ladder(at, theme, answer, body) {
   const r = await read(page);
   kept(at, r, { body });
   ok(`${at}: four sends`, wire.sends === 4, `${wire.sends}`);
-  ok(`${at}: a live Send it again`, r.tap.text === "Send it again" && !r.tap.disabled, JSON.stringify(r.tap));
-  ok(`${at}: Email us, and Record a new one`, r.mail === "Email us" && r.quiet === "Record a new one", JSON.stringify([r.mail, r.quiet]));
+  ok(`${at}: a live Send it now`, r.tap.text === "Send it now" && !r.tap.disabled, JSON.stringify(r.tap));
+  ok(`${at}: Record a new one, and nobody to write to: that is on its sheet in the Log`, r.mail === null && r.quiet === "Record a new one", JSON.stringify([r.mail, r.quiet]));
   return it;
 }
 async function limit(at, theme, error, lead) {
@@ -607,7 +614,7 @@ async function account(at, theme, status, body, title) {
 async function refused(at, theme, status, body, says) {
   const it = await start(theme, { answer: json(status, body) });
   await take(it.page, 2500);
-  await settled(it.page, "main .said-title");
+  await settled(it.page, "main [data-news=last]");
   const r = await read(it.page);
   await gone(at, it, r, says);
   return [it, r];

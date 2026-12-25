@@ -6,7 +6,10 @@ import { describe, expect, it, vi } from "vitest";
 import { Landing } from "@/app/welcome/Landing";
 import { Choices } from "@/components/press/Choices";
 import { TermsLine } from "@/components/TermsLine";
+import { Posters } from "@/app/welcome/Posters";
+import { AGE_STOP } from "./age-gate";
 import { MAX_PAINS } from "./answers";
+import { startsFor } from "./welcome-steps";
 
 /*
  * What the first run may never do, read from its own file. The walk itself, in a
@@ -18,13 +21,15 @@ const screen = (id: string) => { const at = src.indexOf(`case "${id}": return`);
 
 describe("the age", () => {
   it("has no way past it: the key waits for an answer, and there is no other key", () => {
-    expect(screen("age")).toContain("ready: young || answers.ageBand !== null,");
-    expect(screen("age")).not.toMatch(/other|skip|cta/i);
+    /* a question is ready when he has something to say to its answer, and never before */
+    expect(src).toMatch(/const q = [\s\S]{0,260}ready: reply !== null, wants: "Pick one", \.\.\.step/);
+    expect(screen("age")).toContain("young ? FLOOR_REPLY : answers.ageBand ? AGE_REPLY : null");
+    expect(screen("age")).not.toMatch(/\b(other|skip|ready)\b/i);
   });
   it("Under 16 is remembered first, and then nothing they had said is kept", () => {
     expect(src).toMatch(/if \(id === "age" && young\) \{[^}]*?markUnderAge\(\);\s*forgetWalk\(\);\s*forgetDaily\(\);/);
     /* and the stop has no way back into it */
-    expect(src).toMatch(/if \(stopped\) \{[\s\S]{0,200}last: true/);
+    expect(src).toContain("if (stopped) return <Shut />;");
     expect(src).toMatch(/if \(!awake \|\| away \|\| stopped\) return;\s*const onPop/);
   });
   it("is never taken from an address, whatever the address says", () => {
@@ -33,18 +38,25 @@ describe("the age", () => {
   });
 });
 
-describe("the reminder", () => {
-  it("has a way past it on the web, and none in the iPhone app: the next thing there is the phone's own question (5.1.1(iv))", () => {
-    expect(screen("remind")).toMatch(/last: phone\.app, other: phone\.app \? undefined : \{ label: "Not now"/);
+describe("the page for a phone that has said it is under 16", () => {
+  const shut = readFileSync(path.join(__dirname, "../components/auth/Shut.tsx"), "utf8"), form = readFileSync(path.join(__dirname, "../components/AuthForm.tsx"), "utf8");
+  it("is one page, in the walk and where an account is made", () => {
+    expect(form).toContain("return <Shut onBack={leave} />;");
+    expect(form).not.toMatch(/AGE_STOP/);
+  });
+  it("says who can help somebody who pressed the wrong one, and never sends anybody to what Ethos is", () => {
+    expect(AGE_STOP).toEqual({ title: "Ethos is for 16 and up", line: "Come back\u00a0when you’re\u00a016. I’ll save your seat.", slip: "Pressed the wrong one? Write to", write: "hello@speakethos.com", action: "Write to us" });
+    expect(shut).toContain("href: `mailto:${AGE_STOP.write}`");
+    expect(shut).not.toMatch(/\/about|tone="go"/);
+    /* a key that goes out of the app is the plain one */
+    expect(readFileSync(path.join(__dirname, "../components/press/Walk.tsx"), "utf8")).toContain('<KeyLink tone="plain" href={shown.href}>');
   });
 });
 
-describe("while he picks", () => {
-  it("is shorter with less motion, where the wheel stands still: long enough to read what he says, and no longer", () => {
-    const [, calm, moving] = /ms: still\(\) \? (\d+) : (\d+), show: <Wheel/.exec(screen("building"))!.map(Number);
-    expect(calm).toBeGreaterThanOrEqual(1000);
-    expect(calm).toBeLessThanOrEqual(1500);
-    expect(moving).toBeGreaterThanOrEqual(calm * 2);
+describe("the reminder", () => {
+  it("is asked for in the iPhone app alone, and nothing of ours with a way out stands in front of the phone's own question (5.1.1(iv))", () => {
+    expect(screen("remind")).toMatch(/last: true \}/);
+    expect(screen("remind")).not.toMatch(/other|Not now/);
   });
 });
 
@@ -64,12 +76,13 @@ describe("going back", () => {
 });
 
 describe("before the recorder", () => {
-  it("says who hears it, and what they can do about it, on the last screen, a sentence a line", () => {
-    for (const line of ["A machine scores it, not a person.", "You can delete it.", "Your {phone.word} will ask to use the mic."]) expect(screen("ready"), line).toContain(`<p>${line}</p>`);
+  it("says what the phone will ask, who hears it, and what they can do about it, on the last page, before there is an answer on it", () => {
+    for (const line of ["will ask to use the mic.", "A machine scores it, not a person.", "You can delete it."]) expect(screen("start"), line).toContain(line);
+    expect(screen("start")).not.toMatch(/start && <p|start \? <p/);
   });
   it("says what they agree to by recording, where they are about to, and reading it does not leave the walk", () => {
     const read = (el: string) => el.replace(/<[^>]*>/g, "");
-    expect(screen("ready")).toContain('<TermsLine doing="recording" />');
+    expect(screen("start")).toContain('<TermsLine doing="recording" />');
     const here = renderToStaticMarkup(createElement(TermsLine, { doing: "recording" }));
     expect(read(here)).toBe("By recording, you agree to the Terms and Privacy Policy.");
     expect(here).toMatch(/<a href="\/terms" target="_blank" rel="noopener"[^>]*>Terms</);
@@ -80,19 +93,25 @@ describe("before the recorder", () => {
     expect(ask).not.toContain("_blank");
     for (const f of ["../components/AuthForm.tsx", "../components/account/KeepIt.tsx"]) expect(readFileSync(path.join(__dirname, f), "utf8"), f).toContain("<TermsLine ");
   });
-  it("is finished before the last screen's key can be pressed, so the gate lets them through it", () => {
-    expect(src).toMatch(/id !== "ready" \|\| stopped \|\| away\) return;\s*writeOnboarding\(\{ done: true \}\);/);
+  it("is finished as the topic is picked, which is before the last page's key can be pressed, so the gate lets them through it", () => {
+    expect(src).toMatch(/const asked = awake && id === "start" && start !== null && !stopped && !away;\s*useEffect\(\(\) => \{\s*if \(!asked\) return;\s*writeOnboarding\(\{ done: true \}\);/);
   });
-  it("stands him on the minute they are about to speak, asked of the recorder’s own parts for the page it is about to open", () => {
-    expect(screen("ready")).toMatch(/pose: "mic", then: stands \? "listen" : undefined, stands,/);
-    expect(src).toMatch(/<Laid\.out key=\{asked\} href=\{recorder\} note=\{screen\(\)\.note\}/);
-    /* the door does not wait for them: they come while the questions are answered, and never in the page's own script */
-    expect(src).toMatch(/import type \{ Stands, Unsaid \} from "@\/components\/rep\/Unsaid";/);
-    expect(src).toMatch(/if \(!questions \|\| laid\) return;[\s\S]{0,60}void import\("@\/components\/rep\/Unsaid"\)/);
+  it("goes on as one move: the dots on the topic they picked are the line the recorder takes", () => {
+    const { walkLine, starts } = { walkLine: /class="poster-line walk-line"/g, starts: startsFor("sharper") };
+    const two = (picked: "easy" | "real" | null) => renderToStaticMarkup(createElement(Posters, { label: "x", starts, his: "easy", picked, onPick: () => {}, children: null }));
+    expect(two(null).match(walkLine)).toBeNull();
+    for (const [picked, dots] of [["easy", 24], ["real", 48]] as const) {
+      const html = two(picked);
+      expect(html.match(walkLine), picked).toHaveLength(1);
+      /* half a minute is half of the line, and a minute is all of it */
+      expect(/class="poster-line walk-line"[^>]*>((?:<i><\/i>)+)/.exec(html)![1].length / "<i></i>".length, picked).toBe(dots);
+    }
+    expect(readFileSync(path.join(__dirname, "../components/press/carry.ts"), "utf8")).toMatch(/was\?\.querySelector\("\.walk-line"\) \? "first"/);
   });
-  it("stays as it is until the recorder is there, and only says something when that takes its time", () => {
-    expect(src).toContain('case "ready": return opening && !(stands && opening.tries === 1 && opening.at === "going") ? {');
-    expect(screen("ready")).toContain("held: !!opening,");
+  it("says nothing until the recorder has taken its time, and then the key comes up again: nobody is left with one that does nothing", () => {
+    const words = /const OPENING = (\{[^}]*\})/.exec(src)![1];
+    expect(words).toMatch(/going: null, coming: null, slow: "Slow signal\./);
+    expect(screen("start")).toMatch(/opening\?\.at === "stuck" \|\| opening\?\.at === "offline" \? \{ cta: "Try again", up: opening\.tries \}/);
   });
   it("hands the sound back before anything records", () => {
     expect(src).toMatch(/setAudioSession\("auto"\);\s*closeIntroSound\(\);/);

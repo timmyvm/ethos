@@ -21,15 +21,15 @@ const out = { guest: true };
 export const PAGES = [
   ["/"], ["/lessons"], ["/lessons/the-cold-open"], ["/practice/pause"], ["/games"], ["/boss"], ["/hostile"], ["/interview"], ["/upload"], ["/calibrate"], ["/history"], ["/history?view=games", { games: true }], ["/rep/rep-22"], ["/rep?lesson=the-cold-open&q=1"], ["/rep?game=qa&level=2", { games: true }],
   ["/you"], ["/you?paywall=1"], ["/shop"], ["/say", { say: true }], ["/say/test", { say: true }],
-  ["/settings"], ["/settings/profile"], ["/settings/profile/goal"], ["/settings/practice/daily"], ["/settings/practice/focus"], ["/settings/notifications"], ["/settings/appearance"], ["/settings/account"], ["/settings/account/email"], ["/settings/account/password"], ["/settings/plan"], ["/settings/data"], ["/settings/data/stored"], ["/settings/help"],
+  ["/settings"], ["/settings/practice/goal"], ["/settings/practice/daily"], ["/settings/practice/focus"], ["/settings/notifications"], ["/settings/appearance"], ["/settings/account"], ["/settings/account/email"], ["/settings/account/password"], ["/settings/plan"], ["/settings/data"], ["/settings/data/stored"], ["/settings/help"],
   ["/tester"], ["/about", out], ["/privacy", out], ["/terms", out], ["/signin", out], ["/signup", out], ["/auth/forgot", out], ["/auth/reset", out], ["/auth/callback", out], ["/welcome", { fresh: true }],
   ["/welcome/name?next=%2F", { one: true, set: { "ethos.first.scored": "2026-12-01T00:00:00Z", "ethos.onboarding": WALKED } }], ["/no-such-page"],
 ];
-/** What only sends them on to one of those, the owner's own page, and two benches. */
-const ELSEWHERE = ["/path", "/words", "/lesson/x", "/settings/practice", "/settings/accessibility", "/active", "/workbench/room", "/workbench/sound"];
+/** What only sends them on to one of those, the owner's own page, and the one the phone keeps for when there is no network. The benches are nobody's: a 404 in the app. */
+const ELSEWHERE = ["/path", "/words", "/lesson/x", "/settings/practice", "/settings/profile", "/settings/profile/goal", "/settings/accessibility", "/active", "/offline"];
 
 export function forgotten() {
-  const app = new URL("../app/", import.meta.url), found = readdirSync(app, { recursive: true }).filter((f) => /(^|\/)page\.tsx$/.test(f));
+  const app = new URL("../app/", import.meta.url), found = readdirSync(app, { recursive: true }).filter((f) => /(^|\/)page\.tsx$/.test(f) && !f.startsWith("workbench/"));
   const shape = (p) => new RegExp(`^/${p.replace(/\([^)]*\)\//g, "").replace(/\/?page\.tsx$/, "").replace(/\[[^\]]+\]/g, "[^/]+")}$`);
   const here = [...PAGES.map(([p]) => p.split("?")[0]), ...ELSEWHERE];
   return found.filter((f) => !here.some((p) => shape(f).test(p)));

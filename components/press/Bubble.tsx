@@ -16,9 +16,10 @@ function words(line: string): Word[] {
     if (!part) continue;
     const bold = i % 2 === 1;
     const plain = bold ? part.slice(2, -2) : part;
-    for (const bit of plain.split(/(\s+)/)) {
+    /* a space that never breaks does not part two words: they land together, on one line */
+    for (const bit of plain.split(/([^\S\u00a0]+)/)) {
       if (!bit) continue;
-      if (/^\s+$/.test(bit)) { spaced = true; turn ||= bit.includes("\n"); continue; }
+      if (/^[^\S\u00a0]+$/.test(bit)) { spaced = true; turn ||= bit.includes("\n"); continue; }
       out.push({ text: bit, bold, hue: part.startsWith("##"), glue: !spaced, turn });
       spaced = false;
       turn = false;
@@ -33,6 +34,28 @@ const Nib = () => (
     <path d="M17 0 L2.6 8.4 Q0.6 9.8 2.8 10.8 L17 17Z" fill="var(--ground)" /><path d="M14 -4V1.8L2.6 8.4Q0.6 9.8 2.8 10.8L14 15.8V22" fill="none" stroke="var(--edge)" strokeWidth="2" strokeLinejoin="round" />
   </svg>
 );
+
+const word = (w: Word, i: number) => <span key={i} className="word" style={{ "--i": i } as CSSProperties}>{w.bold ? <b data-hue={w.hue ? "go" : undefined}>{w.text}</b> : w.text}</span>;
+/** The words of a line as they are set. `bare` is a heading: a sentence at a time, each with lines of a length. */
+function set(list: Word[], say: string, bare: boolean): ReactNode {
+  /* each word is a box of its own, and a line may break between any two boxes: a comma is held to the word it is after */
+  const row = (from: number, to: number) => {
+    const out: ReactNode[] = [];
+    for (let i = from; i < to; ) {
+      let end = i + 1;
+      while (end < to && list[end].glue) end++;
+      const held = list.slice(i, end).map((w, k) => word(w, i + k));
+      out.push(<Fragment key={`${say}${i}`}>{list[i].turn && !bare ? <br /> : i > from ? " " : ""}{held.length > 1 ? <span className="whitespace-nowrap">{held}</span> : held}</Fragment>);
+      i = end;
+    }
+    return out;
+  };
+  if (!bare) return row(0, list.length);
+  return list.reduce<number[]>((at, w, i) => (w.turn || !i ? [...at, i] : at), []).map((from, g, at) => <span key={from} className="sentence">{row(from, at[g + 1] ?? list.length)}</span>);
+}
+
+/** A line of his set as a heading, whole and saying nothing: for the room it takes, and for one that is on its way out. */
+export const SaidWords = ({ say }: { say: string }) => <div className="bub" data-bare="" data-tail="left"><span className="said" data-whole="">{set(words(say), say, true)}</span></div>;
 
 /**
  * What Demos says. It lands a word at a time with a blip under each (his voice,
@@ -83,38 +106,22 @@ export function Bubble({ say, tail = "left", from = 120, mute = false, told = fa
     document.addEventListener("pointerdown", finish, true);
     return stop;
   }, [list, from, step, say, mute, said]);
-  const word = (w: (typeof list)[number], i: number) => <span key={i} className="word" style={{ "--i": i } as CSSProperties}>{w.bold ? <b data-hue={w.hue ? "go" : undefined}>{w.text}</b> : w.text}</span>;
-  /* each word is a box of its own, and a line may break between any two boxes: a comma is held to the word it is after */
-  const row = (from: number, to: number) => {
-    const out: ReactNode[] = [];
-    for (let i = from; i < to; ) {
-      let end = i + 1;
-      while (end < to && list[end].glue) end++;
-      const held = list.slice(i, end).map((w, k) => word(w, i + k));
-      out.push(<Fragment key={`${say}${i}`}>{list[i].turn && !bare ? <br /> : i > from ? " " : ""}{held.length > 1 ? <span className="whitespace-nowrap">{held}</span> : held}</Fragment>);
-      i = end;
-    }
-    return out;
-  };
   return (
     <div ref={box} className="bub" data-tail={tail} data-bare={bare ? "" : undefined} style={style}>
       {bare ? null : <Nib />}
       {told ? null : <span className="sr-only">{plainLine(say)}</span>}
-      <span ref={text} className="said" aria-hidden="true" data-whole={said || whole === say ? "" : undefined} style={{ "--from": `${from}ms`, "--step": `${step}ms` } as CSSProperties}>
-        {bare
-          /* a heading is set a sentence at a time, each with lines of a length */
-          ? list.reduce<number[]>((at, w, i) => (w.turn || !i ? [...at, i] : at), []).map((from, g, at) => <span key={from} className="sentence">{row(from, at[g + 1] ?? list.length)}</span>)
-          : row(0, list.length)}
-      </span>
+      <span ref={text} className="said" aria-hidden="true" data-whole={said || whole === say ? "" : undefined} style={{ "--from": `${from}ms`, "--step": `${step}ms` } as CSSProperties}>{set(list, say, bare)}</span>
     </div>
   );
 }
 
 /** What he says, as the heading, and him leaning on whatever comes next from behind it. The next thing has to be positioned, so that it is in front of him. */
-export function Ask({ say, pose = "count", count, beat = 0 }: { say: string; pose?: DemosPose; count?: number; beat?: number }) {
+export function Ask({ say, pose = "neutral", count, beat = 0 }: { say: string; pose?: DemosPose; count?: number; beat?: number }) {
   const him = useRef<DemosHandle>(null);
   const [talking, setTalking] = useState(false);
-  useEffect(() => { if (beat) him.current?.beat("click"); }, [beat]);
+  const counts = useRef(false);
+  counts.current = pose === "count";
+  useEffect(() => { if (beat) him.current?.beat(counts.current ? "click" : "nod"); }, [beat]);
   return (
     /* three lines of his is as tall as he is over the next thing; a fourth makes room for itself, and he stays where he leans */
     <div className="relative" style={{ minHeight: "min(99px, 27cqw)", padding: "4px calc(min(134px, 33cqw) + 2px) 5px 0" }}>

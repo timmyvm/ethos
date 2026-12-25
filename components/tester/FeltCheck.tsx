@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Choices } from "@/components/press/Choices";
 import { Foot, TOP } from "@/components/press/Flow";
 import { Key } from "@/components/press/Key";
+import { Stand } from "@/components/press/Stand";
 import { TesterChip } from "@/components/tester/TesterChip";
 import { FELT_COPY } from "@/content/tester";
 import type { Felt } from "@/lib/tester";
@@ -24,10 +25,11 @@ export function FeltCheck({ onAnswer }: { onAnswer: (felt: Felt | null) => void 
   return (
     <>
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto" style={{ padding: `${TOP} var(--gutter) 18px` }}>
-        <div style={{ marginTop: "min(26px, 3cqh)" }}><TesterChip /></div>
+        <div style={{ marginTop: "min(14px, 1.6cqh)" }}><TesterChip /></div>
         <h1 ref={head} tabIndex={-1} id="felt-question" className="topic" style={{ marginTop: 10, outline: "none" }}>{FELT_COPY.question}</h1>
         <p className="tip" style={{ margin: "8px 0 min(28px, 3.4cqh)" }}>{FELT_COPY.line}</p>
         <Choices label={FELT_COPY.question} value={picked ? [picked] : []} onPick={(id) => { if (picked) return; setPicked(id as Felt); onAnswer(id as Felt); }} options={FELT_COPY.options.map((o, i) => ({ id: o.value, label: o.label, art: <Mark level={i + 1} /> }))} />
+        <Stand pose="listen" />
       </div>
       <Foot><Key tone="quiet" onClick={() => onAnswer(null)}>{FELT_COPY.skip}</Key></Foot>
     </>

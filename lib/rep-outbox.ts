@@ -170,7 +170,7 @@ export const LANDED_EVENT = "ethos:outbox-landed";
 /** Said when a held take is let go for good (the server will never take it). */
 export const DROPPED_EVENT = "ethos:outbox-dropped";
 
-/** A held take that landed, or was let go, as the toast says it. */
+/** A held take that landed, or was let go, as the strip says it (lib/landed.ts). */
 export interface Landing {
   /** The outbox id (the take's key). */
   id: string | null;
@@ -180,8 +180,12 @@ export interface Landing {
   lessonId?: string | null;
   /** The take's length from its envelope (samples over rate); null when it carried none. */
   seconds: number | null;
+  /** When it was spoken (ms), or null for one that never said. */
+  recordedAt: number | null;
   /** Its Ethos score; null when it has none (too short, capped, or let go). */
   ethosIndex: number | null;
+  /** How many words were heard in it, which is why a short one has no score; null where the answer does not say. */
+  words: number | null;
   /** Let go: the route will never take it. */
   dropped?: boolean;
   /** Let go because no speech was heard in it. */
@@ -193,11 +197,21 @@ export interface Landing {
 const LANDING_KEEP_MS = 10 * 60_000;
 let landings: Landing[] = [];
 
-/** The take's length, from the envelope it was sent with: samples over rate, whole seconds. */
+/**
+ * The take's length, from the envelope it was sent with: samples over rate, whole seconds, as the
+ * recorder's clock had them when it stopped (0:10 until it is 0:11, so one recording is as long on
+ * every screen). Two samples may still have been on their way, and a full minute is a minute.
+ */
 export function envelopeSeconds(raw: string | null | undefined): number | null {
   const env = parseEnvelope(raw ?? null);
   if (!env || env.rate <= 0) return null;
-  return Math.round(env.levels.length / env.rate);
+  return Math.floor((env.levels.length + 2) / env.rate);
+}
+
+/** When it was spoken: its own `recordedAt`, which every send carries (`replayForm`). */
+function spokenAt(form: FormData): number | null {
+  const at = Number(form.get("recordedAt"));
+  return Number.isFinite(at) && at > 0 ? at : null;
 }
 
 function announce(name: string, landing: Landing): void {
@@ -213,13 +227,16 @@ function announce(name: string, landing: Landing): void {
 
 /** A held take landed: the toast says so once, on the screen the person is on or the next Today or Log. */
 export function reportLanded(form: FormData, data: unknown): void {
-  const body = (data ?? {}) as { repId?: unknown; ethosIndex?: unknown };
+  const body = (data ?? {}) as { repId?: unknown; ethosIndex?: unknown; metrics?: { wordCount?: unknown } | null };
+  const words = body.metrics?.wordCount;
   announce(LANDED_EVENT, {
     id: typeof form.get("clientId") === "string" ? (form.get("clientId") as string) : null,
     repId: typeof body.repId === "string" ? body.repId : null,
     lessonId: form.get("lessonId") as string | null,
     seconds: envelopeSeconds(form.get("envelope") as string | null),
+    recordedAt: spokenAt(form),
     ethosIndex: typeof body.ethosIndex === "number" ? body.ethosIndex : null,
+    words: typeof words === "number" ? words : null,
     at: Date.now(),
   });
 }
@@ -231,39 +248,13 @@ export function reportDropped(form: FormData, data: unknown): void {
     repId: null,
     lessonId: form.get("lessonId") as string | null,
     seconds: envelopeSeconds(form.get("envelope") as string | null),
+    recordedAt: spokenAt(form),
     ethosIndex: null,
+    words: null,
     dropped: true,
     unheard: (data as { unheard?: unknown } | null)?.unheard === true,
     at: Date.now(),
   });
-}
-
-/** "0:34": a take's length as the recording clock writes it. */
-function takeClock(seconds: number): string {
-  const s = Math.max(0, Math.round(seconds));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-}
-
-/**
- * The strip's one line when held takes land (S4): the length and the score,
- * or that it is in the Log where it has none; the key beside it opens it
- * (components/OutboxRetry.tsx). Several at once are counted; a take the
- * server would never take says so, and why where it knows.
- * Here, beside the landings, so the toast (mounted with the outbox's
- * flush in every page's code) carries no lesson or topic list.
- */
-export function landedLine(landings: readonly Landing[]): string | null {
-  if (landings.length === 0) return null;
-  const landed = landings.filter((l) => !l.dropped);
-  if (landed.length > 1) return `Your ${landed.length} recordings are in your Log.`;
-  const l = landed[0] ?? landings[landings.length - 1];
-  const yours = l.seconds !== null ? `Your ${takeClock(l.seconds)} recording` : "Your recording";
-  if (l.dropped) {
-    return l.unheard
-      ? `Ethos heard no speech in ${yours.charAt(0).toLowerCase()}${yours.slice(1)}, so it wasn’t kept.`
-      : `${yours} couldn’t be read, so it wasn’t kept.`;
-  }
-  return l.ethosIndex !== null ? `${yours} scored ${l.ethosIndex}.` : `${yours} is in your Log.`;
 }
 
 /** Every landing not yet said (the newest last), taken: each is said once. */
@@ -271,11 +262,6 @@ export function takeLandings(): Landing[] {
   const fresh = landings.filter((l) => Date.now() - l.at < LANDING_KEEP_MS);
   landings = [];
   return fresh;
-}
-
-/** Some that were taken and never said, because the screen went first: they are the next one's. */
-export function giveBackLandings(unsaid: readonly Landing[]): void {
-  landings = [...unsaid, ...landings].slice(-3);
 }
 
 const DB_NAME = "ethos-outbox";

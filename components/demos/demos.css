@@ -20,6 +20,10 @@
 .demos[data-mouth="flat"] .d-mouth[data-m="flat"],
 .demos[data-mouth="smile"] .d-mouth[data-m="smile"] { display: inline; }
 
+/* Only he is there to be pressed, a little more than all of him (`d-hit`, rig.ts) and never the square he is drawn in: what is under a corner of it, or round him, is as it was. */
+.demos { pointer-events: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.demos .d-hit { pointer-events: all; cursor: pointer; }
+
 /* On a ground of its own colour (a coin, Premium, the icon) his limbs keep their own brown, whatever the theme lifts them to for a dark page. */
 .demos[data-crop="bust"], [data-ground="colour"] .demos { --demos-dark: #6e2518; --demos-dark-lo: #561a10; }
 
@@ -45,8 +49,8 @@
 .demos[data-idle] .d-up { animation: d-breathe 2.3s ease-in-out infinite alternate; }
 .demos[data-idle] .d-back { animation: d-sway 2.6s ease-in-out infinite alternate; }
 .demos[data-idle][data-coil] .d-back { animation: d-coil 3.4s ease-in-out infinite alternate; }
-.demos[data-idle][data-pose="asleep"] .d-up { transform-origin: 49.5% 95.6%; animation: d-sleep 2.9s ease-in-out infinite alternate; }
-.demos[data-idle][data-pose="asleep"] .d-over { animation: d-zzz 3.4s ease-in-out infinite; }
+.demos[data-idle]:is([data-pose="asleep"], [data-pose="snoozing"]) .d-up { transform-origin: 49.5% 95.6%; animation: d-sleep 2.9s ease-in-out infinite alternate; }
+.demos[data-idle]:is([data-pose="asleep"], [data-pose="snoozing"]) .d-over { animation: d-zzz 3.4s ease-in-out infinite; }
 
 /* ---------------------------------------------- one small thing, then a rest */
 @keyframes d-blink { 0%, 100% { transform: none; } 45%, 60% { transform: scaleY(0.06); } }
@@ -77,7 +81,15 @@
 @keyframes d-nod { 0%, 100% { transform: none; } 30% { transform: translateY(7px) rotate(1.5deg); } 65% { transform: translateY(-3px); } }
 .demos[data-beat="click"] .d-plunge { animation: d-click 0.26s ease-out; }
 .demos[data-beat="click"] .d-count { animation: d-tick 0.26s ease-out; }
-.demos[data-beat] .d-head { animation: d-nod 0.42s ease-out; }
+.demos:is([data-beat="nod"], [data-beat="click"]) .d-head { animation: d-nod 0.42s ease-out; }
+/* no: his head goes from side to side, once, and his eyes stay on you. The lead of his headphones goes with the cup it comes out of. */
+@keyframes d-no { 0%, 100% { transform: none; } 20% { transform: translateX(-11px) rotate(-2.4deg); } 48% { transform: translateX(11px) rotate(2.4deg); } 74% { transform: translateX(-6px) rotate(-1.2deg); } }
+@keyframes d-no-eyes { 0%, 100% { transform: none; } 20% { transform: translateX(6px); } 48% { transform: translateX(-6px); } 74% { transform: translateX(3px); } }
+@keyframes d-no-lead { 0%, 100% { transform: none; } 20% { transform: skewX(2.6deg); } 48% { transform: skewX(-2.6deg); } 74% { transform: skewX(1.4deg); } }
+.demos .d-lead { transform-origin: 196px 402px; }
+.demos[data-beat="no"] .d-head { animation: d-no 0.46s ease-in-out; }
+.demos[data-beat="no"] .d-gaze { animation: d-no-eyes 0.46s ease-in-out; }
+.demos[data-beat="no"] .d-lead { animation: d-no-lead 0.46s ease-in-out; }
 
 /* listening: his ears stand up to the voice (--level, 0 to 1, smoothed by Demos.tsx). Up and together: out and down is an animal that does not like what it hears. */
 .demos[data-pose="listen"] .d-ear-l { transform: rotate(calc(var(--level, 0) * 8deg)) scaleY(calc(1 + var(--level, 0) * 0.2)); }
@@ -87,10 +99,115 @@
 @keyframes d-arrive { 0% { transform: translateY(6%) scale(0.72); opacity: 0; } 45% { opacity: 1; transform: translateY(-2.4%) scale(0.98, 1.05); } 68% { transform: scale(1.05, 0.95); } 85% { transform: scale(0.99, 1.015); } 100% { transform: none; opacity: 1; } }
 .demos[data-arrive] .d-in { animation: d-arrive 0.52s cubic-bezier(0.25, 0.7, 0.35, 1) both; }
 
+/* Pressed (poke.ts). Down from his feet in the frame the finger lands, with his eyes on it and his brows up; up past himself as it goes. `scale` and `rotate` are properties of their own, so whatever else has hold of him goes on. */
+@keyframes d-poke-up { 0% { scale: 1.045 0.92; } 40% { scale: 0.972 1.04; } 70% { scale: 1.01 0.988; } 100% { scale: none; } }
+@keyframes d-poke-ha { 0%, 100% { transform: none; } 45% { transform: translateY(-1.7%) scale(0.992, 1.012); } }
+@keyframes d-poke-cross { 0% { rotate: none; } 13% { rotate: calc(var(--lean) * 1.25); } 24%, 72% { rotate: var(--lean); } 100% { rotate: none; } }
+@keyframes d-poke-wake { from { transform: scaleY(0.06); } to { transform: none; } }
+.demos .d-gaze, .demos .d-brow-l, .demos .d-brow-r, .demos .d-head { transition: transform 170ms ease-out; }
+.demos .d-brow-l, .demos .d-brow-r { transform-box: fill-box; transform-origin: center; }
+.demos[data-poke] .d-in { animation: d-poke-up 0.32s cubic-bezier(0.3, 0, 0.4, 1); }
+.demos[data-pressed] .d-in { animation: none; scale: 1.045 0.92; }
+.demos[data-see] :is(.d-gaze, .d-head, .d-brow-l, .d-brow-r) { animation: none; transition: none; }
+.demos[data-see] .d-gaze-l { transform: translate(var(--lx, 0), var(--ly, 0)); }
+.demos[data-see] .d-gaze-r { transform: translate(var(--rx, 0), var(--ry, 0)); }
+.demos[data-see] .d-head { transform: translate(var(--hx, 0), var(--hy, 0)); }
+.demos[data-see="look"] :is(.d-brow-l, .d-brow-r) { transform: translateY(-7px); }
+/* and when it is too much for him they are screwed up, with his ears back */
+.demos[data-see="wince"] :is(.d-own, .d-other) { display: none; }
+.demos[data-see="wince"] .d-tight { display: inline; }
+.demos .d-ear-l, .demos .d-ear-r { transition: transform 110ms ease-out; }
+.demos[data-see="wince"] .d-ear-l { transform: rotate(-17deg); }
+.demos[data-see="wince"] .d-ear-r { transform: rotate(17deg); }
+.demos[data-see="wince"] .d-brow-l { transform: translate(4px, 9px) rotate(9deg); }
+.demos[data-see="wince"] .d-brow-r { transform: translate(-4px, 9px) rotate(-9deg); }
+/* somebody whose eyes were shut opens them for it, */
+.demos[data-shut]:is([data-see="look"], [data-see="cross"]) .d-own { display: none; }
+.demos[data-shut]:is([data-see="look"], [data-see="cross"]) .d-other { display: inline; }
+/* or only the one the finger is nearer to */
+.demos[data-see="peep"][data-peep="l"] .d-own.d-l, .demos[data-see="peep"][data-peep="r"] .d-own.d-r { display: none; }
+.demos[data-see="peep"][data-peep="l"] .d-other.d-l, .demos[data-see="peep"][data-peep="r"] .d-other.d-r { display: inline; }
+.demos[data-see="peep"] .d-other .d-eye { animation: d-poke-wake 0.12s ease-out; }
+/* again: an ear. Again: he laughs. */
+@keyframes d-poke-ear { 0%, 100% { transform: none; } 14% { transform: rotate(calc(var(--flick) * 1deg)); } 32% { transform: rotate(calc(var(--flick) * -0.45deg)); } 50% { transform: rotate(calc(var(--flick) * 0.7deg)); } 72% { transform: rotate(calc(var(--flick) * -0.2deg)); } }
+.demos[data-poke="ear"][data-peep="r"] .d-ear-r { --flick: 19; animation: d-poke-ear 0.5s ease-in-out; }
+.demos[data-poke="ear"][data-peep="l"] .d-ear-l { --flick: -19; animation: d-poke-ear 0.5s ease-in-out; }
+.demos:not([data-shut])[data-see="laugh"] .d-own { display: none; }
+.demos:not([data-shut])[data-see="laugh"] .d-other { display: inline; }
+.demos[data-poke="laugh"] .d-up { animation: d-poke-ha 0.2s ease-in-out 3; }
+/* and that is enough: his brows come down and he leans away, with his eyes still on it */
+.demos[data-poke="cross"] .d-in { animation: d-poke-up 0.32s cubic-bezier(0.3, 0, 0.4, 1), d-poke-cross 0.9s cubic-bezier(0.3, 0, 0.3, 1); }
+.demos[data-see="cross"] .d-low { display: inline; }
+.demos[data-see="cross"] .d-brow-l { transform: translate(7px, 17px) rotate(16deg); }
+.demos[data-see="cross"] .d-brow-r { transform: translate(-7px, 17px) rotate(-16deg); }
+
+/* found counting: his free paw goes over the number, his ears go back, and he looks at you, and away, and at you */
+@keyframes d-caught-eyes { 0%, 38%, 84%, 100% { transform: none; } 46%, 74% { transform: translate(13px, -4px); } }
+@keyframes d-caught-paw { 0% { transform: rotate(58deg); animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1); } 11% { transform: rotate(-5deg); } 17%, 86% { transform: none; } 100% { transform: rotate(50deg); } }
+.demos[data-see="caught"] .d-gaze { animation: d-caught-eyes 1.25s ease-in-out; }
+.demos[data-see="caught"] .d-cover { display: inline; }
+.demos[data-poke="caught"] .d-cover > g { animation: d-caught-paw 1.25s ease-in; }
+.demos[data-see="caught"] .d-arm-l { display: none; }
+.demos[data-see="caught"] .d-ear-l { transform: rotate(-13deg); }
+.demos[data-see="caught"] .d-ear-r { transform: rotate(13deg); }
+.demos[data-see="caught"] :is(.d-brow-l, .d-brow-r) { transform: translateY(-9px); }
+
 /* changing pose: down with his eyes shut, up in the new one (Demos.tsx swaps the drawing at the bottom) */
 @keyframes d-swap { 0% { transform: none; } 30% { transform: scale(1.06, 0.9); } 60% { transform: scale(0.97, 1.05); } 100% { transform: none; } }
-.demos[data-swap] .d-in { animation: d-swap 0.33s cubic-bezier(0.3, 0, 0.3, 1) both; }
-.demos[data-swap] .d-eye { animation: none; transform: scaleY(0.06); }
+.demos[data-swap=""] .d-in { animation: d-swap 0.33s cubic-bezier(0.3, 0, 0.3, 1) both; }
+.demos[data-swap=""] .d-eye { animation: none; transform: scaleY(0.06); }
+/* beaten: he looks down at his feet, they go, and he is as far up in the new drawing as he stood in the old one, and comes down on his seat */
+@keyframes d-looks { 0% { transform: none; } 45% { transform: translateY(-0.6%) scale(0.99, 1.012); } 100% { transform: scale(1.03, 0.965); } }
+@keyframes d-sits { 0% { transform: translateY(-8.9%) rotate(-3deg) scale(0.98, 1.03); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); } 34% { transform: scale(1.09, 0.88); animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); } 62% { transform: translateY(-1.9%) scale(0.972, 1.045); } 82% { transform: scale(1.018, 0.982); } 100% { transform: none; } }
+.demos[data-swap="sits-first"] .d-in { animation: d-looks 0.13s ease-in both; }
+.demos[data-swap="sits-first"] .d-gaze { transition: transform 60ms ease-out; transform: translate(-1px, 12px); }
+.demos[data-swap="sits-first"] :is(.d-brow-l, .d-brow-r) { transition: transform 60ms ease-out; transform: translateY(-8px); }
+.demos[data-swap="sits"] .d-in { animation: d-sits 0.29s linear both; }
+/* woken with the watch in his arms: an eye opens, he gathers himself, and gets up out of the shape he lay in */
+@keyframes d-stirs { 0%, 40% { transform: none; } 100% { transform: scale(1.035, 0.93); } }
+@keyframes d-gets-up { 0% { transform: scale(1.16, 0.66); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); } 44% { transform: scale(0.965, 1.055); } 74% { transform: scale(1.012, 0.985); } 100% { transform: none; } }
+.demos[data-swap="wakes-first"] .d-in { animation: d-stirs 0.13s ease-in both; }
+.demos[data-swap="wakes-first"] .d-own.d-r { display: none; }
+.demos[data-swap="wakes-first"] .d-other.d-r { display: inline; }
+.demos[data-swap="wakes-first"] .d-over { opacity: 0; transition: opacity 60ms linear; }
+.demos[data-swap="wakes"] .d-in { animation: d-gets-up 0.29s linear both; }
+
+/* All of his tail at once (TailSheet.tsx), with him over its root. */
+.tail-lies { position: relative; display: block; width: 100%; }
+.tail-lies > svg { position: absolute; left: 0; top: 0; display: block; overflow: visible; }
+.tail-lies > span { position: absolute; }
+.tail-sheet { padding: 0 var(--gutter) calc(14px + var(--safe-b)); }
+/* on the narrowest phone it is a size down, and in one line still */
+.tail-sheet .large-title { display: block; font-size: clamp(26px, 8.2vw, 30px); }
+.tail-best { font-weight: 700; color: var(--gold-ink); }
+/* along it is a finger's own, and down is the sheet's */
+.tail-whole { margin-top: 8px; touch-action: pan-y; cursor: pointer; outline-offset: 6px; -webkit-user-select: none; user-select: none; }
+.tail-lifted { pointer-events: none; }
+.tail-lifted > path { fill: var(--gold-lip); stroke: var(--ink); stroke-width: 2.4; stroke-linejoin: round; }
+.tail-lifted > path + path { fill: #ffd04a; transform: translateY(-3px); animation: tail-lift 90ms ease-out; }
+.tail-lifted > path[data-empty] { fill: var(--ground); }
+@keyframes tail-lift { from { transform: none; } }
+.tail-said { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; margin-top: 6px; font: 600 17px/24px var(--font-lexend), system-ui, sans-serif; color: var(--ink); }
+.tail-said > a { flex: none; padding: 12px 0; }
+
+/* What a skill is (SkillScene.tsx), drawn 361 by 240 and as big as there is room for, in the middle of what it is in and on the foot of it. */
+.scene { position: relative; width: 100%; height: 100%; min-height: 0; }
+.scene > div { position: absolute; left: 50%; bottom: 0; width: 361px; height: 240px; transform-origin: 50% 100%; }
+.scene i { position: absolute; left: 0; top: 0; border-radius: 99px; transition: height 300ms var(--move), width 300ms var(--move), transform 300ms var(--move), background-color 90ms linear; }
+.scene[data-scene="pace"] i { transition-duration: 520ms; }
+.scene i[data-flung="away"] { animation: scene-away 0.62s cubic-bezier(0.25, 0.6, 0.6, 1) 50ms both; }
+@keyframes scene-away { 0% { transform: translate(var(--x), var(--y)); } 45% { transform: translate(calc(var(--x) + 64px), calc(var(--y) - 74px)) rotate(140deg); opacity: 1; } 100% { transform: translate(calc(var(--x) + 118px), calc(var(--y) + 30px)) rotate(330deg); opacity: 0; } }
+/* the last one goes up, and comes down in the paw he has up in `hello` */
+.scene i[data-flung="caught"] { z-index: 1; animation: scene-caught 0.52s linear 50ms both; }
+@keyframes scene-caught { 0% { transform: translate(var(--x), var(--y)); animation-timing-function: cubic-bezier(0.2, 0.6, 0.5, 1); } 48% { transform: translate(calc(var(--x) + 18px), calc(var(--y) - 104px)) rotate(210deg); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); } 88% { transform: translate(272.9px, 57px) rotate(388deg); } 100% { transform: translate(272.9px, 53px) rotate(384deg); } }
+.scene-him { position: absolute; left: 0; top: 0; }
+/* under him, the quiet he is asleep in */
+.scene-quiet { position: absolute; height: 30px; border-radius: 15px; background: var(--blue-tint); }
+.scene-drops { animation: scene-drops 300ms cubic-bezier(0.4, 0, 0.9, 0.7) both; }
+@keyframes scene-drops { from { transform: translateY(-150px); } }
+.scene-chip { position: absolute; transform: translateX(-50%) scale(0); padding: 3px 11px 4px; border-radius: 99px; background: var(--blue-tint); color: var(--blue-ink); font: 800 20px/26px var(--font-lexend), system-ui, sans-serif; font-variant-numeric: tabular-nums; transition: transform 215ms var(--move); }
+.scene-chip[data-in] { transform: translateX(-50%); }
+[data-motion="reduce"] .scene :is(i, .scene-drops, .scene-chip) { animation-duration: 1ms !important; animation-delay: 0s !important; transition: none; }
 
 /* the light off a new stripe: three from each side of it, never along it */
 .d-spark { position: absolute; left: 0; top: 0; }
@@ -98,5 +215,5 @@
 .d-spark > i::before { content: ""; position: absolute; left: 0; top: 0; width: 6px; height: 18px; border-radius: 3px; background: #ffc21a; transform-origin: 50% 0; animation: d-spark 460ms cubic-bezier(0.2, 0.8, 0.3, 1) 170ms both; }
 @keyframes d-spark { 0% { transform: translateY(36px) scaleY(0.1); opacity: 0; } 1% { opacity: 1; } 45% { transform: translateY(46px) scaleY(1); } 92% { opacity: 1; } 100% { transform: translateY(66px) scaleY(0.1); opacity: 0; } }
 
-[data-motion="reduce"] .demos :is(.d-in, .d-all, svg, svg *) { animation: none !important; transition: none !important; }
-@media (prefers-reduced-motion: reduce) { .demos :is(.d-in, .d-all, svg, svg *) { animation: none !important; transition: none !important; } }
+[data-motion="reduce"] .demos :is(.d-in, .d-all, svg, svg *) { animation: none !important; transition: none !important; scale: none !important; rotate: none !important; }
+@media (prefers-reduced-motion: reduce) { .demos :is(.d-in, .d-all, svg, svg *) { animation: none !important; transition: none !important; scale: none !important; rotate: none !important; } }

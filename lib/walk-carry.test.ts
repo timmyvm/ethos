@@ -161,7 +161,7 @@ describe("the walk in another app's address bar", () => {
     expect(local.answers).toEqual({ ...SAM, ageBand: null });
     const at = (ageBand: Answers["ageBand"]) => openAt({ step: local.step, done: local.done, answers: { ageBand }, daily: chosenDaily(), start: local.start });
     expect(at(null)).toBe("age");
-    expect(at("18_24")).toBe("ready");
+    expect(at("18_24")).toBe("start");
   });
 
   it("an age written into one is never believed, however it got there", () => {

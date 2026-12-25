@@ -323,7 +323,7 @@ const SCREENS = [
   ["lesson", "/lessons/the-cold-open", "main h1", { exemptFoot: "three things to press at the top, and the key at the foot" }],
   ["trait-pause", "/practice/pause", "main h1"],
   ["trait-pace", "/practice/pace", "main h1"],
-  ["shop", "/shop", "main h1", { exemptFoot: "four things are for sale, and the ground under them is the page's own" }],
+  ["shop", "/shop", ".tile[data-item]"],
   ["settings", "/settings", "main .go-row"],
 ];
 

@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { KeyLink } from "@/components/press/Key";
-import { UNDO_MS } from "@/components/ui/Toast";
-import { DURATION } from "@/lib/motion";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { still } from "@/components/press/still";
+import { Strip } from "@/components/ui/Strip";
+import { newsNow, noNews, onNews, said, sayingOf } from "@/lib/landed";
 import { comingOfAge, flushOutbox as flush } from "@/lib/outbox-flush";
-import { DROPPED_EVENT, LANDED_EVENT, giveBackLandings, landedLine, outboxAll, takeLandings, type Landing } from "@/lib/rep-outbox";
+import { outboxAll, type Landing } from "@/lib/rep-outbox";
 
 /**
  * Mounts the quiet half of the outbox (lib/outbox-flush.ts): on app load
@@ -76,72 +76,84 @@ export function OutboxRetry() {
   return null;
 }
 
-interface Strip {
-  line: string;
-  /** what can be done about it, and where that is */
-  key: string;
-  href: string;
-  /** it is not coming back */
-  lost: boolean;
-  of: Landing[];
-}
-/** What has happened since they last looked, a loss first and each on its own; those that landed are one line however many. `again` is the recorder, on what one was about. */
-export function stripsOf(fresh: Landing[], again: (lessonId: string | null) => string): Strip[] {
-  const landed = fresh.filter((l) => !l.dropped);
-  const strips = [
-    ...fresh.filter((l) => l.dropped).map((l) => ({ line: landedLine([l]), key: "Record it again", href: again(l.lessonId ?? null), lost: true, of: [l] })),
-    { line: landedLine(landed), key: landed.length > 1 ? "See them" : "See it", href: landed.length === 1 && landed[0].repId ? `/rep/${landed[0].repId}` : "/history", lost: false, of: landed },
-  ];
-  return strips.filter((s): s is Strip => s.line !== null);
+/** How long the number takes to get there, from nothing: it is the score they waited for, and they see it land. */
+const COUNT_MS = 620;
+/** Before it starts: the strip is up. */
+const UP_MS = 220;
+function Lands({ n }: { n: number }) {
+  const [at, setAt] = useState(0);
+  useEffect(() => {
+    if (still()) return setAt(n);
+    const from = performance.now() + UP_MS;
+    let frame = requestAnimationFrame(function step(now) {
+      const t = Math.min(1, Math.max(0, now - from) / COUNT_MS);
+      setAt(Math.round(n * (1 - (1 - t) ** 3)));
+      if (t < 1) frame = requestAnimationFrame(step);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [n]);
+  /* as wide as it will be from the first, and said once */
+  return <span className="lands"><span className="sr-only">{n} out of 1000.</span><span aria-hidden="true">{n}</span><span aria-hidden="true">{at}</span></span>;
 }
 
+/** What has been said on the strip, or answered in Today's row, is done with; all the rest waits for the next page that can say it. */
+const useNews = (): Landing[] => useSyncExternalStore(onNews, newsNow, noNews);
+
+/** The Log has read the list again by now, and the recording is in it. */
+const LISTED_MS = 1100;
+/** Whether one of these can be seen on the page as it is: between the bar that has the page's name and the tabs. */
+const BAR = 110;
+const inSight = (of: Landing[]): boolean => of.some(({ repId }) => {
+  const r = repId ? document.querySelector(`main a[href^="/rep/${CSS.escape(repId)}"]`)?.getBoundingClientRect() : null;
+  return !!r && r.top > BAR && r.bottom < window.innerHeight - (document.querySelector("nav.tabs")?.clientHeight ?? 0);
+});
+
 /**
- * The line a held recording earns when it lands (the premium-states plan, S4): "Your
- * 0:34 recording scored 665.", with the key that opens it. It is the score they waited
- * for, so it does not go by itself: it stands on Today until it is pressed or they leave,
- * whether it landed while the screen was up or before it opened.
- *
- * One the server would never take is said there too, so nothing the wait called saved
- * goes without a word, and its key opens the recorder on what it was about.
+ * A recording that went on without them (lib/landed.ts). It is the score they waited for,
+ * so it is said as one: the number, and which one it was, and pressing it opens it. It does
+ * not go by itself: it stands on Today until it is pressed or they leave, whether it landed
+ * while the screen was up or before it opened.
  *
  * `passing` is the Log, where the recording itself has just come in at the top of the
- * list: there the strip only says so on its way by, and what was lost still stands.
+ * list, with its number over it. The strip says it only to somebody who cannot see that
+ * (they are further down, or on the games), and on its way by; what was lost still stands.
  */
 export function OutboxLandedToast({ again, passing = false }: { again: (lessonId: string | null) => string; passing?: boolean }) {
-  const [landed, setLanded] = useState<Landing[]>([]);
-  const [leaving, setLeaving] = useState(false);
+  const news = useNews();
+  const [say] = sayingOf(news, { again, now: new Date(), page: passing ? "log" : "today" });
+  /* what has been up when they leave has been said, but for one nobody could be heard in: that is Today's row until they answer it */
+  const up = useRef<Landing[]>([]);
+  useEffect(() => () => { said(up.current.filter((l) => !l.unheard)); up.current = []; }, []);
+  const key = say?.of.map((l) => l.id ?? l.at).join() ?? null;
+  const [unseen, setUnseen] = useState<string | null>(null);
+  const waits = passing && !!say && !say.again && unseen !== key;
   useEffect(() => {
-    const say = () => {
-      const more = takeLandings();
-      if (more.length) setLanded((was) => [...was, ...more]);
-    };
-    say();
-    window.addEventListener(LANDED_EVENT, say);
-    window.addEventListener(DROPPED_EVENT, say);
-    return () => {
-      window.removeEventListener(LANDED_EVENT, say);
-      window.removeEventListener(DROPPED_EVENT, say);
-    };
-  }, []);
-  const [now] = stripsOf(landed, again);
-  const goes = passing && !!now && !now.lost;
-  useEffect(() => {
-    if (!goes) return;
-    const out = window.setTimeout(() => setLeaving(true), UNDO_MS);
-    const gone = window.setTimeout(() => { setLeaving(false); setLanded([]); }, UNDO_MS + DURATION.base);
-    return () => { window.clearTimeout(out); window.clearTimeout(gone); };
-  }, [goes, landed]);
-  /* its key takes them away from here: what is behind it is said when they are back */
-  const behind = useRef<Landing[]>([]);
-  useEffect(() => { behind.current = now ? landed.filter((l) => !now.of.includes(l)) : []; });
-  useEffect(() => () => giveBackLandings(behind.current), []);
-  if (!now) return null;
+    if (!waits) return;
+    const id = window.setTimeout(() => (inSight(say.of) ? said(say.of) : setUnseen(key)), LISTED_MS);
+    return () => window.clearTimeout(id);
+    // the news it is about is what `key` is
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [waits, key]);
+  if (!say || waits) return null;
   return (
-    <div className="toast-dock">
-      <div key={now.line} role="status" data-outbox-landed={now.lost ? "lost" : ""} className="toast" data-leaving={leaving || undefined}>
-        <span className="toast-text">{now.line}</span>
-        <KeyLink tone="plain" size="s" href={now.href}>{now.key}</KeyLink>
-      </div>
-    </div>
+    <Strip
+      key={key}
+      look={say.again ? "lost" : "landed"}
+      number={say.number === null ? undefined : <Lands n={say.number} />}
+      title={say.title}
+      line={say.line}
+      href={say.href ?? undefined}
+      act={say.again ? { says: "Say it again", href: say.again } : undefined}
+      stays={!passing || say.again !== null}
+      onUp={() => { up.current = say.of; }}
+      onGone={() => { up.current = []; said(say.of); }}
+    />
   );
+}
+
+/** The newest one nobody could be heard in, for the row on Today that offers it again, and how the row says it has been answered. */
+export function useUnheard(): { landing: Landing | null; done: () => void } {
+  const landing = useNews().findLast((l) => l.unheard) ?? null;
+  const done = useCallback(() => said(newsNow().filter((l) => l.unheard)), []);
+  return { landing, done };
 }

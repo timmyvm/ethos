@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { browserFamily, permissionSteps } from "./permission-help";
+import { browserFamily, micFix, permissionSteps, type BrowserFamily } from "./permission-help";
 
 const UA = {
   iphone:
@@ -21,6 +21,38 @@ describe("browserFamily", () => {
     expect(browserFamily(UA.edge)).toBe("chromium");
     expect(browserFamily(UA.firefox)).toBe("firefox");
     expect(browserFamily("curl/8.0")).toBe("unknown");
+  });
+});
+
+describe("another browser on an iPhone", () => {
+  it("has a bar of its own, so nobody is sent to press one of Safari's", () => {
+    for (const name of ["CriOS/126.0.0.0", "FxiOS/127.0", "EdgiOS/126.0", "DuckDuckGo/7"]) {
+      const family = browserFamily(UA.iphone.replace("Version/17.5", name));
+      expect(family, name).toBe("ios-other");
+      expect(micFix(family, false).bar).toBeNull();
+      expect(permissionSteps(family, false).join(" ")).toMatch(/Apps, then the browser you’re in/);
+    }
+    expect(browserFamily(UA.iphone.replace("Version/17.5", "CriOS/126.0.0.0"), true)).toBe("ios-installed");
+  });
+});
+
+/* "Somebody who has just pressed the wrong thing on a permission box won't read a manual." (the designer from Duolingo, 25 Dec) */
+describe("the one place to press", () => {
+  const all: BrowserFamily[] = ["ios-safari", "ios-other", "ios-installed", "ios-app", "safari", "firefox", "chromium", "unknown"];
+  it("is a drawing where that browser has one, and one sentence for every one of them but the app, whose key opens the page itself", () => {
+    expect(all.filter((f) => micFix(f, false).bar)).toEqual(["ios-safari", "safari", "firefox", "chromium"]);
+    expect(all.filter((f) => !micFix(f, false).line)).toEqual(["ios-app"]);
+    expect(micFix("chromium", false, true).bar).toBe("chrome-phone");
+  });
+  it("is said in one sentence, and never as a step", () => {
+    for (const f of all) for (const video of [false, true]) {
+      const { line } = micFix(f, video);
+      if (!line) continue;
+      expect(line.match(/\./g), line).toHaveLength(1);
+      expect(line.split(" ").length, line).toBeLessThanOrEqual(17);
+      expect(line).not.toMatch(/—|→/);
+      expect(/camera/.test(line)).toBe(video && f !== "ios-installed");
+    }
   });
 });
 

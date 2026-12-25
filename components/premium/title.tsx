@@ -2,10 +2,9 @@ import type { ReactNode } from "react";
 import { PAYWALL_COPY } from "@/lib/plan-view";
 
 /**
- * What the sheet is called: what they pressed ("Your first recording is still
- * here"), or what Premium is. After a taste of a game it is two sentences, the
- * game and its level, then the round's number, and each has its own line, so a
- * number never parts from its unit.
+ * What the sheet is called where there is no trial: what they pressed ("Interview, any
+ * day"), or what Premium is. One of two sentences has each on its own line, so a number
+ * never parts from its unit.
  */
 export function sheetTitle(headline: string = PAYWALL_COPY.title): ReactNode {
   const at = headline.indexOf(". ");

@@ -2,21 +2,20 @@
  * Today, worked out (app/page.tsx draws it, components/home/ is its parts).
  *
  * The whole of the page is one thing to do, so nearly all of this file is words
- * and one order: what the number at the top says, what stands over the topic, and
- * which one thing takes the row under the record. No reads and no React: every
- * state is something a test can hold (lib/home.test.ts).
+ * and one order: whether there is anything left to do today, what stands where the
+ * topic is, and which one thing takes the row under the record. No reads and no
+ * React: every state is something a test can hold (lib/home.test.ts).
  */
 
 import { LESSONS } from "@/content/lessons";
 import type { Pool } from "@/content/portfolio";
 import type { TraitId } from "@/content/traits";
+import { NEXT_ONE } from "./auth-words";
 import { dayKey } from "./days";
-import { BOSS_ASK_LINE, BOSS_NAME } from "./home-modes";
+import type { WaitingState } from "./home-modes";
 import { DAILY_GRANT } from "./metering";
-import { isOnRecord, isWhole, lifeOf, markWord, skillOf, type Filed, type Life, type Said } from "./life";
+import { isHum, isOnRecord, isWhole, lifeOf, markWord, skillFor, skillOf, type Filed, type Life, type Said } from "./life";
 import { lastTopicOf, talkHref, talkOf, type Talk } from "./next-practice";
-import { landedPause, type MarkedPause } from "./pause-mark";
-import { BAND } from "./record";
 import type { TopicShape } from "./topics";
 
 /* ----------------------------------------------------------- the top of it */
@@ -51,125 +50,131 @@ export function spokenOn(rows: readonly { created_at: string; duration_s: number
   return Math.round(rows.filter((r) => isOnRecord(r) && dayKey(new Date(r.created_at)) === today).reduce((n, r) => n + (r.duration_s || 0), 0));
 }
 
+/* ---------------------------------------------------- what is left of today */
+
+/**
+ * What there is left to do today, which is what the record is lit for.
+ *
+ *   lit   there is something: a topic, and Talk on an orange label
+ *   done  there is not. The deck goes white, the label turns over to its paper side, and
+ *         no orange is left on the page. It is still a key, for one more
+ *   sign  a guest who has had the one recording that needs no account (lib/account-gate.ts):
+ *         what the record says is what it does, and it opens "Put your name on it"
+ */
+export type Left = "lit" | "done" | "sign";
+
+/** Two seconds short of a minute is a minute: that is a thumb, and not somebody who stopped early. */
+const NEAR_S = 2;
+/**
+ * One recording is a minute a day, however long it came to. Two or three are counted in
+ * what they came to (lib/daily-goal.ts). `saves` is a run that one more today would keep
+ * (lib/streak.ts repairState): as long as it would, the day is not done.
+ */
+export function leftToday({ signs = false, spoken, minutes = 1, saves = 0 }: { signs?: boolean; spoken: number; minutes?: number; saves?: number }): Left {
+  if (signs) return "sign";
+  return spoken > 0 && !saves && (minutes === 1 || spoken >= minutes * 60 - NEAR_S) ? "done" : "lit";
+}
+
 /** "Explain what makes a good friend" is something to do, and "The best thing you own" is something to talk about. */
 const isTask = (shape: TopicShape) => shape === "explain" || shape === "pitch";
 
 /**
- * What stands over the topic. Before they have spoken it asks; after, it says how
- * much of the minutes they said they would talk is done (lib/daily-goal.ts), and
- * asks for one more. Somebody back after a gap is met, and never told how long it
- * was. A topic they swapped to is a question again. `seconds` is how long the first one
- * they picked is, where that is not a minute (lib/welcome-steps.ts).
+ * What stands over the topic. Before they have spoken it asks. Part of the way through two
+ * or three minutes it says how far, and somebody back after a gap is met, and never told how
+ * long it was. `seconds` is how long the first one they picked is, where that is not a minute
+ * (lib/welcome-steps.ts).
  */
-export function askLine({ shape, spoken = 0, minutes = 1, back = false, swapped = false, seconds = 60 }: { shape: TopicShape; spoken?: number; minutes?: number; back?: boolean; swapped?: boolean; seconds?: number }): string {
-  if (spoken > 0 && !swapped) return spoken >= minutes * 60 - 2 ? "That’s today done. One more?" : `${clock(spoken)} of ${minutes}:00 today. One more?`;
-  if (back && !swapped) return isTask(shape) ? "There you are. A minute to" : "There you are. A minute about";
+export function askLine({ shape, spoken = 0, minutes = 1, back = false, seconds = 60, saves = 0 }: { shape: TopicShape; spoken?: number; minutes?: number; back?: boolean; seconds?: number; saves?: number }): string {
+  if (saves > 0) return `One more keeps your ${many(saves, "day")}`;
+  if (spoken > 0) return `${clock(spoken)} of ${minutes}:00 so far`;
+  if (back) return isTask(shape) ? "There you are. A minute to" : "There you are. A minute about";
   return isTask(shape) ? `Take ${asLong(seconds)} to` : `Talk for ${asLong(seconds)} about`;
 }
 const asLong = (seconds: number) => (seconds < 60 ? `${seconds} seconds` : "a minute");
 
+/**
+ * Where the topic was, once today is done. `held`: it is made and not sent yet, so it is not
+ * on the record and nobody is told that it is. `quiet`: the support line has just come up for
+ * what they said, and nothing is counted at them.
+ */
+export const doneWords = (spoken: number, { held = false, quiet = false } = {}): { title: string; line: string | null } => ({
+  title: "That’s today done",
+  line: quiet ? null : held ? "It goes on the record once it’s sent." : `Your ${clock(spoken)} is on the record.`,
+});
+/** Word for word what the page behind it says (app/welcome/name). */
+export const signWords = (): { title: string; line: string | null } => ({ title: "Put your name on it", line: NEXT_ONE });
+
 /** What pressing the record does, for somebody who cannot see it. */
 export const talkLabel = (prompt: string, shape: TopicShape, seconds = 60) => (isTask(shape) ? `Talk for ${asLong(seconds)}: ${prompt}` : `Talk for ${asLong(seconds)} about: ${prompt}`);
+export const againLabel = (prompt: string, shape: TopicShape) => (isTask(shape) ? `One more, a minute: ${prompt}` : `One more, a minute about: ${prompt}`);
+export const signLabel = () => "Sign it: put your name on your record";
 
 /* ------------------------------------------------------ the row under the record */
 
 /**
  * One thing at a time takes the row under the record, and this is the order.
  *
+ *  unheard  one they made that nobody could be heard in, so today is still to do
  *  waiting  a recording that has not been sent: it is only here until it is
- *  kept     one they left, and it goes at midnight
+ *  kept     one they left part way, and it goes at midnight
  *  failed   their record did not load, so nothing under this can be known
- *  test     a tester, on a day of the test
- *  frozen   a freeze covered a day (said by the load that spent it, once)
- *  spent    out of scored recordings today, and what happens if they press anyway
- *  offline  no network, and what happens if they press anyway
- *  boss     the week's boss, on the day it opens, until it is done
- *  guest    their recordings are only on this device
- *  lessons  the lesson Talk opens next, and that there are fifteen
+ *  frozen   a day off covered a day (said by the load that spent it, once)
+ *  spent    they have had today's numbers, and what happens if they talk anyway
+ *  offline  no network, and what happens if they talk anyway
+ *  boss     the week's boss, until they have met him
+ *  today    what they said today
+ *  lessons  the lesson that is next, and the way to all of them
  *
- * The first three are theirs to deal with and stay until they are. The last is
- * the door to the lessons, and so are `frozen`, `spent` and `offline`, which have
- * something to say first. `boss` leads somewhere else, so it has the row until it has been
- * seen once that day (lib/once-a-day.ts); a guest cannot go on to a lesson without
- * an account, so for them that door is the one.
+ * What is only news (`frozen`, `spent`, `offline`) is read and not pressed: a chevron stands
+ * only where pressing goes to what the row says.
  */
-export const ROW_ORDER = ["waiting", "kept", "failed", "test", "frozen", "spent", "offline", "boss", "guest", "lessons"] as const;
+export const ROW_ORDER = ["unheard", "waiting", "kept", "failed", "frozen", "spent", "offline", "boss", "today", "lessons"] as const;
 export type RowKind = (typeof ROW_ORDER)[number];
 export const rowOf = (on: Partial<Record<RowKind, boolean>>): RowKind => ROW_ORDER.find((k) => on[k]) ?? "lessons";
 
 export interface RowWords { title: string; line: string }
 
-/** What a row that opens the lessons ends in, whatever it says first. */
-const SEE_ALL = `See all ${LESSONS.length} lessons`;
-
-/**
- * The way to the lessons, by the name of the one Talk opens: how far its skill is, and
- * that there are fifteen. How many recordings there are is on the record itself, so it is
- * not said again under it.
- */
+/** The lesson the record opens next, by its name. How many there are is behind the row, and how far they are is on the record. */
 export function lessonWords(life: Pick<Life, "recordings" | "round" | "skills" | "next">): RowWords {
-  const { lesson, skill } = life.next;
-  if (!life.recordings) return { title: lesson.title, line: `Lesson 1 of ${LESSONS.length}` };
-  if (isWhole(life)) return { title: `All ${LESSONS.length} lessons done`, line: "The next one starts them again" };
-  return { title: lesson.title, line: `${skillOf(skill).name}, ${life.skills[skill]} of ${BAND}. ${SEE_ALL}` };
+  if (life.recordings && isWhole(life)) return { title: `All ${LESSONS.length} lessons done`, line: "The next one starts them again" };
+  return { title: life.next.lesson.title, line: life.recordings ? "Your next lesson" : "Your first lesson" };
 }
 
 /**
- * On the day of a recording, in that one's place: the marks in it, beside the marks in
- * their very first. Only when it is truly fewer, a minute as well as in all, so a short
- * one never passes for a clean one. `alone` when it is the only one today: with two,
- * "today" would be both.
+ * On the day of a recording, that recording: the marks in it, and beside them the marks in
+ * their very first where there are truly fewer, a minute as well as in all, so a short one
+ * never passes for a clean one. Nobody is told that there are more. `alone` when it is the
+ * only one today: with two, "today" would be both.
  */
-export function betterWords(newest: Said | null, first: Said | null, alone: boolean): RowWords | null {
-  if (!newest || !first || newest.id === first.id) return null;
-  const [n, then] = [newest.fillers?.length ?? 0, first.fillers?.length ?? 0];
-  if (n >= then || n / Math.max(1, newest.duration_s) >= then / Math.max(1, first.duration_s)) return null;
-  return { title: `${n || "No"} ${markWord([newest, first], n)} ${alone ? "today" : "last time"}`, line: `${then} on day 1. ${SEE_ALL}` };
-}
-
-/**
- * What there is of one skill on the record that is on. Fillers count the fillers in it, and
- * Pausing the clean pauses: ums have nothing to do with it. The other three
- * are not counted from these rows, so they say how many recordings there are. `gold` when
- * there are records behind it, whose recordings are not counted in this.
- */
-export function hereWords(here: readonly Said[], gold: boolean, skill: TraitId): string {
-  if (!here.length) return `Nothing ${gold ? "on this record" : "recorded here"} yet.`;
-  const where = `in your ${here.length === 1 ? "one recording" : `${here.length} recordings`} ${gold ? "on this record" : "here"}.`;
-  if (skill === "fillers") {
-    const n = here.reduce((k, r) => k + (r.fillers?.length ?? 0), 0);
-    return `${n || "No"} ${markWord(here, n)} ${where}`;
-  }
-  if (skill === "pause") {
-    const n = here.reduce((k, r) => k + (r.pauses ?? []).filter((p) => landedPause(p as MarkedPause)).length, 0);
-    return `${n || "No"} clean ${n === 1 ? "pause" : "pauses"} ${where}`;
-  }
-  return `${here.length === 1 ? "One recording" : `${here.length} recordings`} ${gold ? "on this record" : "here"}.`;
+export function todayWords(newest: Said, first: Said | null, alone: boolean): RowWords & { better: boolean } {
+  const n = newest.fillers?.length ?? 0, then = first && first.id !== newest.id ? (first.fillers?.length ?? 0) : 0;
+  const better = !!first && n < then && n / Math.max(1, newest.duration_s) < then / Math.max(1, first.duration_s);
+  const title = `${n || "No"} ${markWord(better ? [newest, first!] : [newest], n)} ${alone ? "today" : "last time"}`;
+  return { better, title: better ? `${title}, ${then} on day 1` : title, line: n ? "Hear them back" : "Hear it back" };
 }
 
 /** A day off was used: which day it was matters less than that the run held. */
 export const frozenWords = (days: number, run: number): RowWords => ({
   title: days === 1 ? "You had a day off" : `You had ${days} days off`,
-  line: `${run > 1 ? `Still ${run} days` : "It’s covered"}. ${SEE_ALL}`,
+  line: run > 1 ? `Still ${run} days` : "It’s covered",
 });
 
-export const spentWords = (): RowWords => ({ title: `${DAILY_GRANT} of ${DAILY_GRANT} scored today`, line: `More at midnight. ${SEE_ALL}` });
-/** The one of them with no room for that: what a recording does with no network matters more here (scripts/check-offline.mjs holds that it is so). */
-export const offlineWords = (): RowWords => ({ title: "You’re offline", line: "Talk anyway. It sends itself later" });
-/** "here" is this phone in the app and this browser on the web, and it is true of both. Where there is room to say which, You does (components/you/Who.tsx). */
-export const guestWords = (recordings: number, where = "here"): RowWords => ({
-  title: `${many(recordings, "recording")}, only ${where}`,
-  line: `Put your name on ${recordings === 1 ? "it" : "them"} to keep ${recordings === 1 ? "it" : "them"}`,
-});
-/** `drawn` when the page is what the phone kept from last time, and only what is newer did not come. Its key asks again; with no network there is none, and it asks by itself once there is one. */
-export const failedWords = (online: boolean, drawn: boolean): RowWords =>
-  drawn ? { title: "This is from last time", line: online ? "The rest didn’t load" : "You’re offline. Talk anyway" } : { title: "Your record didn’t load", line: online ? "Nothing’s lost" : "Nothing’s lost. You’re offline" };
-/** One they left: its length, and until when. */
-export const keptWords = (seconds: number): RowWords => ({ title: `${clock(seconds)} is still here`, line: "Score it before midnight" });
-/** One that has not been sent: where it is, and what is so (lib/home-modes.ts heldWords). */
-export const waitingWords = (seconds: number | null, line: string): RowWords => ({ title: `${seconds === null ? "A recording" : clock(seconds)} is safe here`, line });
-/** The week's boss: what it is about, under a name nobody could take for the topic (#558). */
-export const bossWords = (topic: string): RowWords => ({ title: topic, line: `${BOSS_NAME}. ${BOSS_ASK_LINE}` });
+export const spentWords = (): RowWords => ({ title: `You’ve had today’s ${DAILY_GRANT} numbers`, line: "More at midnight. Talk anyway." });
+/** What a recording does with no network (scripts/check-offline.mjs holds that it is so). */
+export const offlineWords = (): RowWords => ({ title: "You’re offline", line: "Talk anyway. It sends itself later." });
+/** The line has the way to ask again after it, but for somebody with no network: then it asks by itself once there is one. */
+export const failedWords = (online: boolean): RowWords => ({ title: "Your record didn’t load", line: online ? "It’s safe." : "It’s safe. It loads when you’re online." });
+/** One they left: that it is a recording, whose, and until when. */
+export const keptWords = (seconds: number): RowWords => ({ title: `Your ${clock(seconds)} recording is still here`, line: "Score it by midnight and it counts for today" });
+/** One that has not been sent: that it is safe, and what is so. Its key is in the Log, where this goes. */
+export function waitingWords(seconds: number | null, state: WaitingState): RowWords {
+  const line = { offline: "It sends itself when you’re online", send: "It hasn’t been sent yet", sending: "Sending it now", failed: "It didn’t go through", consent: "It needs your yes first" }[state];
+  return { title: `Your ${seconds === null ? "" : `${clock(seconds)} `}recording is safe`, line };
+}
+/** One the server heard nobody in. It is gone, and what it was about is still to say. */
+export const unheardWords = (seconds: number | null): RowWords => ({ title: seconds ? `I couldn’t hear your ${clock(seconds)}` : "I couldn’t hear that one", line: "Say it again and it counts" });
+/** The week's boss, until they have met him. */
+export const bossWords = (topic: string): RowWords => ({ title: `New boss: ${topic}`, line: "Read it, then beat him" });
 
 /* ------------------------------------------------------------- the shelf */
 
@@ -180,6 +185,18 @@ export function whenOf(from: string, to: string, now: Date): string {
   const span = (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth();
   const year = b.getFullYear() === now.getFullYear() ? "" : ` ${b.getFullYear()}`;
   return `${span ? `${MONTHS[a.getMonth()]} ${span === 1 ? "and" : "to"} ` : ""}${MONTHS[b.getMonth()]}${year}`;
+}
+
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+/** Whose a ring of the record is, for a finger that rests on it: the day it was made, and the skill it was for. One that was for none says what it was. */
+export function whoseWords(r: Pick<Filed, "created_at" | "lesson_id">, now: Date): { when: string; what: string } {
+  const d = new Date(r.created_at), on = (x: Date) => Date.UTC(x.getFullYear(), x.getMonth(), x.getDate());
+  const ago = Math.round((on(now) - on(d)) / 86_400_000), date = `${d.getDate()}\u00a0${MONTHS[d.getMonth()]}`;
+  const skill = skillFor(r.lesson_id);
+  return {
+    when: ago === 0 ? "Today" : ago === 1 ? "Yesterday" : d.getFullYear() === now.getFullYear() ? `${DAYS[d.getDay()]} ${date}` : `${date} ${d.getFullYear()}`,
+    what: skill ? skillOf(skill).name : r.lesson_id?.startsWith("boss:") ? "The boss" : r.lesson_id?.startsWith("game:") ? "A game" : r.lesson_id === "hostile-take" ? "Hostile Q&A" : "A topic",
+  };
 }
 
 /** The letter on somebody's picture, or null for the neutral one. */
@@ -231,9 +248,6 @@ export function dayOf(lastDay: string | null, now: Date = new Date()): "none" | 
   if (gap <= 0) return "spoken";
   return gap >= 2 ? "back" : "open";
 }
-
-/** The week's boss opens on a Monday, on the person's own calendar (lib/boss.ts). */
-export const bossOpens = (now: Date): boolean => now.getDay() === 1;
 
 /* ------------------------------------------------------------- where Talk goes */
 

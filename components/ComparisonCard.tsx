@@ -6,8 +6,8 @@ import { sinceBars, sinceDayOneCard, sinceName, sinceSeries, type SinceRow } fro
 
 /** From one number to the other. Drawn, so it stands on the middle of the figures at any size. */
 const Arrow = ({ size = 22 }: { size?: number }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flex: "none", color: "var(--ink-3)" }}><path d="M3 12h17M14 5.5 20.5 12 14 18.5" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></svg>;
-/** Better is green. Worse is only a number: it is in the row's name, and it is not told off. */
-const inkOf = (r: SinceRow) => (r.better ? "var(--good-ink)" : "var(--ink)");
+/** Better is green. Worse, or the same, is only a number: it is in the row's name, and it is not told off. How fast they go is neither better nor worse, so it has its skill's own colour whichever way it went. */
+const inkOf = (r: SinceRow) => (r.key === "wpm" && r.went !== "held" ? "var(--teal-ink)" : r.better ? "var(--good-ink)" : "var(--ink)");
 
 /**
  * Since day one (#526): the number they said they would watch, on the first day
@@ -35,12 +35,12 @@ export function ComparisonCard({ reps, lead, total }: { reps: RepRow[]; /** ever
         </div>
         <p className="flex" style={{ gap: 8, marginTop: 8, font: "700 16px/22px var(--font-lexend)", color: "var(--ink-2)" }}>Day 1 to day {card.days}, {card.recordings} recordings</p>
       </div>
-      {line ? <Line stands bars={line} to={line.length} height="min(72px, 9cqh)" tone={claim.better ? "var(--good-ink)" : undefined} className="mt-5" /> : null}
+      {line ? <Line stands bars={line} to={line.length} height="min(72px, 9cqh)" tone={inkOf(claim) === "var(--ink)" ? undefined : inkOf(claim)} className="mt-5" /> : null}
       <ul style={{ marginTop: 12 }}>
         {rest.map((r) => (
-          <li key={r.key} className="num-row" style={{ alignItems: "center", padding: "7px 0" }}>
+          <li key={r.key} className="since-row">
             <span className="sr-only">{sinceName(r, card.days)}</span>
-            <div aria-hidden="true" className="min-w-0 flex-1"><b>{r.label}</b></div>
+            <b aria-hidden="true" className="min-w-0 flex-1">{r.label}</b>
             <span aria-hidden="true" className="flex items-center" style={{ gap: 8, font: "800 23px/28px var(--font-lexend)", letterSpacing: "-0.005em" }}><span style={{ color: "var(--ink-3)" }}>{r.a}</span><Arrow size={16} /><span style={{ color: inkOf(r) }}>{r.b}</span></span>
           </li>
         ))}

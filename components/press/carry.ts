@@ -357,8 +357,8 @@ export function cross(last: HTMLElement, now: HTMLElement): (() => void) | null 
   /** the record they were asked to put their name on is Today's, smaller (components/account/PutYourName.tsx) */
   const signed = was?.querySelector<HTMLElement>("[data-carries]");
   if (!was || !is) return null;
-  /* Nothing to carry (home from one too short to score), or nowhere to carry it to yet (Today has not been read): the next page is there at once, its loading shapes too, and the last one goes from over it. Never a blank one between the two. */
-  if (!(wide ?? signed ?? was.querySelector(BOTH.key)) || !is.querySelector(BOTH.key) || is.querySelector("[data-reading]")) {
+  /* Nothing to carry (home from one too short to score), or nowhere to carry it to: the next page is there at once, what is on its way on it too, and the last one goes from over it. Never a blank one between the two. */
+  if (!(wide ?? signed ?? was.querySelector(BOTH.key)) || !is.querySelector(BOTH.key)) {
     const last = stand(was, now, bar);
     last.rest.style.zIndex = "1";
     is.style.setProperty("--skeleton-wait", "0ms");
@@ -426,7 +426,7 @@ export function cross(last: HTMLElement, now: HTMLElement): (() => void) | null 
   if (rolls) put(roll(dotsWere, dotsAre));
   const together = words ? moveWords(topic[1]!, said[0], said[1]) : () => {};
   const [himWas, himIs] = both[3];
-  if (how === "in" || how === "back") himIs?.querySelector(".d-in")?.animate(STEP, { duration: 420, easing: "ease-in-out" });
+  if (how === "in" || how === "back" || how === "first") himIs?.querySelector(".d-in")?.animate(STEP, { duration: 420, easing: "ease-in-out" });
   /* half way through a breath, and he goes on with it */
   if (breath !== "none") himIs?.querySelector(".d-up")?.animate([{ transform: breath }, { transform: "none" }], { duration: 300, easing: "ease-in-out" });
   /* on the record his tail is behind it and not drawn, so he goes there with the one he had */

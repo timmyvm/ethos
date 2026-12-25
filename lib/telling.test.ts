@@ -1,10 +1,11 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { BETTER, TwoWays } from "@/components/lessons/TwoWays";
+import { BETTER, CALLED, TwoWays } from "@/components/lessons/TwoWays";
 import { SLOTS } from "@/components/press/sentence";
 import { TRAITS, TRAIT } from "@/content/traits";
-import { lineOfTelling, spoken, tell } from "./telling";
+import { playedLine } from "./player-line";
+import { spoken, tell } from "./telling";
 
 /*
  * The same thing said two ways. What the page says about the two has to be true of
@@ -29,17 +30,18 @@ describe("a sentence, timed", () => {
   });
 });
 
+/* The line of each is drawn from its words (lib/player-line.ts), both of them over the longer one's seconds. */
 describe("a sentence, on the line", () => {
-  it("is quiet where it is quiet, stands where somebody talks, and never runs off the end", () => {
+  it("is quiet where it is quiet, and marks every um and no other word", () => {
     for (const t of TRAITS) {
       const [a, b] = both(t.id);
-      const seconds = Math.max(a.seconds, b.seconds);
+      const over = Math.max(a.seconds, b.seconds);
       for (const told of [a, b]) {
-        const line = lineOfTelling(told, seconds);
-        expect(line.bars).toHaveLength(SLOTS);
-        expect(line.ends.every((e, i) => e <= SLOTS && (!i || e >= line.ends[i - 1])), t.id).toBe(true);
-        line.kinds.forEach((k, i) => expect([t.id, i, line.bars[i] > 0]).toEqual([t.id, i, k !== null && k !== "quiet"]));
-        expect(line.ums).toHaveLength(told.words.filter((w) => w.kind === "um").length);
+        const line = playedLine({ seconds: told.seconds, over, words: told.words });
+        expect(line.bars, t.id).toHaveLength(SLOTS);
+        expect(line.ums, t.id).toHaveLength(told.words.filter((w) => w.kind === "um").length);
+        expect(line.quiets.size > 0, t.id).toBe(quiet(told).length > 0);
+        for (const i of line.quiets) expect(line.bars[i], t.id).toBe(0);
       }
     }
   });
@@ -95,32 +97,30 @@ describe("which of the two was better", () => {
     }
   });
   const drawn = (picked: number | null) => {
-    const html = renderToStaticMarkup(createElement(TwoWays, { ways: TRAIT.pause.walkthrough, from: 0, picked, onPick: () => {}, onTalk: () => {} }));
-    const cards = html.split('class="way-card"').slice(1);
-    return { html, cards, ticked: cards.map((c) => c.includes('class="land text-good-ink"')), good: cards.map((c) => c.includes('data-mark="good"')) };
+    const html = renderToStaticMarkup(createElement(TwoWays, { ways: TRAIT.pause.walkthrough, from: 0, picked, onTalk: () => {} }));
+    const each = html.split('data-telling="').slice(1).map((c) => c.split('class="way-note')[0]);
+    return { html, name: each.map((c) => c.match(/class="play-name">(.*?)<\/p>/)![1].replace(/<svg.*?<\/svg>/g, " [tick]").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()) };
   };
-  it("waits for the answer: nothing is ticked and nothing is explained until there is one", () => {
-    const { html, ticked, good } = drawn(null);
-    expect(ticked).toEqual([false, false]);
-    expect(good).toEqual([false, false]);
+  it("waits for the answer: their names would give it away, and nothing is ticked or explained until there is one", () => {
+    const { html, name } = drawn(null);
+    expect(name).toEqual([...CALLED]);
+    expect(html).not.toContain(TRAIT.pause.walkthrough.before.name);
+    expect(html).not.toContain(TRAIT.pause.walkthrough.after.name);
     expect(html).toContain('data-asks=""');
-    expect(html).toMatch(/class="tip way-note invisible"/);
+    expect(html).toMatch(/class="way-note invisible"/);
     expect(html).toMatch(/<p role="status" class="sr-only"><\/p>/);
   });
-  it("goes green on the right one", () => {
-    const { html, ticked, good } = drawn(BETTER);
-    expect([ticked, good]).toEqual([[false, true], [false, true]]);
+  it("names the two and ticks the right one", () => {
+    const { html, name } = drawn(BETTER);
+    expect(name).toEqual(["Mid-sentence", "Between sentences [tick]"]);
     expect(html).toContain("Yes. Between sentences.");
     expect(html).not.toContain("data-asks");
+    expect(html).toMatch(/class="way-note rise"/);
   });
-  it("ticks the right one for somebody who pressed the other, says why, and marks theirs as nothing", () => {
-    const { html, ticked, good } = drawn(0);
-    expect([ticked, good]).toEqual([[false, true], [false, false]]);
+  it("ticks the right one for somebody who pressed the other, says why, and says which was theirs", () => {
+    const { html, name } = drawn(0);
+    expect(name).toEqual(["Mid-sentence yours", "Between sentences [tick]"]);
     expect(html).toContain("It’s the other one. Between sentences.");
-    expect(html).toMatch(/class="tip way-note rise"/);
-    expect(html).not.toMatch(/wrong|data-mark="bad"/i);
-  });
-  it("can say either again whether or not it has been answered, on a key that is not the answer", () => {
-    for (const picked of [null, 0, 1]) for (const [i, c] of drawn(picked).cards.entries()) expect(c, `${picked} ${i}`).toMatch(new RegExp(`<button type="button" class="ico way-hear" data-hear="${i}"`));
+    expect(html).toMatch(/class="way-note rise"/);
   });
 });

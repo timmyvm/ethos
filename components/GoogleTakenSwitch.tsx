@@ -57,5 +57,5 @@ export function GoogleTakenSwitch() {
   }, []);
   if (!on) return null;
   /* The callback's own page while it reads a return (app/auth/callback), over whatever this one is: the same words in the same place until they are in. */
-  return <div className="fixed inset-0 z-[200] bg-ground"><div className="mx-auto max-w-[var(--app)]"><Waiting title="Signing you in…" line="That Google account already has Ethos." /></div></div>;
+  return <div className="fixed inset-0 z-[200] bg-ground"><div className="mx-auto max-w-[var(--app)]"><Waiting title="Signing you in" line="That Google account already has Ethos." /></div></div>;
 }

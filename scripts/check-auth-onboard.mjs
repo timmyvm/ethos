@@ -381,9 +381,9 @@ if (run("two-accounts")) {
   ok("two accounts: A, by email, lands on Today", path(page) === "/", page.url());
   await sleep(800);
   ok("two accounts: the walk went up to A", to("u1").length === 1 && to("u1")[0]?.goal === "feet", JSON.stringify(calls.onboardingWrite).slice(0, 200));
-  // Sign out, in Settings.
-  await page.goto(BASE + "/settings", { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: "Sign out" }).click();
+  // Sign out, in Settings, Your account.
+  await page.goto(BASE + "/settings/account", { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await page.waitForURL(/\/signin/, { timeout: 60000 }).catch(() => {});
   const kept = await stored(page);
   ok("two accounts: signed out, the walk stays this device's, settled with A", kept?.done === true && JSON.stringify(kept?.syncedTo) === '["u1"]', JSON.stringify(kept));
@@ -402,8 +402,8 @@ if (run("two-accounts")) {
   await sleep(1200);
   ok("two accounts: once: Today's syncs send B nothing more, and A nothing more", to("u2").length === 1 && to("u1").length === 1, `A ${to("u1").length}, B ${to("u2").length}`);
   // C, which finished the introduction itself, by email.
-  await page.goto(BASE + "/settings", { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.goto(BASE + "/settings/account", { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await page.waitForURL(/\/signin/, { timeout: 60000 }).catch(() => {});
   await (await byEmail(page)).fill(C.user.email);
   await page.locator("#password").fill(PASSWORD);

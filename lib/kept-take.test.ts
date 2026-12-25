@@ -49,6 +49,6 @@ describe("a recording kept (#551)", () => {
     const left = take("1733-f1-ab", "2026-12-03", 1);
     expect(keptHref(left)).toBe("/rep?lesson=f1&from=today&kept=1733-f1-ab");
     expect(keptHref({ id: "a b", href: "/rep" })).toBe("/rep?kept=a%20b");
-    expect(keptWords(left.seconds)).toEqual({ title: "0:34 is still here", line: "Score it before midnight" });
+    expect(keptWords(left.seconds)).toEqual({ title: "Your 0:34 recording is still here", line: "Score it by midnight and it counts for today" });
   });
 });

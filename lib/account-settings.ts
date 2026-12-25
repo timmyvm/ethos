@@ -41,6 +41,7 @@ interface AccountUser {
   id?: string | null;
   email?: string | null;
   new_email?: string | null;
+  email_change_sent_at?: string | null;
   is_anonymous?: boolean | null;
   identities?: { provider?: string | null }[] | null;
   app_metadata?: { provider?: string | null; providers?: unknown; guest_login?: unknown } | null;
@@ -51,8 +52,9 @@ export interface AccountView {
   /** `account`: signed in with an email. `guest`: an anonymous session. `none`: no session. */
   kind: "account" | "guest" | "none";
   email: string | null;
-  /** An email change waiting on its link (`new_email`). */
+  /** An email change waiting on its link (`new_email`), and when its letter went (ms). */
   pendingEmail: string | null;
+  pendingSince: number | null;
   /** Google is a way in. */
   google: boolean;
   /** Sign in with Apple is a way in (plan C2). */
@@ -76,10 +78,9 @@ export interface AccountView {
  * sets one (plan C2): it read "On" before Apple was counted.
  */
 export function accountView(user: AccountUser | null | undefined): AccountView {
-  if (!user) return { kind: "none", email: null, pendingEmail: null, google: false, apple: false, password: false, guestLogin: false };
-  if (user.is_anonymous) {
-    return { kind: "guest", email: null, pendingEmail: null, google: false, apple: false, password: false, guestLogin: false };
-  }
+  const nobody = { email: null, pendingEmail: null, pendingSince: null, google: false, apple: false, password: false, guestLogin: false };
+  if (!user) return { kind: "none", ...nobody };
+  if (user.is_anonymous) return { kind: "guest", ...nobody };
   const providers = new Set<string>();
   for (const i of user.identities ?? []) if (i?.provider) providers.add(i.provider);
   const listed = user.app_metadata?.providers;
@@ -92,6 +93,7 @@ export function accountView(user: AccountUser | null | undefined): AccountView {
     kind: user.email ? "account" : "guest",
     email: user.email ?? null,
     pendingEmail: user.new_email && user.new_email !== user.email ? user.new_email : null,
+    pendingSince: Date.parse(user.email_change_sent_at ?? "") || null,
     google,
     apple,
     password,
@@ -99,14 +101,13 @@ export function accountView(user: AccountUser | null | undefined): AccountView {
   };
 }
 
-/**
- * Settings, Account's line under "Set a password", for an account that has
- * none: what it is for, and the ways it signs in now, by name.
- */
-export function setPasswordLine(view: Pick<AccountView, "google" | "apple">): string {
-  const ways = view.apple && view.google ? "Apple and Google" : view.apple ? "Apple" : "Google";
-  return `To sign in with your email as well as ${ways}.`;
+/** How a set-up account signs in now, by name, for the page where it gets its first password. */
+export function waysNow(view: Pick<AccountView, "google" | "apple">): string {
+  return view.apple && view.google ? "Apple and Google" : view.apple ? "Apple" : "Google";
 }
+
+/** How long the link in a letter works (Supabase, Email OTP Expiration; lib/auth-words.ts LINK_LASTS). */
+export const LINK_LIVES_MS = 60 * 60_000;
 
 /**
  * What an App Store plan means for leaving (plan C10; [DEL]: "notify
@@ -116,7 +117,7 @@ export function setPasswordLine(view: Pick<AccountView, "google" | "apple">): st
 export const APPLE_BILLING = {
   /** Under a guest login's Sign out, after its own line. */
   guest: "Its App Store plan keeps billing until you cancel it with Apple.",
-  /** Under Settings, Account's Delete account. */
+  /** Under Delete your account, and in what it asks (Settings, Your account). */
   account: "Your App Store plan keeps billing until you cancel it with Apple.",
   /** Apple's own subscriptions, where the plan is cancelled. */
   manage: "Manage subscription",
@@ -130,7 +131,7 @@ export { APPLE_SUBSCRIPTIONS_URL } from "./plan-view";
  * (lib/apple-plan.ts `appleMayRenew`, #811). It renews, and Apple runs
  * it (running, in its grace period, or retrying a declined renewal), or
  * it is past its end inside its backstop with the renewal's notice on
- * its way, which Settings, Plan draws as Billed by Apple (#809).
+ * its way, which Settings, Plan draws as Apple's to manage (#809).
  * Refunded, set not to renew, or expired past its backstop, it bills no
  * more.
  */
@@ -157,8 +158,8 @@ const APPLE_BILLING_COLUMNS = "expires_at, grace_until, billing_retry, revoked_a
  *
  * Rows that cannot be read are asked of the profile, as the plan
  * surfaces ask it (lib/client-data.ts `fetchApplePlan`'s "billed"):
- * Premium the App Store wrote, still on, is drawn Billed by Apple on
- * Settings, Plan and Help, so it bills here too (#813).
+ * Premium the App Store wrote, still on, is Apple's to manage on
+ * Settings, Plan, so it bills here too (#813).
  */
 export async function readAppleBilling(): Promise<boolean> {
   const db = supabaseBrowser();

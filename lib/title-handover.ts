@@ -27,3 +27,19 @@ export function lineFoot(boxBottom: number, paddingBottom: string | number): num
 export function titleHandedOver(boxBottom: number, paddingBottom: string | number, barBottom: number): boolean {
   return lineFoot(boxBottom, paddingBottom) - HANDOVER_DEPTH < barBottom;
 }
+
+/**
+ * A page's name, cut to what there is room for in its bar: between two words, with an
+ * ellipsis, and without the comma or the full stop it would then stand after. `fits` is asked
+ * of what would be written. A first word that is itself too long is all there is, and is left
+ * to the stylesheet.
+ */
+export function cutBetween(name: string, fits: (words: string) => boolean): string {
+  if (fits(name)) return name;
+  const words = name.split(/\s+/).filter(Boolean);
+  for (let n = words.length - 1; n > 0; n--) {
+    const cut = `${words.slice(0, n).join(" ").replace(/[\s,.;:–-]+$/, "")}…`;
+    if (fits(cut)) return cut;
+  }
+  return name;
+}

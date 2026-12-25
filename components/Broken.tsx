@@ -1,57 +1,53 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties } from "react";
-import { Demos } from "@/components/demos/Demos";
-import { Key, KeyLink } from "@/components/press/Key";
-import { Line } from "@/components/press/Line";
-import { problemMailto } from "@/content/settings-help";
-import { codeMissing, tryAgain } from "@/lib/broke";
+import { useEffect, useState } from "react";
+import { KeyLink } from "@/components/press/Key";
+import { PAGE_CLASS } from "@/components/settings/Rows";
+import { ErrorState } from "@/components/ui/ErrorState";
+import { tryAgain } from "@/lib/broke";
 import { storedAccount } from "@/lib/onboarding";
 import { phoneStore } from "@/lib/store";
 import { testerBoundary } from "@/lib/tester-signal";
 
-/** where the sentence stops */
-const STOPS = 21;
+/** The key is down for this long before the screen is drawn again, or nobody sees that it was tried: drawing it is over in a frame. */
+const SEEN_MS = 420;
 
 /**
- * A screen that broke (app/error.tsx), or all of them at once
- * (app/global-error.tsx). What happened, where their recordings stand, and one
- * way on; the picture is the sentence it was in the middle of. No apology
- * theatre, and nobody is sad about it. A screen whose code never came
- * (lib/broke.ts) goes back by itself the moment the phone has a signal.
+ * A screen that broke (app/error.tsx), or all of them at once (app/global-error.tsx). It is
+ * the page of anything that did not load (components/ui/ErrorState.tsx), and he says whose
+ * fault it was. Trying again draws the screen again, or opens a fresh one where its code
+ * never came (lib/broke.ts), and it does that by itself when the signal is back.
+ *
+ * The tabs are a way out. Where there are none the quiet words are, until it has broken a
+ * second time: then they are for writing to us, with the reference in the letter, so that
+ * nobody has to copy a code off a screen.
  */
 export function Broken({ error, reset, whole = false }: { error: Error & { digest?: string }; reset: () => void; /** the app itself broke: nothing of it is left to go anywhere, so the way back is a fresh load */ whole?: boolean }) {
-  const [going, setGoing] = useState(false);
   useEffect(() => {
     console.error(error);
     // A tester on consent version 3: what broke, and where (a no-op for
     // everyone else, lib/tester-signal.ts).
     testerBoundary(error, error.digest);
   }, [error]);
-  useEffect(() => {
-    if (!codeMissing(error)) return;
-    const back = () => setGoing(tryAgain(error, reset));
-    window.addEventListener("online", back);
-    return () => window.removeEventListener("online", back);
-  }, [error, reset]);
   /* a guest in a browser that forgets has only this page to open theirs with */
   const [safe] = useState(() => !phoneStore.forgets() || storedAccount());
-  const { digest } = error;
+  const [tabs, setTabs] = useState(true);
+  useEffect(() => setTabs(!!document.querySelector("nav.tabs")), []);
+  const again = async () => {
+    await new Promise((seen) => window.setTimeout(seen, SEEN_MS));
+    if (tryAgain(error, reset)) await new Promise(() => {});
+  };
   return (
-    <main className="whole-page" data-no-tabs={whole ? "" : undefined}>
-      <h1 className="large-title">That screen didn’t load</h1>
-      <p className="mt-2 text-read text-ink-2"><span className="block">It lost its place mid-sentence.</span>{safe ? <> <span className="block">Your recordings are safe.</span></> : null}</p>
-      {/* A person to tell, with what they need (B13): the reference goes in the
-          mail's body, so nobody has to copy a code off the screen. */}
-      {digest ? <p className="mt-3"><a data-look="error-email" href={problemMailto(`the error screen, reference ${digest}`)} className="text-link">Email us about it</a></p> : null}
-      {/* he stands on what was never said */}
-      <div className="flex flex-1 flex-col justify-center py-4" style={{ "--tall": "min(92px, 11dvh)" } as CSSProperties} aria-hidden="true">
-        <div className="relative z-[1] flex justify-end pr-1" style={{ marginBottom: "calc(var(--tall) / -2 - min(3px, 0.4dvh))" }}><Demos pose="think" size="min(140px, 18dvh)" /></div>
-        <Line to={STOPS} height="var(--tall)" />
-      </div>
-      <Key busy={going} onClick={() => setGoing(tryAgain(error, reset))}>Try again</Key>
-      {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- the app's own way of going somewhere is what broke */}
-      {whole ? <a href="/" className="key mt-2" data-tone="quiet">Back to Today</a> : <KeyLink href="/" tone="quiet" className="mt-2">Back to Today</KeyLink>}
+    <main className={PAGE_CLASS} data-broken="">
+      <ErrorState
+        page
+        title="That one’s on me"
+        body={safe ? "Your recordings are safe." : undefined}
+        onRetry={again}
+        where={`the error screen${error.digest ? `, reference ${error.digest}` : ""}`}
+        /* eslint-disable-next-line @next/next/no-html-link-for-pages -- the app's own way of going somewhere is what broke */
+        out={whole ? <a href="/" className="key" data-tone="quiet">Back to Today</a> : tabs ? null : <KeyLink href="/" tone="quiet">Back to Today</KeyLink>}
+      />
     </main>
   );
 }

@@ -1,78 +1,32 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Strip } from "@/components/ui/Strip";
 import { isAppleKeyboard, isTyping, modOnly, shortcutLabel } from "@/lib/keys";
-import { DURATION } from "@/lib/motion";
-import { Key } from "@/components/press/Key";
-
-/** How long the offer stands: long enough to read and reach, short enough to be gone. */
-export const UNDO_MS = 6000;
-/** What is left when a finger or a focus lets go of it, at least. */
-const UNDO_MIN_LEFT_MS = 2000;
 
 /**
- * The undo toast (#435). A reversible action happens at once, with no
- * "are you sure", and for a few seconds the screen offers to take it
- * back: one line saying what happened and one Undo, on the strip that
- * comes out from behind the tabs. It leaves by itself. While a pointer rests on it or the
- * keyboard is in it, it waits; ⌘Z (Ctrl Z) undoes from anywhere on the
- * page that is not a field.
+ * What they have just done, and taking it back: one line saying what happened and one
+ * Undo, on the strip that comes out from behind the tabs (components/ui/Strip.tsx). A
+ * thing that can be taken back happens at once, with no "are you sure".
  *
- * A status, not an alert: it says what was done, politely, and never
- * takes focus. The caller keys it by the action, so a second action
- * replaces the first's offer rather than stacking a second toast.
+ * It stands for as long as they are on the page. It used to go after six seconds, which
+ * is longer than most people need and shorter than the person who pressed the wrong thing
+ * and is looking for what it did. Leaving the page is letting it go, and so is pulling
+ * the strip down behind the tabs. ⌘Z (Ctrl Z) undoes from anywhere on the page that is
+ * not a field.
+ *
+ * The caller keys it by the action, so a second action replaces the first's offer.
  */
-export function UndoToast({
-  message,
-  onUndo,
-  onDone,
-  at,
-}: {
+export function UndoToast({ message, onUndo, onDone }: {
   message: string;
   onUndo: () => void;
-  /** The offer has lapsed (or was taken): the caller forgets it. */
+  /** The offer has been let go of: the caller forgets it. Leaving the page is the caller's own to notice. */
   onDone: () => void;
-  /** "here": not floating over anything but standing where it is put, with no frame. The recorder says it where its clock is. */
-  at?: "here";
 }) {
-  const [leaving, setLeaving] = useState(false);
   const [apple, setApple] = useState<boolean | null>(null);
-  const left = useRef(UNDO_MS);
-  const since = useRef(0);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const done = useRef(onDone);
   const undo = useRef(onUndo);
-  // The caller's newest handlers, kept in step after every render.
-  useEffect(() => {
-    done.current = onDone;
-    undo.current = onUndo;
-  });
-
-  const leave = useCallback(() => {
-    setLeaving(true);
-    timer.current = setTimeout(() => done.current(), DURATION.base);
-  }, []);
-
-  const run = useCallback(() => {
-    if (timer.current) clearTimeout(timer.current);
-    since.current = Date.now();
-    timer.current = setTimeout(leave, left.current);
-  }, [leave]);
-
-  const hold = useCallback(() => {
-    if (leaving) return;
-    if (timer.current) clearTimeout(timer.current);
-    left.current = Math.max(UNDO_MIN_LEFT_MS, left.current - (Date.now() - since.current));
-  }, [leaving]);
-
-  useEffect(() => {
-    setApple(isAppleKeyboard());
-    run();
-    return () => {
-      if (timer.current) clearTimeout(timer.current);
-    };
-  }, [run]);
-
+  useEffect(() => { undo.current = onUndo; });
+  useEffect(() => setApple(isAppleKeyboard()), []);
   useEffect(() => {
     if (apple === null) return;
     const onKey = (e: KeyboardEvent) => {
@@ -83,28 +37,6 @@ export function UndoToast({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [apple]);
-
-  return (
-    <div className="toast-dock" data-at={at}>
-      <div
-        role="status"
-        className="toast"
-        data-leaving={leaving || undefined}
-        onPointerEnter={hold}
-        onPointerLeave={() => !leaving && run()}
-        onFocus={hold}
-        onBlur={() => !leaving && run()}
-      >
-        <span className="toast-text">{message}</span>
-        <Key tone="plain" size="s" onClick={() => undo.current()}>
-          Undo
-          {apple !== null && (
-            <kbd aria-hidden className="toast-key">
-              {shortcutLabel("Z", apple)}
-            </kbd>
-          )}
-        </Key>
-      </div>
-    </div>
-  );
+  const says = <>Undo{apple !== null ? <kbd aria-hidden className="toast-key">{shortcutLabel("Z", apple)}</kbd> : null}</>;
+  return <Strip now stays look="undo" title={message} act={{ says, onPress: onUndo }} onGone={onDone} />;
 }

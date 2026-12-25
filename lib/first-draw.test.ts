@@ -79,7 +79,7 @@ describe("the first draw", () => {
     const effect = today.slice(today.indexOf("const leave = expectDraw();"), today.indexOf("}, []);", today.indexOf("const leave = expectDraw();")));
     expect(effect.length).toBeGreaterThan(0);
     expect(today.slice(0, today.indexOf(effect))).toMatch(/useLayoutEffect\(\(\) => \{\s*(\/\*[^*]*\*\/\s*)?$/);
-    expect(effect.match(/return[^;]*;/g)).toEqual(["return leave;", "return leave;", "return leave;"]);
+    expect([...new Set(effect.match(/return[^;]*;/g))]).toEqual(["return leave;"]);
     expect(effect.trimEnd()).toMatch(/return leave;$/);
     expect(src("app/games/page.tsx")).toMatch(/useLayoutEffect\(\(\) => expectDraw\(\), \[\]\);/);
     // Nobody else announces a draw without handing back its leaving.
@@ -151,9 +151,9 @@ describe("what waits for the first screen (fix 11)", () => {
   });
 
   it("nothing Today's row or its lessons lead to is fetched beside its reads, only what the record opens, and only once that is known; the neighbours wait", () => {
-    for (const f of ["components/home/Row.tsx", "components/home/LessonsSheet.tsx"]) expect(src(f), f).toMatch(/<Link [^>]*prefetch=\{false\}/);
+    for (const f of ["components/home/Row.tsx", "components/lessons/LessonsSheet.tsx"]) expect(src(f), f).toMatch(/<Link [^>]*prefetch=\{false\}/);
     expect(src("components/home/Today.tsx")).toMatch(/if \(known\) router\.prefetch\(href\);/);
-    expect(src("components/TabSwipe.tsx")).toMatch(/return afterFirstScreen\(ask, 2500\);/);
+    expect(src("components/TabPictures.tsx")).toMatch(/afterFirstScreen\(next, 2500\);/);
     const games = src("app/games/page.tsx");
     expect(games).toMatch(/useLayoutEffect\(\(\) => expectDraw\(\), \[\]\);/);
     expect(games).toMatch(/if \(rounds !== null\) markDrawn\(\);/);

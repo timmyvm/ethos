@@ -224,20 +224,19 @@ describe("the swipe and what it stands beside", () => {
     expect(nav).toContain("scroll={false}");
   });
 
-  it("holds a picture until the page under it has loaded, and stands in for its entrance only when it was whole", () => {
-    // #434: a page's placeholders draw nothing for 300ms, so a picture
-    // of placeholders let go at once fell to a bare page.
+  it("holds a picture until the page under it has loaded, which then takes its place in one frame", () => {
+    // #434: let go at once, a full page fell to a bare one before the words came.
     expect(hook).toContain('const waits = el.dataset.kind !== "blank";');
-    expect(hook).toContain('const whole = el.dataset.settled === "1";');
     /* and until it has got to where it is going, or everything on it is there twice for a moment (24 Dec) */
     expect(hook).toContain('const riding = el.getAnimations().some((a) => a.playState === "running");');
     expect(hook).toContain("if (riding || (waits && !loaded && performance.now() - since < HANDOFF_MAX_MS)) {");
-    expect(hook).toContain("if (whole && loaded) finishEntrances(fresh);");
+    /* a fade shows two of every line that lies a hair differently in the two (25 Dec): only bare ground fades */
+    expect(hook).toMatch(/if \(waits\) \{\s*if \(loaded\) finishEntrances\(fresh\);\s*dropPane\(\);\s*return;\s*\}\s*el\.setAttribute\("data-leaving", ""\);/);
   });
 
   it("does not send the bar's mark a second time", () => {
     expect(nav).toContain("const carried = arrivedBySwipe(path);");
-    expect(nav).toContain('transition: carried ? "none" : undefined');
+    expect(nav).toContain('transition: carried && pressed === null ? "none" : undefined');
   });
 
   it("keeps the mark under the finger: the bar's own slide is off while one has it, and given back at rest", () => {
@@ -253,11 +252,16 @@ describe("the swipe and what it stands beside", () => {
 
   it("lights the tab a swipe is let go toward, and still names the page the app is on", () => {
     expect(nav).toContain("useSyncExternalStore(onSwipeHeading, swipeHeading, () => null)");
-    expect(nav).toContain('data-lit={i === (heading ?? current) ? "" : undefined}');
+    expect(nav).toContain('data-lit={i === lit ? "" : undefined}');
+    // A press lights it as soon as a lift does, whatever its page is doing.
+    expect(nav).toContain("const lit = heading ?? pressed ?? current;");
     expect(nav).toContain('aria-current={i === current ? "page" : undefined}');
-    // The mark's resting place is the route's, never the heading's: React
-    // must not write its transform while a swipe is moving it.
-    expect(nav).toContain("transform: `translateX(${current * 100}%)`");
+    // The mark's resting place is the route's, or a press's, never the
+    // heading's: React must not write its transform while a swipe is moving it.
+    expect(nav).toContain("transform: `translateX(${(pressed ?? current) * 100}%)`");
+    // One light at a time: the page the app is still on does not keep its own.
+    expect(css).toMatch(/\.tab\[data-lit\] small \{ color: var\(--ink\); \}/);
+    expect(css).not.toMatch(/\.tab[^{]*aria-current[^{]*\{ color/);
     // Set at the lift; cleared on a catch, on a landing that came home
     // or was taken, on arrival and when the move never comes.
     expect(hook).toContain("setSwipeHeading(to);");
@@ -275,7 +279,7 @@ describe("the swipe and what it stands beside", () => {
     const z = (block: RegExp) => Number(css.match(block)?.[1]);
     const pane = z(/\.swipe-clip \{[^}]*z-index: (\d+);/);
     const bar = z(/\.screen-bar \{[^}]*z-index: (\d+);/);
-    const dock = Number(nav.match(/tabs fixed bottom-0 left-1\/2 z-(\d+)/)?.[1]);
+    const dock = Number(nav.match(/tabs fixed bottom-0 z-(\d+)/)?.[1]);
     const sheet = Number(
       readFileSync("components/ui/Overlay.tsx", "utf8").match(/fixed inset-0 z-(\d+)/)?.[1]
     );
@@ -315,13 +319,34 @@ describe("the swipe and what it stands beside", () => {
     expect(css).toMatch(/\.swipe-clip \{[^}]*pointer-events: none;/);
     const standIn = readFileSync("lib/tab-stand-in.ts", "utf8");
     expect(standIn).toContain('"script, video, audio, iframe, [role=\'dialog\'], .sheet-scrim, .toast-dock"');
-    /* and a tab nobody has opened comes with the stylesheets it is drawn by: Today's record is drawn by one no other tab loads */
-    expect(standIn).toMatch(/if \(!found\) return;\s*bringStyles\(doc\);\s*first\.set\(path/);
   });
 
-  it("asks for a tab's first paint in a deployed build only", () => {
-    const standIn = readFileSync("lib/tab-stand-in.ts", "utf8");
-    expect(standIn).toContain('if (process.env.NODE_ENV !== "production") return;');
+  it("draws a tab nobody has opened with its own code, from what the phone knows, and runs none of it", () => {
+    const pictures = readFileSync("components/TabPictures.tsx", "utf8");
+    // Drawn hidden, so not one of its effects runs, and into a box that is never on the page.
+    expect(pictures).toContain('Symbol.for("react.activity")');
+    expect(pictures).toContain('mode: "hidden"');
+    expect(pictures).toContain('document.createElement("div")');
+    expect(pictures).not.toMatch(/\.append|appendChild|innerHTML/);
+    // Every tab has one, and a server is asked for nothing.
+    for (const href of TAB_HREFS) expect(pictures).toMatch(new RegExp(`"${href}": lazy\\(`));
+    expect(pictures + readFileSync("lib/tab-stand-in.ts", "utf8")).not.toContain("fetch(");
+    // It waits for this screen and an idle phone, costs a phone that saves data nothing, and one that fails is the picture's own trouble.
+    expect(pictures).toContain("afterFirstScreen(next");
+    expect(pictures).toContain("saveData");
+    expect(pictures).toContain("getDerivedStateFromError");
+    // Not under `next dev`: there it would put every tab into every page's compile.
+    expect(pictures).toContain('process.env.NODE_ENV === "production"');
+  });
+
+  it("is felt once where letting go will do it, and not again until it is brought well back", () => {
+    expect(hook).toContain('if (goes && !s.goes) haptic("detent");');
+    const goes = (dx: number, was: boolean) => swipeCommits({ dx: dx * (was ? 1.5 : 1), velocity: 0, width: 393 });
+    expect(goes(55, false)).toBe(false);
+    expect(goes(62, false)).toBe(true);
+    // a thumb that trembles on the line has passed it once
+    expect(goes(55, true)).toBe(true);
+    expect(goes(35, true)).toBe(false);
   });
 
   it("leaves a mouse, a field, a slider and an open sheet alone", () => {

@@ -303,16 +303,6 @@ export interface SayLists<V extends SwapView = SwapView> {
   m: number;
 }
 
-/**
- * The day a swap is next tested: today for one of today's three; one due
- * but past the three waits a day; else the day it comes back. Say it
- * better's sheet says it under "In your recordings" until the swap is said.
- */
-export function nextTestOn<V extends SwapView>(views: readonly V[], v: V, today: string): string {
-  const due = dueToday(views.filter((x) => !x.state.hidden), today);
-  return due.some((d) => d.swap.key === v.swap.key) ? today : v.state.due > today ? v.state.due : addDays(today, 1);
-}
-
 export function sayLists<V extends SwapView>(views: readonly V[], today: string): SayLists<V> {
   const shown = views.filter((v) => !v.state.hidden);
   const due = dueToday(shown, today);
@@ -513,6 +503,8 @@ export interface TakeText {
   capped?: boolean | null;
   /** Whisper's timed words, when read; undefined when not read. */
   words?: readonly TimedWord[] | null;
+  /** Whether its sound was kept, when read. */
+  sound?: boolean;
 }
 
 /** A later recording that used the better phrase. */
@@ -633,29 +625,6 @@ export function heardIn(states: SwapStates, swap: Swap, at: Date = new Date()): 
   return out;
 }
 
-/**
- * The swap's sheet as the take that proved it can draw it (#509), before
- * or without Say it better's own read: heard, this take its one use, its
- * day the day it was saved. The token's door opens on it at once, and the
- * page's read takes its place when it lands (the #509 review: the door
- * waited on that whole read, and a tap on mobile data did nothing for as
- * long as it took).
- */
-export function provedView(
-  swap: Swap,
-  states: SwapStates,
-  take: { id: string; transcript: string | null | undefined },
-  at: Date = new Date()
-): SwapView & { saidOn: string } {
-  const iso = at.toISOString();
-  return {
-    swap,
-    state: { ...stateOf(swap, states), heardAt: iso },
-    uses: usesOf(swap, [{ id: take.id, created_at: iso, transcript: take.transcript ?? null }]),
-    saidOn: swap.savedAt,
-  };
-}
-
 /* ---- the words on the screens ------------------------------------------ */
 
 const WEEKDAY = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
@@ -686,30 +655,6 @@ export function saidOn(at: string, now: Date = new Date()): string {
   const d = new Date(at);
   if (n < 7) return WEEKDAY[d.getDay()];
   return `${d.getDate()} ${MONTH[d.getMonth()]}`;
-}
-
-/** The same day as the name of a key: "Today", "Yesterday", "Monday", "12 Nov". */
-export const chipDay = (at: string, now: Date = new Date()): string => saidOn(at, now).replace(/^[ty]/, (c) => c.toUpperCase());
-
-/**
- * The empty page's one line (and You's row): a new account's first, or,
- * once every one was taken off, the next. Never "first" to someone who
- * had a list.
- */
-export function emptyLine(hadAny: boolean): string {
-  return hadAny ? "Your next one comes from today’s recording." : "Your first one comes from today’s recording.";
-}
-
-/** The key to today's few: what pressing it has them do. */
-export function testLabel(n: number): string {
-  return `Try ${n} out loud`;
-}
-
-/** Today's are done, as a heading: what was said of what there was. */
-export function endLine(said: number, of: number): string {
-  if (of > 0 && said === of) return of === 1 ? "You said it out loud" : of === 2 ? "You said both out loud" : `You said all ${of} out loud`;
-  if (said === 0) return of === 1 ? "It’s back tomorrow" : "They’re back tomorrow";
-  return `You said ${said} of ${of} out loud`;
 }
 
 /* ---- the test's one line (/api/say) --------------------------------------- */

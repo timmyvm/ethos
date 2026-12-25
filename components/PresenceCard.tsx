@@ -2,66 +2,71 @@
 
 import { useRef } from "react";
 import { Key } from "@/components/press/Key";
-import { Head, Row } from "@/components/result/Numbers";
+import { PlayMark } from "@/components/result/PlayMark";
+import { FoldRows } from "@/components/result/Rows";
+import type { TakeAudio } from "@/components/TakeAudio";
 import { clock } from "@/lib/glance";
 import type { DeliveryMetrics, DeliveryMoment } from "@/lib/presence";
+import { cameraRows, sawWords } from "@/lib/result-camera";
+import { useOnSale } from "@/lib/use-on-sale";
 
 /**
- * What the camera saw. Its own number, never mixed into the Ethos one, which is
- * from the voice alone: so a week of voice and a week of video can still be
- * compared.
+ * What the camera saw. The moments come first, because each is a second somebody can go to:
+ * pressed, it plays from there, the clip while this screen still has it and the sound of it after
+ * that. The four figures fold under them. Its own number, never mixed into the Ethos one, which is
+ * from the voice alone: so a week of voice and a week of video can still be compared.
  *
- * The camera is read on the phone and costs nothing to serve, so the ring while
- * they talk is everybody's. What Premium opens is this: the score, the moments
- * with their seconds, and the clip to play them on.
+ * The camera is read on the phone and costs nothing to serve, so the ring while they talk is
+ * everybody's. What Premium opens is this, and where nothing is for sale nobody is told of it.
  */
-export function PresenceCard({ metrics, moments, previous = null, premium, videoUrl, onUpgrade }: {
+export function PresenceCard({ metrics, moments, previous = null, premium, videoUrl = null, take = null, onUpgrade }: {
   metrics: DeliveryMetrics;
   moments: readonly DeliveryMoment[];
   /** the last video's score */
   previous?: number | null;
   premium: boolean;
   /** the clip, held in this tab. It was never sent anywhere and never will be. */
-  videoUrl: string | null;
+  videoUrl?: string | null;
+  /** the sound of it, where there is one to play */
+  take?: TakeAudio | null;
   onUpgrade: () => void;
 }) {
   const video = useRef<HTMLVideoElement>(null);
+  const onSale = useOnSale();
   if (!premium) {
+    if (!onSale) return null;
     return (
-      <section data-presence="door">
-        <Head>What the camera saw</Head>
-        <p className="tip" style={{ marginTop: 4, textWrap: "pretty" }}>Your posture, your hands, your head and where you looked, all measured on this device.{moments.length ? ` ${moments.length} moment${moments.length === 1 ? "" : "s"} in it.` : ""}</p>
+      <section className="take-camera" data-presence="door">
+        <h2 className="section-head">What the camera saw</h2>
+        <p className="tip" style={{ marginTop: 4, textWrap: "pretty" }}>Your posture, your hands and where you looked, all measured on this device.{moments.length ? ` ${moments.length} moment${moments.length === 1 ? "" : "s"} in it.` : ""}</p>
         <Key tone="royal" size="s" style={{ marginTop: 12 }} onClick={onUpgrade}>See it with Premium</Key>
       </section>
     );
   }
-  const delta = previous === null ? 0 : metrics.presenceScore - previous;
+  const plays = !!videoUrl || !!take?.playable;
+  const from = (t: number) => {
+    const clip = video.current;
+    if (clip) { clip.currentTime = t; void clip.play().catch(() => {}); clip.scrollIntoView({ block: "nearest" }); }
+    else take?.play(Math.max(0, t - 0.4));
+  };
   return (
-    <section data-presence="">
-      <Head>What the camera saw</Head>
-      <div style={{ marginTop: 6 }}>
-        <Row name="Presence" value={String(metrics.presenceScore)} why={delta ? `Out of 1000. ${Math.abs(delta)} ${delta > 0 ? "over" : "under"} your last video` : "Out of 1000, and apart from your Ethos number"} />
-        <Row name="Eye line" value={`${metrics.eyeLinePct}%`} why="Of the time your head was up and facing them" />
-        <Row name="Gestures" value={String(metrics.gestureRate)} why="A minute" />
-        {/* measured in shoulder widths from the middle, on average (lib/presence.ts) */}
-        <Row name="Posture" value={`${Math.round(metrics.postureDrift * 100)}%`} why="How far you drifted, against the width of your shoulders. Lower is steadier" />
-      </div>
+    <section className="take-camera" data-presence="">
+      <h2 className="section-head">What the camera saw</h2>
       {videoUrl ? (
         <>
-          <video ref={video} src={videoUrl} controls playsInline style={{ display: "block", width: "100%", marginTop: 12, borderRadius: 16, background: "#000" }} />
-          <p className="num-note" style={{ marginTop: 8 }}>The video never left this device. Leave this screen and it’s gone. Its numbers stay.</p>
+          <video ref={video} src={videoUrl} controls playsInline style={{ display: "block", width: "100%", marginTop: 10, borderRadius: 16, background: "#000" }} />
+          <p className="take-hint" style={{ marginTop: 8 }}>The clip is only here. Leave this screen and it’s gone.</p>
         </>
       ) : null}
       {moments.length ? (
-        <ul style={{ marginTop: 10 }}>
-          {moments.map((m, i) => (
-            <li key={i} className="flex items-start" style={{ gap: 12, padding: "7px 0" }}>
-              {videoUrl ? <Key size="s" tone="plain" style={{ flex: "none" }} aria-label={`Go to ${clock(m.t)}: ${m.note}`} onClick={() => { if (video.current) { video.current.currentTime = m.t; void video.current.play().catch(() => {}); } }}>{clock(m.t)}</Key> : null}
-              <span className="num-note" style={{ paddingTop: videoUrl ? 7 : 0 }}>{m.note}</span>
-            </li>
-          ))}
+        <ul className="take-moments">
+          {moments.map((m, i) => {
+            const says = <><b className="figures-fixed">{clock(m.t)}</b><span className="min-w-0 flex-1">{sawWords(m)}</span></>;
+            return <li key={i}>{plays ? <button type="button" className="go-row" data-moment="" aria-label={`Play from ${clock(m.t)}, ${sawWords(m)}`} onClick={() => from(m.t)}>{says}<PlayMark /></button> : <div className="go-row">{says}</div>}</li>;
+          })}
         </ul>
       ) : null}
+      <FoldRows rows={cameraRows(metrics, previous).map((r) => ({ ...r, inside: <p>{r.why}</p> }))} />
     </section>
   );
 }

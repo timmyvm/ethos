@@ -1,10 +1,12 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Key } from "@/components/press/Key";
-import { Overlay, useOverlayClose } from "@/components/ui/Overlay";
-import { SheetHead } from "@/components/ui/SheetHead";
+import { art } from "@/components/press/art";
+import { still } from "@/components/press/still";
+import { useOverlayClose } from "@/components/ui/Overlay";
+import { SheetPage } from "@/components/ui/SheetPage";
 import {
   AI_CONSENT_COPY,
   AI_PROCESSORS,
@@ -12,15 +14,15 @@ import {
   aiConsentHere,
   aiConsentMissing,
   askAiConsent,
-  markKeptForConsent,
+  isAskingAiConsent,
   onAiConsentAsk,
+  watchAsking,
   type AiConsentPlace,
 } from "@/lib/ai-consent";
 import { haptic } from "@/lib/haptics";
 import { isNativeApp } from "@/lib/native";
 import { openOver } from "@/lib/open-over";
 import { flushOutbox } from "@/lib/outbox-flush";
-import { curly } from "@/lib/typeset";
 import { useBackFrom } from "@/lib/use-back-from";
 
 /**
@@ -38,18 +40,20 @@ import { useBackFrom } from "@/lib/use-back-from";
  *    if iOS has not asked for it yet, so iOS's own prompt comes before
  *    anything of ours (C11). Not now goes back where the screen came from.
  *  - a word looked up in a stored recording or a result (`words`, from
- *    lib/words-client.ts) is asked by whichever gate is on screen; Not
- *    now just closes, and the word sheet says the words did not load.
+ *    lib/words-client.ts) is asked in that word's own sheet, where the
+ *    better words will be (`useAskHere`): there is never a sheet over a
+ *    sheet. Where nothing of the kind is up, this asks.
+ *  - `settings`: only when it is asked to, and Not now only closes.
  *
- * The ledger's register (COPY-RULES): no Demos, no joke, no "Allow";
- * Agree and Not now. Every way out that is not Agree (the scrim, Escape,
- * a drag) is a Not now.
+ * The ledger's register (COPY-RULES): no joke, no "Allow"; Agree and Not
+ * now. Every way out that is not Agree (the scrim, Escape, a drag) is a
+ * Not now.
  */
 export function AiConsentGate({
   place,
   stay = false,
 }: {
-  place: "recorder" | "hostile" | "say" | "upload";
+  place: "recorder" | "hostile" | "say" | "upload" | "settings";
   /** Not now leaves this screen as it is: Today's and the Log's waiting take, already kept (S4). */
   stay?: boolean;
 }) {
@@ -115,17 +119,16 @@ export function AiConsentGate({
         return;
       }
       if (where === "recorder") {
-        // The take stays in the outbox; Today says so. The send is told
+        // The take stays in the outbox; Today's row says so. The send is told
         // no as this screen goes (the effect above), so the recorder
         // never draws a failure on the way out; a moment later anyway,
         // should the screen stay.
-        markKeptForConsent();
         router.replace("/");
         window.setTimeout(() => settle(false), 2_500);
         return;
       }
       settle(false);
-      if (where !== "words") router.replace(back);
+      if (where !== "words" && where !== "settings") router.replace(back);
     },
     [router, back, settle, stay]
   );
@@ -133,78 +136,157 @@ export function AiConsentGate({
   if (!asking) return null;
   const where = asking;
   return (
-    <Overlay
+    <SheetPage
+      id="consent"
       label={AI_CONSENT_COPY.title[where]}
-      className="w-full max-w-[var(--app)]"
+      title={AI_CONSENT_COPY.title[where]}
+      cross={false}
+      look="ai-consent"
       onClose={() => {
         const agreed = decided.current;
         decided.current = false;
         setAsking(null);
         if (!agreed) declined(where);
       }}
+      foot={
+        <Answer
+          onAgreed={() => {
+            decided.current = true;
+            settle(true);
+            // A take kept by an earlier Not now goes now, beside this one.
+            window.setTimeout(() => void flushOutbox().catch(() => {}), 1_500);
+          }}
+        />
+      }
     >
-      <ConsentSheet
-        where={where}
-        onAgreed={() => {
-          decided.current = true;
-          settle(true);
-          // A take kept by an earlier Not now goes now, beside this one.
-          window.setTimeout(() => void flushOutbox().catch(() => {}), 1_500);
-        }}
-      />
-    </Overlay>
+      <div data-ai-consent={where} className="ask-ai">
+        <ul>
+          {AI_PROCESSORS.map((p, i) => (
+            <li key={p.name} data-ai-processor={p.name}>
+              <span aria-hidden="true">{GETS[i]}</span>
+              <p><b>{p.name}</b>{p.line.slice(p.name.length)}</p>
+            </li>
+          ))}
+        </ul>
+        <Small>{AI_CONSENT_COPY.first} {AI_CONSENT_COPY.close}</Small>
+      </div>
+    </SheetPage>
+  );
+}
+
+/** The last line of it, and where the rest is. */
+function Small({ children }: { children: ReactNode }) {
+  return (
+    <p className="text-caption text-pretty text-ink-2">
+      {children}{" "}
+      <a href="/privacy" target="_blank" rel="noopener" onClick={openOver} className="text-link">{AI_CONSENT_COPY.privacy}</a>
+    </p>
+  );
+}
+
+/** A voice, and the words it turns into; the words, on their way to him. */
+const GETS = [art.heard, art.read];
+
+/**
+ * Agree and Not now. Agree saves the yes before the sheet leaves; one that did not save says so and
+ * stays. It asks one thing, so it has no cross: its two keys are its answers, and both are in reach.
+ */
+function Answer({ onAgreed }: { onAgreed: () => void }) {
+  const close = useOverlayClose(() => {});
+  const { status, agree } = useAgree(() => { onAgreed(); close(); });
+  return <Keys status={status} onAgree={agree} onNotNow={close} />;
+}
+
+type Status = "idle" | "saving" | "failed";
+function useAgree(onAgreed: () => void): { status: Status; agree: () => void } {
+  const [status, setStatus] = useState<Status>("idle");
+  const agree = async () => {
+    if (status === "saving") return;
+    setStatus("saving");
+    if (await agreeAiConsent()) return onAgreed();
+    haptic("error");
+    setStatus("failed");
+  };
+  return { status, agree: () => void agree() };
+}
+
+function Keys({ status, onAgree, onNotNow }: { status: Status; onAgree: () => void; onNotNow: () => void }) {
+  const saving = status === "saving";
+  return (
+    <>
+      {status === "failed" ? <p role="alert" className="text-row text-bad-ink">{AI_CONSENT_COPY.failed}</p> : null}
+      <Key data-ai-consent-agree="" busy={saving} onClick={onAgree}>{status === "failed" ? AI_CONSENT_COPY.retry : AI_CONSENT_COPY.agree}</Key>
+      <Key tone="quiet" data-ai-consent-not-now="" disabled={saving} onClick={onNotNow}>{AI_CONSENT_COPY.notNow}</Key>
+    </>
   );
 }
 
 /**
- * The sheet: what is sent and to whom, the one negation, Privacy, then
- * Agree and Not now. Agree saves the yes before the sheet leaves; one
- * that did not save says so and stays. It asks one thing, so it has no cross:
- * its two keys are its answers, and both are in reach.
+ * The question is up, and nothing goes until it is answered: a wait behind it holds its clock and its
+ * words ("Got all of that"), and does not say "Still sending" over what has not been sent.
  */
-function ConsentSheet({ where, onAgreed }: { where: AiConsentPlace; onAgreed: () => void }) {
-  const close = useOverlayClose(() => {});
-  const [status, setStatus] = useState<"idle" | "saving" | "failed">("idle");
-  const saving = status === "saving";
-  const agree = async () => {
-    if (saving) return;
-    setStatus("saving");
-    const ok = await agreeAiConsent();
-    if (!ok) {
-      haptic("error");
-      setStatus("failed");
-      return;
-    }
-    onAgreed();
-    close();
+export const useAsking = (): boolean => useSyncExternalStore(watchAsking, isAskingAiConsent, () => false);
+
+/**
+ * For a sheet that looks something up with one of the two services: the question, asked in the sheet
+ * itself, in the place of what was being looked up, and never on a second sheet over it. While the
+ * sheet is up it is the one that is asked (lib/ai-consent.ts `onAiConsentAsk`), so whatever sends the
+ * thing asks as it does anywhere.
+ *
+ *   const question = useAskHere();
+ *   {question ? <AskHere {...question} /> : …the better words, the dots, or what went wrong}
+ */
+export function useAskHere(): { onAnswer: (yes: boolean) => void } | null {
+  const [waiting, setWaiting] = useState<((yes: boolean) => void)[]>([]);
+  const now = useRef(waiting);
+  now.current = waiting;
+  useEffect(() => {
+    const off = onAiConsentAsk(() => new Promise<boolean>((answer) => setWaiting((all) => [...all, answer])));
+    return () => { off(); for (const answer of now.current) answer(false); };
+  }, []);
+  const onAnswer = useCallback((yes: boolean) => { for (const answer of now.current) answer(yes); setWaiting([]); }, []);
+  return waiting.length ? { onAnswer } : null;
+}
+
+/** The room the dots have (components/WordSheet.tsx): they were there before it, and after it whatever comes has their place. */
+const DOTS = 216;
+const GLIDE_MS = 180;
+
+/**
+ * Before a better word: what this one sends and to whom, that it is the same yes as for being scored,
+ * and the same two keys. The sheet's top edge travels from the dots to it and back again: nothing in
+ * a sheet that somebody is reading jumps.
+ */
+export function AskHere({ onAnswer }: { onAnswer: (yes: boolean) => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const { status, agree } = useAgree(() => leave(true));
+  const glide = (from: number, to: number) => {
+    const el = box.current;
+    if (!el || still() || typeof el.animate !== "function") return null;
+    el.style.overflow = "hidden";
+    const run = el.animate([{ height: `${from}px` }, { height: `${to}px` }], { duration: GLIDE_MS, easing: "cubic-bezier(0.2, 0.8, 0.3, 1)", fill: to > from ? "none" : "forwards" });
+    run.onfinish = () => { if (to > from) el.style.overflow = ""; };
+    return run;
   };
+  useLayoutEffect(() => {
+    const tall = box.current?.offsetHeight ?? 0;
+    if (tall > DOTS) glide(DOTS, tall);
+    // as it comes, and once
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const going = useRef(false);
+  function leave(yes: boolean) {
+    if (going.current) return;
+    going.current = true;
+    box.current?.toggleAttribute("inert", true);
+    const run = glide(box.current?.offsetHeight ?? 0, DOTS);
+    if (run) run.addEventListener("finish", () => onAnswer(yes)); else onAnswer(yes);
+  }
   return (
-    <div data-ai-consent={where} style={{ padding: "0 var(--gutter) calc(16px + var(--safe-b))" }}>
-      <SheetHead title={AI_CONSENT_COPY.title[where]} onClose={() => {}} cross={false} />
-      <p className="tip mt-1.5">{AI_CONSENT_COPY.lead}</p>
-      <ul className="mt-4 flex flex-col gap-2.5">
-        {AI_PROCESSORS.map((p) => (
-          <li key={p.name} data-ai-processor={p.name} className="text-read text-pretty text-ink">
-            <b className="font-bold">{p.name}</b>
-            {curly(p.line.slice(p.name.length))}
-          </li>
-        ))}
-      </ul>
-      <p className="tip mt-4">
-        {AI_CONSENT_COPY.close}{" "}
-        <a href="/privacy" target="_blank" rel="noopener" onClick={openOver} className="text-link">
-          {AI_CONSENT_COPY.privacy}
-        </a>
-      </p>
-      {status === "failed" && <p role="alert" className="mt-4 text-body text-bad-ink">{curly(AI_CONSENT_COPY.failed)}</p>}
-      <div className="mt-6 flex flex-col gap-2">
-        <Key data-ai-consent-agree="" busy={saving} onClick={() => void agree()}>
-          {status === "failed" ? AI_CONSENT_COPY.retry : AI_CONSENT_COPY.agree}
-        </Key>
-        <Key tone="quiet" data-ai-consent-not-now="" disabled={saving} onClick={close}>
-          {AI_CONSENT_COPY.notNow}
-        </Key>
-      </div>
+    <div ref={box} data-ai-consent="words" className="ask-ai rise">
+      <p className="text-body text-pretty">{AI_CONSENT_COPY.word}</p>
+      <Small>{AI_CONSENT_COPY.wordToo} {AI_CONSENT_COPY.first} {AI_CONSENT_COPY.close}</Small>
+      <div className="grid gap-2"><Keys status={status} onAgree={agree} onNotNow={() => leave(false)} /></div>
     </div>
   );
 }

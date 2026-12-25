@@ -1,0 +1,141 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from "react";
+import { Overlay } from "@/components/ui/Overlay";
+import { SheetHead } from "@/components/ui/SheetHead";
+import { withFrom, type From } from "@/lib/back-from";
+import { haptic } from "@/lib/haptics";
+import { useWidth } from "./use-width";
+import { Demos, type DemosHandle } from "./Demos";
+import { daySays, heldTail, type TailRun } from "./tail-days";
+import { dayAt, drawn, strip, stripeOf, whole } from "./tail-lies";
+
+const NONE: TailRun = { days: 0, best: 0, all: [] };
+/** how long he goes on looking at a stripe nobody has moved on from */
+const LOOKS_MS = 1600;
+const hollow = (run: TailRun) => run.all.flatMap((d, i) => (d.how === "spoke" ? [] : [i]));
+
+/**
+ * All of his tail, along a strip as wide as what it is in: him at its root, a gold stripe
+ * for each day in a row, and one that is only its edge for a day something covered and for
+ * today until it is spoken. A picture. What it stands in is what is pressed, and opens the
+ * sheet (components/you).
+ *
+ *   <button onClick={open}><TailStrip /> … </button>
+ */
+export function TailStrip({ run, height = 156, him = 120 }: { /** left out: what this phone last read */ run?: TailRun; height?: number; /** how tall he is */ him?: number }) {
+  const uid = `s${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  const [box, w] = useWidth(361);
+  const tail = useMemo(() => run ?? heldTail() ?? NONE, [run]);
+  const lies = useMemo(() => strip(tail.all.length, w, height, him), [tail, w, height, him]);
+  const svg = useMemo(() => ({ __html: drawn(lies, tail.all.length, hollow(tail), uid) }), [lies, tail, uid]);
+  const spoke = tail.all[tail.all.length - 1]?.how === "spoke";
+  return (
+    <span ref={box} className="tail-lies" style={{ height }} aria-hidden="true">
+      <svg width={lies.w} height={lies.h} dangerouslySetInnerHTML={svg} />
+      <span style={{ left: lies.him.x, top: lies.him.y }}><Demos quiet pose={spoke ? "pleased" : "neutral"} days={-1} size={lies.him.size} /></span>
+    </span>
+  );
+}
+
+/**
+ * The whole tail in a sheet, wherever it was pressed. Press a stripe and it stands up, and
+ * the line under the tail says which day it was and opens what was said on it. A thumb that
+ * goes along it goes from day to day.
+ *
+ *   {tail ? <TailSheet onClose={() => setTail(false)} /> : null}
+ */
+export function TailSheet({ run, from, onClose }: { /** left out: what this phone last read */ run?: TailRun; /** the tab a recording's way back goes to */ from?: From; onClose: () => void }) {
+  const [tail] = useState(() => run ?? heldTail() ?? NONE);
+  const n = tail.all.length;
+  const title = tail.days === 0 ? "No stripes yet" : tail.days === 1 ? "1 day" : `${tail.days} days in a row`;
+  return (
+    <Overlay label={title} onClose={onClose} className="w-full max-w-[var(--app)]">
+      <div className="tail-sheet">
+        <SheetHead onClose={onClose} title={<span className="large-title">{title}</span>} />
+        <p className="tip">{n === 0 ? "Talk today and the first one goes on." : tail.days < tail.best ? `Best ${tail.best}` : tail.days > 1 ? <b className="tail-best">Your longest yet</b> : "Talk tomorrow and there are two."}</p>
+        <Whole tail={tail} from={from} />
+      </div>
+    </Overlay>
+  );
+}
+
+function Whole({ tail, from }: { tail: TailRun; from?: From }) {
+  const uid = `w${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  const [box, w] = useWidth(361);
+  const n = tail.all.length;
+  /* what the title, the line and the sheet's own edges leave of the phone */
+  const [most] = useState(() => (typeof window === "undefined" ? 420 : Math.max(180, Math.min(420, window.innerHeight - 272))));
+  const lies = useMemo(() => whole(n, w, most), [n, w, most]);
+  const svg = useMemo(() => ({ __html: drawn(lies, n, hollow(tail), uid) }), [lies, tail, n, uid]);
+  const [at, setAt] = useState(n - 1);
+  const drag = useRef<{ x: number; y: number; along: boolean } | null>(null);
+  const day = tail.all[at];
+  /* he looks at the one that stands up, and not until somebody has pressed one */
+  const him = useRef<DemosHandle>(null);
+  const lifted = useRef<SVGSVGElement>(null);
+  const pressed = useRef(false);
+  useEffect(() => {
+    const b = pressed.current ? lifted.current?.querySelector("path")?.getBoundingClientRect() : undefined;
+    if (!b) return;
+    him.current?.look(b.left + b.width / 2, b.top + b.height / 2);
+    const id = window.setTimeout(() => him.current?.look(null), LOOKS_MS);
+    return () => window.clearTimeout(id);
+  }, [at]);
+
+  const pick = (i: number | null) => {
+    if (i === null || i === at) return;
+    haptic("detent");
+    pressed.current = true;
+    setAt(i);
+  };
+  const under = (e: PointerEvent<HTMLElement>) => { const b = e.currentTarget.getBoundingClientRect(); return dayAt(lies.shape, n, e.clientX - b.left, e.clientY - b.top); };
+  const down = (e: PointerEvent<HTMLElement>) => {
+    if (!e.isPrimary || e.button !== 0) return;
+    drag.current = { x: e.clientX, y: e.clientY, along: false };
+    pick(under(e));
+  };
+  /* A pull down is the sheet's, and every other way is along the tail. Once a thumb is going along it, it may go anywhere, and the sheet hears nothing of it. */
+  const move = (e: PointerEvent<HTMLElement>) => {
+    const d = drag.current;
+    if (!d) return;
+    if (!d.along) {
+      const [dx, dy] = [e.clientX - d.x, e.clientY - d.y];
+      if (Math.hypot(dx, dy) < 6) return;
+      if (dy > Math.abs(dx)) { drag.current = null; return; }
+      d.along = true;
+      e.currentTarget.setPointerCapture(e.pointerId);
+    }
+    e.stopPropagation();
+    pick(under(e));
+  };
+  const key = (e: KeyboardEvent) => {
+    const to = { ArrowLeft: at - 1, ArrowDown: at - 1, ArrowRight: at + 1, ArrowUp: at + 1, Home: 0, End: n - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    pick(Math.min(n - 1, Math.max(0, to)));
+  };
+
+  return (
+    <>
+      <div ref={box} className="tail-lies tail-whole" style={{ height: lies.h }} data-no-swipe="" onPointerDown={n ? down : undefined} onPointerMove={n ? move : undefined} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}
+        {...(n ? { role: "slider", tabIndex: 0, "aria-label": "Your days", "aria-valuemin": 1, "aria-valuemax": n, "aria-valuenow": at + 1, "aria-valuetext": daySays(day), onKeyDown: key } : { "aria-hidden": true })}>
+        <svg width={lies.w} height={lies.h} aria-hidden="true" dangerouslySetInnerHTML={svg} />
+        <span style={{ left: lies.him.x, top: lies.him.y }}><Demos ref={him} pose={day && day.how !== "open" ? "pleased" : "neutral"} days={-1} size={lies.him.size} /></span>
+        {day ? <Lifted key={at} at={lifted} d={stripeOf(lies.shape, at, -2.5)} empty={day.how !== "spoke"} w={lies.w} h={lies.h} /> : null}
+      </div>
+      {day ? (
+        <p className="tail-said">
+          <span key={at} className="tail-says" aria-hidden="true">{daySays(day)}</span>
+          {day.rep && day.opens ? <Link href={withFrom(`/rep/${day.rep}`, from)} prefetch={false} className="text-link">Open it</Link> : null}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+/** The stripe that is pressed, three up from the rest of them with its own shade under it. */
+const Lifted = ({ d, empty, w, h, at }: { d: string; empty: boolean; w: number; h: number; at: RefObject<SVGSVGElement | null> }) => (
+  <svg ref={at} className="tail-lifted" width={w} height={h} aria-hidden="true"><path d={d} /><path d={d} data-empty={empty ? "" : undefined} /></svg>
+);

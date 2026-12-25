@@ -16,7 +16,6 @@ import {
   hostileRecordOf,
   isRepId,
   promptById,
-  roundsLeft,
   validateHostileVerdict,
   type HostileVerdict,
 } from "./hostile";
@@ -240,37 +239,50 @@ describe("the claim of the day (#478)", () => {
 });
 
 /*
- * Free on every plan since #478, so its first screen names no tier (#494), and
- * says how many rounds are left in the same words as its key in Games. What the
- * page does with a failure is lib/hostile-view.test.ts and
- * scripts/check-hostile-failures.mjs.
+ * Free on every plan since #478, so its first screen names no tier (#494), and nothing on it
+ * counts the rounds: its key in Games is up while there is one and says when the next is. What the page
+ * does with a failure is lib/hostile-view.test.ts and scripts/check-hostile-failures.mjs.
  */
 describe("Hostile's own page", () => {
   const page = readFileSync("app/hostile/page.tsx", "utf8");
+  const floor = readFileSync("components/hostile/Floor.tsx", "utf8");
+  const shut = readFileSync("components/hostile/NoRound.tsx", "utf8");
 
-  it("draws no Premium mark, and counts the free plan's rounds in the one set of words", () => {
-    expect(page).not.toMatch(/PremiumMark/);
-    expect(page).toContain("{roundsLeft(allowance.left)}");
-    expect(page).not.toMatch(/free today|hostileCapLine/);
-    expect([roundsLeft(3), roundsLeft(1), roundsLeft(0)]).toEqual(["3 rounds left", "1 round left", "0 rounds left"]);
+  it("draws no Premium mark and no count of rounds", () => {
+    for (const f of [page, floor]) expect(f).not.toMatch(/PremiumMark|rounds? left|free today|hostileCapLine/);
   });
 
-  /* Unknown is never none: a plan or a Log that could not be read says nothing, and the server decides. */
-  it("says a number only when it has read one", () => {
+  /* Unknown is never none: a plan or a Log that could not be read shuts nothing, and the server decides. */
+  it("says that there are none left only when it has read that", () => {
     expect(page).toMatch(/const counted = premium === false;/);
     expect(page).toMatch(/const allowance = rows === null \? null :/);
-    expect(page).toMatch(/counted && allowance && !worn && !blocked \?/);
+    expect(page).toMatch(/const spent = premium !== true && \(turnedDown \|\| \(premium === false && allowance\?\.left === 0\)\);/);
   });
 
-  it("is the recorder's screen, and draws no second one", () => {
-    expect(page).toMatch(/import \{ Blocked, Minute, RecordKey, Said, UnderKey \} from "@\/components\/rep\/Minute";/);
+  it("has no microphone on it that cannot be pressed: with no rounds or no signal it is another page", () => {
+    expect(floor).not.toMatch(/state="off"|"off"/);
+    expect(page).toMatch(/const shut = !\(phase === "floor" \|\| refused\) \|\| turn > 0 \|\| hot \? null : spent \? "spent" : !online && prompt \? "offline" : null;/);
+    expect(shut).not.toMatch(/RecordKey/);
+  });
+
+  it("sells nothing where nothing is for sale", () => {
+    expect(shut).toMatch(/const onSale = useOnSale\(\);/);
+    expect(shut).toMatch(/says=\{onSale \? <Key tone="quiet" onClick=\{onPremium\}>More rounds with Premium<\/Key> : null\}/);
+  });
+
+  it("is recorded and kept as every recording is, and draws no second key, sheet or page for it", () => {
+    expect(floor).toMatch(/import \{ RecordKey, UnderKey \} from "@\/components\/rep\/Minute";/);
     expect(page).toMatch(/import \{ Kept \} from "@\/components\/rep\/Kept";/);
     expect(page).toMatch(/import \{ LeaveSheet \} from "@\/components\/rep\/LeaveSheet";/);
+    expect(page).toMatch(/import \{ MicBlocked, useMicBlock \} from "@\/components\/PermissionHelp";/);
   });
 
-  /* "Not now" under the key did what the cross does, and from the first answer on that costs the round. */
-  it("has one way out once a round has begun, at the top left, and it asks", () => {
-    expect(page).toMatch(/: turn > 0 \? <UnderKey \/> : <UnderKey name="not-now" onClick=\{\(\) => wayOut\(\)\}>Not now<\/UnderKey>\}/);
+  /* A second way out under the key did what the cross does, and from the first answer on that costs the round. */
+  it("has one way out, at the top left, on every page of it", () => {
+    for (const f of [page, floor, shut]) expect(f).not.toMatch(/Not now/);
+    expect(floor.match(/<UnderKey name=/g)).toHaveLength(1);
+    expect(floor).toMatch(/<UnderKey name="over" onClick=\{p\.mic\.onOver\}>Start over<\/UnderKey>/);
+    for (const f of [floor, shut, readFileSync("components/hostile/Verdict.tsx", "utf8"), readFileSync("components/hostile/Notes.tsx", "utf8")]) expect(f).toMatch(/<FlowBar onClose=\{/);
   });
 
   it("never prints an error's own words, and a verdict that did not come is asked for again, never the round", () => {
@@ -283,7 +295,8 @@ describe("Hostile's own page", () => {
   /* What a round costs is claimed by the opening alone (app/api/hostile), so an opening is never banked twice for one that was sent again. */
   it("banks the opening once, under one key however many times it is sent", () => {
     expect(page.match(/hostileKey\(\)/g)).toHaveLength(1);
-    expect(page).toMatch(/if \(at === 0\) \{[\s\S]{0,200}const key = hostileKey\(\);[\s\S]{0,200}sendOpening\(rec\.blob, key\)/);
-    expect(page).toMatch(/bank\.current\.id = sendOpening\(bank\.current\.blob, bank\.current\.key\);/);
+    expect(page).toMatch(/if \(at === 0\) \{[\s\S]{0,200}key: hostileKey\(\)[\s\S]{0,200}b\.id = sendOpening\(b\);/);
+    expect(page).toMatch(/bank\.current\.id = sendOpening\(bank\.current\);/);
+    expect(page).toMatch(/form\.append\("clientId", b\.key\);/);
   });
 });

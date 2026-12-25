@@ -1,62 +1,68 @@
 /**
  * What the score says, for every kind of recording there is
  * (components/result/Score.tsx). One page: the stars, the number, one line under
- * it, the recording itself, and two things counted in it. Each part tells the
- * truth of the recording it is about, and there is never a made-up number: where
- * there is none, words stand in its place and say why and when.
+ * it, the recording itself, its ums, and one thing more that was counted, with what
+ * that means. Each part tells the truth of the recording it is about, and there is
+ * never a made-up number: where there is none, words stand in its place and say why
+ * and when. Nobody is told how far under anything they are, only what it is.
  */
 
-import { bossUnder } from "./boss-fight";
 import { MIN_WORDS_TO_SCORE, closeGoals, isCloseGoal, starGoals, type RepMetrics } from "./metrics";
 import { heldPauseMarks } from "./pause-mark";
-import { markWord } from "./life";
+import { PACE_ZONE } from "./glance";
+import { umsWord, whichUms } from "./result-ums";
 import type { TraitId } from "@/content/traits";
-import { CAPPED_PAST, CAPPED_SHEET, SCORED_BACK, scoredToday } from "./allowance-copy";
+import { SCORED_BACK } from "./allowance-copy";
 import { DAILY_GRANT } from "./metering";
 
 export type Ink = "pink" | "blue" | "amber" | "teal" | "violet" | "ink";
-interface Fact { value: string; label: string; ink: Ink }
+/** One thing that was counted, and what it means: "145", "words a minute", "easy to follow". */
+export interface Fact { value: string; label: string; means: string; ink: Ink }
 
 export interface ScoreView {
   stars: number;
-  /** what each star was for, said as it lands */
+  /** what each star was for, said as it lands, and again when it is pressed */
   goals: readonly [string, string, string];
   /** under the stars once they are in: the last one's goal, or what the next one asks */
   rest: { text: string; met: boolean } | null;
-  /** the number and what it is out of, or the words in its place */
-  big: { kind: "score" | "words"; value: number } | { kind: "none"; title: string };
+  /** the number, the ums where they stand in its place, or the words that do */
+  big: { kind: "score"; value: number } | { kind: "ums"; value: number } | { kind: "none"; title: string };
   under: string;
-  /** they beat something of their own */
-  up: boolean;
-  /** and it was a boss */
-  won: boolean;
-  /** one more thing that has to be said about the number */
+  /** they beat something of their own, or a boss */
+  tone: "up" | "won" | null;
+  /** one more thing that has to be said about it */
   more: string | null;
-  facts: Fact[];
+  /** on one looked at again, what it won, in gold: "Your best yet", "You beat him" */
+  earned: string | null;
+  /** how many ums, and which: null where they are the big number already, or there is nothing to say of them */
+  ums: { n: number; which: string } | null;
+  fact: Fact | null;
   /** all of it once, for somebody who cannot see it arrive */
   told: string;
 }
 
-/** Beside the number on somebody's first, and whenever there is nothing of theirs to hold it against. */
-const WHAT_IT_IS = "Your Ethos number, out of 1000";
-/** And on one looked at again. "Your Ethos number" is the one on Today and at the top of the Log: over an old recording's 611 as well, one name stood for two numbers. */
-const whatItWas = (day: string) => `Out of 1000, ${day}`;
+const OUT_OF = "Out of 1000";
+/** On somebody's first, and whenever there is nothing of theirs to hold it against. */
+const FIRST = `${OUT_OF}. This is the one to beat.`;
+/** And on one looked at again: "that day", because the one on Today is another. It stands beside the record, where there is room for half of it, so it breaks after its comma and nowhere else. */
+const whatItWas = (day: string) => `${OUT_OF}, ${day}`.replace(/ (?!today|that)/g, "\u00a0");
 /** What the number is held against: the middle of their last seven (lib/your-line.ts). */
 const USUAL = "your usual";
 /** An upload is held against the recording before it: it has no usual of its own. */
 const LAST_ONE = "your last one";
-/** There is a number and no fact check, so nothing is known about its points. */
-const NOT_CHECKED = "I couldn’t check the points this time.";
-const NOT_SCORED = "That one’s not scored";
+const TOO_SHORT = "Too short to score";
+const BEAT_HIM = "You beat him";
+const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
-/** So many fewer of what they said. Fillers, wherever there were enough of them: a sentence started twice counts as well, but it is not what anybody would go looking for. */
-function fewer(n: number, m: Pick<RepMetrics, "fillerCount" | "repairCount">): string {
-  const one = m.fillerCount >= n ? ["filler"] : m.fillerCount ? ["filler", "restart"] : ["restart"];
-  return `${n} fewer ${one.map((w) => (n === 1 ? w : `${w}s`)).join(" or ")}`;
+/** So many fewer of what they said. Ums, wherever there were enough of them: a sentence started twice counts as well, but it is not what anybody would go looking for. */
+function fewer(n: number, m: Pick<RepMetrics, "fillerCount" | "repairCount"> & { fillers?: RepMetrics["fillers"] }): string {
+  if (m.fillerCount >= n) return `${n} fewer ${umsWord(m.fillers, n)}`;
+  const restart = `restart${n === 1 ? "" : "s"}`;
+  return `${n} fewer ${m.fillerCount ? `${umsWord(m.fillers, n)} or ${restart}` : restart}`;
 }
 
 /** What the line under the stars says when the show is over. */
-export function restGoal(m: Pick<RepMetrics, "fillerCount" | "repairCount" | "durationS" | "stars">): ScoreView["rest"] {
+export function restGoal(m: Pick<RepMetrics, "fillerCount" | "repairCount" | "durationS" | "stars"> & { fillers?: RepMetrics["fillers"] }): ScoreView["rest"] {
   const goals = starGoals(m.durationS);
   if (m.stars >= 3) return { text: goals[2], met: true };
   if (m.stars < 1) return null;
@@ -66,29 +72,42 @@ export function restGoal(m: Pick<RepMetrics, "fillerCount" | "repairCount" | "du
   return { text: `Next star: ${goals[next][0].toLowerCase()}${goals[next].slice(1)}`, met: false };
 }
 
-/** A number against one of theirs: "9 over your usual". Plain when it is under: it is a number, never a telling off. */
-export function against(delta: number, what: string): string {
-  return delta === 0 ? `Right on ${what}` : `${Math.abs(delta)} ${delta > 0 ? "over" : "under"} ${what}`;
+/** A number against one of theirs: how far over it is, or only what that one is. */
+export function against(is: number, was: number, what: string): string {
+  return is === was ? `Right on ${what}` : is > was ? `${is - was} over ${what}` : what === USUAL ? `Your usual is ${was}` : `${cap(what)} was ${was}`;
+}
+
+/** The one thing more that was counted, by what the recording was for, and what it means in words anybody has. */
+export function factOf(m: RepMetrics, trait: TraitId): Fact {
+  if (trait === "pause") {
+    const { landed } = heldPauseMarks(m.pauses ?? []);
+    return { value: String(landed), label: landed === 1 ? "clean pause" : "clean pauses", means: landed ? "after a full sentence" : "stop where a sentence ends", ink: "blue" };
+  }
+  if (trait === "repairs") {
+    const n = m.repairCount ?? 0;
+    return { value: String(n), label: n === 1 ? "sentence restarted" : "sentences restarted", means: n ? "the rest got there first time" : "you finished all of them", ink: "amber" };
+  }
+  if (trait === "range" && m.substance?.distinctRatio) return { value: `${Math.round(m.substance.distinctRatio * 100)}%`, label: "different words", means: "the rest came round again", ink: "violet" };
+  const w = Math.round(m.wpm), [lo, hi] = PACE_ZONE;
+  return { value: String(w), label: "words a minute", means: w > hi ? "a lot to keep up with" : w < lo ? "there’s room to speed up" : "easy to follow", ink: "teal" };
 }
 
 export function scoreView(p: {
   metrics: RepMetrics;
   scorable: boolean;
   index: number | null;
-  /** what the recording was for: its own count stands beside the fillers */
+  /** what the recording was for: its own count stands beside the ums */
   trait: TraitId;
+  /** yesterday's cue, answered (lib/heard.ts): it takes that place on the day it is */
+  fact?: Fact | null;
   /** a new best, and the one it passed */
   best?: { past: number | null } | null;
   /** their usual before this one, or null where there is none yet */
   usual?: number | null;
   /** the recording before it, where their usual is not to hand */
   last?: number | null;
-  /** the week's boss: the last one's number, null on a first, undefined where it is not known; and how many of its points, null where the fact check did not come back */
-  boss?: { last: number | null | undefined; covered: number | null; of: number; beaten?: boolean } | null;
-  /** a game's own number for the round ("1.2s", "to spare") */
-  round?: { number: string; note: string } | null;
-  /** how much of a jump is the new way pauses are scored (lib/pause-rules.ts), once ever */
-  rules?: string | null;
+  /** the week's boss, and how it ended. The last one's number is null on a first, and undefined where it is not known. */
+  boss?: { last: number | null | undefined; beaten?: boolean } | null;
   /** past the day's scored recordings, today or on the day it was made */
   capped?: boolean | "then";
   /** it is kept, so the day still counts */
@@ -101,74 +120,71 @@ export function scoreView(p: {
   day?: string;
 }): ScoreView {
   const { metrics: m, index, scorable } = p;
-  const what = p.day ? whatItWas(p.day) : WHAT_IT_IS;
+  const what = p.day ? whatItWas(p.day) : FIRST;
   const goals = starGoals(m.durationS);
+  const nothing = { tone: null, ums: null, fact: null, earned: null } as const;
 
   if (p.plain) {
-    const big: ScoreView["big"] = index === null ? { kind: "none", title: p.kept ? "It’s kept" : NOT_SCORED } : { kind: "score", value: index };
-    const under = index !== null ? what : p.kept ? "This one isn’t scored." : "";
-    return { stars: 0, goals, rest: null, big, under, up: false, won: false, more: null, facts: [], told: big.kind === "none" ? [`${big.title}.`, under].filter(Boolean).join(" ") : `Your Ethos number, ${index} of 1000.` };
+    const big: ScoreView["big"] = index === null ? { kind: "none", title: p.kept ? "It’s kept" : "That one’s not scored" } : { kind: "score", value: index };
+    const under = index !== null ? (p.day ? what : `${OUT_OF}.`) : p.kept ? "This one isn’t scored." : "";
+    return { ...nothing, stars: 0, goals, rest: null, big, under, more: null, told: big.kind === "none" ? [`${big.title}.`, under].filter(Boolean).join(" ") : `Your Ethos number, ${index} of 1000.` };
+  }
+
+  const said = m.substance?.wordCount ?? 0;
+  if (!scorable) {
+    const short = said < MIN_WORDS_TO_SCORE;
+    const title = short ? TOO_SHORT : "I can’t score that one";
+    const under = short ? `${said || "No"} ${said === 1 ? "word" : "words"}. ${p.day ? "A score needs" : "It takes"} ${MIN_WORDS_TO_SCORE}.` : "It was mostly the same few words.";
+    const more = p.lost ?? p.kept ?? null;
+    return { ...nothing, stars: 0, goals, rest: null, big: { kind: "none", title }, under, more, told: [`${title}.`, under, more].filter(Boolean).join(" ") };
   }
 
   const n = m.fillerCount;
-  const um: Fact = { value: String(n), label: markWord([{ fillers: m.fillers?.length ? m.fillers : [{ word: "like", t: 0 }] }], n), ink: "pink" };
-  const pace: Fact = { value: String(Math.round(m.wpm)), label: "words a minute", ink: "teal" };
-  const said = m.substance?.wordCount ?? 0;
-
-  if (!scorable) {
-    const short = said < MIN_WORDS_TO_SCORE;
-    const left = MIN_WORDS_TO_SCORE - said;
-    const under = short ? `${said === 1 ? "word" : "words"}. ${left} more and I can score it.` : "Mostly the same few words. Try new ones.";
-    const big: ScoreView["big"] = short ? { kind: "words", value: said } : { kind: "none", title: "I can’t score that one" };
-    const more = p.lost ?? p.kept ?? null;
-    return { stars: 0, goals, rest: null, big, under, up: false, won: false, more, facts: [], told: [short ? `${said} ${under}` : `I can’t score that one. ${under}`, more].filter(Boolean).join(" ") };
-  }
-
-  let own = pace;
-  if (p.boss) own = p.boss.covered === null ? pace : { value: `${p.boss.covered} of ${p.boss.of}`, label: "points covered", ink: "ink" };
-  else if (p.round) own = { value: p.round.number, label: p.round.note, ink: "ink" };
-  else if (p.trait === "pause") { const { landed } = heldPauseMarks(m.pauses ?? []); own = { value: String(landed), label: landed === 1 ? "clean pause" : "clean pauses", ink: "blue" }; }
-  else if (p.trait === "repairs") own = { value: String(m.repairCount ?? 0), label: m.repairCount === 1 ? "sentence restarted" : "sentences restarted", ink: "amber" };
-  else if (p.trait === "range" && m.substance?.distinctRatio) own = { value: `${Math.round(m.substance.distinctRatio * 100)}%`, label: "different words", ink: "violet" };
-  const facts = [um, own];
+  const which = whichUms(m.fillers, n);
+  let ums: ScoreView["ums"] = { n, which };
+  const fact = p.fact ?? factOf(m, p.trait);
+  const stars = { stars: m.stars, goals, rest: restGoal(m) };
 
   let under = what;
-  let up = false;
-  let won = false;
-  let big: ScoreView["big"];
+  let tone: ScoreView["tone"] = null;
   let more = p.lost ?? null;
-  if (index === null) {
-    big = { kind: "none", title: p.capped ? NOT_SCORED : "No number this time" };
-    under = p.capped === "then" ? CAPPED_PAST : p.capped ? `${scoredToday(DAILY_GRANT)}. ${SCORED_BACK}` : "My read of it didn’t come through. Everything I counted is here.";
+  let earned: string | null = null;
+  let big: ScoreView["big"];
+  if (index === null && p.capped) {
+    /* the ums are what the stars over it are for, so they are the number */
+    big = n ? { kind: "ums", value: n } : { kind: "none", title: "Not one um" };
+    under = n ? which : "Or like, or you know.";
+    more = p.capped === "then" ? `No number that day: you’d had your ${DAILY_GRANT}.` : `No number today: you’ve had your ${DAILY_GRANT}. ${SCORED_BACK}`;
+    ums = null;
+  } else if (index === null) {
+    big = { kind: "none", title: "No number this time" };
+    under = "My read of it didn’t come through. What I counted is here.";
   } else {
     big = { kind: "score", value: index };
-    const [was, whose] = typeof p.usual === "number" ? [p.usual, USUAL] : [p.last, LAST_ONE];
-    if (p.boss) {
-      const { last, covered, of, beaten = false } = p.boss;
-      const said = bossUnder({ index, last, beaten, all: covered === of, best: p.best });
-      under = said.under ?? what;
-      won = beaten;
-      up = !won && (!!p.best || (typeof last === "number" && index > last));
-      /* one looked at again: what it was held against then is not their last one now */
-      more = more ?? (p.day ? (beaten ? what : null) : covered === null ? [said.more, NOT_CHECKED].filter(Boolean).join(". ") : said.more);
-    } else if (p.best) { under = p.best.past ? `Your best yet, past ${p.best.past}` : "Your best yet"; up = true; }
-    else if (typeof was === "number") { under = against(index - was, whose); up = index > was; }
-    more = p.rules ?? more;
+    if (p.day) earned = p.boss?.beaten ? BEAT_HIM : p.best ? bestLine({ past: null }) : null;
+    else if (p.boss) {
+      const { last, beaten = false } = p.boss;
+      if (beaten) { under = BEAT_HIM; tone = "won"; }
+      else if (p.best) { under = bestLine(p.best); tone = "up"; }
+      else if (typeof last === "number") under = index > last ? `${index - last} over your last boss` : `Your last boss was ${last}`;
+      else under = last === null ? `${OUT_OF}. The next one has ${index} to beat.` : `${OUT_OF}.`;
+    } else if (p.best) { under = bestLine(p.best); tone = "up"; }
+    else {
+      const [was, whose] = typeof p.usual === "number" ? [p.usual, USUAL] : [p.last, LAST_ONE];
+      if (typeof was === "number") { under = against(index, was, whose); tone = index > was ? "up" : null; }
+    }
   }
   const told = [
-    index === null ? (big.kind === "none" ? big.title : "") : `Your Ethos number, ${index} of 1000`,
-    under === what ? "" : under,
+    big.kind === "score" ? `Your Ethos number, ${big.value} of 1000` : big.kind === "ums" ? umsTold(big.value, under) : big.title,
+    under === what || big.kind === "ums" ? "" : under,
     `${m.stars} of 3 stars`,
-    facts.map((f) => `${f.value} ${f.label}`).join(", "),
+    [ums ? umsTold(n, which) : "", `${fact.value} ${fact.label}, ${fact.means}`].filter(Boolean).join(", "),
+    earned ?? "",
     more ?? "",
   ].filter(Boolean).map((x) => x.replace(/\.$/, "")).join(". ");
-  return { stars: m.stars, goals, rest: restGoal(m), big, under, up, won, more, facts, told: `${told}.` };
+  return { ...stars, big, under, tone, more, earned, ums, fact, told: `${told}.` };
 }
-
-/** Why there is no Ethos number on a recording his read never came back for (#484). */
-export const NO_READ = "My read of it is missing, so this one has no Ethos number.";
-
-/** What stands over Every number, where his read of it is not under it. One too short to score was never going to have one, and the score said so. */
-export function sheetNote(p: { scorable: boolean; capped: boolean; read: boolean }): string | null {
-  return !p.scorable || p.read ? null : p.capped ? CAPPED_SHEET : NO_READ;
-}
+/* held together, so a narrow phone breaks it after its comma */
+const bestLine = (best: { past: number | null }) => (best.past ? `Your best\u00a0yet, past\u00a0${best.past}` : "Your best yet");
+/** "4 ums", or "4 in all: 2 um, 1 like, 1 basically". */
+const umsTold = (n: number, which: string) => (!n ? "Not one um" : /\d/.test(which) ? `${n} in all: ${which}` : `${n} ${which}`);

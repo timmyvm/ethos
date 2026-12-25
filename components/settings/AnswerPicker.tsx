@@ -1,70 +1,80 @@
 "use client";
 
-import { useCallback, useLayoutEffect, useState, type ReactNode } from "react";
-import { Ask } from "@/components/press/Bubble";
-import { Choices, type Option } from "@/components/press/Choices";
-import type { DemosPose } from "@/components/demos/Demos";
-import { BackLink } from "@/components/ui/ScreenHeader";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Demos, type DemosHandle, type DemosPose } from "@/components/demos/Demos";
+import { Bubble, SaidWords, plainLine } from "@/components/press/Bubble";
 import { ErrorLine } from "@/components/ui/ErrorState";
+import { BackBar } from "@/components/ui/ScreenHeader";
 import { syncOnboarding } from "@/lib/answers-sync";
 
 /**
  * One of the first run's questions, asked again so it can be answered
  * differently. It is the same question, in the same words, with the same
- * answers, on the same page: he asks, and leans on the first of them.
+ * answers, on the same page: he asks, and leans on the first of them, and he
+ * answers what they say as he did then (components/press/Walk.tsx): the
+ * question draws in to one grey line, and under it is what he says to it.
  *
  * There is no Save. An answer is kept as it is pressed: this phone has it at
  * once, because every screen reads it from here, and the account hears it next
  * (lib/answers-sync.ts). Only where that did not work is anything said about it.
- *
- * It says what the answer does under the answers (`children`), and never that
- * they should have picked another.
  */
-export function AnswerPicker({ title, say, pose = "count", count, options, value, onPick, children }: {
-  /** what the page is called, for somebody who cannot see him ask */
+export function AskedPage<T extends string | number>({ title, back, say, pose = "neutral", reply, replies, line, foot, onPick, children }: {
+  /** what the page is called: in the bar once the question has gone up under it, and for somebody who cannot see him ask */
   title: string;
+  back: { href: string; label: string };
   say: string;
   pose?: DemosPose;
-  /** what his counter says */
-  count?: number;
-  options: Option[];
-  value: string | null;
+  /** what he says to the answer it has now. Said once they have pressed one, and never to an answer from before. */
+  reply: string | null;
+  /** everything he may say: there is room for the longest of it before anybody has answered, so no answer moves under a finger */
+  replies: readonly string[];
+  /** what the answer comes to, in a line under what he says */
+  line?: ReactNode;
+  /** what stands under the answers. Its room is there whether it is or not. */
+  foot?: ReactNode;
   /** keeps it on this phone */
-  onPick: (id: string) => void;
-  children?: ReactNode;
+  onPick: (id: T) => void;
+  /** the answers, given what to do with one */
+  children: (pick: (id: T) => void) => ReactNode;
 }) {
-  const [failed, setFailed] = useState(false);
+  const him = useRef<DemosHandle>(null);
+  const [talking, setTalking] = useState(false);
+  const [answered, setAnswered] = useState(false);
   const [beat, setBeat] = useState(0);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { if (beat) him.current?.beat("nod"); }, [beat]);
 
   const push = useCallback(async () => {
     const after = await syncOnboarding().catch(() => null);
     /* Somebody still in the first run keeps its answers on the phone, and they go up when it is over. */
     setFailed(!(after && (after.synced || !after.done)));
   }, []);
-
-  function pick(id: string) {
-    if (id === value) return;
+  function pick(id: T) {
     onPick(id);
+    setAnswered(true);
     setBeat((n) => n + 1);
     void push();
   }
 
+  const said = answered ? reply : null, over = plainLine(say);
   return (
-    <>
-      <h1 className="sr-only">{title}</h1>
-      <div className="pb-2 pt-2.5"><Ask say={say} pose={pose} count={count} beat={beat} /></div>
-      <div className="relative"><Choices label={say.replace(/\n/g, " ")} options={options} value={value === null ? [] : [value]} onPick={pick} /></div>
-      {failed ? <ErrorLine className="mt-5" onRetry={() => void push()}>Kept on this phone. It didn’t reach your account.</ErrorLine> : children ? <p className="mt-5 text-body text-pretty text-ink-2">{children}</p> : null}
-    </>
-  );
-}
-
-/** The page round it: the bar's own geometry, with a way back and no title, because he says it. */
-export function AskedPage({ back, children }: { back: { href: string; label: string }; children: ReactNode }) {
-  return (
-    <main className="px-4 pb-[var(--nav-clear)] pt-[var(--safe-t)]">
-      <div className="flex h-12 items-center"><BackLink href={back.href} label={back.label} /></div>
-      {children}
+    <main className="fills-page px-4 pt-7">
+      <BackBar back={back} title={title} />
+      <h1 className="sr-only">{title}. {over}</h1>
+      <p className="sr-only" aria-live="polite">{said ? plainLine(said) : ""}</p>
+      <div className="asks">
+        <span className="asks-him"><Demos ref={him} pose={pose} size="100%" talking={talking} /></span>
+        <div className="walk-says">
+          <div className="walk-room" aria-hidden="true"><SaidWords say={say} />{replies.map((r) => <div key={r}><p className="walk-asked">{over}</p><SaidWords say={r} /></div>)}</div>
+          <div className="walk-now">
+            {said ? <><p className="walk-asked">{over}</p><div className="walk-was" aria-hidden="true"><SaidWords say={say} /></div></> : null}
+            <Bubble key={said ?? ""} told say={said ?? say} from={said ? 90 : 120} onTalk={setTalking} bare />
+          </div>
+        </div>
+        {line === undefined ? null : <p className="asks-line" role="status">{line}</p>}
+      </div>
+      {children(pick)}
+      {failed ? <ErrorLine className="mt-4" onRetry={() => void push()}>Kept on this phone. It didn’t reach your account.</ErrorLine> : foot === undefined ? null : <div className="asks-foot">{foot}</div>}
     </main>
   );
 }

@@ -22,7 +22,6 @@ const TABLE: Record<Happened, string[]> = {
   /*            idle            thinking           opening             live              leaving             restarting         finishing     gone */
   record:  ["opening open",  ".",               ".",                ".",              ".",                ".",               ".",          "."],
   ready:   [".",             "opening open",    ".",                ".",              ".",                ".",               ".",          "."],
-  thought: [".",             "idle",            ".",                ".",              ".",                ".",               ".",          "."],
   opened:  [".",             ".",               "live begin",       ".",              ".",                ".",               ".",          "."],
   refused: [".",             ".",               "idle block",       "idle block",     ".",                ".",               ".",          "."],
   stop:    [".",             ".",               ".",                "finishing score", ".",               ".",               ".",          "."],
@@ -52,9 +51,6 @@ describe("where a recording is, whatever happens", () => {
     s = takeNext(s, "refused", f).state;
     /* it opened another half minute, and never asked for the mic again (record-12) */
     expect(takeNext(s, "record", f)).toMatchObject({ does: "open", state: { at: "opening" } });
-    /* and so it is when the time ran out by itself */
-    s = takeNext(takeNext(TAKE_START, "record", f).state, "thought", f).state;
-    expect(takeNext(s, "record", f).does).toBe("open");
     /* the next one gets its own, and so does another recording on the same screen */
     const on = takeNext(takeNext(s, "record", f).state, "opened", f).state;
     expect(takeNext(takeNext(on, "over", facts({ thinks: true, said: 2 })).state, "record", f).does).toBe("think");
@@ -140,7 +136,7 @@ describe("what the sheet says is what happens", () => {
     }
   });
   it("Start over: it goes if they say so, and only then", () => {
-    expect(overSays(14.6)).toEqual({ title: "Start this one over?", line: "Your 0:14 goes.", go: "Start over", goes: true });
+    expect(overSays(14.6)).toEqual({ title: "Start over?", line: "Your 0:14 goes.", go: "Start over", goes: true });
     expect(cell("restarting", "yes")).toBe("idle drop");
     expect(cell("restarting", "lost")).toBe("idle keep");
   });

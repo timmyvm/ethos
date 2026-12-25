@@ -1,7 +1,7 @@
 /**
- * What can be done with their words ("Press a filler or a pause to hear it…",
- * lib/said.ts saidKey) is said over the first three recordings somebody opens, and never
- * again (COPY-RULES, Placement: the first time only). It stood over every one for ever.
+ * What can be done with their words (“Press any word to hear it.”) is said over the first
+ * three recordings somebody opens, and never again (COPY-RULES, Placement: the first time
+ * only).
  *
  * It is a count on this phone. Where it cannot be read the line is said: telling somebody
  * twice costs less than never having told them.

@@ -85,7 +85,8 @@ describe("what a few letters find", () => {
   it("finds Settings' own pages by what they hold (#479)", () => {
     expect(findCommands("reminder")[0].href).toBe("/settings/notifications");
     expect(findCommands("password")[0].href).toBe("/settings/account");
-    expect(findCommands("acc")[0].title).toBe("Account");
+    expect(findCommands("acc")[0].title).toBe("Your account");
+    expect(findCommands("vibrate")[0].href).toBe("/settings");
   });
 
   it("answers to other names, case and accents aside", () => {

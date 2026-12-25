@@ -90,16 +90,19 @@ const LEGS = {
     await context.close();
   },
   async sheets() {
-    const DOORS = { lessons: ["/", ".up-next"], "a skill": ["/you", "[data-skill=pause]"], "what is earned": ["/you", "[data-look=you-all]"], "a name": ["/you", "[data-look=you-name]"], Premium: ["/you", "[data-look=premium-door]"], search: ["/games", ".command-hint .key"] };
+    const DOORS = { "his tail": ["/", ".today-days"], "a skill": ["/you", "[data-skill=pause]"], "what is earned": ["/you", "[data-look=you-all]"], "a name": ["/you", "[data-look=you-name]"], Premium: ["/you", "[data-look=premium-door]"], search: ["/games", ".command-hint .key"] };
     for (const [w, h] of [[1440, 900], [1280, 720], [1024, 640]]) for (const [name, [path, door]] of Object.entries(DOORS)) {
       const { context, page } = await at(path, w, h);
+      /* where nothing is for sale there is no door to Premium */
+      if (name === "Premium" && !(await page.locator(door).count())) { console.log(`SKIP  ${name} at ${w}x${h}: nothing is for sale here`); await context.close(); continue; }
       await page.locator(door).first().scrollIntoViewIfNeeded(); await page.locator(door).first().focus(); await page.keyboard.press("Enter");
       await page.waitForSelector("[role=dialog] .sheet-panel", { timeout: 15_000 }); await sleep(700);
       const s = await box(page, "[role=dialog] .sheet-panel");
       const round = await page.evaluate(() => { const c = getComputedStyle(document.querySelector("[role=dialog] .sheet-panel")); return [c.borderTopLeftRadius, c.borderBottomRightRadius].every((r) => parseFloat(r) >= 12); });
       const cut = await page.evaluate(() => { const p = document.querySelector("[role=dialog] .sheet-panel"), end = p.getBoundingClientRect().bottom; return [...p.querySelectorAll(".shelf .key, .shelf button")].filter((k) => k.getBoundingClientRect().bottom > end - 6).map((k) => k.textContent); });
       ok(`${name} at ${w}x${h}: no key of its foot is cut off`, cut.length === 0, cut.join());
-      ok(`${name} at ${w}x${h}: in the middle, and whole`, near((s.t + s.b) / 2, h / 2, 3) && near((s.l + s.r) / 2, w / 2, 3) && s.t >= 16 && s.b <= h - 16 && round, JSON.stringify(s));
+      /* the search hangs from one place, so its field stays where it is as the list under it gets shorter */
+      ok(`${name} at ${w}x${h}: in the middle, and whole`, (name === "search" ? near(s.t, Math.max(24, h * 0.14), 3) : near((s.t + s.b) / 2, h / 2, 3)) && near((s.l + s.r) / 2, w / 2, 3) && s.t >= 16 && s.b <= h - 16 && round, JSON.stringify(s));
       await page.keyboard.press("Escape"); await page.waitForFunction(() => !document.querySelector("[role=dialog]"), null, { timeout: 4000 }).catch(() => {}); await sleep(200);
       ok(`${name} at ${w}x${h}: Escape shuts it, and what opened it has the keyboard`, await page.evaluate((d) => !document.querySelector("[role=dialog]") && !!document.activeElement?.closest(d), door), await page.evaluate(() => document.activeElement?.className ?? ""));
       await context.close();

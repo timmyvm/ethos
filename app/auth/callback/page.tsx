@@ -1,15 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AppleButton, useAppleSignIn } from "@/components/AppleButton";
-import { GoogleButton } from "@/components/GoogleButton";
-import { AuthPage } from "@/components/auth/AuthPage";
+import { useAppleSignIn } from "@/components/AppleButton";
+import { AuthPage, HIS } from "@/components/auth/AuthPage";
 import { Landed, waysOn } from "@/components/auth/Landed";
 import { Waiting } from "@/components/auth/Waiting";
 import { Signed, useTheirs, type Theirs } from "@/components/auth/Made";
-import { Wrong } from "@/components/auth/Ways";
+import { Ways, WaysLine, waysWrong } from "@/components/auth/Ways";
+import { Demos } from "@/components/demos/Demos";
 import { KeyLink } from "@/components/press/Key";
-import { Stand } from "@/components/press/Stand";
+import { Address } from "@/components/settings/Address";
 import { forgetEmailAsked } from "@/lib/email-asked";
 import { isNativeApp } from "@/lib/native";
 import { useGoogleSignIn } from "@/lib/use-oauth-return";
@@ -37,7 +37,7 @@ import {
 import { readAccount } from "@/lib/account-settings";
 import { readUnderAge } from "@/lib/age-gate";
 import { finishedWithin, INTRO_PATH } from "@/lib/auth-landing";
-import { endingWords, LETTER, type Made } from "@/lib/auth-words";
+import { cameWith, endingWords, type Made } from "@/lib/auth-words";
 import { cameWithin } from "@/lib/bring";
 import { SWITCHED_KEY } from "@/lib/google-taken";
 import { tabStore } from "@/lib/store";
@@ -207,12 +207,13 @@ export default function CallbackPage() {
     return () => { live = false; window.clearTimeout(late); };
   }, [state.at]);
 
-  /* What they made is named wherever it could be in doubt: by a guest who is still one, and by an account made just now out of a guest. */
-  const made = useTheirs(state.at === "waiting" ? null : state.at !== "ok" ? "guest" : state.fresh ? "anyone" : null, state.at === "ok" ? READ_CAP_MS : undefined);
+  /* What they made is shown wherever it could be in doubt: to a guest who is still one, to an account made just now out of a guest, and to one that a guest's has just been moved to. */
+  const carried = state.at === "ok" && (state.fresh || !!state.came);
+  const made = useTheirs(state.at === "waiting" ? null : state.at !== "ok" ? "guest" : carried ? "anyone" : null, state.at === "ok" ? READ_CAP_MS : undefined, state.at === "ok" ? state.came : null);
   const theirs = made ?? null;
 
-  /* An account made just now waits a moment for what came with it, so that it is told once. */
-  if (state.at === "waiting" || (state.at === "stale" && here === null) || (state.at === "ok" && state.fresh && made === undefined)) return <Waiting title={viaGoogle ? "Signing you in…" : "Confirming your email…"} />;
+  /* It is waited for a moment, so that they are told once. */
+  if (state.at === "waiting" || (state.at === "stale" && here === null) || (carried && made === undefined)) return <Waiting title={viaGoogle ? "Signing you in" : "Confirming your email"} />;
   if (state.at === "taken" && landing?.kind !== "google") return <Taken attempt={attempt} next={next} theirs={theirs} />;
 
   if (state.at === "ok") {
@@ -225,9 +226,11 @@ export default function CallbackPage() {
     return (
       <Landed
         title={landing?.kind === "email" ? "Email changed" : landing?.kind === "google" ? "Google is linked" : "You’re in"}
-        line={landing?.kind === "email" ? (email ? `${email} is your email now.` : "Your new email is set.")
+        /* what came with them is the one thing they could be in doubt about; with nothing to come, which account this is */
+        line={landing?.kind === "email" ? (email ? <><Address strong>{email}</Address> is your email now.</> : "Your new email is set.")
           : landing?.kind === "google" ? "Sign in with Google or your email from now on."
-          : curly(callbackWelcome({ email, google: viaGoogle ? attempt : null, resent, fresh: state.fresh, switched, came }))}
+          : came ? cameWith(came)
+          : curly(callbackWelcome({ email, google: viaGoogle ? attempt : null, resent, fresh: state.fresh, switched }))}
         pose="celebrate"
         theirs={theirs}
         {...waysOn(landing?.kind === "email" ? outsideApp : null, onward)}
@@ -240,16 +243,32 @@ export default function CallbackPage() {
   return (
     <Landed
       title={words.title}
-      line={words.line}
-      /* half way is going well; the others are not, and he has nothing to say about it */
+      line={state.at === "half" ? <Half /> : words.line}
+      /* half way is going well, and what is left of it is another letter */
       pose={state.at === "half" ? "speak" : undefined}
+      wrong={state.at === "half" ? undefined : state.at === "stale" ? "expired" : "unplugged"}
       theirs={theirs}
-      letter={state.at !== "stale" ? undefined : landing?.kind === "email" ? LETTER.change : LETTER.confirm}
-      so={21}
       action={state.at === "stale" ? (!here ? { href: "/signin", label: "Sign in" } : landing ? account : onwardLink(next)) : state.at === "google" && landing?.kind !== "google" ? { href: attempt?.from ?? "/signup", label: "Try again" } : account}
       quiet={state.at === "google" && landing?.kind !== "google" ? { href: "/", label: "Not now" } : undefined}
     />
   );
+}
+
+/**
+ * The first of an email change's two links is open, and there is one more. Both addresses are
+ * named, because which of them has still to be opened is all there is to know: the link says
+ * only that it was "the other one", so what is said is that one of the two has. This phone knows
+ * them where the change was asked for on it; opened anywhere else, neither can be named.
+ */
+function Half() {
+  const [both, setBoth] = useState<{ now: string; new: string } | null>(null);
+  useEffect(() => {
+    let live = true;
+    void readAccount().then((view) => { if (live && view?.email && view.pendingEmail) setBoth({ now: view.email, new: view.pendingEmail }); }, () => {});
+    return () => { live = false; };
+  }, []);
+  if (!both) return endingWords("half", null, null).line;
+  return <><Address strong>{both.now}</Address> and <Address strong>{both.new}</Address> each have a link, and one of them has said yes. Open the other, and your email changes.</>;
 }
 
 /**
@@ -270,18 +289,15 @@ function Taken({ attempt, next, theirs }: { attempt: OAuthAttempt | null; next: 
   return (
     <AuthPage
       title={words.title}
-      line={words.line}
+      line={<WaysLine wrong={waysWrong(google, apple)}>{words.line}</WaysLine>}
+      stands={made && theirs ? <Signed theirs={theirs} /> : <Demos pose="hello" size={HIS} arrive />}
       foot={<>
-        <GoogleButton pending={google.pending} disabled={apple.pending} onPress={() => void google.start()} describedBy={google.error ? "google-error" : undefined} />
-        {google.error ? <Wrong id="google-error">{google.error}</Wrong> : null}
-        {apple.here ? <AppleButton pending={apple.pending} disabled={google.pending} onPress={() => void apple.start()} describedBy={apple.error ? "apple-error" : undefined} /> : null}
-        {apple.error ? <Wrong id="apple-error">{apple.error}</Wrong> : null}
+        {/* Google's first, and Apple's under it, where everywhere else Apple is first: this is that Google account's own sign-in, and the line says so */}
+        <Ways apple={apple} google={google} showGoogle first="google" />
         {/* The email form itself, coming back to the same page. */}
         <KeyLink tone="quiet" href={authHref("signup", next)}>Use an email instead</KeyLink>
       </>}
-    >
-      {made && theirs ? <Signed theirs={theirs} /> : <Stand pose="hello" />}
-    </AuthPage>
+    />
   );
 }
 

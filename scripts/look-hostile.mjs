@@ -29,16 +29,26 @@ const COLS = Number(flag("cols", 0)); const REDUCE = !!flag("reduce", false); co
 const { LAUNCH, answering, open, phone, playwright, sleep } = await import("./phone.mjs");
 const { IPHONE, QUIET, VOICE, mic, stand } = await import("./voice.mjs");
 const F = await import("./look-fixtures.mjs");
+const { withStore } = await import("./app-store-stub.mjs");
 const { ASKS, SAID, TAKE, VERDICT } = await import("./hostile-fixtures.mjs");
 mkdirSync(DIR, { recursive: true });
 
 /* ------------------------------------------------------------- him */
 const LONG = { quoted: "a junior who sits next to somebody hears forty conversations a week and picks up how a hard phone call goes without anybody ever sitting down to teach it to them", question: "If the best thing about an office is what people overhear in it, why does nearly every team that can afford to put its senior people in rooms with a door that shuts, and then ask the juniors to book a time?" };
+/** as much as each of his lines may be (VERDICT_BOUNDS in lib/hostile.ts) */
+const LONGEST = {
+  ...VERDICT,
+  held: { score: 38, citedMoment: "You came in with “juniors learn by osmosis” and it was the best thing you had all round, and then the moment I asked you to put a number on it you let it go and talked about Fridays instead, which is when anybody listening would have left.", improve: "Before you answer the hard one, say the claim again in the same words you opened with, and only then give the reason. If you have no number, say that you have no number, and what you would take instead." },
+  coachLine: "You came in sure of the claim and you left sure of it, which is most of the job. But when I asked who had counted, you told me a story about Fridays instead, and anybody listening would have noticed that the number quietly left the room.",
+};
 const scored = (held, coachLine = VERDICT.coachLine) => ({ ...VERDICT, held: { ...VERDICT.held, score: held }, coachLine });
 
 const RECORD = 'main button[data-record="start"]:not([aria-disabled])'; const STOP = 'main button[data-record="stop"]';
-const side = async (p, which = "For") => { await p.getByRole("radio", { name: which, exact: true }).click(); await sleep(700); };
+/** A side, and then the microphone, once he has jumped on the other one and the keys have gone. */
+const side = async (p, which = "For") => { await p.locator("main [data-pair]").getByText(which, { exact: true }).click(); await p.waitForSelector(RECORD, { timeout: 20000 }); await sleep(900); };
 const rec = async (p, ms = 2600) => { await p.click(RECORD, { timeout: 20000 }); await p.waitForSelector(STOP, { timeout: 30000 }); await sleep(ms); };
+/** The key rolled until this is the claim. */
+const claim = async (p, want) => { for (let i = 0; i < 80 && !want.test(await p.innerText("main h1")); i++) { await p.click('main [aria-label="Another claim"]'); await sleep(640); } await sleep(300); };
 /** To a second of this recording, its own clock run fast. */
 const to = async (p, s) => { await p.evaluate((s) => window.__fast(s), s); await p.waitForFunction(() => !window.__going, null, { timeout: 20000 }); await sleep(500); };
 const say = async (p, s) => { await rec(p, 1800); await to(p, s); await p.click(STOP); };
@@ -54,27 +64,30 @@ const fail = (status, body = { error: "Transcription failed. Nothing was lost; t
 /** name: { does, and what the phone or the server is like }. `asks`, `verdict`, `bank` answer; `held` is a phase that never does. */
 const SCENES = {
   "side": {},
-  "side-says": { settle: 420 },
-  "side-for": { does: (p) => side(p) },
-  "side-against": { does: (p) => side(p, "Against") },
-  "side-long": { does: async (p) => { for (let i = 0; i < 60 && !/destroys/.test(await p.innerText("main h1")); i++) { await p.click('main [aria-label="Another claim"]'); await sleep(420); } await side(p); } },
-  "side-one-left": { rows: took(2) },
-  "side-worn": { rows: took(3), first: "main [data-kind='spent']" },
-  "side-premium": { premium: true },
-  "side-unread": { unread: true },
-  "side-offline": { does: async (p, c) => { await side(p); await c.setOffline(true); await sleep(500); } },
+  "side-long": { does: (p) => claim(p, /destroys/) },
+  "side-tall": { does: (p) => claim(p, /University/) },
+  "side-rolls": { does: async (p) => { await p.click('main [aria-label="Another claim"]'); await sleep(130); } },
+  "side-held": { does: async (p) => { const b = await p.locator('main [data-pair="b"]').boundingBox(); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down(); await sleep(260); } },
+  "took-for": { does: async (p) => { await p.click('main [data-pair="a"]'); await sleep(720); } },
+  "took-against": { does: async (p) => { await p.click('main [data-pair="b"]'); await sleep(720); } },
+  "mic-for": { does: (p) => side(p) },
+  "mic-against": { does: async (p) => { await claim(p, /destroys/); await side(p, "Against"); } },
+  "switched": { does: async (p) => { await side(p); await p.getByRole("button", { name: "Switch" }).click(); await sleep(900); } },
+  "worn": { rows: took(3), first: "[data-no-round]" },
+  "worn-sold": { rows: took(3), first: "[data-no-round]", ua: "app", sold: true },
+  "offline": { does: async (p, c) => { await c.setOffline(true); await p.waitForSelector("[data-no-round]", { timeout: 9000 }); await sleep(700); } },
   "consent": { consent: true, first: "[data-ai-consent]", does: () => sleep(900) },
   "waiting-mic": { mic: "slow", does: async (p) => { await side(p); await p.click(RECORD); await sleep(1100); } },
   "open": { does: async (p) => { await side(p); await rec(p, 3400); } },
   "open-half": { does: async (p) => { await side(p); await rec(p); await to(p, 36); } },
+  "open-end": { does: async (p) => { await side(p); await rec(p); await to(p, 57); } },
   "open-late": { does: async (p) => { await side(p); await rec(p); await to(p, 53); } },
-  "open-clock": { held: "question", does: async (p) => { await side(p); await rec(p); await p.evaluate(() => window.__fast(61)); await p.waitForSelector("[data-thinks]", { timeout: 20000 }); await sleep(1100); } },
+  "open-clock": { held: "question", does: async (p) => { await side(p); await rec(p); await p.evaluate(() => window.__fast(61)); await p.waitForSelector('main .hq[data-at="thinks"]', { timeout: 20000 }); await sleep(1100); } },
   "leave-open": { does: async (p) => { await side(p); await rec(p); await to(p, 14); await leave(p); } },
   "short": { does: async (p) => { await side(p); /* past the moment a key that has only just come takes no notice (components/press/still.ts NEW_MS) */ await rec(p, 620); await p.click(STOP); await sleep(700); } },
   "silent": { quiet: true, asks: () => ({ tooShort: true, transcript: "", wordCount: 0 }), does: async (p) => { await side(p); await rec(p, 5600); await p.click(STOP); await sleep(2400); } },
   "few": { asks: () => ({ tooShort: true, transcript: "I think so.", wordCount: 3 }), does: async (p) => { await side(p); await rec(p, 3400); await p.click(STOP); await sleep(2400); } },
   "thinks": { held: "question", does: async (p) => { await side(p); await say(p, 44); await sleep(1300); } },
-  "thinks-more": { held: "question", does: async (p) => { await side(p); await say(p, 44); await sleep(4300); } },
   "thinks-long": { held: "question", does: async (p) => { await side(p); await say(p, 44); await sleep(500); await p.evaluate(() => window.__fast(17)); await sleep(2400); } },
   "thinks-lost": { held: "question", does: async (p) => { await side(p); await rec(p); await to(p, 23); await p.evaluate(() => window.__loseMic()); await sleep(1300); } },
   "leave-thinks": { held: "question", does: async (p) => { await side(p); await say(p, 44); await sleep(900); await leave(p); } },
@@ -86,19 +99,20 @@ const SCENES = {
   "answer-few": { asks: (n) => (n === 1 ? { question: ASKS[0] } : { tooShort: true, transcript: "Well, everything.", wordCount: 2 }), does: async (p) => { await turns(p, 1); await rec(p, 2400); await p.click(STOP); await sleep(2400); } },
   "leave-question": { does: async (p) => { await turns(p, 1); await leave(p); } },
   "leave-answer": { does: async (p) => { await turns(p, 1); await rec(p, 1500); await to(p, 12); await leave(p); } },
-  "weighs": { held: "verdict", does: (p) => all(p, '[data-thinks="verdict"]', 1300) },
+  "weighs": { held: "verdict", does: (p) => all(p, 'main .hq-title:has-text("Weighing it up")', 1300) },
   "verdict-pushed": { does: (p) => all(p, "[data-verdict]", 700) },
   "verdict": { does: (p) => all(p) },
   "verdict-inch": { verdict: scored(97), does: (p) => all(p) },
   "verdict-most": { verdict: scored(58), does: (p) => all(p) },
   "verdict-given": { verdict: { ...scored(34), answered: { ...VERDICT.answered, score: 100 }, composed: { ...VERDICT.composed, score: 8 } }, does: (p) => all(p) },
   "notes": { does: (p) => notes(p) },
-  "notes-end": { does: async (p) => { await notes(p); await p.evaluate(() => document.querySelector("[data-notes]").scrollTo(0, 9999)); await sleep(300); } },
-  "notes-long": { verdict: scored(74, "You came in sure of the claim and you left sure of it, which is most of the job. But when I asked who had counted, you told me a story about Fridays instead, and anybody listening would have noticed that the number quietly left the room."), does: (p) => notes(p) },
+  "notes-open": { does: async (p) => { await notes(p); await p.click('[data-note="answered"] button'); await sleep(700); } },
+  "notes-back": { does: async (p) => { await notes(p); await p.click('a[href^="/rep/"]'); await sleep(2500); await p.goBack(); await p.waitForSelector("[data-notes]", { timeout: 15000 }); await sleep(900); } },
+  "notes-long": { verdict: LONGEST, does: async (p) => { await notes(p); await p.click('[data-note="held"] button'); await sleep(700); } },
   "notes-given": { verdict: { ...scored(34, "You had the point and let me walk off with it."), answered: { ...VERDICT.answered, score: 100 }, composed: { ...VERDICT.composed, score: 8 } }, does: (p) => notes(p) },
   "notes-going": { bank: "held", does: (p) => notes(p, 1200) },
-  "notes-lost": { bank: fail(400), does: async (p) => { await notes(p); await p.evaluate(() => document.querySelector("[data-notes]").scrollTo(0, 9999)); await sleep(300); } },
-  "notes-worn": { rows: took(2), does: async (p) => { await notes(p); await p.evaluate(() => document.querySelector("[data-notes]").scrollTo(0, 9999)); await sleep(300); } },
+  "notes-lost": { bank: fail(400), does: async (p) => { await notes(p); await p.evaluate(() => document.querySelector("[data-notes] .flow-stands-words").scrollTo(0, 9999)); await sleep(300); } },
+  "notes-worn": { rows: took(2), does: async (p) => { await notes(p); await p.evaluate(() => document.querySelector("[data-notes] .flow-stands-words").scrollTo(0, 9999)); await sleep(300); } },
   "kept-offline": { does: async (p, c) => { await side(p); await rec(p); await to(p, 41); await c.setOffline(true); await p.click(STOP); await p.waitForSelector("[data-take-outcome]", { timeout: 30000 }); await sleep(800); } },
   "kept-server": { asks: () => fail(500), does: async (p) => { await side(p); await say(p, 41); await p.waitForSelector("[data-take-outcome]", { timeout: 30000 }); await sleep(800); } },
   "kept-hour": { asks: () => fail(429, { error: "That’s a lot of practice in one hour. It opens again in about 40 minutes.", retryAfterS: 2400 }), does: async (p) => { await side(p); await say(p, 41); await p.waitForSelector("[data-take-outcome]", { timeout: 30000 }); await sleep(800); } },
@@ -108,7 +122,7 @@ const SCENES = {
   "kept-verdict": { verdict: fail(502, { error: "The verdict didn’t come back. The answers were still real practice." }), does: (p) => all(p, "[data-take-outcome]", 900) },
   "kept-verdict-hour": { verdict: fail(429, { error: "That’s a lot of practice in one hour. It opens again in about 40 minutes.", retryAfterS: 2400 }), does: (p) => all(p, "[data-take-outcome]", 900) },
   "leave-kept": { asks: () => fail(500), does: async (p) => { await side(p); await say(p, 41); await p.waitForSelector("[data-take-outcome]", { timeout: 30000 }); await sleep(600); await leave(p); } },
-  "turned-away": { asks: () => fail(429, { capped: true, error: "All 3 free rounds are used. The next one opens within 15 hours.", retryAfterS: 54000 }), does: async (p) => { await side(p); await say(p, 41); await p.waitForSelector("main [data-kind='spent']", { timeout: 30000 }); await sleep(1200); } },
+  "turned-away": { asks: () => fail(429, { capped: true, error: "All 3 free rounds are used. The next one opens within 15 hours.", retryAfterS: 54000 }), does: async (p) => { await side(p); await say(p, 41); await p.waitForSelector("[data-no-round='away']", { timeout: 30000 }); await sleep(1200); } },
   "blocked-safari": { mic: "denied", ua: "safari", does: async (p) => { await side(p); await p.click(RECORD); await sleep(900); } },
   "blocked-app": { mic: "denied", ua: "app", does: async (p) => { await side(p); await p.click(RECORD); await sleep(900); } },
   "no-mic": { mic: "none", does: async (p) => { await side(p); await p.click(RECORD); await sleep(900); } },
@@ -148,11 +162,13 @@ async function once(name, [w, h], theme, last) {
   const browser = await browserFor(s.quiet ? QUIET : VOICE);
   const { context, page, said } = await phone(browser, { w, h, theme, reduce: REDUCE, ...(s.ua ? { ua: IPHONE[s.ua] } : null) });
   await context.addInitScript(stand, { mic: s.mic ?? null, app: s.ua === "app" });
+  /* the app, with Apple's shop in it */
+  if (s.sold) await withStore(context, { storefront: "AU" });
   await serve(context, s);
   const file = `${DIR}${OUT}-${name}-${w}x${h}-${theme}.png`;
   let record = null;
   try {
-    for (let i = 0; ; i++) { try { await open(page, "/hostile", said); await page.waitForSelector(s.first ?? 'main [role="radio"]', { timeout: 25000 }); break; } catch (e) { if (i === 3) throw e; said.length = 0; await answering("/hostile"); } }
+    for (let i = 0; ; i++) { try { await open(page, "/hostile", said); await page.waitForSelector(s.first ?? 'main [data-pair]', { timeout: 25000 }); break; } catch (e) { if (i === 3) throw e; said.length = 0; await answering("/hostile"); } }
     await sleep(s.settle ?? 1100);
     record = await page.evaluate(() => { const r = document.querySelector("main .rec")?.getBoundingClientRect(); return r ? [Math.round(r.left), Math.round(r.width)] : null; });
     await s.does?.(page, context);
@@ -165,9 +181,8 @@ async function once(name, [w, h], theme, last) {
   const look = await page.evaluate(() => {
     const out = []; const W = document.documentElement.clientWidth, H = window.innerHeight;
     if (document.documentElement.scrollHeight > H + 1) out.push(`the page scrolls (${document.documentElement.scrollHeight} of ${H})`);
-    for (const el of document.querySelectorAll("main *")) { const r = el.getBoundingClientRect(); if (r.width && r.right > W + 1.5 && !el.closest(".demos,.sides-him,.sides-paws,.tug-him,.desk-him,svg") && getComputedStyle(el).visibility !== "hidden") { let p = el.parentElement, cut = false; while (p && p.tagName !== "MAIN") { if (/hidden|auto|scroll|clip/.test(getComputedStyle(p).overflowX)) { cut = true; break; } p = p.parentElement; } if (!cut) { out.push(`wider than the phone: ${el.tagName.toLowerCase()}.${String(el.className).split(" ")[0]} to ${Math.round(r.right)}`); break; } } }
-    const key = document.querySelector("main .rec, main .shelf .key"); const k = key?.getBoundingClientRect();
-    if (k && getComputedStyle(key).visibility !== "hidden" && k.bottom > H) out.push(`the key is off the screen (${Math.round(k.bottom)} of ${H})`);
+    for (const el of document.querySelectorAll("main *")) { const r = el.getBoundingClientRect(); if (r.width && r.right > W + 1.5 && !el.closest(".demos,.hq-him,.tug-him,svg") && getComputedStyle(el).visibility !== "hidden") { let p = el.parentElement, cut = false; while (p && p.tagName !== "MAIN") { if (/hidden|auto|scroll|clip/.test(getComputedStyle(p).overflowX)) { cut = true; break; } p = p.parentElement; } if (!cut) { out.push(`wider than the phone: ${el.tagName.toLowerCase()}.${String(el.className).split(" ")[0]} to ${Math.round(r.right)}`); break; } } }
+    for (const key of document.querySelectorAll("main .rec, main .shelf .key, main .pair .key, main .flow-stands > .key")) { const k = key.getBoundingClientRect(); if (getComputedStyle(key).visibility !== "hidden" && !key.closest("[inert]") && k.bottom > H) out.push(`the key is off the screen (${Math.round(k.bottom)} of ${H})`); }
     const orange = [...document.querySelectorAll('.key[data-tone="go"]:not([data-size]),.rec:not([data-on])')].filter((e) => !e.closest("[inert]") && e.getAttribute("aria-disabled") !== "true" && getComputedStyle(e).visibility !== "hidden" && !(document.querySelector("[role=dialog]") && !e.closest("[role=dialog]")));
     if (orange.length > 1) out.push(`${orange.length} orange keys`);
     for (const el of document.querySelectorAll("main *, [role=dialog] *")) {

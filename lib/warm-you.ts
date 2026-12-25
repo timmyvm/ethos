@@ -24,6 +24,10 @@
  * from the recordings Today has just read (lib/coin-sync.ts, as You and the Shop
  * do it themselves), and fetched here at idle for the same reason.
  *
+ * Their picture is the first thing on You, and until it is known whether there is a
+ * photo it is an empty coin. So that is asked for here too, where it could be one
+ * (lib/picture.ts `needsPhoto`): somebody who wears one of the others needs no photo.
+ *
  * The lexicon is no longer one of them: #507 took You's lexicon section
  * away, and Say it better reads the coach's pairs itself (lib/say-store.ts
  * readPairs), so a read of it here was 100 rows no screen drew (the
@@ -44,6 +48,9 @@ export function warmYou(): void {
       .then((coins) => (coins.heldCoins() === null ? coins.syncCoins(reps.map((r) => new Date(r.created_at))) : undefined))
       .catch(() => {});
   }
+  void Promise.all([import("./avatar-client"), import("./picture"), import("./picture-client")])
+    .then(([photo, picture, phone]) => (photo.heldAvatar() === undefined && picture.needsPhoto(phone.deviceChoice(), null) ? photo.fetchAvatar() : undefined))
+    .catch(() => {});
   if (held<boolean>(GUEST_KEY) === undefined) {
     const mark = heldMark();
     void localSessionState()

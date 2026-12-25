@@ -1,5 +1,5 @@
 /**
- * Hostile Q&A — the Claude half (DECISIONS #183). Server-only: this
+ * Hostile Q&A, the Claude half (DECISIONS #183). Server-only: this
  * imports the Anthropic SDK, which must never reach the browser bundle
  * (the client page imports lib/hostile.ts instead).
  */

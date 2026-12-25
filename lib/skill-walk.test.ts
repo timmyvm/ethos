@@ -25,7 +25,7 @@ describe("what he says", () => {
     }
     expect(saysOf("pace", "how")).toContain("Three ways");
   });
-  it("says it in three lines at most where he leans on what there is to hear, or the fourth is behind it", () => {
+  it("says it in three lines at most where he leans over what there is to hear, or the fourth is behind it", () => {
     for (const t of TRAITS) for (const step of ["ways", "how"] as const) expect(saysOf(t.id, step).length, `${t.id} ${step}`).toBeLessThanOrEqual(52);
   });
   it("says on the key what the key does, and the last of them talks", () => {
@@ -52,6 +52,13 @@ describe("where Talk goes from a skill", () => {
     expect(at(from("pace", [])).get("back")).toBe("/practice/pace?done=1");
     expect(at(from("pace", [], { from: "you" })).get("back")).toBe("/practice/pace?done=1&from=you");
   });
+  it("for a lesson they pressed is that lesson, and it comes back to the lesson's own page", () => {
+    const lesson = lessonById("one-gear-down")!;
+    const q = at(from("pace", [], { lesson, from: "today" }));
+    expect([q.get("lesson"), q.get("q"), q.get("back"), q.has("tip")]).toEqual(["one-gear-down", "1", "/lessons/one-gear-down?from=today", false]);
+    /* and with nothing known of what they have done, it is still that one */
+    expect(at(talkFrom("pace", { life: null, filed: [], pool: "all", lesson })).get("lesson")).toBe("one-gear-down");
+  });
   it("takes the way they picked with it, and the recorder leads with that one", () => {
     for (const way of [0, 1, 2]) {
       const q = at(from("fillers", [], { way }));
@@ -71,28 +78,47 @@ describe("where Talk goes from a skill", () => {
 });
 
 describe("the number it comes back with", () => {
-  it("is the last recording's, the same one You has, and what it is of", () => {
+  const like = (count: number) => row({ filler_count: count, fillers: Array.from({ length: count }, (_, i) => ({ word: "like", t: i })) as RepRow["fillers"] });
+  const paused = (count: number) => row({ pauses: Array.from({ length: count }, (_, i) => ({ t: 3 + i * 7, len: 1.2, kind: "pre", verdict: "landing" })) as RepRow["pauses"] });
+  const again = (score: number) => row({ dimensions: { tier1: { pause: 60, fillers: 60, repairs: score, pace: 90, range: 60 } } as RepRow["dimensions"] });
+  const varied = (words: number) => row({ word_count: 100, distinct_words: words } as Partial<RepRow>);
+
+  it("is the last recording's, the same one You has, and says what it counted", () => {
     const rows = [ums(9), ums(4)];
-    const a = afterOf("fillers", rows);
-    expect(a.now).toBe(printed("fillers", 4));
-    expect(a).toMatchObject({ unit: "fillers a minute", better: true, line: `It was ${printed("fillers", 9)} the time before.` });
-    expect(lastTime("fillers", rows)).toBe(`Last time: ${a.now} fillers a minute`);
+    expect(afterOf("fillers", rows)).toMatchObject({ title: "That’s better", went: "better", now: printed("fillers", 4), of: "ums a minute, down from 9.0", line: null });
+    expect(lastTime("fillers", rows)).toEqual({ now: printed("fillers", 4), of: "ums a minute, last time" });
+    /* a like is not an um */
+    expect(afterOf("fillers", [ums(9), like(4)]).of).toBe("ums and likes a minute, down from 9.0");
   });
-  it("says which way it went only when it went the right way, and nobody that they got worse", () => {
-    expect(afterOf("fillers", [ums(9), ums(2)]).say).toBe("Down. The good kind of down.");
-    expect(afterOf("pause", [row({ pauses: [] }), row({ pauses: [3, 12, 20, 31, 40].map((t) => ({ t, len: 1.2, kind: "pre", verdict: "landing" })) as RepRow["pauses"] })]).say).toBe("Up. That’s the right way.");
-    const worse = afterOf("fillers", [ums(2), ums(9)]);
-    expect(worse).toMatchObject({ better: false, say: "That’s one more on the record." });
-    expect(`${worse.say} ${worse.line}`).not.toMatch(/worse|down|bad|more ums|drop/i);
-    expect(afterOf("fillers", [ums(4), ums(4)]).line).toBe("The same as the time before.");
+  it("is better, the same or neither, and each of its titles is true by itself", () => {
+    const says = (skill: TraitId, a: RepRow, b: RepRow) => { const x = afterOf(skill, [a, b]); return [x.title, x.went, x.of]; };
+    expect(says("fillers", ums(2), ums(9))).toEqual(["A few more than last time", "other", "ums a minute, 2.0 last time"]);
+    expect(says("fillers", ums(4), ums(4))).toEqual(["Same as last time", "same", "ums a minute"]);
+    expect(says("pause", paused(1), paused(5))).toEqual(["That’s better", "better", "clean pauses a minute, up from 1.0"]);
+    expect(says("pause", paused(5), paused(1))).toEqual(["Fewer than last time", "other", "clean pauses a minute, 5.0 last time"]);
+    expect(says("repairs", again(80), again(40))).toEqual(["A few more than last time", "other", "sentence restarts a minute, 1.0 last time"]);
+    expect(says("range", varied(70), varied(55))).toEqual(["Fewer different words than last time", "other", "different words, 70% last time"]);
+    expect(says("range", varied(55), varied(70))[0]).toBe("That’s better");
+  });
+  it("calls it the same for as little as one recording is unlike another", () => {
+    expect(afterOf("range", [varied(62), varied(61)])).toMatchObject({ title: "About the same as last time", went: "same", of: "different words, 62% last time" });
+  });
+  it("is Not one where there was none, whatever came before, and only of what there should be less of", () => {
+    for (const rows of [[ums(0)], [ums(7), ums(0)], [ums(0), ums(0)]]) expect(afterOf("fillers", rows)).toMatchObject({ title: "Not one", went: "none", now: "0" });
+    expect(afterOf("repairs", [again(40), again(100)])).toMatchObject({ title: "Not one", went: "none" });
+    expect(afterOf("pause", [paused(3), paused(0)])).toMatchObject({ title: "Fewer than last time", went: "other", now: "0" });
+  });
+  it("tells nobody that they got worse", () => {
+    const worse = [["fillers", ums(2), ums(9)], ["pause", paused(5), paused(0)], ["repairs", again(80), again(0)], ["pace", row({ wpm: 150 }), row({ wpm: 212 })], ["range", varied(70), varied(40)]] as const;
+    for (const [skill, a, b] of worse) { const x = afterOf(skill, [a, b]); expect(`${x.title} ${x.of} ${x.line}`, skill).not.toMatch(/worse|bad|drop|only|down|lost/i); }
   });
   it("is a first number to somebody with only one, and says which way is better", () => {
-    expect(afterOf("pace", [row()])).toMatchObject({ say: "That’s your first number.", now: "140", then: null, better: false });
+    expect(afterOf("pace", [row()])).toMatchObject({ title: "That’s your first number", went: "first", now: "140", of: "words a minute" });
     const first = (skill: TraitId, r: RepRow = row()) => afterOf(skill, [r]).line;
     expect([first("fillers"), first("repairs"), first("pause"), first("range")]).toEqual(["Next time, fewer.", "Next time, fewer.", "Next time, more.", "Next time, more."]);
     /* nobody is asked for fewer than none, or for more than all of them */
-    expect(first("fillers", ums(0))).toBe("That’s as low as it goes.");
-    expect(first("repairs", row({ dimensions: { tier1: { pause: 60, fillers: 60, repairs: 100, pace: 90, range: 60 } } as RepRow["dimensions"] }))).toBe("That’s as low as it goes.");
+    expect(first("fillers", ums(0))).toBeNull();
+    expect(first("repairs", again(100))).toBeNull();
     expect(first("range", row({ word_count: 24, distinct_words: 24 } as Partial<RepRow>))).toBe("That’s as high as it goes.");
     expect(lastTime("pace", [])).toBeNull();
     expect(lastTime("pace", null)).toBeNull();
@@ -103,17 +129,21 @@ describe("the number it comes back with", () => {
     expect(at(212).line).toBe("52 over the 130 to 160 that’s easy to follow.");
     expect(at(96).line).toBe("34 under the 130 to 160 that keeps people with you.");
     expect(at(145).line).toBe("Inside the 130 to 160 that’s easy to follow.");
-    expect(at(150, 205)).toMatchObject({ better: false, say: "That’s one more on the record.", line: "45 over the 130 to 160 that’s easy to follow. It was 150 the time before." });
-    expect(at(205, 150)).toMatchObject({ better: true, say: "Down. The good kind of down.", line: "Inside the 130 to 160 that’s easy to follow. It was 205 the time before." });
+    expect(at(150, 205)).toMatchObject({ went: "other", title: "Faster than last time", of: "words a minute, 150 last time", line: "45 over the 130 to 160 that’s easy to follow." });
+    expect(at(150, 90)).toMatchObject({ went: "other", title: "Slower than last time" });
+    expect(at(205, 150)).toMatchObject({ went: "better", title: "That’s better", of: "words a minute, down from 205", line: "Inside the 130 to 160 that’s easy to follow." });
+    /* inside it both times there is nothing to be better at, however far apart the two are */
+    expect(at(135, 158)).toMatchObject({ went: "same", title: "Easy to follow again" });
+    expect(at(162, 158)).toMatchObject({ went: "same", title: "Easy to follow" });
     for (const wpm of [212, 96, 145]) expect(at(wpm).line).not.toMatch(/beat|next time/i);
     /* and it is the sentence Every number has */
     expect(skillRows({ metrics: { ...computeMetrics([], 60), durationS: 60, wpm: 212 }, tier1: { pause: 1, fillers: 1, repairs: 1, pace: 1, range: 1 }, scored: true }).find((r) => r.key === "pace")!.why).toContain("52 over the 130 to 160 that’s easy to follow");
   });
   it("is none for one too short to count, and never a nought", () => {
     const short = row({ scorable: false, word_count: 6 });
-    expect(afterOf("pace", [row(), short])).toMatchObject({ now: null, better: false, say: "That one was too short to count." });
+    expect(afterOf("pace", [row(), short])).toMatchObject({ now: null, went: null, title: "Too short to count" });
     expect(afterOf("pace", [row(), short]).line).toMatch(/^A number needs \d+ words\. It’s in your Log all the same\.$/);
-    expect(lastTime("pace", [row(), short])).toBe("Last time: 140 words a minute");
+    expect(lastTime("pace", [row(), short])?.now).toBe("140");
   });
 });
 
@@ -125,7 +155,7 @@ describe("every one of these there has been", () => {
     expect(soFar("fillers", [ums(4)], true)).toMatchObject({ of: 1, first: printed("fillers", 4), last: printed("fillers", 4) });
     const many = Array.from({ length: 88 }, (_, i) => ums(90 - i));
     const line = soFar("fillers", many, true)!;
-    expect(line.bars).toHaveLength(26);
+    expect(line.bars).toHaveLength(13);
     expect(line).toMatchObject({ of: 88, first: "90", last: printed("fillers", 3) });
     line.bars.forEach((b, i) => { if (i) expect(b).toBeLessThan(line.bars[i - 1]); });
   });

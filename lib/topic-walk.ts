@@ -1,5 +1,5 @@
 /**
- * The reroll's memory (#473): Another topic, on Today, walks the whole pool
+ * The swap key's memory (#473): Another topic, on Today, walks the whole pool
  * before any topic comes back.
  *
  * A draw at random brings the same few round again ("I always get the
@@ -115,23 +115,16 @@ export function writeWalk(w: TopicWalk): void {
   phoneStore.setItem(TOPIC_WALK_KEY, JSON.stringify({ v: 1, walk: w.walk, recent: w.recent }));
 }
 
+/** One for the reel to go past or to stop on (components/Reel.tsx). Nothing has been shown by it yet. */
+export const drawFor = (pool: readonly Topic[], not: string | null, rand: () => number = Math.random): Topic => drawTopic(pool, readWalk(), not, rand);
+
 /**
- * The reroll, on this device: `onScreen` counts as seen, the next is drawn
- * from what is left of the walk, and it is remembered as shown. The last one
- * drawn is already the newest shown, so `onScreen` is only added where the
- * memory has not just noted it: noted twice, the last of a walk would open
- * the next one too.
+ * It has stopped on `now`, where `before` stood: both have been shown on this device. The last
+ * one shown is already the newest in the memory, so `before` is only added where the memory has
+ * not just noted it: noted twice, the last of a walk would open the next one too.
  */
-export function nextTopic(
-  pool: readonly Topic[],
-  onScreen: string | null,
-  rand: () => number = Math.random
-): Topic {
+export function noteShown(pool: readonly Topic[], before: string | null, now: string): void {
   let memory = readWalk();
-  if (onScreen && memory.recent[0] !== onScreen && pool.some((t) => t.id === onScreen)) {
-    memory = shown(memory, onScreen, pool);
-  }
-  const next = drawTopic(pool, memory, onScreen, rand);
-  writeWalk(shown(memory, next.id, pool));
-  return next;
+  if (before && memory.recent[0] !== before && pool.some((t) => t.id === before)) memory = shown(memory, before, pool);
+  writeWalk(shown(memory, now, pool));
 }

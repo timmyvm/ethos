@@ -48,7 +48,7 @@ const drawn = (body, css = "") => (theme) => `<!doctype html><meta charset="utf-
 /** A letter as the auth server fills it in; `had`, for the one that is two letters (docs/email.md): the account had an address before this one. */
 const letter = (file, had = false) => ({ full: true, html: () => `<meta name="viewport" content="width=device-width">${readFileSync(`${root}supabase/auth-email-templates/${file}.html`, "utf8")
   .replace(/\{\{ if \.Email \}\}([\s\S]*?)(?:\{\{ else \}\}([\s\S]*?))?\{\{ end \}\}/g, (_, yes, no = "") => (had ? yes : no))
-  .replace(/\{\{ \.NewEmail \}\}/g, "timothy@somewhere.example").replace(/\{\{ \.Email \}\}/g, "tim@example.com").replace(/\{\{[^}]*\}\}/g, "#").replace(/https:\/\/speakethos\.com\/icon-192\.png/g, data("public/icon-192.png"))}` });
+  .replace(/\{\{ \.NewEmail \}\}/g, "timothy@somewhere.example").replace(/\{\{ \.Email \}\}/g, "tim@example.com").replace(/\{\{[^}]*\}\}/g, "#").replace(/https:\/\/speakethos\.com\/email\/demos-letter\.png/g, data("public/email/demos-letter.png"))}` });
 /** Tab, until what has the keyboard is this. */
 const reach = (selector) => async (page) => { for (let i = 0; i < 60; i++) { await page.keyboard.press("Tab"); if (await page.evaluate((s) => !!document.activeElement?.matches(s), selector)) return sleep(400); } throw new Error(`the keyboard never came to ${selector}`); };
 const top = (page) => page.evaluate(() => window.scrollTo(0, 0));
@@ -62,24 +62,30 @@ const SCENES = {
   "tab-today": { at: "/" }, "tab-games": { at: "/games" }, "tab-log": { at: "/history" }, "tab-you": { at: "/you" },
   /* a finger on another of them */
   "tab-pressed": { at: "/games", go: async (page) => { const b = await page.locator("nav a[href='/history']").first().boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await sleep(140); } },
+  /* the one thing each of the four does as it is chosen, all four at once and held at the top of it */
+  "tab-does": { at: "/you", go: (page) => page.evaluate(() => { const bar = document.querySelector(".tabs"); for (const t of bar.querySelectorAll(".tab")) t.setAttribute("data-does", ""); for (const a of bar.getAnimations({ subtree: true })) { a.pause(); a.currentTime = 190; } }) },
   /* half way to the next one, and pulled past the last */
   "tab-swipe": { at: "/games", go: async (page) => { const f = await finger(page); await f.down(320, 150); await f.drag(320, 128, 150); await sleep(120); } },
   "tab-swipe-end": { at: "/you", go: async (page) => { const f = await finger(page); await f.down(320, 150); await f.drag(320, 90, 150); await sleep(120); } },
   /* a page's bar, once something has gone under it */
-  "bar": { at: "/settings/data", go: async (page) => { await page.evaluate(() => window.scrollTo(0, 60)); await sleep(500); } },
+  "bar": { at: "/settings", go: async (page) => { await page.evaluate(() => window.scrollTo(0, 60)); await sleep(500); } },
+  /* and one with a name too long for it, cut between two of its words */
+  "bar-long": { at: "/rep/rep-3", go: async (page) => { await page.evaluate(() => window.scrollTo(0, 420)); await sleep(500); } },
 
   "nothing": { at: "/nope", there: "text=Nothing here" },
   "nothing-lesson": { at: "/lessons/nope", there: "text=Nothing here" },
-  "crash": { at: "/games", before: breaks("**/_next/static/chunks/app/games/page*.js"), raw: true, there: "text=That screen didn" },
+  "crash": { at: "/games", before: breaks("**/_next/static/chunks/app/games/page*.js"), raw: true, there: "text=That one’s on me" },
   /* the tabs, which are round every screen and inside none */
-  "crash-all": { at: "/games", before: breaks("**/_next/static/chunks/app/layout*.js", '"Sections"'), raw: true, there: "text=That screen didn" },
+  "crash-all": { at: "/games", before: breaks("**/_next/static/chunks/app/layout*.js", '"Sections"'), raw: true, there: "text=That one’s on me" },
   /* pressed, and the page has not come */
   "slow": { at: "/you", before: (context) => context.route((u) => u.searchParams.has("_rsc"), () => {}), go: async (page) => { const row = page.locator("main a.go-row[href='/shop']").first(); await row.scrollIntoViewIfNeeded(); await sleep(500); await row.click({ noWaitAfter: true }); await sleep(1400); } },
   /* a phone that has opened it before, with no network: a place it has kept, and one it has not */
   "no-network": { at: "/", worker: true, go: (page, context) => away(page, context, "/games") },
-  "no-network-shop": { at: "/", worker: true, go: (page, context) => away(page, context, "/shop") },
-  /* and Today once the strip that says so has gone (components/OfflineNote.tsx, five seconds) */
-  "no-network-later": { at: "/", worker: true, go: async (page, context) => { await away(page, context, "/"); await sleep(6000); } },
+  "no-network-shop": { at: "/", worker: true, go: (page, context) => away(page, context, "/shop"), there: "text=The Shop needs a signal" },
+  "no-network-today": { at: "/", worker: true, go: (page, context) => away(page, context, "/") },
+  /* the same two without a worker, so on any server: the page that says which one it was, and the strip over the tabs where nothing on the page says it (components/OfflineNote.tsx) */
+  "needs-a-signal": { at: "/offline?for=%2Fshop", before: (context) => context.addInitScript(() => Object.defineProperty(navigator, "onLine", { get: () => false })), there: "text=The Shop needs a signal" },
+  "strip-offline": { at: "/games", go: async (page, context) => { await context.setOffline(true); await page.waitForSelector("[data-strip=offline] .toast", { timeout: 9000 }); await sleep(700); } },
 
   /* the ring, on each kind of thing there is to press */
   "focus-count": { ...DESK, at: "/", go: reach("main .today-days") },
@@ -89,7 +95,7 @@ const SCENES = {
   "focus-row": { ...DESK, at: "/settings", go: reach("main .go-row") },
   "focus-switch": { ...DESK, at: "/settings", go: reach("main [role=switch]") },
   "focus-choice": { ...DESK, at: "/settings/practice/daily", go: reach("main [role=radio]") },
-  "focus-field": { ...DESK, at: "/settings/profile", go: reach("main input") },
+  "focus-field": { ...DESK, at: "/settings/account/email", go: reach("main input") },
   "focus-key": { ...DESK, at: "/settings/account", go: reach("main .key:not([data-size=s])") },
 
   "about": { at: "/about", fresh: true, full: true, go: readDown },

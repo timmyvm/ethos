@@ -9,16 +9,9 @@ import {
   clockTenth,
   decidingCutIn,
   gapSecs,
-  heldInARow,
   ladderView,
   roundReveal,
   secs,
-  TASTE_LINE,
-  tasteHeadline,
-  tasteKey,
-  waitFact,
-  waitTicks,
-  xpLine,
 } from "./round-copy";
 
 const QA = gameById("qa") as Game;
@@ -95,7 +88,7 @@ describe("numbers as the screen writes them", () => {
   });
 });
 
-describe("the round card, Q&A (F3)", () => {
+describe("the round card, Interrupted (F3)", () => {
   it("held: the seconds, held after he cut in, sage and a win", () => {
     const r = roundReveal(QA, qa());
     expect(r.eyebrow).toBe("Demos cut in at 0:17");
@@ -103,11 +96,6 @@ describe("the round card, Q&A (F3)", () => {
     expect(r.note).toBe("held after he cut in");
     expect(r.line).toBe("After Demos cut in at 0:17, you spoke 22s clean.");
     expect(r.win).toBe(true);
-  });
-
-  it("says a run of holds when there is one", () => {
-    expect(roundReveal(QA, qa(), 3).line).toBe("You’ve held 3 in a row.");
-    expect(roundReveal(QA, qa(), 1).line).toBe("After Demos cut in at 0:17, you spoke 22s clean.");
   });
 
   it("breath, filled, long and through each say their own line, and none is a win", () => {
@@ -148,10 +136,6 @@ describe("the round card, Q&A (F3)", () => {
       else expect(n, `${gap}`).toBeGreaterThan(3.5);
       expect(Math.abs(n - gap), `${gap}`).toBeLessThanOrEqual(0.05 + 1e-9);
     }
-    // The taste sheet's headline says the same number as the card.
-    expect(tasteHeadline(QA, qa({ cutIns: [fact({ verdict: "breath", gap: 0.77 })] }))).toBe(
-      "Q&A, level 1. 0.77s after he cut in."
-    );
   });
 
   it("missed: he didn't get in, and when he would have", () => {
@@ -295,70 +279,6 @@ describe("the round card, Interview (F3)", () => {
   });
 });
 
-describe("the XP line (F3)", () => {
-  it("names what multiplied it, from the stored multiplier", () => {
-    expect(xpLine({ gameId: "qa", xpMultiplier: 2, mods: ["interrupt"], level: 1, stars: 2 })).toEqual({
-      amount: "+20 XP",
-      note: "×2 for the cut-in",
-    });
-    expect(xpLine({ gameId: "rush", xpMultiplier: 1.5, mods: ["tight"], level: 1, stars: 2 })).toEqual({
-      amount: "+15 XP",
-      note: "×1.5 for the tight timer",
-    });
-    expect(xpLine({ gameId: "qa", xpMultiplier: 2.5, mods: ["interrupt"], level: 2, stars: 3 })?.note).toBe(
-      "×2.5 for the cut-in at level 2"
-    );
-    expect(xpLine({ gameId: "interview", xpMultiplier: 3, mods: ["interrupt"], level: 3, stars: 1 })?.note).toBe(
-      "×3 for the follow-up at level 3"
-    );
-    expect(xpLine({ gameId: "interview", xpMultiplier: 1.25, mods: [], level: 2, stars: 2 })?.note).toBe("×1.25 for level 2");
-  });
-
-  it("says nothing more at ×1: no cut-in, no multiplier", () => {
-    expect(xpLine({ gameId: "qa", xpMultiplier: 1, mods: [], level: 1, stars: 2 })).toEqual({ amount: "+10 XP", note: null });
-  });
-
-  /*
-   * #510, Timothy 18 Nov, on "a recording with no stars still earns 10
-   * XP": "drop it". A round that earned no star paid nothing, so the card
-   * says no XP at all, at any level and any multiplier.
-   */
-  it("says no XP for a round that earned no star (#510)", () => {
-    expect(xpLine({ gameId: "qa", xpMultiplier: 2, mods: ["interrupt"], level: 1, stars: 0 })).toBeNull();
-    expect(xpLine({ gameId: "interview", xpMultiplier: 3, mods: ["interrupt"], level: 3, stars: 0 })).toBeNull();
-  });
-
-  it("says the server's own figure when the answer carries one", () => {
-    // The server paid nothing (no account, a failed save): the card agrees, whatever the stars.
-    expect(xpLine({ gameId: "qa", xpMultiplier: 2, mods: ["interrupt"], level: 1, stars: 3, paid: 0 })).toBeNull();
-    expect(xpLine({ gameId: "qa", xpMultiplier: 2, mods: ["interrupt"], level: 1, stars: 3, paid: 20 })).toEqual({
-      amount: "+20 XP",
-      note: "×2 for the cut-in",
-    });
-  });
-});
-
-describe("the walk around the round", () => {
-  it("says one fact during the wait (F7)", () => {
-    const qaWait = { gameId: "qa", cutInStaged: true, stoppedBy: "you" as const, seconds: 41 };
-    expect(waitFact({ ...qaWait, cutIns: [17.4] })).toBe("Demos cut in at 0:17.");
-    expect(waitFact({ ...qaWait, cutIns: [] })).toBe("Demos didn’t get in.");
-    const rushWait = { gameId: "rush", cutInStaged: false, cutIns: [] };
-    expect(waitFact({ ...rushWait, stoppedBy: "you", seconds: 27 })).toBe("You stopped it at 0:27.");
-    expect(waitFact({ ...rushWait, stoppedBy: "clock", seconds: 30 })).toBe("The clock stopped it at 0:30.");
-    expect(waitFact({ gameId: null, cutInStaged: false, cutIns: [], stoppedBy: "you", seconds: 30 })).toBeNull();
-  });
-
-  it("marks the cut-in on the wait's wave only where the fact line says it (regression review)", () => {
-    expect(waitTicks({ gameId: "qa", cutIns: [17.4] })).toEqual([17.4]);
-    // A daily take with the Interruption mod: Demos cut in, but nothing
-    // on its wait or its results says so, so the wave carries no tick.
-    expect(waitTicks({ gameId: null, cutIns: [14.5] })).toEqual([]);
-    const fact = waitFact({ gameId: null, cutInStaged: true, cutIns: [14.5], stoppedBy: "clock", seconds: 30 });
-    expect(fact).toBeNull();
-  });
-});
-
 describe("Tomorrow names the ladder (M5)", () => {
   const state = (over: Partial<LadderState> = {}): LadderState => ({
     open: 1,
@@ -373,7 +293,7 @@ describe("Tomorrow names the ladder (M5)", () => {
 
   it("progress toward the next level", () => {
     const v = ladderView(QA, state({ counted: 0, countedToday: false }), state({ open: 2 }), true);
-    expect(v.head).toBe("Q&A, level 2");
+    expect(v.head).toBe("Interrupted, level 2");
     expect(v.line).toBe("1 of 2 counted. One more on another day opens level 3.");
     expect(v.rule).toBeNull();
   });
@@ -386,18 +306,18 @@ describe("Tomorrow names the ladder (M5)", () => {
 
   it("level 3 counts days at three stars toward mastery", () => {
     const v = ladderView(QA, null, state({ open: 3, of: 3, counted: 2 }), true);
-    expect(v.line).toBe("2 of 3 days at three stars. One more on another day masters Q&A.");
+    expect(v.line).toBe("2 of 3 days at three stars. One more on another day masters Interrupted.");
     expect(ladderView(QA, null, state({ open: 3, of: 3, counted: 0, countedToday: false }), true).line).toBe(
-      "0 of 3 days at three stars. Three on three different days master Q&A."
+      "0 of 3 days at three stars. Three on three different days master Interrupted."
     );
     expect(ladderView(QA, null, state({ open: 3, of: 3, counted: 1, countedToday: true }), true).line).toBe(
-      "1 of 3 days at three stars. Two more on other days master Q&A."
+      "1 of 3 days at three stars. Two more on other days master Interrupted."
     );
     expect(ladderView(QA, null, state({ open: 3, of: 3, counted: 1, countedToday: false }), true).line).toBe(
-      "1 of 3 days at three stars. Two more master Q&A."
+      "1 of 3 days at three stars. Two more master Interrupted."
     );
     expect(ladderView(QA, null, state({ open: 3, of: 3, counted: 2, countedToday: false }), true).line).toBe(
-      "2 of 3 days at three stars. One more masters Q&A."
+      "2 of 3 days at three stars. One more masters Interrupted."
     );
   });
 
@@ -417,7 +337,7 @@ describe("Tomorrow names the ladder (M5)", () => {
       true
     );
     expect(v.moment).toEqual({
-      headline: "Q&A mastered",
+      headline: "Interrupted, mastered",
       detail: "Three days at level 3, three stars each.",
     });
     expect(v.line).toBe("3 of 3 days at three stars.");
@@ -439,21 +359,6 @@ describe("Tomorrow names the ladder (M5)", () => {
     const v = ladderView(QA, before, after, true);
     expect(v.moment?.headline).toBe("Level 2 is open");
     expect(v.line).toBe("0 of 2 counted. Two on two different days open level 3.");
-  });
-});
-
-describe("held in a row", () => {
-  const day = (d: number) => new Date(2026, 10, d, 12).toISOString();
-  it("counts back from the newest round, skipping the ones he never got into", () => {
-    const rows: LadderRow[] = [
-      { created_at: day(1), lesson_id: "game:qa:qa1", round: qa({ cutIns: [fact({ verdict: "breath" })] }) },
-      { created_at: day(2), lesson_id: "game:qa:qa2", round: qa() },
-      { created_at: day(3), lesson_id: "game:qa:qa3", round: qa({ cutIns: [fact({ at: null, verdict: "missed" })] }) },
-      { created_at: day(4), lesson_id: "game:qa:qa4", round: qa() },
-      { created_at: day(5), lesson_id: "game:rush:ru1", round: rush() },
-    ];
-    expect(heldInARow(rows)).toBe(2);
-    expect(heldInARow(rows.slice(0, 1))).toBe(0);
   });
 });
 
@@ -482,21 +387,6 @@ describe("Best round yet (M4)", () => {
   });
 });
 
-describe("the ask after the taste (plan 13)", () => {
-  it("leads with that round's real number", () => {
-    expect(tasteHeadline(RUSH, rush({ cap: 45, lastWord: 42.4, spare: 2.6 }))).toBe("Speed rush, level 1. 2.6s to spare.");
-    expect(tasteHeadline(RUSH, rush({ stoppedBy: "clock", lastWord: 44.8, landed: false }))).toBe(
-      "Speed rush, level 1. Last word at 0:44.8."
-    );
-    expect(tasteHeadline(INTERVIEW, interview())).toBe("Interview, level 1. 1:14 inside the window.");
-    expect(tasteHeadline(INTERVIEW, interview({ lastWord: 48, inWindow: false }))).toBe("Interview, level 1. Finished at 0:48.");
-    // Alone it is one sentence, and a title of one sentence takes no full stop (#454).
-    expect(tasteHeadline(RUSH, null)).toBe("Speed rush, level 1");
-    expect(TASTE_LINE).toBe("Play it any day.");
-    expect(tasteKey("rush")).toBe("ethos.taste.rush");
-  });
-});
-
 describe("copy rules on every string the walk prints", () => {
   it("has no em dash and no banned word anywhere", () => {
     const rounds: [Game, GameRound][] = [
@@ -509,15 +399,13 @@ describe("copy rules on every string the walk prints", () => {
       [INTERVIEW, interview({ lastWord: 40, inWindow: false })],
     ];
     for (const [g, r] of rounds) {
-      const v = roundReveal(g, r, 2);
+      const v = roundReveal(g, r);
       for (const s of [v.eyebrow, v.number, v.note, v.line]) clean(s);
-      clean(tasteHeadline(g, r));
     }
     for (const g of [QA, RUSH, INTERVIEW]) {
       const s: LadderState = { open: 2, counted: 1, of: 2, countedToday: true, mastered: false, best: { 1: null, 2: null, 3: null }, chain: 0 };
       const v = ladderView(g, { ...s, open: 1 }, s, false);
       for (const x of [v.head, v.line, v.rule, v.moment?.headline, v.moment?.detail]) clean(x);
     }
-    clean(TASTE_LINE);
   });
 });

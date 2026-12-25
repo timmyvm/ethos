@@ -23,12 +23,13 @@ export const TAKE = { ...F.analyzeBody, repId: "rep-live", mode: "daily", transc
 /** He asks after each turn but the last, and then he has made up his mind. `later` is how long each answer takes. */
 export async function answers(context, later = 500) {
   const wait = () => new Promise((z) => setTimeout(z, later));
-  let asked = 0;
+  /* which turn of a round this is, from what is sent with it: somebody may leave one half way and start another */
+  const turnOf = (sent) => { try { const c = JSON.parse(/name="context"\r\n\r\n(\{.*\})\r\n/.exec(sent)?.[1] ?? "{}"); return c.take ? 1 + (c.rounds?.length ?? 0) : 0; } catch { return 0; } };
   await context.route("**/api/hostile", async (route) => {
-    const phase = /name="phase"\r\n\r\n(\w+)/.exec(route.request().postData() ?? "")?.[1];
+    const sent = route.request().postData() ?? "", phase = /name="phase"\r\n\r\n(\w+)/.exec(sent)?.[1];
     await wait();
     if (phase === "verdict") return route.fulfill(F.json({ verdict: VERDICT }));
-    const n = asked++;
+    const n = turnOf(sent);
     return route.fulfill(F.json({ transcript: SAID[n] ?? SAID[2], fillersPerMin: 3, midSentencePauses: 1, wordCount: 30, finished: !ASKS[n], question: ASKS[n] ?? null }));
   });
   await context.route("**/api/analyze", async (r) => { await wait(); await r.fulfill(F.json(TAKE)); });

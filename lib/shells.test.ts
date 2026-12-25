@@ -68,11 +68,13 @@ describe("the page inside the app, for when it cannot open", () => {
   });
   it("lets the launch screen go, says what is wrong and what to do, and goes back by itself", () => {
     expect(page).toContain('ask("SplashScreen", "hide")');
-    expect(page.replace(/<style>[\s\S]*?<\/style>|<script>[\s\S]*?<\/script>|<!--[\s\S]*?-->|<title>.*?<\/title>/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()).toBe("You’re offline Ethos needs the internet to open. Connect, then try again. Try again");
+    expect(page.replace(/<style>[\s\S]*?<\/style>|<script>[\s\S]*?<\/script>|<!--[\s\S]*?-->|<title>.*?<\/title>/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()).toBe("No signal, and nothing kept here yet It opens by itself when you’re back. Try again");
+    /* with a signal it is not the phone's fault, and it does not say it is */
+    expect(page).toMatch(/if \(navigator\.onLine\) \{[\s\S]*?"That one’s on me"[\s\S]*?"Ethos isn’t answering\. Give it a minute\."/);
     expect(page).toContain('window.addEventListener("online", go)');
     expect(page).toContain('location.replace(site)');
   });
-  it("has the flat one asleep on its key, and nothing left of the furry one", () => {
+  it("has the flat one on its key, unplugged, and nothing left of the furry one", () => {
     expect(readFileSync("native/www/demos.svg", "utf8")).toMatch(/^<svg [^>]*viewBox="[^"]+"><style>/);
     expect(existsSync("native/www/demos.webp")).toBe(false);
     expect(existsSync("native/ios/App/App/Assets.xcassets/SplashFace.imageset")).toBe(false);

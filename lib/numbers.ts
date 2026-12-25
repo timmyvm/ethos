@@ -1,20 +1,19 @@
 /**
- * Every number a recording has, as rows to read (components/result/Numbers.tsx):
- * the five things that are counted, each with what was counted, one line on what
- * is worth knowing about it, and how it went; then the four the coach judges,
- * each with the moment it is about.
+ * Every number a recording has, as rows (components/result/Rows.tsx): the five
+ * things that are counted, then the four the coach judges.
  *
- * The big figure is what was counted. The score out of 100 beside its word is
- * what that comes to in the Ethos number (lib/dimension-rows.ts): two people in a
- * test asked whether a high number meant good or bad, and the word is the answer.
+ * Shut, a row is its name, what was counted, and one word for how it went. Two
+ * people in a test asked whether a high number meant good or bad, and the word is
+ * the answer. What is judged was never counted, so it has the word alone: "64"
+ * under "4" read as sixty four of something. Open, it is what that comes to out of
+ * 100 (lib/dimension-rows.ts), why, and what to do about it.
  */
 
 import { BAND_WORD, bandOf, dimensionRows, everyLine, listWords, outsidePace, PACE_ZONE, type Band, type JudgedKey } from "./dimension-rows";
 import type { Tier1Scores, Tier2Anchors } from "./index-score";
-import { heldPauses } from "./heard";
 import { skillOf } from "./life";
-import { starGoals, type RepMetrics } from "./metrics";
-import { filledWords, landedPause, missedWords, sharedMiss, type MarkedPause } from "./pause-mark";
+import type { RepMetrics } from "./metrics";
+import { filledWords, heldPauses, landedPause, missedWords, sharedMiss, type MarkedPause } from "./pause-mark";
 import { fillerWhy } from "./thesaurus";
 import type { TraitId } from "@/content/traits";
 import type { Ink } from "./score-view";
@@ -60,8 +59,8 @@ function whyOf(key: TraitId, m: RepMetrics, trend: string | null): Pick<NumberRo
   if (key === "repairs") {
     const n = m.repairCount ?? 0;
     const how = "Finish the sentence, then say the better one";
-    if (m.repairsAtLeast) return { value: "3+", why: `A minute, at least. ${how}` };
-    return { value: String(n), why: n ? how : "You finished every sentence you started" };
+    if (m.repairsAtLeast) return { value: "3+", why: "At least 3 a minute. Each is a sentence you started twice", how };
+    return { value: String(n), why: !n ? "You finished every sentence you started" : `You started ${n === 1 ? "a sentence" : `${n} sentences`} twice`, how: n ? how : null };
   }
   if (key === "pause") {
     const held = heldPauses(m) as (MarkedPause & { len: number })[];
@@ -74,15 +73,18 @@ function whyOf(key: TraitId, m: RepMetrics, trend: string | null): Pick<NumberRo
     const longest = Math.max(...(good.length ? good : held).map((p) => p.len)).toFixed(1);
     /* what the ones that missed did, where they all did the same: they are the hollow ones in the words */
     const which = good.length ? `The other ${missed === 1 ? "one" : missed}` : missed === 1 ? "It" : missed === 2 ? "Both" : `All ${missed}`;
-    const rest = missed && why && why !== "between" ? `${which} ${missedWords(why, missed)}` : `The longest was ${longest} seconds`;
-    return { value: `${good.length} of ${held.length}`, why: ["Came after a full sentence", rest, filled && why !== "um" && why !== "sound" ? `${filled} ${filledWords(held, filled)}` : null, short].filter(Boolean).join(". ") };
+    const alike = missed > 0 && why !== null && why !== "between";
+    const rest = alike ? `${which} ${missedWords(why, missed)}` : `The longest was ${longest} seconds`;
+    const n = held.length;
+    const lead = !missed ? `${n === 1 ? "It" : n === 2 ? "Both" : `All ${n}`} came after a full sentence` : good.length ? `${good.length} of ${n} came after a full sentence` : alike ? null : "None came after a full sentence";
+    return { value: `${good.length} of ${n}`, why: [lead, rest, filled && why !== "um" && why !== "sound" ? `${filled} ${filledWords(held, filled)}` : null, short].filter(Boolean).join(". ") };
   }
   if (key === "pace") {
-    const off = outsidePace(m.wpm);
-    return { value: String(Math.round(m.wpm)), why: off ? `Words a minute, ${off}` : `Words a minute. ${PACE_ZONE.lo} to ${PACE_ZONE.hi} is easy to follow` };
+    const off = outsidePace(m.wpm), w = Math.round(m.wpm);
+    return { value: String(w), why: off ? `${w} words a minute is ${off}` : `${w} words a minute. ${PACE_ZONE.lo} to ${PACE_ZONE.hi} is easy to follow` };
   }
   const pct = Math.round((m.substance?.distinctRatio ?? 0) * 100);
-  return { value: pct ? `${pct}%` : "—", why: "Different words, out of all you said" };
+  return { value: pct ? `${pct}%` : "—", why: pct ? `${pct} of every 100 words you said were new ones` : "There’s no count of this one" };
 }
 
 /** One too short to score says what was counted and nothing about it: a few words show nobody's pace, and prove no habit. */
@@ -90,7 +92,8 @@ function onlyCounted(key: TraitId, m: RepMetrics): Pick<NumberRow, "value" | "wh
   const { value, why } = whyOf(key, m, null);
   if (key === "fillers") return { value, why: (m.fillerCount ? mostly(m).said : null) ?? `In ${secondsOf(m)} seconds` };
   if (key === "repairs") return { value, why: "Sentences started twice" };
-  return { value, why: key === "pace" ? "Words a minute" : why };
+  if (key === "pace") return { value, why: `${value} words a minute` };
+  return { value, why };
 }
 
 /** The five that are counted. A row from before restarts were scored on their own has no row for them, rather than a made-up one. */
@@ -124,8 +127,43 @@ export function coachRows(p: { dimensions: Record<JudgedKey, { score: number; ci
   });
 }
 
-/** What the third star asked of this one, under the rows it is counted from. */
-export function slipsLine(durationS: number): string {
-  const under = /(\d+)/.exec(starGoals(durationS)[2])?.[1];
-  return `${under ? `Under ${under}` : "No"} fillers and restarts is the third star.`;
+/* --------------------------------------------------------- as they fold */
+
+export interface FoldedRow {
+  key: TraitId | JudgedKey;
+  name: string;
+  /** what was counted; null where it is judged */
+  count: string | null;
+  ink: Ink;
+  /** how it went; null where nothing is claimed about it */
+  band: Band | null;
+  /** what that comes to, out of 100 */
+  score: number | null;
+  why: string;
+  how: string | null;
+  /** something else that is true of it on this one alone */
+  also: string | null;
+}
+
+const SMALL = new Set("a an and as at be by for from in into it of on or so than that the then this to with you your".split(" "));
+const words = (s: string) => new Set(s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter((w) => w && !SMALL.has(w)));
+/** Whether two pieces of advice are the same one, said in nearly the same words. */
+export function sameAdvice(a: string, b: string): boolean {
+  const [x, y] = [words(a), words(b)];
+  if (!x.size || !y.size) return false;
+  const both = [...x].filter((w) => y.has(w)).length;
+  return both / Math.min(x.size, y.size) >= 0.7;
+}
+
+/** All of them, in the order they stand. A piece of advice is given once on the page, by the first row that has it. */
+export function foldedRows(p: { metrics: RepMetrics; tier1: Tier1Scores; scored: boolean; trend?: string | null; coach?: Parameters<typeof coachRows>[0]["dimensions"] | null; anchors: Tier2Anchors; /** how much of a jump is the new way pauses are scored (lib/pause-rules.ts): it is about that row, and is said in it */ rules?: string | null }): FoldedRow[] {
+  const counted = skillRows(p).map((r): FoldedRow => ({ key: r.key, name: r.name, count: r.value, ink: r.ink, band: r.went?.band ?? null, score: r.went?.score ?? null, why: r.why, how: r.how ?? null, also: r.key === "pause" ? (p.rules ?? null) : null }));
+  const judged = p.scored && p.coach ? coachRows({ dimensions: p.coach, tier1: p.tier1, anchors: p.anchors, metrics: p.metrics }).map((r): FoldedRow => ({ key: r.key, name: r.name, count: null, ink: "ink", band: r.went?.band ?? null, score: r.went?.score ?? null, why: r.why, how: r.how ?? null, also: null })) : [];
+  const given: string[] = [];
+  return [...counted, ...judged].map((r) => {
+    if (!r.how) return r;
+    if (given.some((g) => sameAdvice(g, r.how!))) return { ...r, how: null };
+    given.push(r.how);
+    return r;
+  });
 }

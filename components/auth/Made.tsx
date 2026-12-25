@@ -1,34 +1,32 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Demos } from "@/components/demos/Demos";
-import { RecordFace } from "@/components/record/Face";
-import { Groove as GrooveMark } from "@/components/record/Groove";
-import { useFit } from "@/components/record/use-fit";
 import { cleanName, readOnboarding } from "@/lib/answers";
 import { localSessionState } from "@/lib/auth";
 import type { Made } from "@/lib/auth-words";
 import { fetchReps, heldReps, type RepRow } from "@/lib/client-data";
+import { CUT } from "@/lib/groove";
 import { grooveFor, isOnRecord } from "@/lib/life";
-import type { Groove } from "@/lib/record";
+import { bars, type Groove } from "@/lib/record";
 
 /**
  * What somebody has made here, while they are asked for an account or told how
  * asking for one went. It is the record they were shown a screen ago
  * (components/account/PutYourName.tsx), so it is drawn from the same recording,
- * their first, with the same score on its label and the name they wrote there.
+ * their first, with the same number on its label and the name they wrote there.
  */
 export interface Theirs extends Made {
-  /** their first, and its groove */
-  first: RepRow | null;
   groove: Groove | null;
   name: string | null;
 }
 
-export function theirsFrom(rows: readonly RepRow[]): Theirs | null {
+/** Oldest first, as they are read. A guest's is their first; and where what a guest had has just been moved to an account (`came`, lib/bring.ts), it is the newest there with that number on it. */
+export function theirsFrom(rows: readonly RepRow[], came: Made | null = null): Theirs | null {
   if (rows.length === 0) return null;
-  const first = rows.find(isOnRecord) ?? null;
-  return { recordings: rows.length, first, score: first?.ethos_index ?? null, groove: first ? grooveFor(first) : null, name: cleanName(readOnboarding().answers.name) };
+  const on = rows.filter(isOnRecord);
+  const it = (came ? [...on].reverse().find((r) => r.ethos_index === came.score) ?? on[on.length - 1] : on[0]) ?? null;
+  return { recordings: came?.recordings ?? rows.length, score: it?.ethos_index ?? null, groove: it ? grooveFor(it) : null, name: cleanName(readOnboarding().answers.name) };
 }
 
 /**
@@ -38,7 +36,7 @@ export function theirsFrom(rows: readonly RepRow[]): Theirs | null {
  * nothing here, a read that failed or one that is late: the page then says nothing
  * about recordings, and never guesses.
  */
-export function useTheirs(whose: "guest" | "anyone" | null, cap = 4000): Theirs | null | undefined {
+export function useTheirs(whose: "guest" | "anyone" | null, cap = 4000, came: Made | null = null): Theirs | null | undefined {
   const [theirs, setTheirs] = useState<Theirs | null | undefined>(undefined);
   useEffect(() => {
     if (!whose) return;
@@ -47,43 +45,84 @@ export function useTheirs(whose: "guest" | "anyone" | null, cap = 4000): Theirs 
     const late = window.setTimeout(nothing, cap);
     void (async () => {
       if (whose === "guest" && !(await localSessionState()).anonymous) return nothing();
-      const held = heldReps();
+      const held = came ? null : heldReps();
       if (held && live) setTheirs(theirsFrom(held));
       const rows = await fetchReps();
       window.clearTimeout(late);
-      if (live) setTheirs(theirsFrom(rows));
+      if (live) setTheirs(theirsFrom(rows, came));
     })().catch(nothing);
     return () => { live = false; window.clearTimeout(late); };
-  }, [whose, cap]);
+  }, [whose, cap, came]);
   return theirs;
-}
-
-/** Something is about to be decided about it, and there is no room for all of it: the record, small, and the one line that matters. */
-export function AtStake({ theirs, children }: { theirs: Theirs; children: ReactNode }) {
-  return (
-    <div className="mt-7 flex flex-none items-center gap-3.5">
-      <GrooveMark of={theirs.first} first size={52} className="flex-none" />
-      <p className="text-caption text-pretty text-ink-2">{children}</p>
-    </div>
-  );
 }
 
 /** It has their name on it, and he is holding it up. */
 export const HeldUp = ({ theirs }: { theirs: Theirs }) => <span className="held-up"><Signed theirs={theirs} /><Demos pose="celebrate" size="66.7%" arrive /></span>;
 
-/** The record, signed. A picture: the name was written on the last screen, and this one has other things to ask. It is as big as the room it is given. */
+/** It is safe, whatever has just gone wrong: it stands on the key, and he is in front of it with what let them down (components/auth/Landed.tsx). */
+export const Kept = ({ theirs, children }: { theirs: Theirs; children: ReactNode }) => <span className="kept-behind"><Signed theirs={theirs} /><span className="kept-him">{children}</span></span>;
+
+/**
+ * The record, signed: their number, and who it is by. A picture, because the name was written
+ * on the last screen and this one has other things to ask. It is as big as the room it is
+ * given, and stands on the page's key like whoever else would.
+ */
 export function Signed({ theirs: { groove, score, name } }: { theirs: Theirs }) {
-  const { room, k } = useFit<HTMLSpanElement>(name ?? "");
   const label = [score === null ? "Your first recording" : `Your first recording, ${score}`, name ? `by ${name}` : ""].filter(Boolean).join(", ");
+  const record = useScaled();
   return (
-    <div className="signed" role="img" aria-label={label}>
-      <div className="rise">
-        <RecordFace groove={groove} />
-        <span aria-hidden="true">
-          {score === null ? null : <b>{score}</b>}
-          <i><span>by</span><span ref={room} style={{ "--k": k } as CSSProperties}>{name ?? ""}</span></i>
+    <span className="signed" role="img" aria-label={label}>
+      <span ref={record} className="signed-record rise">
+        <SignedFace groove={groove} />
+        <span className="signed-label" aria-hidden="true">
+          <span className="signed-words">
+            {score === null ? null : <b>{score}</b>}
+            {name ? <span className="signed-by" style={{ "--by": bySize(name) } as CSSProperties}><span>by </span><span>{name}</span></span> : null}
+          </span>
         </span>
-      </div>
-    </div>
+      </span>
+    </span>
+  );
+}
+
+/** Across, as it is drawn: 361 is all of a phone but its margins, and its label is 188 of that. */
+const DRAWN = 361;
+
+/** What is on a record's label is laid out for one 361 across, and this says how much of that the record is (`--s`, app/globals.css). So one drawing does for every size, and nothing to be typed in is ever under 16, where an iPhone zooms the whole page in. */
+export function useScaled(): (el: HTMLElement | null) => void {
+  const watch = useRef<ResizeObserver | null>(null);
+  return useCallback((el: HTMLElement | null) => {
+    watch.current?.disconnect();
+    watch.current = null;
+    if (!el) return;
+    const look = () => { if (el.offsetWidth) el.style.setProperty("--s", String(Math.round((el.offsetWidth / DRAWN) * 1000) / 1000)); };
+    look();
+    watch.current = new ResizeObserver(look);
+    watch.current.observe(el);
+  }, []);
+}
+
+/**
+ * How big "by" and the name are set: 27, 23, 20 or 17, the biggest at which all of it stands on
+ * the label. A step and not a slope, so a name does not shrink a little at every letter. Counted
+ * and not measured, so it is right in the first frame, before the font is in: a wide letter is
+ * an m, a narrow one an i.
+ */
+const WIDE = /[mwMWQOGD@%]/, THIN = /[iljtfrI1.,'’ ]/;
+export function bySize(name: string): number {
+  const ems = [..."by ", ...name].reduce((sum, c) => sum + (WIDE.test(c) ? 0.92 : THIN.test(c) ? 0.36 : /[A-Z]/.test(c) ? 0.74 : 0.6), 0);
+  /* where the name stands there is 146 of the label from rim to rim */
+  return [27, 23, 20].find((px) => ems * px <= 146) ?? 17;
+}
+
+/** The record with nothing on its label: its one groove, their first recording, close up. */
+export function SignedFace({ groove, rise = false }: { groove: Groove | null; /** the groove is cut as the page opens */ rise?: boolean }) {
+  const cut = useMemo(() => (groove ? bars(groove, 152, 62, -90) : null), [groove]);
+  const hue = groove ? CUT[groove.hue] : undefined;
+  return (
+    <svg viewBox="0 0 400 400" width="100%" height="100%" aria-hidden="true" fill="none" strokeLinecap="round">
+      <circle cx="200" cy="200" r="199" fill="#2a2523" />
+      {cut ? <g className={`face-cut ${rise ? "rise" : ""}`} style={{ transformOrigin: "200px 200px", ...(rise ? { "--i": 2 } : null) } as CSSProperties}><path d={cut.quiet} stroke={hue} strokeWidth="3.4" /><path d={cut.talk} stroke={hue} strokeWidth="5" /><path d={cut.ums} stroke="#fff" strokeWidth="5" /></g> : null}
+    </svg>
   );
 }

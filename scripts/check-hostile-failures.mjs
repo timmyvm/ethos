@@ -2,23 +2,23 @@
  * The worst moments off the recorder (the premium-states plan, P4), held
  * at 390x844 in the iPhone app's shell (its user agent and a stand-in
  * `window.Capacitor`, as scripts/look-native.mjs draws it), with a fake
- * mic. Every failure says what happened and what is safe, offers the one
- * thing that can work now, and a person to email; never the network's
- * own words ("Failed to fetch").
+ * mic. Every failure says what happened and what is safe and offers the one
+ * thing that can work now; never the network's own words ("Failed to fetch").
  *
- *   hostile-offline   Hostile Q&A's opening sent with no connection: it is
- *                     "Not sent yet" and only here, playable, the key down and
- *                     saying it waits for a connection; back online it goes
+ *   hostile-offline   Hostile Q&A's opening sent with no connection: it
+ *                     "isn't sent yet" and is only here, playable, the key down
+ *                     and saying it waits for a connection; back online it goes
  *                     by itself, the same recording, once, and the round goes on
- *   hostile-500       the opening answered with a 500: the server's failure
- *                     in words, Send it again live, Email us a mailto, and
- *                     Record a new one
+ *   hostile-500       the opening answered with a 500: what is so and nobody's
+ *                     fault, Send it now live, and Record a new one
  *   hostile-verdict   the verdict answered with a 500: "The verdict didn't
  *                     come back"; Get the verdict posts phase=verdict, and no
  *                     answer is sent again
  *   hostile-capped    turned away for a round this phone had not counted: he
- *                     says so, the recording is still here and plays, and
- *                     leaving asks first
+ *                     says until when, and that it is not kept; it plays, there is
+ *                     no microphone to press, and the key goes back to Games
+ *   hostile-held      a round that was judged is as they left it, by Back from
+ *                     their opening and by the cross, until another claim
  *   hostile-leave     the way out while the mic is hot: it asks, the recorder
  *                     waits, Keep talking goes on with the same recording, and
  *                     Leave sends nothing
@@ -134,8 +134,9 @@ const TAP = "main [data-take-tap]";
 /** On the first screen, with a side taken. */
 async function lobby(page) {
   await page.goto(`${BASE}/hostile`);
-  await page.getByRole("radio", { name: "For", exact: true }).click({ timeout: 40000 });
+  await page.click('main [data-pair="a"]', { timeout: 40000 });
   await page.waitForSelector(START, { timeout: 10000 });
+  await sleep(500);
 }
 /** Talk for a moment and stop: the opening or an answer. */
 async function record(page, ms = 2200, before = async () => {}) {
@@ -165,13 +166,13 @@ if (want("hostile-offline")) {
   await record(page, 2200, async () => { down = true; await context.setOffline(true); });
   await page.waitForSelector(KEPT, { timeout: 40000 }).catch(() => {});
   const text = await mainText(page);
-  ok(`${what}: it has not gone, and is nowhere else: it says both`, /Not sent yet/.test(text) && /It's only on this screen, so keep it open\. It sends when you're back online\./.test(text), text.slice(0, 200));
+  ok(`${what}: it has not gone, and is nowhere else: it says both`, /Your 0:0\d isn't sent yet/.test(text) && /It's only on this screen, so keep it open\. It sends when you're back online\./.test(text), text.slice(0, 200));
   ok(`${what}: never the network's words`, !RAW.test(text), (text.match(RAW) ?? [""])[0]);
-  ok(`${what}: it is still here to play`, (await page.locator("main [data-play-take]").count()) === 1);
+  ok(`${what}: it is still here to play`, (await page.locator("main [data-player] .play-key").count()) === 1);
   let tap = await tapOf(page);
   ok(`${what}: the key is down and says it waits for a connection`, tap.down && tap.words === "Waiting for a connection", JSON.stringify(tap));
   const a11y = await heard(page);
-  ok(`${what}: the focus on what happened, and it is said in the live region`, a11y.focus === "H1:Not sent yet" && a11y.said.startsWith("Not sent yet. It's only on this screen"), JSON.stringify(a11y));
+  ok(`${what}: the focus on what happened, and it is said in the live region`, /^H1:Your 0:0\d isn't sent yet$/.test(a11y.focus) && /^Your 0:0\d isn't sent yet\. It's only on this screen/.test(a11y.said), JSON.stringify(a11y));
   ok(`${what}: offline, nobody is offered by email for what is the phone's`, (await page.locator('main a[href^="mailto:"]').count()) === 0);
   ok(`${what}: Record a new one is there`, straight(await page.locator("main [data-take-links]").innerText().catch(() => "")) === "Record a new one");
   const sentBefore = posts.length;
@@ -202,17 +203,15 @@ if (want("hostile-500")) {
   await record(page);
   await page.waitForSelector(KEPT, { timeout: 30000 }).catch(() => {});
   const text = await mainText(page);
-  ok(`${what}: not sent, only on this screen, and it is the server that failed`, text.includes("Not sent yet") && text.includes("The scoring server failed once. It's only on this screen, so keep it open and send it again."), text.slice(0, 240));
+  ok(`${what}: not sent, only on this screen, and nothing about whose fault it was`, /Your 0:0\d isn't sent yet/.test(text) && text.includes("It's only on this screen, so keep it open and send it again.") && !/server/i.test(text), text.slice(0, 240));
   const a11y = await heard(page);
-  ok(`${what}: the focus on what happened, and it is said once in the live region`, a11y.focus === "H1:Not sent yet" && a11y.said.startsWith("Not sent yet. The scoring server failed once."), JSON.stringify(a11y));
+  ok(`${what}: the focus on what happened, and it is said once in the live region`, /^H1:Your 0:0\d isn't sent yet$/.test(a11y.focus) && /^Your 0:0\d isn't sent yet\. /.test(a11y.said), JSON.stringify(a11y));
   ok(`${what}: never the server's own words`, !/Transcription failed/.test(text) && !RAW.test(text));
-  const mail = await page.locator('main a[href^="mailto:"]').getAttribute("href").catch(() => null);
-  ok(`${what}: Email us, a mail to Ethos that says where it came from`, !!mail && mail.startsWith("mailto:hello@speakethos.com?") && decodeURIComponent(mail).includes("Hostile Q&A, not sent"), mail ?? "(none)");
   const tap = await tapOf(page);
-  ok(`${what}: Send it again is live`, !tap.down && tap.words === "Send it again", JSON.stringify(tap));
+  ok(`${what}: Send it now is live`, !tap.down && tap.words === "Send it now", JSON.stringify(tap));
   fail = false;
   await press(page);
-  ok(`${what}: Send it again goes through once the server answers`, (await asked(page, 0)) && of(posts, "question").length === 2, `${of(posts, "question").length} sent`);
+  ok(`${what}: Send it now goes through once the server answers`, (await asked(page, 0)) && of(posts, "question").length === 2, `${of(posts, "question").length} sent`);
   ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
   await context.close();
 }
@@ -240,8 +239,6 @@ if (want("hostile-verdict")) {
   const a11y = await heard(page);
   ok(`${what}: the focus on its title`, a11y.focus === "H1:The verdict didn't come back", a11y.focus);
   ok(`${what}: never the server's words, nor the network's`, !/real practice/.test(text) && !RAW.test(text));
-  const mail = await page.locator('main a[href^="mailto:"]').getAttribute("href").catch(() => null);
-  ok(`${what}: Email us, from the verdict`, !!mail && decodeURIComponent(mail).includes("Hostile Q&A, verdict"), mail ?? "(none)");
   ok(`${what}: no new recording offered: the answers stand`, (await page.locator("main [data-take-links]").count()) === 0);
   const tap = await tapOf(page);
   ok(`${what}: the one key is Get the verdict`, !tap.down && tap.words === "Get the verdict", JSON.stringify(tap));
@@ -265,14 +262,50 @@ if (want("hostile-capped")) {
   const posts = await hostileServer(context, (route) => route.fulfill(F.json({ capped: true, error: "All 3 free rounds are used. The next one opens within 15 hours.", retryAfterS: 54_000 }, 429)));
   await lobby(page);
   await record(page);
-  await page.waitForSelector("main [data-kind='spent']", { timeout: 30000 }).catch(() => {});
+  await page.waitForSelector("main [data-no-round='away']", { timeout: 30000 }).catch(() => {});
   const text = await mainText(page);
-  ok(`${what}: he says so, and when the next one opens`, /3 rounds down\./.test(text) && /Next round (tomorrow )?at \d/.test(text), text.slice(0, 200));
-  ok(`${what}: what they said is still here, and it plays`, /Keep this screen open and I'll hear it/.test(text) && (await page.locator("main [data-play-take]").count()) === 1);
-  ok(`${what}: nothing can be recorded until then`, (await page.locator(START).count()) === 0 && (await page.locator('main button[data-record="start"]').getAttribute("aria-disabled")) === "true");
+  ok(`${what}: it says until when, and that it is not kept`, /I can't hear this one until (tomorrow )?at \d+:\d\d [ap]m, and it isn't kept\./.test(text), text.slice(0, 200));
+  ok(`${what}: what they said is still here, and it plays`, (await page.locator("main [data-player] .play-key").count()) === 1);
+  ok(`${what}: there is no microphone that cannot be pressed`, (await page.locator("main button[data-record]").count()) === 0);
+  ok(`${what}: nobody is asked to keep a screen open`, !/keep this screen open/i.test(text));
   ok(`${what}: it was sent once`, posts.length === 1, `${posts.length} sent`);
-  await page.locator("main .flow-bar button, main button[aria-label^='Back to'], main button[aria-label='Leave']").first().click();
-  ok(`${what}: leaving asks first, because it is nowhere else`, await page.waitForSelector("[data-leave-sheet]", { timeout: 5000 }).then(async (el) => /only on this screen/.test(straight(await el.innerText())), () => false));
+  await sleep(700);
+  await page.getByRole("link", { name: "Back to Games" }).click();
+  ok(`${what}: the key goes back to Games`, await page.waitForURL((u) => u.pathname === "/games", { timeout: 20000 }).then(() => true, () => false), page.url());
+  ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
+  await context.close();
+}
+
+// ---------------------------------------------------------------------------
+// Hostile Q&A: the verdict is where they left it
+
+if (want("hostile-held")) {
+  const what = "hostile, a round already judged";
+  const { context, page, errors } = await open();
+  await hostileServer(context, (route, phase, n) => route.fulfill(F.json(phase === "verdict" ? { verdict: VERDICT } : turn(n - 1))));
+  await lobby(page);
+  for (const next of [() => asked(page, 0), () => asked(page, 1), () => page.waitForSelector("main [data-verdict]", { timeout: 20000 })]) { await record(page); await next(); }
+  await page.waitForSelector("main .shelf .key:not([aria-disabled])", { timeout: 15000 });
+  const [claim] = [await page.evaluate(() => document.querySelector("main [data-verdict]")?.textContent ?? "")];
+  await sleep(600);
+  await page.click("main .shelf .key");
+  await page.waitForSelector("main [data-notes]", { timeout: 10000 });
+  const notes = await mainText(page);
+  ok(`${what}: his notes begin with the one thing to do`, notes.startsWith("Answer yes or no before the reason."), notes.slice(0, 120));
+  await sleep(900);
+  await page.locator("main a[href^='/rep/']").click();
+  await page.waitForURL((u) => u.pathname.startsWith("/rep/"), { timeout: 20000 }).catch(() => {});
+  await sleep(1200);
+  await page.goBack();
+  ok(`${what}: Back from their opening is his notes, as they were`, await page.waitForSelector("main [data-notes]", { timeout: 20000 }).then(async () => (await mainText(page)) === notes, () => false), (await mainText(page)).slice(0, 120));
+  await sleep(700);
+  await page.click('main button[aria-label="Back to Games"]');
+  await page.waitForURL((u) => u.pathname === "/games", { timeout: 20000 }).catch(() => {});
+  await page.locator("a[href='/hostile'], a[href^='/hostile?']").first().click({ timeout: 20000 });
+  ok(`${what}: and so is the way back in from Games`, await page.waitForSelector("main [data-notes]", { timeout: 20000 }).then(() => true, () => false), page.url());
+  await sleep(700);
+  await page.getByRole("button", { name: "Another claim" }).click();
+  ok(`${what}: Another claim is another claim, and a side to take`, await page.waitForSelector('main [data-pair="a"]:not([aria-disabled])', { timeout: 10000 }).then(() => true, () => false) && claim.length > 0);
   ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
   await context.close();
 }
@@ -295,7 +328,7 @@ if (want("hostile-leave")) {
   await sleep(2600);
   const state = () => page.evaluate(() => window.__recorders.map((r) => r.state).join());
   await page.click('main button[aria-label="Leave"]');
-  const sheet = await page.waitForSelector("[data-leave-sheet]", { timeout: 5000 }).catch(() => null);
+  const sheet = await page.waitForSelector("[data-look=leave]", { timeout: 5000 }).catch(() => null);
   ok(`${what}: it asks, and the recorder waits`, !!sheet && (await state()) === "paused", await state());
   ok(`${what}: it says what goes`, /This recording goes\./.test(straight(await sheet?.innerText())), straight(await sheet?.innerText()));
   await sleep(1200);
@@ -351,7 +384,7 @@ if (want("hidden-mic")) {
     await page.click(START);
     await sleep(300);
     await page.click('main button[aria-label="Leave"]');
-    const sheet = await page.waitForSelector("[data-leave-sheet]", { timeout: 5000 }).catch(() => null);
+    const sheet = await page.waitForSelector("[data-look=leave]", { timeout: 5000 }).catch(() => null);
     const said = await wordsOf(sheet);
     await sleep(2200);
     ok(`${what}: it asks, and nothing is open behind the sheet`, !!sheet && (await openMics(page)) === 0 && (await page.locator(STOP).count()) === 0, `${await openMics(page)} open`);
@@ -385,7 +418,7 @@ if (want("taken-away")) {
   const away = (page) => page.evaluate(() => { Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" }); document.dispatchEvent(new Event("visibilitychange")); });
   const back = (page) => page.evaluate(() => { delete document.visibilityState; document.dispatchEvent(new Event("visibilitychange")); });
   const rooms = {
-    "hostile": { enter: lobby, api: "**/api/hostile", cross: 'main button[aria-label="Leave"]', says: "This recording goes. You keep the round.", then: /Stopped at 0:0\d.*Nothing was sent, and you keep the round\./ },
+    "hostile": { enter: lobby, api: "**/api/hostile", cross: 'main button[aria-label="Leave"]', says: "This recording goes. You keep the round.", then: /That was 0:0\d\. Nothing was sent\./ },
     "say it better": { enter: sayTest, api: "**/api/say", cross: 'main button[aria-label="Leave"]', says: "Nothing you say here is kept, so this one goes. It'll be here when you're back.", then: /The mic cut out.*That one doesn't count\. Say it again\./ },
   };
   for (const [name, room] of Object.entries(rooms)) {
@@ -399,13 +432,13 @@ if (want("taken-away")) {
     await page.waitForSelector(STOP, { timeout: 15000 });
     await sleep(3200);
     await page.click(room.cross);
-    const sheet = await page.waitForSelector("[data-leave-sheet]", { timeout: 5000 }).catch(() => null);
+    const sheet = await page.waitForSelector("[data-look=leave]", { timeout: 5000 }).catch(() => null);
     ok(`${what}: it says what goes`, (await wordsOf(sheet)).includes(room.says), await wordsOf(sheet));
     await away(page);
     await sleep(1200);
     await back(page);
     await sleep(900);
-    ok(`${what}: it has gone, the sheet with it, and the mic is let go`, (await page.locator("[data-leave-sheet]").count()) === 0 && (await openMics(page)) === 0, `${await openMics(page)} open`);
+    ok(`${what}: it has gone, the sheet with it, and the mic is let go`, (await page.locator("[data-look=leave]").count()) === 0 && (await openMics(page)) === 0, `${await openMics(page)} open`);
     ok(`${what}: nothing was sent`, posts.length === 0, `${posts.length} sent`);
     const text = await mainText(page);
     ok(`${what}: and it says so, with Record ready`, room.then.test(text) && (await page.locator(START).count()) === 1, text.slice(0, 220));
@@ -490,30 +523,27 @@ if (want("reads")) {
     const { context, page, errors } = await open();
     await profile500(context);
     await page.goto(`${BASE}/settings`);
-    await page.waitForSelector('[data-look="settings-name-unknown"]', { timeout: 10000 }).catch(() => {});
-    const slot = straight(await page.locator('[data-look="settings-profile"]').innerText().catch(() => ""));
-    ok(`${what}: "Didn’t load", never "Add your name"`, /Profile\s*Didn't load/.test(slot) && !slot.includes("Add your name"), slot);
-    const href = await page.locator('[data-look="settings-profile"]').getAttribute("href");
-    ok(`${what}: the row still opens Profile`, href === "/settings/profile", href ?? "");
+    const row = page.locator('[data-look="settings-them"]');
+    await row.getByText("Your account").waitFor({ timeout: 15000 }).catch(() => {});
+    const says = straight(await row.innerText().catch(() => ""));
+    ok(`${what}: the first row says what it opens, and never asks for a name they may have given`, /^Your account/.test(says) && !/Add your name|Your name|—/.test(says), says);
+    ok(`${what}: and it opens Your account`, (await row.getAttribute("href")) === "/settings/account");
     ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
     await context.close();
   }
   {
-    const what = "Profile, the profile's read failing";
+    const what = "Your account, the profile's read failing";
     const { context, page, errors } = await open();
     let down = true;
     await context.route(/supabase\.local\/rest\/v1\/profiles/, (r) => (down ? r.fulfill({ status: 500, headers: F.cors, body: "{}" }) : r.fallback()));
-    await page.goto(`${BASE}/settings/profile`);
-    await page.getByText("Your profile didn’t load.").waitFor({ timeout: 12000 }).catch(() => {});
-    const field = page.locator('input[name="displayName"]');
-    ok(`${what}: the name field is shut, empty, and drawn as unknown, never the placeholder nor a dash`, (await field.isDisabled()) && (await field.inputValue()) === "" && !(await field.getAttribute("placeholder")) && (await page.locator('[data-unknown][aria-label="Name didn’t load"]').count()) === 1, `${await field.inputValue()} / ${await field.getAttribute("placeholder")}`);
-    const goal = await page.locator('main a:has-text("Goal") [data-unknown]').getAttribute("aria-label").catch(() => null);
-    ok(`${what}: Goal is drawn as unknown, named "Goal didn’t load", never a dash`, goal === "Goal didn’t load" && !/—/.test(await mainText(page)), String(goal));
-    ok(`${what}: "Your profile didn’t load." with Try again`, (await page.locator('[role="alert"]', { hasText: "Your profile didn’t load." }).count()) === 1 && (await page.getByRole("button", { name: "Try again" }).count()) === 1);
+    await page.goto(`${BASE}/settings/account`);
+    const lost = page.getByText("Your name didn’t load."), name = page.locator('textarea[name="displayName"]');
+    await lost.waitFor({ timeout: 15000 }).catch(() => {});
+    ok(`${what}: "Your name didn’t load." with Try again, and nowhere to write one that would go over theirs`, (await lost.count()) === 1 && (await name.count()) === 0 && (await page.getByRole("button", { name: "Try again" }).count()) === 1 && !/—/.test(await mainText(page)));
     down = false;
     await page.getByRole("button", { name: "Try again" }).click();
-    await sleep(1500);
-    ok(`${what}: Try again reads it afresh, and the field opens`, !(await field.isDisabled()) && (await page.locator("[data-unknown]").count()) === 0 && (await page.getByText("Your profile didn’t load.").count()) === 0, await field.inputValue());
+    await name.waitFor({ timeout: 15000 }).catch(() => {});
+    ok(`${what}: Try again reads it afresh, and the name is there to write on`, (await name.count()) === 1 && (await name.inputValue()) !== "" && (await lost.count()) === 0);
     ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
     await context.close();
   }
@@ -524,7 +554,7 @@ if (want("reads")) {
     await page.goto(`${BASE}/say`);
     await page.waitForSelector('[role="alert"]', { timeout: 12000 }).catch(() => {});
     const alert = straight(await page.locator('[role="alert"]').first().innerText().catch(() => ""));
-    ok(`${what}: readFailure's words for a server that failed`, alert.includes("Your list didn't load") && alert.includes("The server didn't answer. Your recordings are safe.") && !/Check your connection/.test(alert), alert);
+    ok(`${what}: readFailure's words for a server that failed`, alert.includes("Your list didn't load") && /(Your recordings are|Every phrase in it is) safe\./.test(alert) && !/server|Check your connection/.test(alert), alert);
     ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
     await context.close();
   }

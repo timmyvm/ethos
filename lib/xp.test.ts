@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { levelFromXp, xpForLevel } from "./level";
 import { computeMetrics, type Word } from "./metrics";
-import { XP_PER_RECORDING as ROUND_XP } from "./round-copy";
 import { XP_PER_RECORDING, levelBars, levelLine, xpForTake, xpPaid, xpStanding, xpToday } from "./xp";
 
 /*
@@ -58,7 +57,6 @@ describe("the distance to the next level", () => {
 describe("what a recording pays", () => {
   it("promises the figure the server pays, from one number", () => {
     expect(XP_PER_RECORDING).toBe(10);
-    expect(ROUND_XP).toBe(XP_PER_RECORDING);
     expect(xpPaid()).toBe(XP_PER_RECORDING);
     expect(xpPaid(1.5)).toBe(15);
     expect(xpPaid(0)).toBe(XP_PER_RECORDING);

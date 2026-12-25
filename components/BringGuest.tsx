@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { leftBehind, type Left } from "@/lib/left-guest";
+import type { LeftRecording } from "@/lib/left-recording";
 import { phoneAccount } from "@/lib/phone-session";
 
 /** Let the page settle first. */
@@ -26,11 +27,13 @@ const FromBefore = dynamic(() => import("@/components/auth/FromBefore").then((m)
  *
  * And one that nobody was told would come, because the account came in a link: they are asked
  * whose it is, once each time Ethos is open, on a page with the tabs, nothing over it and no
- * microphone open. Everybody else pays one look at the phone.
+ * microphone open. It is shown to them, so it is read first (lib/left-recording.ts); and where
+ * there turns out to be nothing, nobody is asked about it. Everybody else pays one look at the
+ * phone.
  */
 export function BringGuest() {
   const path = usePathname();
-  const [whose, setWhose] = useState<Left | null>(null);
+  const [whose, setWhose] = useState<{ left: Left; was: LeftRecording | undefined } | null>(null);
   const asked = useRef(false);
 
   useEffect(() => {
@@ -51,17 +54,23 @@ export function BringGuest() {
 
   useEffect(() => {
     if (asked.current || signing(path)) return;
-    let timer = 0;
-    const look = () => {
+    let timer = 0, live = true;
+    let was: LeftRecording | null | undefined, read = false;
+    const look = async () => {
       const one = leftBehind().find((l) => !l.sure && l.to === phoneAccount());
       if (!one) return;
+      if (!read) {
+        was = await import("@/lib/left-recording").then((m) => m.leftRecording(one)).catch(() => undefined);
+        read = true;
+        if (!live || was === null) return;
+      }
       if (!document.querySelector("nav.tabs") || document.querySelector("[data-live], [role='dialog']")) { timer = window.setTimeout(look, LOOK_MS); return; }
       asked.current = true;
-      setWhose(one);
+      setWhose({ left: one, was: was ?? undefined });
     };
     timer = window.setTimeout(look, SOON_MS);
-    return () => window.clearTimeout(timer);
+    return () => { live = false; window.clearTimeout(timer); };
   }, [path]);
 
-  return whose ? <FromBefore left={whose} onClose={() => setWhose(null)} /> : null;
+  return whose ? <FromBefore left={whose.left} was={whose.was} onClose={() => setWhose(null)} /> : null;
 }

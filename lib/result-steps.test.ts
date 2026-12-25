@@ -23,13 +23,14 @@ describe("what comes after a recording, in order", () => {
     expect(sitting({ ...all, tester: "paused" })).toEqual(["score", "match", "heard", "groove"]);
   });
 
-  it("goes through the boss's points before there is a number, and only where the fact check came back", () => {
-    expect(sitting({ ...all, fight: true })).toEqual(["points", "score", "heard", "groove"]);
-    expect(sitting({ ...all, fight: true, said: false })).toEqual(["points", "score", "groove"]);
-    expect(sitting({ ...all, fight: false })).toEqual(["score", "heard", "groove"]);
+  it("says who won before there is a number, after a game and after the boss", () => {
+    expect(sitting({ ...all, round: true })).toEqual(["round", "score", "heard", "groove"]);
+    expect(sitting({ ...all, round: true, said: false })).toEqual(["round", "score", "groove"]);
+    expect(sitting({ ...all, round: false })).toEqual(["score", "heard", "groove"]);
     /* a tester is asked how it felt before anything is said about it */
-    expect(sitting({ ...all, fight: true, tester: "asked" })).toEqual(["felt", "points", "score", "match", "heard", "groove"]);
-    for (const not of [{ scorable: false }, { heavy: true }]) expect(sitting({ ...all, fight: true, ...not })).not.toContain("points");
+    expect(sitting({ ...all, round: true, tester: "asked" })).toEqual(["felt", "round", "score", "match", "heard", "groove"]);
+    /* nobody is told they lost something too short to tell, or after words like those */
+    for (const not of [{ scorable: false }, { heavy: true }]) expect(sitting({ ...all, round: true, ...not })).not.toContain("round");
   });
 
   it("goes on from wherever they are, as things stand when they press", () => {
@@ -51,8 +52,8 @@ describe("the order", () => {
   const inOrder = (all: readonly string[]) => expect([...at(all)].sort((a, b) => a - b)).toEqual(at(all));
   it("is one list, and everything that is due comes in it", () => {
     expect(new Set(ORDER).size).toBe(ORDER.length);
-    for (const tester of [null, "asked", "paused"] as const) for (const said of [false, true]) for (const record of [false, true]) for (const scorable of [false, true]) for (const fight of [false, true]) {
-      const t = { scorable, tester, said, record, fight };
+    for (const tester of [null, "asked", "paused"] as const) for (const said of [false, true]) for (const record of [false, true]) for (const scorable of [false, true]) for (const round of [false, true]) {
+      const t = { scorable, tester, said, record, round };
       const all = sitting(t);
       inOrder(all);
       /* and going on from each, one after another, is the same row */
@@ -67,7 +68,7 @@ describe("after words the support line came up for", () => {
     for (const tester of [null, "asked", "paused"] as const) expect(sitting({ ...all, heavy: true, tester })).toEqual(["score", "groove"]);
     expect(sitting({ ...all, heavy: true, record: false })).toEqual(["score"]);
     /* the day still counts, and Today shows it: nobody is told a joke about it on the way there */
-    expect(leaving({ stripe: true, heavy: true, name: true, save: true, reminder: true, taste: true, since: true })).toEqual([]);
+    expect(leaving({ stripe: true, heavy: true, name: true, save: true, reminder: true, since: true })).toEqual([]);
     expect(leaving({ stripe: false, heavy: true, since: true })).toEqual([]);
   });
 });
@@ -76,14 +77,15 @@ describe("the way out", () => {
   it("is his tail when a stripe is owed, then at most one ask", () => {
     expect(leaving({ stripe: false })).toEqual([]);
     expect(leaving({ stripe: true })).toEqual(["stripe"]);
-    expect(leaving({ stripe: true, name: true, save: true, reminder: true, taste: true, since: true })).toEqual(["stripe", "name"]);
-    for (const asks of [{ save: true, since: true }, { reminder: true, taste: true, since: true }, { taste: true, since: true }, { since: true }]) expect(leaving({ stripe: false, ...asks })).toHaveLength(1);
+    expect(leaving({ stripe: true, name: true, save: true, reminder: true, since: true })).toEqual(["stripe", "name"]);
+    for (const asks of [{ save: true, since: true }, { reminder: true, since: true }, { since: true }]) expect(leaving({ stripe: false, ...asks })).toHaveLength(1);
   });
 
-  it("asks in the order the app always has: an account, a reminder, what Premium would add, how far they have come", () => {
-    expect(leaving({ stripe: false, reminder: true, taste: true, since: true })).toEqual(["reminder"]);
-    expect(leaving({ stripe: false, taste: true, since: true })).toEqual(["taste"]);
+  it("asks in the order the app always has: an account, a reminder, how far they have come. Nothing is sold there.", () => {
+    expect(leaving({ stripe: false, reminder: true, since: true })).toEqual(["reminder"]);
+    expect(leaving({ stripe: false, since: true })).toEqual(["since"]);
     expect(leaving({ stripe: false, save: true, reminder: true })).toEqual(["save"]);
+    expect(ORDER.join(" ")).not.toMatch(/taste|premium|offer/);
   });
 
   it("asks for a name on the first recording and says what a run of days would lose nowhere else", () => {
@@ -111,7 +113,7 @@ describe("the whole walk, pressing the orange key", () => {
 
   it("is the recording, then what is owed on the way out", () => {
     expect(walk(all, owed).seen).toEqual(["score", "heard", "groove", "stripe", "reminder"]);
-    expect(walk({ ...all, tester: "asked", fight: true }, { stripe: false }).seen).toEqual(["felt", "points", "score", "match", "heard", "groove"]);
+    expect(walk({ ...all, tester: "asked", round: true }, { stripe: false }).seen).toEqual(["felt", "round", "score", "match", "heard", "groove"]);
     expect(walk({ ...all, scorable: false }, owed).seen).toEqual(["score", "stripe", "reminder"]);
     expect(walk({ ...all, heavy: true }, { ...owed, heavy: true }).seen).toEqual(["score", "groove"]);
   });
@@ -120,7 +122,7 @@ describe("the whole walk, pressing the orange key", () => {
     expect(nextUp("score", null, () => leaving(owed))).toBe("stripe");
     expect(nextUp("score", null, () => leaving({ stripe: false }))).toBeNull();
     /* a sheet over the screen they are leaving is on from itself, and not up again */
-    expect(nextUp("taste", null, () => leaving({ stripe: false, taste: true }))).toBeNull();
+    expect(nextUp("since", null, () => leaving({ stripe: false, since: true }))).toBeNull();
   });
 
   it("asks what is owed only once it could come next", () => {
@@ -131,7 +133,7 @@ describe("the whole walk, pressing the orange key", () => {
 
   it("ends on the record where the next page is Today, which has that record on it", () => {
     expect(walk(all, owed, HOME).seen).toEqual(["score", "heard", "stripe", "reminder", "groove"]);
-    expect(walk({ ...all, tester: "asked", fight: true }, owed, HOME).seen).toEqual(["felt", "points", "score", "match", "heard", "stripe", "reminder", "groove"]);
+    expect(walk({ ...all, tester: "asked", round: true }, owed, HOME).seen).toEqual(["felt", "round", "score", "match", "heard", "stripe", "reminder", "groove"]);
     expect(walk(all, { stripe: false }, HOME).seen).toEqual(["score", "heard", "groove"]);
     expect(walk({ ...all, record: false }, owed, HOME).seen).toEqual(["score", "heard", "stripe", "reminder"]);
     expect(walk({ ...all, scorable: false }, owed, HOME).seen).toEqual(["score", "stripe", "reminder"]);

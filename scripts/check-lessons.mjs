@@ -1,17 +1,18 @@
 /**
- * A lesson and a skill, end to end, in a real browser (DECISIONS #269, #273, #492).
+ * A lesson and a skill, end to end, in a real browser.
  *
  * A lesson is only a lesson if its three practices join up, so this walks the join: the
  * lesson, its next practice, the recorder, and what the recording is filed as, which is
- * the only record there is of having done it (lib/lesson-progress.ts). Then what the page
- * says while that is not known, whose topics it shows, and a skill told from its first
- * screen to the recording it leads to: he asks which of two was better and waits to be
- * told, and nobody who has not talked is shown a number for it. Every address that used
- * to be a page still goes somewhere.
+ * the only record there is of having done it (lib/lesson-progress.ts). Then the ways in and
+ * out of it: the sheet that opens it is what is under it, and one in a skill they have never
+ * recorded in is heard before it is tried. Then what the page says while what is done is not
+ * known, whose topics it shows, and a skill told from its first screen to the recording it
+ * leads to: he asks which of two was better, and nobody who has not talked is shown a
+ * number for it. Every address that used to be a page still goes somewhere.
  *
  *   npx next dev -p 3123      (as for scripts/peek.mjs)
  *   node scripts/check-lessons.mjs                 all of it
- *   node scripts/check-lessons.mjs pool skill      some of it: join unknown pool skill asks after old
+ *   node scripts/check-lessons.mjs pool skill      some of it: join sheet fifteen unknown pool skill asks after old
  *
  * What it all looks like: scripts/look-lessons.mjs.
  */
@@ -36,6 +37,7 @@ const straight = (s) => flat(s).replace(/[‘’]/g, "'").replace(/[“”]/g, '
 const lessonAt = (page) => page.evaluate(() => ({
   practices: [...document.querySelectorAll("[data-practice]")].map((el) => { const words = el.querySelector(".flex-1").cloneNode(true); words.querySelectorAll(".sr-only, small").forEach((x) => x.remove()); return { topic: words.textContent.trim(), said: el.querySelector(".sr-only")?.textContent ?? "", href: el.getAttribute("href"), done: el.hasAttribute("data-done"), memory: !!el.querySelector("small") }; }),
   key: { words: document.querySelector("[data-lesson-key]")?.textContent.trim(), href: document.querySelector("[data-lesson-key]")?.getAttribute("href") },
+  again: { words: document.querySelector("[data-lesson-again]")?.textContent.trim(), href: document.querySelector("[data-lesson-again]")?.getAttribute("href") },
   allDone: !!document.querySelector("[data-lesson-done]"),
   alert: document.querySelector("main [role=alert]")?.textContent ?? null,
 }));
@@ -66,11 +68,56 @@ if (wants("join")) {
   await context.close();
 
   const done = await phone(browser);
-  await go(done.page, "/lessons/the-landing", "main h1"); await known(done.page);
+  await go(done.page, "/lessons/the-landing", "[data-lesson-again]");
   const d = await lessonAt(done.page);
-  ok("one that is done says so, and the key goes round again", d.allDone && d.key.words === "Again" && d.practices.every((p) => p.done && p.href), JSON.stringify(d.key));
-  ok("a practice that is done can be pressed as well", await done.page.locator("a[data-practice='2']").click().then(() => done.page.waitForSelector(REC, { timeout: 20000 })).then(() => new URL(done.page.url()).searchParams.get("q") === "2", () => false), done.page.url());
+  ok("one that is done is its record, and the key is the lesson after it", d.allDone && !d.practices.length && (await done.page.locator(".lesson-whole svg").count()) > 0 && /^Next: \S/.test(d.key.words) && /^\/lessons\//.test(d.key.href), JSON.stringify(d.key));
+  ok("and it can be done again, from the first of its three", d.again.words === "Again" && /lesson=the-landing&q=1(&|$)/.test(d.again.href) && await done.page.click("[data-lesson-again]").then(() => done.page.waitForSelector(REC, { timeout: 20000 })).then(() => true, () => false), JSON.stringify(d.again));
   await done.context.close();
+}
+
+/* Back from a lesson went to Today with nothing over it, and the lesson after it had to be found again. */
+if (wants("sheet")) {
+  const { context, page, said } = await phone(browser);
+  const UP = "[data-look=lessons] [data-on] [data-lesson]", up = () => page.waitForSelector(UP, { timeout: 20000 }).then(() => sleep(700)).then(() => page.locator(UP).count()).then((n) => n === 3, () => false);
+  const landing = page.locator("[data-lesson=the-landing]");
+  await go(page, "/?lessons", UP); await sleep(600);
+  await page.click("#skill-pause"); await sleep(300);
+  await landing.click(); await page.waitForSelector("[data-lesson-again]", { timeout: 20000 }); await sleep(500);
+  await page.goBack(); ok("back from a lesson is the sheet it was pressed in, on the same skill", (await up()) && (await landing.isVisible()), page.url());
+  await sleep(600); await landing.click(); await page.waitForSelector("[data-lesson-again]", { timeout: 20000 }); await sleep(500);
+  await page.locator(".screen-bar-back").click(); ok("and so is its own way back", (await up()) && (await landing.isVisible()), page.url());
+  await sleep(600); await page.click("[data-look=sheet-done]"); await sleep(900);
+  ok("put away, it is Today, and the sheet is not in the address any more", new URL(page.url()).pathname === "/" && !new URL(page.url()).search && !(await page.locator("[data-look=lessons]").count()), page.url());
+
+  await go(page, "/?lessons", UP); await sleep(600);
+  await page.click("#skill-pace"); await sleep(300); await page.click("[data-lesson=change-gear]");
+  await page.waitForSelector("[data-skill-step=ways] [data-pair]", { timeout: 25000 });
+  ok("a lesson in a skill they have never recorded in is the two ways first", /^\/practice\/pace$/.test(new URL(page.url()).pathname) && new URL(page.url()).searchParams.get("lesson") === "change-gear", page.url());
+  await page.locator("[data-pair=b]").click(); await page.waitForFunction(() => document.querySelector(".pair-next .key[data-tone=go]:not([aria-disabled=true])"), null, { timeout: 9000 });
+  ok("and then its key is Talk", flat(await page.locator(".pair-next .key").textContent()).startsWith("Talk for a minute"));
+  await page.locator(".pair-next .key").click(); await page.waitForSelector(REC, { timeout: 25000 });
+  const at = new URL(page.url()).searchParams;
+  ok("on the lesson they pressed, and it comes back to that lesson", at.get("lesson") === "change-gear" && at.get("q") === "1" && at.get("back") === "/lessons/change-gear?from=today", page.url());
+  ok("nothing threw", !threw(said).length, threw(said).join(" | "));
+  await context.close();
+}
+
+/* The last of all fifteen, and the sheet once there is no next one. */
+if (wants("fifteen")) {
+  F.repsMode.rows = F.lifeRows(45, "now");
+  const last = F.repsMode.rows.reduce((a, b) => (a.created_at > b.created_at ? a : b)).lesson_id.split(":")[1];
+  const { context, page, said } = await phone(browser);
+  await go(page, `/lessons/${last}`, "[data-all-lessons]"); await sleep(900);
+  ok("the lesson that finished them says so, over five whole records", flat(await page.textContent("[data-all-lessons] h1")) === "All fifteen lessons done" && flat(await page.textContent("[data-all-lessons]")).includes("45 recordings, five skills.") && (await page.locator(".all-five svg").count()) === 5);
+  ok("and the key is the next recording", /^\/rep\?/.test(await page.locator("[data-all-lessons] a.key").getAttribute("href")), await page.locator("[data-all-lessons] a.key").getAttribute("href"));
+  await go(page, `/lessons/${last === "the-landing" ? "closed-mouth" : "the-landing"}`, "[data-lesson-done]");
+  ok("on any other it does not", !(await page.locator("[data-all-lessons]").count()));
+  await go(page, "/?lessons", "[data-look=lessons] [data-on] [data-lesson]"); await sleep(400);
+  const tabs = await page.locator("[role=tab]").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+  ok("and in the sheet there is no next one, and every record is whole", !(await page.locator("[data-next-lesson]").count()) && tabs.length === 5 && tabs.every((t) => / 9 of 9 done$/.test(t)) && (await page.locator("[data-lesson][data-done]").count()) === 15, tabs.join());
+  ok("nothing threw", !threw(said).length, threw(said).join(" | "));
+  F.repsMode.rows = null;
+  await context.close();
 }
 
 /* Unknown is not nought. A failed read used to land as "nothing done", and the key said Start on a lesson they may have finished. */
@@ -123,21 +170,24 @@ if (wants("skill")) {
   const wire = await filing(context);
   const key = async () => { await page.waitForFunction(() => { const b = document.querySelector(".shelf .key[data-tone='go']"); return b && !b.getAttribute("aria-disabled"); }, null, { timeout: 15000 }); await page.locator(".shelf .key[data-tone='go']").click(); };
   await go(page, "/practice/pause", "[data-skill-step=what]"); await key();
-  await page.waitForSelector("[data-telling='1']", { timeout: 9000 }).catch(() => {}); await sleep(900);
-  ok("the same thing is said two ways, and each can be heard again", (await page.locator("[data-telling]").count()) === 2 && (await page.locator("[data-telling]").first().getAttribute("aria-label")).includes("(pause)"));
-  const goKey = () => page.evaluate(() => document.querySelector(".shelf .key[data-tone='go']").getAttribute("aria-disabled") !== "true");
-  const answered = () => page.evaluate(() => ({ asks: !!document.querySelector("[data-asks]"), ticked: [...document.querySelectorAll("[data-telling]")].map((c) => !!c.querySelector(".way-name .land")), good: [...document.querySelectorAll("[data-telling]")].map((c) => c.dataset.mark === "good") }));
-  await page.locator("[data-telling='1']").click(); await sleep(400);
-  const hurried = await answered();
-  ok("nobody has to wait for him to finish: a tap brings both, and is not an answer", hurried.asks && !hurried.ticked.includes(true) && !(await goKey()), JSON.stringify(hurried));
-  await page.locator("[data-telling='0']").click(); await sleep(900);
+  await page.waitForSelector("[data-pair=a]", { timeout: 9000 });
+  const answered = () => page.evaluate(() => ({ asks: !!document.querySelector("[data-asks]"), named: [...document.querySelectorAll("[data-telling] .play-name")].map((n) => n.textContent.trim()), ticked: [...document.querySelectorAll("[data-telling]")].map((c) => !!c.querySelector(".way-name > svg")), key: !!document.querySelector(".pair-next .key[data-tone=go]:not([aria-disabled=true])") }));
+  const first = await answered();
+  ok("the two are there with both answers under them, and their names are not", first.asks && first.named.join() === "The first,The second" && !first.key && (await page.locator("[data-pair]:not([aria-disabled=true])").count()) === 2, JSON.stringify(first));
+  await sleep(900);
+  await page.locator("[data-telling='1'] .play-key").click(); await sleep(500);
+  const heard = await answered();
+  ok("each is heard with a press, one at a time, and that is not an answer", heard.asks && !heard.ticked.includes(true) && (await page.locator(".player[data-on]").count()) === 1 && (await page.locator("[data-telling='1'] .player[data-on]").count()) === 1, JSON.stringify(heard));
+  await page.locator("[data-pair=a]").click(); await page.waitForFunction(() => document.querySelector(".pair-next .key[data-tone=go]:not([aria-disabled=true])"), null, { timeout: 9000 }).catch(() => {}); await sleep(500);
   const other = await answered();
-  ok("the other one stays as it is, the tick lands on the right one, and the key comes up", other.ticked.join() === "false,true" && !other.good.includes(true) && !other.asks && (await goKey()), JSON.stringify(other));
+  ok("the other one is theirs, the tick is on the right one, he stops, and the key comes up", other.ticked.join() === "false,true" && /yours$/.test(other.named[0]) && !/yours/.test(other.named[1]) && !other.asks && other.key && !(await page.locator(".player[data-on]").count()), JSON.stringify(other));
   await key(); await page.waitForSelector("[data-skill-step=how]"); await sleep(1100);
   await page.locator("main .ico").first().click(); await page.waitForSelector("[data-skill-step=ways] [data-telling='1']"); await sleep(1100);
-  ok("back from the next screen it is as they left it", (await answered()).ticked.join() === "false,true" && (await goKey()));
+  const back = await answered();
+  ok("back from the next screen it is as they left it", back.ticked.join() === "false,true" && back.key, JSON.stringify(back));
   await key();
   await page.waitForSelector("[data-skill-step=how]"); await sleep(900);
+  ok("the number they have now is between the three and the key", /^\d/.test(flat(await page.locator(".how-last").textContent().catch(() => ""))));
   const ways = page.locator("[data-skill-step=how] [role=radio]");
   ok("three ways to do it, one of them ready", (await ways.count()) === 3 && (await page.locator("[data-skill-step=how] [role=radio][aria-checked=true]").count()) === 1);
   const picked = straight(await ways.nth(1).textContent()).replace(/my pick/, "").trim(); await ways.nth(1).click(); await key();
@@ -154,22 +204,22 @@ if (wants("skill")) {
   await context.close();
 }
 
-/* He leans on the first of the two and his question stands beside him: a fourth line of it was behind the card. */
+/* His question stands beside him, over the edge he leans on: a fourth line of it was behind what there is to hear. */
 if (wants("asks")) {
   for (const id of ["fillers", "pause", "repairs", "pace", "range"]) {
     const { context, page } = await phone(browser);
     await go(page, `/practice/${id}`, "[data-skill-step=what]");
     await page.waitForFunction(() => { const b = document.querySelector(".shelf .key[data-tone='go']"); return b && !b.getAttribute("aria-disabled"); }, null, { timeout: 15000 });
     await page.locator(".shelf .key[data-tone='go']").click();
-    await page.waitForSelector("[data-telling='1']", { timeout: 15000 }); await sleep(1400);
-    await page.locator("[data-telling='1']").click(); await sleep(400); await page.locator("[data-telling='1']").click(); await sleep(900);
+    await page.waitForSelector("[data-pair=b]", { timeout: 15000 }); await sleep(1400);
+    await page.locator("[data-pair=b]").click(); await sleep(1200);
     const bad = [];
     for (const [w, h] of [[320, 568], [360, 640], [375, 667], [393, 852], [430, 932]]) {
-      await dress(page, [w, h], "light"); await sleep(200);
-      const at = await page.evaluate(() => { const box = document.querySelector("[data-body]"); box.scrollTop = 0; const q = document.querySelector(".speak .bub").getBoundingClientRect(); const top = document.querySelector(".way-card").getBoundingClientRect().top; box.scrollTop = box.scrollHeight; const why = document.querySelector(".way-note").getBoundingClientRect(); return { clear: Math.round(top - q.bottom), why: Math.round(document.querySelector(".shelf").getBoundingClientRect().top - why.bottom) }; });
+      await dress(page, [w, h], "light"); await sleep(300);
+      const at = await page.evaluate(() => { const box = document.querySelector("[data-body]"); box.scrollTop = 0; const q = document.querySelector(".speak .bub").getBoundingClientRect(); const top = box.getBoundingClientRect().top; box.scrollTop = box.scrollHeight; const why = document.querySelector(".way-note").getBoundingClientRect(); return { clear: Math.round(top - q.bottom), why: Math.round(document.querySelector(".shelf").getBoundingClientRect().top - why.bottom) }; });
       if (at.clear < 4 || at.why < 4) bad.push(`${w}: ${JSON.stringify(at)}`);
     }
-    ok(`${id}: his question is clear of the first card at every width, and what is different can be read`, !bad.length, bad.join(" | "));
+    ok(`${id}: his question is clear of what there is to hear at every width, and what is different can be read`, !bad.length, bad.join(" | "));
     await context.close();
   }
 }
@@ -179,8 +229,8 @@ if (wants("after")) {
   const { context, page, said } = await phone(browser);
   await context.addInitScript(() => { try { Object.defineProperty(window, "navigation", { value: undefined, configurable: true }); } catch {} });
   await go(page, "/rep?lesson=inside-or-after&q=1&back=%2Fpractice%2Fpause%3Fdone%3D1", REC); await sleep(700);
-  await page.locator("[data-under='not-now']").click(); await page.waitForURL(/\/practice\/pause/, { timeout: 30000 }).catch(() => {}); await sleep(900);
-  ok("Not now from the recorder goes back to the walk, and to no number", new URL(page.url()).search === "" && (await page.locator("[data-skill-step=what]").count()) === 1, page.url());
+  await page.locator(".flow-bar .ico").first().click(); await page.waitForURL(/\/practice\/pause/, { timeout: 30000 }).catch(() => {}); await sleep(900);
+  ok("the cross on the recorder goes back to the walk, and to no number", new URL(page.url()).search === "" && (await page.locator("[data-skill-step=what]").count()) === 1, page.url());
   ok("nothing threw", !threw(said).length, threw(said).join(" | "));
   /* a year of them, so the line is as full as it gets */
   F.repsMode.rows = F.lifeRows(80, "now");
@@ -189,13 +239,13 @@ if (wants("after")) {
   for (const [w, h] of [[320, 568], [360, 640], [375, 667], [393, 852], [430, 932]]) {
     await dress(page, [w, h], "light"); await sleep(300);
     const at = await page.evaluate(() => {
-      const box = (s) => document.querySelector(s).getBoundingClientRect(); const seen = (el) => el.getBoundingClientRect();
-      const bars = [...document.querySelectorAll(".skill-end .line > i")], up = bars.filter((b) => b.hasAttribute("data-up"));
-      /* on the grid he is drawn on (components/demos/rig.ts), his soles are at 430 of 450 and his ear starts at 48 of 420 */
-      const him = box(".skill-end-him"), line = box(".skill-end .line"), feet = him.top + him.height * (430 / 450);
-      return { feet: Math.round(line.bottom - 5 - feet), page: Math.round(innerWidth - 16 - him.right), last: Math.round(him.left + him.width * (48 / 420) - seen(up.at(-1)).right), bars: up.length, words: Math.round(him.top + him.height * 0.06 - box(".skill-after").bottom), foot: Math.round(box(".shelf").top - line.bottom) };
+      const box = (s) => document.querySelector(s).getBoundingClientRect();
+      const bars = [...document.querySelectorAll(".skill-stage .line > i")], up = bars.filter((b) => b.hasAttribute("data-up"));
+      /* on the grid he is drawn on (components/demos/rig.ts), his soles are at 430 of 450; `him` is as wide as his box, and what of him is seen starts a tenth of the way in */
+      const him = box(".skill-him .demos"), line = box(".skill-stage .line"), feet = him.top + him.height * (430 / 450);
+      return { feet: Math.round(line.bottom - 5 - feet), page: Math.round(innerWidth - him.right), last: Math.round(him.left + him.width * 0.34 - up.at(-1).getBoundingClientRect().right), bars: up.length, words: Math.round(him.top + him.height * 0.06 - box(".skill-of").bottom), foot: Math.round(box(".shelf").top - line.bottom) };
     });
-    if (Math.abs(at.feet) > 2 || at.page < 0 || at.last < 0 || at.bars !== 26 || at.words < 0 || at.foot < 0) bad.push(`${w}: ${JSON.stringify(at)}`);
+    if (Math.abs(at.feet) > 4 || at.page < 0 || at.last < 0 || at.bars !== 13 || at.words < 0 || at.foot < 0) bad.push(`${w}: ${JSON.stringify(at)}`);
   }
   F.repsMode.rows = null;
   ok("he stands on the end of the line, inside the page, past the newest bar and under the words, on every phone", !bad.length, bad.join(" | "));

@@ -41,7 +41,7 @@ const watch = () =>
   page.evaluate(async () => {
     const pg = () => document.querySelector("[data-page]");
     const nums = () =>
-      [...(pg()?.querySelectorAll(".tabular-nums, .huge, .log-n, .today-top, .you-line, .you-facts b, .skill-n > b") ?? [])].map((n) => n.textContent?.trim()).join("|");
+      [...(pg()?.querySelectorAll(".tabular-nums, .huge, .log-n, .today-top, .you-line, .you-tail-says, .skill-n > b") ?? [])].map((n) => n.textContent?.trim()).join("|");
     const frames = [];
     let entrances = 0;
     const t0 = performance.now();

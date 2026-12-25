@@ -353,20 +353,6 @@ export function carryCue(p: {
 
 /* ---- the words ---------------------------------------------------------- */
 
-/** What a cue asks for, where that is shorter than its title (lib/cue-words.ts): one line at the foot of what he heard. */
-const SAID: Partial<Record<CueKind, string>> = {
-  filled: "Keep pauses silent",
-  unheld: "Finish, then pause",
-  restarts: "Pause, then finish",
-  fast: "Pause at full stops",
-  slow: "Keep sentences moving",
-};
-
-/** The one thing to do tomorrow, said whole: "Pause where “like” was." It names the word even where his line just did (#493): "a pause instead" sends the reader back a line. */
-export function cueShortSentence(cue: Pick<Cue, "kind" | "word">): string {
-  return `${SAID[cue.kind] ?? cueTitle(cue)}.`;
-}
-
 /* ---- the warm-up -------------------------------------------------------- */
 
 /** A sentence to say with the cue applied, where the take gave none of its own. */

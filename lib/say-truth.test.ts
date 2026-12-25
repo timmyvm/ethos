@@ -4,7 +4,6 @@ import {
   DUE_A_DAY,
   SAY_LIMITED,
   afterTest,
-  emptyLine,
   checkLine,
   freshState,
   markIn,
@@ -189,22 +188,18 @@ describe("a merged pair keeps its state whichever row is left", () => {
 });
 
 describe("a saved phrase said never costs what to do tomorrow (#509)", () => {
-  it("stands under it, in the place of a new better way to say something and of nothing else", () => {
-    const src = readFileSync("components/result/Heard.tsx", "utf8");
-    const next = src.indexOf("{next ? (");
-    const proof = src.indexOf("{proof ? (");
-    expect(next).toBeGreaterThan(-1);
-    expect(proof).toBeGreaterThan(next);
-    expect(src.indexOf(") : better ? (")).toBeGreaterThan(proof);
-    expect(src.slice(next, proof)).not.toMatch(/proof/);
+  it("has the screen to itself, and the cue is carried to tomorrow’s recorder all the same", () => {
+    const flow = readFileSync("components/result/ResultFlow.tsx", "utf8");
+    const cue = flow.slice(flow.indexOf("const [cue] = useState("), flow.indexOf("const cueNext = "));
+    expect(cue).toContain("carryCue({");
+    expect(cue).not.toMatch(/proof|proved/);
+    expect(flow.slice(flow.indexOf("const cueNext = "))).toMatch(/if \(cueNext\) onCue\(cueNext\);/);
   });
 });
 
-describe("the lines a list taken off reads", () => {
-  it("never calls the next one the first to someone who had a list", () => {
-    expect(emptyLine(false)).toBe("Your first one comes from today’s recording.");
-    expect(emptyLine(true)).toBe("Your next one comes from today’s recording.");
-    for (const l of [emptyLine(false), emptyLine(true), SAY_LIMITED, nextTestLine("2026-11-18", "2026-11-18")]) {
+describe("the lines that say when", () => {
+  it("say it without a dash or a word nobody says aloud", () => {
+    for (const l of [SAY_LIMITED, nextTestLine("2026-11-18", "2026-11-18"), nextTestLine("2026-11-20", "2026-11-18")]) {
       expect(l).not.toMatch(/—|–/);
       expect(l).not.toMatch(/\b(gym|workout|drill|reps?|training|lexicon)\b/i);
     }

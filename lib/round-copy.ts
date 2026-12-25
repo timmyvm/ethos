@@ -10,7 +10,7 @@
  */
 
 import { gameLevel, type Game, type LevelN } from "./games";
-import type { LadderRow, LadderState } from "./ladder";
+import type { LadderState } from "./ladder";
 import { BEAT_MIN_S, HELD_MIN_S, MIN_WORDS_TO_SCORE } from "./metrics";
 import { DEAD_AIR_S } from "./pause-quality";
 import type { RewardMoment } from "./rewards";
@@ -23,10 +23,7 @@ import {
   type InterviewRound,
   type QaRound,
   type RushRound,
-  type StoppedBy,
 } from "./round";
-import { asTitle } from "./title";
-import { XP_PER_RECORDING, xpForTake } from "./xp";
 
 // --- numbers as the screen writes them ---------------------------------
 
@@ -74,7 +71,7 @@ export interface RoundReveal {
 }
 
 /**
- * The cut-in that decides a Q&A round: the first one not held, else the
+ * The cut-in that decides a round of Interrupted: the first one not held, else the
  * shortest held. Null when he never got in.
  */
 export function decidingCutIn(round: QaRound | InterviewRound): CutInFact | null {
@@ -86,7 +83,7 @@ export function decidingCutIn(round: QaRound | InterviewRound): CutInFact | null
 }
 
 /**
- * A cut-in's silence in seconds, as every Q&A surface writes it: to the
+ * A cut-in's silence in seconds, as every surface of it writes it: to the
  * tenth, or to the hundredth where the tenth would round it onto the
  * line its verdict is judged against (#494 review). A 0.77s pause is too
  * short and reads "0.77s", never "0.8s", where held starts; a 3.52s one
@@ -108,7 +105,7 @@ function gapNumber(f: CutInFact): string {
   return gapSecs(f);
 }
 
-/** What a Q&A verdict says under its number (F, "Every new string"). */
+/** What an Interrupted verdict says under its number (F, "Every new string"). */
 function verdictLine(f: CutInFact): string | null {
   switch (f.verdict) {
     case "breath":
@@ -133,7 +130,7 @@ function firstAim(game: Game, level: LevelN): number | null {
   return gameLevel(game, level).cutIns[0]?.[0] ?? null;
 }
 
-function qaReveal(game: Game, round: QaRound, heldRun: number): RoundReveal {
+function qaReveal(game: Game, round: QaRound): RoundReveal {
   const fired = round.cutIns.filter((f) => f.at !== null);
   const stoppedAt = round.lastWord ?? round.durationS;
   if (fired.length === 0) {
@@ -169,8 +166,6 @@ function qaReveal(game: Game, round: QaRound, heldRun: number): RoundReveal {
     line = `You stopped ${Math.round(last.spokeAfter ?? 0)}s after he cut in.`;
   } else if (fired.length > 1) {
     line = `Both held: ${fired.map((x) => secs(x.gap ?? 0)).join(" and ")}.`;
-  } else if (heldRun >= 2) {
-    line = `You’ve held ${heldRun} in a row.`;
   } else if (f.cleanAfter !== null && f.cleanAfter >= 1) {
     /* Its subject named (the #427 review: "after it" pointed at nothing
        once the line stood apart from the number). */
@@ -263,125 +258,18 @@ function interviewReveal(round: InterviewRound): RoundReveal {
   };
 }
 
-/**
- * The round's words. `heldRun` is how many Q&A rounds in a row,
- * this one included, held every cut-in (`heldInARow`).
- */
-export function roundReveal(game: Game, round: GameRound, heldRun = 0): RoundReveal {
-  if (round.game === "qa") return qaReveal(game, round, heldRun);
+/** The round's words, and whether it was won. */
+export function roundReveal(game: Game, round: GameRound): RoundReveal {
+  if (round.game === "qa") return qaReveal(game, round);
   if (round.game === "rush") return rushReveal(round);
   return interviewReveal(round);
 }
 
-/**
- * Q&A rounds in a row, newest back, that held every cut-in that came.
- * A round he never got into is skipped; the first that did not hold ends
- * the run. `rows` in any order.
- */
-export function heldInARow(rows: readonly LadderRow[]): number {
-  const qa = rows
-    .filter((r) => r.round?.game === "qa")
-    .map((r) => ({ t: new Date(r.created_at).getTime(), round: r.round as QaRound }))
-    .filter((x) => Number.isFinite(x.t))
-    .sort((a, b) => b.t - a.t);
-  let n = 0;
-  for (const { round } of qa) {
-    const fired = round.cutIns.filter((f) => f.at !== null);
-    if (fired.length === 0) continue;
-    if (!fired.every((f) => f.verdict === "held")) break;
-    n++;
-  }
-  return n;
-}
-
-// --- the XP line ---------------------------------------------------------
-
-/** XP a recording pays, the server's own figure (lib/xp.ts, #485). */
-export { XP_PER_RECORDING };
-
-/** "×2", "×2.5", "×1.88". */
-function times(m: number): string {
-  return `×${Math.round(m * 100) / 100}`;
-}
-
-/**
- * The XP line that closes a round: what was paid ("+20 XP") and
- * what multiplied it ("×2 for the cut-in"), from the stored multiplier
- * and mods. No note at ×1. What was paid is the server's own figure
- * (`paid`, the answer's `xp`), else what the take's stars pay (lib/xp.ts
- * `xpForTake`) for a reply kept from before #510. A round that earned no
- * star paid nothing, and nothing is said of XP: null (#510).
- */
-export function xpLine(p: {
-  gameId: GameRound["game"];
-  xpMultiplier: number;
-  mods: readonly string[];
-  level: LevelN;
-  /** The take's measured stars. */
-  stars: number;
-  /** What the server says it paid (`AnalyzeResponse.xp`), when it says. */
-  paid?: number;
-}): { amount: string; note: string | null } | null {
-  const mult = Number.isFinite(p.xpMultiplier) && p.xpMultiplier > 0 ? p.xpMultiplier : 1;
-  const paid = typeof p.paid === "number" && Number.isFinite(p.paid) ? p.paid : xpForTake(p.stars, mult);
-  if (!(paid > 0)) return null;
-  const amount = `+${Math.round(paid)} XP`;
-  if (Math.abs(mult - 1) < 0.005) return { amount, note: null };
-  const why: string[] = [];
-  for (const id of p.mods) {
-    if (id === "interrupt") why.push(p.gameId === "interview" ? "the follow-up" : "the cut-in");
-    else if (id === "tight") why.push("the tight timer");
-    else if (id === "crowd") why.push("the crowd");
-    else if (id === "no-notes") why.push("no notes");
-  }
-  const at = p.level > 1 ? ` at level ${p.level}` : "";
-  if (why.length) return { amount, note: `${times(mult)} for ${why.join(" and ")}${at}` };
-  return { amount, note: p.level > 1 ? `${times(mult)} for level ${p.level}` : times(mult) };
-}
-
 // --- the walk around it -------------------------------------------------
-
-/**
- * The scoring wait's one line (F7), from what the phone knows at Stop:
- * when Demos cut in, or who stopped the clock. Null for a recording that
- * is not a game.
- */
-export function waitFact(p: {
-  gameId: string | null;
-  /** The level stages a cut-in (Q&A, Interview's follow-up). */
-  cutInStaged: boolean;
-  cutIns: readonly number[];
-  stoppedBy: StoppedBy;
-  seconds: number;
-}): string | null {
-  if (!p.gameId) return null;
-  if (p.cutInStaged) {
-    const at = [...p.cutIns].sort((a, b) => a - b).slice(0, 2);
-    if (at.length === 0) return "Demos didn’t get in.";
-    return `Demos cut in at ${at.map(clock).join(" and ")}.`;
-  }
-  return p.stoppedBy === "clock"
-    ? `The clock stopped it at ${clock(p.seconds)}.`
-    : `You stopped it at ${clock(p.seconds)}.`;
-}
-
-/**
- * The cut-ins the wait marks on the wave (F7): a game round's, where the
- * fact line above says when he cut in and the results mark them again.
- * A plain take with the Interruption mod marks none, since nothing on
- * its wait or its results would explain the tick (regression review,
- * today F2).
- */
-export function waitTicks(p: {
-  gameId: string | null;
-  cutIns: readonly number[];
-}): readonly number[] {
-  return p.gameId ? p.cutIns : [];
-}
 
 /** What the last step's Tomorrow says for a game round (M5). */
 interface LadderView {
-  /** "Q&A, level 2". */
+  /** "Interrupted, level 2". */
   head: string;
   /** "1 of 2 counted. One more on another day opens level 3." */
   line: string;
@@ -431,7 +319,7 @@ export function ladderView(
   let moment: RewardMoment | null = null;
   if (before && after.mastered && !before.mastered) {
     moment = {
-      headline: `${game.name} mastered`,
+      headline: `${game.name}, mastered`,
       detail: "Three days at level 3, three stars each.",
     };
   } else if (before && after.open > before.open) {
@@ -475,38 +363,4 @@ export function bestMoment(p: {
         ? `${a} in a row, past your ${b}`
         : `${a}, past your ${p.before}`;
   return { headline: "Best round yet", detail };
-}
-
-// --- the ask after the taste (plan 13) ----------------------------------
-
-/** The sheet's second line after a free round of a Premium game. */
-export const TASTE_LINE = "Play it any day.";
-
-/**
- * The Premium sheet's headline after today's free round of a Premium game:
- * the game, the level and that round's real number. "Speed rush, level 1.
- * 2.6s to spare." With no number to give it is the game and the level
- * alone, one sentence, and a title of one sentence takes no full stop
- * (#454).
- */
-export function tasteHeadline(game: Game, round: GameRound | null): string {
-  const lead = `${game.name}, level ${round?.level ?? 1}.`;
-  if (!round || round.lastWord === null || !round.scorable) return asTitle(lead);
-  if (round.game === "rush") {
-    return round.stoppedBy === "you"
-      ? `${lead} ${secs(round.spare ?? 0)} to spare.`
-      : `${lead} Last word at ${clockTenth(round.lastWord)}.`;
-  }
-  if (round.game === "interview") {
-    return round.inWindow
-      ? `${lead} ${clock(round.lastWord)} inside the window.`
-      : `${lead} Finished at ${clock(round.lastWord)}.`;
-  }
-  const f = decidingCutIn(round);
-  return f && f.gap !== null ? `${lead} ${gapSecs(f)} after he cut in.` : asTitle(lead);
-}
-
-/** Once per game, ever, on this device (localStorage). */
-export function tasteKey(gameId: string): string {
-  return `ethos.taste.${gameId}`;
 }

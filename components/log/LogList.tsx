@@ -1,8 +1,7 @@
 "use client";
 
-import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { memo, startTransition, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { LogRow, mid, useOpening } from "@/components/log/LogRow";
-import { still } from "@/components/press/still";
 import type { Pool } from "@/content/portfolio";
 import { fetchSaidBetween, heldSaidBetween, type RepSpine } from "@/lib/client-data";
 import type { Said } from "@/lib/life";
@@ -12,7 +11,7 @@ import { curly } from "@/lib/typeset";
 /** A recording as the list has it: the spine's row, or its whole read where the newest ninety hold it. */
 export type LogRep = RepSpine & { round?: unknown };
 
-/** Rows drawn and read together. Off the screen a stretch of them costs nothing (`.log-stretch`), and its grooves are not worked out until it is near. */
+/** Rows read together. Their grooves are not worked out until they are near. */
 const STRETCH = 12;
 /** How near is near: a screen or so, so a thumb never gets there first. */
 const NEAR = "900px 0px";
@@ -44,11 +43,10 @@ interface Shared {
   beaten: ReadonlySet<string>;
   dayOne: string | null;
   landed: string | null;
-  found: string | null;
   onOpen: () => void;
 }
 
-const Stretch = memo(function Stretch({ rows, first, ...s }: Shared & { rows: readonly LogRep[]; /** on the screen as the page opens */ first: boolean; /** their month is named over them */ dated: boolean }) {
+const Stretch = memo(function Stretch({ rows, first, ...s }: Shared & { rows: readonly LogRep[]; /** on the screen as the page opens */ first: boolean; /** their month is named over them, or that they are day one's */ under: "month" | "day 1" | null }) {
   const el = useRef<HTMLUListElement>(null);
   const near = useNear(el, first);
   /* Past the newest ninety a recording's pauses and ums have not been read: this stretch's are, as it comes near. */
@@ -63,7 +61,7 @@ const Stretch = memo(function Stretch({ rows, first, ...s }: Shared & { rows: re
     return () => { live = false; };
   }, [missing, from, to]);
   return (
-    <ul ref={el} role="list" className="log-stretch" style={{ "--n": rows.length } as CSSProperties}>
+    <ul ref={el} role="list" className="log-stretch">
       {rows.map((r) => (
         <li key={r.id}>
           <Recording r={r} of={near ? (s.said.get(r.id) ?? older?.find((o) => o.id === r.id) ?? null) : null} {...s} />
@@ -74,9 +72,11 @@ const Stretch = memo(function Stretch({ rows, first, ...s }: Shared & { rows: re
 });
 
 /** What a row says about one recording. */
-function Recording({ r, of, order, pool, now, best, beaten, dayOne, landed, found, dated, onOpen }: Omit<Shared, "said" | "read"> & { r: LogRep; of: Said | null; dated: boolean }) {
+function Recording({ r, of, order, pool, now, best, beaten, dayOne, landed, under, onOpen }: Omit<Shared, "said" | "read"> & { r: LogRep; of: Said | null; under: "month" | "day 1" | null }) {
   const title = curly(recordingTopic(r, pool));
-  const day = dayWords(r.created_at, now);
+  /* the month over it has said the year */
+  const dated = under === "month" && new Date(r.created_at).getFullYear() !== now.getFullYear();
+  const day = dayWords(r.created_at, now, dated);
   /* one too short to score says so, and is not counted; one that has no number for another reason says that */
   const short = r.scorable === false && r.ethos_index === null;
   const more = short ? "too short to score" : r.ethos_index === null ? "not scored" : null;
@@ -89,17 +89,16 @@ function Recording({ r, of, order, pool, now, best, beaten, dayOne, landed, foun
       id={r.id}
       onOpen={onOpen}
       title={title}
-      day={dated && new Date(r.created_at).getFullYear() !== now.getFullYear() ? dayWords(r.created_at, now, true) : day}
-      more={more}
-      index={r.ethos_index}
+      under={[isFirst && under !== "day 1" ? `Day 1, ${mid(day)}` : day, more].filter(Boolean).join(", ")}
+      proud={isBest ? "your best" : null}
+      number={r.ethos_index === null ? null : String(r.ethos_index)}
       dayOne={isFirst}
       best={isBest}
-      beaten={won}
-      of={of}
+      won={won}
+      of={won && of ? { ...of, beaten: true } : of}
       no={order.get(r.id)}
       off={short}
       arriving={r.id === landed}
-      found={r.id === found}
       label={`${title}, ${isFirst ? `Day 1, ${mid(day)}` : day}, ${more ?? `Ethos ${r.ethos_index}`}${won ? ", beaten" : ""}${isBest ? ", your best" : ""}`}
     />
   );
@@ -112,7 +111,7 @@ function stretches<T>(rows: readonly T[]): T[][] {
 }
 
 /** Which month has the bar of the page over it, for the bar to say: the list is long, and it is the same all the way down. */
-function useMonth(el: RefObject<HTMLElement | null>, months: readonly LogMonth<LogRep>[], tell: (name: string | null) => void) {
+function useMonth(el: RefObject<HTMLElement | null>, months: readonly LogMonth<LogRep>[], whole: boolean, tell: (name: string | null) => void) {
   const say = useRef(tell);
   say.current = tell;
   const names = months.map((m) => m.key).join();
@@ -128,71 +127,59 @@ function useMonth(el: RefObject<HTMLElement | null>, months: readonly LogMonth<L
     }, { rootMargin: `-${under}px 0px -${Math.max(0, window.innerHeight - under - 1)}px 0px` });
     parts.forEach((p) => watch.observe(p));
     return () => watch.disconnect();
-  }, [el, names]);
+  }, [el, names, whole]);
   useEffect(() => () => say.current(null), []);
 }
 
-/** Every recording, newest first, a month at a time. */
-export function LogList({ list, waiting, older, onMonth, ...s }: Omit<Shared, "found" | "dayOne"> & { list: Listed<LogRep>; found: string | null; onMonth: (name: string | null) => void; /** what stands before the months: one that is still to be sent */ waiting?: ReactNode; /** what stands where the free plan's days run out */ older?: ReactNode }) {
+/** Rows that are drawn with the page: two screens of them. */
+const AT_ONCE = 2 * STRETCH;
+/** And the rest when the line over them has stood up (app/globals.css .log-line): drawn in the middle of that, a year of rows stops it half way. */
+const LINE_UP_MS = 520;
+
+/**
+ * Every recording, newest first, a month at a time.
+ *
+ * A year of them is a lot to draw in one go, and nobody can see more than six. So the first two
+ * screens come with the page, and the rest behind it, a moment later: unless somebody is on their
+ * way to the middle of it (`deep`), who has to find all of it there.
+ */
+export function LogList({ list, turn, deep, older, onMonth, ...s }: Omit<Shared, "dayOne"> & { list: Listed<LogRep>; /** what the list begins at: another one is another list */ turn: string; deep: boolean; onMonth: (name: string | null) => void; /** what stands where the free plan's days run out */ older?: ReactNode }) {
   const { rows, first, dayOne } = list;
+  const [opened] = useState(turn);
+  const [rest, setRest] = useState(false);
+  useEffect(() => { const id = window.setTimeout(() => startTransition(() => setRest(true)), LINE_UP_MS); return () => window.clearTimeout(id); }, []);
+  const drawnFor = useDeferredValue(turn, "");
+  const whole = rows.length <= AT_ONCE || (deep && turn === opened) || (rest && drawnFor === turn);
   const months = useMemo(() => byMonth(rows, s.now).map((m) => ({ ...m, parts: stretches(m.rows) })), [rows, s.now]);
   const alone = useMemo(() => (first ? [first] : null), [first]);
   const shared = { ...s, dayOne };
   /* one month needs no name */
   const named = months.length > 1;
   const el = useRef<HTMLDivElement>(null);
-  useMonth(el, months, onMonth);
+  /* All of it is laid out once, so that somebody who comes back to the middle of it comes back to the same row. After that, what is off the screen costs nothing (app/globals.css). */
+  useEffect(() => {
+    let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(() => { if (el.current) el.current.dataset.laid = ""; }); });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  useMonth(el, months, whole, onMonth);
   const opening = useOpening(rows[0]?.id);
   let drawn = 0;
   return (
-    <div ref={el} onPointerDown={opening}>
-      {waiting}
-      {months.map((m) => (
-        <div key={m.key} data-month={named ? m.name : undefined}>
+    <div ref={el} className="log-all" onPointerDown={opening}>
+      {months.map((m) => (!whole && drawn >= AT_ONCE ? null : (
+        <div key={m.key} className="log-part" data-month={named ? m.name : undefined}>
           {named ? <h3 className="log-month">{m.name}</h3> : null}
           {m.parts.map((part) => {
+            if (!whole && drawn >= AT_ONCE) return null;
             const near = drawn < STRETCH;
             drawn += part.length;
-            return <Stretch key={part[part.length - 1].id} rows={part} first={near} dated={named} {...shared} />;
+            return <Stretch key={part[part.length - 1].id} rows={part} first={near} under={named ? "month" : null} {...shared} />;
           })}
         </div>
-      ))}
-      {older}
-      {alone ? <Stretch rows={alone} first={months.length === 0} dated={false} {...shared} /> : null}
+      )))}
+      {/* the first thing they ever said, which everybody can open whatever they pay, before the ones that are held back */}
+      {alone && whole ? <div className="log-part"><h3 className="log-month">Day 1</h3><Stretch rows={alone} first={months.length === 0} under="day 1" {...shared} /></div> : null}
+      {whole ? older : null}
     </div>
   );
-}
-
-/**
- * To one row, wherever it is. A long way is not travelled: the page is put a
- * screen short of it and rides in from there, so nothing is drawn only to be
- * passed. Then the keyboard is on it, and its record lands.
- */
-export function useGoTo(): [string | null, (id: string) => void] {
-  const [found, setFound] = useState<string | null>(null);
-  const go = useCallback((id: string) => {
-    const row = document.querySelector<HTMLElement>(`[data-rep="${CSS.escape(id)}"]`);
-    if (!row) return;
-    const box = row.getBoundingClientRect();
-    const tabs = document.querySelector("nav.tabs")?.getBoundingClientRect().height ?? 0;
-    const room = window.innerHeight - tabs;
-    const y = window.scrollY + box.top + box.height / 2 - room * 0.55;
-    const to = Math.max(0, Math.min(y, document.documentElement.scrollHeight - window.innerHeight));
-    setFound(null);
-    if (still()) window.scrollTo(0, to);
-    else {
-      const run = window.innerHeight * 1.4;
-      if (Math.abs(to - window.scrollY) > run) window.scrollTo(0, to - Math.sign(to - window.scrollY) * run);
-      window.scrollTo({ top: to, behavior: "smooth" });
-    }
-    /* once it has stopped moving */
-    let last = -1;
-    const settle = () => {
-      if (window.scrollY !== last) { last = window.scrollY; window.setTimeout(settle, 90); return; }
-      setFound(id);
-      row.focus({ preventScroll: true });
-    };
-    window.setTimeout(settle, 120);
-  }, []);
-  return [found, go];
 }

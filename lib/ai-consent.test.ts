@@ -28,13 +28,14 @@ const {
   agreeAiConsent,
   aiConsentHere,
   aiConsentMissing,
+  aiConsentSaid,
   askAiConsent,
   deviceConsentHeaders,
   hasAiConsent,
+  isAskingAiConsent,
+  watchAsking,
   isAiConsentRefusal,
-  markKeptForConsent,
   onAiConsentAsk,
-  takeKeptMark,
   withdrawAiConsent,
 } = await import("./ai-consent");
 
@@ -161,6 +162,17 @@ describe("the page's view of the yes", () => {
     expect(deviceConsentHeaders()).toEqual({ [AI_CONSENT_HEADER]: String(AI_CONSENT_VERSION) });
   });
 
+  it("says back what they said and when, from the account's record and nowhere else", async () => {
+    const at = "2026-12-03T09:00:00.000Z";
+    signedIn({ [AI_CONSENT_KEY]: { v: AI_CONSENT_VERSION, at } });
+    expect(await aiConsentSaid()).toEqual({ yes: true, at: Date.parse(at) });
+    signedIn({});
+    expect(await aiConsentSaid()).toEqual({ yes: false, at: null });
+    h.client = null;
+    window.localStorage.setItem("ethos.aiConsent", String(AI_CONSENT_VERSION));
+    expect(await aiConsentSaid()).toEqual({ yes: true, at: null });
+  });
+
   it("asks the server whether a yes is missing, and reads unknown as no", async () => {
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({ required: true, consent: false })));
     vi.stubGlobal("fetch", fetchMock);
@@ -186,6 +198,34 @@ describe("asking", () => {
     off();
     expect(await askAiConsent("hostile")).toBe(false);
     expect(seen).toEqual(["hostile"]);
+  });
+
+  /* The wait behind the question said "Still sending" fifteen seconds in, over "Nothing goes until you agree" (25 Dec, on the phone). */
+  it("says that the question is up until it is answered, for a wait behind it that is sending nothing", async () => {
+    const heard: boolean[] = [];
+    const stop = watchAsking(() => heard.push(isAskingAiConsent()));
+    let answer: (yes: boolean) => void = () => {};
+    const off = onAiConsentAsk(() => new Promise((r) => { answer = r; }));
+    const asked = askAiConsent("recorder");
+    expect(isAskingAiConsent()).toBe(true);
+    answer(true);
+    await asked;
+    expect(isAskingAiConsent()).toBe(false);
+    expect(heard).toEqual([true, false]);
+    off();
+    stop();
+  });
+
+  it("a sheet that asks in its own place has the question while it is up, and the page's gate has it back after", async () => {
+    const seen: string[] = [];
+    const gate = onAiConsentAsk(async () => { seen.push("gate"); return true; });
+    const sheet = onAiConsentAsk(async () => { seen.push("sheet"); return true; });
+    await askAiConsent("words");
+    sheet();
+    await askAiConsent("recorder");
+    gate();
+    expect(seen).toEqual(["sheet", "gate"]);
+    expect(await askAiConsent("recorder")).toBe(false);
   });
 });
 
@@ -226,26 +266,20 @@ describe("Agree and Withdraw", () => {
   });
 });
 
-describe("Today's one line after Not now", () => {
-  it("is marked once and read once", () => {
-    expect(takeKeptMark()).toBe(false);
-    markKeptForConsent();
-    expect(takeKeptMark()).toBe(true);
-    expect(takeKeptMark()).toBe(false);
-  });
-});
-
 describe("the sheet's words (COPY-RULES)", () => {
   const all = [
     ...Object.values(AI_CONSENT_COPY.title),
-    AI_CONSENT_COPY.lead,
+    ...AI_PROCESSORS.map((p) => p.line),
+    AI_CONSENT_COPY.word,
+    AI_CONSENT_COPY.wordToo,
+    AI_CONSENT_COPY.wordNo,
+    AI_CONSENT_COPY.first,
     AI_CONSENT_COPY.close,
     AI_CONSENT_COPY.privacy,
     AI_CONSENT_COPY.agree,
     AI_CONSENT_COPY.notNow,
     AI_CONSENT_COPY.failed,
     AI_CONSENT_COPY.retry,
-    AI_CONSENT_COPY.kept,
     AI_CONSENT_COPY.refused,
   ];
 
@@ -258,15 +292,22 @@ describe("the sheet's words (COPY-RULES)", () => {
     }
   });
 
-  it("puts no full stop on a title, and names both services in the body", () => {
+  /* Lighter, never vaguer (25 Dec): it lost a sentence and a heading's worth of height, and not one thing that anybody is agreeing to. */
+  it("puts no full stop on a title, and says who gets what, what comes of it, and that nothing goes before the yes", () => {
     for (const title of Object.values(AI_CONSENT_COPY.title)) expect(title).not.toMatch(/\.$/);
-    expect(AI_CONSENT_COPY.lead).toMatch(/two services\.$/);
-    // The one negation, in Help's own words (content/settings-help.ts).
-    const help = readFileSync("content/settings-help.ts", "utf8");
+    const [openai, anthropic] = AI_PROCESSORS.map((p) => p.line);
+    expect(openai).toMatch(/^OpenAI gets your voice\b.*words\.$/);
+    expect(anthropic).toMatch(/^Anthropic gets those words and your numbers\b.*feedback\.$/);
+    expect(AI_CONSENT_COPY.first).toBe("Nothing goes until you agree.");
+    // The one negation, in Help's own words (content/help.ts).
+    const help = readFileSync("content/help.ts", "utf8");
     expect(help).toContain(AI_CONSENT_COPY.close);
   });
 
-  it("fits Today's toast in one line at 320 (about 34 characters)", () => {
-    expect(AI_CONSENT_COPY.kept.length).toBeLessThanOrEqual(34);
+  /* There is one yes, kept once: agreeing to a sentence is agreeing to be scored, and the sheet a word is in says so. */
+  it("before a better word says what that one sends, and that it is the same yes", () => {
+    expect(AI_CONSENT_COPY.word).toMatch(/this sentence to Anthropic\.$/);
+    for (const { name } of AI_PROCESSORS) expect(AI_CONSENT_COPY.wordToo).toContain(name);
+    expect(AI_CONSENT_COPY.wordToo).toMatch(/^The same yes/);
   });
 });

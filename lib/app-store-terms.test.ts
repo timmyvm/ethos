@@ -3,9 +3,11 @@ import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { AppStoreTerms, TermsBilling, WebTerms } from "@/components/TermsBilling";
-import { NATIVE_CANCEL_ANSWER_TRIAL, TRIAL_CANCEL_SENTENCE } from "@/content/settings-help";
-import { APP_STORE_PLAN_TERMS, APP_STORE_TRIAL_TERMS, TERMS_HELD_LEADS, TERMS_HELD_SHAPES, heldShape, introReadOf, offerProduct, termsLinesFor } from "./app-store-terms";
+import { APP_STORE_PLAN_TERMS, APP_STORE_TRIAL_TERMS, TERMS_HELD_LEADS, TERMS_HELD_SHAPES, TRIAL_CANCEL_SENTENCE, heldShape, introReadOf, offerProduct, termsLinesFor } from "./app-store-terms";
+import { DAILY_GRANT } from "./metering";
 import { INTRO_READ_TIMEOUT_MS } from "./native-store";
+import { CANCEL_HELP } from "./paywall-v2-copy";
+import { MANAGE_COPY } from "./plan-view";
 import { FLOOR_MONTH, LADDER_CENTS, formatAud, totalForMonths } from "./pricing";
 
 /*
@@ -58,10 +60,9 @@ describe("the trial's lines", () => {
     );
   });
 
-  it("Cancelling: the way to cancel as before, then Help's own trial sentence, so the app says one thing", () => {
-    expect(cancelling.startsWith("In Ethos, Settings, Plan, Manage plan, then Manage subscription opens your Apple Account’s subscriptions, where you cancel. ")).toBe(true);
-    expect(cancelling.endsWith(TRIAL_CANCEL_SENTENCE)).toBe(true);
-    expect(NATIVE_CANCEL_ANSWER_TRIAL.endsWith(TRIAL_CANCEL_SENTENCE)).toBe(true);
+  it("Cancelling: the way there by the names that stand on it, then what a cancelled trial keeps", () => {
+    expect(cancelling).toBe(`In Ethos, Settings, Plan, then ${MANAGE_COPY.apple} opens your Apple Account’s subscriptions, where you cancel. ${TRIAL_CANCEL_SENTENCE}`);
+    expect(CANCEL_HELP).toContain(MANAGE_COPY.apple);
     expect(cancelling).not.toMatch(/stays on to the end of the month you've paid for/);
   });
 
@@ -181,6 +182,7 @@ describe("the web's terms (components/TermsBilling.tsx)", () => {
 
   it("the price of every month in a row, and the first year's total, from the prices we charge", () => {
     LADDER_CENTS.forEach((cents, i) => expect(said).toContain(`${i + 1 === FLOOR_MONTH ? `${FLOOR_MONTH} on` : i + 1} ${formatAud(cents)}`));
+    expect(said).toMatch(/Month Price 1 A\$12\.99/);
     expect(said).toContain(`Your first 12 months ${formatAud(totalForMonths(12))}`);
     expect(html).toMatch(/<caption[^>]*>Premium’s price for each month in a row on one plan<\/caption>/);
   });
@@ -189,7 +191,7 @@ describe("the web's terms (components/TermsBilling.tsx)", () => {
     for (const line of [
       "Renewal. The plan renews each month on the day you started it, until you cancel. In a shorter month it renews on the last day. Stripe charges your card on that day.",
       "Months in a row. Your price goes by the months you’ve paid in a row on one plan. From month 7 it stays at A$6.99 for as long as you keep it.",
-      "Cancelling. Cancel any time in the app: tap Premium on You, or Manage plan in Settings, then Cancel plan. Premium stays on to the end of the month you’ve paid for, then the plan ends. If a payment was declined, the plan ends as soon as you cancel, and the declined charge is cancelled.",
+      "Cancelling. Cancel any time: Settings, Plan, then Cancel Premium. Premium stays on to the end of the month you’ve paid for, then the plan ends. If a payment was declined, the plan ends as soon as you cancel, and the declined charge is cancelled.",
       "A declined payment. We retry it for about two weeks. Premium stays on while we do, and your plan keeps its month and its price. If the payment still fails, the plan ends.",
       "Starting again. If a plan ends, the next one starts at month 1, A$12.99.",
       "Price changes. If our prices change, we’ll email you at least 30 days before. A change never touches a month you’ve already paid for.",
@@ -199,10 +201,23 @@ describe("the web's terms (components/TermsBilling.tsx)", () => {
       expect(said).toContain(line);
   });
 
-  it("draws nothing priced before it knows where it is: the server's page has no price in it", () => {
+  it("draws nothing priced before it knows where it is: the server's page has no price in it, and all the room the prices will take", () => {
     const server = renderToStaticMarkup(createElement(TermsBilling));
     expect(server).toContain('data-terms-billing="unknown"');
-    expect(server).not.toMatch(/\$|\d\.\d\d/);
-    expect(server.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ")).toContain("The core loop is free. Coins, stars, streaks and scores are never for sale. You earn every one of them by practising.");
+    expect(server.replace(/<[^>]+>/g, " ")).not.toMatch(/\$|\d\.\d\d/);
+    expect(server).toContain('<div aria-busy="true"><table class="terms-prices" aria-hidden="true">');
+    /* row for row and point for point what comes, each a run of no-break spaces its words' length */
+    const shape = (h: string) => [h.match(/<tr>/g)!.length, h.match(/<li>/g)!.length];
+    expect(shape(server)).toEqual(shape(html));
+    expect(server).toContain(heldShape("Your first 12 months"));
+    expect(server.match(/skeleton-text/g)!.length).toBeGreaterThan(25);
+  });
+
+  it("says what is free from the meter's own number, before anything about money, and what money never buys", () => {
+    const server = renderToStaticMarkup(createElement(TermsBilling)).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    expect(DAILY_GRANT).toBe(3);
+    expect(server).toContain("Talking is free, and so are your first three numbers a day.");
+    expect(server).toContain("Coins, stars, days in a row and scores are never for sale. You earn every one of them by practising.");
+    expect(server).not.toMatch(/core loop|streaks/);
   });
 });

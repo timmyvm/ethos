@@ -128,9 +128,10 @@ describe("persistence", () => {
 });
 
 /*
- * There have been four walks, and a step counts in the one that stored it:
+ * There have been five walks, and a step counts in the one that stored it:
  * three pitch screens and six questions, no mark; the room's (layout 2); the
- * room's after #501 (layout 3); and today's (layout 4, lib/welcome-steps.ts).
+ * room's after #501 (layout 3); the one with a page between every two questions
+ * (layout 4, lib/welcome-steps.test.ts); and today's (layout 5).
  * Somebody who left an older one part way comes back to the first of today's
  * questions, or, once they had answered everything it had, to what it never
  * asked. Nobody lands past the end, and nobody lands on the landing who had
@@ -143,26 +144,26 @@ describe("a walk stored before today's", () => {
   afterEach(() => {
     delete (globalThis as { localStorage?: Storage }).localStorage;
   });
-  const goal = 3, routine = 8;
+  const goal = 2, daily = 6;
 
   it("layout 3: its door is the landing, its questions the first of today's, its plan and its account ask the minutes", () => {
-    expect([0, 1, 2, 3, 4, 5, 6, 7].map((n) => stepFromStore(n, 3))).toEqual([0, goal, goal, goal, goal, goal, routine, routine]);
+    expect([0, 1, 2, 3, 4, 5, 6, 7].map((n) => stepFromStore(n, 3))).toEqual([0, goal, goal, goal, goal, goal, daily, daily]);
   });
 
   it("layout 2 goes by the way layout 3 took it", () => {
-    expect([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => stepFromStore(n, 2))).toEqual([0, goal, goal, goal, goal, goal, goal, goal, goal, routine, routine]);
+    expect([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => stepFromStore(n, 2))).toEqual([0, goal, goal, goal, goal, goal, goal, goal, goal, daily, daily]);
   });
 
   it("and the first walk, whose pitch is the landing", () => {
     expect([0, 1, 2].map((n) => stepFromStore(n, undefined))).toEqual([0, 0, 0]);
     expect(stepFromStore(3, undefined)).toBe(goal); // the name
     expect(stepFromStore(9, undefined)).toBe(goal); // the beat
-    expect(stepFromStore(11, undefined)).toBe(routine); // the plan
-    expect(stepFromStore(12, undefined)).toBe(routine); // the account ask
+    expect(stepFromStore(11, undefined)).toBe(daily); // the plan
+    expect(stepFromStore(12, undefined)).toBe(daily); // the account ask
   });
 
   it("nothing stored by an older one lands past where the age has been asked for certain", () => {
-    for (const layout of [undefined, 1, 2, 3]) for (const n of [14, 99, 4000]) expect(stepFromStore(n, layout)).toBe(routine);
+    for (const layout of [undefined, 1, 2, 3]) for (const n of [14, 99, 4000]) expect(stepFromStore(n, layout)).toBe(daily);
   });
 
   it("reads an old store in today's steps, and moves it only once", () => {
@@ -192,7 +193,7 @@ describe("a walk stored before today's", () => {
   it("keeps a first recording they picked, and no other word for one", () => {
     writeOnboarding({ start: "real" });
     expect(readOnboarding().start).toBe("real");
-    localStorage.setItem("ethos.onboarding", JSON.stringify({ start: "level", unsure: "yes", walk: 4 }));
+    localStorage.setItem("ethos.onboarding", JSON.stringify({ start: "level", unsure: "yes", walk: 5 }));
     expect(readOnboarding()).toMatchObject({ start: null, unsure: false });
   });
 });

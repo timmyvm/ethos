@@ -1,38 +1,33 @@
 "use client";
 
-import { AnswerPicker, AskedPage, useKept } from "@/components/settings/AnswerPicker";
-import type { Option } from "@/components/press/Choices";
-import { cleanDaily, readDaily, saveDaily } from "@/lib/daily-goal";
-import { dailyValue } from "@/lib/settings-index";
-import { ASKS } from "@/lib/welcome-steps";
+import { Minutes } from "@/app/welcome/Minutes";
+import { AskedPage, useKept } from "@/components/settings/AnswerPicker";
+import { readOnboarding } from "@/lib/answers";
+import { readDaily, saveDaily, type Daily } from "@/lib/daily-goal";
+import { ASKS, firstSkill, inThreeMonths } from "@/lib/welcome-steps";
 
-/** What that much talking is, because nobody knows how long a minute is. */
-const LIKE = { 1: "a good answer", 2: "a toast", 3: "a pitch" } as const;
-const OPTIONS: Option[] = ([1, 2, 3] as const).map((n) => ({ id: String(n), label: dailyValue(n), aside: LIKE[n] }));
+/** The day it is, until the phone has said: the server's is another one, and the page it sends has room in it for a line with a date. */
+const SOME_DAY = new Date(2026, 11, 25);
 
 /**
- * Each day: the minutes somebody said they would talk (lib/daily-goal.ts). Today
- * counts up to it, and every sum worked out from it follows.
+ * Each day: the minutes somebody said they would talk (lib/daily-goal.ts), and what
+ * they come to in three months. Today counts up to it, and every sum worked out from
+ * it follows.
  */
 export default function DailyPage() {
   const [minutes, setMinutes] = useKept(readDaily);
+  const [skill] = useKept(() => firstSkill(readOnboarding().answers.pains));
+  const now = useKept(() => new Date())[0] ?? SOME_DAY;
   return (
-    <AskedPage back={{ href: "/settings", label: "Settings" }}>
-      <AnswerPicker
-        title="Each day"
-        say={ASKS.daily}
-        count={minutes ?? 0}
-        options={OPTIONS}
-        value={minutes === null ? null : String(minutes)}
-        onPick={(id) => {
-          const n = cleanDaily(id);
-          if (!n) return;
-          saveDaily(n);
-          setMinutes(n);
-        }}
-      >
-        Your minutes count up on Today. Stop short and nothing’s taken away.
-      </AnswerPicker>
+    <AskedPage<Daily>
+      title="Each day"
+      back={{ href: "/settings", label: "Settings" }}
+      say={ASKS.daily}
+      reply={minutes && inThreeMonths(minutes, now).say}
+      replies={([1, 2, 3] as const).map((n) => inThreeMonths(n, now).say)}
+      onPick={(n) => { saveDaily(n); setMinutes(n); }}
+    >
+      {(pick) => <Minutes label={ASKS.daily} minutes={minutes} skill={skill ?? "fillers"} now={now} onPick={(n) => { if (n !== minutes) pick(n); }} />}
     </AskedPage>
   );
 }

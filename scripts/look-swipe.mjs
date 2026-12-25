@@ -7,9 +7,9 @@
  * finger still down, then lets go and shoots the landing as a strip (0, 80,
  * 160, 240, 400ms): the look loop's motion step for a change no still can show.
  *
- * Against a BUILD, not `next dev`: a tab not opened yet slides in as its
- * prerendered first paint, which only a build has to give
- * (lib/tab-stand-in.ts).
+ * Against a BUILD, not `next dev`: a tab not opened yet slides in as it
+ * would open, with what the phone knows on it, which only a build draws
+ * (components/TabPictures.tsx).
  *
  *   export NEXT_DIST_DIR=.next-swipe NEXT_PUBLIC_SUPABASE_URL=http://supabase.local \
  *     NEXT_PUBLIC_SUPABASE_ANON_KEY=anon

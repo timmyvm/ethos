@@ -4,12 +4,12 @@ import {
   GAMES_LOG_HREF,
   GAMES_LOG_LABEL,
   LOG_VIEW_KEY,
+  askedFor,
   logViewSearch,
   readLogView,
   storedLogView,
   storeLogView,
 } from "./log-view";
-import { repSource } from "./test-stubs/rep-source";
 
 /** #486: the Log's switch, Daily and Games. */
 describe("which side the Log shows", () => {
@@ -74,6 +74,17 @@ describe("the phone's memory of the side", () => {
   });
 });
 
+describe("a recording it is asked to open at", () => {
+  it("is on Daily, whichever side was open last, and is in the address once", () => {
+    expect(askedFor("?at=rep-7")).toBe("rep-7");
+    expect([askedFor(""), askedFor("?at="), askedFor("?view=games")]).toEqual([null, null, null]);
+    expect(readLogView("?at=rep-7", "games")).toBe("daily");
+    expect(readLogView("?at=rep-7&view=games", null)).toBe("games");
+    expect(logViewSearch("?at=rep-7", "daily")).toBe("");
+    expect(logViewSearch("?at=rep-7&from=x", "games")).toBe("?from=x&view=games");
+  });
+});
+
 describe("the switch on the Log", () => {
   const page = readFileSync("app/history/page.tsx", "utf8");
   const control = readFileSync("components/log/LogSwitch.tsx", "utf8");
@@ -83,7 +94,9 @@ describe("the switch on the Log", () => {
     expect(control).toMatch(/value: "daily", label: "Daily"[\s\S]*value: "games", label: "Games"/);
     /* once, and outside both sides: a read that is out, failed or empty never moves it */
     expect(page.match(/<ScreenHeader title="Log"[^>]*\/>\n\s*<LogSwitch view=\{view\} onChange=\{setView\} \/>/g)).toHaveLength(1);
-    expect(page).toMatch(/view === "games" \? <GamesLog \/> : <DailyLog\b/);
+    expect(page.indexOf("<LogSwitch")).toBeLessThan(page.indexOf("<LogSides view={view}"));
+    /* and the number under it is one on both, so that turning from one to the other rolls it over */
+    expect(readFileSync("components/log/LogSides.tsx", "utf8").match(/<LogTop\b/g)).toHaveLength(1);
   });
 
   it("reads the address and the phone after mount, and writes both on a choice", () => {
@@ -96,17 +109,16 @@ describe("the switch on the Log", () => {
 
   it("draws the same row on both sides, because a round is a recording too", () => {
     expect(readFileSync("components/log/LogList.tsx", "utf8")).toContain("<LogRow");
-    expect(readFileSync("components/log/GamesLog.tsx", "utf8")).toContain("<LogRow");
+    expect(readFileSync("components/log/GamesList.tsx", "utf8")).toContain("<LogRow");
   });
 });
 
 /*
- * The Games side has a door where games are chosen (the row at the end of Games)
- * and where a round is finished (its results), each one tap away, under one name.
+ * The Games side has a door where games are chosen, the row at the end of Games: one tap away,
+ * and under a name that says what is behind it.
  */
-describe("the doors to the Log's Games side", () => {
+describe("the door to the Log's Games side", () => {
   const games = readFileSync("app/games/page.tsx", "utf8");
-  const rep = repSource();
 
   it("opens the Games side in one tap", () => {
     expect(GAMES_LOG_HREF.startsWith("/history?")).toBe(true);
@@ -123,12 +135,5 @@ describe("the doors to the Log's Games side", () => {
     const door = games.split("\n").find((l) => l.includes("href={GAMES_LOG_HREF}"))!;
     expect(door).toMatch(/<LinkRow\b/);
     expect(door).toContain("{GAMES_LOG_LABEL}");
-  });
-
-  it("is in a game's results, and leaves the way every way out of them does, so what is owed is still paid", () => {
-    const door = rep.split("\n").find((l) => l.includes("GAMES_LOG_HREF") && l.includes("<button"))!;
-    expect(door).toContain("{GAMES_LOG_LABEL}");
-    expect(door).toMatch(/\b(leave|exit)\(GAMES_LOG_HREF/);
-    expect(door).not.toMatch(/router\.|<Link/);
   });
 });

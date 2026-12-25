@@ -129,9 +129,9 @@ async function open(opts, { theme = "light", bfcache = false } = {}) {
 
 const googleBtn = (page) => page.getByRole("button", { name: /Continue with Google/ }).first();
 const enabled = async (loc) => loc.isEnabled();
-/** The page's title once it knows ("Signing you in…" is the callback still reading). */
+/** The page's title once it knows. While the callback is still reading, its title is a status (components/auth/Waiting.tsx), and that is not the answer. */
 const h1Text = async (page) => {
-  const h = page.locator("main h1").filter({ hasText: /[^…\s]\s*$/ }).first();
+  const h = page.locator('main h1:not(:has([role="status"]))').first();
   await h.waitFor({ timeout: 8000 }).catch(() => {});
   return plain(await h.textContent().catch(() => ""));
 };
@@ -165,12 +165,14 @@ for (const [path, who] of [["/signup", "none"], ["/signup", "anon"], ["/signin",
   await googleBtn(page).waitFor();
   ok(`${label}: the Google tap reaches Google`, await tapGoogle(page, seen), `authorize hits ${seen.authorize}`);
   if (who === "anon") ok(`${label}: an anonymous session LINKS rather than signing in fresh`, seen.link === 1, `link calls ${seen.link}`);
-  ok(`${label}: with Google open, the email is still a way in`, await enabled(page.getByRole("button", { name: "Continue with email", exact: true })));
+  /* one at a time: the one pressed stays down, the others go flat, and all of them come back with the page */
+  const other = page.getByRole("button", { name: "Continue with email", exact: true });
+  ok(`${label}: with Google open, the other way in is down`, !(await enabled(other)));
   for (const [signal, fire] of Object.entries(RETURNS)) {
     await fire(page);
     await sleep(120);
     const back = await enabled(googleBtn(page));
-    ok(`${label}: after the sheet closes (${signal}) Google can be pressed again`, back);
+    ok(`${label}: after the sheet closes (${signal}) Google can be pressed again, and so can the email`, back && (await enabled(other)));
     if (back) {
       ok(`${label}: and pressing it again goes to Google again (${signal})`, await tapGoogle(page, seen), `authorize hits ${seen.authorize}`);
     }
@@ -245,7 +247,7 @@ for (const [whose, guest, came] of [["the guest who left", "u1", true], ["somebo
   await h1Text(page);
   await page.waitForFunction(() => /tim@example\.com/.test(document.querySelector("main")?.innerText ?? ""), null, { timeout: 12000 }).catch(() => {});
   const says = plain(await page.locator("main").innerText().catch(() => ""));
-  ok(`callback, back from Google as ${whose}: ${came ? "it says that what they recorded came with them" : "it says nothing of anything having come"}`, /Account created for tim@example\.com\./.test(says) && /came with you/.test(says) === came, says.slice(0, 200));
+  ok(`callback, back from Google as ${whose}: ${came ? "it says that what they recorded came with them" : "it says nothing of anything having come"}`, /^You're in /.test(says) && (came ? /Your recording came with you\./.test(says) : /Account created for tim@example\.com\./.test(says) && !/came with you/.test(says)), says.slice(0, 200));
   await close();
 }
 
@@ -331,6 +333,8 @@ if (SHOTS) {
   const restored = (await page.evaluate(() => window.__pageshows)).includes(true);
   if (/:3123\b/.test(BASE) && !restored) console.log("      a dev server's page is not kept for Back: a fresh load was checked");
   else ok("back from Google, it is the same page they left, put back whole", restored);
+  /* a page that had to be loaded again has its keys down until it knows who this is */
+  for (let i = 0; i < 40 && !(await enabled(googleBtn(page))); i++) await sleep(200);
   ok("back from Google, the button can be pressed again", await enabled(googleBtn(page)));
   const left = seen.authorize;
   await googleBtn(page).click();

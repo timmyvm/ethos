@@ -1,20 +1,41 @@
 /**
- * One lesson, worked out (app/lessons/[id]/page.tsx draws it). No reads and no
- * React, so every state of the page is something a test can hold.
+ * The lessons, worked out: what pressing one opens, and its own page
+ * (app/lessons/[id]/page.tsx draws it). No reads and no React, so every state of it is
+ * something a test can hold.
  *
- * It is the sheet under Today's record grown up, so it counts what that sheet
- * counts (lib/life.ts), opens what a lesson pressed there opens (lib/next-practice.ts)
- * and asks what the recorder will ask: the topic beside a practice is the one that
- * is on the screen when it is pressed.
+ * It counts what the sheet of them counts (lib/life.ts) and asks what the recorder will
+ * ask: the topic beside a practice is the one that is on the screen when it is pressed.
  */
 
 import { settledPrompt, type Lesson } from "@/content/lessons";
 import type { Pool } from "@/content/portfolio";
 import type { TraitId } from "@/content/traits";
+import { withFrom, type From } from "./back-from";
 import { parsePracticeId } from "./lesson-progress";
-import { SKILLS, isOnRecord, lifeOf, type Filed } from "./life";
+import { isHum, isOnRecord, isWhole, lifeOf, type Filed, type Life, type Said } from "./life";
 import { lastTopicOf, practiceOf, talkOf, topicIdOf } from "./next-practice";
 import { repHref } from "./rep-config";
+
+/* --------------------------------------------------------- what a lesson opens */
+
+/** Nobody has recorded anything in this skill yet, this time round or any other. */
+export const isNewTo = (skill: TraitId, life: Pick<Life, "round" | "skills">): boolean => !life.round && !life.skills[skill];
+
+/**
+ * Where pressing a lesson goes, from the sheet of them and from the one before it. The
+ * first time somebody opens one in a skill they have never recorded in, that skill is
+ * taught first: the same thing said two ways, and then the recorder, on the lesson they
+ * pressed (app/practice/[trait]). After that it is the lesson's own page. What they have
+ * recorded says which of the two it is, and nothing is kept for it.
+ */
+export function lessonHref(lesson: Pick<Lesson, "id" | "trait">, life: Pick<Life, "round" | "skills">, from?: From): string {
+  return isNewTo(lesson.trait, life) ? withFrom(`/practice/${lesson.trait}?lesson=${lesson.id}`, from ?? "today") : withFrom(`/lessons/${lesson.id}`, from);
+}
+
+/** The sheet of them, open over Today (app/lessons/page.tsx). */
+export const SHEET = "/?lessons";
+
+/* ---------------------------------------------------------------- its own page */
 
 interface PracticeView {
   /** which of the three, from 1 */
@@ -51,14 +72,16 @@ function takesOf(filed: readonly Filed[], lessonId: string, n: number): Filed[] 
 }
 
 /**
- * Which of a lesson's three are done, as the sheet under the record counts them:
- * this time round, and all of them for as long as the last of the forty five is
- * still the last thing they said.
+ * Which of a lesson's three are done, as the sheet counts them: this time round, and all
+ * of them for as long as the last of the forty five is still the last thing they said.
  */
-export function doneOf(filed: readonly Filed[], lesson: Lesson): number[] {
-  const life = lifeOf(filed);
-  const whole = life.round > 0 && SKILLS.every((k) => !life.skills[k.id]);
-  return whole ? lesson.practices.map((_, i) => i + 1) : life.practices[lesson.id];
+export const doneIn = (life: Pick<Life, "round" | "skills" | "practices">, lesson: Lesson): number[] => (isWhole(life) ? lesson.practices.map((_, i) => i + 1) : life.practices[lesson.id]);
+export const doneOf = (filed: readonly Filed[], lesson: Lesson): number[] => doneIn(lifeOf(filed), lesson);
+
+/** The recording that closed all forty five was one of this lesson's, and it is still the last thing they said: so it is here that they are told. */
+export function closedHere(filed: readonly Filed[], lesson: Pick<Lesson, "id">): boolean {
+  const last = filed.filter(isOnRecord).reduce<Filed | null>((a, r) => (a && a.created_at >= r.created_at ? a : r), null);
+  return !!last && parsePracticeId(last.lesson_id)?.lessonId === lesson.id && isWhole(lifeOf(filed));
 }
 
 /** Which one Talk starts: the first that is not done, and once all three are, the one they did longest ago. So Again goes round. */
@@ -109,7 +132,7 @@ export function lessonView(lesson: Lesson, { filed, pool, back }: { filed: reado
 
 /* ------------------------------------------------------------------ the words */
 
-/** What the number beside the record is of. The same number as You's (lib/trait-sheet.ts), where the row's own name says the rest; here nothing else does. */
+/** What a skill's number is of. The same number as You's (lib/trait-sheet.ts), where the row's own name says the rest; here nothing else does. */
 export const MEASURES: Record<TraitId, string> = {
   fillers: "fillers a minute",
   pause: "clean pauses a minute",
@@ -118,8 +141,15 @@ export const MEASURES: Record<TraitId, string> = {
   range: "different words",
 };
 
-/** Beside the skill's name once they are, where the sheet has "9 of 9". */
-export const ALL_DONE = "All 3 done";
+/** The same of one recording, by the words that were counted in it: ums where every one of them was an um or an uh, and ums and likes where anything else was among them. */
+export const measureOf = (skill: TraitId, r: Pick<Said, "fillers">): string => (skill === "fillers" ? `${(r.fillers ?? []).every((f) => isHum(f.word)) ? "ums" : "ums and likes"} a minute` : MEASURES[skill]);
+
+/** Under a lesson's name once they are, where what to do stood. */
+export const ALL_DONE = "All three done";
+
+/** And once all fifteen are (components/lessons/AllDone.tsx). */
+export const ALL_FIFTEEN = "All fifteen lessons done";
+export const allLine = (lessons: readonly Lesson[]): string => `${lessons.reduce((n, l) => n + l.practices.length, 0)} recordings, five skills.`;
 
 /** The record, for somebody who cannot see it. */
 export function ringsLabel(view: Pick<LessonView, "done" | "all">): string {

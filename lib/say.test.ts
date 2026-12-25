@@ -3,12 +3,10 @@ import {
   DUE_A_DAY,
   addDays,
   afterTest,
-  chipDay,
   dayAhead,
   cleanPhrase,
   coachSwap,
   dueToday,
-  endLine,
   freshState,
   heardIn,
   markIn,
@@ -16,7 +14,6 @@ import {
   nextDue,
   phraseAt,
   proofIn,
-  provedView,
   saidBetter,
   saidOn,
   sayLists,
@@ -29,7 +26,8 @@ import {
   type SwapView,
   type TakeText,
 } from "./say";
-import { savedMoment } from "./heard";
+import { heardOf } from "./heard";
+import { computeMetrics } from "./metrics";
 import { readFileSync } from "node:fs";
 import { repSource } from "./test-stubs/rep-source";
 
@@ -275,30 +273,16 @@ describe("the glance's proof line", () => {
     expect(screen.match(/fetchSwapsForProof\(\)/g)).toHaveLength(1);
   });
 
-  /* The #509 review: the door waited on Say it better's whole read (every
-     swap, their state, 200 recordings' text). On mobile data a tap did
-     nothing for as long as that took (probe: the read held 15 s, the
-     sheet opened 10.9 s after the tap, out of nowhere). */
-  it("opens the swap's sheet at once on what this take proved, the page's read taking its place when it lands", () => {
-    const shownAt = new Date(at("2026-11-18", 21));
-    const v = provedView(swaps[0], {}, { id: "rep-new", transcript: "The point is, the point is clear." }, shownAt);
-    expect(v.swap.key).toBe("c:1");
-    expect(v.state.heardAt).toBe(shownAt.toISOString());
-    expect(v.uses).toEqual([{ repId: "rep-new", createdAt: shownAt.toISOString(), times: 2, at: null }]);
-    expect(v.saidOn).toBe(swaps[0].savedAt);
-    const page = repSource();
-    const results = page.slice(page.indexOf("function Results("));
-    expect(results).toMatch(/const \[swapItem, setSwapItem\] = useState<SayItem \| null>\(\(\) => \(proved && sayThen && result\.repId \? provedView\(proved, sayThen\.states, \{ id: result\.repId, transcript: result\.transcript \}\) : null\)\);/);
-    expect(results).toMatch(/if \(item\) setSwapItem\(item\);/);
-    expect(results).toMatch(/\{swapOpen && swapItem \? <SwapSheet item=\{swapItem\}/);
-  });
-
   it("is shown as the phrase they had saved, the one it replaced, and a key that plays where they said it", () => {
     const p = proofIn(swaps, {}, take)!;
     expect(p).toMatchObject({ key: "c:1", better: "the point is", said: "the thing is" });
-    expect(savedMoment({ word: p.better, t: p.at })).toMatchObject({ kind: "good", clock: "0:03", label: "Hear “the point is” at 0:03" });
+    /* it is the whole of what he heard, and he has nothing else to add (lib/heard.ts) */
+    const heard = heardOf({ trait: "fillers", metrics: computeMetrics(take.words!, 60), words: take.words, transcript: take.transcript, scorable: true, proof: p })!;
+    expect(heard).toMatchObject({ kind: "said", title: "You said it", better: "the point is", struck: "the thing is", other: null });
+    expect(heard.part!.from).toBeLessThanOrEqual(p.at);
+    expect(heard.part!.until).toBeGreaterThanOrEqual(p.end);
     const results = repSource().slice(repSource().indexOf("function Results("));
-    expect(results).toMatch(/proof=\{proof \? \{ say: proof\.better, not: proof\.said, moment: savedMoment\(\{ word: proof\.better, t: proof\.at \}\), onOpen: \(\) => setSwapOpen\(true\) \} : null\}/);
+    expect(results).toMatch(/const \[heard\] = useState\(\(\) => heardOf\(\{[\s\S]*?\n    proof,\n/);
   });
 
   it("is spent only when the screen it stands on is up, never before", () => {
@@ -320,24 +304,6 @@ describe("the words on the page", () => {
     expect(saidOn(at("2026-11-16"), now)).toBe("Monday");
     expect(saidOn(at("2026-11-17"), now)).toBe("yesterday");
     expect(saidOn(at("2026-11-02"), now)).toBe("2 Nov");
-    expect(["2026-11-18", "2026-11-17", "2026-11-16", "2026-11-02"].map((d) => chipDay(at(d), now))).toEqual(["Today", "Yesterday", "Monday", "2 Nov"]);
-  });
-
-  it("ends the test on what was said out loud", () => {
-    expect(endLine(3, 3)).toBe("You said all 3 out loud");
-    expect(endLine(2, 2)).toBe("You said both out loud");
-    expect(endLine(1, 1)).toBe("You said it out loud");
-    expect(endLine(2, 3)).toBe("You said 2 of 3 out loud");
-    expect(endLine(0, 3)).toBe("They’re back tomorrow");
-    expect(endLine(0, 1)).toBe("It’s back tomorrow");
-  });
-
-  it("holds no banned word and no dash", () => {
-    const lines = [endLine(3, 3), endLine(2, 3), endLine(0, 3)];
-    for (const l of lines) {
-      expect(l).not.toMatch(/—|–/);
-      expect(l).not.toMatch(/\b(gym|workout|drill|reps?|training|lexicon)\b/i);
-    }
   });
 });
 

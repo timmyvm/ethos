@@ -11,14 +11,18 @@ import { SheetPage } from "@/components/ui/SheetPage";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { withFrom } from "@/lib/back-from";
 import type { RepRow } from "@/lib/client-data";
-import { FIVE, JUDGED, LINE_BARS, ROW_BARS, TO_COME, UNIT, WORTH, isCounted, placed, practiseHref, practiseLabel, skillHue, skillLine, skillName, skillRows, type SkillKey, type SkillLine, type SkillRow } from "@/lib/trait-sheet";
-import { traitLevels } from "@/lib/traits";
+import { BAND_WORD, type Band } from "@/lib/dimension-rows";
+import { PLACE_FROM } from "@/lib/trait-readings";
+import { FIVE, JUDGED, LINE_BARS, ROW_BARS, UNIT, WORTH, isCounted, placed, practiseHref, practiseLabel, skillLine, skillName, skillRows, type SkillKey, type SkillLine, type SkillRow } from "@/lib/trait-sheet";
 import type { You } from "./useYou";
 
-/** The door to the four the coach judges, for somebody who does not have them: all four by name, in one row. */
+/** The door to the four the coach judges, for somebody who can have them and does not: all four by name, in one row. */
 const FOUR = JUDGED.map((k, i) => (i ? skillName(k).toLowerCase() : skillName(k))).join(", ");
 /* The four that Premium shows have no colour on the record, so they are ink. Grey is what cannot be had. */
 const toneOf = (hue: SkillRow["hue"]) => (hue ? `var(--dot-${hue})` : "var(--ink)");
+
+/** How it went, in one of three words, the same as on the recording itself: green for the best of them, and never red. */
+const Went = ({ band }: { band: Band }) => <span className="went" data-band={band}>{BAND_WORD[band]}</span>;
 
 /** Theirs have stood up once this visit, and are up from then on. */
 let stood = false;
@@ -34,23 +38,26 @@ function useStood(ready: boolean): boolean {
 
 /**
  * What am I better at. Five rows on the ground: a skill, its line, which is a bar for
- * each recording in its colour and a dot for the ones still to come, and its last
- * number. Past twenty two of them it is still the whole way from the first, in as many
- * steps. The line stands up out of its dots the first time they look, and is there
- * after that. Each opens on its own sheet, which says how far it has come. Premium has
- * the coach's four under them, the same rows; a free account has one row that names all
- * four.
+ * each recording in its colour and a dot for the ones still to come, its last number,
+ * and how that one went. Past twenty two of them the line is still the whole way from the
+ * first, in as many steps. It stands up out of its dots the first time they look, and is
+ * there after that. Each row opens on its own sheet, which says how far it has come.
+ *
+ * Before there is anything to say of them they are their names and their dots. Premium has
+ * the coach's four under them, the same rows; where it is for sale and they do not have it,
+ * one row names all four, and where it is not nothing is said of them.
  */
-export function Five({ you, onOpen, onPremium }: { you: You; onOpen: (key: SkillKey) => void; onPremium: () => void }) {
-  const { rows, dayOne, premium, ways } = you;
+export function Five({ you, onSale, onOpen, onPremium }: { you: You; onSale: boolean; onOpen: (key: SkillKey) => void; onPremium: () => void }) {
+  const { rows, dayOne, premium, ways, life } = you;
   /* not before the first of them are here: a line that changed its shape would be two answers */
   const up = useStood(rows !== null && ways !== null);
+  const none = life?.recordings === 0;
   return (
-    <section aria-labelledby="your-five" className="mt-8" data-look="you-five">
+    <section aria-labelledby="your-five" className="mt-8" data-look={none ? "you-none" : "you-five"}>
       <h2 id="your-five" className="section-head">Your skills</h2>
-      <div className="mt-1.5" aria-busy={rows ? undefined : true}>
-        {rows ? skillRows(premium === true ? [...FIVE, ...JUDGED] : FIVE, rows, dayOne, ways === "failed" ? null : ways).map((r) => <Row key={r.key} row={r} up={up} onOpen={onOpen} />) : FIVE.map((key) => <RowComing key={key} skill={key} />)}
-        {rows && premium === false ? (
+      <div className="mt-1.5" aria-busy={rows || none || you.missing ? undefined : true}>
+        {rows && !none ? skillRows(premium === true ? [...FIVE, ...JUDGED] : FIVE, rows, dayOne, ways === "failed" ? null : ways).map((r) => <Row key={r.key} row={r} up={up} onOpen={onOpen} />) : FIVE.map((key) => <RowToCome key={key} skill={key} coming={!none} />)}
+        {rows && !none && premium === false && onSale ? (
           <button type="button" className="go-row skill" aria-haspopup="dialog" data-look="you-four" onClick={onPremium}>
             <span className="min-w-0 flex-1">Four more skills<small className="text-balance">{FOUR}</small></span>
             <span className="skill-paid">Premium</span>
@@ -66,48 +73,29 @@ const Bars = ({ bars, up, hue }: { bars: readonly number[]; up: boolean; hue: Sk
 
 function Row({ row, up, onOpen }: { row: SkillRow; up: boolean; onOpen: (key: SkillKey) => void }) {
   return (
-    <button type="button" className="go-row skill" aria-haspopup="dialog" data-skill={row.key} onClick={() => onOpen(row.key)} aria-label={`${row.name}, ${row.value === null ? "no number yet" : `${row.value} ${row.unit}`}${row.better ? `. ${row.better}` : ""}`}>
+    <button type="button" className="go-row skill" aria-haspopup="dialog" data-skill={row.key} onClick={() => onOpen(row.key)} aria-label={`${row.name}, ${row.value === null ? "no number yet" : `${row.value} ${row.unit}`}${row.band ? `. ${BAND_WORD[row.band]}` : ""}`}>
       <span className="skill-name">{row.name}<small>{row.value === null ? "Nothing yet" : row.unit}</small></span>
       <Bars bars={row.bars} up={up} hue={row.hue} />
-      <span className="skill-n"><b>{row.value}</b></span>
+      <span className="skill-n"><b>{row.value}</b>{row.band ? <Went band={row.band} /> : null}</span>
       <Chevron className="flex-none" />
     </button>
   );
 }
 
-/** One that is being read: whose it is is known, and its line is the dots it will stand up out of. */
-const RowComing = ({ skill }: { skill: SkillKey }) => (
-  <div className="go-row skill" aria-hidden="true">
+/** One with no number: whose it is is known, and its line is the dots it will stand up out of. `coming` is that a number is on its way. */
+const RowToCome = ({ skill, coming }: { skill: SkillKey; coming: boolean }) => (
+  <div className="go-row skill" data-still="" aria-hidden={coming || undefined}>
     <span className="skill-name">{skillName(skill)}<small>{UNIT[skill]}</small></span>
     <Bars bars={[]} up={false} hue={null} />
-    <span className="skill-n"><b><Skeleton className="ml-auto h-5 w-10" /></b></span>
-    <span style={{ width: 10 }} />
+    {coming ? <span className="skill-n"><b><Skeleton className="ml-auto h-6 w-10" /></b></span> : null}
   </div>
 );
 
-/** The five before anybody has said anything: what each will be, and its line with the first place lit, which is the one their first recording takes. They are not pressed, because there is nothing behind them. */
-export function FiveToCome() {
-  return (
-    <section aria-labelledby="your-five" className="mt-8" data-look="you-none">
-      <h2 id="your-five" className="section-head">Your skills</h2>
-      <p className="mt-1 text-body text-ink-2">Talk once and each of these gets a number.</p>
-      <ul role="list" className="mt-2">
-        {FIVE.map((key) => (
-          <li key={key} className="skill flex items-center gap-3">
-            <span className="min-w-0 flex-1"><b className="text-row">{skillName(key)}</b><span className="block text-caption text-ink-2">{TO_COME[key]}</span></span>
-            <Bars bars={[0]} up hue={skillHue(key)} />
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
 /**
- * One skill: its number, its own line over time, what it is worth knowing about it,
- * the way to hear it, and the way to practise it. The line is its row's, as wide as the
- * sheet, and drawn as the one at the top of the Log is: every recording, each as tall as
- * its number.
+ * One skill: its number and how it went, what it was on day one, the best thing there is
+ * to say of it, its line over time, what it is, the way to hear it, and the way to
+ * practise it. The same in all of them, in the same order. The line is its row's, as wide
+ * as the sheet: every recording, each as tall as its number.
  */
 export function SkillSheet({ skill, you, onClose }: { skill: SkillKey; you: You; onClose: () => void }) {
   const router = useRouter();
@@ -116,21 +104,18 @@ export function SkillSheet({ skill, you, onClose }: { skill: SkillKey; you: You;
   const [row] = skillRows([skill], rows, you.dayOne);
   const line = you.ways === null ? null : skillLine(skill, rows, you.dayOne, you.ways === "failed" ? null : you.ways);
   const where = placed(skill, rows);
-  /* the level a result says it reached ("Pausing reached level 3") */
-  const level = traitLevels(rows).find((t) => t.key === skill)?.level ?? 0;
   const href = you.life && you.spine ? practiseHref(skill, you.life, you.spine, you.pool) : null;
   return (
     <SheetPage
       id={skill}
       look="skill-sheet"
       label={row.name}
-      title={<>{row.name}{level > 0 ? <span className="section-head-count">Level {level}</span> : null}</>}
+      title={row.name}
       onClose={onClose}
       foot={href ? <Key busy={going} onClick={() => { setGoing(true); router.push(href); }}>{practiseLabel(skill)}</Key> : undefined}
     >
-      {row.value === null ? <p className="mt-2 text-lead">No number yet</p> : <Travelled row={row} line={line} coming={you.ways === null && rows.length > 1} />}
-      <p className="mt-5 text-body">{WORTH[skill]}</p>
-      {where ? <p className="mt-2 text-caption text-pretty text-ink-2">{where}</p> : null}
+      {row.value === null ? <p className="mt-2 text-lead">No number yet</p> : <Travelled row={row} line={line} where={where} coming={you.ways === null && rows.length > 1} />}
+      <p className="mt-6 text-body">{WORTH[skill]}</p>
       {/* the same thing said both ways (app/practice/[trait]) */}
       {isCounted(skill) ? <div className="mt-2"><LinkRow href={withFrom(`/practice/${skill}`, "you")} label="Hear the difference" look="skill-door" /></div> : null}
     </SheetPage>
@@ -147,7 +132,7 @@ const lasts = (n: number) => Math.min(720, Math.max(280, n * 18));
  * with it, through every recording to this one, and lands; where it has not, it
  * stands still.
  */
-function Travelled({ row, line, coming }: { row: SkillRow; line: SkillLine | null; /** there is one, and its dots are here before it is */ coming: boolean }) {
+function Travelled({ row, line, where, coming }: { row: SkillRow; line: SkillLine | null; where: string | null; /** there is one, and its dots are here before it is */ coming: boolean }) {
   const n = line?.bars.length ?? 0;
   const [to, setTo] = useState(() => (still() ? n : 0));
   /** it was seen on its way, so it is seen to arrive */
@@ -165,6 +150,8 @@ function Travelled({ row, line, coming }: { row: SkillRow; line: SkillLine | nul
     return () => cancelAnimationFrame(frame);
   }, [n]);
   const there = !line || !goes || to >= n;
+  /* as tall as the tallest of them, so that what is over them is as far away on every one of these sheets */
+  const tall = line ? Math.max(0.2, ...line.bars) : 1;
   return (
     <>
       <p className="skill-big" style={{ "--ink-of": row.hue ? `var(--${row.hue}-ink)` : "var(--ink)" } as CSSProperties}>
@@ -172,10 +159,11 @@ function Travelled({ row, line, coming }: { row: SkillRow; line: SkillLine | nul
         <b key={there ? "is" : "goes"} aria-hidden="true" className={goes && there ? "land" : undefined}>{there ? row.value : line.said[Math.max(0, to - 1)]}</b>
         <span>{row.unit}</span>
       </p>
-      {row.better ? <p className="skill-better mt-1 text-row">{row.better}</p> : null}
+      {row.band || row.since ? <p className="skill-went">{row.band ? <Went band={row.band} /> : null}{row.since ? <span data-good={row.since.good ? "" : undefined}>{row.since.says}</span> : null}</p> : null}
+      {where ? <div className="mt-5"><p className="text-lead text-balance">{where}</p><p className="text-caption text-ink-2">{PLACE_FROM}</p></div> : null}
       {line || coming ? (
-        <div className="mt-6">
-          <Line stands bars={line?.bars ?? []} to={line ? to : 0} height={72} tone={toneOf(row.hue)} label={line ? `${line.whole ? "Every recording" : `Your last ${n}`}, from ${line.first} to ${line.last}` : undefined} />
+        <div className="mt-8">
+          <Line stands bars={line?.bars.map((b) => b / tall) ?? []} to={line ? to : 0} height={Math.round(76 * tall)} tone={toneOf(row.hue)} label={line ? `${line.whole ? "Every recording" : `Your last ${n}`}, from ${line.first} to ${line.last}` : undefined} />
           <p className="skill-ends" aria-hidden="true" style={{ "--last": n - 1, "--slots": LINE_BARS - 1 } as CSSProperties}>{line ? line.when.map((w, i) => <span key={i}>{w}</span>) : "\u00a0"}</p>
         </div>
       ) : null}

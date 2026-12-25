@@ -27,6 +27,7 @@ export function SheetPage({
   toEnd = false,
   onClose,
   onLeave,
+  felt,
   foot,
   className = "",
   coloured = false,
@@ -48,7 +49,10 @@ export function SheetPage({
   /** Something came in over the keys: the end of what scrolls is kept in sight. */
   toEnd?: boolean;
   onClose: () => void;
+  /** The moment it starts to go, by whatever way (Overlay.tsx). */
   onLeave?: () => void;
+  /** false where a mic is open under it */
+  felt?: boolean;
   foot?: ReactNode;
   className?: string;
   /** It stands on a ground of its own colour. */
@@ -102,16 +106,21 @@ export function SheetPage({
     if (!active || active === document.body) el.focus({ preventScroll: true });
     if (still() || Math.abs(before.height - el.offsetHeight) < 2) return;
     const frames = [{ height: `${before.height}px` }, { height: `${el.offsetHeight}px` }];
+    let run: Animation;
     try {
-      el.animate(frames, { duration: 400, easing: getComputedStyle(el).getPropertyValue("--move").trim() });
+      run = el.animate(frames, { duration: 400, easing: getComputedStyle(el).getPropertyValue("--move").trim() });
     } catch {
       /* an iPhone from before linear() */
-      el.animate(frames, { duration: 400, easing: "cubic-bezier(0.23, 1, 0.32, 1)" });
+      run = el.animate(frames, { duration: 400, easing: "cubic-bezier(0.23, 1, 0.32, 1)" });
     }
+    /* what it says is whole while the box grows over it, and no rule is drawn for what is only not there yet (app/globals.css) */
+    el.dataset.growing = "";
+    const grown = () => { delete el.dataset.growing; measure(); };
+    run.finished.then(grown, grown);
   });
 
   return (
-    <Overlay label={label} onClose={onClose} onLeave={onLeave} className={`w-full max-w-[var(--app)] ${className}`}>
+    <Overlay label={label} onClose={onClose} onLeave={onLeave} felt={felt} className={`w-full max-w-[var(--app)] ${className}`}>
       <div ref={box} tabIndex={-1} data-look={look} data-ground={coloured ? "colour" : undefined} className="flex max-h-[calc(100dvh-max(1rem,var(--safe-t)))] flex-col overflow-hidden rounded-t-sheet outline-none!">
         <p role="status" className="sr-only">{said}</p>
         <div key={id} data-turned={turned ? "" : undefined} className="sheet-page flex min-h-0 flex-1 flex-col">

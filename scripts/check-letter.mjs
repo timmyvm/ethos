@@ -135,13 +135,13 @@ for (const p of ["/welcome/name", "/signup", "/signin", "/auth/reset", "/auth/fo
 if (want("app")) {
   const server = authServer(KEY);
   const app = await open(server, { app: true, who: { id: "sam" }, keep: RECORDED });
-  ok("app: a guest gives their email, and is told to come back once it is done", (await asks(app.page, app.said)) && /then come back here\. Your 612 is safe\./.test(await says(app.page)), await says(app.page));
+  ok("app: a guest gives their email, and is told to come back once it is done", (await asks(app.page, app.said)) && /then come back here\. Your recording is safe\./.test(await says(app.page)), await says(app.page));
   const safari = await open(server);
   const land = await opens(server, safari.page, safari.said);
   ok("app: the link it sends says it came from the app", land === "http://localhost:3123/auth/reset?first=1&next=%2F&from=app" || /\/auth\/reset\?first=1&next=%2F&from=app$/.test(land ?? ""), land);
   ok("app: Safari asks for a password", await hears(safari.page, /Pick a password/));
   await picks(safari.page, PASSWORD);
-  ok("app: and then says it is theirs, and that it is waiting in the app", (await hears(safari.page, /It's yours/)) && /Your 612 is waiting in the app\. Sign in there with the password you just picked\./.test(await says(safari.page)), await says(safari.page));
+  ok("app: and then says it is theirs, and that it is waiting in the app", (await hears(safari.page, /It's yours/)) && /Your recording is waiting in the app\. Sign in there with the password you just picked\./.test(await says(safari.page)), await says(safari.page));
   ok("app: its key is the app's own address, and carrying on here is the quiet one", (await key(safari.page).getAttribute("href")) === "com.speakethos.app://" && (await key(safari.page).textContent()) === "Open the app" && (await safari.page.locator("main .key[data-tone='quiet']").getAttribute("href")) === "/");
   await pickedUp(app.page, true);
   await app.page.waitForURL(/\/signin/, { timeout: 20_000 }).catch(() => {});
@@ -170,7 +170,7 @@ if (want("half")) {
   await pickedUp(app.page, true);
   ok("half: the link opened and no more, the app asks for the password itself", (await hears(app.page, /Pick a password/)) && at(app.page) === "/auth/reset?first=1&next=%2F", at(app.page));
   await picks(app.page, PASSWORD);
-  ok("half: picked there, it is theirs, and there is nowhere else to go", (await hears(app.page, /It's yours/)) && /Sign in with sam@example\.com on any (?:phone|device), and your 612 is there\./.test(await says(app.page)) && (await key(app.page).textContent()) === "On to Today", await says(app.page));
+  ok("half: picked there, it is theirs, and there is nowhere else to go", (await hears(app.page, /It's yours/)) && /Sign in with sam@example\.com on any (?:phone|device), and your recording is there\./.test(await says(app.page)) && (await key(app.page).textContent()) === "On to Today", await says(app.page));
   await picks(safari.page, "another one");
   ok("half: Safari's own page is signed out by that, and says its password was not saved", await hears(safari.page, /You're signed out here So that password wasn't saved/), await says(safari.page));
   ok("half: and it was not", server.users.get("sam").password === PASSWORD);
@@ -252,7 +252,7 @@ if (want("tab")) {
   await picks(second, PASSWORD);
   ok("tab: picked in another tab of the same browser, it is theirs there", (await hears(second, /It's yours/)) && (await key(second).textContent()) === "On to Today");
   await pickedUp(web.page);
-  ok("tab: and here, where it said to check the inbox", (await hears(web.page, /It's yours/)) && /Sign in with sam@example\.com on any (?:phone|device), and your 612 is there\./.test(await says(web.page)), await says(web.page));
+  ok("tab: and here, where it said to check the inbox", (await hears(web.page, /It's yours/)) && /Sign in with sam@example\.com on any (?:phone|device), and your recording is there\./.test(await says(web.page)), await says(web.page));
   await web.context.close();
 }
 
@@ -262,9 +262,9 @@ if (want("again")) {
   await web.page.clock.install();
   await asks(web.page, web.said, "sam@exmaple.com");
   const again = web.page.getByRole("button", { name: /^Send it again/ });
-  ok("again: the key that sends another is down for the first minute, and says how much is left", (await again.getAttribute("aria-disabled")) === "true" && /Send it again in (?:60|5\d) s/.test(plain(await again.textContent())), await again.textContent());
+  ok("again: the key that sends another is down for the first minute, and says how much is left", (await again.getAttribute("aria-disabled")) === "true" && /Send it again in (?:1:00|0:5\d)/.test(plain(await again.textContent())), await again.textContent());
   /* a typo, seen in the line about it */
-  await web.page.getByRole("link", { name: "sam@exmaple.com, change it" }).click();
+  await web.page.getByRole("button", { name: "Change it" }).click();
   await hears(web.page, /What's your email/);
   await web.page.waitForTimeout(400);
   ok("again: the address pressed is back in its field", (await web.page.locator("#email").inputValue()) === "sam@exmaple.com");
@@ -272,7 +272,7 @@ if (want("again")) {
   await web.page.locator("button[type=submit]").click();
   ok("again: put right inside the minute it cannot go yet, and is not said to have", (await hears(web.page, /Your last letter has only just gone/)) && server.letters.length === 1, await says(web.page));
   const send = web.page.locator("button[type=submit]");
-  ok("again: the key says when it can", (await send.getAttribute("aria-disabled")) === "true" && /Send me the link in \d+ s/.test(plain(await send.textContent())), await send.textContent());
+  ok("again: the key says when it can", (await send.getAttribute("aria-disabled")) === "true" && /Send me the link in \d:\d\d/.test(plain(await send.textContent())), await send.textContent());
   server.ahead += 61_000;
   await web.page.clock.fastForward(61_000);
   await web.page.waitForTimeout(400);
@@ -298,11 +298,8 @@ if (want("reload")) {
   await press(web.page, "Back");
   ok("reload: and the arrow is still the field, with it typed in", (await hears(web.page, /What's your email/)) && (await web.page.locator("#email").inputValue().catch(() => "")) === EMAIL, await says(web.page));
   await wake(web.page, "/you", web.said, ".you-named");
-  await press(web.page, "Keep it");
-  ok("reload: You's key opens the letter's page too", await hears(web.page, /Check your inbox/), await says(web.page));
-  await press(web.page, "Back");
-  await web.page.waitForURL(/\/you/, { timeout: 15_000 }).catch(() => {});
-  ok("reload: and its arrow goes back to You", at(web.page) === "/you", at(web.page));
+  /* You sends it again from where it is (components/you/Who.tsx): to whom, and the same minute */
+  ok("reload: You says whom the letter went to, and has the key that sends it again, on the same minute", /Open the link we sent to sam@example\.com/.test(await says(web.page)) && /^Send it again in \d:\d\d$/.test(plain(await web.page.getByRole("button", { name: /^Send it again/ }).textContent().catch(() => ""))), await says(web.page));
   await web.context.close();
 }
 
@@ -314,7 +311,7 @@ if (want("forgot")) {
     const web = await open(server);
     await web.page.clock.install();
     const steps = [];
-    const note = async () => steps.push((await says(web.page)).replaceAll(email, "THEM").replace(/in \d+ s/, "in N s"));
+    const note = async () => steps.push((await says(web.page)).replaceAll(email, "THEM").replace(/in \d:\d\d/, "in M:SS"));
     await wake(web.page, "/auth/forgot", web.said, "#email");
     await web.page.waitForTimeout(500);
     await web.page.locator("#email").fill(email);
@@ -385,7 +382,8 @@ if (want("unheard")) {
   await guest.context.setOffline(true);
   await guest.page.locator("button[type=submit]").click();
   ok("unheard: a send with no signal says so", await hears(guest.page, /You're offline\. Connect, then try again\./), await says(guest.page));
-  ok("unheard: and the field is not what is wrong", (await guest.page.locator("#email").getAttribute("aria-invalid")) !== "true");
+  /* one place changes, and all of it at once: the words under the field, and its rim with them */
+  ok("unheard: under the field, whose rim is red with it and says so", await guest.page.evaluate(() => { const f = document.querySelector("#email"); return f.getAttribute("aria-invalid") === "true" && (f.getAttribute("aria-describedby") ?? "").split(" ").some((id) => /offline/.test(document.getElementById(id)?.textContent ?? "")); }));
   await guest.context.close();
 }
 

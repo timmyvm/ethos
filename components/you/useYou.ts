@@ -7,11 +7,12 @@
  * It opens on what this visit last read (lib/held.ts), and on a fresh open on what
  * the phone kept: the name, the days in a row and the recordings are there in the
  * first frame, with or without a network. The reads run behind it, each by itself,
- * and one that fails says so where its number would have been. Nothing that has not
- * been read is ever drawn as a nought.
+ * and one that fails leaves its place as it was on the way, dots, and is said once for
+ * all of them. Nothing that has not been read is ever drawn as a nought.
  */
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { tailRun } from "@/components/demos/tail-days";
 import type { TraitId } from "@/content/traits";
 import type { Pool } from "@/content/portfolio";
 import { readAccountState } from "@/lib/account-gate";
@@ -20,6 +21,7 @@ import { syncOnboarding } from "@/lib/answers-sync";
 import { localSessionState } from "@/lib/auth";
 import { fetchProfile, fetchRep, fetchReps, fetchRepSpine, fetchXp, heldPremium, heldProfile, heldReps, heldSpine, heldXp, updateDisplayName, type RepRow, type RepSpine, type XpRead } from "@/lib/client-data";
 import { heldCoins, syncCoins } from "@/lib/coin-sync";
+import { emailAsked, type EmailAsked } from "@/lib/email-asked";
 import { heldFreezes, syncFreezes } from "@/lib/freeze-sync";
 import { GUEST_KEY, held, heldMark, hold, phoneAccount, restoreHeld } from "@/lib/held";
 import { weakestOf } from "@/lib/kept-grooves";
@@ -60,8 +62,8 @@ export function useYou() {
   /** null is not known, and is never free (#353) */
   const [premium, setPremium] = useState<boolean | null>(() => (warm ? heldPremium() : null));
   const [guest, setGuest] = useState<boolean | null>(() => (warm ? (held<boolean>(GUEST_KEY) ?? null) : null));
-  /** a guest who has given an email, and has not opened the link in it yet */
-  const [asked, setAsked] = useState(false);
+  /** a guest who has given an email, and has not opened the link in it yet: which one and when, as far as this phone knows */
+  const [asked, setAsked] = useState<EmailAsked | null>(null);
   const [me, setMe] = useState<Me>(() => ({ pool: warm ? poolHere() : "all", focus: warm ? focusOf(readOnboarding().answers.pains) : null }));
 
   /* --------------------------------------------------------- what they have said */
@@ -92,8 +94,6 @@ export function useYou() {
   }, []);
 
   const load = useCallback(async () => {
-    setFailed(false);
-    setCoins((was) => (was === "failed" ? null : was));
     const read = await readable(() => Promise.all([fetchReps(), fetchRepSpine()]));
     if (!read.ok) {
       /* what is owed for a day is paid from the recordings, so the coins are not known either */
@@ -103,25 +103,24 @@ export function useYou() {
       return;
     }
     drawn.current = true;
+    setFailed(false);
     const [newest, all] = read.data;
     setSpine(all);
     setRows(newest);
-    void readable(() => syncFreezes(all)).then((f) => setRun((was) => (f.ok ? f.data : was ?? { streak: computeStreak(all.map((r) => new Date(r.created_at))), frozenDays: [], keptDays: [] })));
-    /* It pays the days that are owed, and those are always among the newest. A failure says so in the Shop's row. */
-    void readable(() => syncCoins(newest.map((r) => new Date(r.created_at)))).then((c) => setCoins((was) => (c.ok ? c.data.balance : typeof was === "number" ? was : "failed")));
+    const run = readable(() => syncFreezes(all)).then((f) => setRun((was) => (f.ok ? f.data : was ?? { streak: computeStreak(all.map((r) => new Date(r.created_at))), frozenDays: [], keptDays: [] })));
+    /* It pays the days that are owed, and those are always among the newest. */
+    await readable(() => syncCoins(newest.map((r) => new Date(r.created_at)))).then((c) => setCoins((was) => (c.ok ? c.data.balance : typeof was === "number" ? was : "failed")));
+    await run;
   }, []);
   const loadXp = useCallback(async () => {
-    setXp((was) => (was === "failed" ? null : was));
     const read = await readable(fetchXp);
     setXp((was) => (read.ok ? read.data : was ?? "failed"));
   }, []);
   const loadSay = useCallback(async () => {
-    setSay((was) => (was === "failed" ? null : was));
     const read = await readable(() => fetchSay());
     setSay((was) => (read.ok ? read.data : was ?? "failed"));
   }, []);
   const loadProfile = useCallback(async () => {
-    setProfile((was) => (was === "failed" ? "loading" : was));
     /* It says code or free for the plan, so it has the page's own ceiling: one that never answers ends in the plan's retry. */
     try {
       const p = await withTimeout(fetchProfile());
@@ -147,7 +146,7 @@ export function useYou() {
       const is = s.signedIn ? s.anonymous : null;
       if (is !== null) hold(GUEST_KEY, is, mark);
       setGuest(is);
-      return is ? readAccountState().then((a) => setAsked(a?.pendingEmail ?? false)) : undefined;
+      return is ? readAccountState().then((a) => { if (a?.pendingEmail) setAsked(emailAsked() ?? { user: phoneAccount() ?? "", email: "", at: 0 }); }) : undefined;
     }).catch(() => {});
   }, [load, loadXp, loadSay, loadProfile]);
   /* Looked at again after a while, or back on the network: read again, quietly. */
@@ -169,6 +168,8 @@ export function useYou() {
   const dayOne = here ?? (fetched?.id === firstId ? fetched : null);
 
   const bridged = useMemo(() => run && [...run.frozenDays, ...run.keptDays], [run]);
+  /* His tail, a stripe a day. Not before it is known which days something covered: one it joins on is a longer tail, and it would jump. */
+  const tail = useMemo(() => (spine && run ? tailRun({ spine, rows, frozenDays: run.frozenDays, keptDays: run.keptDays, best: run.streak.longest, premium }) : null), [spine, rows, run, premium]);
   const counted = useCounted(rows, spine, bridged);
 
   const saying = useMemo(() => {
@@ -188,15 +189,24 @@ export function useYou() {
     return true;
   };
 
+  /* What did not come keeps its place, and is said once, under his tail. It is "failed" until it is here, so the line stays where it is while it is tried again. */
+  const nothing = failed && rows === null;
+  const missing = nothing || xp === "failed" || profile === "failed" || coins === "failed" || say === "failed" || counted.badges === "failed";
+  /** All of it that did not come, asked for again. It is over when every one of them has answered. */
+  const retry = () => Promise.all([
+    nothing || coins === "failed" ? load() : null,
+    xp === "failed" ? loadXp() : null,
+    say === "failed" ? loadSay() : null,
+    profile === "failed" ? loadProfile() : null,
+    counted.badges === "failed" ? counted.retry() : null,
+  ]);
+
   return {
     name, nameKnown, rename, guest, asked, premium, setPremium, profile, loadProfile,
-    spine, rows, streak: run?.streak ?? null, life, dayOne, badges: counted.badges, ways: counted.ways, retryCounted: counted.retry, pool: me.pool,
-    /** nothing of theirs could be read: what stands on it says so */
-    failed: failed && rows === null,
-    /** the page's own Try again: everything that did not come is asked for again */
-    retry: () => { void load(); if (xp === "failed") void loadXp(); if (say === "failed") void loadSay(); if (profile === "failed") void loadProfile(); },
-    xp, retryXp: () => void loadXp(),
-    coins, saying,
+    spine, rows, tail, life, dayOne, badges: counted.badges, ways: counted.ways, pool: me.pool,
+    /** nothing of theirs could be read */
+    nothing,
+    missing, retry, xp, coins, saying,
   };
 }
 export type You = ReturnType<typeof useYou>;

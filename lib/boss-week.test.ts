@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { bossWeekField, lastBossWeek, parseBossWeek } from "./boss";
-import { bossWeekRows } from "./games-log";
+import { weekStart } from "./level";
+import { bossWeeks } from "./log-games";
 
 /*
  * The boss's delta and the Log's boss rows (the lobby's record until
@@ -43,10 +44,9 @@ describe("last week across a clock change", () => {
       { id: "a", created_at: early, lesson_id: "boss:t1", ethos_index: 612 },
       { id: "b", created_at: "2026-10-28T19:00:00.000Z", lesson_id: "boss:t2", ethos_index: 640 },
     ];
-    const weeks = bossWeekRows(rows);
-    expect(weeks).toHaveLength(1);
-    expect(weeks[0].index).toBe(612);
-    expect(weeks[0].week.toISOString()).toBe("2026-10-26T07:00:00.000Z");
+    const weeks = bossWeeks(rows);
+    expect(weeks.map((w) => w.id)).toEqual(["a"]);
+    expect(weekStart(new Date(weeks[0].created_at)).toISOString()).toBe("2026-10-26T07:00:00.000Z");
     const week = parseBossWeek(bossWeekField(at), at)!;
     const t = new Date(early).getTime();
     expect(t >= week.from.getTime() && t < week.to.getTime()).toBe(true);

@@ -17,7 +17,7 @@ describe("the last key on a result", () => {
   it("offers the same one again when it was too short to score, and nobody is stuck there", () => {
     const w = wayOn({ ...day, scorable: false });
     expect(w.key).toEqual({ label: "Try again", does: { do: "again" } });
-    expect(w.quiet).toEqual({ label: "Not now", does: { do: "leave", href: "/" } });
+    expect(w.quiet).toEqual({ label: "Leave it", does: { do: "leave", href: "/" } });
     /* one too short never moves a lesson on, and never says it keeps a run */
     expect(wayOn({ ...day, scorable: false, repair, walk: { lesson: "the-landing", of: 3, next: 2, back: "/lessons/the-landing" } }).key.label).toBe("Try again");
   });
@@ -26,10 +26,11 @@ describe("the last key on a result", () => {
     for (const more of [{}, { close: true }, { repair }, { game: { spent: false } }, { ride }]) expect(wayOn({ ...day, guest: true, ...more })).toMatchObject({ key: { label: "Continue", does: { do: "leave" } }, quiet: null });
   });
 
-  it("goes back to the games, with another round under it while there is one, and what one more costs when there is not", () => {
+  it("goes back to the games, with another round under it while there is one, and Premium only where there is Premium to have", () => {
     for (const spent of [false, true]) expect(wayOn({ ...day, game: { spent } }).key).toEqual({ label: "Continue", does: { do: "leave", href: "/games" } });
     expect(wayOn({ ...day, game: { spent: false } }).quiet).toEqual({ label: "Another round", does: { do: "round" } });
-    expect(wayOn({ ...day, game: { spent: true } }).quiet).toEqual({ label: "Another round with Premium", does: { do: "premium" } });
+    expect(wayOn({ ...day, onSale: true, game: { spent: true } }).quiet).toEqual({ label: "Another round with Premium", does: { do: "premium" } });
+    expect(wayOn({ ...day, game: { spent: true } }).quiet).toBeNull();
   });
 
   it("keeps the day after a miss: one more, and what it does", () => {

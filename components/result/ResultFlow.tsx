@@ -20,26 +20,25 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { AnalyzeResponse } from "@/app/api/analyze/route";
-import { AccuracyCard } from "@/components/AccuracyCard";
 import { PutYourName } from "@/components/account/PutYourName";
-import { AudioScrubber } from "@/components/AudioScrubber";
-import { Paywall } from "@/components/LazyPaywall";
 import type { PaywallAsk } from "@/components/Paywall";
 import { PresenceCard } from "@/components/PresenceCard";
 import { arriveStep, crossTo, leaveStep, type Stays } from "@/components/press/carry";
 import { Flow, Foot, Go, TOP } from "@/components/press/Flow";
 import { Key } from "@/components/press/Key";
+import { Stand } from "@/components/press/Stand";
 import { still } from "@/components/press/still";
+import { RepResult } from "@/components/RepResult";
 import { ReminderAsk, useReminderDue } from "@/components/rep/ReminderAsk";
 import { SaveWall, SinceDayOne } from "@/components/result/Asks";
 import { Every, SHEET_NAME } from "@/components/result/Every";
 import { Groove, type Lands } from "@/components/result/Groove";
-import { Heard, shortPhone } from "@/components/result/Heard";
-import { Points } from "@/components/result/Points";
-import { CoachRead, Head, Records, Row, Said, Skills } from "@/components/result/Numbers";
+import { Heard } from "@/components/result/Heard";
+import { BossRound, Round } from "@/components/result/Round";
+import { aBest, aTail, SEND_IT, TAIL_FROM, useSendIt } from "@/components/result/send-it";
+import { useWithout } from "@/components/result/use-without";
 import { Score } from "@/components/result/Score";
-import { markTasteShown, safeBack, tasteShown, type MicLost } from "@/components/result/shared";
-import { SwapSheet } from "@/components/say/SwapSheet";
+import { safeBack, type MicLost } from "@/components/result/shared";
 import { Stripe } from "@/components/StreakMoment";
 import { useTakeAudio } from "@/components/TakeAudio";
 import { FeltCheck } from "@/components/tester/FeltCheck";
@@ -48,7 +47,6 @@ import { TesterPaused } from "@/components/tester/TesterPaused";
 import { lessonById } from "@/content/lessons";
 import { CAPPED_REASON, SEE_PREMIUM } from "@/lib/allowance-copy";
 import { letRest } from "@/lib/account-gate";
-import { priceHere } from "@/lib/app-money";
 import { readOnboarding } from "@/lib/answers";
 import { beatenBosses, bossBeaten, fightOf, goldNote } from "@/lib/boss-fight";
 import { carryCue, cueDay, type CueState } from "@/lib/carried-cue";
@@ -57,20 +55,21 @@ import { fetchProfile, fetchRep, type GameRoundRow, type RepRow, type RepSpine }
 import { COMEBACK_COINS } from "@/lib/coins";
 import { trainedDays } from "@/lib/days";
 import { fillerTrend } from "@/lib/dimension-rows";
-import type { FirstId } from "@/lib/firsts";
+import { premiumAsk } from "@/lib/games-menu";
 import { askedIdsFrom, clampLevel, drawFresh, gameById, gameOfTheDay, needsPremium } from "@/lib/games";
-import { baselineTake, BEST_ETHOS, earnedLine, firstAnswers, glanceTrait, inHisWords, KEPT_LINE, ladderCue, lessonTakes, practiceCount, wonHead } from "@/lib/glance";
+import { baselineTake, BEST_ETHOS, firstAnswers, glanceTrait, KEPT_LINE, lessonTakes, practiceCount, presenceLine } from "@/lib/glance";
 import { grooveNote, threeCounts } from "@/lib/groove-note";
-import { heardOf, savedMoment } from "@/lib/heard";
+import { answerFact, heardOf } from "@/lib/heard";
+import { phoneAccount } from "@/lib/held";
 import { keepLoud } from "@/lib/kept-grooves";
+import { keptCount } from "@/lib/kept-count";
 import { ladderState, type LadderRow } from "@/lib/ladder";
 import { parsePracticeId } from "@/lib/lesson-progress";
 import { grooveFor, skillFor, type Said as SaidRow } from "@/lib/life";
-import { GAMES_LOG_HREF, GAMES_LOG_LABEL } from "@/lib/log-view";
-import { closeGoals, isCloseGoal } from "@/lib/metrics";
-import { isNativeApp } from "@/lib/native";
+import { closeGoals, HELD_MIN_S, isCloseGoal } from "@/lib/metrics";
 import { gateMoment, gatesShown, markGateShown } from "@/lib/onboarding";
 import { onRecordNow } from "@/lib/on-record";
+import { heldPauses } from "@/lib/pause-mark";
 import { markRulesNoteTold, rulesNoteShown, type RulesNote } from "@/lib/pause-rules";
 import { buildPortfolio } from "@/lib/portfolio";
 import { lastTake } from "@/lib/reminder-copy";
@@ -78,17 +77,21 @@ import type { PresenceResult } from "@/lib/presence";
 import { PRO_MOMENT_DAYS, proMomentDue, proMomentShown } from "@/lib/pro-moment";
 import { repHref, sameRepScreen, type RepConfig } from "@/lib/rep-config";
 import { micLostLine, micLostSaid } from "@/lib/rep-screen";
-import { resultLine, umPlaces } from "@/lib/result-line";
+import { quietPlaces, resultLine, umPlaces } from "@/lib/result-line";
+import { listedPoints } from "@/lib/result-boss";
+import { roundView, whatOpens } from "@/lib/result-round";
+import { umClips } from "@/lib/result-ums";
+import { badgeNow, levelNow } from "@/lib/result-won";
 import { accountAsk, after, HOME, isStep, leaving, nextUp, ORDER, owedNext, sitting, type Beat, type Step, type TakeFacts } from "@/lib/result-steps";
 import type { RewardMoment } from "@/lib/rewards";
 import { markOffered, offeredOn, rideOffer, type RideTo } from "@/lib/ride-win";
 import type { GameRound } from "@/lib/round";
-import { heldInARow, ladderView, roundReveal, TASTE_LINE, tasteHeadline, xpLine } from "@/lib/round-copy";
+import { ladderView } from "@/lib/round-copy";
 import { RUN_BACK_TAKES } from "@/lib/run-back";
-import { excerpt, onlyFillers, said as saidPieces, type SaidPiece } from "@/lib/said";
-import { dayOf, nextTestOn, proofIn, provedView, type Swap, type SwapStates } from "@/lib/say";
-import { fetchSay, markHeard, type SayItem } from "@/lib/say-store";
-import { scoreView, sheetNote } from "@/lib/score-view";
+import { said as saidPieces } from "@/lib/said";
+import { proofIn, type Swap, type SwapStates } from "@/lib/say";
+import { markHeard } from "@/lib/say-store";
+import { scoreView } from "@/lib/score-view";
 import { dayOneMissing, sinceDayOneCard, sinceShows, withDayOne } from "@/lib/since-day-one";
 import { silenceAll } from "@/lib/sound";
 import type { RepairState } from "@/lib/streak";
@@ -97,6 +100,7 @@ import { needsSupport } from "@/lib/support-line";
 import { feltRow, pausedTester, scoreSnapshot, showsMatchCheck, type Felt, type TesterRow } from "@/lib/tester";
 import { saveMatch } from "@/lib/tester-client";
 import type { LevelUp } from "@/lib/traits";
+import { useOnSale } from "@/lib/use-on-sale";
 import { walked, wayOn, type Does } from "@/lib/way-on";
 
 const NONE: readonly number[] = [];
@@ -124,6 +128,8 @@ interface ResultsProps {
   gold?: number;
   clipUrl: string | null;
   audioUrl: string | null;
+  /** the recording behind that address, for the same few seconds without the um (components/result/use-without.ts) */
+  audio?: Blob | null;
   premium: boolean;
   /** The coins its sync paid the day: 0 until read, 1, or 3 on a comeback (#535). */
   coined: number;
@@ -133,8 +139,6 @@ interface ResultsProps {
   bossBefore?: number | null;
   /** Where a win would point (#536): the week's boss, Hostile Q&A, or nowhere. */
   rideTo: RideTo | null;
-  /** This one's first (#538), or null. */
-  first: { id: FirstId; text: string } | null;
   /** Five in a row under their usual (#538). */
   plateau: { sentence: string; cue: string | null } | null;
   anonymous: boolean;
@@ -203,12 +207,10 @@ export function Results(p: ResultsProps) {
   /* The level it ran at, which Another round keeps: the link's, the config's, else the one it was filed at. */
   const level = clampLevel(searchParams.get("level") ?? config.level ?? gameRound?.level ?? 1);
   const roundRows: LadderRow[] | null = walkRows?.now ?? null;
-  const shown = game && gameRound ? roundReveal(game, gameRound, gameRound.game === "qa" && roundRows ? heldInARow(roundRows) : 0) : null;
-  const reveal = shown && { ...shown, note: shown.note && inHisWords(shown.note), line: shown.line && inHisWords(shown.line) };
+  const [roundIs] = useState(() => (game && gameRound ? roundView(game, gameRound) : null));
   const rungs = game && walkRows ? { before: ladderState(walkRows.before, game.id), now: ladderState(walkRows.now, game.id) } : null;
   const ladder = game && rungs ? ladderView(game, rungs.before, rungs.now, gameRound ? gameRound.counted : null) : null;
-  const xp = gameRound ? xpLine({ gameId: gameRound.game, xpMultiplier: result.xpMultiplier, mods: result.mods, level: gameRound.level, stars: metrics.stars, paid: result.xp }) : null;
-  const cutIns = (gameRound && gameRound.game !== "rush" ? gameRound.cutIns : []).filter((f) => f.at !== null).map((f) => ({ t: f.at as number, label: f.line ?? "Demos" }));
+  const opens = game && gameRound && rungs && roundIs ? whatOpens({ before: rungs.before, now: rungs.now, counted: gameRound.counted, won: roundIs.won }) : null;
 
   /* ------------------------------------------ what they said at the start */
   const [focus] = useState(() => buildPortfolio(readOnboarding().answers).focus);
@@ -249,34 +251,6 @@ export function Results(p: ResultsProps) {
   const [fight] = useState(() => (boss && scorable && result.accuracy && config.topic ? fightOf({ checked: result.accuracy, truth: config.topic.truth, words: result.words }) : null));
   const bossWon = boss && scorable && !heavy && bossBeaten({ index: result.ethosIndex, stars: metrics.stars, last: p.bossBefore, all: !!fight && fight.covered === fight.of });
 
-  /* ---------------------------------------------------------- what he heard */
-  const heardFor = answers ?? trait;
-  const heard = heardOf({
-    trait: heardFor,
-    metrics,
-    words: result.words,
-    transcript: result.transcript,
-    scorable,
-    round: gameRound && reveal ? { round: gameRound, reveal, next: ladder ? ladderCue(ladder.line) : null } : null,
-    boss: fight,
-    cue,
-    plateau: !gameRound && !boss && !capped ? p.plateau : null,
-    said: answers ? (focus?.said ?? null) : null,
-  });
-  const { pieces, cut } = useMemo(() => {
-    const quiet = heardFor === "pause" || !!gameRound;
-    const all = saidPieces({ transcript: result.transcript, words: result.words, fillers: metrics.fillers, pauses: quiet ? metrics.pauses : null });
-    const kind = heard?.moments[0]?.kind ?? "um";
-    const times = new Set(kind === "word" ? heard?.moments.map((m) => m.t) : []);
-    /* in a game, what was being said as he cut in and just after */
-    const cuts = gameRound ? (heard?.moments.map((m) => m.t) ?? []) : [];
-    const want = (x: SaidPiece) => (cuts.length ? x.kind === "word" && x.start !== null && cuts.some((t) => x.start! > t - 1.2 && x.start! < t + 1.6) : kind === "pause" ? x.kind === "pause" : x.kind === "word" && (kind === "word" ? x.start !== null && times.has(x.start) : x.mark === "filler"));
-    const some = excerpt(all, want, shortPhone() ? 18 : undefined);
-    return { pieces: heardFor === "range" ? some : onlyFillers(some), cut: some.some((x) => x.kind === "cut") };
-    // Fixed as the recording lands: a later read changes none of its words.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   /*
    * Say it better's proof (#509): this one said a saved phrase, found in Whisper's
    * text as the count reads it and in its timed words. Only a stored one the count
@@ -286,25 +260,46 @@ export function Results(p: ResultsProps) {
   const [sayThen] = useState(p.say);
   const [proof] = useState(() => (scorable && (result.ethosIndex !== null || capped) && sayThen ? proofIn(sayThen.swaps, sayThen.states, { id: result.repId, transcript: result.transcript, words: result.words, startedAt: new Date(startedAt) }) : null));
   const proved = proof && sayThen ? (sayThen.swaps.find((s) => s.key === proof.key) ?? null) : null;
-  const [swapItem, setSwapItem] = useState<SayItem | null>(() => (proved && sayThen && result.repId ? provedView(proved, sayThen.states, { id: result.repId, transcript: result.transcript }) : null));
-  const [swapOpen, setSwapOpen] = useState(false);
   const { onHeard } = p;
   const showsProof = () => {
-    if (!proof || !proved || !sayThen) return;
+    if (!proved || !sayThen) return;
     void markHeard(sayThen.states, proved).catch(() => {});
     onHeard?.(proved);
-    /* the page's own read, with this one in it by now, so the sheet's counts are the page's; one that fails leaves what this one proved */
-    fetchSay().then((read) => { const item = read.items.find((i) => i.swap.key === proof.key); if (item) setSwapItem(item); }, () => {});
   };
 
+  /* ---------------------------------------------------------- what he heard */
+  /* fixed as the recording lands: what is read later changes none of its words */
+  const [heard] = useState(() => heardOf({
+    trait: answers ?? trait,
+    lesson: lesson?.id ?? null,
+    metrics,
+    tier1: result.tier1,
+    words: result.words,
+    transcript: result.transcript,
+    scorable,
+    round: !!gameRound || boss,
+    cue,
+    plateau: capped ? null : p.plateau,
+    proof,
+    today: new Date(startedAt),
+  }));
+  const pieces = useMemo(() => saidPieces({ transcript: result.transcript, words: result.words, fillers: metrics.fillers, pauses: metrics.pauses }), [result, metrics]);
+  const without = useWithout(p.audio ?? null, heavy ? null : (heard?.part ?? null), metrics.pauses);
+
   /* ------------------------------------------------------------- the record */
-  const bars = useMemo(() => {
-    const now = grooveFor({ id: result.repId ?? "now", created_at: new Date(startedAt).toISOString(), lesson_id: config.lessonId, duration_s: metrics.durationS, fillers: metrics.fillers, pauses: metrics.pauses });
-    return resultLine(p.wave, now);
+  const { bars, cut } = useMemo(() => {
+    const row: SaidRow = { id: result.repId ?? "now", created_at: new Date(startedAt).toISOString(), lesson_id: config.lessonId, duration_s: metrics.durationS, fillers: metrics.fillers, pauses: metrics.pauses };
+    const bars = resultLine(p.wave, grooveFor(row));
+    /* the same voice as is on their record */
+    return { bars, cut: grooveFor({ ...row, voice: p.wave.length ? bars.map((v) => Math.round(v * 100)) : null, beaten: bossWon }) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const said = useMemo(() => ({ transcript: result.transcript, words: result.words, fillers: metrics.fillers }), [result, metrics]);
-  const ums = useMemo(() => umPlaces([...metrics.fillers].sort((a, b) => a.t - b.t).map((f) => f.t), metrics.durationS), [metrics]);
+  /* the ums as something to hear, where each is on the line, and where they went quiet */
+  const clips = useMemo(() => umClips(metrics.fillers, result.words, metrics.durationS), [metrics, result]);
+  const places = useMemo(() => umPlaces(clips.map((c) => c.t), metrics.durationS), [clips, metrics]);
+  const held = useMemo(() => heldPauses(metrics), [metrics]);
+  const quiets = useMemo(() => new Map(quietPlaces(metrics.pauses, metrics.durationS, bars, HELD_MIN_S).map((i) => [i, "var(--quiet)"] as const)), [metrics, bars]);
   const record = useMemo(() => {
     if (!result.repId || !scorable) return null;
     const mine: SaidRow = { id: result.repId, created_at: repsNow.find((r) => r.id === result.repId)?.created_at ?? new Date(startedAt).toISOString(), lesson_id: config.lessonId, duration_s: metrics.durationS, fillers: metrics.fillers, pauses: metrics.pauses, voice: p.wave.length ? bars.map((v) => Math.round(v * 100)) : null, beaten: bossWon };
@@ -319,7 +314,7 @@ export function Results(p: ResultsProps) {
   const [snapshot] = useState(() => scoreSnapshot(result, presence?.metrics.presenceScore ?? null));
 
   /* ------------------------------------------------------- the screens, in order */
-  const facts: TakeFacts = { scorable, tester: match ? "asked" : pausedTester(tester) ? "paused" : null, fight: fight !== null, said: heard !== null, record: record !== null, heavy };
+  const facts: TakeFacts = { scorable, tester: match ? "asked" : pausedTester(tester) ? "paused" : null, round: boss || roundIs !== null, said: heard !== null, record: record !== null, heavy };
   /* Asked before the score only when they were known to be a tester as it landed: never once a number has been on the screen. */
   const [step, setStep] = useState<Step>(() => sitting(facts)[0]);
   const [beat, setBeat] = useState<Exclude<Beat, Step> | null>(null);
@@ -328,7 +323,7 @@ export function Results(p: ResultsProps) {
   const flow = useRef<HTMLElement>(null);
   /** what the key that was pressed is waiting for */
   const [waiting, setWaiting] = useState<"record" | "owed" | null>(null);
-  const [sheet, setSheet] = useState<"top" | "said" | "player" | null>(null);
+  const [sheet, setSheet] = useState<"top" | "said" | null>(null);
 
   const timer = useRef(0);
   useEffect(() => () => window.clearTimeout(timer.current), []);
@@ -341,7 +336,7 @@ export function Results(p: ResultsProps) {
     setGoing(stays);
     timer.current = window.setTimeout(() => { next(); setGoing(null); }, GOES_MS);
   };
-  const show = (b: Beat) => turn(() => { if (isStep(b)) { setStep(b); setBeat(null); } else setBeat(b); }, b === "name" ? "record" : "him");
+  const show = (b: Beat) => turn(() => { setOffers((b === "groove" ? sendBest : b === "stripe" ? sendTail : null) !== null); if (isStep(b)) { setStep(b); setBeat(null); } else setBeat(b); }, b === "name" ? "record" : "him");
   /* Every piece of the next one has measured itself by the time this runs, and none of it has been painted. */
   const on = beat ?? step;
   useLayoutEffect(() => { queueMicrotask(() => arriveStep(flow.current)); }, [on]);
@@ -369,6 +364,7 @@ export function Results(p: ResultsProps) {
    * game is shut to this account until tomorrow's. The plan is read here, so one
    * that has not been read is never taken for free.
    */
+  const onSale = useOnSale();
   const [planFree, setPlanFree] = useState<boolean | null>(null);
   const premiumGame = !!game && needsPremium(game);
   useEffect(() => {
@@ -404,7 +400,6 @@ export function Results(p: ResultsProps) {
    * shown the page owes it no longer, and it stays drawn until the page it hands on to is there.
    */
   const out = useRef<{ href: string | null; owed: Exclude<Beat, Step>[] | null; stripe: StreakMomentView | null; gone: boolean }>({ href: null, owed: null, stripe: null, gone: false });
-  const [taste, setTaste] = useState(false);
   /* One press is one screen on, and one way out: the second half of a double tap finds this screen going already, or gone. */
   const go = (href: string) => {
     if (out.current.gone) return;
@@ -418,9 +413,9 @@ export function Results(p: ResultsProps) {
     /* One with no number and no groove has nothing on it to put a name to, and Later is only offered once. */
     const gate = scorable ? gateMoment({ anonymous: p.anonymous, repCountBefore, streakNow: p.streakNow, shown: gatesShown() }) : null;
     /* It is the one time Ethos offers Premium by itself, and shown is spent. So it waits for a day on which there is something to buy, and it never stands between a boss they have just beaten and its gold. */
-    const since = !bossWon && ["web", "app"].includes(priceHere(isNativeApp(), process.env.NEXT_PUBLIC_CHECKOUT_OPEN === "1")) && proMomentDue({ premium, daysSpoken, repCount: spineNow.length, shown: proMomentShown(), comparable: sinceShows(sinceDayOneCard(sinceReps, focus?.metric)) });
+    const since = !bossWon && proMomentDue({ premium, onSale, daysSpoken, repCount: spineNow.length, shown: proMomentShown(), comparable: sinceShows(sinceDayOneCard(sinceReps, focus?.metric)) });
     out.current.stripe = owed;
-    return (out.current.owed = leaving({ stripe: owed !== null, heavy, ...accountAsk(gate), reminder: reminder !== null && !rulesText, taste: spent && !!game && !tasteShown(game.id), since }));
+    return (out.current.owed = leaving({ stripe: owed !== null, heavy, ...accountAsk(gate), reminder: reminder !== null && !rulesText, since }));
   };
   /** On from this one: whatever comes next in the list, and after the last of it where they are going. */
   const goOn = (from: Beat) => {
@@ -430,8 +425,6 @@ export function Results(p: ResultsProps) {
     const next = nextUp(from, t, owes, order);
     if (!next) return out.current.href === null ? act(way.key.does) : go(out.current.href);
     if (next === "groove" && !record) return setWaiting("record");
-    /* a sheet over the screen they are on, which is on its way out already */
-    if (next === "taste") { if (game) markTasteShown(game.id); return setTaste(true); }
     show(next);
   };
   const advance = () => goOn(beat ?? step);
@@ -446,7 +439,7 @@ export function Results(p: ResultsProps) {
   };
   const act = (does: Does) => {
     if (does.do === "leave") return leave(does.href);
-    if (does.do === "premium") return p.onUpgrade({ reason: "Premium games", headline: game ? tasteHeadline(game, gameRound) : undefined, taste: TASTE_LINE });
+    if (does.do === "premium") return game ? p.onUpgrade(premiumAsk(game, new Date())) : undefined;
     take.pause();
     silenceAll();
     if (does.do === "again") return p.onRetake();
@@ -467,6 +460,7 @@ export function Results(p: ResultsProps) {
   const way = wayOn({
     scorable,
     heavy,
+    onSale,
     guest: p.anonymous,
     game: game ? { spent } : null,
     boss,
@@ -488,12 +482,11 @@ export function Results(p: ResultsProps) {
   /* --------------------------------------------------------------- the score */
   const beaten = /past your (\d+)/.exec(best?.detail ?? "")?.[1];
   const view = scoreView({
-    metrics, scorable, index: result.ethosIndex, trait,
+    metrics, scorable, index: result.ethosIndex, trait: answers ?? trait,
+    fact: cue?.answer ? answerFact(cue.answer) : null,
     best: best && result.ethosIndex !== null ? { past: beaten ? Number(beaten) : null } : null,
     usual: line,
-    boss: boss ? { last: p.bossBefore, covered: fight?.covered ?? null, of: fight?.of ?? 0, beaten: bossWon } : null,
-    round: reveal?.number ? { number: reveal.number, note: reveal.note ?? "" } : null,
-    rules: rulesText,
+    boss: boss ? { last: p.bossBefore, beaten: bossWon } : null,
     capped,
     kept: result.repId && (heavy || p.repair === null) ? KEPT_LINE : null,
     lost: lost ? (scorable ? micLostLine(lost) : micLostSaid(lost)) : null,
@@ -505,40 +498,52 @@ export function Results(p: ResultsProps) {
   const rough = behind > 0 && (metrics.stars < 2 || behind >= 50);
 
   /* -------------------------------------------------------------- the groove */
-  const won = !scorable || !record ? null : bossWon ? goldNote(beatenBosses(spineNow).add(result.repId!).size) : wonHead({ ladderMoment: ladder?.moment ?? null, levelUp });
-  const earned = !scorable || !record ? null : earnedLine({ bests, trait, presence: presence && premium ? { score: presence.metrics.presenceScore, previous: result.previousPresence ?? null } : null });
-  const earnedText = earned ?? (!comeback && !gameRound ? p.first?.text : null) ?? null;
+  const badge = useMemo(() => (record && scorable && !heavy && result.repId ? badgeNow({ id: result.repId, reps: repsNow, spine: spineNow, was: keptCount(phoneAccount()) }) : null), [record, scorable, heavy, result.repId, repsNow, spineNow]);
+  const mastered = game && ladder?.moment && rungs?.now.mastered ? game : null;
+  const went = levelNow(levelUp, trait);
+  /* the number itself was said on the score */
+  const other = bests.find((b) => b !== best) ?? null;
   const three = record?.lesson && practiceOf ? lessonTakes({ lessonId: record.lesson.id, of: record.lesson.practices.length, practice: practiceOf.practice, current: { fillers: metrics.fillerCount, pauses: metrics.pauses, wpm: metrics.wpm, index: result.ethosIndex }, rows: repsNow }) : null;
   const note = record ? grooveNote({
     recordings: record.recordings, grooves: record.grooves, rows: record.rows, plain: heavy,
-    repair: way.line, ring: record.ring,
+    repair: way.line,
+    badge,
+    mastered,
     lesson: record.lesson ? { title: record.lesson.title, counts: three ? threeCounts(trait, three.map((t) => practiceCount(trait, t))) : null } : null,
-    won,
-    earned: earnedText ? `${earnedText.replace(/[.!]$/, "")}.` : null,
+    gold: bossWon && result.repId ? goldNote(beatenBosses(spineNow).add(result.repId).size) : null,
+    level: went,
+    best: other ? { title: other.headline, line: other.detail } : null,
+    earned: presence && premium ? presenceLine({ score: presence.metrics.presenceScore, previous: result.previousPresence ?? null }) : null,
   }) : null;
-  const lands: Lands = record?.ring ? "ring" : record?.lesson ? "lesson" : bossWon ? "boss" : ladder?.moment && rungs?.now.mastered ? "mastered" : levelUp?.length || ladder?.moment ? "level" : "groove";
+  /* what it lands on is what it says */
+  const lands: Lands = way.line || !note ? "groove" : note.turned ? ({ badge: "badge", game: "mastered", lesson: "lesson" } as const)[note.turned.kind] : bossWon ? "boss" : went && note.title === went.title ? "level" : "groove";
+  /* a best is worth showing to somebody: the record it is on and the number, on a phone that can hand a picture over */
+  const index = result.ethosIndex;
+  const sendBest = useSendIt(best && record && index !== null && !heavy ? () => aBest({ grooves: record.grooves, golds: record.golds.length, index, recordings: record.recordings }) : null);
+  const sendTail = useSendIt(owed && owed.to >= TAIL_FROM && !heavy ? () => aTail({ days: owed.to }) : null);
+  /* settled as the screen comes: words that turned up under the key later would push it */
+  const [offers, setOffers] = useState(false);
+  const sends = (send: (() => void) | null) => (offers && send ? <Key tone="quiet" data-send="" onClick={send}>{SEND_IT}</Key> : null);
   const coins = coined && !heavy ? (comeback && coined === COMEBACK_COINS ? `${coined} coins for coming back` : `+${coined} coin${coined === 1 ? "" : "s"}`) : null;
 
   /* ------------------------------------------------------------ every number */
   const trend = fillerTrend({ reps: repsNow, complete: repsNow.length > 0 && spineNow.length <= repsNow.length, now: { fillerCount: metrics.fillerCount, durationS: metrics.durationS, scorable }, at: new Date() });
   const every = sheet ? (
-    <Every at={sheet === "top" ? null : sheet} onClose={() => { take.pause(); setSheet(null); }} again={p.anonymous ? null : () => { setSheet(null); act({ do: "again" }); }}>
-      {reveal && gameRound ? (
-        <section data-round="">
-          <Head>The round</Head>
-          <Row name={reveal.note ? reveal.note[0].toUpperCase() + reveal.note.slice(1) : reveal.eyebrow} why={reveal.line} value={reveal.number ?? undefined} />
-          {xp ? <Row name="XP" why={xp.note} value={xp.amount.replace(/\s*XP$/, "")} /> : null}
-          {ladder ? <Row name={ladder.head} why={ladder.line} how={ladder.rule} /> : null}
-          <button type="button" data-games-log-door="" className="text-link" onClick={() => { setSheet(null); leave(GAMES_LOG_HREF); }}>{GAMES_LOG_LABEL}</button>
-        </section>
-      ) : null}
-      {result.accuracy && !heavy ? <AccuracyCard accuracy={result.accuracy} topic={config.topic} id={result.repId} /> : null}
-      <Skills head={reveal || result.accuracy ? "How you spoke" : null} metrics={metrics} tier1={result.tier1} coach={result.coach} scored={scorable} trend={trend} note={sheetNote({ scorable, capped, read: !!result.coach })} />
-      {result.coach && !heavy ? <CoachRead coach={result.coach} tier1={result.tier1} anchors={result.anchors} metrics={metrics} id={result.repId} where="Results, How it came across" door={result.repId ? <button type="button" data-say-door="" className="text-link" style={{ marginTop: 6 }} onClick={() => { setSheet(null); leave("/say"); }}>Saved to Say it better</button> : null} /> : null}
-      {audioUrl ? <AudioScrubber take={take} durationS={metrics.durationS} fillers={metrics.fillers} pauses={metrics.pauses} marks={cutIns} bars={bars} /> : null}
-      <Said transcript={result.transcript} words={result.words} metrics={metrics} take={take} repId={result.repId} doorToWords={false} />
-      {presence ? <PresenceCard metrics={presence.metrics} moments={presence.moments} previous={result.previousPresence ?? null} premium={premium} videoUrl={p.clipUrl} onUpgrade={() => p.onUpgrade({ reason: "Delivery readout · premium", headline: "See what the camera measured" })} /> : null}
-      {bests.length ? <Records bests={bests} /> : null}
+    <Every at={sheet === "said" ? "said" : null} onClose={() => { take.pause(); setSheet(null); }}>
+      <RepResult
+        result={{ ...result, scorable, capped, day: "today" }}
+        take={take}
+        groove={cut}
+        no={Math.max(0, (record?.recordings ?? (repCountBefore ?? 0) + 1) - 1)}
+        topic={boss ? config.topic : null}
+        best={scorable && !!best}
+        beaten={bossWon}
+        trend={trend}
+        rulesNote={rulesText}
+        where="Results, Every number"
+        doorToWords={false}
+        camera={presence ? <PresenceCard metrics={presence.metrics} moments={presence.moments} previous={result.previousPresence ?? null} premium={premium} videoUrl={p.clipUrl} take={take} onUpgrade={() => p.onUpgrade({ reason: "Delivery readout · premium", headline: "See what the camera measured" })} /> : null}
+      />
     </Every>
   ) : null;
 
@@ -546,11 +551,10 @@ export function Results(p: ResultsProps) {
     if (felt && resultKey) void saveMatch(feltRow({ clientId: resultKey, repId: result.repId, felt }));
     advance();
   };
-  const swapToday = dayOf(new Date());
   return (
     <>
       <Flow ref={flow} data-results="" data-step={on} data-going={going ?? undefined}>
-        {beat === "stripe" && out.current.stripe ? <Stripe key="stripe" moment={out.current.stripe} coins={coins} onContinue={() => { p.onStreakShown(); advance(); }} />
+        {beat === "stripe" && out.current.stripe ? <Stripe key="stripe" moment={out.current.stripe} coins={coins} under={sends(sendTail)} onContinue={() => { p.onStreakShown(); advance(); }} />
           : beat === "name" ? <Named key="name"><PutYourName score={result.ethosIndex} groove={record?.grooves[record.grooves.length - 1] ?? null} returnTo={result.repId ? `/rep/${result.repId}` : "/"} onLater={advance} /></Named>
           : beat === "save" ? <SaveWall key="save" streak={p.streakNow} busy={!!waiting} onSkip={advance} />
           : beat === "reminder" && reminder ? <ReminderAsk key="reminder" due={reminder} busy={!!waiting} last={lastTake([{ filler_count: metrics.fillerCount, duration_s: metrics.durationS }])} cue={cueNext?.cue ?? null} onDone={advance} />
@@ -558,35 +562,27 @@ export function Results(p: ResultsProps) {
           : step === "felt" ? <FeltCheck key="felt" onAnswer={feltDone} />
           : step === "match" ? (
             <Fragment key="match">
-              <div className="flex min-h-0 flex-1 flex-col overflow-y-auto" style={{ padding: `calc(${TOP} + min(26px, 3cqh)) var(--gutter) 18px` }}>
+              <div className="flex min-h-0 flex-1 flex-col overflow-y-auto" style={{ padding: `calc(${TOP} + min(14px, 1.6cqh)) var(--gutter) 18px` }}>
                 {match && resultKey ? <MatchCheck big clientId={resultKey} repId={result.repId} scores={snapshot} /> : <TesterPaused big back="/" />}
+                <Stand pose={match ? "think" : "neutral"} />
               </div>
               <Foot><Go key={String(waiting)} onClick={onward}>{goes.label}</Go>{aside}</Foot>
             </Fragment>
           )
-          : step === "points" && fight ? <Points key="points" fight={fight} topic={config.topic!.title} bars={bars} seconds={metrics.durationS} repId={result.repId} go={{ label: "Continue", onClick: onward }} />
-          : step === "heard" && heard ? (
-            <Heard key="heard" heard={heard} pieces={pieces} cut={cut} take={take} repId={result.repId}
-              better={result.coach?.supply ? { say: result.coach.supply.upgrade, not: result.coach.supply.original } : null}
-              proof={proof ? { say: proof.better, not: proof.said, moment: savedMoment({ word: proof.better, t: proof.at }), onOpen: () => setSwapOpen(true) } : null}
-              onSeen={showsProof}
-              onAll={() => setSheet(heard.wrong ? "top" : "said")} busy={!!waiting} go={goes} under={aside} />
-          )
-          : step === "groove" && record && note ? <Groove key="groove" recordings={record.recordings} grooves={record.grooves} golds={record.golds} note={note} lands={lands} coins={owed || out.current.stripe ? null : coins} plain={heavy} go={goes} under={aside} />
+          : step === "round" && boss ? <BossRound key="round" topic={config.topic?.title ?? name} fight={fight} of={fight?.of ?? config.topic?.truth.length ?? 0} listed={fight && result.accuracy ? listedPoints(fight, result.accuracy.claims) : null} index={result.ethosIndex} last={p.bossBefore} beaten={bossWon} repId={result.repId} busy={!!waiting} go={goes} />
+          : step === "round" && roundIs ? <Round key="round" view={roundIs} next={opens} take={take} clips={clips} places={places} bars={bars} seconds={metrics.durationS} quiets={held} busy={!!waiting} go={goes} />
+          : step === "heard" && heard ? <Heard key="heard" heard={heard} take={take} pieces={pieces} fillers={metrics.fillers} pauses={metrics.pauses} without={without} onSeen={showsProof} busy={!!waiting} go={goes} under={aside ?? <Key tone="quiet" data-all-door="" aria-haspopup="dialog" onClick={() => setSheet("said")}>Read all of it</Key>} />
+          : step === "groove" && record && note ? <Groove key="groove" recordings={record.recordings} grooves={record.grooves} golds={record.golds} note={note} lands={lands} coins={owed || out.current.stripe ? null : coins} plain={heavy} go={goes} under={sends(sendBest) ?? aside} />
           /* nothing is counted out loud under the support line: the show starts when that sheet is closed */
           : p.support ? <div key="hush" className="flex-1" />
-          : <Score key="score" view={view} bars={bars} ums={heavy ? NONE : ums} said={said} gold={p.gold} seconds={metrics.durationS} reads={scorable && !heavy && !fight} plain={heavy} name={name}
-              win={heavy ? { stars: 0 } : { stars: scorable ? metrics.stars : 0, boss: bossWon, best: scorable && !!best, roundWon: !!reveal?.win }}
+          : <Score key="score" view={view} bars={bars} places={heavy ? NONE : places} quiets={quiets} clips={clips} take={take} said={said} gold={p.gold} seconds={metrics.durationS} reads={scorable && !heavy && !facts.round} plain={heavy} name={name}
+              win={heavy ? { stars: 0 } : { stars: scorable ? metrics.stars : 0, best: scorable && !!best }}
               pose={heavy ? "neutral" : !scorable ? "think" : cheers ? "celebrate" : result.ethosIndex === null || rough ? "neutral" : "pleased"}
-              door={heavy ? null : !scorable ? !audioUrl && !result.transcript.trim() ? null : <button type="button" className="text-link" style={{ marginTop: 10 }} data-glance-door="" aria-haspopup="dialog" onClick={() => setSheet(audioUrl ? "player" : "said")}>{audioUrl ? "Hear it back" : "What you said"}</button>
-                : capped && daysSpoken >= PRO_MOMENT_DAYS ? <Key data-capped-door="" tone="royal" size="s" style={{ marginTop: 12 }} onClick={() => p.onUpgrade({ reason: CAPPED_REASON, headline: "Keep the scores coming" })}>{SEE_PREMIUM}</Key> : null}
               busy={!!waiting} go={goes}
-              under={heavy ? null : scorable ? <Key tone="quiet" data-glance-door="" aria-haspopup="dialog" onClick={() => setSheet("top")}>{SHEET_NAME}</Key> : aside} />}
+              under={heavy ? null : !scorable ? aside : !capped ? <Key tone="quiet" data-glance-door="" aria-haspopup="dialog" onClick={() => setSheet("top")}>{SHEET_NAME}</Key> : onSale ? <Key tone="quiet" aria-haspopup="dialog" onClick={() => p.onUpgrade({ reason: CAPPED_REASON })}>{SEE_PREMIUM}</Key> : null} />}
       </Flow>
       {take.element}
       {every}
-      {swapOpen && swapItem ? <SwapSheet item={swapItem} today={swapToday} next={nextTestOn([swapItem], swapItem, swapToday)} onClose={() => setSwapOpen(false)} /> : null}
-      {taste && game ? <Paywall reason="Game of the day" headline={tasteHeadline(game, gameRound)} taste={TASTE_LINE} returnTo={result.repId ? `/rep/${result.repId}` : "/you"} onClose={() => { setTaste(false); goOn("taste"); }} onUnlocked={() => { setTaste(false); advance(); }} /> : null}
     </>
   );
 }

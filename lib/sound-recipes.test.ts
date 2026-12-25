@@ -608,7 +608,7 @@ describe("a best or the boss beaten, read after the stars", () => {
 describe("a saved phrase said (#509)", () => {
   const src = readFileSync(new URL("../components/result/Heard.tsx", import.meta.url), "utf8");
   it("is the hand won, heard and felt together, as it comes up", () => {
-    expect(src).toMatch(/if \(!proof\) return;[\s\S]{0,120}playSound\("round", \{ delayS: PROOF_MS \/ 1000 \}\);\s*const off = hapticAt\("roundWon", PROOF_MS\);/);
+    expect(src).toMatch(/if \(kind !== "said"\) return;[\s\S]{0,120}playSound\("round", \{ delayS: PROOF_MS \/ 1000 \}\);\s*const off = hapticAt\("roundWon", PROOF_MS\);/);
     expect(src.match(/playSound\(/g)).toHaveLength(1);
   });
   it("is let go of when the screen is left before it", () => {

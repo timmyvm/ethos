@@ -19,6 +19,10 @@ import { ensureSession, sessionToken } from "./supabase-browser";
 
 const AVATAR_KEY = "avatar";
 
+/** The server has said that it keeps no photos: then nobody is offered one. It is asked afresh at the next open. */
+let nowhere = false;
+export const photosHere = (): boolean => !nowhere;
+
 /** The photo's link as this visit last read it: undefined unread, null none. */
 export function heldAvatar(): string | null | undefined {
   return held<string | null>(AVATAR_KEY);
@@ -35,7 +39,8 @@ async function readAvatar(): Promise<string | null> {
   // No session: nobody to have a photo.
   if (!token) return hold(AVATAR_KEY, null, mark);
   const res = await fetch("/api/avatar", { headers: { authorization: `Bearer ${token}` }, cache: "no-store" });
-  if (res.status === 404 || res.status === 401) return hold(AVATAR_KEY, null, mark);
+  if (res.status === 503) nowhere = true;
+  if (res.status === 404 || res.status === 401 || res.status === 503) return hold(AVATAR_KEY, null, mark);
   if (!res.ok) throw new Error(`avatar read ${res.status}`);
   const body = (await res.json().catch(() => null)) as { url?: unknown } | null;
   return hold(AVATAR_KEY, typeof body?.url === "string" ? body.url : null, mark);
@@ -60,6 +65,7 @@ export async function uploadAvatar(picture: MadeAvatar): Promise<AvatarResult> {
       headers: { authorization: `Bearer ${token}`, "content-type": picture.type },
       body: picture.blob,
     });
+    if (res.status === 503) nowhere = true;
     if (!res.ok) return { ok: false, error: avatarError(res.status) };
     const body = (await res.json().catch(() => null)) as { url?: unknown } | null;
     const url = typeof body?.url === "string" ? body.url : null;

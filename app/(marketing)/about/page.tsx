@@ -12,7 +12,7 @@ import { HOSTILE_FREE_ROUNDS } from "@/lib/hostile";
 import { DAILY_GRANT } from "@/lib/metering";
 import { OG_BASE } from "@/lib/og";
 import { PER_RECORD } from "@/lib/record";
-import { Price } from "./Price";
+import { Plans } from "./Plans";
 import { Record, Tail, Voice } from "./Shown";
 
 export const metadata: Metadata = {
@@ -30,7 +30,7 @@ const PLANS: readonly [what: string, free: string, premium: string][] = [
   ["Lessons", `All ${LESSONS.length}`, `All ${LESSONS.length}`],
   ["Recordings scored", `${DAILY_GRANT} a day`, "Every one"],
   ["Your Log", `Last ${FREE_DAYS}\u00a0days, and\u00a0day\u00a01`, "All of it"],
-  ["Q&A", "Any time", "Any time"],
+  ["Interrupted", "Any time", "Any time"],
   ["Hostile Q&A", `${HOSTILE_FREE_ROUNDS} rounds a day`, "More rounds"],
   ["Speed rush, Interview", "1 round a day", "Any time"],
   ["Weekly boss", "Once a week", "Any topic, any\u00a0time"],
@@ -46,8 +46,8 @@ const FOOT_LINK = "inline-flex min-h-11 items-center text-link text-ink-2";
  *
  * It is made of the app. The sentence at the top is the landing's (Pitch), and
  * under it are the three things that are only Ethos's, each shown doing what it
- * does and said in a line. Then what is free and what is not, and one key,
- * which is at the top and again at the foot.
+ * does and said in a line. Then what you get, and one key, which is at the top
+ * and again at the foot.
  *
  * Every word of it is in what the server sends. What moves is the stylesheet's
  * (the sentence) or arrives when it is scrolled to (Shown.tsx). On a wide window
@@ -93,23 +93,7 @@ export default function About() {
         <Tail />
       </section>
 
-      <section className="about-part">
-        <div>
-          <h2 className="about-title">What’s free, and what isn’t</h2>
-          <p className="tip mt-2">Money never buys a score, a star or a stripe.</p>
-        </div>
-        <div>
-          <table className="about-plans">
-            <thead>
-              <tr><td /><th scope="col">Free</th><th scope="col" className="text-royal-ink">Premium</th></tr>
-            </thead>
-            <tbody>
-              {PLANS.map(([what, free, premium]) => <tr key={what}><th scope="row">{what}</th><td>{free}</td><td>{premium}</td></tr>)}
-            </tbody>
-          </table>
-          <Price />
-        </div>
-      </section>
+      <Plans rows={PLANS} />
 
       <StrangerOnly>
         <section className="about-turn">

@@ -35,7 +35,7 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s) % 60)
 const SAY_MS = 2600;
 const FACTS: readonly [value: number, what: string, ink: string][] = [
   [TAKE.ums.length, "ums", "var(--pink-ink)"],
-  [TAKE.pace, "words a minute", "var(--good-ink)"],
+  [TAKE.pace, "words a minute", "var(--teal-ink)"],
   [TAKE.score, "out of 1000", "var(--ink)"],
 ];
 

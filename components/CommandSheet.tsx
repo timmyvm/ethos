@@ -1,13 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { SearchIcon } from "@/components/press/icons";
 import { applyTheme } from "@/components/Theme";
 import { Key } from "@/components/press/Key";
 import { Overlay, useOverlayClose } from "@/components/ui/Overlay";
-import { findCommands, groupCommands, type Command } from "@/lib/commands";
-import { skillOf } from "@/lib/life";
+import { findCommands, groupCommands, TAB_COMMANDS, type Command } from "@/lib/commands";
 import { todayHrefHere } from "@/lib/today-here";
 import { writePrefs } from "@/lib/prefs";
 
@@ -15,16 +14,20 @@ import { writePrefs } from "@/lib/prefs";
  * The command menu (#438): one field over every page and action.
  *
  * A sheet like every other sheet (Overlay: Escape, the dim, a pull down,
- * focus held and handed back), at one height, so the field never moves
- * while the list under it changes. The field is a combobox and the list
- * its listbox: the arrows move the lit row, Enter opens it, and focus
- * never leaves the field. A pointer lights the row it is over; a click
- * opens it.
+ * focus held and handed back). It is as tall as its rows, and hangs from
+ * one place on a computer, so the field never moves while the list under
+ * it changes. The field is a combobox and the list its listbox: the arrows
+ * move the lit row, Enter opens it, and focus never leaves the field. A
+ * pointer lights the row it is over; a click opens it.
  *
- * Every row starts on the one left edge. What it has besides its name is
- * at the right: the key that opens it, or its skill's own colour. The
- * keys drawn there are the ones on the keyboard, so they are flat; `esc`
- * is one you can press here, so it has a lip.
+ * Every row starts on the one left edge. The only thing it has besides its
+ * name is the key that opens it, where there is one. The keys drawn there
+ * are the ones on the keyboard, so they are flat; `esc` is one you can
+ * press here, so it has a lip.
+ *
+ * Nothing found is not the end of it: the four tabs stand under the words,
+ * and none of them is lit until somebody goes to it, because Enter there
+ * would be a guess.
  */
 export function CommandSheet({
   onClose,
@@ -58,10 +61,12 @@ function Menu({ onClose, closeRef }: { onClose: () => void; closeRef?: React.Ref
   const id = useId();
   const [query, setQuery] = useState("");
   const found = useMemo(() => findCommands(query), [query]);
+  const nothing = found.length === 0;
+  const rows = nothing ? TAB_COMMANDS : found;
   const groups = useMemo(() => groupCommands(found), [found]);
   const [lit, setLit] = useState(0);
-  const at = Math.min(lit, Math.max(0, found.length - 1));
-  const active = found[at] ?? null;
+  const at = Math.min(lit, rows.length - 1);
+  const active = rows[at] ?? null;
 
   /* The sheet takes focus for itself as it opens (Overlay); the field
      takes it a beat later, so a letter typed lands in it. */
@@ -69,6 +74,23 @@ function Menu({ onClose, closeRef }: { onClose: () => void; closeRef?: React.Ref
     const t = setTimeout(() => field.current?.focus({ preventScroll: true }), 0);
     return () => clearTimeout(t);
   }, []);
+
+  /* It ends between two rows, and never through the middle of one: as tall as they all are, or as many whole ones as there is room for. */
+  useLayoutEffect(() => {
+    const list = listbox.current;
+    if (!list) return;
+    const fit = () => {
+      list.style.maxHeight = "";
+      const room = list.clientHeight;
+      if (list.scrollHeight <= room + 1) return;
+      /* where they lie, and not where they are seen: the sheet is still growing to its size as it opens */
+      const ends = [...list.querySelectorAll<HTMLElement>("[data-command]")].map((r) => r.offsetTop + r.offsetHeight - list.offsetTop).filter((y) => y <= room);
+      if (ends.length) list.style.maxHeight = `${Math.max(...ends)}px`;
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [found]);
 
   // The lit row stays in view as the arrows move it.
   useEffect(() => {
@@ -96,14 +118,14 @@ function Menu({ onClose, closeRef }: { onClose: () => void; closeRef?: React.Ref
       e.preventDefault();
       return run(drawn);
     }
-    const n = found.length;
+    const n = rows.length;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
-      if (n > 0) setLit((at + (e.key === "ArrowDown" ? 1 : n - 1)) % n);
-    } else if (e.key === "Home" && n > 0 && query === "") {
+      setLit(at < 0 ? (e.key === "ArrowDown" ? 0 : n - 1) : (at + (e.key === "ArrowDown" ? 1 : n - 1)) % n);
+    } else if (e.key === "Home" && query === "") {
       e.preventDefault();
       setLit(0);
-    } else if (e.key === "End" && n > 0 && query === "") {
+    } else if (e.key === "End" && query === "") {
       e.preventDefault();
       setLit(n - 1);
     } else if (e.key === "Enter") {
@@ -111,6 +133,28 @@ function Menu({ onClose, closeRef }: { onClose: () => void; closeRef?: React.Ref
       if (active) run(active);
     }
   };
+
+  const row = (c: Command) => (
+    <div
+      key={c.id}
+      id={`${id}-${c.id}`}
+      role="option"
+      aria-selected={c === active}
+      data-command={c.id}
+      data-press="row"
+      className="command-row"
+      onPointerMove={() => c !== active && setLit(rows.indexOf(c))}
+      onClick={() => run(c)}
+    >
+      <span className="min-w-0 flex-1 truncate">{c.title}</span>
+      {/* with something typed a figure goes into the field, so the key does nothing then and is not drawn */}
+      {c.key && query === "" ? (
+        <kbd className="keycap" aria-label={`Shortcut ${c.key}`}>
+          {c.key}
+        </kbd>
+      ) : null}
+    </div>
+  );
 
   return (
     <div className="command-sheet">
@@ -136,7 +180,7 @@ function Menu({ onClose, closeRef }: { onClose: () => void; closeRef?: React.Ref
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
-              setLit(0);
+              setLit(findCommands(e.target.value).length ? 0 : -1);
             }}
             onKeyDown={onKeyDown}
             className="command-input"
@@ -144,41 +188,16 @@ function Menu({ onClose, closeRef }: { onClose: () => void; closeRef?: React.Ref
         </label>
         <Key tone="plain" size="s" onClick={close} aria-label="Close">esc</Key>
       </div>
+      {nothing ? <p role="status" className="command-none">Nothing called “{query.trim()}”</p> : null}
       <div ref={listbox} id={`${id}-list`} role="listbox" aria-label="Pages and actions" className="command-list">
-        {found.length === 0 ? (
-          <p role="status" className="px-3 pt-6 text-body text-ink-2">
-            Nothing called “{query.trim()}”.
-          </p>
-        ) : (
-          groups.map((g, gi) => (
-            <div key={`${g.group}-${gi}`} role="group" aria-label={g.group}>
-              <p aria-hidden className="command-group">
-                {g.group}
-              </p>
-              {g.rows.map((c) => (
-                <div
-                  key={c.id}
-                  id={`${id}-${c.id}`}
-                  role="option"
-                  aria-selected={c === active}
-                  data-command={c.id}
-                  data-press="row"
-                  className="command-row"
-                  onPointerMove={() => c !== active && setLit(found.indexOf(c))}
-                  onClick={() => run(c)}
-                >
-                  <span className="min-w-0 flex-1 truncate">{c.title}</span>
-                  {c.trait && <i aria-hidden style={{ background: `var(--dot-${skillOf(c.trait).hue})` }} />}
-                  {c.key && (
-                    <kbd className="keycap" aria-label={`Shortcut ${c.key}`}>
-                      {c.key}
-                    </kbd>
-                  )}
-                </div>
-              ))}
-            </div>
-          ))
-        )}
+        {(nothing ? groupCommands(rows) : groups).map((g, gi) => (
+          <div key={`${g.group}-${gi}`} role="group" aria-label={g.group}>
+            <p aria-hidden className="command-group">
+              {g.group}
+            </p>
+            {g.rows.map(row)}
+          </div>
+        ))}
       </div>
     </div>
   );

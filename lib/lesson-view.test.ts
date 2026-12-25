@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { LESSONS, lessonById, lessonFor } from "@/content/lessons";
 import { TRAITS } from "@/content/traits";
-import { ALL_DONE, MEASURES, doneOf, lessonView, nextOf, ringsLabel } from "./lesson-view";
+import { ALL_DONE, ALL_FIFTEEN, MEASURES, allLine, closedHere, doneOf, isNewTo, lessonHref, lessonView, measureOf, nextOf, ringsLabel } from "./lesson-view";
 import { lifeOf, type Filed } from "./life";
 import { resolveRepConfig } from "./rep-config";
 
@@ -26,6 +26,46 @@ describe("what is done of a lesson", () => {
     const all = every.map((id) => filed(id));
     expect(doneOf(all, lesson)).toEqual([1, 2, 3]);
     expect(doneOf([...all, filed("lesson:closed-mouth:1")], lesson)).toEqual([]);
+  });
+});
+
+describe("what pressing a lesson opens", () => {
+  const pace = lessonById("one-gear-down")!;
+  it("is that skill's two ways first, for somebody who has never recorded in it, and then the lesson they pressed", () => {
+    const life = lifeOf([filed("lesson:the-landing:1"), filed("topic:t40")]);
+    expect([isNewTo("pause", life), isNewTo("pace", life)]).toEqual([false, true]);
+    expect(lessonHref(pace, life)).toBe("/practice/pace?lesson=one-gear-down&from=today");
+    expect(lessonHref(pace, life, "log")).toBe("/practice/pace?lesson=one-gear-down&from=log");
+  });
+  it("and after that its own page, however many times round they have been", () => {
+    expect(lessonHref(lesson, lifeOf([filed("lesson:the-long-one:1")]))).toBe("/lessons/the-landing");
+    expect(lessonHref(lesson, lifeOf([filed("lesson:the-long-one:1")]), "you")).toBe("/lessons/the-landing?from=you");
+    const all = every.map((id) => filed(id));
+    for (const rows of [all, [...all, filed("lesson:closed-mouth:1")]]) expect(lessonHref(pace, lifeOf(rows))).toBe("/lessons/one-gear-down");
+  });
+  /* one too short to score is in the Log and taught them nothing: the skill is still to be heard */
+  it("counts nothing that was too short to be on the record", () => {
+    expect(isNewTo("pause", lifeOf([filed("lesson:the-landing:1", { scorable: false })]))).toBe(true);
+  });
+});
+
+describe("the last of the fifteen", () => {
+  const all = every.map((id) => filed(id));
+  const last = lessonById(every.at(-1)!.split(":")[1])!;
+  it("is told on the page of the lesson that finished them, and on no other", () => {
+    expect(closedHere(all, last)).toBe(true);
+    for (const l of LESSONS) if (l.id !== last.id) expect(closedHere(all, l), l.id).toBe(false);
+    expect(closedHere([...all].reverse(), last)).toBe(true);
+  });
+  it("until they next speak, and never before they are all done", () => {
+    expect(closedHere([...all, filed(`lesson:${last.id}:3`)], last)).toBe(false);
+    expect(closedHere(all.slice(1), last)).toBe(false);
+    expect(closedHere([], last)).toBe(false);
+  });
+  it("says how many recordings that is", () => {
+    expect(ALL_FIFTEEN).toBe("All fifteen lessons done");
+    expect(LESSONS).toHaveLength(15);
+    expect(allLine(LESSONS)).toBe("45 recordings, five skills.");
   });
 });
 
@@ -58,7 +98,7 @@ describe("the page", () => {
     expect(nextOf(rows, lesson, [1, 2, 3])).toBe(2);
     rows.push(filed("lesson:the-landing:2"));
     expect(view(rows).practices.find((p) => p.next)?.n).toBe(3);
-    expect(ALL_DONE).toBe(`All ${lesson.practices.length} done`);
+    expect(ALL_DONE).toBe("All three done");
   });
   it("says what they talked about beside one that is done, and opens that again", () => {
     const v = view([filed("lesson:the-landing:1:t40"), filed("lesson:closed-mouth:1")]);
@@ -98,5 +138,21 @@ describe("its words", () => {
   it("names what each skill's number is of, in plain words", () => {
     for (const t of TRAITS) expect(MEASURES[t.id], t.id).toMatch(/^[a-z][a-z ]+$/);
     expect(MEASURES.repairs).toContain("sentence restarts");
+  });
+  it("calls an um an um, and a like a like", () => {
+    const said = (...words: string[]) => ({ fillers: words.map((word, t) => ({ word, t })) });
+    expect(measureOf("fillers", said("um", "uh"))).toBe("ums a minute");
+    expect(measureOf("fillers", said("um", "like"))).toBe("ums and likes a minute");
+    expect(measureOf("fillers", { fillers: null })).toBe("ums a minute");
+    expect(measureOf("pause", said("um"))).toBe(MEASURES.pause);
+  });
+  /* Under its name, on one line of the narrowest phone there is: 288 across, at 17. */
+  it("says what to do in one short line, and never the title again", () => {
+    for (const l of LESSONS) {
+      expect(l.blurb.length, l.id).toBeLessThanOrEqual(36);
+      expect(l.blurb, l.id).toMatch(/[.?]$/);
+      expect(l.blurb.toLowerCase(), l.id).not.toContain(l.title.toLowerCase());
+    }
+    expect(new Set(LESSONS.map((l) => l.blurb)).size).toBe(LESSONS.length);
   });
 });

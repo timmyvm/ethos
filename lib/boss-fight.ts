@@ -161,49 +161,12 @@ export function brief(quote: string, room = 68): string {
 
 /* ------------------------------------------------------------- its words */
 
-/** What this week's says once it is beaten, until Monday: on its key in Games and over its topic. */
-export const BOSS_BEATEN_LINE = "Beaten this week";
-
-const things = (n: number) => `${n === 1 ? "one" : n} thing${n === 1 ? "" : "s"}`;
-const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
-
-/** Over the points: how many there are, how many are standing as he goes (`up`), and what it came to once he is through. */
-export function pointsHead({ covered, of }: Pick<Fight, "covered" | "of">, up?: number): string {
-  if (up !== undefined) return up ? `${up} of ${of} points` : `${of} points to cover`;
-  return covered === of ? `All ${of} points` : covered ? `${covered} of ${of} points` : `None of the ${of} points`;
-}
-
-/** What he says about what was wrong, where something was. What it was, and whether they had been sure of it, is under him. */
-export const wrongSay = (n: number): string => `**${cap(things(n))}** you said ${n === 1 ? "was" : "were"} wrong.`;
 /**
  * What a wrong fact takes off the 100 that is Accuracy (lib/accuracy.ts). Less for one the
  * speaker flagged as uncertain: saying "I think" when you are wrong is a smaller failure of
  * credibility than asserting it.
  */
 export const WRONG_TAKES = { sure: 18, unsure: 6 } as const;
-/** Beside one they were not sure of, wherever it is shown. */
-export const UNSURE = `You said you weren’t sure, so it took ${WRONG_TAKES.unsure} off your accuracy, not ${WRONG_TAKES.sure}.`;
-
-/** The fact check in one line, over all it said (components/AccuracyCard.tsx). */
-export function checkedLine({ covered, of, wrong }: { covered: number; of: number; wrong: readonly Pick<Wrong, "hedged">[] }): string {
-  const n = wrong.length;
-  const unsure = wrong.filter((w) => w.hedged).length;
-  const head = `${covered} of ${of} points covered.`;
-  if (!n) return `${head} Nothing you said was wrong`;
-  const was = `${head} ${cap(things(n))} wrong`;
-  return unsure === n ? `${was}, and you said you weren’t sure` : unsure ? `${was}, and you said you weren’t sure of ${unsure === 1 ? "one" : unsure}` : was;
-}
-
-/** Under the number: what it was held against, and what came of it. */
-export function bossUnder(p: { index: number; last: number | null | undefined; beaten: boolean; /** every point was covered */ all?: boolean; /** a new best number, and the one it passed */ best?: { past: number | null } | null }): { under: string | null; more: string | null } {
-  const { index, last, beaten, best } = p;
-  const by = typeof last === "number" ? index - last : null;
-  const topped = best ? `Your best yet${best.past ? `, past ${best.past}` : ""}` : null;
-  if (beaten) return { under: "Boss beaten", more: topped ?? (by !== null && by > 0 ? `${p.all ? `Every point, and ${by}` : by} over your last` : "Every point covered") };
-  if (topped) return { under: topped, more: null };
-  if (by === null) return last === null ? { under: "Your first weekly boss", more: `The next one has ${index} to beat` } : { under: null, more: null };
-  return { under: by < 0 ? `${-by} short of your last boss` : by ? `${by} over your last boss` : "Right on your last boss", more: null };
-}
 
 /** As its groove goes on the record: a beaten one is cut in gold, and the first says why. `n` is how many there are with it. */
 export function goldNote(n: number): { title: string; line: string } {

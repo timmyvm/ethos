@@ -1,102 +1,105 @@
 "use client";
 
 /**
- * What they said, in words you can press. A filler is pink and plays; a pause is
- * a chip between two words, blue when it came between two sentences and hollow when
- * it did not (lib/pause-mark.ts), and plays; any other word opens
- * what to say instead (components/WordSheet.tsx). A word said three times or
- * more, and a vague one, are underlined in Variety's colour. The marks are the
- * engine's own (lib/transcript-words.ts), so a pink word is one that was counted.
+ * All of what they said, to press and to hear. It lights as it is said, so the reading edge is
+ * where the voice is. An um is a pink chip, and a pause that did its job a blue one with its
+ * seconds in it; pressed, each is heard in its moment. Any other word plays from there on, and
+ * pressed again as it is being said it stops. Three at the most are underlined in green: they
+ * have a better one to hand, so those play and open it (components/WordSheet.tsx).
  *
- * Where nothing can play it, a filler and a pause are marks and not keys: a key
- * that does nothing is never drawn.
+ * What each piece is comes from lib/result-words.ts, and the marks are the engine's own, so a
+ * pink word is one that was counted. Where nothing can play it a mark is a mark and not a key.
  *
  * One tab stop for all of it: the arrows, Home and End walk it, and Tab leaves.
  */
 
-import { Fragment, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
-import { Key } from "@/components/press/Key";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { PauseChip, UmChip, useAlong, type Playable } from "@/components/press/Player";
 import type { TakeAudio } from "@/components/TakeAudio";
-import { PlayMark } from "./PlayMark";
 import { WordSheet } from "@/components/WordSheet";
-import { fillerMoment, pauseMoment, type HeardMoment } from "@/lib/heard";
-import { PAUSE_WHY_WORDS, pauseWhy, type MarkedPause } from "@/lib/pause-mark";
-import type { SaidPiece } from "@/lib/said";
-import type { TranscriptUnit } from "@/lib/transcript-words";
+import { heardFrom, lastBefore, type Better, type Spoken } from "@/lib/result-words";
 import { curly } from "@/lib/typeset";
 
-type Clip = Pick<HeardMoment, "from" | "until">;
-/** Whether this is the part of the recording that is sounding. */
-export const sounding = (take: TakeAudio | null, m: Clip) => !!take?.span && Math.abs(take.span.from - m.from) < 0.05 && Math.abs(take.span.until - m.until) < 0.05;
-/** Plays it, or stops it while it plays. */
-export const hear = (take: TakeAudio | null, m: Clip) => { if (sounding(take, m)) take?.pause(); else take?.play(m.from, m.until); };
+const at = (s: Spoken) => (s.kind === "text" ? null : s.at);
+const chip = (s: Spoken | undefined): boolean => s?.kind === "um" || s?.kind === "pause";
+/** still this one, though the needle is a hair before it: a sound starts where it can and not where it was asked to */
+const NEAR_S = 0.12;
 
-const KIND = { um: { on: "var(--pink-ink)" }, pause: { on: "var(--blue-ink)" }, word: { on: "var(--violet-ink)" }, good: { on: "var(--good-ink)" }, wrong: { on: "var(--ink)" }, all: { on: "var(--ink)" } } as const;
-/** A second of the recording, on a key of its own. It stays down for as long as it sounds. */
-export function HearKey({ moment, take, children }: { moment: HeardMoment; take: TakeAudio; children?: string }) {
-  const on = sounding(take, moment);
-  return <Key size="s" tone="plain" className="hear" data-kind={moment.kind} data-on={on ? "" : undefined} aria-pressed={on} aria-label={moment.label} style={{ "--on": KIND[moment.kind].on } as CSSProperties} onClick={() => hear(take, moment)}><PlayMark on={on} />{children ?? moment.clock}</Key>;
-}
-
-/** What a screen reader hears after a marked word. */
-const SPOKEN = { filler: ", filler", vague: ", vague", repeat: ", said 3 or more times" } as const;
-
-export function Words({ pieces, take = null, repId = null, doorToWords = true }: {
-  pieces: readonly SaidPiece[];
-  /** the recording, where there is one to play */
-  take?: TakeAudio | null;
+export function Words({ words, take, sound, seconds, repId = null, doorToWords = true }: {
+  words: readonly Spoken[];
+  take: TakeAudio;
+  /** the whole of it, which the record on the same page plays as well */
+  sound: Playable;
+  seconds: number;
   /** the stored recording, filed with a word saved from it */
   repId?: string | null;
   /** the sheet's row to Say it better goes there: not in the middle of a result */
   doorToWords?: boolean;
 }) {
-  const [open, setOpen] = useState<TranscriptUnit | null>(null);
+  const [open, setOpen] = useState<{ better: Better; part: { from: number; until: number } | null; i: number } | null>(null);
   const [current, setCurrent] = useState(0);
-  const refs = useRef(new Map<number, HTMLSpanElement>());
-  const sound = take?.playable ? take : null;
-  /* everything that can be pressed, in order */
-  const stops = useMemo(() => pieces.flatMap((p, i) => (p.kind === "word" ? (p.mark === "filler" && (p.start === null || !sound) ? [] : [i]) : p.kind === "pause" && sound ? [i] : [])), [pieces, sound]);
+  const els = useRef(new Map<number, HTMLElement>());
+  const plays = take.playable;
+  /* everything that can be pressed, in order: with nothing to play them, only the ones with a better one */
+  const stops = useMemo(() => words.flatMap((w, i) => (w.kind !== "text" && ((plays && w.at !== null) || (w.kind === "word" && w.better)) ? [i] : [])), [words, plays]);
+  const timed = useMemo(() => words.flatMap((w, i) => { const t = at(w); return t === null ? [] : [{ i, t }]; }), [words]);
   const tab = stops.includes(current) ? current : stops[0];
 
-  const move = (to: number) => { const i = stops[Math.max(0, Math.min(stops.length - 1, to))]; setCurrent(i); refs.current.get(i)?.focus(); };
+  /* ---------------------------------------------- lit as they are said, straight to the page */
+  const drawn = useRef({ now: -1, edge: Infinity });
+  const { span } = take;
+  const along = useCallback((where: number) => {
+    const k = sound.on ? lastBefore(timed, where + 0.03) : -1;
+    /* one moment of it is heard where it stands: the rest of the page does not go dark for it */
+    const edge = sound.on && !span ? k : Infinity;
+    const d = drawn.current;
+    if (k !== d.now) { els.current.get(timed[d.now]?.i)?.removeAttribute("data-now"); els.current.get(timed[k]?.i)?.setAttribute("data-now", ""); }
+    if (edge !== d.edge) timed.forEach((w, n) => els.current.get(w.i)?.toggleAttribute("data-later", n > edge));
+    drawn.current = { now: k, edge };
+  }, [timed, sound.on, span]);
+  useAlong(sound, along);
+  useEffect(() => { drawn.current = { now: -1, edge: Infinity }; }, [timed]);
+
   const press = (i: number) => {
-    const p = pieces[i];
+    const w = words[i];
     setCurrent(i);
-    if (p.kind === "pause") return hear(sound, pauseMoment({ ...p.pause, t: p.t, len: p.len }));
-    if (p.kind !== "word") return;
-    if (p.mark === "filler" && p.start !== null) hear(sound, fillerMoment({ word: p.filler ?? p.display, t: p.start }));
-    else setOpen(p);
+    const part = plays ? heardFrom(w, seconds) : null;
+    if (w.kind === "word" && w.better) {
+      if (part?.until !== undefined) take.play(part.from, part.until);
+      return setOpen({ better: w.better, part: part?.until === undefined ? null : { from: part.from, until: part.until }, i });
+    }
+    if (!part) return;
+    /* it is this one that is sounding: that is the press that stops it */
+    const now = timed[drawn.current.now]?.i;
+    if (sound.on && now === i && sound.at() > part.from - NEAR_S) return take.pause();
+    take.play(part.from, part.until);
   };
+  const move = (to: number) => { const i = stops[Math.max(0, Math.min(stops.length - 1, to))]; setCurrent(i); els.current.get(i)?.focus(); };
   const onKey = (e: KeyboardEvent, i: number) => {
-    const at = stops.indexOf(i);
-    const to = { ArrowRight: at + 1, ArrowDown: at + 1, ArrowLeft: at - 1, ArrowUp: at - 1, Home: 0, End: stops.length - 1 }[e.key];
+    const here = stops.indexOf(i);
+    const to = { ArrowRight: here + 1, ArrowDown: here + 1, ArrowLeft: here - 1, ArrowUp: here - 1, Home: 0, End: stops.length - 1 }[e.key];
     if (to !== undefined) { e.preventDefault(); move(to); }
     else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); press(i); }
   };
-  const key = (i: number) => ({ ref: (el: HTMLSpanElement | null) => { if (el) refs.current.set(i, el); else refs.current.delete(i); }, role: "button" as const, tabIndex: i === tab ? 0 : -1, onClick: () => press(i), onKeyDown: (e: KeyboardEvent) => onKey(e, i) });
+  const can = new Set(stops);
+  const bind = (i: number) => ({
+    ref: (el: HTMLElement | null) => { if (el) els.current.set(i, el); else els.current.delete(i); },
+    ...(can.has(i) ? { role: "button" as const, tabIndex: i === tab ? 0 : -1, onClick: () => press(i), onKeyDown: (e: KeyboardEvent) => onKey(e, i) } : null),
+  });
 
-  if (!pieces.some((p) => p.kind === "word")) return null;
   return (
     <>
-      <div role="group" aria-label="What you said. Every word opens what to say instead." className="words">
-        {pieces.map((p, i) => {
-          if (p.kind === "gap") return <Fragment key={i}>{curly(p.text)}</Fragment>;
-          if (p.kind === "cut") return <Fragment key={i}>{i ? " " : ""}<span aria-hidden="true" className="cut">…</span> </Fragment>;
-          if (p.kind === "pause") {
-            const m = pauseMoment({ ...p.pause, t: p.t, len: p.len });
-            const why = pauseWhy(p.pause as MarkedPause);
-            const look = { className: "hush", "data-miss": why === "between" ? undefined : "" };
-            const says = <>{p.len.toFixed(1)}s</>;
-            return <Fragment key={i}>{sound ? <span {...key(i)} {...look} aria-label={m.label} aria-pressed={sounding(sound, m)} data-lit={sounding(sound, m) ? "" : undefined} data-pause-moment="">{says}</span> : <span {...look}>{says}<span className="sr-only"> pause, {PAUSE_WHY_WORDS[why]}</span></span>}{" "}</Fragment>;
-          }
-          const m = p.mark === "filler" && p.start !== null ? fillerMoment({ word: p.filler ?? p.display, t: p.start }) : null;
-          if (p.mark === "filler") return sound && m
-            ? <span key={i} {...key(i)} aria-label={m.label} aria-pressed={sounding(sound, m)} data-word-mark="filler" className="um" data-lit={sounding(sound, m) ? "" : undefined}>{curly(p.text)}</span>
-            : <span key={i} data-word-mark="filler" className="um">{curly(p.text)}<span className="sr-only">{SPOKEN.filler}</span></span>;
-          return <span key={i} {...key(i)} aria-haspopup="dialog" aria-expanded={open?.n === p.n} data-word-mark={p.mark ?? undefined} data-word-key={p.key} data-open={open?.n === p.n ? "" : undefined} className="tw">{curly(p.text)}{p.mark ? <span className="sr-only">{SPOKEN[p.mark]}</span> : null}</span>;
+      <div role="group" aria-label={plays ? "What you said. Press a word to hear it." : "What you said."} className="words">
+        {words.map((w, i) => {
+          /* a chip keeps to the word before it, with a space of its own that does not break; one after another chip may go to the next line */
+          const held = chip(words[i + 1]) && !chip(words[i - 1]), alone = !i || (chip(words[i - 1]) || (words[i - 1].kind === "text" && chip(words[i - 2])));
+          if (w.kind === "text") return <Fragment key={i}>{curly(held ? w.text.replace(/\s+$/, "") : w.text)}</Fragment>;
+          if (w.kind === "pause") return <Fragment key={i}><span {...bind(i)} data-pause-moment="" className="spoken"><PauseChip len={w.len} first={alone} /></span>{" "}</Fragment>;
+          if (w.kind === "um") return <span key={i} {...bind(i)} data-word-mark="filler" className="spoken"><UmChip first={alone}>{curly(w.text)}</UmChip><span className="sr-only">, counted</span></span>;
+          return <span key={i} {...bind(i)} data-better={w.better ? "" : undefined} aria-haspopup={w.better ? "dialog" : undefined} data-open={open?.i === i ? "" : undefined} className="spoken">{w.better ? <><u>{curly(w.text)}</u><span className="sr-only">, has a better one</span>{curly(w.stop)}</> : curly(w.text + w.stop)}</span>;
         })}
       </div>
-      {open ? <WordSheet unit={open} onPlay={sound ? (t) => sound.play(t) : undefined} repId={repId} doorToWords={doorToWords} onClose={() => setOpen(null)} /> : null}
+      {open ? <WordSheet unit={open.better.unit} known={open.better.known} take={plays ? take : null} part={open.part} repId={repId} doorToWords={doorToWords} onClose={() => setOpen(null)} /> : null}
     </>
   );
 }

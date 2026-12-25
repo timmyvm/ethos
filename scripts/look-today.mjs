@@ -1,9 +1,9 @@
 /**
  * Today in every state it has (components/home/Today.tsx): the record on any day of
- * somebody's life, everything that can take the row under it, the two sheets, the page
- * before its reads have come and when they do not, the way in over it (`way-in`, and as it
- * lifts), the page as the server sends it, and the way from it to the recorder and home
- * again with time held (`talk-*`, `home-*`: how many ms in).
+ * somebody's life, lit and done and as it is lit, everything that can take the row under it,
+ * its sheets, the page before its reads have come and when they do not, the way in over it
+ * (`way-in`, and as it lifts), the page as the server sends it, and the way from it to the
+ * recorder and home again with time held (`talk-*`, `home-*`: how many ms in).
  *
  *   node scripts/look-today.mjs                              all of it, light, 393x852, one sheet of pictures
  *   node scripts/look-today.mjs day12 lessons --theme light,dark
@@ -17,8 +17,8 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { at, crossed, hold, holdable } from "./carried.mjs";
 import { LAUNCH, phone, playwright, sleep } from "./phone.mjs";
-import { analyzeBody, json, lifeRows, repsMode, session, testerMode } from "./look-fixtures.mjs";
-import { BASE, BUSY, REST, arrive, awake, forgetChunks, kept, lastMonday, never, older, quietly, refuse, seeded, settle, waiting } from "./today-kit.mjs";
+import { analyzeBody, json, lifeRows, repsMode, session } from "./look-fixtures.mjs";
+import { BASE, BUSY, REST, arrive, awake, forgetChunks, kept, never, older, quietly, refuse, seeded, settle, waiting } from "./today-kit.mjs";
 
 const argv = process.argv.slice(2);
 const flag = (name, fallback) => { const i = argv.indexOf(`--${name}`); if (i < 0) return fallback; const v = argv[i + 1]; if (v === undefined || v.startsWith("--")) { argv.splice(i, 1); return true; } argv.splice(i, 2); return v; };
@@ -34,8 +34,6 @@ const DESK = !!flag("desk", false);
 /** the row, a sheet, a key: pressed as a finger does */
 const press = (sel, wait = 800) => async (page) => { await page.locator(sel).first().click({ timeout: 8000 }); await sleep(wait); };
 const lessons = press(".up-next");
-/** the row's own key: what can be done about it here */
-const KEY = ".today-foot .key";
 const shelf = async (page) => { await page.evaluate(() => document.querySelector("button.rc-gold").click()); await sleep(1500); };
 /** so many ms into the next page, and no further */
 const into = (sel, path, ms) => async (page) => { await hold(page); await page.locator(sel).first().click(); if (!(await crossed(page, path))) throw new Error("a plain change of page"); await at(page, ms); };
@@ -50,22 +48,58 @@ const wayIn = (lifts) => ({ life: 12, path: "/?splash", still: true, first: held
 } });
 /** something already on the phone, then Today */
 const after = (seed, more) => ({ seed, more });
+/** what Today has said on this phone today: that the day is lit, which it is not seen to do again, and that there is a new boss (lib/once-a-day.ts) */
+const told = (...what) => JSON.stringify({ day: new Date().toLocaleDateString("en-CA", { timeZone: "Australia/Melbourne" }), said: what });
+/** the reads do not come, and this is how many the phone has counted (lib/kept-count.ts) */
+const counted = (n) => JSON.stringify({ v: 1, uid: "u1", to: new Date(Date.now() - 86_400_000).toISOString(), of: n, longest: null, slips: null, rate: null, between: 0, held: 0, zone: 0, won: {}, ways: {} });
+/** A finger resting on the record, `out` of the way from its middle to its rim, and then slid to there. */
+const rests = (...out) => async (page) => {
+  const b = await page.locator("button.rc-disc").boundingBox(), at = (p) => [b.x + b.width * (0.5 - 0.5 * p * 0.8), b.y + b.width * (0.5 + 0.5 * p * 0.6)];
+  await page.mouse.move(...at(out[0])); await page.mouse.down(); await sleep(520);
+  for (const p of out.slice(1)) { await page.mouse.move(...at(p), { steps: 6 }); await sleep(200); }
+  await sleep(320);
+};
+/** Another gold record turned over, the newest first. */
+const over = (...which) => async (page, ...rest) => { await shelf(page, ...rest); await sleep(1300); for (const i of which) { await page.locator(".gold-turns").nth(i).click(); await sleep(620); } };
+
+/** The first they see of the day, from another tab, and `ms` into the orange going round it, held there. */
+const lit = (ms) => ({ life: 12, wait: 200, run: async (page) => {
+  await sleep(700); await page.click("nav a[href='/games']"); await page.waitForURL((u) => u.pathname === "/games", { timeout: 60000 }); await sleep(500);
+  await page.evaluate(() => localStorage.removeItem("ethos.today.once"));
+  /* a busy machine is past the end of it before it has drawn the beginning, so the phone's own animations stand still until they are put where they are wanted, and so do the timers that end them */
+  const cdp = await page.context().newCDPSession(page); await cdp.send("Animation.enable"); await cdp.send("Animation.setPlaybackRate", { playbackRate: 0.001 });
+  await page.evaluate(() => { const own = window.setTimeout.bind(window); window.setTimeout = (fn, t = 0, ...a) => own(fn, document.querySelector(".rc[data-act='lights']") ? t * 1000 : t, ...a); });
+  await page.click("nav a[href='/']");
+  await page.waitForSelector(".rc[data-act='lights']", { timeout: 30000 }); await sleep(150);
+  await page.evaluate((ms) => { for (const a of document.querySelector(".rc").getAnimations({ subtree: true })) { a.pause(); a.currentTime = /^rc-(lights|turns|says|comes)$/.test(a.animationName) ? ms : 1e5; } }, ms);
+} });
 
 const STATES = {
   day0: { life: 0 }, day1: { life: 1 }, day2: { life: 2 }, day3: { life: 3 }, day5: { life: 5 }, day9: { life: 9 }, day12: { life: 12 }, day38: { life: 38 },
   "day45-full": { life: 45 }, day46: { life: 46 }, day82: { life: 82 }, day311: { life: 311 },
+  /* the biggest there can be of everything over the record, before today and after it */
+  biggest: { life: 1300, number: 1000 }, "biggest-done": { life: 1300, number: 1000, spoke: "now", wait: 1200 },
   "before-lessons": { life: null },
   "spoken-part": { life: 12, spoke: "today" }, "spoken-done": { life: 12, spoke: "now", wait: 1200 }, "first-just-now": { life: 1, spoke: "now", wait: 1200 }, "two-minutes": { life: 12, spoke: "today", set: { "ethos.daily": "2" } },
+  /* yesterday was missed, and they have spoken once today: one more keeps the run */
+  "one-more-saves": { life: 5, spoke: "2", also: true, wait: 1200 },
+  "done-with-a-record-full": { life: 45, spoke: "now", wait: 1200 }, "done-pressed": { life: 12, spoke: "now", run: async (page) => { const b = await page.locator("button.rc-disc").boundingBox(); await page.mouse.move(b.x + b.width * 0.3, b.y + b.height * 0.7); await page.mouse.down(); await sleep(250); }, wait: 0 },
+  "lit-200": lit(200), "lit-480": lit(480), "lit-640": lit(640),
   "back-after-a-gap": { life: 12, spoke: "4" },
   swapped: { life: 12, run: async (page) => { await press("[aria-label='Another topic']", 300)(page); } },
   pressed: { life: 12, run: async (page) => { const b = await page.locator("button.rc-disc").boundingBox(); await page.mouse.move(b.x + b.width * 0.3, b.y + b.height * 0.7); await page.mouse.down(); await sleep(250); }, wait: 0 },
   turned: { life: 38, run: async (page) => { const b = await page.locator("button.rc-disc").boundingBox(); await page.mouse.move(b.x + b.width * 0.2, b.y + b.height * 0.5); await page.mouse.down(); await page.mouse.move(b.x + b.width * 0.4, b.y + b.height * 0.2, { steps: 8 }); await sleep(120); }, wait: 0 },
+  "finger-on-a-ring": { life: 12, run: rests(0.9), wait: 0 }, "finger-on-an-old-one": { life: 38, run: rests(0.86, 0.62), wait: 0 }, "finger-on-a-gold-one": { life: 45, spoke: "now", run: rests(0.7), wait: 0 }, "finger-on-the-newest": { life: 9, run: rests(0.95, 0.76), wait: 0 },
   lessons: { life: 12, run: lessons }, "lessons-none": { life: 0, run: lessons }, "lessons-all": { life: 45, run: lessons }, "lessons-again": { life: 50, run: lessons }, "lessons-by-address": { life: 12, path: "/lessons", wait: 1500 },
   /* asked for by address before there is anything to put in them, or when it does not come: Today's own two states, and the lessons once it has */
   "lessons-reading": { life: 12, path: "/lessons", routes: { [`${REST}reps*`]: never }, still: true, wait: 900 }, "lessons-failed": { life: 12, path: "/lessons", routes: { [`${REST}reps*`]: refuse(500, { code: "XX000" }) }, wait: 1500 },
-  shelf: { life: 311, run: shelf }, "shelf-one": { life: 82, run: shelf }, "shelf-with-the-full-one": { life: 90, run: shelf },
+  shelf: { life: 311, run: shelf }, "shelf-turned-over": { life: 311, run: over(-1, -4) }, "shelf-one-turned-over": { life: 82, run: over(0) }, "shelf-one": { life: 82, run: shelf }, "shelf-with-the-full-one": { life: 90, run: shelf },
   "shelf-reading": { life: 311, routes: { [`${REST}reps*gte*`]: never }, run: shelf }, "shelf-failed": { life: 311, routes: { [`${REST}reps*gte*`]: refuse(500, { code: "XX000" }) }, run: shelf },
+  /* its page is on its way: the row stays held, with three dots where its mark was */
+  "row-on-its-way": { life: 12, spoke: "now", run: async (page, context) => { await context.route((u) => u.searchParams.has("_rsc"), never); await page.click("[data-look='today-row']"); await sleep(900); }, wait: 0 },
+  tail: { life: 12, run: press(".today-days") }, "tail-long": { life: 311, run: press(".today-days") },
   reading: { life: 12, routes: { [`${REST}reps*`]: never }, still: true, wait: 900 },
+  "reading-counted": { life: 12, routes: { [`${REST}reps*`]: never }, set: { "ethos.count": counted(118) }, still: true, wait: 900 },
   failed: { life: 12, routes: { [`${REST}reps*`]: refuse(500, { code: "XX000" }) }, wait: 1500 },
   "failed-kept": { life: 12, twice: { [`${REST}reps*`]: refuse(500, { code: "XX000" }) }, wait: 1500 },
   offline: { life: 12, run: async (page, context) => { await context.setOffline(true); await page.evaluate(() => window.dispatchEvent(new Event("offline"))); await sleep(900); } },
@@ -73,26 +107,22 @@ const STATES = {
   "offline-after": { life: 12, run: async (page, context) => { await context.setOffline(true); await page.evaluate(() => window.dispatchEvent(new Event("offline"))); await sleep(6400); } },
   waiting: { life: 12, ...after(waiting) },
   "waiting-sending": { life: 12, routes: { "**/api/analyze": never }, ...after(older), wait: 4200 },
-  "waiting-failed": { life: 12, routes: { "**/api/analyze": refuse(500, { error: "x" }) }, ...after(waiting, press(KEY, 2500)) },
   "waiting-offline": { life: 12, ...after(waiting, async (page, context) => { await context.setOffline(true); await page.evaluate(() => window.dispatchEvent(new Event("offline"))); await sleep(6400); }) },
   "waiting-needs-a-yes": { life: 12, routes: { "**/api/ai-consent*": refuse(200, { required: true, consent: false, version: 1 }) }, set: { "ethos.aiConsent": "" }, ...after(waiting) },
-  /* pressed, and on its way: the key stays where it is, down */
-  "waiting-pressed": { life: 12, routes: { "**/api/analyze": never }, ...after(waiting, press(KEY, 600)) },
+  "waiting-asks-for-the-yes": { life: 12, routes: { "**/api/ai-consent*": refuse(200, { required: true, consent: false, version: 1 }) }, set: { "ethos.aiConsent": "" }, ...after(waiting, press(".up-next", 1500)) },
   landed: { life: 12, routes: { "**/api/analyze": refuse(200, analyzeBody) }, ...after(older), wait: 4600 },
   "landed-two": { life: 12, routes: { "**/api/analyze": refuse(200, analyzeBody) }, seed: async (page) => { await older(page); await sleep(1100); await older(page); }, wait: 6500 },
   "landed-unscored": { life: 12, routes: { "**/api/analyze": refuse(200, { ...analyzeBody, scores: null, ethosIndex: null, scorable: false }) }, ...after(older), wait: 4600 },
   "landed-unreadable": { life: 12, routes: { "**/api/analyze": refuse(400, { error: "x" }) }, ...after(older), wait: 4600 },
   "landed-unheard": { life: 12, routes: { "**/api/analyze": refuse(422, { error: "x", unheard: true }) }, ...after(older), wait: 4600 },
-  "kept-until-agreed": { life: 12, ...after(waiting), session: { "ethos.aiConsent.kept": "1" } },
   kept: { life: 12, ...after(kept) },
   "freeze-covered": { life: 12, spoke: "2", routes: { [`${REST}streak_freezes*`]: (route) => (route.request().method() === "GET" ? route.fulfill(json([])) : route.fulfill(json([{ id: "f1" }], 201))) }, wait: 1500 },
   "three-scored": { life: 12, spoke: "now", set: { "ethos.scored.left": () => JSON.stringify({ uid: "u1", day: new Date().toLocaleDateString("en-CA", { timeZone: "Australia/Melbourne" }), left: 0 }) }, wait: 1200 },
-  "boss-day": { life: 12, spoke: "3", clock: "monday" },
+  "boss-day": { life: 12, set: { "ethos.today.once": told("week", "lit") } },
   /* said Later on "Put your name on it", so they may look (lib/account-gate.ts) */
   guest: { life: 1, spoke: "today", anon: true, set: { "ethos.first.scored": "2026-12-01T00:00:00Z", "ethos.first.later": "2026-12-01T00:00:00Z", "ethos.onboarding": JSON.stringify({ answers: { ageBand: "18_24", pains: ["fillers"] }, step: 9, done: true, synced: true }) } },
   "way-in": wayIn(false), "way-in-lifts": wayIn(true), "as-sent": { life: 12, still: true, asleep: true, wait: 900 },
   "talk-0": talk(0), "talk-80": talk(80), "talk-200": talk(200), "home-0": home(0), "home-80": home(80), "home-200": home(200),
-  "a-tester": { life: 5, tester: true, clock: "test" }, "a-tester-asked": { life: 5, tester: true, clock: "test", run: lessons, wait: 1400 },
 };
 
 if (LIST) { console.log(Object.keys(STATES).join("\n")); process.exit(0); }
@@ -108,11 +138,10 @@ let bad = 0;
 async function take(name, [w, h], theme) {
   const s = STATES[name];
   const file = `${DIR}${OUT}-${name}-${w}x${h}-${theme}.png`;
-  const clock = s.clock === "test" ? new Date("2026-11-05T01:00:00Z") : s.clock ? lastMonday() : null;
-  repsMode.rows = s.life === null ? null : lifeRows(s.life, s.spoke, clock?.getTime());
-  const set = Object.fromEntries(Object.entries(s.set ?? {}).map(([k, v]) => [k, typeof v === "function" ? v() : v]));
-  testerMode.tester = !!s.tester;
-  if (s.tester) set["ethos.tester"] = "1";
+  repsMode.rows = s.life === null ? null : lifeRows(s.life, s.spoke);
+  if (s.also) repsMode.rows.push({ ...repsMode.rows.at(-1), id: "life-also", client_id: "look-life-also", created_at: new Date(Date.now() - 20_000).toISOString() });
+  if (s.number) Object.assign(repsMode.rows.at(-1), { ethos_index: s.number });
+  const set = Object.fromEntries(Object.entries({ "ethos.today.once": told("lit"), ...s.set }).map(([k, v]) => [k, typeof v === "function" ? v() : v]));
   if (s.anon) set["sb-supabase-auth-token"] = set["sb-supabase.local-auth-token"] = JSON.stringify({ ...session, user: { ...session.user, is_anonymous: true } });
   const { context, page, said } = await phone(await alive(), { w, h, theme, set, reduce: REDUCE, desk: DESK });
   let bad = null;
@@ -123,7 +152,6 @@ async function take(name, [w, h], theme) {
     if (s.first) await context.addInitScript(s.first);
     if (s.asleep) await context.route("**/_next/static/chunks/**", (r) => (r.request().resourceType() === "script" ? r.abort() : r.fallback()));
     if (s.anon) await context.route("http://supabase.local/auth/v1/user*", (r) => r.fulfill(json({ ...session.user, is_anonymous: true })));
-    if (clock) await page.clock.install({ time: clock });
     if (s.seed) await seeded(page, async (p) => { await s.seed(p); if (s.session) await p.evaluate((o) => Object.entries(o).forEach(([k, v]) => sessionStorage.setItem(k, v)), s.session); });
     if (s.still) await page.goto(`${BASE}${s.path ?? "/"}`, { waitUntil: "domcontentloaded", timeout: 60000 });
     else await arrive(page, s.path ?? "/", said);

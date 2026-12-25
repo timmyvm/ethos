@@ -1,10 +1,10 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { SLOTS } from "@/components/press/Line";
-import { Pair } from "@/components/say/parts";
+import { Pair, Sentence } from "@/components/say/parts";
+import { dayWords } from "./log";
 import { freshState, markIn, sayLists, type Swap, type SwapView } from "./say";
-import { MARKS, ROOM, answerWords, around, askOver, beginning, canRecord, countOf, hisLine, keptAs, marksOf, onDay, shortHeard, sizeOf, slotsOf, troubleWords, whenBack, whenSaid, type Trouble } from "./say-view";
+import { PLACES, READ_IT, ROOM, againSays, answerSays, around, betterAt, canRecord, endSays, gapOf, keptAs, keySays, lineSays, notYet, onDay, placesOf, shortHeard, sizeOf, troubleSays, wasSaid, wholeOf, youOn, type Trouble } from "./say-view";
 
 const NOW = new Date(2026, 10, 18, 12);
 const ago = (days: number) => new Date(NOW.getTime() - days * 86_400_000).toISOString();
@@ -12,59 +12,84 @@ let n = 0;
 const swap = (over: Partial<Swap> = {}): Swap => ({ key: `c:${++n}`, source: "coach", id: String(n), said: "very cold", better: "freezing", sentence: null, repId: null, savedAt: ago(20), ...over });
 /** One they have said `times` times since, the last of them `days` ago. */
 const view = (times = 0, days = 1): SwapView => { const s = swap(); return { swap: s, state: freshState(s), uses: times ? [{ repId: "r", createdAt: ago(days), times, at: 3 }] : [] }; };
+/** Nothing on these screens may be any of these. */
+const plain = (line: string) => { expect(line).not.toMatch(/—|–|!/); expect(line).not.toMatch(/\b(gym|workout|drill|reps?|training|lexicon|streak|server)\b/i); };
 
-describe("the number at the top", () => {
+describe("what the line of them says", () => {
   it("is how many they now say, of all there are", () => {
-    expect(countOf({ n: 3, m: 10 })).toEqual({ n: 3, earned: true, words: "of 10 you now say on your own" });
+    expect(lineSays({ n: 3, m: 10 })).toBe("You say 3 of 10 on your own now");
+    expect(lineSays({ n: 2, m: 2 })).toBe("You say both on your own now");
+    expect(lineSays({ n: 10, m: 10 })).toBe("You say all 10 on your own now");
+    expect(lineSays({ n: 1, m: 1 })).toBe("You say it on your own now");
   });
-  it("is never a nought: before there is one it is how many there are to say, and it is not green", () => {
-    expect(countOf({ n: 0, m: 4 })).toMatchObject({ n: 4, earned: false });
-    expect(countOf({ n: 0, m: 1 }).words).toMatch(/^better way to say what you said\./);
-    expect(countOf({ n: 0, m: 4 }).words).toMatch(/^better ways /);
+  /* a row of dots with nothing standing in it is the riddle Timothy asked about: until one stands there is no line, and the list says what it is for */
+  it("and what is under it says what it is for, before there is one of them to say so", () => {
+    expect([notYet(0, 12), notYet(0, 1), notYet(3, 10)]).toEqual(["Next time, say these", "Next time, say this", "Not yet"]);
   });
-  it("says so when it is all of them, and where the next one comes from", () => {
-    expect(countOf({ n: 2, m: 2 }).words).toMatch(/^and you say every one on your own now\. The next one /);
-    expect(countOf({ n: 1, m: 1 }).words).toMatch(/^and you say it on your own now\./);
-  });
-});
-
-describe("one still to be found", () => {
-  /* it was three orange dots, which is this app's sign for working, so the row looked stuck */
-  it("is a dot a letter and a run a word: how long it is, and never what it is", () => {
-    const html = renderToStaticMarkup(createElement(Pair, { said: "kind of like", better: "for example", hidden: true }));
-    expect([...html.matchAll(/<span>((?:<i><\/i>)+)<\/span>/g)].map((m) => m[1].length / "<i></i>".length)).toEqual([3, 7]);
-    expect(html).not.toContain("example");
-    expect(html).toContain("Something better, instead of kind of like");
+  it("and the key says what pressing it does, whatever is left of today's", () => {
+    expect([3, 2, 1, 0].map(keySays)).toEqual(["Say 3 out loud", "Say 2 out loud", "Say it out loud", "Talk for a minute"]);
   });
 });
 
-describe("a mark for each", () => {
+describe("a place for each", () => {
   const lists = (times: number[], learning: number) => sayLists([...times.map((t) => view(t)), ...Array.from({ length: learning }, () => view())], "2026-11-18");
   it("stands up for one they say, taller for one they say more, and lies down for the rest", () => {
-    const marks = marksOf(lists([8, 2], 3));
-    expect(marks).toHaveLength(5);
-    expect(marks[0].h!).toBeGreaterThan(marks[1].h!);
-    expect(marks[0].h).toBe(1);
-    expect(marks.slice(2).every((m) => m.h === null)).toBe(true);
+    const places = placesOf(lists([8, 2], 3));
+    expect(places).toHaveLength(5);
+    expect(places[0].h!).toBeGreaterThan(places[1].h!);
+    expect(places[0].h).toBe(1);
+    expect(places.slice(2).every((p) => p.h === null)).toBe(true);
   });
   it("leaves room over one said once: it is not as tall as it gets", () => {
-    expect(marksOf(lists([1], 0))[0].h!).toBeLessThan(0.7);
+    expect(placesOf(lists([1], 0))[0].h!).toBeLessThan(0.7);
   });
-  it("stands for as much of the row as they say of the list, once there are more than fit", () => {
-    const marks = marksOf(lists(Array.from({ length: 50 }, () => 1), 150));
-    expect(marks).toHaveLength(MARKS);
-    expect(marks.filter((m) => m.h !== null).length / MARKS).toBeCloseTo(0.25, 1);
+  it("is whose it says it is, in the order the rows are in", () => {
+    const l = lists([2, 1], 2);
+    expect(placesOf(l).map((p) => p.v.swap.key)).toEqual([...l.nowSay, ...l.due, ...l.learning].map((v) => v.swap.key));
+  });
+  it("stands for as much of the line as they say of the list, once there are more than fit", () => {
+    const places = placesOf(lists(Array.from({ length: 50 }, () => 1), 150));
+    expect(places).toHaveLength(PLACES);
+    expect(places.filter((p) => p.h !== null).length / PLACES).toBeCloseTo(0.25, 1);
   });
 });
 
-describe("when they said it", () => {
-  it("is how often and when, in words that read", () => {
-    expect(whenSaid(view(1, 1), NOW)).toBe("Said it yesterday");
-    expect(whenSaid(view(6, 2), NOW)).toBe("Said it 6 times, last on Monday");
-    expect(whenSaid(view(2, 0), NOW)).toBe("Said it 2 times, last today");
+describe("the day they said it", () => {
+  it("reads in a sentence", () => {
     expect([ago(0), ago(1), ago(2), ago(16)].map((at) => onDay(at, NOW))).toEqual(["today", "yesterday", "on Monday", "on 2 Nov"]);
-    /* heard once, in a recording the page no longer reads */
-    expect(whenSaid(view(0), NOW)).toBe("Said it on your own");
+  });
+  it("is the name of the recording, and two of them are named the same way", () => {
+    expect([ago(0), ago(1), ago(5), ago(30)].map((at) => youOn(at, NOW))).toEqual(["You, today", "You, yesterday", `You, on ${dayWords(ago(5), NOW)}`, `You, on ${dayWords(ago(30), NOW)}`]);
+  });
+});
+
+describe("a phrase, wherever it is", () => {
+  const text = (html: string) => html.replace(/<[^>]+>/g, "").replace(/&#x27;/g, "'");
+  /* Timothy, 25 Dec: "I'm not sure people will get what the dotted lines mean." */
+  it("is said: what they said is struck, and the better words are there to be read", () => {
+    const html = renderToStaticMarkup(createElement(Pair, { said: "kind of like", better: "for example" }));
+    expect(html).toBe('<span class="say-pair"><s>kind of like</s><b>for example</b></span>');
+  });
+  it("is the same letters in the same places from the first reading to the answer, and whole to somebody who hears it", () => {
+    const gap = gapOf("It's kind of like when you plan a week.", "kind of like", "for example");
+    const drawn = (["read", "blank", "told"] as const).map((show) => renderToStaticMarkup(createElement(Sentence, { gap, show })));
+    for (const html of drawn) {
+      expect(html.match(/class="sr-only">([^<]*)</)![1]).toBe("It’s for example when you plan a week.");
+      expect(text(html.slice(html.indexOf("aria-hidden")).replace(/^[^>]*>/, ""))).toBe("It’s for example when you plan a week.");
+    }
+    expect(new Set(drawn.map((html) => html.replace(/data-show="\w+"/, ""))).size).toBe(1);
+  });
+  it("keeps a comma and a quote with the word they stand against", () => {
+    expect(gapOf("So the thing is, habits compound.", "the thing is", "the point is")).toEqual({ before: "So ", lead: "", words: ["the", "point", "is"], tail: ",", after: " habits compound." });
+    expect(gapOf("They call it \"very cold\" here.", "very cold", "freezing")).toMatchObject({ before: "They call it ", lead: "“", words: ["freezing"], tail: "”", after: " here." });
+  });
+  it("starts with a capital where their sentence did, and stands by itself where there is no sentence", () => {
+    expect(wholeOf(gapOf("The thing is, habits compound when nobody's watching.", "the thing is", "the point is"))).toBe("The point is, habits compound when nobody’s watching.");
+    expect(gapOf(null, "utilise", "use")).toEqual({ before: "", lead: "", words: ["use"], tail: "", after: "" });
+  });
+  it("is the biggest thing there is by itself, and a long sentence steps down once", () => {
+    const of = (words: string) => sizeOf(gapOf(`${words} very cold.`, "very cold", "freezing"));
+    expect([sizeOf(gapOf(null, "a", "b")), of("It was"), of("x".repeat(90))]).toEqual(["l", undefined, "s"]);
   });
 });
 
@@ -92,71 +117,63 @@ describe("as much of a sentence as somebody can say", () => {
     expect(long.length).toBeGreaterThan(ROOM);
     expect(around(RAN_ON, long)).toContain(long);
   });
-  it("is set smaller the more of it there is", () => {
-    expect([sizeOf("Short"), sizeOf("x".repeat(50)), sizeOf("x".repeat(90))]).toEqual([undefined, "m", "s"]);
-  });
 });
 
 describe("what came of it", () => {
-  const check = (over = {}) => ({ heard: false, at: null, old: false, text: "I was sort of busy with the trip and everything", ...over });
-  const p = { said: "doing stuff for", due: "2026-11-19", today: "2026-11-18" };
-  it("says they said it, or what they said, and never that they were wrong", () => {
-    expect(answerWords("said", { ...p, due: "2026-11-21", check: check({ heard: true }) })).toEqual({ title: "Said it", line: "Back Saturday, to see if it stuck." });
-    expect(answerWords("missed", { ...p, check: check({ old: true }) })).toEqual({ title: "You said “doing stuff for”", lead: "It goes like this:", line: "Comes back tomorrow." });
-    expect(answerWords("missed", { ...p, check: check() }).title).toBe("I heard “I was sort of busy with the…”");
-    expect(answerWords("shown", { ...p, check: null }).line).toBe("Comes back tomorrow.");
+  const check = (over = {}) => ({ old: false, text: "I was sort of busy with the trip and everything", ...over });
+  it("says they said it, or what was heard, and never that they were wrong", () => {
+    expect(answerSays("said", "doing stuff for", check())).toBe("Said it");
+    expect(answerSays("missed", "doing stuff for", check({ old: true }))).toBe("You said “doing stuff for”");
+    expect(answerSays("missed", "doing stuff for", check())).toBe("I heard “I was sort of busy…”");
+    for (const a of ["said", "own", "missed"] as const) plain(answerSays(a, "very cold", check()));
   });
   /* "getting ready for" was the one it held, and "preparing for" was read back to them as a miss */
-  it("says a better way of their own is one, and shows ours as another", () => {
-    expect(answerWords("own", { ...p, due: "2026-11-21", check: check() })).toEqual({ title: "No “doing stuff for”", lead: "Another way:", line: "Back Saturday, to see if it stuck." });
+  it("says a better way of their own is one", () => {
+    expect(answerSays("own", "doing stuff for", check())).toBe("Said it your own way");
     /* it goes into the gaps as said, and is never kept as anything the table does not have */
     expect((["said", "own", "missed", "shown"] as const).map(keptAs)).toEqual(["said", "said", "missed", "shown"]);
+    expect((["said", "own", "missed", "shown", undefined] as const).map(wasSaid)).toEqual([true, true, false, false, false]);
   });
-  it("asks over the mic for what is listened for, and not for a guess at our phrase", () => {
-    expect(askOver("kind of like")).toBe("Say it without “kind of like”");
-    expect(askOver("at the end of the day it really comes down to")).toBe("Say it without those words");
-    expect(askOver("it's just like")).toBe("Say it without “it’s just like”");
-  });
-  it("says when one comes round again, or that it is today's", () => {
-    expect(["2026-11-17", "2026-11-18", "2026-11-19", "2026-11-21", "2026-12-02"].map((d) => whenBack(d, "2026-11-18"))).toEqual(["Try it today", "Try it today", "Comes back tomorrow", "Comes back Saturday", "Comes back on 2 Dec"]);
-  });
-  it("begins with the one they pressed, and has the same few whichever it was", () => {
-    const few = ["a", "b", "c"].map((key) => ({ swap: { key } }));
-    const from = (key: string | null) => beginning(few, key).map((v) => v.swap.key).join("");
-    expect([from(null), from("a"), from("b"), from("c"), from("gone")]).toEqual(["abc", "abc", "bac", "cab", "abc"]);
-  });
-  it("hears a short line whole, without its stop", () => {
+  /* it is one line over the sentence, which may not move */
+  it("says a long one in as many letters as there is room for", () => {
+    expect(answerSays("missed", "at the end of the day it really comes down to", check({ old: true }))).toBe("You said it the old way");
     expect(shortHeard("It’s freezing.")).toBe("It’s freezing");
-  });
-  it("he says the better way of it, and marks the words that changed", () => {
-    expect(hisLine("The thing is, habits compound when nobody's watching.", "the thing is", "the point is")).toBe("##The point is##, habits compound when nobody’s watching.");
-    expect(hisLine(null, "utilise", "use")).toBe("##use##");
+    expect(shortHeard("Supercalifragilisticexpialidocious is a word")).toMatch(/^Supercalifragilistic…$/);
+    for (const text of ["I was sort of busy with the trip", "no", "well, well, well, well, well"]) expect(shortHeard(text).length, text).toBeLessThanOrEqual(23);
   });
   it("finds the better words on the line they made, and nowhere if Whisper gave them no time", () => {
-    const [a, b] = slotsOf({ at: 1.5 }, "for example", 3, SLOTS)!;
-    expect(a).toBe(SLOTS / 2);
-    expect(b).toBeGreaterThan(a);
-    expect(slotsOf({ at: 2.99 }, "a long better phrase", 3, SLOTS)![1]).toBe(SLOTS - 1);
-    expect(slotsOf({ at: null }, "x", 3, SLOTS)).toBeNull();
-    expect(slotsOf({ at: 1 }, "x", 0, SLOTS)).toBeNull();
+    expect(betterAt({ at: 1.5 }, "for example", 4)).toEqual({ at: 1.5, len: 0.72 });
+    expect(betterAt({ at: 2.9 }, "a long better phrase", 3)!.len).toBeCloseTo(0.2);
+    expect(betterAt({ at: null }, "x", 3)).toBeNull();
+    expect(betterAt({ at: 1 }, "x", 0)).toBeNull();
   });
 });
 
-describe("when a line comes to nothing", () => {
+describe("a line that came to nothing", () => {
   const all: Trouble[] = ["unheard", "unclear", "cut", "short", "failed", "offline", "limited"];
-  it("says what happened and what to do, and blames nobody", () => {
+  it("is one line of what happened and what to do, short enough for the narrowest phone, and blames nobody", () => {
     for (const t of all) {
-      const { title, line } = troubleWords(t, 2);
-      expect(title, t).not.toMatch(/\.$|error|fail|wrong|!/i);
+      const line = troubleSays(t, "4:12 pm");
+      plain(line);
       expect(line, t).toMatch(/[.?]$/);
-      expect(`${title} ${line}`, t).not.toMatch(/—|–/);
+      expect(line, t).not.toMatch(/error|fail|wrong/i);
+      expect(line.length, t).toBeLessThanOrEqual(READ_IT.length);
     }
-    expect(troubleWords("unheard", 1).title).toBe("1 second of nothing");
-    expect(troubleWords("unheard", 4.4).title).toBe("4 seconds of nothing");
+    expect(troubleSays("limited", "4:12 pm")).toBe("My ears need a rest until 4:12 pm.");
+    expect(troubleSays("limited")).toBe("My ears need a rest. Try later.");
   });
   it("Record is up again for every one that another go could fix, and for no other", () => {
     expect(all.filter((t) => canRecord(t, true))).toEqual(["unheard", "unclear", "cut", "short", "failed", "offline"]);
     expect(canRecord(null, true)).toBe(true);
     for (const t of [null, ...all]) expect(canRecord(t, false)).toBe(false);
+  });
+});
+
+describe("when today's are done", () => {
+  it("says how many, and where it was none, what becomes of them", () => {
+    expect([endSays(3, 3), endSays(1, 3), endSays(0, 3), endSays(0, 1)]).toEqual(["3 of 3, without looking", "1 of 3, without looking", "They come back tomorrow", "It comes back tomorrow"]);
+  });
+  it("offers the ones they did not say, and says how many that is", () => {
+    expect([againSays(2, 3), againSays(1, 3), againSays(3, 3), againSays(1, 1)]).toEqual(["Say the other 2 again", "Say the other one again", "Say them again", "Say it again"]);
   });
 });

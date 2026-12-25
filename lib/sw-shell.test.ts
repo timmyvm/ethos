@@ -4,6 +4,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { describe, expect, it, vi } from "vitest";
 import { keepStatic } from "@/components/ServiceWorker";
+import { askedFor } from "./needs-signal";
 import { FIRST_RUN, NAME_PAGE, SIGNED_OUT_HOME, gateTo } from "./account-gate";
 
 /*
@@ -18,17 +19,21 @@ const shell = [...sw.slice(sw.indexOf("const SHELL = ["), sw.indexOf("];", sw.in
 
 describe("the offline shell", () => {
   it("is the places, the recorder, and what one press from them can do with no network", () => {
-    expect(shell).toEqual(["/", "/games", "/history", "/you", "/rep", "/boss", "/interview", "/settings"]);
+    expect(shell).toEqual(["/", "/games", "/history", "/you", "/rep", "/boss", "/interview", "/settings", "/offline"]);
   });
 
   /* Four screens tell somebody with no network that they can record. Nothing that needs the server the whole way through is kept for it. */
   it("has every page that a promise made offline leads to, and not the two that are nothing without the server", () => {
     expect(shell).toContain("/rep");
     const games = src("app/games/page.tsx");
-    const down = [...games.matchAll(/href="(\/[a-z]+)"[^/]*? off=\{!online\}/g)].map((m) => m[1]);
-    expect(down.length).toBeGreaterThan(0);
+    /* every row and picture on it that goes somewhere: down with no signal, or not */
+    const rows = [...games.matchAll(/<(?:PictureKey|LinkRow)\b[\s\S]*?\/>/g)].map((m) => m[0]);
+    const to = (row: string) => /href=(?:"|\{wall\([^)]*\) \?\? ")(\/[a-z]+)/.exec(row)?.[1] ?? "";
+    const down = rows.filter((r) => /\boff=\{[^}]*\bonline\b/.test(r)).map(to).filter(Boolean);
+    expect(down).toContain("/hostile");
     for (const u of down) expect(shell, u).not.toContain(u);
-    const up = [...games.matchAll(/href="(\/[a-z]+)"(?![^/]*? off=)/g)].map((m) => m[1]);
+    const up = rows.filter((r) => !/\boff=|\bwall\(/.test(r)).map(to).filter(Boolean);
+    expect(up.length).toBeGreaterThan(0);
     for (const u of up) expect(shell, u).toContain(u);
   });
 
@@ -465,11 +470,39 @@ describe("the worker", () => {
       expect(await w.get("/history?_rsc=9zz9")).toBeNull();
     });
 
-    it("on a page nobody kept ends on Today, at Today's address", async () => {
+    /* It was Today, whatever they had pressed (25 Dec): "The Shop needs a signal" is what they had come for. */
+    it("on a page nobody kept is the page that says which one it was, and never Today", async () => {
       const w = await opened(deploy("a"));
       w.state.online = false;
-      expect(await w.visit("/shop")).toBe("-> /");
+      for (const at of ["/shop", "/settings/plan", "/rep/6f1d2c3a?from=today", "/lessons"]) {
+        const to = await w.visit(at);
+        expect(to, at).toBe(`-> /offline?for=${encodeURIComponent(at)}`);
+        expect(askedFor(new URL(to!.slice(3), ORIGIN).search)).toBe(at);
+        expect(on(await w.visit(to!.slice(3)))).toBe("a /offline");
+      }
       expect(on(await w.visit("/"))).toBe("a /");
+    });
+
+    it("on a page nobody kept, with only what one poor link brought, is Today at Today's address", async () => {
+      const w = await opened(deploy("a"), false);
+      w.state.online = false;
+      expect(await w.visit("/shop")).toBe("-> /");
+    });
+
+    /* A phone that has had this version's worker for hours has the shell whole, but for the page that came with this one. */
+    it("is said the first time Ethos is opened on a worker that can say it, with nothing the last one kept let go of", async () => {
+      const net = deploy("a");
+      const w = await opened(net);
+      await w.visit("/shop");
+      for (const u of loadedBy(net, "/shop")) await w.get(u.replace(ORIGIN, ""));
+      for (const k of [...w.store.keys()]) if (k.includes("/offline")) w.store.delete(k);
+      const had = [...w.store.keys()].filter((k) => k !== "/shell-kept");
+      await w.install();
+      await w.post({ type: "keep-static", ahead: true, urls: loadedBy(net, "/") });
+      expect([...w.store.keys()]).toEqual(expect.arrayContaining(had));
+      w.state.online = false;
+      expect(await w.visit("/settings/plan")).toBe("-> /offline?for=%2Fsettings%2Fplan");
+      expect(on(await w.visit("/shop"))).toBe("a /shop");
     });
 
     /* Today sends some people on: a phone that has never done the first run (lib/walk-boot.ts), and everybody lib/account-gate.ts

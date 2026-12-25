@@ -3,17 +3,17 @@
  * leaves behind, every way back, and who the app lets in after it.
  *
  *   walk      from an empty phone opened at / to the recorder: every screen in
- *             order, one key, its counter, and what is stored at the end
+ *             order, in fourteen presses, what he says back, and what is stored
  *   early     "Get started" pressed before the page's code has run
- *   back      the arrow and the phone's own back: one screen each, never out of
- *             the door, and never onto the wait that moves on by itself
+ *   back      the arrow and the phone's own back: one screen each, and never out of
+ *             the door
  *   reload    closing it half way and opening it again
  *   old       walks stored by every version before this one
  *   young     Under 16: it ends there, nothing said is kept or sent, and it stays
  *             ended on that phone
- *   knock     the reminder: asked for where one can ring, and only there; on the
- *             web with a way past it, in the iPhone app with none; and nobody is
- *             held there by a browser or a server that does not answer
+ *   knock     the reminder: asked for in the iPhone app and nowhere else, with
+ *             nothing of ours in front of the phone's own question, and nobody held
+ *             there by a phone that does not answer
  *   gate      who gets in: nothing recorded yet, one recording, Later, an email
  *             on its way, a phone an account has been on
  *   name      "Put your name on it": what is written on the label is kept, Later
@@ -35,7 +35,7 @@
  *   LOOK_BASE=http://localhost:3123 node scripts/check-onboarding.mjs
  *   ONLY=young,gate node scripts/check-onboarding.mjs
  */
-import { BASE, LAUNCH, browserRings, phone, playwright, sleep } from "./phone.mjs";
+import { BASE, LAUNCH, phone, playwright, sleep } from "./phone.mjs";
 import { json, reps } from "./look-fixtures.mjs";
 
 const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
@@ -50,20 +50,18 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
 const exp = Math.floor(Date.now() / 1000) + 86400;
 const USER = { id: "guest1", aud: "authenticated", role: "authenticated", email: "", is_anonymous: true, app_metadata: {}, user_metadata: {}, identities: [], created_at: new Date().toISOString() };
 const session = (u = USER) => ({ access_token: `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: u.id, aud: "authenticated", role: "authenticated", exp, is_anonymous: !!u.is_anonymous })}.x`, token_type: "bearer", expires_in: 86400, expires_at: exp, refresh_token: "r", user: u });
-const W = ["landing", "hello", "quick", "goal", "building", "level", "pains", "age", "routine", "daily", "remind", "months", "start", "ready"];
-const WALKED = { answers: { ageBand: "18_24", goal: "sharper", pains: ["freezing"], level: "some" }, step: W.indexOf("ready"), done: true, start: "easy", walk: 4 };
+const W = ["landing", "hello", "goal", "level", "pains", "age", "daily", "remind", "start"];
+const WALKED = { answers: { ageBand: "18_24", goal: "sharper", pains: ["freezing"], level: "some" }, step: W.indexOf("start"), done: true, start: "easy", walk: 5 };
 const UA = { app: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 EthosApp/1.0", inside: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/22B83 Instagram 357.0.0.29.95 (iPhone16,1; iOS 18_1; en_AU; en; scale=3.00; 1179x2556; 657867353)" };
-const ANDROID = "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36";
 const asApp = () => {
   const native = ["checkPermissions", "requestPermissions", "schedule", "cancel", "getPending", "addListener", "removeListener"].map((name) => ({ name, rtype: "promise" }));
   window.webkit = { messageHandlers: { bridge: { postMessage() {} } } };
   window.Capacitor = { isNativePlatform: () => true, getPlatform: () => "ios", Plugins: {}, PluginHeaders: [{ name: "EthosNative", methods: [{ name: "signInWithApple", rtype: "promise" }] }, { name: "LocalNotifications", methods: native }], nativeCallback: () => "1",
-    nativePromise: async (plugin, name) => { (window.__native ??= []).push(`${plugin}.${name}`); return { checkPermissions: { display: window.__asked ? "granted" : "prompt" }, requestPermissions: ((window.__asked ||= name === "requestPermissions"), { display: "granted" }), getPending: { notifications: [] }, schedule: { notifications: [] } }[name] ?? {}; } };
+    nativePromise: async (plugin, name) => { (window.__native ??= []).push(`${plugin}.${name}`); if (window.__hangs && name === "requestPermissions") return new Promise(() => {}); return { checkPermissions: { display: window.__asked ? "granted" : "prompt" }, requestPermissions: ((window.__asked ||= name === "requestPermissions"), { display: "granted" }), getPending: { notifications: [] }, schedule: { notifications: [] } }[name] ?? {}; } };
 };
-const canRing = () => { const Say = function () {}; Say.permission = "default"; Say.requestPermission = async () => { window.__asked = true; return (Say.permission = "granted"); }; Object.defineProperty(window, "Notification", { value: Say, configurable: true }); };
 
 /** A phone, at a place, once the page can hear a press. `takes`: a guest's session holding so many recordings. */
-async function at(path, { set = {}, walk, takes, user = USER, ua, init, as = "", rings = null, push = null, seen = true, wake = true, ...rest } = {}, body) {
+async function at(path, { set = {}, walk, takes, user = USER, ua, init, as = "", seen = true, wake = true, ...rest } = {}, body) {
   const guest = takes !== undefined;
   const p = await phone(browser, { fresh: true, mic: false, ua: ua ?? UA[as], ...rest });
   /* put there once: after that the phone has what the app left on it, a reload included */
@@ -79,9 +77,6 @@ async function at(path, { set = {}, walk, takes, user = USER, ua, init, as = "",
     return one ? (rows[0] ? r.fulfill(json(rows[0])) : r.fulfill(json({ code: "PGRST116", message: "0 rows" }, 406))) : r.fulfill(json(rows));
   });
   if (as === "app") await p.context.addInitScript(asApp);
-  if (as === "knock") await p.context.addInitScript(canRing);
-  if (rings) await p.context.addInitScript(browserRings, rings);
-  if (push) await p.context.route("**/api/push", push);
   if (init) await p.context.addInitScript(init);
   try { if (wake) await open(p.page, path, p.said); return await body({ ...p, sent }); }
   catch (e) { ok(`${path}: got to the end`, false, e.message.split("\n")[0]); }
@@ -101,15 +96,20 @@ const here = (page) => page.evaluate(() => document.querySelector("main")?.datas
 const until = (page, id, timeout = 9000) => page.waitForFunction((id) => (document.querySelector("main")?.dataset.step ?? (document.querySelector(".landing") ? "landing" : null)) === id, id, { timeout }).then(() => true, () => false);
 const key = (page) => page.locator(".flow .shelf .key").first();
 const up = (page) => page.waitForFunction(() => { const k = document.querySelector(".flow .shelf .key"); return !!k && k.getAttribute("aria-disabled") !== "true" && k.getAttribute("aria-busy") !== "true"; }, null, { timeout: 9000 });
+/** what it says, and not what it is still turning from */
+const says = (page) => page.evaluate(() => { const k = document.querySelector(".flow .shelf .key"); return (k.querySelector(".key-now") ?? k).textContent; });
 const press = async (page) => { await up(page); await key(page).tap(); };
 const pick = async (page, text) => { await page.locator(".choice", { hasText: text }).tap(); };
-const said = (page) => page.evaluate(() => document.querySelector("h1[aria-live]")?.textContent ?? document.querySelector("h1")?.getAttribute("aria-label") ?? "");
-const count = (page) => page.evaluate(() => document.querySelector(".d-count")?.textContent ?? null);
+/** the last thing he said: his answer, or the question while there is none */
+const said = (page) => page.evaluate(() => document.querySelector("p.sr-only[aria-live]")?.textContent || (document.querySelector("h1[aria-live]")?.textContent ?? document.querySelector("h1")?.getAttribute("aria-label") ?? ""));
+/** and the grey line over it */
+const over = (page) => page.evaluate(() => document.querySelector(".walk-now > .walk-asked")?.textContent ?? "");
+const bars = (page) => page.evaluate(() => document.querySelectorAll(".walk-bar .line > i[data-up]").length);
 const stored = (page, k = "ethos.onboarding") => page.evaluate((k) => { const v = localStorage.getItem(k); try { return JSON.parse(v); } catch { return v; } }, k);
 const lands = async (page, re, timeout = 60_000) => { await page.waitForURL(re, { timeout }).catch(() => {}); return new URL(page.url()).pathname + new URL(page.url()).search; };
 const on = (step, over = {}) => ({ ...WALKED, done: false, start: null, step: W.indexOf(step), ...over });
 
-const SAYS = { goal: ["Think on my feet when asked"], level: ["Often, I present most weeks"], pains: ["I rush", "I ramble"], age: ["25 to 34"], daily: ["3 minutes"], start: ["Right or kind?"] };
+const SAYS = { goal: ["Think on my feet when asked"], level: ["Often, I present most weeks"], pains: ["I rush", "I ramble"], age: ["25 to 34"], daily: ["3"], start: ["Right or kind?"] };
 
 /* ------------------------------------------------------------------- the legs */
 /* a dev server builds a page the first time it is asked for: asked for now, so no leg waits on it */
@@ -118,41 +118,44 @@ if (want("walk")) await at("/", { seen: false }, async ({ page, sent }) => {
   ok("walk: an empty phone opened at / is on the first run", /\/welcome/.test(page.url()) && (await here(page)) === "landing");
   ok("walk: the landing starts with one key, and signs in with another", (await key(page).textContent()) === "Get started" && (await page.locator('a[href="/signin"]').textContent()) === "Sign in");
   await press(page);
-  const seen = [];
-  const counts = [];
-  let was = "landing";
+  const seen = [], stood = [], keys = {};
+  let was = "landing", presses = 1;
   for (let i = 0; i < 20; i++) {
-    await page.waitForFunction((was) => !location.pathname.startsWith("/welcome") || (document.querySelector("main")?.dataset.step ?? was) !== was, was, { timeout: was === "ready" ? 90_000 : 12_000 });
+    await page.waitForFunction((was) => !location.pathname.startsWith("/welcome") || (document.querySelector("main")?.dataset.step ?? was) !== was, was, { timeout: was === "start" ? 90_000 : 12_000 });
     if (!/\/welcome/.test(page.url())) break;
     was = await here(page);
     seen.push(was);
-    if (was === "building") continue;
     if (SAYS[was]) {
       await page.locator(".choice").first().waitFor();
       await sleep(500);
-      const shut = (await key(page).getAttribute("aria-disabled")) === "true";
-      const asked = await said(page);
+      const shut = (await key(page).getAttribute("aria-disabled")) === "true", wants = await says(page);
+      const asked = await said(page), up0 = await bars(page), first = await page.locator(".choice").first().boundingBox();
+      if (was === "start") ok("walk: what there is to know before anybody talks is there before there is an answer", /Your phone will ask to use the mic\. A machine scores it, not a person\. You can delete it\./.test(await page.locator(".posters-note").innerText()) && /By recording, you agree to the Terms and Privacy Policy\./.test(await page.locator("[data-terms-line]").innerText()) && (await page.locator("[data-terms-line] a[target=_blank]").count()) === 2 && !(await stored(page)).done);
+      /* some of many: one of them is a press more, and it is not counted here */
       for (const a of SAYS[was]) await pick(page, a);
-      await sleep(350);
+      presses++;
+      await sleep(700);
       const now = await said(page);
-      if (!shut) ok(`walk: ${was} waits for an answer`, false);
-      if (was !== "start" && now === asked) ok(`walk: ${was}, he says something back`, false, now);
-      if (was === "daily") ok("walk: the minutes are answered with the week they make, on the same screen", /^21 minutes out loud by \w+day\.$/.test(now) && (await page.locator(".week [data-on]").count()) === 21, now);
-      counts.push(Number(await count(page)));
+      if (!shut || !/^Pick (one|up to three)$/.test(wants)) ok(`walk: ${was} waits for an answer, and its key says so`, false, wants);
+      if (now === asked || (await over(page)).replace(/\s+/g, " ") !== asked.replace(/\s+/g, " ")) ok(`walk: ${was}, he says something back, and the question is still there over it`, false, [now, await over(page)]);
+      const moved = (await page.locator(".choice").first().boundingBox()).y - first.y;
+      if (Math.abs(moved) > 0.5) ok(`walk: ${was}, nothing moves under the finger when he says it`, false, moved);
+      if (was === "daily") ok("walk: the minutes are answered with the records they make, on the same page", /^3 minutes a day\. That’s 6 records of you by \d+\s\w+\.$/.test(now) && (await page.locator(".record-gold[data-out]").count()) === 5 && /270/.test(await page.locator(".record-label").innerText()), now);
+      stood.push((await bars(page)) - up0);
+      keys[was] = await says(page);
     }
-    if (was === "ready") {
-      await sleep(900);
-      ok("walk: everything asked, it is finished, and the last screen says what becomes of what they say", (await stored(page)).done === true && /A machine scores it, not a person\.\s+You can delete it\./.test(await page.locator(".walk-note").innerText()));
-      ok("walk: and what they agree to by recording, in links that open over it", /By recording, you agree to the Terms and Privacy Policy\./.test(await page.locator(".walk-note [data-terms-line]").innerText()) && (await page.locator(".walk-note [data-terms-line] a[target=_blank]").count()) === 2);
-    }
+    if (was === "start") ok("walk: everything asked, it is finished", (await stored(page)).done === true);
+    presses++;
     await press(page);
   }
   ok("walk: every screen, in order, with no reminder where none can ring", JSON.stringify(seen) === JSON.stringify(W.slice(1).filter((s) => s !== "remind")), seen.join(" > "));
-  ok("walk: his counter goes up once for every answer", JSON.stringify(counts) === "[1,2,3,4,5,6]", counts);
+  ok("walk: fourteen presses, and not one of them only wanted Continue", presses === 14, presses);
+  ok("walk: the line at the top stands up seven or eight more with every answer, as it is given", stood.length === 6 && stood.every((n) => n === 7 || n === 8), stood);
+  ok("walk: and the key reads their age back", keys.age === "I’m 25 to 34" && keys.daily === "Count me in" && keys.start === "Let’s hear it", keys);
   const to = new URL(page.url());
   ok("walk: straight to the recorder, on the first skill they named and the topic they picked", to.pathname === "/rep" && to.search === "?lesson=room-to-land&q=1&topic=t97&goal=60&first=1", to.pathname + to.search);
   const kept = await stored(page);
-  ok("walk: every answer is on the phone", kept.answers.goal === "feet" && kept.answers.level === "often" && kept.answers.pains.join() === "rushing,rambling" && kept.answers.ageBand === "25_34" && kept.start === "real" && kept.walk === 4, kept.answers);
+  ok("walk: every answer is on the phone", kept.answers.goal === "feet" && kept.answers.level === "often" && kept.answers.pains.join() === "rushing,rambling" && kept.answers.ageBand === "25_34" && kept.start === "real" && kept.walk === 5, kept.answers);
   ok("walk: the minutes too", (await stored(page, "ethos.daily")) === 3);
   const prefs = await stored(page, "ethos.prefs");
   ok("walk: the level sets its two settings", prefs.frameStep === false && prefs.skipIntros === true, { frameStep: prefs.frameStep, skipIntros: prefs.skipIntros });
@@ -161,7 +164,8 @@ if (want("walk")) await at("/", { seen: false }, async ({ page, sent }) => {
 
 if (want("early")) await at("/welcome", { wake: false }, async ({ page, context }) => {
   let held = true;
-  await context.route("**/_next/static/chunks/**", async (route) => { const res = await route.fetch().catch(() => null); while (held) await sleep(40); return res ? route.fulfill({ response: res }) : route.abort(); });
+  /* its scripts, and not its styles, which a dev server keeps in the same place */
+  await context.route("**/_next/static/chunks/**", async (route) => { if (route.request().resourceType() !== "script") return route.fallback(); const res = await route.fetch().catch(() => null); while (held) await sleep(40); return res ? route.fulfill({ response: res }) : route.abort(); });
   await page.goto(`${BASE}/welcome`, { waitUntil: "commit", timeout: 60_000 });
   await key(page).waitFor({ state: "visible", timeout: 30_000 });
   await sleep(700);
@@ -175,20 +179,18 @@ if (want("early")) await at("/welcome", { wake: false }, async ({ page, context 
 
 if (want("back")) await at("/welcome", { seen: false }, async ({ page }) => {
   await press(page); await until(page, "hello");
-  await press(page); await until(page, "quick");
   await press(page); await until(page, "goal");
   await pick(page, "Be sharper"); await press(page);
-  ok("back: past the wait, to the next question", await until(page, "level", 9000));
+  ok("back: on to the next question", await until(page, "level", 9000));
   await sleep(900);
   await page.getByRole("button", { name: "Back" }).tap();
-  ok("back: the arrow goes to the question before, past the wait", await until(page, "goal"));
+  ok("back: the arrow goes to the question before", await until(page, "goal"));
   await sleep(700);
   ok("back: with its answer still picked and the key up", (await page.locator('.choice[aria-checked="true"]').textContent())?.includes("Be sharper") && (await key(page).getAttribute("aria-disabled")) !== "true");
   await page.goBack();
-  ok("back: the phone's own back goes one more", await until(page, "quick"));
+  ok("back: the phone's own back goes one more", await until(page, "hello"));
   await sleep(150);
-  ok("back: and the screen it goes to is simply there", await page.evaluate(() => { const w = [...document.querySelectorAll(".speak .word")]; return w.length > 0 && w.every((x) => getComputedStyle(x).opacity === "1") && document.querySelector(".flow .shelf .key").getAttribute("aria-disabled") !== "true"; }));
-  await page.goBack(); await until(page, "hello");
+  ok("back: and the screen it goes to is simply there", await page.evaluate(() => { const w = [...document.querySelectorAll(".walk-now .word")]; return w.length > 0 && w.every((x) => getComputedStyle(x).opacity === "1") && document.querySelector(".flow .shelf .key").getAttribute("aria-disabled") !== "true"; }));
   await page.goBack();
   ok("back: all the way is the landing, never out of the door", (await until(page, "landing")) && /\/welcome/.test(page.url()));
   ok("back: and the landing is simply there too, with nothing said twice", await page.evaluate(() => { const all = [...document.querySelectorAll(".pitch .row > span, .pitch b, .opening-what")]; return all.length > 10 && all.every((x) => getComputedStyle(x).opacity === "1" && ["none", "matrix(1, 0, 0, 1, 0, 0)"].includes(getComputedStyle(x).transform)); }));
@@ -206,37 +208,50 @@ if (want("back")) await at("/welcome", { seen: false }, async ({ page }) => {
 
 if (want("reload")) await at("/welcome", { walk: on("pains", { answers: { ...WALKED.answers, ageBand: null } }) }, async ({ page, said: errors }) => {
   ok("reload: it opens where it was left", (await here(page)) === "pains");
-  await pick(page, "I freeze"); await pick(page, "Not sure yet"); await sleep(300);
-  ok("reload: Not sure yet puts the others down, and he says what it means", (await page.locator('.choice[aria-checked="true"]').count()) === 1 && /listen for all of it/.test(await said(page)));
+  await pick(page, "I freeze"); await page.getByRole("button", { name: "I’m not sure yet" }).tap();
+  const next = await until(page, "age"); await sleep(1200);
+  ok("reload: I’m not sure yet goes straight on, and what he says to it is over the next question", next && /listen for all of it/.test(await over(page)) && (await stored(page)).answers.pains.length === 0 && (await stored(page)).unsure === true, await over(page));
   await page.reload({ waitUntil: "domcontentloaded" });
   await open(page, "/welcome", errors);
-  ok("reload: still there, with that still ticked", (await here(page)) === "pains" && (await page.locator('.choice[aria-checked="true"]').textContent())?.includes("Not sure yet"));
+  await sleep(600);
+  ok("reload: still there, and he still says it", (await here(page)) === "age" && /listen for all of it/.test(await over(page)));
+  await page.getByRole("button", { name: "Back" }).tap(); await until(page, "pains"); await sleep(900);
   await pick(page, "Um, like"); await pick(page, "I rush"); await pick(page, "I trail off"); await sleep(250);
   ok("reload: three is as many as it takes, and the rest say so", (await page.locator('.choice[aria-checked="true"]').count()) === 3 && (await page.locator('.choice[aria-disabled="true"]').count()) === 3);
   const kept = await stored(page);
   ok("reload: what was kept before is kept still", kept.answers.goal === "sharper" && kept.answers.pains.join() === "fillers,rushing,trailing" && kept.unsure === false, kept.answers.pains);
 });
 
-if (want("old")) for (const [name, walk, to] of [
+if (want("old")) for (const [name, walk, to, daily = null] of [
   ["the pitch's second screen", { answers: { name: null, pains: [] }, step: 1, done: false }, "landing"],
   ["a question of the first walk", { answers: { name: "Tim", pains: [] }, step: 5, done: false }, "goal"],
   ["the beat of the second", { answers: { name: "Tim", pains: [] }, step: 7, done: false, walk: 2 }, "goal"],
   ["the plan of the third, with no age on it", { answers: { name: "Tim", pains: ["flat"] }, step: 6, done: false, walk: 3 }, "age"],
-  ["the plan of the third, with one", { answers: { name: "Tim", ageBand: "18_24", pains: ["flat"] }, step: 6, done: false, walk: 3 }, "routine"],
-  ["the account ask, finished, no account", { answers: { name: "Tim", ageBand: "18_24", pains: ["flat"] }, step: 7, done: true, walk: 3 }, "routine"],
+  ["the plan of the third, with one", { answers: { name: "Tim", ageBand: "18_24", pains: ["flat"] }, step: 6, done: false, walk: 3 }, "daily"],
+  ["the account ask, finished, no account", { answers: { name: "Tim", ageBand: "18_24", pains: ["flat"] }, step: 7, done: true, walk: 3 }, "daily"],
+  /* and the last one, with its fourteen: whoever was half way through it, and what they had said */
+  ...Object.entries({ quick: [2, "hello"], building: [4, "level"], routine: [8, "daily"], months: [11, "daily"], ready: [13, "start"], "the reminder, in a browser": [10, "start"] }).map(([name, [step, to]]) => [`${name} of the last walk`, { answers: WALKED.answers, step, done: step === 13, start: step === 13 ? "easy" : null, walk: 4 }, to, step > 9 ? "2" : null]),
   ["finished, and the age skipped", { answers: { name: "Tim", pains: ["flat"] }, step: 7, done: true, walk: 3 }, "age"],
   ["something no version wrote", { answers: { ageBand: "19-22", pains: ["blank"] }, step: 900, done: "yes", walk: 9 }, "age"],
-]) await at("/welcome", { walk }, async ({ page }) => ok(`old: ${name} opens on ${to}`, (await here(page)) === to, await here(page)));
+]) await at("/welcome", { walk, set: daily ? { "ethos.daily": daily } : {} }, async ({ page }) => {
+  await sleep(300);
+  ok(`old: ${name} opens on ${to}, with what they had said`, (await here(page)) === to && (walk.answers.goal ?? null) === ((await stored(page)).answers.goal ?? null), await here(page));
+});
 
 if (want("young")) await at("/welcome", { walk: on("age", { answers: { ...WALKED.answers, ageBand: null } }), set: { "ethos.daily": "2", "ethos.prefs": JSON.stringify({ reminderHour: 19 }) } }, async ({ page, sent, said: errors }) => {
   const asked = await said(page);
-  ok("young: the row is there with the rest, and nothing says which answer gets in", JSON.stringify(await page.locator(".choice").allTextContents()) === JSON.stringify(["Under 16", "16 or 17", "18 to 24", "25 to 34", "35 and up"]) && !/16|old enough/.test(asked), asked);
+  ok("young: the row is there with the rest, and nothing says which answer gets in", JSON.stringify(await page.locator(".choice").allTextContents()) === JSON.stringify(["16 or 17", "18 to 24", "25 to 34", "35 and up", "Under 16"]) && !/16|old enough/.test(asked), asked);
   ok("young: there is no way past it without an answer", (await key(page).getAttribute("aria-disabled")) === "true" && (await page.locator(".shelf .key").count()) === 1);
-  await pick(page, "Under 16"); await sleep(400);
-  ok("young: picking it changes nothing he says", (await said(page)) === asked);
+  const before = await page.locator(".choice").evaluateAll((all) => all.map((c) => Math.round(c.getBoundingClientRect().top)));
+  ok("young: the last of them stands apart from the four over it", before[4] - before[3] > before[3] - before[2] + 15, before);
+  const reads = {};
+  for (const a of ["18 to 24", "Under 16"]) { await pick(page, a); await sleep(1300); reads[a] = [await said(page), await says(page)]; }
+  ok("young: he answers it as he answers the others, and the key reads it back", /I’m four, if anyone asks\.$/.test(reads["18 to 24"][0]) && /^Under 16, then\. I’m four, if anyone asks\.$/.test(reads["Under 16"][0]) && reads["Under 16"][1] === "I’m under 16" && reads["18 to 24"][1] === "I’m 18 to 24", reads);
   await press(page);
   await page.waitForFunction(() => /Ethos is for 16/.test(document.querySelector("h1[aria-live]")?.textContent ?? ""), null, { timeout: 6000 }).catch(() => {});
-  ok("young: it ends there, kindly, with somewhere to read and no way back", /Ethos is for 16/.test(await said(page)) && !(await page.getByRole("button", { name: "Back" }).isVisible()), await said(page));
+  await sleep(1200);
+  const only = await page.evaluate(() => [...document.querySelectorAll("main a[href], main button")].filter((el) => el.checkVisibility({ visibilityProperty: true })).map((el) => `${el.textContent} ${el.getAttribute("href") ?? ""} ${el.dataset.tone ?? ""}`.trim()));
+  ok("young: it ends there, kindly, with no way back, and the one thing to do is to write to us", /Ethos is for 16/.test(await said(page)) && JSON.stringify(only) === JSON.stringify(["hello@speakethos.com mailto:hello@speakethos.com", "Write to us mailto:hello@speakethos.com plain"]), only);
   const left = await page.evaluate(() => Object.fromEntries(Object.keys(localStorage).filter((k) => /^ethos\./.test(k) && !/prefs|welcomed|alive|tab|theme/.test(k)).map((k) => [k, localStorage.getItem(k)])));
   ok("young: the phone keeps only that it was said", left["ethos.under16"] === "1" && !left["ethos.onboarding"] && !left["ethos.daily"], left);
   ok("young: and a reminder they had said yes to is off", (await stored(page, "ethos.prefs")).reminderHour === null, await stored(page, "ethos.prefs"));
@@ -250,67 +265,28 @@ if (want("young")) await at("/welcome", { walk: on("age", { answers: { ...WALKED
 });
 
 if (want("knock")) {
-  await at("/welcome", { as: "knock", walk: on("daily"), set: { "ethos.daily": "2" } }, async ({ page }) => {
+  for (const as of ["", "inside"]) await at("/welcome", { as, walk: on("daily"), set: { "ethos.daily": "2" } }, async ({ page }) => { await press(page); ok(`knock: not asked for in a browser${as ? " inside another app" : ""}: the two topics are next`, await until(page, "start")); });
+  const app = (more = {}) => ({ as: "app", walk: on("remind"), set: { "ethos.daily": "2" }, ...more });
+  const hour = async (page) => (await stored(page, "ethos.prefs")).reminderHour ?? null;
+  await at("/welcome", app({ walk: on("daily") }), async ({ page }) => {
     await press(page);
-    ok("knock: asked for where one can ring", await until(page, "remind"));
-    await sleep(800);
-    ok("knock: for a window, and shown as it will arrive", /Can I knock between \d+ and \d+\?/.test(await said(page)) && (await page.locator('[role="img"][aria-label*="minute"]').count()) === 1, await said(page));
-    ok("knock: on the web with a way past it, and nothing asked yet", (await page.getByRole("button", { name: "Not now" }).count()) === 1 && !(await page.evaluate(() => window.__asked)));
-    await up(page); await page.getByRole("button", { name: "Not now" }).tap();
-    ok("knock: Not now goes on, and the browser was never asked", (await until(page, "months")) && !(await page.evaluate(() => window.__asked)));
-    await sleep(900); await page.goBack();
+    ok("knock: asked for in the app", await until(page, "remind"));
+    await sleep(900);
+    ok("knock: for a window, and shown as it will arrive", /Can I knock between \d+ and \d+\?/.test(await said(page)) && (await page.locator('.knock [role="img"][aria-label*="minute"]').count()) === 1, await said(page));
+    ok("knock: with one key, and no way out of ours in front of the phone's own question", (await page.locator(".shelf .key").count()) === 1 && !(await page.getByRole("button", { name: "Back" }).isVisible()) && !(await page.evaluate(() => window.__asked)));
+    await press(page);
+    ok("knock: and it opens that question", (await until(page, "start", 30_000)) && (await page.evaluate(() => (window.__native ?? []).includes("LocalNotifications.requestPermissions"))));
+    await sleep(600);
+    ok("knock: the hour is kept", (await hour(page)) === 18 && (await stored(page)).answers.time === "evening", await hour(page));
+    await page.getByRole("button", { name: "Back" }).tap();
     ok("knock: and it is asked once: back goes past it", await until(page, "daily"), await here(page));
   });
-  await at("/welcome", { as: "knock", walk: on("remind"), set: { "ethos.daily": "2" } }, async ({ page }) => {
-    await sleep(600); await press(page);
-    ok("knock: Go on then goes on", await until(page, "months", 30_000));
-    /* a build with no push key has nothing to subscribe with, so there the browser is never asked (lib/reminders.ts armInTap) */
-    if (process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY) ok("knock: and asked the browser, there and then", (await page.evaluate(() => window.__asked)) === true);
-  });
-  await at("/welcome", { as: "app", walk: on("remind"), set: { "ethos.daily": "2" } }, async ({ page }) => {
-    await sleep(900);
-    ok("knock: in the app there is one key and no way out in front of the phone's own question", (await here(page)) === "remind" && (await page.locator(".shelf .key").count()) === 1 && !(await page.getByRole("button", { name: "Back" }).isVisible()), await here(page));
-    await press(page);
-    ok("knock: and it opens the phone's own question", (await until(page, "months", 30_000)) && (await page.evaluate(() => (window.__native ?? []).includes("LocalNotifications.requestPermissions"))));
-    ok("knock: the hour is kept", (await stored(page, "ethos.prefs")).reminderHour === 18);
-  });
-  await at("/welcome", { walk: on("daily"), as: "inside", set: { "ethos.daily": "1" } }, async ({ page }) => { await press(page); ok("knock: not asked for inside another app's browser", await until(page, "months")); });
-
-  /* the phone's question has no end of its own, and nor has ours to the server: nobody waits here for either */
-  const rings = (answer, more = {}) => ({ walk: on("remind"), set: { "ethos.daily": "2" }, ua: ANDROID, rings: { perm: "default", answer }, ...more });
-  const keys = (page) => page.evaluate(() => [...document.querySelectorAll(".shelf .key")].map((k) => `${k.textContent}${k.getAttribute("aria-busy") ? " busy" : ""}${k.getAttribute("aria-disabled") ? " dead" : ""}`));
-  const notNow = (page) => page.getByRole("button", { name: "Not now" }).tap();
-  const hour = async (page) => (await stored(page, "ethos.prefs")).reminderHour ?? null;
-  await at("/welcome", rings("hang"), async ({ page }) => {
-    await sleep(600); await press(page); await sleep(900);
-    ok("knock: while the browser keeps its question to itself, Not now can still be pressed", (await here(page)) === "remind" && JSON.stringify(await keys(page)) === JSON.stringify(["Go on then busy", "Not now"]), await keys(page));
-    await notNow(page);
-    ok("knock: and it goes on", (await until(page, "months")) && (await hour(page)) === null);
-  });
-  await at("/welcome", rings("hang"), async ({ page }) => {
-    await sleep(600); await press(page);
+  /* the phone's question has no end of its own: nobody waits here for one that never comes */
+  await at("/welcome", app({ init: () => { window.__hangs = true; } }), async ({ page }) => {
+    await sleep(700); await press(page);
     const from = Date.now();
-    ok("knock: with nothing pressed they go on by themselves", (await until(page, "months", 14_000)) && Date.now() - from > 6000, `${Date.now() - from} ms`);
-    await page.getByRole("button", { name: "Back" }).tap();
-    ok("knock: and are not asked again", await until(page, "daily"), await here(page));
+    ok("knock: with nothing answered they go on by themselves", (await until(page, "start", 14_000)) && Date.now() - from > 6000 && (await hour(page)) === null, `${Date.now() - from} ms`);
   });
-  await at("/welcome", rings("hang"), async ({ page }) => {
-    await sleep(600); await press(page); await sleep(500);
-    await page.getByRole("button", { name: "Back" }).tap(); await until(page, "daily"); await sleep(9000);
-    ok("knock: gone back from it, they are not taken forward when the wait is over", (await here(page)) === "daily", await here(page));
-  });
-  for (const [name, then] of [["a yes the server never hears does not hold them", null], ["a Not now pressed meanwhile is what counts, whenever the yes lands", "Not now"]]) {
-    let answer = () => {};
-    const asked = [];
-    const slow = (r) => { asked.push(r.request().method()); return r.request().method() === "POST" ? new Promise((done) => { answer = () => done(r.fulfill(json({ ok: true }))); }) : r.fulfill(json({ ok: true })); };
-    await at("/welcome", rings("granted", { push: slow }), async ({ page }) => {
-      await sleep(600); await press(page); await page.waitForTimeout(1500);
-      if (then) await notNow(page);
-      ok(`knock: ${name}`, asked.includes("POST") && (await until(page, "months", 14_000)), asked);
-      answer(); await sleep(1500);
-      ok(`knock: ${name}: the hour is ${then ? "not kept, and the phone is let go of" : "kept behind them"}`, then ? (await hour(page)) === null && asked.includes("DELETE") : (await hour(page)) === 18 && (await stored(page)).answers.time === "evening", { hour: await hour(page), asked });
-    });
-  }
 }
 
 if (want("gate")) {
@@ -342,16 +318,19 @@ if (want("gate")) {
 if (want("name")) {
   await at("/welcome/name?next=%2Frep%2Fmine-0", { walk: WALKED, takes: 1 }, async ({ page, sent }) => {
     await page.locator('[data-look="put-your-name"]').waitFor({ timeout: 30_000 });
-    await page.waitForFunction(() => /\d/.test(document.querySelector('[data-look="put-your-name"]')?.textContent ?? ""), null, { timeout: 15_000 }).catch(() => {});
-    ok("name: their recording, with its score on the label and by a blank", /\d+/.test(await page.locator('[data-look="put-your-name"]').innerText()) && (await page.locator(".blank input").inputValue()) === "");
+    await page.waitForFunction(() => /\d/.test(document.querySelector(".signed-words")?.textContent ?? ""), null, { timeout: 15_000 }).catch(() => {});
+    ok("name: their recording, with its score on the label, by nobody yet", /\d+/.test(await page.locator(".signed-words").innerText()) && (await page.locator(".signed-field input").inputValue()) === "");
     ok("name: it says what is true today", await page.getByText("Right now only this browser can open it. An account opens it anywhere.").isVisible());
-    await page.locator(".blank input").fill("Zoë"); await sleep(150);
+    /* anywhere on the label is the field */
+    await page.locator("[data-carries] label").tap(); await sleep(200);
+    ok("name: pressed anywhere, the label is being written on", await page.evaluate(() => document.activeElement === document.querySelector(".signed-field input")));
+    await page.locator(".signed-field input").fill("Zoë"); await page.keyboard.press("Enter"); await sleep(500);
     ok("name: written on, the key keeps it", (await key(page).textContent()) === "Keep it");
     await key(page).tap();
     await page.locator('[data-look="keep-it"]').waitFor({ timeout: 20_000 });
     await sleep(600);
-    ok("name: the ways in: Google's own button, their email, and what they agree to", (await page.getByRole("button", { name: "Continue with Google" }).count()) === 1 && (await page.getByRole("link", { name: "Continue with email" }).getAttribute("href")) === "/signup?next=%2Frep%2Fmine-0#email" && (await page.locator("[data-terms-line]").count()) === 1);
-    ok("name: no Apple button in a browser", (await page.locator("[data-apple-button]").count()) === 0);
+    ok("name: the ways in: Google, their email, and what they agree to", (await page.getByRole("button", { name: "Continue with Google" }).count()) === 1 && (await page.getByRole("link", { name: "Continue with email" }).getAttribute("href")) === "/signup?next=%2Frep%2Fmine-0#email" && (await page.locator("[data-terms-line]").count()) === 1);
+    ok("name: no Apple in a browser", (await page.locator('.way[data-way="apple"]').count()) === 0);
     ok("name: the name is theirs before they sign in with anything", (await stored(page)).answers.name === "Zoë" && sent.some(([, t, body]) => t === "profiles" && /Zoë/.test(body)));
     ok("name: and so are their answers", sent.some(([, t, body]) => t === "onboarding" && /18_24/.test(body)));
     await page.keyboard.press("Escape"); await sleep(700);
@@ -361,14 +340,14 @@ if (want("name")) {
   });
   await at("/welcome/name?next=%2Frep%3Flesson%3Dthe-landing", { walk: WALKED, takes: 1, set: { "ethos.first.later": "x" } }, async ({ page }) => {
     await page.locator('[data-look="put-your-name"]').waitFor({ timeout: 30_000 });
-    ok("name: the second time there is no Later, and it says why", (await page.getByRole("button", { name: "Later" }).count()) === 0 && (await page.getByText("Then you can record the next one.").isVisible()));
+    ok("name: the second time there is no Later, and it says why", (await page.getByRole("button", { name: "Later" }).count()) === 0 && (await page.getByText("The next one needs an account. It keeps your first one too.").isVisible()));
     await page.getByRole("button", { name: "Leave" }).tap();
     ok("name: and the cross goes home, not on to the recorder", (await lands(page, (u) => u.pathname === "/")) === "/", page.url());
   });
   await at("/welcome/name?next=%2F", { walk: WALKED, takes: 1, as: "app" }, async ({ page }) => {
     await key(page).tap();
     await page.locator('[data-look="keep-it"]').waitFor({ timeout: 20_000 }); await sleep(600);
-    const order = await page.evaluate(() => { const top = (s) => document.querySelector(s)?.getBoundingClientRect(); const a = top("[data-apple-button]"); const g = [...document.querySelectorAll('[data-look="keep-it"] button')].find((b) => /Google/.test(b.textContent))?.getBoundingClientRect(); return a && g ? { first: a.top < g.top, same: Math.abs(a.width - g.width) < 1 && a.height >= g.height - 0.5 } : null; });
+    const order = await page.evaluate(() => { const top = (s) => document.querySelector(s)?.getBoundingClientRect(); const a = top('.way[data-way="apple"]'); const g = top('.way[data-way="google"]'); return a && g ? { first: a.top < g.top, same: Math.abs(a.width - g.width) < 1 && a.height >= g.height - 0.5 } : null; });
     ok("name: in the app Apple's is first, and no smaller than Google's (4.8)", !!order && order.first && order.same, order);
   });
   await at("/welcome/name?next=%2F", { walk: WALKED, takes: 1, as: "inside" }, async ({ page }) => {
@@ -378,10 +357,10 @@ if (want("name")) {
 
 if (want("mail")) {
   let address = "";
-  await at("/welcome", { as: "inside", walk: on("ready", { start: "real", answers: { ...WALKED.answers, name: "Zoë" } }), set: { "ethos.daily": "3" } }, async ({ page }) => {
+  await at("/welcome", { as: "inside", walk: on("start", { start: "real", answers: { ...WALKED.answers, name: "Zoë" } }), set: { "ethos.daily": "3" } }, async ({ page }) => {
     await sleep(900);
     address = await page.evaluate(() => location.pathname + location.search + location.hash);
-    ok("mail: at the end, inside Instagram, he says how to leave it, in a box of its own", /Better in your own browser\s+Open it from the ••• menu\.\s+Your answers come too\./.test(await page.locator(".walk-note > .flat").innerText()) && /A machine scores it, not a person\./.test(await page.locator(".walk-note").innerText()));
+    ok("mail: on the last page, inside Instagram, it says how to leave it first", /^Better in your own browser\. Open it from the •••\smenu, and your answers come too\. A machine scores it, not a person\./.test(await page.locator(".posters-note").innerText()), await page.locator(".posters-note").innerText());
     const held = JSON.parse(Buffer.from(new URLSearchParams(address.split("?")[1].split("#")[0]).get("walk"), "base64url").toString());
     ok("mail: and the address holds what they picked, without their name or their age", held.o === "sharper" && held.d === 3 && held.s === "real" && !("n" in held) && !("g" in held), held);
   });
@@ -389,7 +368,8 @@ if (want("mail")) {
     ok("mail: opened in their own, it asks how old they are", (await here(page)) === "age", await here(page));
     ok("mail: and the address no longer holds it", !/walk=/.test(page.url()), page.url());
     await pick(page, "18 to 24"); await press(page);
-    ok("mail: then it is where they left it", await until(page, "ready"));
+    const last = await until(page, "start"); await page.locator(".poster").first().waitFor(); await sleep(600);
+    ok("mail: then it is where they left it, with the topic they picked", last && /Talent or effort/.test(await page.locator('.choice[aria-checked="true"]').innerText()));
     await press(page);
     const to = await lands(page, /\/rep/, 90_000);
     ok("mail: on the same first recording", to === "/rep?lesson=the-landing&q=1&topic=t25&goal=60&first=1", to);
@@ -401,11 +381,11 @@ if (want("mail")) {
   });
 }
 
-if (want("offline")) await at("/welcome", { walk: on("ready", { start: "easy" }) }, async ({ page, context }) => {
+if (want("offline")) await at("/welcome", { walk: on("start", { start: "easy" }) }, async ({ page, context }) => {
   await sleep(900);
   await context.setOffline(true);
   await press(page);
-  await page.waitForFunction(() => /offline/.test(document.querySelector("h1[aria-live]")?.textContent ?? ""), null, { timeout: 6000 }).catch(() => {});
+  await page.waitForFunction(() => /offline/.test(document.querySelector("p.sr-only[aria-live]")?.textContent ?? ""), null, { timeout: 6000 }).catch(() => {});
   ok("offline: he says so, and nobody is sent to a page the phone cannot get", /You’re offline/.test(await said(page)) && /\/welcome/.test(page.url()), await said(page));
   await sleep(900); await press(page); await sleep(900);
   ok("offline: trying again says so again, and the key comes up", /You’re offline/.test(await said(page)) && (await up(page).then(() => true, () => false)));
@@ -416,11 +396,9 @@ if (want("offline")) await at("/welcome", { walk: on("ready", { start: "easy" })
 /** From the screen that is up to the recorder, answering what is asked. */
 async function through(page) {
   for (let i = 0, was = await here(page); i < 20 && /\/welcome/.test(page.url()); i++, was = await here(page)) {
-    if (was !== "building") {
-      for (const a of SAYS[was] ?? []) { await page.locator(".choice").first().waitFor(); await sleep(400); await pick(page, a); }
-      await sleep(300); await press(page);
-    }
-    await page.waitForFunction((was) => !location.pathname.startsWith("/welcome") || (document.querySelector("main")?.dataset.step ?? "landing") !== was, was, { timeout: was === "ready" ? 90_000 : 12_000 });
+    for (const a of SAYS[was] ?? []) { await page.locator(".choice").first().waitFor(); await sleep(400); await pick(page, a); }
+    await sleep(300); await press(page);
+    await page.waitForFunction((was) => !location.pathname.startsWith("/welcome") || (document.querySelector("main")?.dataset.step ?? "landing") !== was, was, { timeout: was === "start" ? 90_000 : 12_000 });
   }
 }
 /** What Safari does with Block All Cookies on, and Chrome with a site's data blocked; and a phone with nothing left to write on. */
@@ -536,17 +514,16 @@ if (want("desk")) {
       const k = await box(page, ".flow .shelf .key"); const foot = await box(page, ".flow > .shelf");
       ok(`desk: ${w}: he stands on the key`, on_(await stands(page)), await stands(page));
       if (wide) ok(`desk: ${w}: which is at the right end of the column, on a line the window's width`, k.r - k.l === 240 && k.r === Math.round(w / 2) + 300 && foot.l === 0 && foot.r === w && (await page.evaluate(() => { const a = getComputedStyle(document.querySelector(".flow > .shelf"), "::after"); return a.content !== "none" && a.height === "2px"; })), { k, foot });
-      await up(page); await key(page).click(); await until(page, "quick"); await up(page); await key(page).click(); await until(page, "goal"); await sleep(1300);
+      await up(page); await key(page).click(); await until(page, "goal"); await sleep(1300);
       const across = await page.evaluate(() => new Set([...document.querySelectorAll(".choice")].map((c) => Math.round(c.getBoundingClientRect().left))).size);
       ok(`desk: ${w}: answers go ${wide ? "two by two" : "one under another"}`, across === (wide ? 2 : 1) && (await wideBy(page)) <= 0, across);
       if (w !== 1440) return;
-      await page.goBack(); await until(page, "quick"); await page.setViewportSize({ width: 820, height: 900 }); await sleep(1200);
+      await page.goBack(); await until(page, "hello"); await page.setViewportSize({ width: 820, height: 900 }); await sleep(1200);
       ok("desk: dragged narrow he goes with the key, and nothing is wider than the window", on_(await stands(page)) && (await wideBy(page)) <= 0, await stands(page));
     });
     await at("/signin", { desk: true, w, h }, async ({ page }) => {
-      const s = await page.evaluate(() => { const el = document.querySelector(".stand"); const r = el.getBoundingClientRect(); return { middle: Math.round((r.left + r.right) / 2), line: Math.round(parseFloat(getComputedStyle(el, "::before").width)) }; });
-      const [g, e] = [await box(page, ".google-key"), await box(page, ".email-key")];
-      ok(`desk: ${w}: signing in, his line is the window's width, and the ways in are ${wide ? "side by side" : "a phone's"}`, s.line === w && s.middle === Math.round(w / 2) && (wide ? g.t === e.t : g.b < e.t) && (await wideBy(page)) <= 0, { s, g, e });
+      const ways = await page.evaluate(() => [...document.querySelectorAll(".way")].map((k) => { const r = k.getBoundingClientRect(); return [r.left, r.width, r.height].map(Math.round).join(" "); }));
+      ok(`desk: ${w}: signing in, the ways in are one set, one under another`, ways.length === 2 && new Set(ways).size === 1 && (await wideBy(page)) <= 0, ways);
     });
   }
 }

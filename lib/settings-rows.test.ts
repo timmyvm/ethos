@@ -24,7 +24,7 @@ describe("a row", () => {
 
   it("holds a place for what it has not read, and never a guess", () => {
     const html = draw(Rows.LinkRow, { href: "/settings/plan", label: "Plan", value: null });
-    expect(html).toMatch(/class="aside"><[^>]*skeleton/);
+    expect(html).toMatch(/class="aside">(?:<span[^>]*>)*<[^>]*skeleton/);
     expect(draw(Rows.LinkRow, { href: "/x", label: "Help" })).not.toMatch(/skeleton|aside/);
   });
 
@@ -47,7 +47,7 @@ describe("a row", () => {
 
   it("that acts has a small key with the verb on it, whose whole sentence is its name", () => {
     const html = draw(Rows.KeyRow, { label: "Everything, as one file", note: "Every recording.", action: "Download", name: "Download your data", onClick: () => {} });
-    expect(html).toMatch(/<button[^>]*aria-label="Download your data"[^>]*>Download/);
+    expect(html).toMatch(/<button[^>]*aria-label="Download your data"[^>]*>(?:<span[^>]*>)*Download/);
     expect(html).not.toMatch(CHEVRON);
     // The row is not a button round a button.
     expect(html).toMatch(/^<div class="go-row"/);
@@ -58,10 +58,23 @@ describe("a row", () => {
     expect(html).not.toMatch(/<button|<a |<svg/);
   });
 
-  it("that unfolds keeps its answer out of the page until it is asked", () => {
+  it("that unfolds keeps its answer shut, and out of reach, until it is asked", () => {
     const html = draw(Rows.FoldRow, { label: "What’s a day off?", children: "It covers one missed day." });
     expect(html).toMatch(/aria-expanded="false"/);
-    expect(html).not.toContain("one missed day");
+    // It is on the page, so somebody can search for it, and nothing in it can be tabbed to or heard.
+    expect(html).toMatch(/<div id="[^"]*" class="folds" inert="">.*one missed day/);
+  });
+
+  it("that unfolds may say what it comes to, which is in view all along", () => {
+    const html = draw(Rows.FoldRow, { label: "Your voice", says: "The audio.", children: "More." });
+    expect(html.indexOf("The audio.")).toBeLessThan(html.indexOf('class="folds"'));
+  });
+
+  it("whose key did not work says why in red where its note was, and the key says to try again", () => {
+    const html = draw(Rows.KeyRow, { label: "Apple", note: "Not linked", action: "Link", name: "Link Apple", wrong: "Apple didn’t answer.", onClick: () => {} });
+    expect(html).toMatch(/role="alert"[^>]*>Apple didn’t answer\./);
+    expect(html).not.toContain("Not linked");
+    expect(html).toMatch(/aria-label="Link Apple, try again"/);
   });
 });
 
@@ -77,9 +90,8 @@ describe("Settings' pages are lists and nothing else", () => {
     }
   });
 
-  it("save a choice as it is pressed: the only thing with a Save key is the name, which is typed", () => {
-    const saves = mine.filter((f) => />\s*Save\s*</.test(readFileSync(f, "utf8")));
-    expect(saves).toEqual(["app/settings/profile/page.tsx"]);
-    expect(readFileSync("components/settings/AnswerPicker.tsx", "utf8")).toMatch(/onPick\(id\);[\s\S]{0,80}void push\(\);/);
+  it("save a choice as it is pressed, and a name as it is left: there is no Save anywhere", () => {
+    expect(mine.filter((f) => />\s*Save\s*</.test(readFileSync(f, "utf8")))).toEqual([]);
+    expect(readFileSync("components/settings/AnswerPicker.tsx", "utf8")).toMatch(/onPick\(id\);[\s\S]{0,120}void push\(\);/);
   });
 });

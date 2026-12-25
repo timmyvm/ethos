@@ -2,7 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { OnKey } from "@/components/demos/OnKey";
+import { StandsOn } from "@/components/ui/StandsOn";
 import { Flow, Foot, TOP } from "@/components/press/Flow";
 import { Key, KeyLink } from "@/components/press/Key";
 import { Stand } from "@/components/press/Stand";
@@ -425,7 +425,8 @@ function Joined({
           <h1 className="large-title">{JOINED_COPY.stopped}</h1>
           <p className="mt-2 text-read text-pretty text-ink-2">{JOINED_COPY.thanks}</p>
         </div>
-        <OnKey pose="pleased" size="min(280px, 72%, 34dvh)" className="mt-auto pt-6"><KeyLink href={onward.href}>{onward.label}</KeyLink></OnKey>
+        {/* a goodbye: his paw up, and he is not laughing about it */}
+        <StandsOn pose="hello"><KeyLink href={onward.href}>{onward.label}</KeyLink></StandsOn>
       </main>
     );
   }

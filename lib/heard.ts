@@ -1,294 +1,296 @@
 /**
- * What he heard: his one line about a recording, what in it can be played, and
- * the one thing to do about it next time. The second screen after a recording
- * (components/result/Heard.tsx).
+ * What he heard: the one thing to do about a recording, and the few seconds of it that
+ * show why. The second screen after a recording (components/result/Heard.tsx).
  *
- * The line is about what the recording was FOR: the skill of its lesson, a
- * game's own rule, what a boss's fact check found wrong. How many of its points
- * they covered has been a screen of its own by then (components/result/Points.tsx),
- * so a boss with nothing wrong in it is not here. Where they were carrying a cue from another
- * day (lib/carried-cue.ts) the first recording of the day answers that first,
- * because that is the thing they came back to do.
+ * The title is the cue they carry (lib/carried-cue.ts), said as tomorrow's recorder will
+ * say it. Under it is them doing the other thing, and where that was an um, or a sentence
+ * started twice, the same few seconds without it: nobody has to be told what it would be
+ * like. Everything that does not lead there is somewhere else: how many there were is on
+ * the score, what was wrong in a boss is on his page (lib/result-boss.ts), how a round went
+ * is on the round's (lib/result-round.ts), and all of the words are in Every number.
  *
- * How many there were he never says of his own: the score has just counted them out
- * (components/result/Score.tsx). His line is where they were, or what they were, or
- * whether that is a lot.
- *
- * It is speech, so it has its full stop, and it can be dry. Every number in it
- * is a field of the recording or a second in it, and `**bold**` is the part that
- * was counted (components/press/Bubble.tsx). About sixty letters at most: it is
- * the heading of a screen.
+ * It is speech, so it can be dry, and every second in it is a second of the recording.
  */
 
 import type { TraitId } from "@/content/traits";
-import { wrongSay, type Wrong } from "./boss-fight";
-import { cueShortSentence, type CueAnswer, type CueStep } from "./carried-cue";
-import { everyLine } from "./dimension-rows";
-import { clock, FILLER_LEAD_S, FILLER_TAIL_S, PACE_ZONE } from "./glance";
-import { markWord } from "./life";
-import { HELD_MIN_S, type FillerHit, type Pause, type RepMetrics, type Word } from "./metrics";
-import { filledWords, landedPause, PAUSE_WHY_WORDS, pauseWhy, type MarkedPause } from "./pause-mark";
-import { MOMENT_LEAD_S, MOMENT_TAIL_S } from "./pause-quality";
-import type { GameRound } from "./round";
-import { clockTenth, decidingCutIn, gapSecs, secs, type RoundReveal } from "./round-copy";
-import { transcriptPieces, type TranscriptUnit } from "./transcript-words";
+import { chooseCue, cueDay, type Cue, type CueAnswer, type CueStep, type CueTake } from "./carried-cue";
+import { cueTitle } from "./cue-words";
+import { clock, PACE_ZONE } from "./glance";
+import { isHum } from "./life";
+import { fillerSpans, normalizeWord, restartsIn, type RepMetrics, type Word } from "./metrics";
+import { heldPauses, landedPause, type MarkedPause } from "./pause-mark";
+import type { Fact } from "./score-view";
+import { stem, transcriptPieces, type TranscriptUnit } from "./transcript-words";
 
-/** Something in the recording that can be played: a filler, a pause, a word, or how it went from the start. */
+/** Something in a recording that can be played, on a key of its own (Hostile's notes, lib/hostile-view.ts). */
 export interface HeardMoment {
   kind: "um" | "pause" | "word" | "good" | "wrong" | "all";
-  /** where it is, on the recording's clock, and as a key shows it */
   t: number;
   clock: string;
-  /** where playing it starts and stops: a breath either side */
   from: number;
   until: number;
-  /** the key's name, for somebody who cannot see it */
   label: string;
 }
 
+/** A few seconds of it. All of these are on the recording's own clock. */
+export interface HeardPart {
+  from: number;
+  until: number;
+  /** when the thing it is about happens */
+  at: number;
+  /** what the same few seconds are heard without */
+  cut: { from: number; until: number } | null;
+}
+
 export interface Heard {
-  say: string;
-  /** what his counter reads: the thing in the line that was counted, or null where nothing was, or the keys under it are the count */
-  count: number | null;
-  /** in the order they were said */
-  moments: HeardMoment[];
-  /** what to do about it, and when */
-  next: { when: string; line: string } | null;
-  /** a boss: each thing they said that was wrong, what is right, and where to hear it. These are what the screen is about, and not their fillers. */
-  wrong?: readonly HeardWrong[];
-}
-export interface HeardWrong { quote: string; why: string; /** they said they were not sure of it */ unsure: boolean; moment: HeardMoment | null }
-
-type Judged = Pause & { verdict?: string; note?: string };
-
-/* ------------------------------------------------------------- moments */
-
-const words = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-export const fillerMoment = (f: FillerHit): HeardMoment => ({ kind: "um", t: f.t, clock: clock(f.t), from: Math.max(0, f.t - FILLER_LEAD_S), until: f.t + FILLER_TAIL_S, label: `Hear “${f.word}” at ${clock(f.t)}` });
-/** One they had saved, said: it plays like a filler, and it is the opposite of one. */
-export const savedMoment = (f: FillerHit): HeardMoment => ({ ...fillerMoment(f), kind: "good" });
-export const pauseMoment = (p: Judged): HeardMoment => ({ kind: "pause", t: p.t, clock: clock(p.t), from: Math.max(0, p.t - MOMENT_LEAD_S), until: p.t + p.len + MOMENT_TAIL_S, label: `Hear the pause at ${clock(p.t)}, ${p.len.toFixed(1)} seconds, ${PAUSE_WHY_WORDS[pauseWhy(p as MarkedPause)]}` });
-const wordMoment = (u: TranscriptUnit): HeardMoment => ({ kind: "word", t: u.start!, clock: clock(u.start!), from: Math.max(0, u.start! - FILLER_LEAD_S), until: u.start! + FILLER_TAIL_S, label: `Hear “${u.display}” at ${clock(u.start!)}` });
-
-/** as long as it takes to hear how somebody talks */
-const TOP_S = 12;
-const fromTheTop = (durationS: number): HeardMoment => ({ kind: "all", t: 0, clock: "0:00", from: 0, until: Math.min(TOP_S, durationS), label: "Hear it from the start" });
-
-const byTime = <T extends { t: number }>(list: readonly T[] | null | undefined) => [...(list ?? [])].sort((a, b) => a.t - b.t);
-/** The pauses the score counts: long enough to be one, and never a beat between two words. */
-export const heldPauses = (m: Pick<RepMetrics, "pauses">): Judged[] => byTime(m.pauses as Judged[]).filter((p) => p.kind !== "beat" && p.len >= HELD_MIN_S);
-
-/* ---------------------------------------------------------- his line */
-
-const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
-
-/** The word said more than any other, and how many times. The one said first wins a tie. */
-function most(fillers: readonly FillerHit[]): { word: string; n: number } | null {
-  const counts = new Map<string, number>();
-  for (const f of fillers) counts.set(f.word, (counts.get(f.word) ?? 0) + 1);
-  let top: { word: string; n: number } | null = null;
-  for (const [word, n] of counts) if (!top || n > top.n) top = { word, n };
-  return top;
+  /**
+   * next   the one thing to do, over them not doing it
+   * word   the word they lean on, and how often: after the lesson about it
+   * said   a phrase they had saved, said
+   * well   there is nothing to do about it, and this is why
+   */
+  kind: "next" | "word" | "said" | "well";
+  title: string;
+  /** their better words, on `said`, and what they used to say */
+  better: string | null;
+  struck: string | null;
+  /** something else that is true, under the title: how the last few went */
+  under: string | null;
+  part: HeardPart | null;
+  /** what the second one is called */
+  other: string | null;
 }
 
-const AN_UM = new Set(["um", "uh", "er", "erm", "umm", "uhh", "ah", "hm", "hmm", "mm"]);
+/* ------------------------------------------------------------- where to hear it */
 
-function fillersSay(m: RepMetrics, spoken?: readonly Word[] | null): string {
-  const n = m.fillerCount;
-  const s = Math.round(m.durationS);
-  if (n === 0) return "**Not one**, from your first word to your last.\nI listened hard.";
-  const all = byTime(m.fillers);
-  /* a recording that kept how many and not when: how often is all there is to add */
-  if (!all.length) { const often = everyLine(n, m.durationS); return often ? `That’s **${often}**.` : `**Just the one**, in ${s} seconds.`; }
-  if (n === 1) return `**Just the one**, at ${clock(all[0].t)}.`;
-  const start = spoken?.length ? spoken[0].start : null;
-  if (start !== null && all[0].t <= start + 0.05) return `**“${cap(all[0].word)}”** was your first word.`;
-  const top = most(all)!;
-  if (!AN_UM.has(top.word) && top.n === n) return n === 2 ? `**Both** were “${top.word}”.` : `**Every one was “${top.word}”**.\n${cap(top.word)}, every one.`;
-  if (!AN_UM.has(top.word) && top.n * 2 > n && top.n >= 2) return `**${top.n} of them** were “${top.word}”.`;
-  const one = markWord([{ fillers: all }], 1);
-  const last = all[all.length - 1];
-  if (last.t < s / 2) return `**Not one ${one}** after ${clock(last.t)}.`;
-  const early = all.filter((f) => f.t < 15).length;
-  if (s >= 40 && early >= 3 && early * 3 >= n * 2 && early < n) return `**${early} of them** came in the first 15 seconds.`;
-  if (all[0].t > s / 2) return `**Not one ${one}** until ${clock(all[0].t)}.`;
-  return `First ${one} at **${clock(all[0].t)}**, last at **${clock(last.t)}**.`;
+/** a sentence is played whole if it is no longer than this, and shorter where it is played twice; otherwise so much of it either side of what it is about */
+const WHOLE_S = 9;
+const TWICE_S = 6.5;
+const SIDE_S = 3;
+/** a breath of room before the first word of it, and after the last */
+const IN_S = 0.12;
+const OUT_S = 0.22;
+/** and it is never less than this: anything shorter is over before anybody has begun to listen */
+const LEAST_S = 2.4;
+
+type Where = { words: readonly Word[]; units: readonly TranscriptUnit[]; seconds: number };
+
+/** The words round something, as many as belong with it: the sentence it was in, or the nearest few seconds of a long one. */
+function round({ words, units, seconds }: Where, from: number, until: number, whole = WHOLE_S): { from: number; until: number } {
+  const u = units.find((x) => x.start !== null && Math.abs(x.start - from) < 0.06) ?? [...units].reverse().find((x) => x.start !== null && x.start <= from + 0.02);
+  const same = u ? units.filter((x) => x.sentence === u.sentence && x.start !== null && Math.abs(x.start - (u.start ?? 0)) < 40) : [];
+  const last = same.length ? words.find((w) => Math.abs(w.start - same[same.length - 1].start!) < 0.06) : undefined;
+  const begins = same[0]?.start ?? from;
+  const ends = last?.end ?? until;
+  const near = (list: readonly Word[]) => list[0];
+  /* all of it, or from its start, or to its end, whichever of them there is time for */
+  const long = whole - (until - from), all = ends - begins <= whole;
+  const a = all || from - begins <= long / 2 ? Math.min(begins, from) : (near(words.filter((w) => w.start >= from - SIDE_S))?.start ?? from);
+  let b = all || ends - until <= long / 2 ? Math.max(ends, until) : (near([...words].reverse().filter((w) => w.end <= until + SIDE_S))?.end ?? until);
+  /* two words are not enough to hear anything by: on into the next sentence, a word at a time */
+  for (const w of words) if (b - a < LEAST_S && w.start >= b - 0.05) b = w.end;
+  /* never into the word on the other side of either end */
+  const before = [...words].reverse().find((w) => w.end <= a + 0.02 && w.start < a), after = words.find((w) => w.start >= b - 0.02);
+  return { from: Math.max(0, before?.end ?? 0, a - IN_S), until: Math.min(seconds, after?.start ?? seconds, b + OUT_S) };
 }
 
-function pausesSay(m: RepMetrics): string {
-  const held = heldPauses(m);
-  const s = Math.round(m.durationS);
-  if (!held.length) return `**${s} seconds**, and no pause longer than a breath.`;
-  const filled = held.filter((p) => p.verdict === "filled").length;
-  if (filled) return `**${words(filled, "pause")}** ${filledWords(held as MarkedPause[], filled)}.`;
-  const good = held.filter((p) => landedPause(p as MarkedPause)).length;
-  const n = held.length;
-  if (!good) return n === 1 ? "**1 pause**, and it came mid-sentence." : `**${n} pauses**, and none after a full sentence.`;
-  if (good < n) return `**${good} of ${n} pauses** came after a full sentence.`;
-  return n === 1 ? "**1 pause**, after a full sentence.\nMore of those." : `**${n === 2 ? "Both" : `All ${n}`} pauses** came after a full sentence.\nLovely.`;
-}
+/** Everywhere a filler is, from the start of its first word to the end of its last. */
+const saidAt = (words: readonly Word[], word: string | null) => fillerSpans(words as Word[]).filter((s) => !word || s.label === word).map((s) => ({ from: words[s.index].start, until: words[s.index + s.length - 1].end }));
 
-function restartsSay(m: RepMetrics): string {
-  const n = m.repairCount ?? 0;
-  if (!n) return "You finished **every sentence** you started.";
-  /* "restarts" on its own reads as the recording's (#502): it is always a sentence that was started twice */
-  const often = everyLine(n, m.durationS)?.replace("one every", "every").replace("one a", "once a");
-  return often ? `That’s a sentence started twice **${often}**.` : "Every other sentence **got there first time**.";
-}
-
-function paceSay(m: RepMetrics): string {
-  const w = Math.round(m.wpm);
-  const [lo, hi] = PACE_ZONE;
-  if (w > hi) return `**${w - hi} words a minute too fast.**\nThat’s a lot to keep up with.`;
-  if (w < lo) return `**${lo - w} words a minute too slow.**\nThere’s room to speed up.`;
-  return `**${lo} to ${hi} words a minute** is easy to follow.\nNobody had to chase you.`;
-}
-
-/** The word said too often, or the vague one, with every time it was said. */
-function rangeFound(p: { transcript?: string; words?: Word[] | null; fillers: FillerHit[] }): { top: TranscriptUnit; all: TranscriptUnit[]; vague: boolean } | null {
-  const units = transcriptPieces(p.transcript ?? "", p.words, p.fillers).filter((u): u is TranscriptUnit => u.kind === "word");
-  const repeats = units.filter((u) => u.mark === "repeat");
-  if (repeats.length) {
-    const top = repeats.reduce((a, b) => ((b.times ?? 0) > (a.times ?? 0) ? b : a));
-    return { top, all: repeats.filter((u) => u.key === top.key), vague: false };
+/** The one that shows it best: with words on both sides, and with no other um in the same few seconds, because that one would still be there. */
+function clearest(w: Where, all: readonly { from: number; until: number }[]): HeardPart | null {
+  const others = saidAt(w.words, null);
+  let best: { part: HeardPart; marks: number } | null = null;
+  for (const it of all) {
+    const span = round(w, it.from, it.until, TWICE_S);
+    const crowd = others.filter((o) => o.from !== it.from && o.from >= span.from && o.from < span.until).length;
+    const lone = Number(it.from - span.from < 0.7) + Number(span.until - it.until < 0.7);
+    const marks = crowd * 3 + lone * 2;
+    if (!best || marks < best.marks) best = { part: { ...span, at: it.from, cut: it }, marks };
   }
-  const vague = units.filter((u) => u.mark === "vague");
-  return vague.length ? { top: vague[0], all: vague.filter((u) => u.key === vague[0].key), vague: true } : null;
+  return best?.part ?? null;
 }
 
-function rangeSay(found: ReturnType<typeof rangeFound>): string {
-  if (!found) return "**Not one word** you leaned on.\nNo favourites.";
-  if (found.vague) return `**“${found.top.display}”** could be anything.`;
-  return `You said **“${found.top.display}” ${words(found.top.times ?? found.all.length, "time")}**.`;
+/** A few seconds of the pace they went at: the fastest there was, or the slowest. */
+function atPace({ words, seconds }: Where, fast: boolean): HeardPart | null {
+  let best: { from: number; until: number; n: number } | null = null;
+  for (let i = 0; i < words.length; i++) {
+    let k = i;
+    while (k + 1 < words.length && words[k + 1].end - words[i].start <= 5) k++;
+    const long = words[k].end - words[i].start;
+    if (long < 3) continue;
+    const n = (k - i + 1) / long;
+    if (!best || (fast ? n > best.n : n < best.n)) best = { from: words[i].start, until: words[k].end, n };
+  }
+  return best ? { from: Math.max(0, best.from - IN_S), until: Math.min(seconds, best.until + OUT_S), at: best.from, cut: null } : null;
 }
 
-/** Yesterday's cue, answered: the count of the one thing they were asked to change, against the last one. */
-function answerSay(a: CueAnswer): string {
-  const w = a.word ? `“${a.word}”` : "";
-  const n = a.now;
-  const was = a.before;
-  const against = n === was ? ", same as last time." : `, ${n < was ? "down" : "up"} from ${was}.`;
-  const done = a.held ? "\nThat’s the one I asked for." : "";
-  switch (a.kind) {
+/** The moment a cue is about. */
+function partFor(cue: Pick<Cue, "kind" | "word">, m: RepMetrics, w: Where): HeardPart | null {
+  if (!w.words.length) return null;
+  const only = (at: { from: number; until: number } | null | undefined): HeardPart | null => (at ? { ...round(w, at.from, at.until), at: at.from, cut: null } : null);
+  switch (cue.kind) {
     case "filler":
-    case "repeat":
-      if (!n) return `**No ${w}** this time.\nIt was ${was} before.`;
-      return `**${w} ${n === 1 ? "once" : n === 2 ? "twice" : `${n} times`}**${against}${done}`;
-    case "searching":
-      return n ? `**${words(n, "pause")}** mid-sentence${against}${done}` : `**No pauses** mid-sentence.\nIt was ${was} before.`;
-    case "filled":
-      return n ? `**${words(n, "pause")}** had an um${against}${done}` : `**Every pause** was quiet.\nIt was ${was} with an um before.`;
-    case "unheld":
-      return n ? `**${words(n, "pause")}** after a full sentence, up from none.` : "**No pauses** after a full sentence yet.";
-    case "restarts":
-      return n ? `**${words(n, "sentence")}** got started twice${against}${done}` : `**No sentence** got started twice.\nIt was ${was} before.`;
+      return clearest(w, saidAt(w.words, cue.word));
+    case "filled": {
+      const held = heldPauses(m).filter((p) => p.verdict === "filled");
+      const near = saidAt(w.words, null).filter((s) => held.some((p) => s.until > p.t - 0.6 && s.from < p.t + p.len + 0.6));
+      return clearest(w, near) ?? only(held.map((p) => ({ from: p.t, until: p.t + p.len }))[0]);
+    }
+    case "restarts": {
+      const kept = w.words.map((x) => ({ ...x, key: normalizeWord(x.word) })).filter((x) => x.key);
+      const all = restartsIn(kept.map((x) => x.key)).map((r) => ({ from: kept[r.from].start, until: kept[r.again].start })).sort((a, b) => a.from - b.from);
+      return clearest(w, all);
+    }
+    case "searching": {
+      const p = heldPauses(m).filter((x) => !landedPause(x as MarkedPause) && x.verdict !== "filled").sort((a, b) => b.len - a.len)[0];
+      if (!p) return null;
+      /* the words either side of it: the sentence it broke */
+      const span = round(w, p.t, p.t + p.len);
+      const before = w.words.filter((x) => x.end <= p.t + 0.1 && x.start >= p.t - SIDE_S)[0]?.start ?? span.from;
+      return { from: Math.max(0, Math.min(span.from, before - IN_S)), until: span.until, at: p.t, cut: null };
+    }
+    case "unheld": {
+      /* the full stop they went through fastest */
+      const ends = w.units.flatMap((u, i) => { const next = w.units[i + 1]; if (!next || next.sentence === u.sentence || u.start === null || next.start === null) return []; const end = w.words.find((x) => Math.abs(x.start - u.start!) < 0.06)?.end ?? u.start; return [{ end, next: next.start, gap: next.start - end }]; });
+      const it = ends.sort((a, b) => a.gap - b.gap)[0];
+      if (!it) return null;
+      const [a, b] = [round(w, it.end - 0.1, it.end), round(w, it.next, it.next + 0.1)];
+      return { from: Math.max(a.from, it.end - SIDE_S - 1), until: Math.min(b.until, it.next + SIDE_S + 1), at: it.end, cut: null };
+    }
     case "fast":
     case "slow":
-      return `**${n} words a minute**${against}${done}`;
+      return atPace(w, cue.kind === "fast");
+    case "repeat": {
+      const s = stem(cue.word ?? "");
+      const all = w.units.filter((u) => u.start !== null && stem(u.key) === s);
+      /* the second time: by then it is a favourite */
+      const u = all[1] ?? all[0];
+      return only(u ? { from: u.start!, until: w.words.find((x) => Math.abs(x.start - u.start!) < 0.06)?.end ?? u.start! + 0.4 } : null);
+    }
   }
 }
 
-function roundSay(round: GameRound, reveal: RoundReveal): string {
-  if (round.game === "qa") {
-    const f = decidingCutIn(round);
-    if (!f || f.at === null) return `You stopped at **${clock(round.lastWord ?? round.durationS)}**, before I got a word in.`;
-    const gap = f.gap === null ? "" : gapSecs(f);
-    if (f.verdict === "through") return `I cut in at ${clock(f.at)} and you **talked straight through me**.`;
-    if (f.verdict === "filled") return f.fillerWord ? `I cut in, and you said **“${f.fillerWord}”**.` : "I cut in, and there was **a sound** where the pause goes.";
-    if (f.verdict === "held") return `**${gap} of quiet** after I cut in.\nThat’s how it’s done.`;
-    if (f.verdict === "long") return `**${gap}** after I cut in.\nToo long. I nearly checked on you.`;
-    return `**${gap}** after I cut in.\nHold it for ${HELD_MIN_S} and it counts.`;
+/* ---------------------------------------------------------------- the words */
+
+/** The cue as he says it over what it is about. */
+const nextTime = (cue: Pick<Cue, "kind" | "word">): string => { const t = cueTitle(cue).replace("where “", "where the “"); return `Next time, ${t[0].toLowerCase()}${t.slice(1)}`; };
+const NOT_ONE = "Not one. I\u00a0listened\u00a0hard.";
+export const YOU_SAID_IT = "You said it";
+const LESS = "The same, without it";
+/** a sentence started twice, once */
+const ONCE = "The same, said once";
+export const youAt = (part: Pick<HeardPart, "at">): string => `You, at ${clock(part.at)}`;
+
+const nothing = { better: null, struck: null, under: null, part: null, other: null } as const;
+
+/** There was nothing to carry out of it: what went well, in his words, and where that can be heard. */
+function well(trait: TraitId, m: RepMetrics, w: Where): Heard {
+  const held = heldPauses(m);
+  const good = held.filter((p) => landedPause(p as MarkedPause)).sort((a, b) => b.len - a.len)[0];
+  if (trait === "pause" && good) {
+    const span = round(w, good.t, good.t + good.len);
+    return { ...nothing, kind: "well", title: held.length === 1 ? "One pause, right after a full sentence" : `${held.length === 2 ? "Both" : `All ${held.length}`} pauses came after a full sentence`, part: w.words.length ? { from: Math.max(0, Math.min(span.from, good.t - SIDE_S)), until: span.until, at: good.t, cut: null } : null };
   }
-  if (round.game === "rush") {
-    if (round.stoppedBy === "clock" || round.lastWord === null) return `The clock got you at **${clock(round.cap)}**.`;
-    return `**${secs(round.spare ?? Math.max(0, round.cap - round.lastWord))} to spare**.\nYour last word was at ${clockTenth(round.lastWord)}.`;
-  }
-  const last = round.lastWord;
-  if (last === null) return `You stopped at **${clock(round.durationS)}**.`;
-  if (round.inWindow) return round.numberAtEnd ? `Last word at **${clock(last)}**, and you ended on a number.` : `Last word at **${clock(last)}**.\nRight in the window.`;
-  if (reveal.note?.startsWith("under")) return `Last word at **${clock(last)}**, ${reveal.line ?? "too short."}`;
-  return round.stoppedBy === "clock" ? `The clock got you at **${clock(round.cap)}**.` : `Last word at **${clockTenth(last)}**, past the window.`;
+  const says: Record<TraitId, string> = { fillers: NOT_ONE, pause: NOT_ONE, repairs: "You finished every sentence you started", pace: `${PACE_ZONE[0]} to ${PACE_ZONE[1]} words a minute. Nobody had to chase you.`, range: "Not one word you leaned on. No favourites." };
+  return { ...nothing, kind: "well", title: says[trait] };
 }
 
-/** A breath before it, and to the end of the sentence it was in. */
-const wrongMoment = ({ quote, at }: Wrong): HeardMoment | null => at && { kind: "wrong", t: at.from, clock: clock(at.from), from: Math.max(0, at.from - 0.6), until: at.until + 0.6, label: `Hear “${quote}” at ${clock(at.from)}` };
-
-/* -------------------------------------------------- what to do about it */
-
-/** What to do next time about what the recording was for, where nothing is being carried. */
-function nextFor(trait: TraitId, m: RepMetrics, found: ReturnType<typeof rangeFound>): string | null {
-  if (trait === "pause") {
-    const held = heldPauses(m);
-    if (!held.length) return "Finish one sentence, then stop for a second.";
-    return held.every((p) => landedPause(p as MarkedPause)) ? "One more pause than this time." : "Full stop first, then the pause.";
+/** Under this many times a word is only a word. */
+const STANDS_OUT = 4;
+/** The word said more than any other that is not an um and not one that holds a sentence together, wherever it was. */
+export function leansOn(units: readonly TranscriptUnit[]): { word: string; n: number; filler: boolean; all: TranscriptUnit[] } | null {
+  const by = new Map<string, TranscriptUnit[]>();
+  for (const u of units) {
+    if (u.mark === "filler" ? isHum(u.filler ?? u.key) : u.small && u.key !== "so") continue;
+    const key = u.filler ?? stem(u.key);
+    if (key.length > 1) by.set(key, [...(by.get(key) ?? []), u]);
   }
-  if (trait === "repairs") return (m.repairCount ?? 0) ? "Finish the sentence, even if a better one turns up." : null;
-  if (trait === "pace") return m.wpm > PACE_ZONE[1] ? "Stop for a beat at every full stop." : m.wpm < PACE_ZONE[0] ? "Keep each sentence moving to its end." : null;
-  if (trait === "range") return found ? `Find another word for “${found.top.display}”.` : null;
-  const n = m.fillerCount;
-  if (!n) return null;
-  return n === 1 ? "None at all." : "Leave a gap where the filler was.";
+  let top: TranscriptUnit[] | null = null;
+  for (const all of by.values()) if (!top || all.length > top.length) top = all;
+  if (!top) return null;
+  const filler = top[0].mark === "filler";
+  return { word: filler ? (top[0].filler ?? top[0].key) : top[0].display.toLowerCase(), n: top.length, filler, all: top };
 }
 
-/** An um on the very first word has its own fix, and it is the same one the cue gives: silence where it was. */
-const START_WITH_SILENCE = "Start with silence. One breath, then your first word.";
+/** The lesson that finds the word they lean on. */
+const THE_WORD = "the-crutch";
 
 export function heardOf(p: {
   /** what the recording was for */
   trait: TraitId;
+  /** and the lesson it was, where it was one */
+  lesson?: string | null;
   metrics: RepMetrics;
+  tier1?: CueTake["tier1"];
   words?: Word[] | null;
   transcript?: string;
   scorable: boolean;
-  /** a game's round, and what the ladder says of the next one */
-  round?: { round: GameRound; reveal: RoundReveal; next: string | null } | null;
-  /** the week's boss: what its fact check found wrong */
-  boss?: { wrong: readonly Wrong[] } | null;
+  /** a game's round, or the week's boss: what there was to say about it has been a screen of its own */
+  round?: boolean;
   /** the cue they were carrying, and the one they carry out (lib/carried-cue.ts) */
   cue?: CueStep | null;
-  /** five in a row under their usual: what did move, or what to try (lib/firsts.ts) */
+  /** five in a row under their usual: what did move (lib/firsts.ts) */
   plateau?: { sentence: string; cue: string | null } | null;
-  /** their first: what they said bothers them, in the introduction ("rushing") */
-  said?: string | null;
+  /** they said one they had saved (lib/say.ts proofIn): it is the whole of the screen */
+  proof?: { better: string; said: string | null; at: number; end: number } | null;
+  today?: Date;
 }): Heard | null {
-  const { trait, metrics: m } = p;
+  const { metrics: m, trait } = p;
   if (!p.scorable) return null;
-  const ums = byTime(m.fillers).map(fillerMoment);
-  const found = trait === "range" ? rangeFound({ transcript: p.transcript, words: p.words, fillers: m.fillers ?? [] }) : null;
-  const n = m.fillerCount;
-  const plain = (say: string, next: Heard["next"], count: number | null = n, moments = ums): Heard => ({ say, count, moments, next });
+  const words = p.words ?? [];
+  const units = transcriptPieces(p.transcript ?? "", words, m.fillers ?? []).filter((u): u is TranscriptUnit => u.kind === "word");
+  const w: Where = { words, units, seconds: m.durationS };
 
-  if (p.round) {
-    const { round, reveal, next } = p.round;
-    const cut = round.game === "rush" ? [] : round.cutIns.flatMap((f) => (f.at === null ? [] : [{ kind: "pause" as const, t: f.at, clock: clock(f.at), from: Math.max(0, f.at - 1), until: Math.max(f.at, f.gapTo ?? f.at) + MOMENT_TAIL_S, label: `Hear me cut in at ${clock(f.at)}` }]));
-    return plain(roundSay(round, reveal), next ? { when: "Next round", line: next } : null, null, cut.length ? cut : [fromTheTop(m.durationS)]);
+  if (p.proof) {
+    const { better, said, at, end } = p.proof;
+    return { ...nothing, kind: "said", title: YOU_SAID_IT, better, struck: said, part: words.length ? { ...round(w, at, end), at, cut: null } : null };
   }
-  if (p.boss) {
-    const { wrong } = p.boss;
-    if (!wrong.length) return null;
-    return { ...plain(wrongSay(wrong.length), null, wrong.length, []), wrong: wrong.map((w) => ({ quote: w.quote, why: w.why, unsure: w.hedged, moment: wrongMoment(w) })) };
+  if (p.round) return null;
+
+  if (p.lesson === THE_WORD) {
+    const top = leansOn(units);
+    const times = (n: number) => `${n}\u00a0time${n === 1 ? "" : "s"}`;
+    if (!top || top.n < STANDS_OUT) return { ...nothing, kind: "well", title: `No word stood out.${top && top.n > 1 ? ` The most you said was ${top.word}, ${times(top.n)}.` : ""}` };
+    const cue = { kind: top.filler ? ("filler" as const) : ("repeat" as const), word: top.word };
+    const part = partFor(cue, m, w);
+    return { ...nothing, kind: "word", title: `${top.word}, ${times(top.n)}`, part, other: part?.cut ? LESS : null };
   }
 
-  const carried = p.cue?.cue ? { when: "Tomorrow", line: cueShortSentence(p.cue.cue) } : null;
-  const own = nextFor(trait, m, found);
-  let next = carried ?? (own ? { when: "Next time", line: own } : null);
-  const first = m.fillers?.length && p.words?.length ? byTime(m.fillers)[0].t <= p.words[0].start + 0.05 : false;
-  if (first && p.cue?.cue?.kind === "filler") next = { when: "Tomorrow", line: START_WITH_SILENCE };
+  if (trait === "fillers" && m.fillerCount === 0) return { ...nothing, kind: "well", title: NOT_ONE };
 
-  if (p.cue?.answer) return plain(answerSay(p.cue.answer), next, p.cue.answer.kind === "fast" || p.cue.answer.kind === "slow" ? null : p.cue.answer.now);
-  if (p.plateau) return plain(p.plateau.sentence, p.plateau.cue ? { when: "Next time", line: p.plateau.cue } : next, null);
+  /*
+   * What they carry, where it can be heard in this one. A second recording of the day still carries the
+   * first one's, and may have none of it; one past the day's three carries nothing. Then it is this one's
+   * own, chosen the same way, and nobody keeps it.
+   */
+  const kept = p.cue?.cue ?? null;
+  const there = kept && partFor(kept, m, w);
+  const cue = kept && (there || !words.length) ? kept : (chooseCue({ metrics: m, tier1: p.tier1 ?? {}, transcript: p.transcript, words: p.words }, { today: cueDay(p.today ?? new Date()), practice: trait }) ?? null);
+  /* ums that were counted and not kept: there is nothing to play, and "not one" would be a lie */
+  if (!cue) return trait === "fillers" && m.fillerCount ? null : well(trait, m, w);
+  const part = there || partFor(cue, m, w);
+  return { ...nothing, kind: "next", title: nextTime(cue), under: p.plateau?.sentence ?? null, part, other: part?.cut ? (cue.kind === "restarts" ? ONCE : LESS) : null };
+}
 
-  const say =
-    trait === "pause" ? pausesSay(m)
-    : trait === "repairs" ? restartsSay(m)
-    : trait === "pace" ? paceSay(m)
-    : trait === "range" ? rangeSay(found)
-    : fillersSay(m, p.words);
-  const count = trait === "pause" ? heldPauses(m).length : trait === "range" && found && !found.vague ? (found.top.times ?? found.all.length) : null;
-  /* A key plays the thing he is talking about, or nothing in particular: how fast they went is heard from the start, and nobody has the second a sentence was begun again. */
-  const moments = trait === "pause" && heldPauses(m).length ? heldPauses(m).map(pauseMoment) : found ? found.all.filter((u) => u.start !== null).map(wordMoment) : trait === "pace" || trait === "repairs" ? [fromTheTop(m.durationS)] : ums;
-  if (!p.said) return plain(say, next, count, moments);
-  /* "You said repeating yourself. You said..." says it twice */
-  const answer = found && !found.vague ? `**“${found.top.display}”** came up ${words(found.top.times ?? found.all.length, "time")}.` : say;
-  return plain(`You said ${p.said}.\n${answer}`, next, count, moments);
+/**
+ * Yesterday's cue, answered (#477): the count of the one thing they were asked to change,
+ * against the last one. It stands on the score, where the one thing more that was counted
+ * always is, and what to do next has the next screen to itself.
+ */
+export function answerFact(a: CueAnswer): Fact {
+  const { now: n, before: was } = a;
+  const means = n === was ? "the same as last time" : `${n < was ? "down" : "up"} from ${was}`;
+  const s = n === 1 ? "" : "s";
+  const [label, ink] = ({
+    filler: [`“${a.word}”`, "pink"],
+    repeat: [`“${a.word}”`, "violet"],
+    searching: [`pause${s} mid-sentence`, "blue"],
+    filled: [`pause${s} with an um`, "blue"],
+    unheld: [`pause${s} after a sentence`, "blue"],
+    restarts: [`sentence${s} restarted`, "amber"],
+    fast: ["words a minute", "teal"],
+    slow: ["words a minute", "teal"],
+  } as const)[a.kind];
+  return { value: String(n), label, means: a.kind === "unheld" && !was && n ? "up from none" : means, ink };
 }

@@ -55,9 +55,14 @@ export interface StreakMomentView {
   pastRun: number | null;
   /** This take earned a streak freeze: the balance rose, below the cap. */
   freezeEarned: boolean;
+  /** His tail as it is once today's stripe is out (`stripesOf`). */
+  tail: Stripes;
 }
 
-const WEEKDAY = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+/** Every stripe of a run, the oldest first, by its place: `hollow` are the days nobody spoke that something else covered. They are on his tail and are not in the count. */
+export interface Stripes { all: number; hollow: number[] }
+
+const WEEKDAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 function dayBefore(now: Date, n: number): Date {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate() - n);
@@ -129,6 +134,7 @@ export function streakMoment(p: {
   const yesterday = computeStreak(earlier, p.now, [...p.frozenDays, ...kept]);
   const before = keptNow && opened ? opened.run : yesterday.current;
   const from = Math.max(0, Math.min(before, to - 1));
+  const tail = stripesOf(p.repDates, [...p.frozenDays, ...kept], p.now);
   const tier = streakTier(to, { best: passesBest(from, to, p.longestEarlierRun) });
   return {
     from,
@@ -142,7 +148,22 @@ export function streakMoment(p: {
     freezeEarned: p.freezes
       ? earnsFreeze(p.longestBefore ?? yesterday.longest, p.streak.longest, p.freezes.spent ?? p.frozenDays.length, p.freezes.purchased)
       : false,
+    /* a read that does not add up to the count is not drawn: then there is a stripe a day */
+    tail: tail.all - tail.hollow.length === to ? tail : { all: to, hollow: [] },
   };
+}
+
+/** The run that reaches today, a day at a time back from it, for as long as each was spoken or covered (as the sheet his tail opens in has it, components/demos/tail-days.ts). It begins with a day somebody spoke. */
+export function stripesOf(repDates: Date[], covered: Date[], now: Date): Stripes {
+  const [spoken, off] = [new Set(repDates.map(dayKey)), new Set(covered.map(dayKey))];
+  const back: boolean[] = [];
+  for (let n = 0; ; n++) {
+    const k = dayKey(dayBefore(now, n));
+    if (!spoken.has(k) && !off.has(k)) break;
+    back.push(spoken.has(k));
+  }
+  while (back.length && !back[back.length - 1]) back.pop();
+  return { all: back.length, hollow: back.flatMap((full, n) => (full ? [] : [back.length - 1 - n])).reverse() };
 }
 
 /**
@@ -218,22 +239,19 @@ export function bridgedDays(frozenDays: Date[], now: Date, repDates: Date[] = []
 }
 
 /**
- * Under it, only when a day off carried the run to today, said where it
- * is used (COPY-RULES, placement): "A day off covered Wednesday."
+ * On a day the run would have ended without it, that is what the screen says first: what saved
+ * it, the day before. Null on every other day.
  */
-export function freezeLine(bridged: Date[]): string | null {
-  if (bridged.length === 0) return null;
-  const names = bridged.map((d) => WEEKDAY[d.getDay()]);
-  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-  return `${names.length === 1 ? "A day off" : "Days off"} covered ${list}.`;
+export function savedBy(m: Pick<StreakMomentView, "bridged" | "kept">): string | null {
+  if (m.kept) return "Saved by two recordings";
+  if (!m.bridged.length) return null;
+  return m.bridged.length === 1 ? "Saved by a day off" : `Saved by ${m.bridged.length} days off`;
 }
 
-/**
- * Under it, when this take kept the day before (closure.md row 14), in
- * freezeLine's grammar: "Two recordings covered Tuesday."
- */
-export function keptLine(kept: Date | null): string | null {
-  return kept ? `Two recordings covered ${WEEKDAY[kept.getDay()]}.` : null;
+/** And which stripes those are, with the day beside each: the ones just before today's. */
+export function savedDays(m: Pick<StreakMomentView, "bridged" | "kept" | "tail">): { at: number; says: string }[] {
+  const days = m.kept ? [m.kept] : m.bridged;
+  return days.map((d, i) => ({ at: m.tail.all - 1 - days.length + i, says: WEEKDAY[d.getDay()] })).filter(({ at }) => m.tail.hollow.includes(at));
 }
 
 /** On the day the count passes the longest run before it: the number it passed. */
@@ -244,20 +262,21 @@ export function bestLine(pastRun: number): string {
 /** A day off earned: the ledger's "+1", its unit named. */
 export const FREEZE_CHIP = "+1 day off";
 
-/* What he says about it. He is the one wearing it, so it is about his tail and never about the person, and there is no figure in it: the count is over it, as big as it goes. */
+/* What he says about it. He is the one wearing it, so it is about his tail and never about the person, and the count is over it, as big as it goes, so it is not said again. */
 const OWN: Readonly<Record<number, string>> = {
   1: "That gold stripe’s yours.\nTalk tomorrow, get another.",
-  2: "Two stripes.\nIt’s a habit starting.",
-  7: "A week, out loud.\nIt’s as tall as I am.",
-  14: "Two weeks, out loud.\nIt goes right round me now.",
-  30: "A month, out loud.\nI’ve had to wind it up.",
-  50: "Fifty stripes.\nI need a bigger chair.",
-  100: "A hundred.\nIt goes round me twice.",
-  200: "Two hundred.\nDoorways are a problem.",
-  365: "A year, out loud.\nPlease send snacks.",
+  2: "It’s a habit starting.",
+  7: "It’s taller than I am now.",
+  13: "It won’t fit beside me\nany more.",
+  14: "It goes right over my head now.",
+  30: "It goes all the way round me now.",
+  50: "I’m going to need a bigger chair.",
+  100: "It goes round me twice.",
+  200: "Doorways are a problem.",
+  365: "A whole year, out loud.\nPlease send snacks.",
 };
 const BESIDE = ["That’s another stripe.\nHeavier than it looks.", "One more stripe.\nI keep turning round to look.", "Today’s spoken for.\nSo is my tail."] as const;
-const ROUND = ["It won’t fit beside me\nany more.", "I’ve started wearing it\nas a scarf.", "Today’s spoken for.\nSomewhere, an um is nervous."] as const;
+const ROUND = ["It’s lovely and warm\nin here.", "Somebody’s going to trip\nover this.", "Today’s spoken for.\nSomewhere, an um is nervous."] as const;
 /** it stands beside him up to this many, and goes round him after (components/demos/tail.ts COILED) */
 const STANDS = 12;
 
@@ -265,26 +284,33 @@ const STANDS = 12;
 export function streakCheer(to: number): string {
   if (OWN[to]) return OWN[to];
   if (to > 365 && to % 365 === 0) return "Another year, out loud.\nMore snacks, please.";
-  if (to > 100 && to % 4 === 0) return "It goes all the way round.\nSeveral times.";
+  if (to > 100 && to % 4 === 0) return "There’s more gold on it\nthan there is me.";
   const list = to > STANDS ? ROUND : BESIDE;
   return list[Math.max(0, to) % list.length];
 }
 
-/** What he says under the count, one thing: the best run passed, what carried the run to today, that they are back, or the day's own line. */
+/** What he says under the count, one thing: the best run passed, that they are back, or the day's own line. Where something saved it, that is over it (`savedBy`), and there is nothing to add. */
 export function stripeSay(m: Pick<StreakMomentView, "to" | "pastRun" | "bridged" | "kept" | "back">): string {
+  if (savedBy(m)) return "";
   if (m.pastRun !== null) return `${bestLine(m.pastRun)}\nMy tail’s never been longer.`;
-  const froze = freezeLine(m.bridged);
-  if (froze) return `${froze}\nYou did the rest.`;
-  const saved = keptLine(m.kept);
-  if (saved) return `${saved}\nGood save.`;
   return m.back ? "Good to have you back.\nThat gold stripe’s yours." : streakCheer(m.to);
 }
 
 /** When the stripe comes out: long enough after the screen for the tail it is about to grow to have been seen. */
 const STRIPE_AT = 1115;
-/** What the screen does, in ms: his sound starts, the stripe comes out on the note it lands on, he says something, and there is somewhere to go. */
-export function stripeClock(tier: StreakTier): { soundAt: number; at: number; sayAt: number; keyAt: number } {
-  return { soundAt: STRIPE_AT - Math.round(SOUND_HITS[STREAK_SOUND[tier]].land * 1000), at: STRIPE_AT, sayAt: STRIPE_AT + 620, keyAt: STRIPE_AT + 1000 };
+/** On a day that is a bigger one, with his tail long enough to go round him, it goes round him first, all of it. */
+const ROUND_AT = 100;
+export const ROUND_MS = 1200;
+/** and on any other day it only has to come */
+const COMES = { after: 200, ms: 640 } as const;
+
+/** What the screen does, in ms: his tail comes round him, his sound starts, the stripe comes out on the note it lands on, he says something, and there is somewhere to go. */
+export function stripeClock(tier: StreakTier, round = false): { comes: { after: number; ms: number }; turns: boolean; soundAt: number; at: number; sayAt: number; keyAt: number } {
+  const turns = round && tier !== "daily" && tier !== "best";
+  /* Each time round is felt, so what is felt with the stripe begins after the last of them (one vibrator, lib/haptics.ts), which is five sixths of the way through: it is slower as it closes. */
+  const land = Math.round(SOUND_HITS[STREAK_SOUND[tier]].land * 1000);
+  const at = turns ? ROUND_AT + Math.round(ROUND_MS * 0.86) + land : STRIPE_AT;
+  return { comes: turns ? { after: ROUND_AT, ms: ROUND_MS } : COMES, turns, soundAt: at - land, at, sayAt: at + 620, keyAt: at + 1000 };
 }
 
 const KEY = "ethos.streak.moment";

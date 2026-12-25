@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { plainRead, tracedStrength } from "./plain-read";
+import { plainRead } from "./plain-read";
 
 /*
  * A stored read in plain words (#484). Timothy, 16 Nov, bracketed "7
@@ -100,45 +100,10 @@ describe("plainRead: the app's pause labels in plain words", () => {
   });
 });
 
-describe("tracedStrength: what went well, only the sentences that trace", () => {
-  it("drops Timothy's riddle and keeps the number", () => {
-    expect(tracedStrength("0 fillers in 59 seconds. Nothing filled the gaps.")).toBe("0 fillers in 59 seconds.");
-    expect(tracedStrength("Clean run. 0 fillers in 59 seconds.")).toBe("0 fillers in 59 seconds.");
-  });
-
-  it("keeps a sentence with a number, a count in words, a time or the speaker's quote", () => {
-    for (const s of [
-      "142 words a minute. Down from 171.",
-      "Two pauses before a new point. Both were once.",
-      "Your opening at 0:04. It led with “the mistake people make”.",
-      "1.5 fillers a minute. Half of last time's 3.",
-    ]) {
-      expect(tracedStrength(s)).toBe(s);
-    }
-  });
-
-  it("returns a strength exactly as stored when nothing in it traces, or all of it does", () => {
-    for (const s of [
-      "Held the pause before ‘the mistake people make’.",
-      "Steady the whole way. Nothing rushed.",
-      "0 fillers in 59 seconds.",
-      "",
-    ]) {
-      expect(tracedStrength(s)).toBe(s);
-    }
-  });
-
-  it("never splits a decimal or a quote, and adds no word", () => {
-    expect(tracedStrength("2.77 fillers a minute. That's fine.")).toBe("2.77 fillers a minute.");
-    expect(tracedStrength("Kill 'like.' 2 of your 4 fillers. Well done.")).toBe("Kill 'like.' 2 of your 4 fillers.");
-  });
-});
-
-describe("the Log draws a stored read through them", () => {
+describe("the Log draws what was said of each of the four through them", () => {
   const page = readFileSync("app/rep/[id]/page.tsx", "utf8");
-  it("for the read and for what went well, and never rewrites what is stored", () => {
-    expect(page).toMatch(/focus: plainRead\(rep\.focus\)/);
-    expect(page).toMatch(/strength: tracedStrength\(plainRead\(rep\.strength \?\? ""\)\)/);
+  it("the moment it is about and what to do, and never rewrites what is stored", () => {
+    expect(page).toMatch(/citedMoment: plainRead\(d\.citedMoment \?\? ""\), improve: plainRead\(d\.improve \?\? ""\)/);
     expect(page).not.toMatch(/\.update\(|\.upsert\(|\.insert\(/);
   });
 });

@@ -7,6 +7,7 @@ import {
   VIEWPORT_PLAIN,
   ZOOM_CEILING,
   ZOOM_FLOOR,
+  askedTextOf,
   layoutWidthFor,
   textSizeBootScript,
   textZoom,
@@ -184,6 +185,32 @@ function boot({
   const content = /content="([^"]*)"/.exec(tag)?.[1] ?? null;
   return { written, tag, content, html, probes, attached, made, appended, kept };
 }
+
+describe("what a phone's text size asks for, whether or not it is followed", () => {
+  it("is nothing at its default or under, and bigger words where there is room for them", () => {
+    for (const body of [14, 17]) for (const device of [320, 375, 430]) expect(askedTextOf(body, device), `${body} on ${device}`).toBe("no");
+    for (const body of [19, 21, 53]) for (const device of [375, 390, 430]) expect(askedTextOf(body, device), `${body} on ${device}`).toBe("grows");
+  });
+  it("and on a phone that has none, that is said and not kept quiet", () => {
+    for (const body of [19, 21, 53]) expect(askedTextOf(body, 320), String(body)).toBe("narrow");
+    /* a hair over the default is nothing anywhere */
+    expect(askedTextOf(17.3, 320)).toBe("no");
+    expect(askedTextOf(17.3, 390)).toBe("no");
+  });
+});
+
+describe("the switch in Settings opens its page again (scripts/check-text-size.mjs is the rest of it)", () => {
+  const src = readFileSync("lib/text-size.ts", "utf8");
+  it("at a fresh address: a page that is loaded again is given the zoom it had, and hung off the phone", () => {
+    const again = src.slice(src.indexOf("export function openAgain"), src.indexOf("export function cameBack"));
+    expect(again).toMatch(/window\.location\.replace\(to\)/);
+    expect(src).not.toMatch(/location\.reload/);
+    expect(readFileSync("app/settings/appearance/page.tsx", "utf8")).not.toMatch(/location\.reload/);
+  });
+  it("and leaves nothing of it in the address", () => {
+    expect(src.slice(src.indexOf("export function cameBack"))).toMatch(/searchParams\.delete\(STOOD\);\s*window\.history\.replaceState/);
+  });
+});
 
 describe("the boot script", () => {
   it("writes the plain tag at the default text size, and marks nothing", () => {

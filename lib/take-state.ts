@@ -26,10 +26,8 @@ export type TakeAt = "idle" | "thinking" | "opening" | "live" | "leaving" | "res
 export type Happened =
   /** Record */
   | "record"
-  /** "I'm ready", before the half minute to think is over */
+  /** "I'm ready", once they have thought: before the half minute is over or after it. By itself it starts nothing. */
   | "ready"
-  /** and the half minute is over */
-  | "thought"
   /** the mic is open and the recorder runs */
   | "opened"
   /** it would not open, or broke as it began */
@@ -128,7 +126,6 @@ const TABLE: Record<TakeAt, Row> = {
   },
   thinking: {
     ready: ["opening", "open"],
-    thought: ["idle"],
     cross: ["thinking", null, "leaves"],
     moved: ["idle"],
     left: ["gone"],
@@ -176,7 +173,7 @@ export function takeNext(state: TakeState, happened: Happened, facts: TakeFacts,
     state: {
       at,
       go: does === "open" ? state.go + 1 : state.go,
-      thought: happened === "ready" || happened === "thought" || (state.thought && happened !== "opened" && happened !== "moved"),
+      thought: happened === "ready" || (state.thought && happened !== "opened" && happened !== "moved"),
     },
     does,
     leaves: leaves === "leaves",

@@ -15,6 +15,7 @@ import { KEEP_FROM_S, keepable } from "./kept-take";
 import { MIN_WORDS_TO_SCORE, type RepMetrics } from "./metrics";
 import { recordingText, type RepConfig } from "./rep-config";
 import { personalBests, repairCue, type RewardMoment } from "./rewards";
+import type { RingState } from "./presence";
 import { bestMoment } from "./round-copy";
 import type { RepairState, StreakState } from "./streak";
 import { asTitle } from "./title";
@@ -40,9 +41,10 @@ export function clock(seconds: number): string {
 }
 
 /* ------------------------------------------------------------------ *
- * What the recorder says (components/rep/Minute.tsx). It has four places
- * for words and each has one job: the topic, the one thing to do this
- * time, what there is to say about the minute, and one line over the key.
+ * What the recorder says (components/rep/Minute.tsx). It has three places
+ * for words and each has one job: the topic, one line under it (the thing
+ * to do this time, or news about the last one or this one), and one line
+ * over the key.
  * ------------------------------------------------------------------ */
 
 /**
@@ -57,33 +59,57 @@ export function goalOf(config: Pick<RepConfig, "kind" | "level" | "maxSeconds">,
   return Math.min(config.maxSeconds, n >= 15 && n <= 60 ? n : 60);
 }
 
+/** One thing to do is one line: why it works is a second, and it goes. What needs its second half keeps it, a question and its answer, a first and a then; and so does what is one line with both. */
+export function oneLine(tip: string): string {
+  const [first = "", ...more] = tip.match(/[^.?!]+[.?!]+["”’']*\s*/g) ?? [tip];
+  return !more.length || tip.length <= 32 || first.trim().endsWith("?") || /^(then|hold|say)\b/i.test(more[0]) ? tip : first.trim();
+}
+
 /**
  * The topic, and the one thing to do this time. The first of a practice's three
  * tactics is that thing; the other two come while they talk (lib/live-tips.ts).
- * A game and the boss say their own direction. On the day's first recording the
- * cue carried from the last one is it instead, in the two lines the reminder
- * says it in (lib/cue-words.ts).
+ * A game says its own direction. On the day's first recording the cue carried from
+ * the last one is it instead, in the two lines the reminder says it in
+ * (lib/cue-words.ts).
  *
  * The older practices wrote the topic and what to do as one paragraph: the first
- * whole sentence of it is the topic. `also` is what this one does that the last one did not,
- * said before they start and not again while they talk.
+ * whole sentence of it is the topic. `also` is what this one does that the last one did
+ * not. Before they start that is the one thing there is to say, and while they talk it
+ * is happening, so then the thing to do is.
  */
 export function askOf(config: RepConfig, cue: Pick<Cue, "kind" | "word" | "last"> | null = null): { topic: string; tip: string; also: string } {
   const { topic, heading } = recordingText(config);
-  if (config.kind === "boss" || config.level !== null) return { topic: asTitle(topic), tip: heading, also: "" };
-  const also = [config.hidePrompt ? "From memory: the topic disappears when you start." : "", config.interrupt ? "Demos cuts in once." : ""].filter(Boolean).join(" ");
+  if (config.topic) return { topic: asTitle(topic), tip: bossTip(config.topic.truth.length), also: "" };
+  if (config.level !== null) return { topic: asTitle(topic), tip: heading, also: "" };
+  const also = [config.hidePrompt ? "From memory: the topic goes as you start." : "", config.interrupt ? "Demos cuts in once." : ""].filter(Boolean).join(" ");
   const said = topic.match(/[^.?!]+[.?!]+/g)?.map((x) => x.trim()) ?? [topic];
   const at = said.length > 1 ? Math.max(0, said.findIndex((x) => x.length > 16)) : 0;
   const rest = said.filter((_, i) => i !== at).join(" ");
-  const tip = cue ? `${warmupLead(cue)}. ${cueTitle(cue)}.` : rest || (config.tips[0] ?? "");
+  /* a few of the older ones say how long in words, and the timer they are done to may be another length */
+  const goal = goalOf(config);
+  const tip = cue ? `${warmupLead(cue)}. ${cueTitle(cue)}.` : oneLine(rest || (config.tips[0] ?? "")).replace(/^(?:sixty|60)(?= seconds\b)/i, (n) => (goal === 60 ? n : String(goal)));
   return { topic: asTitle(said.length > 1 ? said[at] : topic), tip, also };
+}
+/** The boss's: how many there are to cover, because that is what beats him, and the check's own rule, because nobody may be marked down for what the screen never said (lib/rep-config.ts). */
+export const bossTip = (points: number): string => `All ${points}, from memory. Not sure of one? Say so, and getting it wrong costs less.`;
+
+/**
+ * What they will not get for this one, said in the place of the advice before they talk,
+ * and only where it changes something. The day's three numbers are given: a fourth is
+ * counted as any other and has stars and no number. A boss with no number left has nobody
+ * to check its points either, and it is once a week. A round is measured all the same, and
+ * its rule has the place.
+ */
+export function newsBefore(p: { left: number | null; game: boolean; boss: boolean }): string | null {
+  if (p.left !== 0 || p.game) return null;
+  return p.boss ? "No number today, and nobody to check your points. Back at midnight." : "This one gets stars, not a number. Numbers are back at midnight.";
 }
 
 /** Everything the one line over the key could have to say, the first that is true. With nothing to add it is empty: how long is at the end of the line of dots, and Today has just said it. */
 interface OverRecord {
   text: string;
   /** which one it is, for a camera and a test */
-  kind: "wait" | "locked" | "blocked" | "offline" | "no-video" | "video" | "first" | "browser" | "noise" | "keep" | "spent" | "best" | "none";
+  kind: "wait" | "offline" | "no-video" | "video" | "first" | "browser" | "noise" | "keep" | "spent" | "best" | "none";
   /** it is a promise about the mic or the camera, and Privacy says the rest */
   privacy?: boolean;
 }
@@ -91,9 +117,6 @@ interface OverRecord {
 export function overRecord(p: {
   /** the phone is being asked for its mic, and it is taking a moment */
   waiting?: "mic" | "camera" | null;
-  /** a game this account cannot play today */
-  locked?: string | null;
-  blocked?: boolean;
   online?: boolean;
   /** they asked for the camera and what reads it would not load */
   noVideo?: boolean;
@@ -105,43 +128,44 @@ export function overRecord(p: {
   crowdNoise?: boolean;
   /** the day after a miss, while two can still keep it (lib/streak.ts) */
   repair?: Pick<RepairState, "run" | "counted"> | null;
-  /** scored recordings left today on a free plan; null where nobody is counting */
-  left?: number | null;
+  /** a round, and the day's numbers are given: its own rule stands where that is said of any other (`newsBefore`) */
+  spent?: boolean;
   /** a game's best at this level, in a sentence */
   best?: string | null;
 }): OverRecord {
   if (p.waiting) return { kind: "wait", text: p.waiting === "camera" ? "Waiting for the camera" : "Waiting for the mic" };
-  if (p.locked) return { kind: "locked", text: `${p.locked} is part of Premium` };
-  if (p.blocked) return { kind: "blocked", text: "Press to try again" };
-  if (p.online === false) return { kind: "offline", text: "You’re offline. It’s kept here and scored when you’re back" };
+  if (p.online === false) return { kind: "offline", text: "You’re offline. It’s kept here and sent when you’re back" };
   if (p.noVideo) return { kind: "no-video", text: "Video couldn’t load. Voice works" };
   if (p.video) return { kind: "video", text: "The video never leaves this device.", privacy: true };
   if (p.news) return { kind: "first", text: "The mic is only on while you record.", privacy: true };
   if (p.inApp) return { kind: "browser", text: inAppLine(p.inApp) };
   if (p.crowdNoise) return { kind: "noise", text: "Headphones on, or the café bleeds into your mic" };
   if (p.repair) return { kind: "keep", text: repairCue(p.repair) };
-  if (p.left === 0) return { kind: "spent", text: "Scores are back at midnight. This one still counts" };
+  if (p.spent) return { kind: "spent", text: "This one gets stars, not a number" };
   if (p.best) return { kind: "best", text: asTitle(p.best) };
   return { kind: "none", text: "" };
 }
 
-/** And over Stop: when it will stop by itself, in the last of the time there is. A round's own words have said it. */
-export function overStop(p: { seconds: number; goal: number; cap: number }): string {
-  return p.goal < p.cap && p.cap - p.seconds <= LATE_S ? `It stops at ${clock(p.cap)}.` : "";
-}
-
-/** Under the topic while they talk: a nudge about this second first, then that they are there, then a tactic at its moment, then the one thing to do. */
-export function liveSays(p: { seconds: number; goal: number; cap: number; nudge?: string | null; tip?: string | null; line: string }): string {
-  if (p.nudge) return p.nudge;
-  if (p.goal < p.cap && p.seconds >= p.goal) return `That’s your ${p.goal === 60 ? "minute" : `${p.goal} seconds`}. Stop when you’ve made your point.`;
+/**
+ * Under the topic while they talk, and the only thing that is said while they do: when it will
+ * stop by itself, in the last of the time there is; that they are there; a tactic at its moment;
+ * and the one thing to do. A round's own words have said how long there is. What the camera has
+ * to say about this second is over their own picture (`slipSays`).
+ */
+export function liveSays(p: { seconds: number; goal: number; cap: number; tip?: string | null; line: string }): string {
+  if (p.goal < p.cap && p.cap - p.seconds <= LATE_S) return `It stops at ${clock(p.cap)}.`;
+  if (p.goal < p.cap && p.seconds >= p.goal) return `That’s your ${p.goal === 60 ? "minute" : `${p.goal} seconds`}. Finish your point.`;
   return p.tip ?? p.line;
 }
-/** Whatever else can come to stand under the topic, which keeps its room before it does: so the minute is in one place from before Record to the end. The screen before a first recording stands on that minute already (components/rep/Unsaid.tsx). */
+/** Over their picture, for as long as it is so, and as big as the picture will hold: the phone is two steps away. What to do, and not what is wrong. */
+export const slipSays = (ring: RingState): string | null => ({ ok: null, eyes: "Eyes up", slouch: "Head up", hands: "Hands up" })[ring];
+
+/** Whatever else can come to stand under the topic, which keeps its room before it does: so the minute is in one place from before Record to the end. */
 export const tipRooms = (ready: string, goal: number, cap: number): string[] => [ready, ...(goal < cap ? [liveSays({ seconds: goal, goal, cap, line: "" })] : [])];
 /** the last of the time there is, when the clock changes colour */
 export const LATE_S = 10;
 
-/** What there is to say about a minute that did not come to anything, in the clock's place. Never an error: the screen is ready again, and trying again is pressing Record. */
+/** What there is to say about a minute that did not come to anything, under the topic. Never an error: the screen is ready again, and trying again is pressing Record. */
 export interface AboutMinute { title: string; line: string }
 
 /** Stopped before there was anything to hear (#406): how long it ran, that nothing went, and the one bar a score has. */
@@ -170,7 +194,7 @@ interface Asking {
 export function leaveSays(p: { seconds: number; game: boolean; boss: boolean; here: string }): Asking {
   const why = whyItGoes(p);
   return {
-    title: "Leave this one?",
+    title: "Leave without this one?",
     line: why ? `${why}, so this one goes.` : `Your ${clock(p.seconds)} stays on this ${p.here} until midnight, or until you record another.`,
     go: "Leave",
     goes: why !== null,
@@ -179,7 +203,7 @@ export function leaveSays(p: { seconds: number; game: boolean; boss: boolean; he
 
 /** Starting one over with something said in it. */
 export function overSays(seconds: number): Asking {
-  return { title: "Start this one over?", line: `Your ${clock(seconds)} goes.`, go: "Start over", goes: true };
+  return { title: "Start over?", line: `Your ${clock(seconds)} goes.`, go: "Start over", goes: true };
 }
 
 /** The phone took the mic while the sheet was asking, so nobody answered it: what became of the recording, which is what the sheet had said. */
@@ -267,17 +291,7 @@ export function backLabel(href: string): string {
   return "Back";
 }
 
-/**
- * The heading of the wait, in his own voice: what he is doing while the route
- * works (COPY-RULES, two registers). Seen after every recording, so it turns over
- * by the day and is the same all day. No number, and nothing a recording could
- * contradict. Before the server has it he claims no work, only that he heard.
- */
-export const WAIT_LINES = ["Listening back", "Timing your pauses", "Hunting for ums"] as const;
-
-export function waitTitle(received: boolean, day: string): string {
-  if (!received) return "Got all of that";
-  let n = 0;
-  for (const c of day) n = (n * 31 + c.charCodeAt(0)) >>> 0;
-  return WAIT_LINES[n % WAIT_LINES.length];
-}
+/** What stands over the wait, from Stop to the score: that he heard it, and nothing a recording could contradict. */
+export const waitTitle = (): string => "Got all of that";
+/** And over one that has not gone through yet: it has not gone anywhere else either. */
+export const GOT_IT = "I’ve got it";

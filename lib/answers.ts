@@ -181,14 +181,14 @@ export function answered(a: Answers): boolean {
 const KEY = "ethos.onboarding";
 
 /**
- * The walk the stored step counts in. Layout 4 is today's (lib/welcome-steps.ts
- * WALK, whose order this counts in). Layout 3 (#501) opened on the room: the
- * room 0, the name 1, the age 2, what you notice 3, how much you've practised
- * 4, the hour or the plan being made 5, the plan 6, the account ask 7. Layout 2
- * had seven questions and a beat, and a step with no mark is older still, when
- * three pitch screens stood where the room did.
+ * The walk the stored step counts in. Layout 5 is today's (lib/welcome-steps.ts
+ * WALK, whose order this counts in). Layout 4 had five pages more, which asked for
+ * nothing. Layout 3 (#501) opened on the room: the room 0, the name 1, the age 2,
+ * what you notice 3, how much you've practised 4, the hour or the plan being made 5,
+ * the plan 6, the account ask 7. Layout 2 had seven questions and a beat, and a step
+ * with no mark is older still, when three pitch screens stood where the room did.
  */
-export const WALK_LAYOUT = 4;
+export const WALK_LAYOUT = 5;
 
 /**
  * Layout 2's steps in layout 3 (#501).
@@ -200,8 +200,20 @@ export const WALK_LAYOUT = 4;
 const FROM_LAYOUT_2 = [0, 1, 2, 3, 3, 4, 5, 5, 5, 6, 7] as const;
 
 /**
- * Layout 3's steps in today's walk. Its door is the landing. Somebody part way
- * through its questions starts at the first of today's (3, what they want to be
+ * Layout 4's steps in today's walk. Whoever was on one of the five that have gone
+ * lands on the page that took it up: "Six questions" is under his hello, the topics
+ * going by led to the level, what a minute a day comes to is on the page that asks for
+ * the minutes, and the two topics are the last page before the microphone.
+ *
+ *   landing hello quick goal building level pains age routine daily remind months start ready
+ *      0      1     2    3      4       5     6    7     8      9     10     11    12    13
+ *      0      1     1    2      3       3     4    5     6      6      7      6     8     8
+ */
+const FROM_LAYOUT_4 = [0, 1, 1, 2, 3, 3, 4, 5, 6, 6, 7, 6, 8, 8] as const;
+
+/**
+ * Layout 3's steps in layout 4. Its door is the landing. Somebody part way
+ * through its questions starts at the first of the new ones (3, what they want to be
  * able to do), which it never asked; what they did answer is still ticked when
  * they come to it. Somebody who had got to its plan has answered everything it
  * had, and goes on at "Let's find you a minute" (8), which it never asked
@@ -216,12 +228,10 @@ const FROM_LAYOUT_3 = [0, 3, 3, 3, 3, 3, 8, 8] as const;
 /** A stored step in today's walk: somebody who left an older one part way lands on the screen that took its place. */
 export function stepFromStore(step: number, layout: unknown): number {
   if (layout === WALK_LAYOUT) return step;
-  let old = step;
-  if (layout !== 3) {
-    const two = layout === 2 ? step : step <= 2 ? 0 : step - 2;
-    old = FROM_LAYOUT_2[Math.min(two, FROM_LAYOUT_2.length - 1)];
-  }
-  return FROM_LAYOUT_3[Math.min(old, FROM_LAYOUT_3.length - 1)];
+  const from = (map: readonly number[], n: number) => map[Math.min(n, map.length - 1)];
+  if (layout === 4) return from(FROM_LAYOUT_4, step);
+  const three = layout === 3 ? step : from(FROM_LAYOUT_2, layout === 2 ? step : step <= 2 ? 0 : step - 2);
+  return from(FROM_LAYOUT_4, from(FROM_LAYOUT_3, three));
 }
 
 const isStart = (v: unknown): v is StartId => v === "easy" || v === "real";

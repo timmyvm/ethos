@@ -19,6 +19,7 @@
  *
  * What a scene can say:
  *   at      its address
+ *   name    what they are called (null: nothing yet); email: the address, where it is another
  *   who     "email" (the default), "google", "apple", "both", "pending" (a new
  *           email on its way), "guest" (the guest login's account), "nobody" (no
  *           account: an anonymous session)
@@ -61,6 +62,14 @@ const keyboard = (page) => page.evaluate(() => {
 /** From now on the phone answers no to this. */
 const refuse = (method) => (page) => page.evaluate((method) => { const real = window.Capacitor.nativePromise; window.Capacitor.nativePromise = (p, m, o) => (m === method ? Promise.reject(new Error("no")) : real(p, m, o)); }, method);
 const end = (page) => page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+/** What they are called, written again where it stands. */
+const name = (words) => async (page) => { const f = page.locator("textarea[name=displayName]"); await f.click(); await f.fill(words); };
+/** A thumb put down on the hours and taken along them, and still there. */
+const drag = (to) => async (page) => { const b = await page.getByRole("slider").boundingBox(); await page.mouse.move(b.x + b.width * 0.7, b.y + b.height / 2); await page.mouse.down(); for (let i = 1; i <= 8; i++) { await page.mouse.move(b.x + b.width * (0.7 + ((to - 0.7) * i) / 8), b.y + b.height / 2); await sleep(30); } await sleep(300); };
+/** The first key of whatever sheet is up. */
+const sheet = (page) => page.getByRole("dialog").getByRole("button").first().click();
+/** The longest name there can be, and an address to go with it. */
+const LONG = { name: "Wilhelmina Montgomery-Wu", email: "wilhelmina.montgomery-wu@students.somewhere-university.edu.au" };
 /** The sheet put away while it is still asking. */
 const away = (page) => page.keyboard.press("Escape");
 
@@ -71,31 +80,79 @@ export const SCENES = {
   /* the front page */
   "index": { at: "/settings" },
   "index-foot": { at: "/settings", go: end },
+  "index-long": { at: "/settings", ...LONG },
+  "index-nameless": { at: "/settings", name: null, set: { nameless: true } },
   "index-reminder": { at: "/settings", rings: { perm: "granted", hour: 18, held: true, home: true } },
-  "index-guest": { at: "/settings", who: "guest", go: end },
-  "index-guest-ask": { at: "/settings", who: "guest", app: renews, go: then(end, 600, press("Sign out")) },
-  "index-nobody": { at: "/settings", who: "nobody", go: end },
+  /* an iPhone's Safari, where nothing can ring: there is no row for it */
+  "index-tab": { at: "/settings", rings: { tab: true } },
+  "index-guest": { at: "/settings", who: "guest" },
+  "index-nobody": { at: "/settings", who: "nobody" },
   "index-app": { at: "/settings", app: { notify: "granted" }, set: { hour: 18 } },
   "index-app-old": { at: "/settings", app: {} },
-  "index-loading": { at: "/settings", net: [[`${DB}**`, "hang"], [`${AUTH}**`, "hang"]], early: true },
-  "index-failed": { at: "/settings", net: [[`${DB}profiles**`, 500], [`${DB}billing**`, 500]], set: { nameless: true }, go: end },
+  "index-loading": { at: "/settings", net: [[`${DB}**`, "hang"], [`${AUTH}**`, "hang"]], set: { nameless: true }, early: true },
+  "index-failed": { at: "/settings", net: [[`${DB}profiles**`, 500], [`${DB}billing**`, 500]], set: { nameless: true } },
+  "index-declined": { at: "/settings", plan: "pastdue", go: end },
+  "index-paid": { at: "/settings", plan: "active3", go: end },
   "index-tester": { at: "/settings", tester: true, go: end },
 
-  /* who you are */
-  "profile": { at: "/settings/profile" },
-  "profile-typed": { at: "/settings/profile", go: type('input[name="displayName"]', "Tim") },
-  "profile-saving": { at: "/settings/profile", net: [[`${DB}profiles**`, "writehang"]], go: then(type('input[name="displayName"]', "Tim"), 600, press("Save your name"), 500) },
-  "profile-saved": { at: "/settings/profile", go: then(type('input[name="displayName"]', "Tim"), 600, press("Save your name"), 900) },
-  "profile-unsaved": { at: "/settings/profile", net: [[`${DB}profiles**`, "write500"]], go: then(type('input[name="displayName"]', "Tim"), 600, press("Save your name"), 900) },
-  "profile-failed": { at: "/settings/profile", net: [[`${DB}profiles**`, 500]] },
-  "profile-loading": { at: "/settings/profile", net: [[`${DB}profiles**`, "hang"]], early: true },
-  "goal": { at: "/settings/profile/goal", go: 1800 },
-  "goal-picked": { at: "/settings/profile/goal", go: then(1500, press("Think on my feet when asked", "radio"), 900) },
+  /* the page about them */
+  "account": { at: "/settings/account" },
+  "account-foot": { at: "/settings/account", go: end },
+  "account-long": { at: "/settings/account", ...LONG },
+  "account-nameless": { at: "/settings/account", name: null, set: { nameless: true } },
+  "account-writing": { at: "/settings/account", go: then(name("Timothy Vance"), 200) },
+  "account-saving": { at: "/settings/account", net: [[`${DB}profiles**`, "writehang"]], go: then(name("Tim"), 200, (p) => p.keyboard.press("Enter"), 700) },
+  "account-saved": { at: "/settings/account", go: then(name("Tim"), 200, (p) => p.keyboard.press("Enter"), 700) },
+  "account-unsaved": { at: "/settings/account", net: [[`${DB}profiles**`, "write500"]], go: then(name("Tim"), 200, (p) => p.keyboard.press("Enter"), 900) },
+  "account-unread": { at: "/settings/account", net: [[`${DB}profiles**`, 500]], set: { nameless: true } },
+  "account-google": { at: "/settings/account", who: "google" },
+  "account-both": { at: "/settings/account", who: "both" },
+  "account-pending": { at: "/settings/account", who: "pending" },
+  "account-pending-sent": { at: "/settings/account", who: "pending", go: then(press("Send it again"), 900) },
+  "account-pending-soon": { at: "/settings/account", who: "pending", net: [[`${AUTH}user**`, "soon"]], go: then(press("Send it again"), 900) },
+  "account-pending-kept": { at: "/settings/account", who: "pending", go: then(press("Keep the old one"), 500) },
+  "account-app": { at: "/settings/account", app: { notify: "granted" } },
+  "account-apple": { at: "/settings/account", app: { notify: "granted", link: "ok" } },
+  "account-apple-linking": { at: "/settings/account", app: { link: "hang" }, go: then(press("Link Apple"), 900) },
+  "account-apple-no": { at: "/settings/account", app: { link: "fail" }, go: then(press("Link Apple"), 1500) },
+  "account-linking": { at: "/settings/account", net: [[`${AUTH}user/identities/authorize**`, "hang"]], go: then(press("Link Google"), 700) },
+  "account-google-no": { at: "/settings/account", net: [[`${AUTH}user/identities/authorize**`, 500]], go: then(press("Link Google"), 1200) },
+  "account-inside": { at: "/settings/account", rings: { inside: true } },
+  "account-loading": { at: "/settings/account", asleep: true },
+  "account-picture": { at: "/settings/account", go: then((p) => p.locator("[data-look=avatar]").click(), 1000) },
+  "account-out": { at: "/settings/account", go: then(press("Sign out everywhere"), 900) },
+  "account-out-no": { at: "/settings/account", net: [[`${AUTH}logout**`, 500]], go: then(press("Sign out everywhere"), 700, sheet, 1200) },
+  "account-out-late": { at: "/settings/account", net: [[`${AUTH}logout**`, "late 500"]], go: then(press("Sign out everywhere"), 700, sheet, 300, away, 3200, end) },
+  "account-out-over": { at: "/settings/account", net: [[`${AUTH}logout**`, 403]], go: then(press("Sign out everywhere"), 700, sheet, 1800) },
+  "account-guest": { at: "/settings/account", who: "guest" },
+  "account-guest-plan": { at: "/settings/account", who: "guest", app: renews },
+  "account-guest-ask": { at: "/settings/account", who: "guest", app: renews, go: then(600, press(/^Sign out/), 900) },
+  "account-plan": { at: "/settings/account", app: renews, go: then(900, end) },
+  "account-nobody": { at: "/settings/account", who: "nobody", go: 1500 },
+  "account-delete": { at: "/settings/account", go: then(press("Delete your account"), 1000) },
+  "account-delete-typed": { at: "/settings/account", go: then(press("Delete your account"), 900, type("#delete-confirm", "DELETE"), 500) },
+  "account-delete-keys": { at: "/settings/account", app: renews, go: then(1200, press("Delete your account"), 900, type("#delete-confirm", "DELE"), (p) => p.locator("#delete-confirm").focus(), keyboard, 900) },
+  "account-deleting": { at: "/settings/account", net: [["**/api/account", "hang"]], go: then(press("Delete your account"), 900, type("#delete-confirm", "DELETE"), 300, press("Delete everything"), 900) },
+  "account-delete-no": { at: "/settings/account", net: [["**/api/account", 500]], go: then(press("Delete your account"), 900, type("#delete-confirm", "DELETE"), 300, press("Delete everything"), 1200) },
+  "account-delete-web": { at: "/settings/account", plan: "active3", go: then(1200, press("Delete your account"), 1000) },
+  "account-delete-apple": { at: "/settings/account", app: renews, go: then(1200, press("Delete your account"), 1000) },
+  "account-gone": { at: "/settings/account", net: [["**/api/account", 200]], go: then(press("Delete your account"), 900, type("#delete-confirm", "DELETE"), 300, press("Delete everything"), 1500) },
+  "account-gone-apple": { at: "/settings/account", app: renews, net: [["**/api/account", 200]], go: then(1200, press("Delete your account"), 900, type("#delete-confirm", "DELETE"), 300, press("Delete everything"), 1500) },
+  "email": { at: "/settings/account/email" },
+  "email-wrong": { at: "/settings/account/email", go: then(type("#email", "tim@example.com"), 200, press("Send the link"), 700) },
+  "email-sent": { at: "/settings/account/email", go: then(type("#email", "timothy.a.much.longer.name@example.com"), 200, press("Send the link"), 1200) },
+  "email-keys": { at: "/settings/account/email", go: then(type("#email", "tim@some"), (p) => p.locator("#email").focus(), keyboard, 900) },
+  "password": { at: "/settings/account/password" },
+  "password-wrong": { at: "/settings/account/password", net: [[`${AUTH}token**`, "badpass"]], go: then(type("#current-password", "not it at all"), type("#password", "a new long phrase"), 200, press("Change password"), 1200) },
+  "password-done": { at: "/settings/account/password", go: then(type("#current-password", "old horse battery"), type("#password", "a new long phrase"), 200, press("Change password"), 2500) },
+  "password-first": { at: "/settings/account/password", who: "google" },
 
   /* how you practise */
+  "goal": { at: "/settings/practice/goal", go: 1800 },
+  "goal-picked": { at: "/settings/practice/goal", go: then(1500, press("Think on my feet when asked", "radio"), 900) },
   "daily": { at: "/settings/practice/daily", go: 1800 },
-  "daily-three": { at: "/settings/practice/daily", go: then(1500, press(/3 minutes/, "radio"), 900) },
-  "daily-unsent": { at: "/settings/practice/daily", net: [[`${DB}onboarding**`, 500]], go: then(1500, press(/2 minutes/, "radio"), 1500) },
+  "daily-three": { at: "/settings/practice/daily", go: then(1500, press(/^3/, "radio"), 900) },
+  "daily-unsent": { at: "/settings/practice/daily", net: [[`${DB}onboarding**`, 500]], go: then(1500, press(/^2/, "radio"), 1500) },
   "focus": { at: "/settings/practice/focus", go: 1800 },
   "focus-next": { at: "/settings/practice/focus", go: then(1500, press(/I rush/, "radio"), 900) },
   "focus-none": { at: "/settings/practice/focus", set: { unsaid: true }, go: 1800 },
@@ -107,16 +164,18 @@ export const SCENES = {
   /* turned on here: the hours are seen to open */
   "reminder-turned": { at: "/settings/notifications", rings: { perm: "default", answer: "granted", home: true }, go: then(press(/Daily reminder/, "switch"), 1500) },
   "reminder-on": { at: "/settings/notifications", rings: { perm: "granted", home: true, hour: 18, held: true } },
-  "reminder-moved": { at: "/settings/notifications", rings: { perm: "granted", home: true, hour: 18, held: true }, go: then(press("9 pm", "radio"), 1500) },
-  "reminder-tested": { at: "/settings/notifications", rings: { perm: "granted", home: true, hour: 18, held: true }, go: then(press("Send a test"), 1200) },
-  "reminder-waits": { at: "/settings/notifications", rings: { perm: "granted", home: true, hour: 18, held: true }, net: [["**/api/push/test", 429]], go: then(press("Send a test"), 1200) },
-  "reminder-untested": { at: "/settings/notifications", rings: { perm: "granted", home: true, hour: 18, held: true }, net: [["**/api/push/test", 500]], go: then(press("Send a test"), 1200) },
-  "reminder-gone": { at: "/settings/notifications", rings: { perm: "granted", home: true, hour: 18, held: true }, net: [["**/api/push/test", 410]], go: then(press("Send a test"), 1200) },
+  "reminder-moved": { at: "/settings/notifications", rings: { perm: "granted", home: true, hour: 18, held: true }, go: then((p) => p.getByRole("slider").press("End"), 2200) },
+  "reminder-dragged": { at: "/settings/notifications", rings: { perm: "granted", home: true, hour: 18, held: true }, go: drag(0.3) },
+  "reminder-tested": { at: "/settings/notifications", rings: { perm: "granted", home: true, hour: 18, held: true }, go: then(press("Send me one now"), 1200) },
+  "reminder-waits": { at: "/settings/notifications", rings: { perm: "granted", home: true, hour: 18, held: true }, net: [["**/api/push/test", 429]], go: then(press("Send me one now"), 1200) },
+  "reminder-untested": { at: "/settings/notifications", rings: { perm: "granted", home: true, hour: 18, held: true }, net: [["**/api/push/test", 500]], go: then(press("Send me one now"), 1200) },
+  "reminder-gone": { at: "/settings/notifications", rings: { perm: "granted", home: true, hour: 18, held: true }, net: [["**/api/push/test", 410]], go: then(press("Send me one now"), 1200) },
   "reminder-lost": { at: "/settings/notifications", rings: { perm: "granted", home: true, hour: 18 } },
   "reminder-blocked": { at: "/settings/notifications", rings: { perm: "denied", home: true, hour: 21 } },
   "reminder-desk": { at: "/settings/notifications", rings: { perm: "granted", hour: 18 } },
-  "reminder-tab": { at: "/settings/notifications", rings: { tab: true, hour: 21 } },
-  "reminder-inside": { at: "/settings/notifications", rings: { tab: true, inside: true } },
+  "reminder-blocked-desk": { at: "/settings/notifications", rings: { perm: "denied", hour: 18 }, go: then(press("Look again"), 900) },
+  /* an iPhone's Safari and another app's browser, where nothing can ring: an old link goes back to Settings */
+  "reminder-tab": { at: "/settings/notifications", rings: { tab: true, hour: 21 }, go: 3000 },
   "reminder-quiet": { at: "/settings/notifications", rings: { perm: "granted", home: true, hour: 23, held: true } },
   /* and in the app */
   "reminder-app-off": { at: "/settings/notifications", app: { notify: "prompt" } },
@@ -124,9 +183,9 @@ export const SCENES = {
   "reminder-app-no": { at: "/settings/notifications", app: { notify: "prompt", answer: "denied" }, go: then(press(/Daily reminder/, "switch"), 1200) },
   "reminder-app-kept": { at: "/settings/notifications", app: { notify: "prompt" }, set: { hour: 18 } },
   "reminder-app-failed": { at: "/settings/notifications", app: { notify: "granted", refuses: "schedule" }, set: { hour: 18 } },
-  "reminder-app-tested": { at: "/settings/notifications", app: { notify: "granted" }, set: { hour: 18 }, go: then(press("Send a test"), 900) },
+  "reminder-app-tested": { at: "/settings/notifications", app: { notify: "granted" }, set: { hour: 18 }, go: then(press("Send me one now"), 900) },
 
-  "reminder-app-untested": { at: "/settings/notifications", app: { notify: "granted" }, set: { hour: 18 }, go: then(700, refuse("schedule"), press("Send a test"), 900) },
+  "reminder-app-untested": { at: "/settings/notifications", app: { notify: "granted" }, set: { hour: 18 }, go: then(700, refuse("schedule"), press("Send me one now"), 900) },
 
   /* how it looks */
   "appearance": { at: "/settings/appearance" },
@@ -134,35 +193,6 @@ export const SCENES = {
   "appearance-gpu": { at: "/settings/appearance", set: { "ethos.lite": "gpu" } },
   "appearance-device": { at: "/settings/appearance", set: { "ethos.lite": "device" }, iphone: true },
   "appearance-large": { at: "/settings/appearance", large: 21 },
-
-  /* the account */
-  "account": { at: "/settings/account" },
-  "account-foot": { at: "/settings/account", go: end },
-  "account-google": { at: "/settings/account", who: "google" },
-  "account-both": { at: "/settings/account", who: "both" },
-  "account-pending": { at: "/settings/account", who: "pending" },
-  "account-app": { at: "/settings/account", app: { notify: "granted" } },
-  "account-apple": { at: "/settings/account", app: { notify: "granted", link: "ok" } },
-  "account-apple-linking": { at: "/settings/account", app: { link: "hang" }, go: then(press("Link Apple"), 900) },
-  "account-apple-no": { at: "/settings/account", app: { link: "fail" }, go: then(press("Link Apple"), 1500) },
-  "account-linking": { at: "/settings/account", net: [[`${AUTH}user/identities/authorize**`, "hang"]], go: then(press("Link Google"), 700) },
-  "account-google-no": { at: "/settings/account", net: [[`${AUTH}user/identities/authorize**`, 500]], go: then(press("Link Google"), 1200) },
-  "account-inside": { at: "/settings/account", rings: { inside: true } },
-  "account-loading": { at: "/settings/account", asleep: true },
-  "account-out": { at: "/settings/account", go: then(press("Sign out of all devices"), 900) },
-  "account-out-no": { at: "/settings/account", net: [[`${AUTH}logout**`, 500]], go: then(press("Sign out of all devices"), 700, press("Sign out everywhere"), 1200) },
-  "account-out-late": { at: "/settings/account", net: [[`${AUTH}logout**`, "late 500"]], go: then(press("Sign out of all devices"), 700, press("Sign out everywhere"), 300, away, 3200, end) },
-  "account-out-over": { at: "/settings/account", net: [[`${AUTH}logout**`, 403]], go: then(press("Sign out of all devices"), 700, press("Sign out everywhere"), 1800) },
-  "account-guest": { at: "/settings/account", who: "guest" },
-  "account-guest-plan": { at: "/settings/account", who: "guest", app: renews },
-  "account-nobody": { at: "/settings/account", who: "nobody" },
-  "email": { at: "/settings/account/email" },
-  "email-wrong": { at: "/settings/account/email", go: then(type("#email", "tim@example.com"), 200, press("Send the link"), 700) },
-  "email-sent": { at: "/settings/account/email", go: then(type("#email", "timothy.a.much.longer.name@example.com"), 200, press("Send the link"), 1200) },
-  "password": { at: "/settings/account/password" },
-  "password-wrong": { at: "/settings/account/password", net: [[`${AUTH}token**`, "badpass"]], go: then(type("#current-password", "not it at all"), type("#password", "a new long phrase"), 200, press("Change password"), 1200) },
-  "password-done": { at: "/settings/account/password", go: then(type("#current-password", "old horse battery"), type("#password", "a new long phrase"), 200, press("Change password"), 1500) },
-  "password-first": { at: "/settings/account/password", who: "google" },
 
   /* the plan */
   "plan": { at: "/settings/plan" },
@@ -190,31 +220,27 @@ export const SCENES = {
   "plan-app-trial-ending": { at: "/settings/plan", app: { apple: "trialEnding", notify: "granted" } },
 
   /* what is kept, and taking it away */
-  "data": { at: "/settings/data" },
-  "data-foot": { at: "/settings/data", go: end },
-  "data-yes": { at: "/settings/data", yes: true },
-  "data-withdraw": { at: "/settings/data", yes: true, go: then(press("Withdraw"), 900) },
-  "data-withdrawing": { at: "/settings/data", yes: true, net: [[`${AUTH}user**`, "writehang"]], go: then(press("Withdraw"), 700, (p) => p.getByRole("dialog").getByRole("button").first().click(), 900) },
-  "data-withdraw-no": { at: "/settings/data", yes: true, net: [[`${AUTH}user**`, "write500"]], go: then(press("Withdraw"), 700, (p) => p.getByRole("dialog").getByRole("button").first().click(), 1500) },
-  "data-building": { at: "/settings/data", net: [[`${DB}lexicon**`, "hang"]], go: then(press("Download your data"), 900) },
-  "data-unbuilt": { at: "/settings/data", net: [[`${DB}lexicon**`, 500]], go: then(press("Download your data"), 1800) },
-  "data-ready": { at: "/settings/data", app: { shares: "files" }, go: then(press("Download your data"), 2000) },
-  "data-unshared": { at: "/settings/data", app: { shares: "refuses" }, go: then(press("Download your data"), 2000, press(/Save your file/), 900) },
-  "data-wipe": { at: "/settings/data", go: then(press("Delete my recordings"), 1000) },
-  "data-wiping": { at: "/settings/data", net: [["**/api/recordings", "hang"]], go: then(press("Delete my recordings"), 900, (p) => p.getByRole("dialog").getByRole("button").first().click(), 700) },
-  "data-wipe-no": { at: "/settings/data", net: [["**/api/recordings", 500]], go: then(press("Delete my recordings"), 900, (p) => p.getByRole("dialog").getByRole("button").first().click(), 1200) },
-  "data-wiped": { at: "/settings/data", net: [["**/api/recordings", "wiped"]], go: then(press("Delete my recordings"), 900, (p) => p.getByRole("dialog").getByRole("button").first().click(), 1500) },
-  "data-delete": { at: "/settings/data", go: then(press("Delete my account"), 1000) },
-  "data-delete-typed": { at: "/settings/data", go: then(press("Delete my account"), 900, type("#delete-confirm", "DELETE"), 500) },
-  "data-delete-keys": { at: "/settings/data", app: renews, go: then(1200, press("Delete my account"), 900, type("#delete-confirm", "DELE"), (p) => p.locator("#delete-confirm").focus(), keyboard, 900) },
-  "data-deleting": { at: "/settings/data", net: [["**/api/account", "hang"]], go: then(press("Delete my account"), 900, type("#delete-confirm", "DELETE"), 300, press("Delete everything"), 900) },
-  "data-delete-no": { at: "/settings/data", net: [["**/api/account", 500]], go: then(press("Delete my account"), 900, type("#delete-confirm", "DELETE"), 300, press("Delete everything"), 1200) },
-  "data-delete-web": { at: "/settings/data", plan: "active3", go: then(1200, press("Delete my account"), 1000) },
-  "data-delete-apple": { at: "/settings/data", app: renews, go: then(1200, press("Delete my account"), 1000) },
-  "data-asked": { at: "/settings/data?delete=1", app: renews, go: 1500 },
-  "data-gone": { at: "/settings/data", net: [["**/api/account", 200]], go: then(press("Delete my account"), 900, type("#delete-confirm", "DELETE"), 300, press("Delete everything"), 1500) },
-  "data-gone-apple": { at: "/settings/data", app: renews, net: [["**/api/account", 200]], go: then(1200, press("Delete my account"), 900, type("#delete-confirm", "DELETE"), 300, press("Delete everything"), 1500) },
+  "data": { at: "/settings/data", yes: true },
+  "data-foot": { at: "/settings/data", yes: true, go: end },
+  "data-no": { at: "/settings/data" },
+  "data-never": { at: "/settings/data", net: [[`${DB}reps**`, "none"]] },
+  "data-withdraw": { at: "/settings/data", yes: true, go: then(press(/Stop sending/), 900) },
+  "data-withdrawing": { at: "/settings/data", yes: true, net: [[`${AUTH}user**`, "writehang"]], go: then(press(/Stop sending/), 700, sheet, 900) },
+  "data-withdraw-no": { at: "/settings/data", yes: true, net: [[`${AUTH}user**`, "write500"]], go: then(press(/Stop sending/), 700, sheet, 1500) },
+  "data-change": { at: "/settings/data", go: then(press(/Change your answer/), 1000) },
+  "data-building": { at: "/settings/data", yes: true, net: [[`${DB}lexicon**`, "hang"]], go: then(press("Download your data"), 900) },
+  "data-unbuilt": { at: "/settings/data", yes: true, net: [[`${DB}lexicon**`, 500]], go: then(press("Download your data"), 1800) },
+  "data-ready": { at: "/settings/data", yes: true, app: { shares: "files" }, go: then(press("Download your data"), 2000) },
+  "data-unshared": { at: "/settings/data", yes: true, app: { shares: "refuses" }, go: then(press("Download your data"), 2000, press(/Save your file/), 900) },
+  "data-wipe": { at: "/settings/data", yes: true, go: then(press(/^Delete all/), 1000) },
+  "data-wiping": { at: "/settings/data", yes: true, net: [["**/api/recordings", "hang"]], go: then(press(/^Delete all/), 900, sheet, 700) },
+  "data-wipe-no": { at: "/settings/data", yes: true, net: [["**/api/recordings", 500]], go: then(press(/^Delete all/), 900, sheet, 1200) },
+  "data-wiped": { at: "/settings/data", yes: true, net: [["**/api/recordings", "wiped"]], go: then(press(/^Delete all/), 900, sheet, 1500) },
+  "data-nobody": { at: "/settings/data", who: "nobody" },
+  "data-nobody-ask": { at: "/settings/data", who: "nobody", go: then(press("Delete everything here"), 1000) },
   "stored": { at: "/settings/data/stored" },
+  "stored-open": { at: "/settings/data/stored", go: then((p) => p.getByText("Your words and numbers").click(), 600) },
+  "stored-phone": { at: "/settings/data/stored", go: then((p) => p.getByText("This phone").click(), 600, end) },
 
   /* the fifth thing asked twice, on its own page (app/tester) */
   "stop-testing": { at: "/tester?from=settings", tester: true, go: then(1500, press("Stop testing"), 900) },
@@ -222,19 +248,18 @@ export const SCENES = {
   /* help */
   "help": { at: "/settings/help" },
   "help-open": { at: "/settings/help", go: then((p) => p.getByText("How is my Ethos number worked out?").click(), 600) },
-  "help-held": { at: "/settings/help", net: [[`${DB}billing**`, "hang"]], early: true },
-  "help-failed": { at: "/settings/help", net: [[`${DB}billing**`, 500]], go: 900 },
+  "help-cancel": { at: "/settings/help", net: [[`${DB}billing**`, 500]], go: then((p) => p.getByText("How do I cancel Premium?").click(), 600) },
 };
 if (LIST) { console.log(Object.keys(SCENES).join("\n")); process.exit(0); }
 const wanted = argv.length ? Object.keys(SCENES).filter((n) => argv.some((a) => (a.startsWith("=") ? n === a.slice(1) : n.startsWith(a)))) : Object.keys(SCENES);
 if (!wanted.length) { console.log(`no scene called ${argv.join(" ")}`); process.exit(1); }
 
 const YES = { ai_consent: { v: 1, at: new Date(Date.now() - 3 * 86_400_000).toISOString() } };
-function userFor(who = "email", yes = false) {
+function userFor(who = "email", yes = false, address = null) {
   const ways = { google: ["google"], apple: ["apple"], both: ["email", "apple", "google"] }[who] ?? ["email"];
-  const email = who === "guest" ? "guest-u1@guest.speakethos.com" : who === "apple" ? "x7q2k9@privaterelay.appleid.com" : "tim@example.com";
+  const email = who === "guest" ? "guest-u1@guest.speakethos.com" : who === "apple" ? "x7q2k9@privaterelay.appleid.com" : address ?? "tim@example.com";
   if (who === "nobody") return { ...F.session.user, email: "", is_anonymous: true, new_email: "guest@example.com", identities: [], user_metadata: {} };
-  return { ...F.session.user, email, ...(who === "pending" ? { new_email: "timothy@somewhere.example" } : null), app_metadata: { provider: ways[0], providers: ways, ...(who === "guest" ? { guest_login: true } : null) }, user_metadata: yes ? YES : {}, identities: ways.map((p) => ({ id: p, provider: p, identity_id: p, user_id: "u1", identity_data: { email } })) };
+  return { ...F.session.user, email, ...(who === "pending" ? { new_email: "timothy@somewhere.example", email_change_sent_at: new Date(Date.now() - 12 * 60_000).toISOString() } : null), app_metadata: { provider: ways[0], providers: ways, ...(who === "guest" ? { guest_login: true } : null) }, user_metadata: yes ? YES : {}, identities: ways.map((p) => ({ id: p, provider: p, identity_id: p, user_id: "u1", identity_data: { email } })) };
 }
 
 const { chromium } = await playwright();
@@ -250,7 +275,7 @@ async function shoot(name, [w, h], theme, at) {
   const { context, page, said } = await phone(browser, { w, h, theme, set: keys, ua: s.app ? UA : s.iphone ? IPHONE : rings?.inside ? INSTAGRAM : rings && !(rings.perm === "granted" && !rings.home) ? IPHONE : undefined });
   F.resetPlan(s.plan ?? "free");
   F.testerMode.tester = !!s.tester;
-  const user = userFor(s.who, s.yes);
+  const user = userFor(s.who, s.yes, s.email);
   const session = { ...F.session, user };
   await context.route("**/api/avatar", (r) => r.fulfill(F.json({ none: true }, 404)));
   await context.route("**/api/push/test", (r) => r.fulfill(F.json({ ok: true })));
@@ -261,8 +286,9 @@ async function shoot(name, [w, h], theme, at) {
     sessionStorage.setItem("look.seeded", "1");
     for (const k of ["sb-supabase-auth-token", "sb-supabase.local-auth-token"]) localStorage.setItem(k, JSON.stringify(unread ? { ...session, expires_at: 1 } : session));
     if (hour != null) { const p = JSON.parse(localStorage.getItem("ethos.prefs") ?? "{}"); localStorage.setItem("ethos.prefs", JSON.stringify({ ...p, reminderHour: hour })); }
-    if (unsaid || nameless) { const o = JSON.parse(localStorage.getItem("ethos.onboarding")); if (unsaid) o.answers.pains = []; localStorage.setItem("ethos.onboarding", JSON.stringify(o)); }
+    if (unsaid || nameless) { const o = JSON.parse(localStorage.getItem("ethos.onboarding")); if (unsaid) o.answers.pains = []; if (nameless) o.answers.name = null; localStorage.setItem("ethos.onboarding", JSON.stringify(o)); }
   }, { session, hour, unsaid, nameless, unread: s.who === "unread" });
+  if (s.name !== undefined) await context.route(`${DB}profiles**`, (r) => (r.request().method() === "GET" ? r.fulfill(F.json(/object/.test(r.request().headers().accept ?? "") ? { ...F.profile, display_name: s.name } : [{ ...F.profile, display_name: s.name }])) : r.fallback()));
   if (rings) await context.addInitScript(browserRings, rings);
   /* a phone whose text is larger: what an iPhone answers the probe with (scripts/check-text-size.mjs) */
   if (s.large) await context.addInitScript((body) => {
@@ -296,6 +322,8 @@ async function shoot(name, [w, h], theme, at) {
     if (how === "off") return r.abort();
     if (how === "writehang") return write ? undefined : r.fallback();
     if (how === "write500") return write ? r.fulfill(F.json({ message: "look: refused" }, 500)) : r.fallback();
+    if (how === "none") return r.fulfill(F.json([]));
+    if (how === "soon") return write ? r.fulfill(F.json({ code: 429, error_code: "over_email_send_rate_limit", msg: "For security purposes, you can only request this after 32 seconds." }, 429)) : r.fallback();
     if (how === "badpass") return r.fulfill(F.json({ error: "invalid_grant", error_description: "Invalid login credentials", msg: "Invalid login credentials", code: 400 }, 400));
     if (how === "wiped") return r.fulfill(F.json({ ok: true, deleted: 22 }));
     const late = /^late /.test(how), status = Number(String(how).replace("late ", ""));

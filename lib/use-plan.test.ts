@@ -108,11 +108,13 @@ describe("the app", () => {
 /* That it waits, and comes after, is held in a browser: scripts/check-app-money.mjs, "drop". */
 describe("the month's price drop", () => {
   const read = (f: string) => readFileSync(f, "utf8");
-  it("is held back by every other sheet on Today and on You, and a month held back is not used up", () => {
-    expect(read("components/home/Today.tsx")).toMatch(/usePriceDrop\(plan\.view, paywall === null && sheet === null\)/);
+  it("is held back by every other sheet on You and on Today, the two pages it can come up on, and a month held back is not used up", () => {
+    /* You says when nothing of its own is up; the plan's place adds its own sheets, and a payment that is on its way */
     const you = read("app/you/page.tsx");
-    expect(you).toMatch(/const clear = [^\n]*sheet === null && !avatar\.sheet && paywall === null;/);
-    expect(you).toMatch(/usePriceDrop\(plan\.view, clear\)/);
+    expect(you).toMatch(/const clear = [^\n]*sheet === null && !avatar\.sheet;/);
+    expect(you).toMatch(/useYourPlan\(\{[^}]*\bclear\b/);
+    expect(read("components/you/PlanPlace.tsx")).toMatch(/usePriceDrop\(plan\.view, clear && up === null && from !== undefined && !paid\)/);
+    expect(read("components/home/Today.tsx")).toMatch(/usePriceDrop\(plan\.view, [^)]*sheet === null[^)]*\)/);
     const hook = read("lib/use-plan.ts").slice(read("lib/use-plan.ts").indexOf("export function usePriceDrop("));
     expect(hook).toMatch(/const id = window\.setTimeout\(\(\) => \{\s*decided\.current = view\.month;\s*const seen = takeDrop\(view\);/);
     expect(hook).toMatch(/return \(\) => window\.clearTimeout\(id\);/);

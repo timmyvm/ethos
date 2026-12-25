@@ -210,11 +210,11 @@ describe("what is booked", () => {
     expect(plan.map((p) => p.day)).toContain("2026-10-05");
   });
 
-  it("says the server's words: the day's title naming the hour, and the last take's number", () => {
+  it("says the server's words: the day's title, and the last take's number", () => {
     const last = { fillers: 4, seconds: 62 };
     const plan = planReminders({ hour: 12, ...QUIET, now: now(), spokeOn: null, last });
     for (const p of plan) {
-      expect(p.title).toBe(titleFor(12, p.day));
+      expect(p.title).toBe(titleFor(p.day));
       expect(p.body).toBe(takeLine(last));
       expect(`${p.title} ${p.body}`).not.toMatch(/—|–|streak|don't lose|tonight/i);
     }

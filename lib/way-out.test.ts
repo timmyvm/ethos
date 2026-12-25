@@ -44,19 +44,26 @@ const TAPPABLE_BARE_SCREENS = [
  */
 const TAPPABLE_DETAIL_SCREENS = ["app/lessons/[id]/page.tsx", "app/say/test/page.tsx"];
 
-/** Pages the server answers with a title and nothing else: what is on them is this. */
-const DRAWN_BY: Record<string, string> = {
+/** Pages the server answers with a title and nothing else, or that are one of several screens at a time: what is on them is this. */
+const DRAWN_BY: Record<string, string | string[]> = {
+  "app/hostile/page.tsx": ["Floor", "Verdict", "Notes", "NoRound", "NoSignal"].map((c) => `components/hostile/${c.replace("NoSignal", "NoRound")}.tsx#${c}`),
   "app/practice/[trait]/page.tsx": "components/lessons/SkillWalk.tsx",
   "app/lessons/[id]/page.tsx": "components/lessons/OneLesson.tsx",
 };
-/** What is on a page, in source. */
-function drawn(file: string): string {
+/** What is on a page, in source: one for each screen it can be. */
+function screens(file: string): string[] {
   const page = readFileSync(file, "utf8");
   const by = DRAWN_BY[file];
-  if (!by) return page;
-  expect(page, `${file} no longer draws ${by}`).toContain(`<${by.split("/").at(-1)!.replace(".tsx", "")} `);
-  return readFileSync(by, "utf8");
+  if (!by) return [page];
+  return [by].flat().map((one) => {
+    const [at, name = at.split("/").at(-1)!.replace(".tsx", "")] = one.split("#");
+    expect(page, `${file} no longer draws ${name}`).toMatch(new RegExp(`<${name}\\s`));
+    const source = readFileSync(at, "utf8");
+    /* two of them in one file: each from its own name to the next */
+    return one.includes("#") ? source.slice(source.indexOf(`export function ${name}(`)).split(/\n(?=export function |function )/)[0] : source;
+  });
 }
+const drawn = (file: string): string => screens(file).join("\n");
 
 /**
  * The route a page file serves: route groups (`(marketing)`) are not in
@@ -142,7 +149,7 @@ describe("no screen is a dead end", () => {
 
   for (const file of [...TAPPABLE_BARE_SCREENS, ...TAPPABLE_DETAIL_SCREENS]) {
     it(`gives ${file} a control that leaves it`, () => {
-      expect(hasWayOut(drawn(file)), `${file} has no way out`).toBe(true);
+      for (const source of screens(file)) expect(hasWayOut(source), `${file} has no way out`).toBe(true);
     });
   }
 

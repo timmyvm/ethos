@@ -2,62 +2,52 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { DURATION } from "@/lib/motion";
+import { Strip } from "@/components/ui/Strip";
+import { forgetTries } from "@/lib/again";
+import { NO_SIGNAL_MS } from "@/lib/load";
 import { useOnline } from "@/lib/use-online";
 
-/** Long enough to read twice. */
-const OFFLINE_NOTE_MS = 5000;
-/** Before it looks again for somewhere to say it. */
-const AGAIN_MS = 1200;
+/** A page has said it by now, if it is going to: Today and the Log read what is waiting first, and one that could not open gives up on its read (lib/load.ts). */
+const SOON_MS = NO_SIGNAL_MS + 900;
+/** And one that takes longer than that is looked for while the strip is up. */
+const LOOK_MS = 300;
+/** Something on the page says it: the row or the box of the recording that waits, or a page that could not open. */
+const saidHere = () => !!document.querySelector("[data-says=\"offline\"]");
 
 /**
- * The connection has gone. It is said once, on the strip over the tabs where
- * everything that happens without somebody is said, and it leaves by itself:
- * the app still opens (public/sw.js), and what they record is kept
- * (lib/rep-outbox.ts), so there is nothing for them to do about it.
+ * The connection has gone. It is said once, on the strip over the tabs, and leaves by
+ * itself: the app still opens (public/sw.js), and what they record is kept
+ * (lib/rep-outbox.ts), so there is nothing for them to do about it. Coming back is not news.
  *
- * Only on a screen with the tab bar, which it comes out from behind, and never over
- * another strip or an open microphone. The recorder and the games say it themselves,
- * where it stops something. It waits for one if it has to, and says nothing if the
- * connection is back by then. Coming back is not news.
+ * Only where nothing on the page says it better. What waits says so itself, and so does
+ * a page that needs a signal.
  */
 export function OfflineNote() {
   const online = useOnline();
   const path = usePathname();
   const told = useRef(false);
-  const [shown, setShown] = useState<"up" | "leaving" | null>(null);
+  const [shown, setShown] = useState(false);
+  /* there is a signal again, or the page has come to say it itself */
+  const [done, setDone] = useState(false);
 
   useEffect(() => {
-    if (online) {
-      told.current = false;
-      setShown(null);
-      return;
-    }
-    if (told.current) return;
-    let id = 0;
-    const say = () => {
-      const free = document.querySelector("nav.tabs") && !document.querySelector("[data-live], [role='dialog'], .toast-dock .toast");
-      if (!free) { id = window.setTimeout(say, AGAIN_MS); return; }
+    if (online) { told.current = false; setDone(true); return; }
+    /* once, however it was said */
+    const id = window.setTimeout(() => {
+      if (!told.current && !saidHere()) { setDone(false); setShown(true); }
       told.current = true;
-      setShown("up");
-    };
-    id = window.setTimeout(say, 400);
+    }, SOON_MS);
     return () => window.clearTimeout(id);
   }, [online, path]);
 
-  /* and it does not follow anybody to a screen without one, where it would lie over the key */
-  useEffect(() => { if (!document.querySelector("nav.tabs")) setShown(null); }, [path]);
-
   useEffect(() => {
-    if (!shown) return;
-    const id = window.setTimeout(() => setShown(shown === "up" ? "leaving" : null), shown === "up" ? OFFLINE_NOTE_MS : DURATION.base);
-    return () => window.clearTimeout(id);
-  }, [shown]);
+    if (!shown || done) return;
+    const id = window.setInterval(() => { if (saidHere()) setDone(true); }, LOOK_MS);
+    return () => window.clearInterval(id);
+  }, [shown, done]);
 
-  /* The status is on the page before the line is, or a screen reader would not say it. */
-  return (
-    <div className="toast-dock" role="status" data-offline-note="">
-      {shown ? <div className="toast" data-note="" data-leaving={shown === "leaving" || undefined}><span className="toast-text">You’re offline. What you record is kept here until you’re back.</span></div> : null}
-    </div>
-  );
+  /* they have left the page: what did not load there is opened for the first time again (lib/again.ts) */
+  useEffect(() => forgetTries, [path]);
+
+  return shown ? <Strip look="offline" title="You’re offline" line="Talk anyway. It sends itself later." done={done} onGone={() => setShown(false)} /> : null;
 }

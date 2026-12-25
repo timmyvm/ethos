@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { PRESSED } from "@/components/record/Disc";
+import { PRESSED } from "./groove";
 import { SKILLS } from "./life";
 
 /*
@@ -49,6 +49,6 @@ describe("the record can be read", () => {
       expect(ratio(token(`dot-${k.hue}`), off), k.name).toBeGreaterThanOrEqual(2.5);
     }
     /* and never by colour alone: every one of them says how many it is out of */
-    expect(read("components/home/LessonsSheet.tsx")).toMatch(/aria-label=\{`\$\{k\.name\}, \$\{doneOf\(k\.id\)\} of \$\{BAND\}`\}/);
+    expect(read("components/lessons/LessonsSheet.tsx")).toMatch(/aria-label=\{`\$\{k\.name\}, \$\{doneOf\(k\.id\)\} of \$\{BAND\} done`\}/);
   });
 });

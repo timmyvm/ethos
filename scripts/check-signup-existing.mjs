@@ -279,7 +279,7 @@ if (run("guest")) {
   const title = ((await page.locator("main h1").first().textContent({ timeout: 2000 }).catch(() => "")) ?? "").trim();
   ok("guest: the screen is the sign-in's own now (its title)", title === "Welcome back", title);
   ok("guest: I already have an account goes, since the form is that now", (await page.getByText("I already have an account").count()) === 0);
-  ok("guest: the tap signs in", /^Sign in$/.test(((await submit(page).textContent({ timeout: 2000 }).catch(() => "")) ?? "").trim()), (await submit(page).textContent({ timeout: 2000 }).catch(() => "")) ?? "");
+  ok("guest: the key is for signing in, and says what it waits for", /^Write your password$/.test(((await submit(page).textContent({ timeout: 2000 }).catch(() => "")) ?? "").trim()), (await submit(page).textContent({ timeout: 2000 }).catch(() => "")) ?? "");
   ok("guest: the password field is where the cursor is", await passwordField(page).evaluate((el) => el === document.activeElement, null, { timeout: 2000 }).catch(() => false));
   const forgot = page.getByRole("link", { name: /Forgot/ });
   const forgotHref = (await forgot.count()) ? await forgot.first().getAttribute("href", { timeout: 2000 }).catch(() => null) : null;
@@ -315,7 +315,7 @@ for (const [theme, width, height] of run("wrong") ? [["light", 390, 844], ["dark
     ok("wrong password: it says the password doesn't match that account and points at Google", /doesn't match that account/.test(alert) && /Google/.test(alert), alert);
     ok("wrong password: the email is kept", (await emailField(page).inputValue({ timeout: 2000 }).catch(() => "")) === EMAIL);
     ok("wrong password: the password is cleared for another go, cursor in it", (await passwordField(page).inputValue({ timeout: 2000 }).catch(() => "x")) === "" && (await passwordField(page).evaluate((el) => el === document.activeElement, null, { timeout: 2000 }).catch(() => false)));
-    ok("wrong password: Sign in is the tap", /^Sign in$/.test(((await submit(page).textContent({ timeout: 2000 }).catch(() => "")) ?? "").trim()));
+    ok("wrong password: the key waits for another go", /^Write your password$/.test(((await submit(page).textContent({ timeout: 2000 }).catch(() => "")) ?? "").trim()));
     const forgot = page.getByRole("link", { name: /Forgot/ });
     const href = (await forgot.count()) ? await forgot.first().getAttribute("href", { timeout: 2000 }).catch(() => null) : null;
     ok("wrong password: reset is offered there, the email filled", !!href && href.startsWith("/auth/forgot") && href.includes(encodeURIComponent(EMAIL)), String(href));
@@ -326,7 +326,8 @@ for (const [theme, width, height] of run("wrong") ? [["light", 390, 844], ["dark
     // Forgot? opens the reset page with the address already in it.
     const forgot = page.getByRole("link", { name: /Forgot/ }).first();
     await clickSoft(forgot);
-    await page.waitForURL(/\/auth\/forgot/, { timeout: 5000 }).catch(() => {});
+    /* a dev server builds that page the first time it is asked for */
+    await page.waitForURL(/\/auth\/forgot/, { timeout: 30000 }).catch(() => {});
     await sleep(600);
     ok("Forgot? lands on the reset page with the email filled", path(page) === "/auth/forgot" && (await emailField(page).inputValue().catch(() => "")) === EMAIL, page.url());
     await page.goBack({ waitUntil: "networkidle" });
@@ -396,7 +397,7 @@ if (run("not-yet")) {
   const before = calls.bring.length;
   await page.goto(`${BASE}/history`, { waitUntil: "domcontentloaded" });
   const then = await strip(page, 25000);
-  ok("not yet: the next time Ethos opens it comes, and says so there", /^Your\s612 came with you\./.test(then) && calls.bring.length === before + 1 && bothTokens(calls.bring.at(-1)), `${then || "nothing said"} ${tokens(calls)}`);
+  ok("not yet: the next time Ethos opens it comes, and says so there", /^Your recording came with you\./.test(then) && calls.bring.length === before + 1 && bothTokens(calls.bring.at(-1)), `${then || "nothing said"} ${tokens(calls)}`);
   ok("not yet: and it is never asked for again", (await owed(page)) === null, String(await owed(page)));
   await close();
 }
@@ -425,7 +426,7 @@ for (const [theme, width, height] of run("none") ? [["light", 390, 844], ["dark"
     ok("no session, wrong password: it stays on the form", path(page) === "/signup" && !/Check your inbox/.test((await page.locator("main h1").first().textContent({ timeout: 4000 }).catch(() => "")) ?? ""), page.url());
     ok("no session, wrong password: it says the password doesn't match that account and points at Google", /doesn't match that account/.test(alert) && /Google/.test(alert), alert);
     ok("no session, wrong password: the email is kept, the password cleared", (await emailField(page).inputValue({ timeout: 2000 }).catch(() => "")) === EMAIL && (await passwordField(page).inputValue({ timeout: 2000 }).catch(() => "x")) === "");
-    ok("no session, wrong password: Sign in is the tap", /^Sign in$/.test(((await submit(page).textContent({ timeout: 2000 }).catch(() => "")) ?? "").trim()));
+    ok("no session, wrong password: the key waits for another go", /^Write your password$/.test(((await submit(page).textContent({ timeout: 2000 }).catch(() => "")) ?? "").trim()));
     const href = await page.getByRole("link", { name: /Forgot/ }).first().getAttribute("href", { timeout: 2000 }).catch(() => null);
     ok("no session, wrong password: Forgot? carries the email", !!href && href.includes(encodeURIComponent(EMAIL)), String(href));
     await fillSoft(passwordField(page), PASSWORD);
@@ -678,7 +679,7 @@ for (const theme of run("resent-link") ? ["light", "dark"] : []) {
     const asks = plain((await sheet.textContent({ timeout: 2000 }).catch(() => "")) ?? "");
     ok("resent link: on the page after, it asks whose it was, and names the account", /Was this you\?/.test(asks) && asks.includes(accountUser.email), asks.slice(0, 200) || tab.url());
     ok("resent link: still nothing has gone anywhere", calls.bring.length === 0, tokens(calls));
-    await clickSoft(tab.getByRole("button", { name: "Put it in my Log", exact: true }));
+    await clickSoft(tab.getByRole("button", { name: "Put them in my Log", exact: true }));
     const came = await strip(tab, 9000);
     ok("resent link: yes, and it comes, once, and says so", /^Your\s22 recordings came with you\./.test(came) && calls.bring.length === 1 && bothTokens(calls.bring[0]) && (await owed(tab)) === null, `${came} ${tokens(calls)}`);
     ok("resent link: and the question goes", await sheet.waitFor({ state: "detached", timeout: 5000 }).then(() => true, () => false));
@@ -706,7 +707,7 @@ for (const theme of run("google-recordings") ? ["light", "dark"] : []) {
   const said = await landing(page);
   if (first) {
     ok("Google with recordings: one press ends signed in", inn && calls.link === 1 && calls.authorize.join(",") === "link,signin" && (await storedUser(page))?.is_anonymous === false, `${calls.authorize.join(",")} ${page.url()}`);
-    ok("Google with recordings: it says the account was there, and that they came", /already has Ethos, so you/.test(said) && /Your\s22 recordings came with you\./.test(said), said.slice(0, 220));
+    ok("Google with recordings: they are in, and what they had came with them, which is what they were afraid for", /^You’re in/.test(said) && /Your\s22 recordings came with you\./.test(said), said.slice(0, 220));
     ok("Google with recordings: asked for once, with both tokens", calls.bring.length === 1 && bothTokens(calls.bring[0]) && (await owed(page)) === null, tokens(calls));
     const after = visited.slice(tapped).map((u) => new URL(u).pathname);
     ok("Google with recordings: never back on the sign-up screen on the way", !after.includes("/signup"), after.join(" > "));
@@ -748,7 +749,7 @@ if (run("google-signin")) {
   const inn = await signedInAfter(page);
   await sleep(600);
   const said = await landing(page);
-  ok("Google from /signin: signed in, and they came", inn && calls.authorize.join(",") === "signin" && /Signed in to your account as/.test(said) && /Your\s22 recordings came with you\./.test(said), `${calls.authorize.join(",")} ${said.slice(0, 200)}`);
+  ok("Google from /signin: signed in, and they came", inn && calls.authorize.join(",") === "signin" && /You’re in/.test(said) && /Your\s22 recordings came with you\./.test(said), `${calls.authorize.join(",")} ${said.slice(0, 200)}`);
   ok("Google from /signin: asked for once, with both tokens", calls.bring.length === 1 && bothTokens(calls.bring[0]) && (await owed(page)) === null, tokens(calls));
   await close();
 }
@@ -763,6 +764,11 @@ if (run("not-me")) {
   const sheet = page.locator("[data-look='from-before']");
   ok("a link with an account in it: it is asked whose that was", await sheet.waitFor({ timeout: 25000 }).then(() => true, () => false), page.url());
   await clickSoft(page.getByRole("button", { name: "It wasn’t me", exact: true }));
+  /* it is asked about once more, because it is deleted (components/auth/FromBefore.tsx) */
+  const sure = page.getByRole("button", { name: /^Delete (it|them)$/ });
+  ok("it was not them: and nothing has gone until they say so again", await sure.waitFor({ timeout: 9000 }).then(() => calls.gone.length === 0, () => false), calls.gone.join());
+  await sleep(500);
+  await clickSoft(sure);
   await sheet.waitFor({ state: "detached", timeout: 9000 }).catch(() => {});
   ok("it was not them: the guest is deleted by the guest's own token, and the account is left alone", calls.gone.join() === "DELETE the guest" && calls.bring.length === 0 && (await owed(page)) === null, `${calls.gone.join()} ${tokens(calls)}`);
   await close();

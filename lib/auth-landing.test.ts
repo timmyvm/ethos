@@ -379,7 +379,7 @@ describe("the line the landing says, once", () => {
     vi.stubGlobal("fetch", async () => new Response(JSON.stringify(answer.body), { status: answer.status }));
     left("acct-a");
     await landAfterAuth(null, "signedIn");
-    expect(takeAuthNote()).toBe("Signed in. Your\u00a0612 came with you.");
+    expect(takeAuthNote()).toBe("Signed in. Your recording came with you.");
     expect(takeAuthNote()).toBeNull();
     /* several are counted, and nothing at all is not news */
     answer = { status: 200, body: { recordings: 22, score: 612, emptied: true } };

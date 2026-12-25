@@ -1,26 +1,28 @@
 "use client";
 
 /**
- * A word they pressed (#411): the word, large, in the sentence it was said in,
- * when it was said, and what to say instead.
+ * A word with a better one to hand (#411): the word, large, in the sentence it was
+ * said in, a key to hear it again, and what to say instead.
  *
- *  - A small word ("the") has nothing to swap, and says so.
- *  - Any other word is read in its sentence by the server (#428) and answered one
- *    of two ways. Swap: one to three of them, each with a key that saves it; where
- *    the better phrase replaces more than the word ("switch things up"), the whole
- *    of it is set apart in the sentence and that is what is kept. Keep: "Keep it",
- *    and one line on why. While the server reads, the place of both is held, since
- *    nothing promises a list before the answer; a failure says so there, with its
- *    retry.
+ * It is read in its sentence by the server (#428) and answered one of two ways. Swap:
+ * one to three of them, each with a key that saves it; where the better phrase replaces
+ * more than the word ("switch things up"), the whole of it is set apart in the sentence
+ * and that is what is kept. Keep: "Keep it", and one line on why. While the server
+ * reads, the place of both is held, since nothing promises a list before the answer.
+ * What the coach had already found comes with it (`known`) and nobody is asked.
  *
- * A filler never opens this: it is played where it stands (components/result/Words.tsx).
+ * The sentence goes to one of the two services, so where they have not said yes to that
+ * the question is asked here, in the place of the answer. An answer that did not come
+ * says so in the same place, and stays there while it is tried again.
  */
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
+import { AskHere, useAskHere } from "@/components/AiConsentGate";
 import { Key } from "@/components/press/Key";
 import { CloseIcon, Tick } from "@/components/press/icons";
-import { PlayMark } from "@/components/result/PlayMark";
+import { HearIt, useTakeSound } from "@/components/press/Player";
+import type { TakeAudio } from "@/components/TakeAudio";
 import { ErrorLine } from "@/components/ui/ErrorState";
 import { Overlay, useOverlayClose } from "@/components/ui/Overlay";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -28,7 +30,8 @@ import { haptic } from "@/lib/haptics";
 import { prefersReducedMotion } from "@/lib/prefs";
 import { knownSaved, noteRemoved, noteSaved, removeSavedWord, saveWord } from "@/lib/saved-words";
 import { SPRING, springEasing, springMs } from "@/lib/spring";
-import { clockOf, type TranscriptUnit } from "@/lib/transcript-words";
+import { AI_CONSENT_COPY, AI_CONSENT_STATUS } from "@/lib/ai-consent";
+import type { TranscriptUnit } from "@/lib/transcript-words";
 import { replacesPhrase, type WordAnswer } from "@/lib/words";
 import { curly } from "@/lib/typeset";
 import { WordsUnavailable, answerFor, askFor, heldAnswer } from "@/lib/words-client";
@@ -36,14 +39,17 @@ import { WordsUnavailable, answerFor, askFor, heldAnswer } from "@/lib/words-cli
 /** Rows the list holds its place for while it loads. */
 const HELD_ROWS = 3;
 
-type Answer = { state: "none" } | { state: "loading" } | { state: "ready"; answer: WordAnswer } | { state: "failed"; offline: boolean };
+type Answer = { state: "loading" } | { state: "ready"; answer: WordAnswer } | { state: "failed"; says: string };
 /** A swap's save: the row's id once it landed, or on its way either way. */
 type Saved = { id: string | null; busy: boolean };
 
 interface SheetProps {
   unit: TranscriptUnit;
-  /** plays the recording from a second; absent where nothing can */
-  onPlay?: (t: number) => void;
+  /** the answer, where it is here already */
+  known?: WordAnswer | null;
+  /** the recording, and the part of it that is this word; absent where nothing can play it */
+  take?: TakeAudio | null;
+  part?: { from: number; until: number } | null;
   repId: string | null;
   /** its row to Say it better goes there; in the middle of a result it only says where the word went */
   doorToWords: boolean;
@@ -55,32 +61,50 @@ export function WordSheet(p: SheetProps) {
   return <Overlay label={p.unit.display} onClose={p.onClose} onLeave={() => abort.current?.abort()} className="w-full max-w-[var(--app)]"><Body {...p} abort={abort} /></Overlay>;
 }
 
-function Body({ unit, onPlay, repId, doorToWords, onClose, abort }: SheetProps & { abort: React.RefObject<AbortController | null> }) {
+/** Why there is no answer, as it is said in its place. */
+const missed = (e: unknown): string =>
+  e instanceof WordsUnavailable && e.offline ? "You’re offline, so there are none to show yet." : e instanceof WordsUnavailable && e.status === AI_CONSENT_STATUS ? AI_CONSENT_COPY.wordNo : "The better ones didn’t load.";
+
+/** Hears the word again. It is sounding already as the sheet comes up: the press that opened it started it. */
+function Again({ take, part, word }: { take: TakeAudio; part: { from: number; until: number }; word: string }) {
+  const sound = useTakeSound(take, part.until - part.from, part);
+  const on = sound.on || (!!take.span && Math.abs(take.span.from - part.from) < 0.02);
+  return <HearIt sound={on ? { ...sound, on, stop: take.pause } : sound} label={`Hear “${word}” again`} />;
+}
+
+function Body({ unit, known = null, take = null, part = null, repId, doorToWords, onClose, abort }: SheetProps & { abort: React.RefObject<AbortController | null> }) {
   const close = useOverlayClose(onClose);
+  const question = useAskHere();
   const ask = useMemo(() => askFor(unit.display, unit.sentence, unit.inSentence), [unit.display, unit.sentence, unit.inSentence]);
   const [alts, setAlts] = useState<Answer>(() => {
-    if (unit.small) return { state: "none" };
-    const held = heldAnswer(ask);
+    const held = known ?? heldAnswer(ask);
     return held ? { state: "ready", answer: held } : { state: "loading" };
   });
-  const [attempt, setAttempt] = useState(0);
   const [saved, setSaved] = useState<Record<string, Saved>>({});
   /** What the line under the list says: nothing yet, a save landed, or one failed. */
   const [door, setDoor] = useState<"idle" | "saved" | "failed">("idle");
   const [said, setSaid] = useState("");
 
-  // The server's answer, for a word the phone does not hold.
-  useEffect(() => {
-    if (alts.state !== "loading") return;
+  /* The server's answer, for a word the phone does not hold. What is on the screen stays there until there is something else to say. */
+  const look = useCallback(async () => {
+    abort.current?.abort();
     const controller = new AbortController();
     abort.current = controller;
-    answerFor(ask, controller.signal)
-      .then((answer) => { if (!controller.signal.aborted) setAlts({ state: "ready", answer }); })
-      .catch((e: unknown) => { if (!controller.signal.aborted) setAlts({ state: "failed", offline: e instanceof WordsUnavailable && e.offline }); });
-    return () => controller.abort();
-    // `ask` is the word's; the attempt is what re-asks.
+    try {
+      const answer = await answerFor(ask, controller.signal);
+      if (!controller.signal.aborted) setAlts({ state: "ready", answer });
+    } catch (e) {
+      if (!controller.signal.aborted) setAlts({ state: "failed", says: missed(e) });
+    }
+  }, [ask, abort]);
+  const waits = alts.state === "loading";
+  useEffect(() => {
+    if (!waits) return;
+    void look();
+    return () => abort.current?.abort();
+    // Once, as it opens: after that it is the retry's to ask.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [alts.state, attempt]);
+  }, []);
 
   const answer = alts.state === "ready" ? alts.answer : null;
   const swap = answer?.verdict === "swap" ? answer : null;
@@ -161,7 +185,7 @@ function Body({ unit, onPlay, repId, doorToWords, onClose, abort }: SheetProps &
     }
   };
 
-  const kind = unit.mark === "vague" ? "A vague word" : unit.mark === "repeat" ? `Said ${unit.times} times` : null;
+  const kind = unit.mark === "vague" ? "Could mean anything" : unit.mark === "repeat" ? `You said it ${unit.times} times` : null;
   const context = around(unit, answer?.replaces ?? null);
   return (
     <div className="overflow-y-auto overscroll-contain" style={{ maxHeight: "calc(100dvh - 12px)", padding: "8px var(--gutter) max(24px, calc(var(--safe-b) + 14px))" }}>
@@ -170,14 +194,12 @@ function Body({ unit, onPlay, repId, doorToWords, onClose, abort }: SheetProps &
         <h2 className="topic min-w-0 break-words" data-word-mark={unit.mark ?? undefined}>{curly(unit.display)}</h2>
         <button type="button" onClick={close} data-look="sheet-done" aria-label="Close" className="ico" style={{ flex: "none", marginRight: -12, marginTop: -3 }}><CloseIcon /></button>
       </div>
-      {kind ? <p style={{ font: "700 16px/22px var(--font-lexend)", color: "var(--violet-ink)" }}>{kind}</p> : null}
+      {kind ? <p className="tip" style={{ fontSize: 15, lineHeight: "21px" }}>{kind}</p> : null}
       {/* The sentence it was said in: the paragraph is under the dim, and a swap is chosen for a sentence, not a word. */}
       {context ? <p className="tip line-clamp-3" style={{ marginTop: 8 }}>{curly(context.before)}<b className="font-semibold text-ink">{curly(context.word)}</b>{curly(context.after)}</p> : null}
-      {unit.start === null ? null : onPlay ? (
-        <Key size="s" tone="plain" style={{ marginTop: 12, "--on": "var(--ink)" } as CSSProperties} aria-label={`Hear it from ${clockOf(unit.start)}`} onClick={() => onPlay(Math.max(0, unit.start! - 0.3))}><PlayMark />{clockOf(unit.start)}</Key>
-      ) : <p className="tip" style={{ marginTop: 8, fontSize: 15, lineHeight: "21px" }}>Said at {clockOf(unit.start)}</p>}
+      {take && part ? <div style={{ marginTop: 12 }}><Again take={take} part={part} word={curly(unit.display)} /></div> : null}
 
-      {unit.small ? <p className="tip" style={{ marginTop: 20 }}>Nothing to swap in a word this small.</p> : (
+      {question ? <div style={{ marginTop: 20 }}><AskHere {...question} /></div> : (
         <section ref={region} style={{ marginTop: 22 }} aria-busy={alts.state === "loading" || undefined}>
           {alts.state === "loading" ? <div aria-hidden="true" className="flex items-center" style={{ height: 26 }}><Skeleton className="h-5 w-28" /></div> : alts.state === "failed" ? null : <h3 className="text-lead">{answer?.verdict === "keep" ? "Keep it" : "Say this instead"}</h3>}
           {answer?.verdict === "keep" ? <p className="tip" style={{ marginTop: 4 }}>{curly(answer.note)}</p> : (
@@ -186,7 +208,7 @@ function Body({ unit, onPlay, repId, doorToWords, onClose, abort }: SheetProps &
               {alts.state === "loading" ? (
                 <ul aria-hidden="true">{Array.from({ length: HELD_ROWS }, (_, i) => <li key={i} className="flex items-center justify-between" style={{ minHeight: 56 }}><Skeleton className="h-5 w-32" /><Skeleton className="h-9 w-[72px]" /></li>)}</ul>
               ) : alts.state === "failed" ? (
-                <ErrorLine onRetry={() => { setAlts({ state: "loading" }); setAttempt((n) => n + 1); }}>{alts.offline ? "You’re offline, so there are none to show yet." : "The better ones didn’t load."}</ErrorLine>
+                <ErrorLine onRetry={look}>{alts.says}</ErrorLine>
               ) : swap ? (
                 <ul>
                   {swap.alternatives.map((alt, i) => {
@@ -201,7 +223,7 @@ function Body({ unit, onPlay, repId, doorToWords, onClose, abort }: SheetProps &
                 </ul>
               ) : null}
               {/* After a save it says where the word went, and a save that failed says so here. */}
-              {door === "failed" ? <p role="alert" className="tip" style={{ marginTop: 8, fontSize: 15, lineHeight: "25px", color: "var(--bad-ink)" }}>That didn’t save. Press Save to try again.</p>
+              {alts.state === "failed" ? null : door === "failed" ? <p role="alert" className="tip" style={{ marginTop: 8, fontSize: 15, lineHeight: "25px", color: "var(--bad-ink)" }}>That didn’t save. Press Save to try again.</p>
                 : !doorToWords ? <p className="tip" style={{ marginTop: 8, minHeight: 25, fontSize: 15, lineHeight: "25px" }}>{door === "saved" ? "It’s in Say it better, on You." : ""}</p>
                   : <p style={{ marginTop: 8, lineHeight: "25px" }}><Link className="text-link" href={repId ? `/say?from=${encodeURIComponent(`/rep/${repId}`)}` : "/say"}>{door === "saved" ? "See it in Say it better" : "Open Say it better"}</Link></p>}
             </>

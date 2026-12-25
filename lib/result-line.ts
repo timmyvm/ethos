@@ -34,27 +34,15 @@ export function umPlaces(ts: readonly number[], seconds: number): number[] {
 /** From this far along the line he stands on it: what would stand over it there hangs under it. */
 export const HIS_FEET = 0.62;
 
-/** Two numbers this many places apart stand side by side. Any nearer and each leans away from the other; next door to each other, there is only room for one. */
-const ROOM = 3;
-const LEAN_PX = 5;
-/**
- * The ones that wear their number, and how far to one side, once he has got to the
- * first `upTo` of them. All of them do, where every one has room for it. Where they come
- * too thick for that only the last does, and it is how many there have been: some with a
- * number and some without reads as a miscount, and this is one number going along the
- * line. Which of the two it is is settled by all there are, so it never changes half way.
- */
-export function numbered(places: readonly number[], upTo = places.length): ReadonlyMap<number, number> {
-  const got = places.slice(0, upTo);
-  const row = [...places].sort((a, b) => a - b);
-  if (row.some((p, i) => i > 0 && p - row[i - 1] < 2)) return new Map(got.slice(-1).map((p) => [p, 0]));
-  const along = [...got].sort((a, b) => a - b);
-  const out = new Map<number, number>();
-  for (let i = 0; i < along.length; ) {
-    let j = i;
-    while (j + 1 < along.length && along[j + 1] - along[j] < ROOM) j++;
-    for (let k = i; k <= j; k++) out.set(along[k], (k - (i + j) / 2) * LEAN_PX);
-    i = j + 1;
-  }
-  return out;
+/** Where they went quiet for long enough to be a pause: the dots of the line that are one of those, and never a bar, because there they were still talking. */
+export function quietPlaces(pauses: readonly { t: number; len: number; kind?: string }[], seconds: number, bars: readonly number[], atLeast: number): number[] {
+  const each = Math.max(1, seconds) / SLOTS;
+  return Array.from({ length: SLOTS }, (_, i) => i).filter((i) => !bars[i] && pauses.some((p) => p.kind !== "beat" && p.len >= atLeast && (i + 1) * each > p.t + 0.1 && i * each < p.t + p.len - 0.1));
+}
+
+/** The line of a recording that took up only so much of a longer one: a round against its own clock. What nobody said yet is dots. */
+export function lineWithin(bars: readonly number[], seconds: number, long: number): number[] {
+  if (long <= seconds) return [...bars];
+  const n = Math.max(1, Math.round((seconds / long) * SLOTS));
+  return Array.from({ length: SLOTS }, (_, i) => (i < n ? (bars[Math.min(bars.length - 1, Math.floor(((i + 0.5) / n) * bars.length))] ?? 0) : 0));
 }

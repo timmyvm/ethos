@@ -2,19 +2,23 @@ import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   FREEZE_BOUGHT,
+  PLACES,
+  POSE_STAGE,
   SHOP,
   SHOP_PICTURE,
   buyFailed,
-  buyWords,
+  cameFrom,
   canBuy,
+  firstUp,
   gotWords,
   itemById,
+  keyNow,
+  lineOf,
   ownedFrom,
   reasonFor,
-  POSE_STAGE,
   stands,
+  theirs,
   timesBought,
-  unread,
 } from "./shop";
 import type { CoinRow } from "./coins";
 
@@ -205,54 +209,87 @@ describe("the poses' names", () => {
 });
 
 /*
- * A row in the Shop (components/shop/Thing.tsx): one key, and it has the whole of
- * where the thing stands on it.
+ * The key under the mirror (app/shop/page.tsx): there is one of them, and the words on it
+ * have the whole of where the thing in the mirror stands.
  */
-describe("where a thing stands", () => {
+describe("the one key", () => {
   const none = ownedFrom([]);
   const mine = ownedFrom([spend("shop:pose_speaking")]);
   const has = (over: Partial<Parameters<typeof stands>[1]> = {}) => ({ coins: 9, owned: none, held: 1, worn: null, ...over });
 
-  it("can be bought, or says how far off it is", () => {
-    expect(stands(pose, has())).toEqual({ is: "buy", line: "Wear it as your picture." });
-    expect(stands(freeze, has())).toEqual({ is: "short", line: "Covers a day you miss. You have 1 of 3.", off: "5 to go" });
-    expect(stands(freeze, has({ coins: 14 })).is).toBe("buy");
+  it("says the deed and its price, or how far off it is", () => {
+    expect(stands(pose, has())).toEqual({ does: "buy", says: "Get it for 8 coins" });
+    expect(stands(freeze, has())).toEqual({ does: null, says: "5 more coins to go" });
+    expect(stands(freeze, has({ coins: 13 })).says).toBe("1 more coin to go");
+    expect(stands(freeze, has({ coins: 14 }))).toEqual({ does: "buy", says: "Get it for 14 coins" });
   });
-  it("is worn, or can be, once it is theirs, whatever they have left", () => {
-    expect(stands(pose, has({ coins: 0, owned: mine }))).toEqual({ is: "wear", line: "It’s yours." });
-    expect(stands(pose, has({ coins: 0, owned: mine, worn: pose.id }))).toEqual({ is: "worn", line: "Your picture now." });
+  it("wears it once it is theirs, whatever they have left, and has nothing to do once it is on", () => {
+    expect(stands(pose, has({ coins: 0, owned: mine }))).toEqual({ does: "wear", says: "Wear it" });
+    expect(stands(pose, has({ coins: 0, owned: mine, worn: pose.id }))).toEqual({ does: null, says: "That’s you now" });
     /* wearing one does not make another worn, and nothing unowned is ever worn */
-    expect(stands(pose, has({ owned: mine, worn: "pose_celebrate" })).is).toBe("wear");
-    expect(stands(pose, has({ worn: pose.id })).is).toBe("buy");
+    expect(stands(pose, has({ owned: mine, worn: "pose_celebrate" })).does).toBe("wear");
+    expect(stands(pose, has({ worn: pose.id })).does).toBe("buy");
   });
-  it("is not for sale once they hold all the freezes there are room for", () => {
-    expect(stands(freeze, has({ coins: 99, held: 3 }))).toEqual({ is: "full", line: "Covers a day you miss. You have 3 of 3.", off: "all 3 held" });
+  it("sells no more days off than there is room for, and lets the server decide where how many did not load", () => {
+    expect(stands(freeze, has({ coins: 99, held: 3 }))).toEqual({ does: null, says: "You have all 3" });
+    expect(stands(freeze, has({ coins: 99, held: null })).does).toBe("buy");
   });
-  /* The four things did not come from the server, and were taken away with the coins that did not load. */
-  it("stands where it was with its key down while their coins could not be read, and the picture they have on is still on", () => {
-    for (const item of SHOP) expect(unread(item, null)).toEqual({ is: "unread", line: item.blurb });
-    expect(unread(pose, pose.id)).toEqual({ is: "worn", line: "Your picture now." });
+  it("waits for their coins, and for a signal where it would spend them; wearing one needs neither", () => {
+    const now = (over: Partial<Parameters<typeof keyNow>[0]> = {}) => keyNow({ at: stands(pose, has()), online: true, busy: false, again: false, resting: false, ...over });
+    expect(now()).toEqual({ says: "Get it for 8 coins", down: false });
+    expect(now({ at: null })).toEqual({ says: "One moment", down: true });
+    expect(now({ online: false })).toEqual({ says: "Needs a signal", down: true });
+    expect(now({ at: { does: "wear", says: "Wear it" }, online: false }).down).toBe(false);
   });
-  it("says how many can be held where how many they have did not load, and lets the server decide", () => {
-    expect(stands(freeze, has({ coins: 99, held: null }))).toEqual({ is: "buy", line: "Covers a day you miss. You can hold 3." });
+  it("is the same thing once more where it did not go through, and rests once it did", () => {
+    const now = (over: Partial<Parameters<typeof keyNow>[0]> = {}) => keyNow({ at: stands(freeze, has({ coins: 40 })), online: true, busy: false, again: false, resting: false, ...over });
+    expect(now({ again: true })).toEqual({ says: "Try again", down: false });
+    expect(now({ at: null, again: true })).toEqual({ says: "Try again", down: false });
+    /* a thumb still pressing bought a second day off with the first */
+    expect(now({ resting: true })).toEqual({ says: "It’s yours", down: true });
+  });
+  it("a tile has a tick once there is nothing left of it to get", () => {
+    expect([theirs(pose, has()), theirs(pose, has({ owned: mine })), theirs(freeze, has({ held: 2 })), theirs(freeze, has({ held: PLACES })), theirs(freeze, has({ held: null }))]).toEqual([false, true, false, true, false]);
   });
 });
 
-/* Coins that are spent stay spent: the ledger is only ever added to. So it is asked once. */
-describe("before it is bought", () => {
-  it("says what happens when it is theirs, and what is left", () => {
-    expect(buyWords(pose, 9, 1)).toEqual({ what: "He goes straight on as your picture. The one you have now stays in your list.", cost: "8 of your 9 coins. That leaves 1." });
-    expect(buyWords(freeze, 14, 0).cost).toBe("That’s all 14 of your coins.");
-    /* a frozen day never counts, and it says so where it is sold */
-    expect(buyWords(freeze, 20, 1).what).toBe("It covers one day you miss, by itself. That day isn’t counted, and your run goes on. You have 1 of 3.");
+describe("the line under its name", () => {
+  it("says what it is, each its own, and never whose: trying one on after another moves nothing", () => {
+    expect(lineOf(freeze, 1)).toBe("Covers a day you miss. You have 1 of 3.");
+    expect(lineOf(freeze, null)).toBe("Covers a day you miss. You can hold 3.");
+    const poses = SHOP.filter((i) => i.kind === "cosmetic").map((i) => lineOf(i, 0));
+    expect(new Set(poses).size).toBe(poses.length);
+    for (const line of poses) expect(line).toMatch(/^Your picture, .*[.]$/);
   });
-  it("a purchase that did not go through never says the server's words", () => {
+});
+
+describe("what is in the mirror as it opens", () => {
+  const all = (...ids: string[]) => ownedFrom(ids.map((id) => spend(`shop:${id}`)));
+  const has = (over: Partial<Parameters<typeof firstUp>[0]> = {}) => ({ coins: 9, owned: all(), held: 0, worn: null, ...over });
+  it("is the one they pressed to get here, whatever they can pay", () => {
+    expect(firstUp(has({ coins: 0 }), "pose_celebrate").id).toBe("pose_celebrate");
+    expect(firstUp(has(), "pose_unknown").id).toBe("pose_speaking");
+  });
+  it("is what their coins are nearest to, and never one there is nothing left of", () => {
+    expect(firstUp(has()).id).toBe("pose_speaking");
+    expect(firstUp(has({ owned: all("pose_speaking") })).id).toBe("pose_workout");
+    expect(firstUp(has({ owned: all("pose_speaking", "pose_workout", "pose_celebrate"), worn: "pose_workout" })).id).toBe("streak_freeze");
+  });
+  it("is what they have on, once they have it all", () => {
+    const full = { owned: all("pose_speaking", "pose_workout", "pose_celebrate"), held: 3 };
+    expect(firstUp(has({ ...full, worn: "pose_celebrate" })).id).toBe("pose_celebrate");
+    expect(firstUp(has({ ...full, worn: "photo" })).kind).toBe("cosmetic");
+  });
+});
+
+describe("when it does not go through", () => {
+  it("never says the server's words", () => {
     expect(buyFailed("not enough coins")).toBe("Not enough coins yet.");
     for (const detail of ["PGRST301", "wrong price", "JWT expired", ""]) expect(buyFailed(detail)).toBe("That didn’t go through. Your coins are untouched.");
   });
   /* the server can spend them and its answer never arrive: "Your coins are untouched" was said of coins nobody had looked at */
   it("is never told their coins are untouched before somebody has looked, and one that did go through counts", () => {
-    expect(buyFailed("", false)).toBe("That didn’t reach us. Look at your coins before you try again.");
+    expect(buyFailed("", false)).toBe("That didn’t reach us. Check your coins, then try again.");
     const row = (reason: string, kind = "spent") => ({ id: reason, kind, amount: 14, reason, earned_on: null, created_at: "2026-12-24T00:00:00Z" }) as CoinRow;
     const rows = [row(reasonFor(freeze)), row(reasonFor(pose)), row(reasonFor(freeze)), row(reasonFor(freeze), "earned")];
     expect([timesBought(rows, freeze), timesBought(rows, pose), timesBought([], freeze)]).toEqual([2, 1, 0]);
@@ -260,44 +297,78 @@ describe("before it is bought", () => {
 });
 
 describe("the moment it is theirs", () => {
-  it("its row says so: a picture that it is on, a freeze how many they have", () => {
+  it("is said to somebody who cannot see it: a picture that it is on, a day off how many they have", () => {
     expect(gotWords(pose, null)).toBe("It’s yours, and it’s your picture now.");
-    expect(gotWords(freeze, 2)).toBe("It’s yours. You have 2 of 3.");
+    expect(gotWords(freeze, 2)).toBe("A day off is yours. You have 2 of 3.");
     /* where how many they have did not load, no number is made up */
     expect(gotWords(freeze, null)).toBe(FREEZE_BOUGHT);
+  });
+});
+
+/* Pressed, the coins say where they came from, and what they say adds up to what was pressed. */
+describe("where the coins came from", () => {
+  let n = 0;
+  const at = (day: number) => new Date(Date.UTC(2026, 11, day, 9, n++ % 60)).toISOString();
+  const paid = (day: number, reason = "streak_day", amount = 1): CoinRow => ({ id: `p${n}`, kind: "earned", amount, reason, earned_on: `2026-12-${String(day).padStart(2, "0")}`, created_at: at(day) });
+  const bought = (day: number, amount = 8): CoinRow => ({ id: `b${n}`, kind: "spent", amount, reason: "shop:pose_speaking", earned_on: null, created_at: at(day) });
+  const run = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => paid(from + i));
+
+  it("is a coin a day, and two more for coming back", () => {
+    expect(cameFrom(run(1, 12))).toBe("12 days you spoke, a coin each.");
+    expect(cameFrom([paid(1)])).toBe("1 day you spoke, a coin each.");
+    expect(cameFrom([...run(1, 10), paid(10, "comeback", 2)])).toBe("10 days you spoke, and 2 for coming back.");
+    expect(cameFrom([...run(1, 3), paid(3, "challenge_week", 1)])).toBe("3 days you spoke, and 1 more.");
+  });
+  it("is what was left, and what has come since something was bought", () => {
+    expect(cameFrom([...run(1, 8), bought(9), ...run(10, 18)])).toBe("9 days you spoke since you last bought.");
+    expect(cameFrom([...run(1, 12), bought(12), ...run(13, 17)])).toBe("4 left over, then 5 days you spoke.");
+    expect(cameFrom([...run(1, 12), bought(12), ...run(13, 14), paid(14, "comeback", 2)])).toBe("4 left over, and 4 since.");
+    expect(cameFrom([...run(1, 12), bought(12)])).toBe("4 left over from last time.");
+  });
+  it("is told how to get the next one where there are none", () => {
+    expect(cameFrom([])).toBe("None yet. Talk today for the first one.");
+    expect(cameFrom([...run(1, 8), bought(9)])).toBe("All spent. Talk today for the next one.");
   });
 });
 
 describe("the Shop's page", () => {
   const strip = (path: string) => readFileSync(path, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
   const page = strip("app/shop/page.tsx");
-  const thing = strip("components/shop/Thing.tsx");
 
-  it("sends the price that was on the key, once, and only from the sheet that asked", () => {
+  it("sends the price that was on the key, from one place, and a press buys once", () => {
     expect(page.match(/spendCoins\(/g)).toHaveLength(1);
     expect(page).toMatch(/spendCoins\(reasonFor\(item\), item\.price\)/);
-    expect(page).toMatch(/onBuy=\{\(\) => setAsked\(item\)\}/);
-    expect(page).toMatch(/<BuySheet item=\{asked\}[^>]*onBuy=\{\(\) => buy\(asked\)\}/);
-    /* the key is down with its dots until the server has answered, and down in grey while there is no network to ask it on (lib/no-network.test.ts) */
-    expect(thing).toMatch(/<Key busy=\{busy\} disabled=\{off\} onClick=\{\(\) => void onBuy\(\)/);
+    /* the key is down with its dots from the press until the server has answered, and rests before it offers them another of the same */
+    expect(page).toMatch(/async function buy\(item: ShopItem\) \{\s*setBusy\(true\);/);
+    expect(page).toMatch(/<Key [^\n]*busy=\{busy\} disabled=\{down && !busy && !resting\}/);
+    expect(page).toMatch(/if \(!seen \|\| !at \|\| resting\) return;/);
   });
-  it("never guesses a balance: nothing can be pressed until it is read, and one that did not come is not a nought", () => {
+  it("never guesses a balance: nothing can be bought until it is read, and one that did not come is not a nought", () => {
     expect(page).toMatch(/const coins = ledger && balance\(ledger\);/);
-    expect(page).toMatch(/state=\{has \? stands\(item, has\) : failed \? unread\(item, worn\) : null\}/);
-    expect(thing).toMatch(/if \(!state\) return <Skeleton/);
-    expect(thing).toMatch(/case "unread": return <Key tone="plain" size="s" disabled/);
+    expect(page).toMatch(/const at = has && seen \? stands\(seen, has\) : null;/);
     expect(page).toMatch(/setLedger\(null\); setFailed\(true\)/);
-    /* what somebody would worry about here is their coins, and it is said in one line over the things */
-    expect(page).toMatch(/\{failed \? <ErrorLine [^>]*onRetry=\{\(\) => void load\(\)\}>\{`\$\{readFailure\("Your coins"\)\.title\}\. They’re safe\.`\}<\/ErrorLine> : null\}\s*<ul /);
+    const purse = strip("components/shop/Purse.tsx");
+    expect(purse).toMatch(/if \(coins === null\) return <p /);
+    expect(purse).toMatch(/failed \? <Unknown label="Your coins didn’t load" \/> : /);
+  });
+  /* The answer came back while the coins were still going down, so a day off was in its place before it was paid for, and then there were two. */
+  it("counts a thing once: what the server has made of it is read after the mirror has gone over, and never a read from before", () => {
+    const buying = page.slice(page.indexOf("async function buy("), page.indexOf("/* the one key:"));
+    expect(buying.match(/void load\(true\)/g)).toHaveLength(1);
+    expect(buying).toMatch(/playSound\("ding"\); setBusy\(false\); void load\(true\); \}/);
+    expect(buying.indexOf("asked.current++;")).toBeLessThan(buying.indexOf("setLedger("));
+    expect(page).toMatch(/if \(mine !== asked\.current\) return;\s*if \(freezes\.ok\) setHeld\(freezes\.data\.equipped\);\s*setLedger\(rows\.data\);/);
   });
   it("puts a pose on as it is bought, and tells somebody who cannot see that", () => {
     expect(page).toMatch(/if \(item\.kind === "cosmetic"\) wear\(item\.id\);/);
-    expect(page).toMatch(/got=\{got === item\.id \? gotWords\(item, held\) : null\}/);
     expect(page).toMatch(/<p role="status" className="sr-only">\{got \?/);
     expect(SHOP_PICTURE.bought).toBe("It’s yours, and it’s your picture now.");
     expect(FREEZE_BOUGHT).toBe("A day off is yours. It’ll wait until you need it.");
   });
+  it("draws him in the mirror from the same pose and ground as the picture he becomes", () => {
+    expect(strip("components/shop/Mirror.tsx")).toMatch(/POSE_STAGE\[item\.id\] \? DRAWN\[POSE_STAGE\[item\.id\]\] : DAY_OFF/);
+  });
   it("says nothing that suggests money buys coins", () => {
-    for (const s of [page, thing, strip("lib/shop.ts"), strip("components/shop/Purse.tsx")]) expect(s).not.toMatch(/A\$|\$\d|[Gg]et more coins|top up|Premium/);
+    for (const s of [page, ...["lib/shop.ts", "components/shop/Purse.tsx", "components/shop/Tiles.tsx", "components/shop/Mirror.tsx"].map(strip)]) expect(s).not.toMatch(/A\$|\$\d|[Gg]et more coins|top up|Premium/);
   });
 });

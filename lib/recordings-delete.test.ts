@@ -74,7 +74,7 @@ describe("deleting every recording from the phone", () => {
   it("never says nothing happened when the server did not answer", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("offline"))));
     const r = await deleteAllRecordings();
-    expect(r).toEqual({ ok: false, error: "The server didn’t answer. Try again." });
+    expect(r).toEqual({ ok: false, error: "That didn’t go through. Try again." });
     expect(held("spine")).toEqual([{ id: "r1" }]);
   });
 

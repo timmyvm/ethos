@@ -1,10 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { recordingName } from "./log";
-import { readFileSync } from "node:fs";
-import { stripsOf } from "@/components/OutboxRetry";
-import { againHref } from "./rep-config";
-import { giveBackLandings, landedLine, takeLandings, type Landing, type OutboxRep } from "./rep-outbox";
-import { waitingFrom } from "./waiting-takes";
+import type { OutboxRep } from "./rep-outbox";
+import { waitingFrom, waitingTakes, waitsSay, type WaitingTake } from "./waiting-takes";
+import type { WaitingState } from "./home-modes";
+
+const phone = vi.hoisted(() => ({ kept: [] as unknown[], answer: null as Promise<boolean> | null }));
+vi.mock("./rep-outbox", async (real) => ({ ...(await real<typeof import("./rep-outbox")>()), outboxAll: async () => phone.kept }));
+vi.mock("./ai-consent", async (real) => ({ ...(await real<typeof import("./ai-consent")>()), aiConsentHere: async () => false, aiConsentMissing: () => phone.answer }));
 
 /*
  * The takes waiting to send (the premium-states plan, S4): the outbox's
@@ -68,80 +70,67 @@ describe("waitingFrom", () => {
   });
 });
 
-describe("landedLine: what the strip says when a held one lands", () => {
-  const at = 0;
-  it("says the length and the score, or where it is when it has none", () => {
-    expect(landedLine([{ id: "a", repId: "r", seconds: 34, ethosIndex: 665, at }])).toBe("Your 0:34 recording scored 665.");
-    expect(landedLine([{ id: "a", repId: "r", seconds: 34, ethosIndex: null, at }])).toBe("Your 0:34 recording is in your Log.");
-    expect(landedLine([{ id: "a", repId: "r", seconds: null, ethosIndex: 612, at }])).toBe("Your recording scored 612.");
+/* On the kind of signal that has a recording waiting, the server's answer about the yes can be a long time coming, or never come. */
+describe("waitingTakes: what the phone knows is said at once", () => {
+  const told = () => { const all: WaitingTake[][] = []; return { all, say: (t: WaitingTake[]) => void all.push(t) }; };
+  it("says one is waiting before the server has said a word", async () => {
+    phone.kept = [held("mine", "u1", { lessonId: "topic:t1" })];
+    phone.answer = new Promise(() => {});
+    const { all, say } = told();
+    void waitingTakes("u1", undefined, say);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(all.map((t) => t.map((x) => [x.id, x.consent]))).toEqual([[["mine", false]]]);
   });
-
-  it("counts several", () => {
-    const two = [
-      { id: "a", repId: "r1", seconds: 34, ethosIndex: 665, at },
-      { id: "b", repId: "r2", seconds: 20, ethosIndex: null, at },
-    ];
-    expect(landedLine(two)).toBe("Your 2 recordings are in your Log.");
+  it("says it again only when it is waiting on something else than it said", async () => {
+    phone.kept = [held("mine", "u1", { lessonId: "topic:t1" })];
+    phone.answer = Promise.resolve(false);
+    const same = told();
+    await waitingTakes("u1", undefined, same.say);
+    expect(same.all).toHaveLength(1);
+    phone.answer = Promise.resolve(true);
+    const asks = told();
+    await waitingTakes("u1", undefined, asks.say);
+    expect(asks.all.map((t) => t[0].consent)).toEqual([false, true]);
+    /* and the next time it is said right the first time */
+    const again = told();
+    await waitingTakes("u1", undefined, again.say);
+    expect(again.all.map((t) => t[0].consent)).toEqual([true]);
+    phone.answer = Promise.resolve(false);
+    await waitingTakes("u1", undefined, told().say);
   });
-
-  it("says a take let go, and why where it knows", () => {
-    expect(landedLine([{ id: "a", repId: null, seconds: 6, ethosIndex: null, dropped: true, unheard: true, at }])).toBe(
-      "Ethos heard no speech in your 0:06 recording, so it wasn’t kept."
-    );
-    expect(landedLine([{ id: "a", repId: null, seconds: null, ethosIndex: null, dropped: true, at }])).toBe(
-      "Your recording couldn’t be read, so it wasn’t kept."
-    );
+  it("is said to the read that stands, when an older one has already learnt it", async () => {
+    phone.kept = [held("mine", "u1", { lessonId: "topic:t1" })];
+    phone.answer = Promise.resolve(true);
+    const older = told(), newer = told();
+    await Promise.all([waitingTakes("u1", undefined, older.say), waitingTakes("u1", undefined, newer.say)]);
+    expect(newer.all.map((t) => t[0].consent)).toEqual([false, true]);
+    phone.answer = Promise.resolve(false);
+    await waitingTakes("u1", undefined, told().say);
   });
-
-  it("says nothing of nothing, and every line plainly", () => {
-    expect(landedLine([])).toBeNull();
-    const lines = [
-      landedLine([{ id: "a", repId: "r", seconds: 34, ethosIndex: 665, at }]),
-      landedLine([{ id: "a", repId: null, seconds: 6, ethosIndex: null, dropped: true, unheard: true, at }]),
-    ];
-    for (const l of lines) {
-      expect(l).not.toMatch(/—|–/);
-      expect(l).not.toMatch(/\b(gym|workout|drill|reps?|training|confidence|phone)\b/i);
-    }
+  it("says there are none, and asks nobody anything", async () => {
+    phone.kept = [held("theirs", "u2", { lessonId: "topic:t1" })];
+    phone.answer = Promise.reject(new Error("asked"));
+    phone.answer.catch(() => {});
+    const { all, say } = told();
+    await waitingTakes("u1", undefined, say);
+    expect(all).toEqual([[]]);
   });
 });
 
-describe("stripsOf: what Today says of the ones that went on without them, and what can be done about each", () => {
-  const one = (over: Partial<Landing>): Landing => ({ id: "a", repId: "r", seconds: 34, ethosIndex: 665, at: 0, ...over });
-  const lost = (over: Partial<Landing>) => one({ id: "b", repId: null, ethosIndex: null, dropped: true, lessonId: "lesson:the-landing:2:t9", ...over });
-  const says = (fresh: Landing[]) => stripsOf(fresh, againHref).map(({ line, key, href }) => ({ line, key, href }));
-
-  it("opens the one that landed: it is the score they waited for", () => {
-    expect(says([one({ repId: "r7" })])).toEqual([{ line: "Your 0:34 recording scored 665.", key: "See it", href: "/rep/r7" }]);
-    /* stored, and the answer never said under what: it is the newest in the Log */
-    expect(says([one({ repId: null })])[0].href).toBe("/history");
-    expect(says([one({}), one({ id: "c" })])).toEqual([{ line: "Your 2 recordings are in your Log.", key: "See them", href: "/history" }]);
+describe("waitsSay: what the Log's box says of one", () => {
+  const ALL: WaitingState[] = ["send", "offline", "consent", "sending", "failed"];
+  it("has a key only where something would come of pressing it", () => {
+    expect(ALL.filter((s) => waitsSay(s).key === null)).toEqual(["offline", "sending"]);
+    expect(waitsSay("offline").line).toBe("It sends itself when you’re online.");
+    /* the key opens the question, and does not answer it */
+    expect(waitsSay("consent")).toEqual({ line: "It needs your yes first.", key: "Look" });
   });
-
-  it("offers one that was lost again, on what it was about, and says it before any score", () => {
-    expect(says([one({}), lost({ unheard: true, seconds: 6 })])).toEqual([
-      { line: "Ethos heard no speech in your 0:06 recording, so it wasn’t kept.", key: "Record it again", href: "/rep?lesson=the-landing&q=2&topic=t9&back=%2F&ready=1" },
-      { line: "Your 0:34 recording scored 665.", key: "See it", href: "/rep/r" },
-    ]);
-  });
-
-  it("never leaves one lost unsaid behind another, and says nothing of nothing", () => {
-    expect(says([lost({ seconds: 12 }), lost({ seconds: 40 })]).map((s) => s.line)).toEqual(["Your 0:12 recording couldn’t be read, so it wasn’t kept.", "Your 0:40 recording couldn’t be read, so it wasn’t kept."]);
-    expect(says([])).toEqual([]);
-  });
-
-  it("stands on Today until it is pressed or they leave, and only on the Log, where the recording has just come in, does it go by itself", () => {
-    const strip = readFileSync("components/OutboxRetry.tsx", "utf8");
-    expect(strip).toMatch(/const goes = passing && !!now && !now\.lost;/);
-    expect(strip).toMatch(/if \(!goes\) return;\s+const out = window\.setTimeout/);
-    expect(readFileSync("components/home/Today.tsx", "utf8")).toContain("<OutboxLandedToast again={againHref} />");
-    expect(readFileSync("app/history/page.tsx", "utf8")).toContain("<OutboxLandedToast again={againHref} passing />");
-  });
-
-  it("is said when they are back, if its key took them away from one behind it", () => {
-    takeLandings();
-    giveBackLandings([one({ at: Date.now() })]);
-    expect(takeLandings()).toHaveLength(1);
-    expect(takeLandings()).toEqual([]);
+  it("says what will happen to it in one sentence or two, and never blames anybody", () => {
+    for (const s of ALL) {
+      const { line } = waitsSay(s);
+      expect(line).toMatch(/\.$/);
+      expect(line).not.toMatch(/\u2014|server|error|sorry|\btake\b|'/i);
+      expect(line.length).toBeLessThanOrEqual(40);
+    }
   });
 });

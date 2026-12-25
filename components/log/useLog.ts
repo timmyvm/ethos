@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * What the Daily side of the Log knows, and when (components/log/DailyLog.tsx
+ * What the Daily side of the Log knows, and when (components/log/LogSides.tsx
  * draws it). Coming back along the tabs it is drawn from what this visit last read
  * (lib/held.ts), and on a fresh open from what the phone kept, as Today is
  * (components/home/useToday.ts): so an open with no network still has every
@@ -14,8 +14,7 @@ import { fetchProfile, fetchRepSpine, fetchReps, heldPremium, heldReps, heldSpin
 import { FREE_DAYS } from "@/lib/allowance-copy";
 import { beatenBosses } from "@/lib/boss-fight";
 import { limit } from "@/lib/entitlement";
-import { heldMark, restoreHeld } from "@/lib/held";
-import { headOf } from "@/lib/home";
+import { forgetProfile, heldMark, restoreHeld } from "@/lib/held";
 import { heldGrooves, keepGrooves } from "@/lib/kept-grooves";
 import { isOnRecord, type Said } from "@/lib/life";
 import { readable } from "@/lib/load";
@@ -78,12 +77,16 @@ export function useLog() {
     setWhole(read.data[0]);
     setSpine(read.data[1].length ? read.data[1] : read.data[0]);
   }, []);
+  const retry = useCallback(() => load(true), [load]);
   /* Looked at again after a while, or back on the network: read again, quietly. */
   useRevalidate(() => void load());
+  const askPlan = useCallback(() => { fetchProfile().then((p) => setPremium(p?.premium ?? false), () => {}); }, []);
+  /** Premium has come on, and the sheet that says so is still up: what was held back is here before it goes. */
+  const nowOn = useCallback(() => { forgetProfile(); askPlan(); }, [askPlan]);
   useEffect(() => {
     void load();
-    fetchProfile().then((p) => setPremium(p?.premium ?? false), () => {});
-  }, [load]);
+    askPlan();
+  }, [load, askPlan]);
   useEffect(() => {
     const on = (e: Event) => {
       const id = (e as CustomEvent<Landing>).detail?.repId ?? null;
@@ -100,7 +103,6 @@ export function useLog() {
   const line = useMemo(() => logLine(spine ?? []), [spine]);
   const best = useMemo(() => bestRecording(spine ?? [])?.id ?? null, [spine]);
   const beaten = useMemo(() => beatenBosses(spine ?? []), [spine]);
-  const up = useMemo(() => headOf(spine ?? []).up, [spine]);
   const said = useMemo(() => new Map<string, Said>([...kept, ...whole].map((r) => [r.id, r])), [kept, whole]);
   const order = useMemo(() => new Map((spine ?? []).filter(isOnRecord).map((r, i) => [r.id, i])), [spine]);
   /* The newest three the free plan's days hold back: they are theirs, and it is what is behind that row. */
@@ -117,12 +119,13 @@ export function useLog() {
     /** there is a list to draw, whatever else has gone wrong */
     known: spine !== null,
     empty: spine !== null && spine.length === 0,
-    retry: () => void load(true),
+    retry,
     now: now ?? EPOCH,
     premium,
+    nowOn,
     /** the newest ninety, whole, are among what `said` has */
     whole: whole.length > 0,
-    list, line, best, beaten, up, said, order, held, landed,
+    list, line, best, beaten, said, order, held, landed,
   };
 }
 /** Never seen: there is no list before there is a clock. */

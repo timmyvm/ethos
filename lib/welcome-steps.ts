@@ -1,13 +1,14 @@
 /**
- * The first run, as data: what comes after what, what he counts, where somebody
- * who comes back lands, and what each thing they said does next. The screen is
+ * The first run, as data: what comes after what, where somebody who comes back
+ * lands, and what each thing they said does next. The screen is
  * app/welcome/FirstRun.tsx and the stage is components/press/Walk.tsx; nothing
  * is drawn here and nothing here needs a browser, so all of it is held by
  * lib/welcome-steps.test.ts.
  *
- * The order and the pace are Duolingo's on purpose (docs/duo/plan.md, section
- * 4): two lines of his own, questions with a flat beat between every one or two,
- * then the first thing they came to do, before anybody asks for an account.
+ * A hello, six short questions that answer back, and their own voice: fourteen
+ * presses from the first page to the microphone. Every page asks for something. The
+ * ones that only wanted Continue are gone, and what was good on them is on the page
+ * either side.
  */
 
 import type { TraitId } from "@/content/traits";
@@ -23,15 +24,15 @@ import { sendHour, windowHours } from "./send-time";
  * (lib/answers.ts WALK_LAYOUT): change the order and the layout goes up, with a
  * row that says where each old step went.
  */
-export const WALK = ["landing", "hello", "quick", "goal", "building", "level", "pains", "age", "routine", "daily", "remind", "months", "start", "ready"] as const;
+export const WALK = ["landing", "hello", "goal", "level", "pains", "age", "daily", "remind", "start"] as const;
 export type WalkId = (typeof WALK)[number];
 export const stepNo = (id: WalkId): number => WALK.indexOf(id);
 
-/** The ones that ask something. He says how many there are, and his counter goes up once for each. */
+/** The ones that ask something. */
 export const ASKED = ["goal", "level", "pains", "age", "daily", "start"] as const satisfies readonly WalkId[];
-const NUMBERS = ["None", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"];
-/** The number comes from the list, never typed. */
-export const QUICK = `**${NUMBERS[ASKED.length]} questions.**\nThen you talk and I count.`;
+const NUMBERS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"];
+/** Under his hello: what is about to happen, all of it. The number comes from the list, never typed. */
+export const QUICK = `${NUMBERS[ASKED.length]} questions, then you talk and I\u00a0count.`;
 
 /** The questions, by the words over their answers. A screen reader hears the same ones. */
 export const ASKS: Record<(typeof ASKED)[number], string> = {
@@ -43,25 +44,22 @@ export const ASKS: Record<(typeof ASKED)[number], string> = {
   start: "An easy one first,\nor a real one?",
 };
 
-/** The line opens with a few bars up and takes the rest in equal steps. It never says how many are left, and it is never full: talking is the end of it. */
-const BARRED: readonly WalkId[] = ["goal", "level", "pains", "age", "routine", "daily", "remind", "months", "start"];
-export const barAt = (id: WalkId): number | undefined => (BARRED.includes(id) ? 0.1 + (BARRED.indexOf(id) * 0.86) / BARRED.length : undefined);
+/** Whichever of the two they pick. The next thing is the microphone. */
+export const PICKED = "The first one’s never perfect. It’s the one to beat.";
 
-/** What his counter says: a click for every question behind them, and one for this one once it has an answer. */
-export const countAt = (id: WalkId, answered: boolean): number => ASKED.filter((q) => stepNo(q) < stepNo(id)).length + (answered ? 1 : 0);
-
-/** The one screen that moves on by itself: going back goes past it. */
-const WAITS: readonly WalkId[] = ["building"];
+/** The line at the top opens with two bars up, and seven or eight more stand up with each answer, as it is given. The last few stay dots: talking is the end of it. */
+const FIRST = 0.04, EACH = 0.15;
+export const barAt = (id: WalkId, answered = false): number | undefined => (stepNo(id) < stepNo("goal") ? undefined : FIRST + EACH * (ASKED.filter((q) => stepNo(q) < stepNo(id)).length + (answered ? 1 : 0)));
 
 /** The screen after this one. `knock` is whether a reminder could ring on this phone and has not been settled: where it cannot, that screen is not there. */
 export function onward(id: WalkId, knock: boolean): WalkId {
   const next = WALK[Math.min(WALK.length - 1, stepNo(id) + 1)];
-  return next === "remind" && !knock ? onward(next, knock) : next;
+  return next === "remind" && !knock ? "start" : next;
 }
 /** And the one before it. */
 export function backward(id: WalkId, knock: boolean): WalkId {
   const last = WALK[Math.max(0, stepNo(id) - 1)];
-  return WAITS.includes(last) || (last === "remind" && !knock) ? backward(last, knock) : last;
+  return last === "remind" && !knock ? "daily" : last;
 }
 
 export interface Kept {
@@ -76,13 +74,15 @@ export interface Kept {
  *
  * One part way through opens where it was left. A finished one opens on what it
  * was never asked: somebody who finished an older walk may have skipped their
- * age, and was never asked for minutes. Nobody is ever past the age without
- * having given one.
+ * age, and was never asked for minutes. One that has answered all of it opens on
+ * the two topics, which are the door to the microphone. Nobody is ever past the
+ * age without having given one.
  */
-export function openAt(k: Kept): WalkId {
-  if (k.done) return !k.answers.ageBand ? "age" : !k.daily ? "routine" : !k.start ? "start" : "ready";
+export function openAt(k: Kept, knock = false): WalkId {
+  if (k.done) return !k.answers.ageBand ? "age" : !k.daily ? "daily" : "start";
   const id = WALK[Math.min(k.step, WALK.length - 1)];
-  return stepNo(id) > stepNo("age") && !k.answers.ageBand ? "age" : id;
+  if (stepNo(id) > stepNo("age") && !k.answers.ageBand) return "age";
+  return id === "remind" && !knock ? "start" : id;
 }
 
 /* --------------------------------------------------------- the first recording */
@@ -118,32 +118,6 @@ export function firstRecordingHref({ goal, pains }: Pick<Answers, "goal" | "pain
   return `/rep?${new URLSearchParams({ lesson: FIRST_LESSON[firstSkill(pains)], q: "1", topic, goal: String(seconds), first: "1" })}`;
 }
 
-/* ------------------------------------------------------------- the topics going by */
-
-/** All of them, one for every day of a year (lib/topics.ts, held by the test). */
-export const TOPIC_COUNT = 365;
-/** Real ones, that go past while he picks, each short enough to be read whole on the smallest phone. */
-const PASSING: readonly { id: string; text: string }[] = [
-  { id: "t193", text: "The best place to think" },
-  { id: "t349", text: "The best decade for music" },
-  { id: "t233", text: "The most underrated animal" },
-  { id: "t237", text: "The best age to be" },
-  { id: "t162", text: "The night before a big day" },
-  { id: "t293", text: "The best smell in the world" },
-  { id: "t24", text: "Pitch a new public holiday" },
-  { id: "t254", text: "The fairest person you know" },
-  { id: "t41", text: "A trend you hope disappears" },
-  { id: "t32", text: "Pitch a habit you swear by" },
-  { id: "t128", text: "Pitch a fairer way to queue" },
-  { id: "t56", text: "Pitch your favourite season" },
-];
-/** He says he is picking two, so it stops twice: on the easy one, and then on theirs, which are the two they are about to be offered. */
-export function reelFor(goal: Answers["goal"]): { topics: readonly { id: string; text: string }[]; stops: readonly [easy: number, real: number] } {
-  const { easy, real } = startsFor(goal);
-  const it = ({ topic, label }: Start) => ({ id: topic, text: label });
-  return { topics: [...PASSING.slice(0, 7), it(easy), ...PASSING.slice(7, 10), it(real), ...PASSING.slice(10)], stops: [7, 11] };
-}
-
 /* ------------------------------------------------------------------ the reminder */
 
 /** The hour a yes sets, and Settings shows as "6 to 8 pm" (lib/time-label.ts). */
@@ -169,11 +143,10 @@ export function knock({ hour = KNOCK_HOUR, quietFrom, quietTo, now }: { hour?: n
 
 /* ---------------------------------------------------------------------- the sums */
 
-const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-/** Seven days of what they just said they would do, counting today. */
-export const inAWeek = (minutes: Daily, now: Date) => ({
-  say: `##${minutes * 7} minutes## out loud by ${WEEK[(now.getDay() + 6) % 7]}.`,
-  days: WEEK.map((_, i) => WEEK[(now.getDay() + i) % 7]),
-});
-/** Three months of it: a minute is a groove, and forty five fill a record (lib/record.ts). */
-export const inThreeMonths = (minutes: Daily) => ({ minutes: minutes * 90, records: { 1: "two", 2: "four", 3: "six" }[minutes] });
+/** Three months of it, from today: a minute is a groove, and forty five of them fill a record (lib/record.ts PER_RECORD, held by the test). */
+const MONTHS_3 = 90, A_RECORD = 45;
+export function inThreeMonths(minutes: Daily, now: Date): { minutes: number; records: number; say: string } {
+  const all = minutes * MONTHS_3, records = all / A_RECORD;
+  const by = new Date(now.getFullYear(), now.getMonth(), now.getDate() + MONTHS_3).toLocaleDateString("en-AU", { day: "numeric", month: "long" });
+  return { minutes: all, records, say: `${minutes} minute${minutes > 1 ? "s" : ""} a day.\nThat’s ${records} records of you by ${by.replace(" ", "\u00a0")}.` };
+}

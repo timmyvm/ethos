@@ -1,25 +1,26 @@
 /**
  * What Upload (app/upload/page.tsx) can take, and what it says when a file does
- * not come back scored. Every way it can go wrong is here, in the ledger's
- * register (COPY-RULES): what happened, that their file is safe where it is,
- * and one thing to do.
+ * not come back scored. Every way it can go wrong is here: what happened, as the
+ * title, and one line of what it means and what to do. Who he is about it, and the
+ * one thing on the key that would help, are with the words, so no two of them can
+ * say the same thing and offer another.
  *
  * Vercel refuses a request body over 4.5MB before the scoring function
  * runs (413, FUNCTION_PAYLOAD_TOO_LARGE, a body that is not JSON), so
- * the 25MB the page used to promise ended in "The scoring server didn't
- * answer." after the whole file had gone up. 4MB leaves room for the
- * form's other fields.
+ * the 25MB the page used to promise ended in no answer at all after the
+ * whole file had gone up. 4MB leaves room for the form's other fields.
  */
 import { ACCOUNT_WAY } from "./account-way";
 import { limitWindow, reopensAt } from "./take-outcome";
+import { backAt, clockTime } from "./time-label";
 
 export const UPLOAD_MAX_MB = 4;
 
 /**
  * The scoring function has 60 seconds of wall time (its own maxDuration;
- * Whisper is cut off at 50, docs/scale/audit.md M7), and Whisper on a long
- * meeting blows straight through it. So a file is held to its length before it
- * is sent, with the honest reason.
+ * Whisper is cut off at 50, docs/scale/audit.md M7), and a long meeting takes
+ * Whisper longer than that. So a file is held to its length before it is sent,
+ * with the honest reason.
  */
 export const UPLOAD_MAX_MINUTES = 6;
 
@@ -33,27 +34,24 @@ export function uploadTooLong(seconds: number): boolean {
   return seconds > UPLOAD_MAX_MINUTES * 60;
 }
 
+/** What it asks for, before a file is chosen. */
+export const UPLOAD_ASK = { title: "One you made earlier", body: `A voice memo, a run-through, a bit of a meeting. Up to ${UPLOAD_MAX_MINUTES}\u00a0minutes and ${UPLOAD_MAX_MB}\u00a0MB.` };
+
 export interface UploadProblem {
   /** what happened, as a title */
   title: string;
-  /** what it means for the file, and what to do about it */
+  /** what it means, and what to do about it */
   body: string;
-  /** the same file can go again from here */
-  again: boolean;
-  /** any other file would meet the same answer, so another is not offered */
-  any?: boolean;
-  /** when it would not: until then the key is down and says so, and then the file goes by itself */
-  at?: Date | null;
-  /** the limit is the one everybody without an account shares, and making one is the way on */
-  account?: boolean;
-  /** which of the two limits it is over: that number turns red */
-  over?: "size" | "length";
+  /** neutral: it is about the file. asleep: he has had enough for now. unplugged: it never got to him. */
+  pose: "neutral" | "asleep" | "unplugged";
+  /** The one thing that would help: another file, this one again, or an account. Where nothing would until later, the way back is all there is. */
+  helps: "another" | "again" | "account" | "later";
 }
 
 /** "4.3 MB", "11 MB": rounded up, so a file that is over never reads as one that is not. */
 export function megabytes(bytes: number): string {
   const n = bytes / MB;
-  return `${n < 10 ? Math.ceil(n * 10) / 10 : Math.ceil(n)} MB`;
+  return `${n < 10 ? Math.ceil(n * 10) / 10 : Math.ceil(n)}\u00a0MB`;
 }
 
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
@@ -62,45 +60,44 @@ const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.fl
 export function tooBig(bytes: number | null): UploadProblem {
   return {
     title: bytes === null ? "That one’s too big" : `That one’s ${megabytes(bytes)}`,
-    body: `${UPLOAD_MAX_MB} MB is the most that can be sent. Trim it, or send only the sound.`,
-    again: false,
-    over: "size",
+    body: `${bytes === null ? `${UPLOAD_MAX_MB}\u00a0MB` : UPLOAD_MAX_MB} is the most. Trim it, or send only the sound.`,
+    pose: "neutral",
+    helps: "another",
   };
 }
 
 export function tooLong(seconds: number): UploadProblem {
-  return {
-    title: `That one’s ${clock(seconds)} long`,
-    body: `${UPLOAD_MAX_MINUTES} minutes is the most that can be scored. Trim it to the part you spoke.`,
-    again: false,
-    over: "length",
-  };
+  return { title: `That one’s ${clock(seconds)}\u00a0long`, body: `${UPLOAD_MAX_MINUTES}\u00a0minutes is the most. Trim it to the part you spoke.`, pose: "neutral", helps: "another" };
 }
 
-const SAFE = "Your file is still on this device.";
+/** True on a phone and on a laptop. */
+const STILL_THERE = "It’s still where you left it.";
 
-/** With no internet: before a file is chosen, with one in hand, and once there is some again. */
-export const OFFLINE: UploadProblem = { title: "You’re offline", body: "Uploading needs the internet. This comes back when you do.", again: false };
-export const HELD: UploadProblem = { title: "You’re offline", body: `${SAFE} Send it when you’re back.`, again: true, any: true };
-export const BACK: UploadProblem = { title: "You’re back online", body: "Your file is still here, ready to go.", again: true };
+/** The network went with a file in hand: it can go the moment there is one again. */
+export const HELD: UploadProblem = { title: "It didn’t get to me", body: `${STILL_THERE} Send it again once you’re online.`, pose: "unplugged", helps: "again" };
+
+/** "after 3:41 pm", "tomorrow after 7:24 am", "after midnight" */
+const after = (at: Date, now: Date, say: (d: Date) => string) => backAt(at, now, say).replace(/\bat /, "after ");
 
 /** A send that did not come back scored, by its status and what the route said, if it said anything. */
-export function sendProblem({ status, data, online, now = new Date() }: { status: number; data?: unknown; online: boolean; now?: Date }): UploadProblem {
+export function sendProblem({ status, data, online, now = new Date(), say = clockTime }: { status: number; data?: unknown; online: boolean; now?: Date; /** the time, as this phone says it */ say?: (d: Date) => string }): UploadProblem {
   const said = (data ?? {}) as { error?: unknown; unheard?: unknown; guestFull?: unknown; retryAfterS?: number };
   const reason = typeof said.error === "string" && said.error ? said.error : null;
   if (status === 0 && !online) return HELD;
   /* a guest's file has its own ceiling, and the way past it is in the route's own words */
-  if (status === 413) return reason && /account/i.test(reason) ? { ...tooBig(null), body: reason } : tooBig(null);
-  if (said.unheard === true) return { title: "Nobody’s talking in that one", body: "Ethos couldn’t hear any words in it. Try another file.", again: false };
+  if (status === 413) return reason && /account/i.test(reason) ? { ...tooBig(null), body: reason, helps: "account" } : tooBig(null);
+  if (said.unheard === true) return { title: "Nobody’s talking in that one", body: "I went through all of it and never heard a word.", pose: "neutral", helps: "another" };
   if (status === 429) {
+    if (reason && (said.guestFull === true || reason.endsWith(ACCOUNT_WAY))) return { title: "Full for now", body: reason, pose: "neutral", helps: "account" };
     const at = reopensAt(said.retryAfterS, now);
-    if (reason && (said.guestFull === true || reason.endsWith(ACCOUNT_WAY))) return { title: "Full for now", body: reason, again: true, any: true, at, account: true };
-    if (!at) return { title: "Not just yet", body: reason ?? "That’s a lot of recordings at once. Try again in a while.", again: true, any: true };
-    return { title: limitWindow(data) === "day" ? "That’s today’s limit" : "That’s a lot in one hour", body: "Your file is still here. Keep this screen open and it goes by itself.", again: true, any: true, at };
+    return {
+      title: !at ? "Not just yet" : limitWindow(data) === "day" ? "That’s today’s limit" : "That’s a lot in one hour",
+      body: `Choose it again ${at ? after(at, now, say) : "in a while"}. ${STILL_THERE}`,
+      pose: "asleep",
+      helps: "later",
+    };
   }
-  if (status === 400 || status === 422) return { title: "That one won’t open", body: reason ?? "The sound in it couldn’t be read. Try another file.", again: false };
-  if (status === 504 || (status === 502 && !reason)) {
-    return { title: "It took too long", body: `Files under about ${UPLOAD_MAX_MINUTES} minutes work. Trim it, or send it again.`, again: true };
-  }
-  return { title: "It didn’t come back", body: `${reason ?? "The scoring server didn’t answer."} ${SAFE}`, again: true };
+  if (status === 400 || status === 422) return { title: "That one won’t open", body: "I couldn’t read the sound in it.", pose: "neutral", helps: "another" };
+  if (status === 504 || (status === 502 && !reason)) return { title: "It took too long", body: `Under about ${UPLOAD_MAX_MINUTES}\u00a0minutes works best. ${STILL_THERE}`, pose: "unplugged", helps: "again" };
+  return { title: "It didn’t come back", body: STILL_THERE, pose: "unplugged", helps: "again" };
 }

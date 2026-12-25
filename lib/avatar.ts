@@ -138,22 +138,28 @@ export function samePhoto(a: string | null | undefined, b: string | null | undef
   return a.split("?")[0] === b.split("?")[0];
 }
 
-/** Every string the photo says, in one place (COPY-RULES). */
+/** Every string the photo says, in one place (COPY-RULES). What went wrong stands where one line of small words was, with its door after it, so each is as short as it can be. */
 export const AVATAR_COPY = {
-  /** The coin's name when there is no photo yet. */
+  /** The empty coin among the six. */
   add: "Add a photo",
-  choose: "Choose a new photo",
-  remove: "Remove photo",
+  choose: "Choose another photo",
+  remove: "Remove your photo",
+  removeAsk: "Remove your photo?",
+  /** what is on them then: their initial, or the picture they have on already */
+  removeWorn: "It’s deleted, and your initial takes its place.",
+  removeOther: "It’s deleted. The picture you have on stays.",
   saving: "Saving your photo…",
   /** 400, 413, 415: what was picked is not a photo Ethos can use. */
-  notPhoto: "That file isn’t a photo.",
-  /** 503: the bucket's migration is not applied yet. */
-  notYet: "Photos aren’t on yet.",
+  notPhoto: "That isn’t a photo.",
+  /** 503: there is nowhere to keep one. */
+  notYet: "Photos can’t be saved just now.",
   /** 429: past the hour's allowance (lib/rate-limit.ts `avatar`). */
-  tooMany: "Too many photos for now. Try again in an hour.",
+  tooMany: "Too many for now. Wait an hour.",
   failed: "Your photo didn’t save.",
-  removeFailed: "Your photo wasn’t removed.",
-  expired: "You’re signed out. Sign in, then try again.",
+  removeFailed: "Your photo wasn’t removed. Try again.",
+  expired: "You’re signed out.",
+  /** A choice that did not reach the account: the account's own is put back. */
+  notWorn: "Your picture didn’t save.",
 } as const;
 
 /** What the server's answer to a save means for the person, in AVATAR_COPY's words. */
@@ -166,18 +172,19 @@ export function avatarError(status: number): string {
 }
 
 /**
- * The one door under a failed line, and what it does: the same photo
- * sent again, a new one picked, the removal again, or none where a tap
- * now could not help (photos not on yet, the hour's allowance spent, a
- * session to sign in to, each line saying what to do). Never the same
- * unusable file again (#485 review: "That file isn't a photo" offered
- * "Try again" on the file it had just refused).
+ * The one door after a failed line, and what it does: the same photo sent
+ * again, a new one picked, the same picture put on again, signing in, or none
+ * where a press now could not help (nowhere to keep one, the hour's allowance
+ * spent). Never the same unusable file again (#485 review: "That file isn't a
+ * photo" offered "Try again" on the file it had just refused). A photo that
+ * was not removed says so on the question it was asked on.
  */
-export type AvatarRetry = { label: "Try again" | "Choose another"; does: "again" | "choose" | "remove" } | null;
+export type AvatarRetry = { label: "Try again" | "Choose another" | "Sign in"; does: "again" | "choose" | "wear" | "signin" } | null;
 
 export function avatarRetry(error: string): AvatarRetry {
   if (error === AVATAR_COPY.failed) return { label: "Try again", does: "again" };
-  if (error === AVATAR_COPY.removeFailed) return { label: "Try again", does: "remove" };
+  if (error === AVATAR_COPY.notWorn) return { label: "Try again", does: "wear" };
   if (error === AVATAR_COPY.notPhoto) return { label: "Choose another", does: "choose" };
+  if (error === AVATAR_COPY.expired) return { label: "Sign in", does: "signin" };
   return null;
 }

@@ -9,16 +9,12 @@ import {
   everyLine,
   fillerTrend,
   OKAY_AT,
-  rowsHeadline,
   STRONG_AT,
-  STRONG_PHRASE,
-  type DimensionRow,
 } from "./dimension-rows";
 import * as dimensionRowsModule from "./dimension-rows";
 import { PACE_ZONE as HEARD } from "./glance";
 import { ethosIndex, INDEX_WEIGHTS } from "./index-score";
 import { levelCost } from "./traits";
-import { placeWords } from "./trait-readings";
 
 const tier1 = { pause: 72, fillers: 55, repairs: 66, pace: 93, range: 66 };
 const tier2 = {
@@ -118,59 +114,6 @@ describe("no foot under the rows (#484): the Index is said once, at the top", ()
   });
 });
 
-describe("one headline in words, the numbers under it (#471, plan §7)", () => {
-  const row = (key: DimensionRow["key"], score: number): DimensionRow => {
-    const all = dimensionRows({ pause: 0, fillers: 0, repairs: 0, pace: 0, range: 0 }, {
-      structure: { score: 0 },
-      credibility: { score: 0 },
-      engagement: { score: 0 },
-      confidence: { score: 0 },
-    });
-    const r = all.find((x) => x.key === key)!;
-    return { ...r, score, band: bandOf(score) };
-  };
-
-  it("leads with the two strongest as what you did, then the one to work on", () => {
-    const rows = [row("pause", 20), row("fillers", 60), row("structure", 86), row("confidence", 81), row("pace", 74)];
-    expect(rowsHeadline(rows)).toBe("You got to the point and sounded steady. Pausing is the one to work on.");
-  });
-
-  it("names the lowest as the most room when nothing is under half", () => {
-    expect(rowsHeadline([row("pace", 93), row("range", 66), row("fillers", 72)])).toBe(
-      "You spoke at a good pace and kept fillers down. The most to gain is in Variety."
-    );
-  });
-
-  it("never says fillers were kept out of a take that had some (#471 review)", () => {
-    // Strong is up to 2.4 fillers a minute, so a Strong row can sit over
-    // "2 in 60 seconds": the words may say down, never out or none.
-    expect(STRONG_PHRASE.fillers).not.toMatch(/\b(out|no|none|zero|free)\b/);
-  });
-
-  it("says only the one to work on when nothing is Strong", () => {
-    expect(rowsHeadline([row("pause", 20), row("fillers", 55)])).toBe("Pausing is the one to work on.");
-  });
-
-  it("says when every row is Strong", () => {
-    expect(rowsHeadline([row("pace", 93), row("repairs", 90), row("fillers", 80)])).toBe(
-      "You spoke at a good pace and finished your sentences. Strong on all 3."
-    );
-  });
-
-  it("names only rows that are on the card under it", () => {
-    const rows = dimensionRows(tier1, tier2);
-    expect(rowsHeadline(rows)).toBe("You spoke at a good pace and paused between sentences. The most to gain is in Fillers.");
-    expect(rowsHeadline([])).toBe("");
-  });
-
-  it("follows the copy rules: no dash, no full stop missing", () => {
-    for (const line of [rowsHeadline(dimensionRows(tier1, tier2)), rowsHeadline(dimensionRows(tier1, null))]) {
-      expect(line).not.toMatch(/—|–/);
-      expect(line.endsWith(".")).toBe(true);
-    }
-  });
-});
-
 describe("a count as people feel it (#471, plan §7)", () => {
   it("says how often, not the rate", () => {
     expect(everyLine(4, 62)).toBe("about one every 15 seconds");
@@ -187,30 +130,6 @@ describe("a count as people feel it (#471, plan §7)", () => {
   });
 });
 
-describe("a percentile says what it is against and which way is up (#471)", () => {
-  it("says where you sit in words, the right way up for every trait", () => {
-    const place = (id: Parameters<typeof placeWords>[0]["id"], percentile: number) => placeWords({ id, percentile }).split(",")[0];
-    expect(place("fillers", 93)).toBe("Fewer ums and uhs than 93 in 100 speakers");
-    expect(place("repairs", 60)).toBe("Fewer sentence restarts than 60 in 100 speakers");
-    expect(place("pause", 58)).toBe("More pauses between sentences than 58 in 100 speakers");
-    expect(place("range", 68)).toBe("More varied words than 68 in 100 speakers");
-    expect(place("pace", 72)).toBe("Nearer the middle of 130 to 160 than 72 in 100 speakers");
-  });
-
-  it("never claims everyone or no one", () => {
-    expect(placeWords({ id: "fillers", percentile: 100 })).toContain("than 99 in 100");
-    expect(placeWords({ id: "fillers", percentile: 0 })).toContain("than 1 in 100");
-  });
-
-  it("names the research in the same sentence, and stays honest that it is an estimate", () => {
-    for (const id of ["fillers", "repairs", "pause", "range", "pace"] as const) {
-      const line = placeWords({ id, percentile: 80 });
-      expect(line).toMatch(/ speakers, estimated from published research\.$/);
-      expect(line).not.toMatch(/leaderboard|rank|users/i);
-    }
-  });
-});
-
 describe("the trend in words, with its numbers (#471, plan §7)", () => {
   const SAID =
     "The best part of my week was a long walk by the river with my sister after work on Friday, talking about nothing much at all.";
@@ -223,27 +142,13 @@ describe("the trend in words, with its numbers (#471, plan §7)", () => {
   ];
   const at = new Date(Date.UTC(2026, 10, 15, 9));
 
-  it("says this take against the first week's median, in words then numbers", () => {
-    expect(fillerTrend({ reps: week, complete: true, now: { fillerCount: 4, durationS: 62 }, at })).toBe(
-      "About half your first week’s fillers a minute: 3.9, from 7."
-    );
-    expect(fillerTrend({ reps: week, complete: true, now: { fillerCount: 1, durationS: 60 }, at })).toBe(
-      "Under a third of your first week’s fillers a minute: 1, from 7."
-    );
-    expect(fillerTrend({ reps: week, complete: true, now: { fillerCount: 5, durationS: 60 }, at })).toBe(
-      "Fewer than your first week’s fillers a minute: 5, from 7."
-    );
-    expect(fillerTrend({ reps: week, complete: true, now: { fillerCount: 7, durationS: 60 }, at })).toBe(
-      "About your first week’s fillers a minute: 7, from 7."
-    );
-    expect(fillerTrend({ reps: week, complete: true, now: { fillerCount: 10, durationS: 60 }, at })).toBe(
-      "More than your first week’s fillers a minute: 10, from 7."
-    );
-  });
-
-  it("compares a minute with a minute, whatever each take's length", () => {
-    // 4 fillers in 30 seconds is 8 a minute, not "fewer" than 7.
-    expect(fillerTrend({ reps: week, complete: true, now: { fillerCount: 4, durationS: 30 }, at })).toMatch(/^About your first week’s/);
+  it("says a minute of this one beside a minute of the median one then, and lets them see which way that is", () => {
+    const said = (fillerCount: number, durationS = 60) => fillerTrend({ reps: week, complete: true, now: { fillerCount, durationS }, at });
+    expect(said(4, 62)).toBe("That’s 3.9 a minute. It was 7 in your first week.");
+    expect(said(10)).toBe("That’s 10 a minute. It was 7 in your first week.");
+    expect(said(0)).toBe("Not one. It was 7 a minute in your first week.");
+    // A minute with a minute, whatever each one's length: 4 fillers in 30 seconds is 8.
+    expect(said(4, 30)).toBe("That’s 8 a minute. It was 7 in your first week.");
   });
 
   it("says nothing where it would not be honest", () => {
@@ -261,11 +166,9 @@ describe("the trend in words, with its numbers (#471, plan §7)", () => {
   });
 
   it("says nothing of a take too short to score, which measured nothing (#471 review)", () => {
-    // 0 fillers in 9 seconds is no reading, so never "Under a third".
+    // 0 fillers in 9 seconds is no reading, so never "Not one".
     expect(fillerTrend({ reps: week, complete: true, now: { fillerCount: 0, durationS: 9, scorable: false }, at })).toBeNull();
-    expect(fillerTrend({ reps: week, complete: true, now: { fillerCount: 4, durationS: 62, scorable: true }, at })).toMatch(
-      /^About half/
-    );
+    expect(fillerTrend({ reps: week, complete: true, now: { fillerCount: 4, durationS: 62, scorable: true }, at })).toMatch(/^That’s 3\.9 a minute/);
   });
 });
 

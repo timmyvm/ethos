@@ -1,25 +1,26 @@
 "use client";
 
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type AnimationEvent, type FormEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { useAppleSignIn } from "@/components/AppleButton";
-import { NewPasswordField, PASSWORD_HELP, ShowPassword, useHidOnSubmit } from "@/components/NewPassword";
+import { NewPasswordField, PASSWORD_HELP, ShowPassword, passwordWants, useHidOnSubmit } from "@/components/NewPassword";
 import { TermsLine } from "@/components/TermsLine";
-import { AuthPage } from "@/components/auth/AuthPage";
+import { AuthPage, HIS } from "@/components/auth/AuthPage";
 import { Counting, Inbox } from "@/components/auth/Inbox";
 import { ItsYours } from "@/components/auth/ItsYours";
-import { AtStake, Signed, theirsFrom, type Theirs } from "@/components/auth/Made";
-import { Ways } from "@/components/auth/Ways";
+import { Signed, theirsFrom, type Theirs } from "@/components/auth/Made";
+import { Ways, WaysLine, waysWrong } from "@/components/auth/Ways";
+import { Demos } from "@/components/demos/Demos";
 import { Key, KeyLink } from "@/components/press/Key";
-import { Stand } from "@/components/press/Stand";
 import { Address } from "@/components/settings/Address";
 import { Field } from "@/components/ui/Field";
 import { Skeleton, SkeletonRegion } from "@/components/ui/Skeleton";
 import { problemMailto } from "@/content/settings-help";
 import { readAccountState, wayBack } from "@/lib/account-gate";
-import { AGE_STOP, readUnderAge } from "@/lib/age-gate";
+import { readUnderAge } from "@/lib/age-gate";
 import { googleOffered } from "@/lib/apple-auth";
 import {
   EXISTING_COPY,
@@ -38,13 +39,13 @@ import {
   type SessionState,
 } from "@/lib/auth";
 import { NOTE_EVENT, landAfterAuth, noteFor } from "@/lib/auth-landing";
-import { LETTER, PICKED_IT, WELCOME_BACK, WENT_AGAIN, askWords, called, comesWith, waysWords } from "@/lib/auth-words";
+import { ASK, GOOGLE_ELSEWHERE, LETTER, PICKED_IT, WELCOME_BACK, WENT_AGAIN, called, comesWith, waysWords } from "@/lib/auth-words";
 import { goBack, pathUnder } from "@/lib/back";
 import { fetchReps, heldReps } from "@/lib/client-data";
 import { emailAsked } from "@/lib/email-asked";
-import { GOOGLE_IN_BROWSER } from "@/lib/in-app";
 import { legalHref } from "@/lib/legal-href";
 import { firstRun } from "@/lib/onboarding";
+import { passwordState } from "@/lib/password";
 import { onSeenAgain } from "@/lib/seen-again";
 import { phoneStore } from "@/lib/store";
 import { curly } from "@/lib/typeset";
@@ -54,6 +55,9 @@ import { useGoogleSignIn } from "@/lib/use-oauth-return";
 import { authHref, nextFrom, onwardLink, useNextPath } from "@/lib/use-paywall-return";
 import { AGAIN_MS, useSecondsLeft } from "@/lib/use-seconds-left";
 import { walkOnlyHere } from "@/lib/walk-carry";
+
+/** Only for a phone that has said it is under 16. */
+const Shut = dynamic(() => import("@/components/auth/Shut").then((m) => m.Shut), { ssr: false });
 
 /**
  * How long it waits for the session and this phone's recordings before it draws
@@ -101,8 +105,6 @@ export function AuthForm({ mode }: { mode: "signup" | "signin" }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [errorField, setErrorField] = useState<"email" | "password" | null>(null);
-  /** a password was tried and did not open anything: the other ways in come up under the form */
-  const [tried, setTried] = useState(false);
   const [sent, setSent] = useState<Sent | null>(null);
   /** the page they came back to still has the field under it, in this phone's history */
   const overTheField = useRef(false);
@@ -278,7 +280,9 @@ export function AuthForm({ mode }: { mode: "signup" | "signin" }) {
    */
   const signingIn = mode === "signup" && existing !== null;
   const asksPassword = !emailOnly || signingIn;
-  const up = filled || (email.trim() !== "" && (!asksPassword || password !== ""));
+  /** a password that is being made here, and has a rule to keep (lib/password.ts) */
+  const making = mode === "signup" && !emailOnly && !signingIn;
+  const up = filled || (email.trim() !== "" && (!asksPassword || (making ? passwordState(password, email) === "good" : password !== "")));
 
   function changeEmail(value: string) {
     touched.current = true;
@@ -335,9 +339,8 @@ export function AuthForm({ mode }: { mode: "signup" | "signin" }) {
     if (await goesOn(result)) return;
     setBusy(false);
     if (!result.ok) {
-      /* The wrong password, as far as anybody can know. Many who made their account with Google never had one, so that comes up under the form. */
+      /* The wrong password, as far as anybody can know. */
       const pair = result.error === WRONG_PAIR || result.error === EXISTING_COPY.mismatch;
-      setTried(pair);
       if (result.existing) {
         setExisting(address.trim().toLowerCase());
         // The password typed is not that account's: an empty field to try again in.
@@ -367,26 +370,20 @@ export function AuthForm({ mode }: { mode: "signup" | "signin" }) {
   }
 
   if (underAge && mode === "signup") {
-    return (
-      <AuthPage title={AGE_STOP.title} line={AGE_STOP.line} onBack={leave} foot={<KeyLink href="/about">{AGE_STOP.action}</KeyLink>}>
-        <Stand pose="hello" />
-      </AuthPage>
-    );
+    return <Shut onBack={leave} />;
   }
 
-  /* Demos is on his line and the question is asked before anything is known; only what there is to press waits. A sign-up has three different questions, so it waits for the words as well. */
+  /* The question is asked, he is on the key, and everything there is to press is where it will be, down and grey. A sign-up has three different questions, so its words are still on their way. */
   if (!ready) {
+    const down = <Ways apple={{ ...apple, pending: false }} google={{ ...google, pending: false }} showGoogle={showGoogle} email={{ press: () => {} }} waiting />;
     const words = waysWords("signin", null);
     return mode === "signin"
-      ? <AuthPage busy title={words.title} line={words.line} onBack={leave} footHidden foot={<Key tone="quiet">Create an account</Key>}><Stand pose="hello" /></AuthPage>
+      ? <AuthPage busy title={words.title} line={<WaysLine wrong={null}>{words.line}</WaysLine>} onBack={leave} stands={<Demos pose="hello" size={HIS} arrive />} foot={<>{down}<Key tone="quiet" disabled>Create an account</Key></>} />
       : (
-        <AuthPage busy title={<span className="sr-only">Create your account</span>} onBack={leave}>
-          <SkeletonRegion label="Loading" className="flex-none">
-            <Skeleton className="h-9 w-3/5" />
-            <Skeleton className="mt-3 h-5 w-4/5" />
-            <Skeleton rounded="rounded-full" className="mx-auto mt-8 aspect-square w-[min(286px,34cqh)]" />
-          </SkeletonRegion>
-        </AuthPage>
+        <AuthPage busy onBack={leave} stands={null} foot={<>{down}<Key tone="quiet" disabled>I already have an account</Key></>}
+          title={<SkeletonRegion label="Create your account"><Skeleton type="under" lines={["84%"]} /></SkeletonRegion>}
+          line={<Skeleton type="tip" lines={["72%"]} />}
+        />
       );
   }
 
@@ -396,26 +393,27 @@ export function AuthForm({ mode }: { mode: "signup" | "signin" }) {
     const signInHere = withEmail(authHref("signin", next), sent.to);
     return (
       <Inbox
-        subject={LETTER.confirm}
+        to={sent.to}
+        onFix={edit}
         note={sent.note}
         asked={sent.at}
         onAgain={sendAgain}
         went={WENT_AGAIN.letter}
         onBack={() => (overTheField.current ? goBack() : leave())}
-        /* In another app's browser the way on is the link, so the sign-in here is the quiet second door, never the screen's one key pointing the other way (review R1-5). */
-        action={sent.thenSignIn && inApp !== null && !sent.resent ? null : sent.thenSignIn ? { href: signInHere, label: "Sign in" } : { href: "/", label: "Back to Today" }}
-        quiet={sent.thenSignIn && inApp !== null && !sent.resent ? { href: signInHere, label: "Or sign in here" } : undefined}
+        inside={inApp !== null}
+        /* In another app's browser the way on is the link, so the sign-in here is never the screen's one orange key pointing the other way (review R1-5). */
+        onward={sent.thenSignIn ? { href: signInHere, label: inApp !== null && !sent.resent ? "Sign in here" : "Sign in" } : { href: "/", label: "Back to Today" }}
+        thenSignIn={sent.thenSignIn}
+        /* The account was there already and never confirmed (#426): its own link, again, and then the sign-in. */
+        said={sent.resent ? "had an account that was never confirmed. Its link is on its way again." : undefined}
       >
-        {sent.resent
-          /* The account was there already and never confirmed (#426): its own link, again, and then the sign-in. */
-          ? <><Address onFix={edit}>{sent.to}</Address> has an account that was never confirmed, so we’ve sent its link again. Open it, then sign in.</>
-          : <>A link is on its way to <Address then="." onFix={edit}>{sent.to}</Address>{" "}
-              {/* The app's own links open in Safari, so what they do there ends here (components/EmailWatch.tsx). */}
-              {emailOnly ? <>{native ? "Open it, pick a password, then come back here." : "Open it and pick a password."}{m ? ` ${m.Your}\u00a0${m.is}\u00a0safe.` : ""}</>
-                /* Inside another app's browser, Mail opens the link in the phone's own, and the walk rides in it (lib/walk-carry.ts): that is where they carry on. */
-                : inApp !== null ? "Open it and you carry on in your browser."
-                : sent.thenSignIn ? "Open it, then sign in."
-                : "Open it and your account is live."}</>}
+        {/* The app's own links open in Safari, so what they do there ends here (components/EmailWatch.tsx). */}
+        {sent.resent ? "Open it, then sign in."
+          : emailOnly ? <>{native ? "Open it, pick a password, then come back here." : "Open it and pick a password."}{m ? ` ${m.Your}\u00a0${m.is}\u00a0safe.` : ""}</>
+          /* Inside another app's browser, Mail opens the link in the phone's own, and the walk rides in it (lib/walk-carry.ts): that is where they carry on. */
+          : inApp !== null ? "Open it and you carry on in your browser."
+          : sent.thenSignIn ? "Open it, then sign in."
+          : "Open it and your account is live."}
       </Inbox>
     );
   }
@@ -423,106 +421,114 @@ export function AuthForm({ mode }: { mode: "signup" | "signin" }) {
   const door = mode === "signin"
     ? <KeyLink tone="quiet" href={authHref("signup", next)}>Create an account</KeyLink>
     : <KeyLink tone="quiet" href={authHref("signin", next)}>I already have an account</KeyLink>;
-  /* #446, #543: what an account agrees to, before it is made. */
-  const terms = mode === "signup" ? <TermsLine className="auth-terms" termsHref={legalHref("/terms", "signup", next)} privacyHref={legalHref("/privacy", "signup", next)} /> : null;
+  /* #446, #543: what an account agrees to, before it is made: small print that belongs to the words, never between somebody and the key. */
+  const terms = (within = false) => (mode === "signup" ? <TermsLine within={within} className="auth-terms" termsHref={legalHref("/terms", "signup", next)} privacyHref={legalHref("/privacy", "signup", next)} /> : null);
 
   if (social && !straight && place === "") {
     const words = waysWords(mode, theirs, lost && showGoogle);
     return (
-      <AuthPage title={words.title} line={words.line} onBack={leave} foot={<>{terms}<Ways apple={apple} google={google} showGoogle={showGoogle} onEmail={() => { flushSync(() => go("#email")); emailRef.current?.focus(); }} />{door}</>}>
-        {theirs ? <Signed theirs={theirs} /> : <Stand pose={mode === "signin" ? "hello" : "speak"} />}
+      <AuthPage
+        title={words.title}
+        line={<WaysLine wrong={waysWrong(apple, google)}>{words.line}</WaysLine>}
+        onBack={leave}
+        stands={theirs ? <Signed theirs={theirs} /> : <Demos pose={mode === "signin" ? "hello" : "speak"} size={HIS} arrive />}
+        foot={<><Ways apple={apple} google={google} showGoogle={showGoogle} email={{ press: () => { flushSync(() => go("#email")); emailRef.current?.focus(); } }} />{door}</>}
+      >
+        {terms()}
       </AuthPage>
     );
   }
-
-  const back = place === "" || straight ? leave : goBack;
-  const said: ReactNode = error === null ? null : existingLine(error, inApp !== null) === SIGN_IN_FAILED ? <SignInFailed /> : curly(existingLine(error, inApp !== null));
-  const onField = (field: "email" | "password") => (errorField === field ? said : undefined);
-  /** what went wrong and is no field's fault, or is about one that is not on this page: under the last of them, and none of them is marked */
-  const general = said && (errorField === null || (errorField === "password" && !asksPassword)) ? <p role="alert" id="form-error" className="pt-2 text-caption text-pretty text-bad-ink">{said}</p> : null;
-  const theirEmail = (
-    <Field
-      ref={emailRef}
-      id="email"
-      name="email"
-      label="Email"
-      named={emailOnly && !signingIn}
-      type="email"
-      /* "username", not "email": password managers key saved logins on it, and "email" offers contact cards (auth-7). */
-      autoComplete="username"
-      autoCapitalize="none"
-      spellCheck={false}
-      enterKeyHint={asksPassword ? "next" : "send"}
-      required
-      value={email}
-      onChange={(e) => changeEmail(e.target.value)}
-      onKeyDown={(e) => { if (e.key === "Enter" && asksPassword && password === "" && !filled) { e.preventDefault(); passwordRef.current?.focus(); } }}
-      placeholder="you@email.com"
-      error={onField("email")}
-    />
-  );
 
   /* A guest is asked for their email on its own: their record is in front of them, and
      the key is where the last screen's was. It is one form all the same, so an email that
      turns out to have an account, or stops having one as it is corrected, changes what is
      round the field and never the field itself: a cursor in it stays in it. */
-  const asking = emailOnly && !signingIn ? askWords(theirs) : null;
+  const asking = emailOnly && !signingIn;
+  const back = place === "" || straight ? leave : goBack;
+  const line = error === null ? null : existingLine(error, inApp !== null);
+  const said: ReactNode = line === null ? null : line === SIGN_IN_FAILED ? <SignInFailed /> : line === WRONG_PAIR ? <WrongPair email={email} /> : curly(line);
+  /* A refusal changes one place: the field it is about, its rim and the words under it. One that is no field's fault (the signal, the server), or is about a field that is not on this page, is said under the last of them, which is nearest to the key that was pressed. */
+  const last = asksPassword ? "password" : "email";
+  const at = errorField === "email" ? "email" : last;
+  const onField = (field: "email" | "password") => (at === field && said ? <span className="said-here">{said}</span> : undefined);
+  /* the room for it is under the last field all along, so when it comes nothing else moves: what a new password has to be stands there, or what making an account agrees to, or nothing */
+  const room = (field: "email" | "password") => (field === last ? <span className="said-here">{asking ? terms(true) : null}</span> : undefined);
+
+  /* Where Google works, for an account that already exists: the sign-in, or a sign-up that
+     met one. Never under a new account's form, and never on a sign-in this browser's own new
+     walk reached: the browser that line opens has none of the walk, so a new Google account
+     there starts at the door again, and the inbox link carries the walk instead (review R1-1, R2-4). */
+  const elsewhere = inApp !== null && ((mode === "signin" && !walkHere) || signingIn);
+  const wants = email.trim() === "" ? "Write your email" : making ? passwordWants(password, email) : "Write your password";
   return (
-    <form onSubmit={submit} noValidate onAnimationStart={theyFilledIt}>
-      <AuthPage
-        title={asking ? asking.title : signingIn ? EXISTING_COPY.title : mode === "signin" ? WELCOME_BACK : waysWords("signup", null).title}
-        line={asking ? asking.line : signingIn ? <span id="form-note" role="status">{curly(existingLine(EXISTING_COPY.ask, inApp !== null))}</span> : picked ? PICKED_IT : mode === "signin" && theirs ? waysWords("signin", theirs, lost && showGoogle && tried).line : undefined}
-        onBack={back}
-        foot={asking ? <>{terms}<Key type="submit" disabled={!up || left > 0} busy={busy}><Counting left={left}>Send me the link</Counting></Key>{door}</> : undefined}
-        after={asking ? undefined : <>
-          {/* Where Google works, for an account that already exists: the sign-in, or a
-              sign-up that met one. Never under a new account's form, and never on a
-              sign-in this browser's own new walk reached: the browser that line opens
-              has none of the walk, so a new Google account there starts at the door
-              again, and the inbox link carries the walk instead (review R1-1, R2-4). */}
-          {inApp !== null && ((mode === "signin" && !walkHere) || signingIn) && (
-            <p className="tip">{GOOGLE_IN_BROWSER}</p>
-          )}
-          {tried || signingIn ? <Ways apple={apple} google={google} showGoogle={showGoogle} /> : null}
-          {signingIn ? null : terms}
-          {signingIn ? null : door}
-        </>}
-      >
-        <div className="rise flex-none" style={{ marginTop: "min(20px, 2.4cqh)" }}>
-          {theirEmail}
-          {asking ? null : mode === "signup" && !signingIn ? (
-            /* A new password (#462): its outline closes as it grows, and one that everybody tries is said at once. */
-            <Field id="password" label="Password" className="mt-4">
-              <NewPasswordField inputRef={passwordRef} value={password} onChange={changePassword} email={email} error={onField("password")} help={PASSWORD_HELP} />
-            </Field>
-          ) : (
-            <Field
-              ref={passwordRef}
-              className="mt-4"
-              id="password"
-              name="password"
-              label="Password"
-              /* Recovery on the field it recovers (auth-16), with the address already in it. */
-              aside={<Link href={withEmail("/auth/forgot", email)} className="text-link">Forgot?</Link>}
-              type={shownCurrent ? "text" : "password"}
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              autoComplete="current-password"
-              enterKeyHint="go"
-              required
-              value={password}
-              onChange={(e) => changePassword(e.target.value)}
-              error={onField("password")}
-              end={<ShowPassword shown={shownCurrent} onToggle={() => setShownCurrent(!shownCurrent)} />}
-            />
-          )}
-          {general}
-          {asking ? null : <Key type="submit" className="mt-5" disabled={!up} busy={busy}>{signingIn || mode === "signin" ? "Sign in" : "Create my account"}</Key>}
-        </div>
-        {asking ? (theirs ? <Signed theirs={theirs} /> : <Stand pose="speak" />) : signingIn && theirs ? <AtStake theirs={theirs}>{comesWith(theirs, lost && showGoogle)}</AtStake> : null}
-      </AuthPage>
-    </form>
+    <AuthPage
+      onSubmit={submit}
+      onAnimationStart={theyFilledIt}
+      title={asking ? ASK.title : signingIn ? EXISTING_COPY.title : mode === "signin" ? WELCOME_BACK : waysWords("signup", null).title}
+      line={asking ? ASK.line
+        : signingIn ? <span id="form-note" role="status">{theirs ? comesWith(theirs, lost && showGoogle) : curly(existingLine(EXISTING_COPY.ask, inApp !== null))}</span>
+        : picked ? PICKED_IT
+        : mode === "signin" && theirs ? comesWith(theirs) : undefined}
+      onBack={back}
+      stands={theirs ? <Signed theirs={theirs} /> : undefined}
+      by={elsewhere ? GOOGLE_ELSEWHERE : undefined}
+      foot={<>
+        {signingIn ? <Ways apple={apple} google={google} showGoogle={showGoogle} /> : null}
+        <Key type="submit" disabled={!up || left > 0} wants={left > 0 ? undefined : wants} busy={busy}>
+          {asking ? <Counting left={left}>Send me the link</Counting> : signingIn || mode === "signin" ? "Sign in" : "Create my account"}
+        </Key>
+        {signingIn ? null : door}
+      </>}
+    >
+      <Field
+        ref={emailRef}
+        id="email"
+        name="email"
+        label="Email"
+        named={asking}
+        type="email"
+        /* "username", not "email": password managers key saved logins on it, and "email" offers contact cards (auth-7). */
+        autoComplete="username"
+        autoCapitalize="none"
+        spellCheck={false}
+        enterKeyHint={asksPassword ? "next" : "send"}
+        required
+        value={email}
+        onChange={(e) => changeEmail(e.target.value)}
+        onKeyDown={(e) => { if (e.key === "Enter" && asksPassword && password === "" && !filled) { e.preventDefault(); passwordRef.current?.focus(); } }}
+        placeholder="you@email.com"
+        error={onField("email")}
+        help={room("email")}
+      />
+      {asking ? null : making ? (
+        /* A new password (#462): its outline closes as it grows, and one that everybody tries is said at once. */
+        <Field id="password" label="Password">
+          <NewPasswordField inputRef={passwordRef} value={password} onChange={changePassword} email={email} error={at === "password" && said ? said : undefined} help={PASSWORD_HELP} />
+        </Field>
+      ) : (
+        <Field
+          ref={passwordRef}
+          id="password"
+          name="password"
+          label="Password"
+          /* Recovery on the field it recovers (auth-16), with the address already in it. */
+          aside={<Link href={withEmail("/auth/forgot", email)} className="text-link">Forgot?</Link>}
+          type={shownCurrent ? "text" : "password"}
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          autoComplete="current-password"
+          enterKeyHint="go"
+          required
+          value={password}
+          onChange={(e) => changePassword(e.target.value)}
+          error={onField("password")}
+          help={room("password")}
+          end={<ShowPassword shown={shownCurrent} onToggle={() => setShownCurrent(!shownCurrent)} />}
+        />
+      )}
+      {making ? terms() : null}
+    </AuthPage>
   );
 }
 
@@ -538,6 +544,14 @@ function useWayBack(next: string | null): () => void {
   };
 }
 
+const PRESSED_IN_A_LINE = "-my-3 inline-block py-3 font-semibold text-ink underline decoration-go decoration-2 underline-offset-4";
+
+/** An email and a password that open nothing (lib/auth.ts `WRONG_PAIR`): the last two words of it do what they say. */
+function WrongPair({ email }: { email: string }) {
+  const at = WRONG_PAIR.lastIndexOf("reset it");
+  return <>{curly(WRONG_PAIR.slice(0, at))}<Link href={withEmail("/auth/forgot", email)} className={PRESSED_IN_A_LINE}>reset it</Link>.</>;
+}
+
 /**
  * What a sign-in that failed for a reason Ethos can't name says (lib/auth.ts
  * `SIGN_IN_FAILED`): its "email us" is the door itself, a mail to Ethos that says
@@ -548,7 +562,7 @@ function SignInFailed() {
   return (
     <>
       {curly(SIGN_IN_FAILED.slice(0, at))}
-      <a data-look="auth-email-us" href={problemMailto("sign in")} className="-my-3 inline-block py-3 font-semibold text-ink underline decoration-go decoration-2 underline-offset-4">email us</a>
+      <a data-look="auth-email-us" href={problemMailto("sign in")} className={PRESSED_IN_A_LINE}>email us</a>
       {SIGN_IN_FAILED.slice(at + "email us".length)}
     </>
   );

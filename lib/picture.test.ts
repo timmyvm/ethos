@@ -2,13 +2,14 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { PictureChoices } from "@/components/picture/PictureChoices";
+import { PictureProblem, Tiles } from "@/components/picture/PictureChoices";
 import { PictureCoin } from "@/components/picture/PictureCoin";
 import type { PictureState } from "@/components/picture/usePicture";
 import { ItemArt } from "@/components/shop/ItemArt";
 import { SheetHead } from "@/components/ui/SheetHead";
 import { DEMOS_POSES } from "@/components/demos/rig";
 import {
+  DAY_OFF,
   DRAWN,
   HELLO,
   INITIAL,
@@ -228,78 +229,92 @@ describe("Demos in a coin", () => {
       expect(shop).toContain(`data-pose="${DRAWN[POSE_STAGE[id]].pose}"`);
       expect(shop).toMatch(/class="picture-coin/);
     }
+    /* a day off is one too: him asleep, on the one night blue it has everywhere */
     const freeze = renderToStaticMarkup(createElement(ItemArt, { id: "streak_freeze" }));
     expect(freeze).toContain('data-art="freeze"');
-    expect(freeze).not.toMatch(/picture-coin/);
+    expect(freeze).toContain('data-pose="asleep"');
+    expect(freeze).toContain(`background:${DAY_OFF.ground}`);
+    expect(readFileSync("components/press/art.tsx", "utf8")).toContain(`<circle cx="24" cy="24" r="24" fill="${DAY_OFF.ground}" />`);
+    expect(Object.values(DRAWN).map((d) => d.ground)).not.toContain(DAY_OFF.ground);
   });
 
-  it("stands the freeze bare in the poses' own space, with nothing behind it (#496)", () => {
-    for (const size of [56, 72]) {
-      const freeze = renderToStaticMarkup(createElement(ItemArt, { id: "streak_freeze", size }));
-      expect(freeze).toContain(`style="width:${size}px;height:${size}px"`);
-      expect(freeze).not.toMatch(/\bbg-|rounded-control|overflow-hidden/);
-      expect(renderToStaticMarkup(createElement(ItemArt, { id: POSES[0], size }))).toContain(`--coin:${size}px`);
-    }
+  it("is the size it is asked for, whatever is in it", () => {
+    for (const size of [56, 72]) for (const id of [POSES[0], "streak_freeze"]) expect(renderToStaticMarkup(createElement(ItemArt, { id, size })), id).toContain(`--coin:${size}px`);
   });
 });
 
 /*
- * The chooser (docs/duo/plan.md): every picture is a key with the picture on
- * it, the one they wear has changed colour, and a photo is one of them.
+ * The chooser: the six it can be, all in colour, each a tile as in the Shop.
+ * One they have not got was grey, with the Shop named in a line underneath.
  */
 describe("the choices, drawn", () => {
   const state = (over: Partial<PictureState> = {}): PictureState => ({
-    picture: { kind: "initial", letter: "T" }, shown: INITIAL, rows: [INITIAL, HELLO, "pose_speaking"], owned: new Set(["pose_speaking"]), photo: null, letter: "T", nameKnown: true, saving: false, error: null, retry: null,
-    choose: () => {}, pickPhoto: () => {}, removePhoto: () => {}, input: null, ...over,
+    picture: { kind: "initial", letter: "T" }, shown: INITIAL, rows: [INITIAL, HELLO, "pose_speaking"], owned: new Set(["pose_speaking"]), photo: null, photos: true, letter: "T", nameKnown: true, saving: false, error: null, retry: null,
+    choose: () => {}, pickPhoto: () => {}, removePhoto: async () => null, input: null, ...over,
   });
-  const drawn = (over?: Partial<PictureState>) => renderToStaticMarkup(createElement(PictureChoices, { state: state(over) }));
-  const words = (html: string) => html.replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<[^>]+>/g, "|").split("|").filter(Boolean);
-
-  const SIX = ["Add a photo", "Your initial", "Hello", "Talking", "On the clock", "Celebrating"];
+  const drawn = (over?: Partial<PictureState>) => renderToStaticMarkup(createElement(Tiles, { state: state(over), onClose: () => {} }));
+  const words = (html: string) => html.replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<[^>]+>/g, "|").split("|").map((w) => w.trim()).filter(Boolean);
+  const price = (id: string) => String(itemById(id)!.price);
   /** each tile's own opening tag, in the order they stand */
-  const tiles = (html: string) => [...html.matchAll(/<button[^>]*data-tile=""[^>]*>/g)].map((m) => m[0]);
+  const tiles = (html: string) => [...html.matchAll(/<(?:button|a|span)[^>]*class="choice tile"[^>]*>/g)].map((m) => m[0]);
 
   it("is six pictures in two rows whatever they have, and none of them moves when that changes", () => {
-    expect(words(drawn()).slice(0, 6)).toEqual(SIX);
-    expect(words(drawn({ rows: [INITIAL, HELLO], owned: new Set() })).slice(0, 6)).toEqual(SIX);
-    expect(words(drawn({ rows: [INITIAL, HELLO, ...POSES], owned: new Set(POSES) }))).toEqual(SIX);
-    expect(words(drawn({ photo: URL_A, rows: [PHOTO, INITIAL, HELLO, "pose_speaking"], shown: PHOTO })).slice(0, 6)).toEqual(["Your photo", ...SIX.slice(1)]);
-    expect(readFileSync("app/globals.css", "utf8")).toMatch(/\.picture-grid \{ display: grid; grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
+    const six = (over?: Partial<PictureState>) => { const html = drawn(over); expect(tiles(html)).toHaveLength(6); return words(html).slice(0, 6); };
+    expect(six()).toEqual(["Add a photo", "Your initial", "Hello", "Talking", price("pose_workout"), price("pose_celebrate")]);
+    expect(six({ rows: [INITIAL, HELLO], owned: new Set() })).toEqual(["Add a photo", "Your initial", "Hello", ...POSES.map(price)]);
+    expect(six({ rows: [INITIAL, HELLO, ...POSES], owned: new Set(POSES) })).toEqual(["Add a photo", "Your initial", "Hello", "Talking", "On the clock", "Celebrating"]);
+    expect(six({ photo: URL_A, rows: [PHOTO, INITIAL, HELLO, "pose_speaking"], shown: PHOTO })[0]).toBe("Your photo");
+    expect(readFileSync("app/globals.css", "utf8")).toMatch(/\.wardrobe \{ display: grid; grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
   });
-  it("is one radio a picture, one of them on, and only what they have can be pressed", () => {
+  it("is one radio a picture they have, one of them on; the rest are the way to the Shop, with that one in the mirror", () => {
     const html = drawn();
-    expect((html.match(/role="radio"/g) ?? []).length).toBe(5);
+    expect((html.match(/role="radio"/g) ?? []).length).toBe(3);
     expect((html.match(/aria-checked="true"/g) ?? []).length).toBe(1);
-    expect(html).toMatch(/aria-checked="true" data-picture-row="initial" data-tile=""[^>]*class="choice"/);
+    expect(html).toMatch(/aria-checked="true" data-picture-row="initial"[^>]*class="choice tile"/);
     expect(html).toContain(`role="radiogroup" aria-label="${PICTURE_COPY.sheetTitle}"`);
-    expect(tiles(html).map((t) => /disabled/.test(t))).toEqual([false, false, false, false, true, true]);
+    expect([...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1])).toEqual(["/shop?try=pose_workout", "/shop?try=pose_celebrate"]);
+    expect(readFileSync("app/shop/page.tsx", "utf8")).toMatch(/new URLSearchParams\(window\.location\.search\)\.get\("try"\)/);
   });
-  it("shows one that is not theirs grey, says where to get it once, and never a price beside him", () => {
-    const html = drawn();
-    expect(words(html).filter((w) => w === PICTURE_COPY.shop)).toHaveLength(1);
-    expect(html).toMatch(/<a[^>]*href="\/shop"/);
-    expect(words(html).join(" ")).not.toMatch(/\d|coin/);
-    expect(readFileSync("app/globals.css", "utf8")).toMatch(/\.choice\[data-tile\]:disabled \.picture-coin \{ filter: grayscale\(1\); opacity: 0\.4; \}/);
-    expect(words(drawn({ rows: [INITIAL, HELLO, ...POSES], owned: new Set(POSES) }))).not.toContain(PICTURE_COPY.shop);
+  it("draws one that is not theirs in full colour, with what it costs under it", () => {
+    const html = drawn({ rows: [INITIAL, HELLO], owned: new Set() });
+    for (const id of POSES) {
+      expect(html, id).toContain(`background:${DRAWN[POSE_STAGE[id]].ground}`);
+      expect(html, id).toContain(`aria-label="${itemById(id)!.name}, ${price(id)} coins in the Shop"`);
+    }
+    expect(html).not.toMatch(/ disabled=|grayscale/);
   });
-  it("says nothing about what is theirs until it knows: an empty coin, no pose greyed and no Shop", () => {
+  it("says nothing about what is theirs until it knows: no price, and an empty coin where a photo might be", () => {
     const html = drawn({ rows: [INITIAL, HELLO], owned: null, photo: undefined });
-    expect(words(html)).toEqual(SIX);
-    expect((html.match(/data-picture="unknown"/g) ?? []).length).toBe(4);
-    expect(tiles(html).map((t) => /disabled/.test(t))).toEqual([true, false, false, true, true, true]);
+    expect(words(html)).toEqual(["Your initial", "Hello", "Talking", "On the clock", "Celebrating"]);
+    expect((html.match(/data-picture="unknown"/g) ?? []).length).toBe(1);
+    expect(tiles(html).map((t) => /aria-disabled/.test(t))).toEqual([true, false, false, false, false, false]);
   });
-  it("says what went wrong right under the six where the page stays, and by the coin where the sheet has gone", () => {
-    const wrong = { error: "Your photo didn’t save.", retry: { label: "Try again" as const, run: () => {} } };
-    expect(words(drawn(wrong)).slice(6).map((w) => w.trim())).toEqual(["Your photo didn’t save.", "Try again", PICTURE_COPY.shop]);
-    expect(renderToStaticMarkup(createElement(PictureChoices, { state: state(wrong), onPicked: () => {} }))).not.toMatch(/role="alert"/);
-    expect(readFileSync("components/you/Avatar.tsx", "utf8")).toMatch(/problem: <PictureProblem state=\{state\} \/>/);
+  it("has no tile for a photo where one cannot be kept, and says nothing of it", () => {
+    const html = drawn({ photos: false });
+    expect(tiles(html)).toHaveLength(5);
+    expect(words(html).join(" ")).not.toMatch(/photo/i);
+    /* the server said so when it was asked for theirs, or when it was handed one */
+    expect(readFileSync("lib/avatar-client.ts", "utf8").match(/if \(res\.status === 503\) nowhere = true;/g)).toHaveLength(2);
   });
-  it("a photo on its way is there already, dimmed", () => {
+  it("a photo on its way is there already, half there with three dots over it", () => {
     const going = drawn({ photo: "blob:me", rows: [PHOTO, INITIAL, HELLO, "pose_speaking"], shown: PHOTO, saving: true });
     expect(going.match(/opacity-60/g)).toHaveLength(1);
+    const you = readFileSync("components/you/Avatar.tsx", "utf8");
+    expect(you).toMatch(/aria-busy=\{state\.saving \|\| undefined\}/);
+    expect(you).toMatch(/\{state\.saving \? <span className="dots" aria-hidden="true"><i \/><i \/><i \/><\/span>/);
+    expect(readFileSync("app/globals.css", "utf8")).toMatch(/\.coin-key\[aria-busy="true"\] img \{ opacity: 0\.5 !important; \}/);
   });
-  it("with a photo there, it can be changed or taken away, and taking it away is last", () => {
-    expect(words(drawn({ photo: URL_A, rows: [PHOTO, INITIAL, HELLO, "pose_speaking"], shown: PHOTO })).slice(6)).toEqual(["Choose a new photo", "More poses in the Shop", "Remove photo"]);
+  it("with a photo there, it can be changed or taken away, and taking it away is last and asks first", () => {
+    expect(words(drawn({ photo: URL_A, rows: [PHOTO, INITIAL, HELLO, "pose_speaking"], shown: PHOTO })).slice(6)).toEqual(["Choose another photo", "Remove your photo"]);
+    expect(readFileSync("components/picture/PictureChoices.tsx", "utf8")).toMatch(/<RedRow ask=\{\{ title: AVATAR_COPY\.removeAsk, line: shown === PHOTO \? AVATAR_COPY\.removeWorn : AVATAR_COPY\.removeOther, action: "Remove it", onYes: state\.removePhoto \}\}>/);
+  });
+  it("says what went wrong in the place of the line under their name, and only when something has", () => {
+    const wrong = state({ error: "Your photo didn’t save.", retry: { label: "Try again", run: () => {} } });
+    const line = renderToStaticMarkup(createElement(PictureProblem, { state: wrong }));
+    expect(words(line)).toEqual(["Your photo didn’t save.", "Try again"]);
+    expect(line).toMatch(/^<span role="alert"/);
+    expect(readFileSync("components/you/Avatar.tsx", "utf8")).toMatch(/problem: state\.error \? <PictureProblem state=\{state\} \/> : null/);
+    expect(readFileSync("app/you/page.tsx", "utf8")).toMatch(/avatar\.problem \?/);
   });
 });
 
@@ -318,38 +333,33 @@ describe("the picture sheet's head", () => {
     expect(head).not.toMatch(/text-center/);
   });
 
-  it("is what You's sheet draws, with no second head under it", () => {
+  it("is what the picture's sheet draws, with no second head under it", () => {
     const sheet = readFileSync("components/picture/PictureChoices.tsx", "utf8");
-    const body = sheet.slice(sheet.indexOf("export function PictureSheet"), sheet.indexOf("function SheetChoices"));
-    expect(body).toMatch(/<SheetHead onClose=\{onClose\} title=\{PICTURE_COPY\.sheetTitle\} \/>/);
-    expect(body).not.toMatch(/<h2/);
+    const body = sheet.slice(sheet.indexOf("export function PictureSheet"), sheet.indexOf("export function Tiles"));
+    expect(body).toMatch(/<SheetPage id="picture" look="picture-sheet" label=\{PICTURE_COPY\.sheetTitle\} title=\{PICTURE_COPY\.sheetTitle\} onClose=\{onClose\}>/);
+    expect(sheet).not.toMatch(/<h2/);
   });
 });
 
 describe("the Shop's words", () => {
   const code = (path: string) => readFileSync(path, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 
-  it("sell a pose as your picture, in two seconds", () => {
-    for (const id of POSES) expect(itemById(id)!.blurb, id).toBe("Wear it as your picture.");
-    expect(SHOP_PICTURE).toEqual({
-      blurb: "Wear it as your picture.",
-      yours: "It’s yours.",
-      worn: "Your picture now.",
-      bought: "It’s yours, and it’s your picture now.",
-    });
+  it("sell a pose as your picture, in one line under its name", () => {
+    for (const id of POSES) expect(itemById(id)!.blurb, id).toMatch(/^Your picture, /);
+    expect(SHOP_PICTURE.bought).toBe("It’s yours, and it’s your picture now.");
   });
 
-  it("say what to do once: one that is theirs has the key to wear it, and never the line that sold it", () => {
+  it("say on the one key what is left to do with one that is theirs, and when there is nothing", () => {
     const has = { coins: 0, owned: ownedFrom(POSES.map((id) => ({ kind: "spent", reason: `shop:${id}`, amount: 99 }))), held: 0 };
     for (const id of POSES) {
-      expect(stands(itemById(id)!, { ...has, worn: null }).line).toBe(SHOP_PICTURE.yours);
-      expect(stands(itemById(id)!, { ...has, worn: id }).line).toBe(SHOP_PICTURE.worn);
+      expect(stands(itemById(id)!, { ...has, worn: null })).toEqual({ does: "wear", says: "Wear it" });
+      expect(stands(itemById(id)!, { ...has, worn: id })).toEqual({ does: null, says: "That’s you now" });
     }
   });
 
   it("no longer say a pose goes on You, which nothing on You draws", () => {
     for (const item of SHOP) expect(item.blurb, item.id).not.toMatch(/on You\b/);
-    for (const src of ["app/shop/page.tsx", "components/shop/Thing.tsx", "lib/shop.ts"].map(code)) {
+    for (const src of ["app/shop/page.tsx", "components/shop/Mirror.tsx", "components/shop/Tiles.tsx", "lib/shop.ts"].map(code)) {
       expect(src).not.toMatch(/["'`][^"'`]*\bon You\b[^"'`]*["'`]/);
       expect(src).not.toMatch(/On You/);
     }
@@ -359,17 +369,19 @@ describe("the Shop's words", () => {
 describe("every picture surface reads one source", () => {
   const src = (path: string) => readFileSync(path, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
   const SURFACES = {
+    /* the big one that is pressed, on You and in Settings' Your account */
     you: "components/you/Avatar.tsx",
-    profile: "app/settings/profile/page.tsx",
+    /* and the first row of Settings, which goes there */
+    settings: "components/settings/Them.tsx",
   };
 
-  it("each surface reads the one hook and draws the one coin or the one list, and there are two: You, and Settings' Profile", () => {
+  it("each surface reads the one hook and draws the one coin, and the big one is one thing in two places", () => {
     for (const [name, path] of Object.entries(SURFACES)) {
       const s = src(path);
-      expect(s, name).toMatch(/usePicture\(\{/);
-      expect(s, name).toMatch(/<PictureCoin\b|<PictureChoices\b/);
+      expect(s, name).toMatch(/usePicture\(\{|useYouAvatar\(\{/);
+      expect(s, name).toMatch(/<PictureCoin\b/);
     }
-    expect(src("app/you/page.tsx")).toMatch(/useYouAvatar\(/);
+    for (const path of ["app/you/page.tsx", "app/settings/account/page.tsx"]) expect(src(path), path).toMatch(/useYouAvatar\(\{/);
   });
 
   it("no surface reads the choice, the photo or the ledger for a picture by itself", () => {
@@ -393,15 +405,10 @@ describe("every picture surface reads one source", () => {
     expect(keep.indexOf("uploadAvatar(")).toBeLessThan(keep.indexOf("wear(PHOTO)"));
   });
 
-  it("both doors open the same choices: Settings' Profile inline, You's coin on a sheet", () => {
-    expect(src("app/settings/profile/page.tsx")).toMatch(/<PictureChoices state=\{picture\} \/>/);
-    const you = src("components/you/Avatar.tsx");
-    expect(you).toMatch(/<PictureSheet state=\{state\}/);
-    expect(src("components/picture/PictureChoices.tsx")).toMatch(/<PictureChoices state=\{state\} onPicked=\{close\} \/>/);
+  it("both open the same sheet, and a photo is picked in one place", () => {
+    expect(src("components/you/Avatar.tsx")).toMatch(/<PictureSheet state=\{state\}/);
     // The photo is picked through #485's one picker, never a second.
-    for (const path of ["components/picture/PictureChoices.tsx", "app/settings/profile/page.tsx", "components/you/Avatar.tsx"]) {
-      expect(src(path), path).not.toMatch(/type="file"/);
-    }
+    for (const path of ["components/picture/PictureChoices.tsx", "components/settings/Them.tsx", "components/you/Avatar.tsx"]) expect(src(path), path).not.toMatch(/type="file"/);
     expect(src("components/picture/usePicture.tsx").match(/type="file"/g)?.length).toBe(1);
   });
 });
@@ -476,7 +483,7 @@ describe("the photo's coin while it saves", () => {
     const hook = bare("components/picture/usePicture.tsx");
     const line = bare("components/picture/PictureChoices.tsx");
     expect(hook).toMatch(/const door = error \? avatarRetry\(error\) : null;/);
-    expect(hook).toMatch(/const retry = door && run \? \{ label: door\.label, run \} : null;/);
+    expect(hook).toMatch(/const retry = door \? \{ label: door\.label, run: does\[door\.does\] \} : null;/);
     expect(line).toMatch(/\{state\.retry \? <>\{" "\}<button type="button" onClick=\{state\.retry\.run\}/);
     expect(line).toMatch(/\{state\.retry\.label\}/);
     expect(line).not.toMatch(/>\s*Try again\s*</);

@@ -79,7 +79,7 @@ function takesIn<T extends BossTakeRow>(rows: readonly T[], from: Date, to: Date
  * "the first scored, else the first", so a 9-second boss take spent a
  * free week and put "Done this week" on Today's row, Games' key
  * and /boss's lock for a take with no score. Every caller reads the
- * week through here, so they all follow; lib/games-log.ts keeps its own
+ * week through here, so they all follow; lib/log-games.ts keeps its own
  * rule for which take its row shows.
  *
  * One they have deleted since (lib/spent.ts) took the week all the same. It
@@ -112,7 +112,7 @@ export function bossCardTopic(rows: readonly BossTakeRow[] | null, now: Date = n
 const HOUR_MS = 3_600_000;
 
 /**
- * Last week as the Log's boss rows count it (lib/games-log.ts, #486;
+ * Last week as the Log's boss rows count it (lib/log-games.ts, #486;
  * the lobby's record until then), sent with a boss take (`bossWeek`):
  * last Monday 00:00 and this Monday 00:00 on the device's calendar
  * (`weekStart`, `addWeeks`), as ISO instants. The server reads the

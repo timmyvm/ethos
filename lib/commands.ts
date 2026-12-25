@@ -30,8 +30,6 @@ export interface Command {
   today?: true;
   /** The key that does it from any screen with the tab bar, never over a field. */
   key?: string;
-  /** The trait a lesson or a trait row wears. */
-  trait?: TraitId;
   /** Words it also answers to, never shown. */
   also?: string;
 }
@@ -53,15 +51,18 @@ const tabs: Command[] = TAB_HREFS.map((href, i) => ({
   also: ["home the record talk", "practice", "history recordings", "profile account me"][i],
 }));
 
+/** The four places, which are always there to go to: what stands under a search that found nothing. */
+export const TAB_COMMANDS: readonly Command[] = tabs;
+
 export const COMMANDS: readonly Command[] = [
   { id: "today", title: "Talk for a minute", group: "Start", today: true, also: "record speak" },
   ...tabs,
   /* All fifteen, in the sheet under the record. */
   { id: "go:lessons", title: "Lessons", group: "Go to", href: "/lessons", also: "skills" },
-  { id: "go:settings", title: "Settings", group: "Go to", href: "/settings", also: "preferences sound haptics think time privacy data help" },
+  { id: "go:settings", title: "Settings", group: "Go to", href: "/settings", also: "preferences sound buzz vibrate think time privacy data help" },
   /* Settings' two most-wanted pages, each its own door since #479. */
-  { id: "go:notifications", title: "Reminder", group: "Go to", href: "/settings/notifications", also: "notifications quiet hours" },
-  { id: "go:account", title: "Account", group: "Go to", href: "/settings/account", also: "email password google sign out" },
+  { id: "go:notifications", title: "Reminder", group: "Go to", href: "/settings/notifications", also: "notifications quiet hours knock" },
+  { id: "go:account", title: "Your account", group: "Go to", href: "/settings/account", also: "profile name picture photo email password apple google sign out delete" },
   { id: "go:plan", title: "Plan", group: "Go to", href: "/settings/plan", also: "premium price cancel subscription" },
   { id: "go:shop", title: "Shop", group: "Go to", href: "/shop", also: "coins poses day off freeze" },
   { id: "go:say", title: "Say it better", group: "Go to", href: "/say", also: "your words saved swaps better phrases test" },
@@ -71,7 +72,6 @@ export const COMMANDS: readonly Command[] = [
       title: l.title,
       group: "Lessons",
       href: `/lessons/${l.id}`,
-      trait: l.trait,
       also: [TRAIT[l.trait].name, TRAIT_ALSO[l.trait]].filter(Boolean).join(" "),
     })
   ),
@@ -81,7 +81,6 @@ export const COMMANDS: readonly Command[] = [
       title: t.name,
       group: "Skills",
       href: `/practice/${t.id}`,
-      trait: t.id,
       ...(TRAIT_ALSO[t.id] ? { also: TRAIT_ALSO[t.id] } : {}),
     })
   ),

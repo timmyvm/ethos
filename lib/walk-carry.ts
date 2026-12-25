@@ -38,7 +38,7 @@ export const WALK_PARAM = "walk";
 /** Longer than any real walk encodes to; anything past it is not ours. */
 export const MAX_WALK_CHARS = 800;
 
-/** A finished walk stands on its last screen (lib/answers.ts WALK_LAYOUT 4). */
+/** A finished walk stands on its last screen (lib/answers.ts WALK_LAYOUT). */
 const LAST_STEP = stepNo(WALK[WALK.length - 1]);
 
 type CarriedWalk = { answers: Answers; daily: Daily | null; start: StartId | null };

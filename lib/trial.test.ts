@@ -12,7 +12,6 @@ import {
   rowTrialEnd,
   sandboxTrialRow,
   shownEnd,
-  trialDay,
   trialEnd,
   trialOffer,
   trialSpan,
@@ -551,8 +550,8 @@ describe("the property: the next local midnight after cancelBy is at or before t
   });
 });
 
-/* The 2-week trial (Timothy, 17 Dec): "Day 12 we remind you; Day 14 we charge you". */
-describe("a free 14 days: Day 12 and Day 14", () => {
+/* The 2-week trial (Timothy, 17 Dec): "Day 12 we remind you; Day 14 we charge you". The sheet says both as dates. */
+describe("a free 14 days, bought on 17 December: the 29th and the 31st", () => {
   const ZONE = "Australia/Melbourne";
   const FOURTEEN = { unit: "week" as const, count: 2 };
   const at = (d: number, h: number, m = 0) => {
@@ -560,22 +559,24 @@ describe("a free 14 days: Day 12 and Day 14", () => {
     return new Date(Date.UTC(2026, 11, d, h - 11, m));
   };
 
-  it("bought at any hour but the first after midnight, the cancel-by date is day 12 and the end day 14", () => {
+  const said = (d: Date, now: Date) => cancelByLabel(d, now, ZONE);
+
+  it("bought at any hour but the first after midnight, it can be stopped to the 29th and starts on the 31st", () => {
     for (const hour of [1, 9, 12, 18, 23]) {
       const now = at(17, hour, 30);
       const end = trialEnd(FOURTEEN, now, ZONE) as Date;
       const by = cancelBy(end, now, ZONE) as Date;
-      expect(trialDay(by, now, ZONE), `bought ${hour}:30`).toBe(12);
-      expect(trialDay(end, now, ZONE), `bought ${hour}:30`).toBe(14);
+      expect(said(by, now), `bought ${hour}:30`).toBe("Tue 29 Dec");
+      expect(said(end, now), `bought ${hour}:30`).toBe("Thu 31 Dec");
     }
   });
 
-  it("bought in the hour after midnight, day 11: its end less 25 hours falls on day 12's own early hours, and the timeline says 11", () => {
+  it("bought in the hour after midnight, the 28th: its end less 25 hours falls in the 29th's own early hours", () => {
     const now = at(17, 0, 30);
     const end = trialEnd(FOURTEEN, now, ZONE) as Date;
     const by = cancelBy(end, now, ZONE) as Date;
-    expect(trialDay(by, now, ZONE)).toBe(11);
-    expect(trialDay(end, now, ZONE)).toBe(14);
+    expect(said(by, now)).toBe("Mon 28 Dec");
+    expect(said(end, now)).toBe("Thu 31 Dec");
   });
 
   it("the reminder rings at 9 am on the cancel-by day, more than 24 hours before the end", () => {
@@ -584,12 +585,6 @@ describe("a free 14 days: Day 12 and Day 14", () => {
     const ring = reminderAt(cancelBy(end, now, ZONE) as Date, now, ZONE) as Date;
     expect(ring.toISOString()).toBe(at(29, 9).toISOString());
     expect(end.getTime() - ring.getTime()).toBeGreaterThan(24 * 3_600_000);
-  });
-
-  it("trialDay counts local dates from today, never below 0", () => {
-    expect(trialDay(at(17, 23), at(17, 1), ZONE)).toBe(0);
-    expect(trialDay(at(18, 0, 5), at(17, 23, 55), ZONE)).toBe(1);
-    expect(trialDay(at(10, 9), at(17, 9), ZONE)).toBe(0);
   });
 
   it("trialSpan: whole weeks as weeks, the rest as StoreKit gave it", () => {

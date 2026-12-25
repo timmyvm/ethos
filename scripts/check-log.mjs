@@ -1,31 +1,41 @@
 /**
  * The Log, driven (app/history/page.tsx). What a picture cannot hold:
  *
- *   1. on both sides at five widths, every row is one height, no title runs into its
- *      number, no day is cut, not even the longest of the year, the number is on the
- *      middle of its row and on the page's own margin, and there is not a topic in
- *      lib/topics.ts that is cut;
- *   2. the way to day one brings it on to the screen from anywhere, puts the
- *      keyboard on it, and the bar says which month they are in; and a recording
- *      opened from half way down is come back from to the same place;
- *   3. the free plan holds back what is older than its days and nothing else: day
- *      one is there to be played, and what holds the rest back opens the sheet; and
- *      somebody back after a month finds the last thing they said first of all;
- *   4. another tab and back: the same place, nothing moving, nothing asked twice;
- *   5. the switch is kept, and both sides open recordings;
- *   6. in the first week of January, when all they have made wears its year, no day is
- *      cut on either side at any of the five.
- *
- *   7. a recording opens as the row that was pressed: its title, its day, its number and
- *      its groove are there in the page's first frame, where they stay, and only its words
- *      are waited for. And one that never comes is still called what it is called.
+ *   1. on both sides at five widths: every bar is inside the page, the best of them as tall as
+ *      the line, and nothing is printed under them; there is as much ground between any two rows,
+ *      whatever they say, no title runs into its number, no day is cut, not even the longest of
+ *      the year, and there is not a topic in lib/topics.ts that is cut;
+ *   2. a thumb on the line has the line: the number is always the number of the bar that is lit, and
+ *      neither the page nor the tab moves; let go, and it stays, and the list goes on from there; it
+ *      is there still when they come back from it, or from another tab; pressing the number, or the
+ *      tab they are on, goes back to now; a thumb that sets off up from it scrolls the page, and picks
+ *      nothing; the arrow keys go along it too, and a mouse only has to be over one;
+ *   3. down the list and back: the bar says which month they are in, a recording opened from half way
+ *      down is come back from to the same place, and one that is asked for by name (`?at=`, from a full
+ *      record on Today) is where the list opens;
+ *   4. the free plan holds back what is older than its days and nothing else: day one is there to be
+ *      played, before the row that says how many are held. Where nothing is for sale that row is only
+ *      read, and in the app it opens the sheet; and somebody back after a month finds the last thing
+ *      they said first of all;
+ *   5. another tab and back: the same place, nothing moving, nothing asked twice;
+ *   6. the switch is kept, and turning from one side to the other keeps the number where it was;
+ *   7. in the first week of January, when all they have made wears its year, no day is cut on either
+ *      side at any of the five;
+ *   8. a recording opens as the row that was pressed: its title, its day, its number and its groove
+ *      are there in the page's first frame, where they stay, and only its words are waited for. And
+ *      one that never comes says so, and that it is safe;
+ *   9. one that waits is the first thing on the page, whatever a server has to say, with one key,
+ *      and nothing that deletes it is on it: that is on its sheet, behind a question, and Undo
+ *      brings it back. And when it has gone, the number is the new one, whichever they were
+ *      looking at.
  *
  *   node scripts/check-log.mjs          with the dev server scripts/peek.mjs wants
- *   node scripts/check-log.mjs 2 5      only those parts
+ *   node scripts/check-log.mjs 2 6      only those parts
  */
 import { readFileSync } from "node:fs";
-import { dayIso, gamesMode, reps, repsMode, resetPlan, supabaseRoute } from "./look-fixtures.mjs";
-import { BASE, LAUNCH, phone, playwright, sleep } from "./phone.mjs";
+import { analyzeBody, dayIso, extraReps, gamesMode, json, lifeRows, reps, repsMode, resetPlan, supabaseRoute } from "./look-fixtures.mjs";
+import { BASE, LAUNCH, phone, playwright, sleep, wake } from "./phone.mjs";
+import { quietly, seeded, waiting } from "./today-kit.mjs";
 
 const ONLY = process.argv.slice(2).map(Number);
 const part = async (n, run) => { if (!ONLY.length || ONLY.includes(n)) await run(); };
@@ -48,13 +58,20 @@ async function open(opts, path = "/history?view=daily") {
   for (let i = 0; i < 4; i++) {
     p.said.length = 0;
     await p.page.goto(`${BASE}${path}`, { waitUntil: "domcontentloaded" });
-    if (await p.page.locator("#log-recordings, .log-game").first().waitFor({ timeout: 25_000 }).then(() => true, () => false)) break;
+    if (await p.page.locator("a.log-row").first().waitFor({ timeout: 25_000 }).then(() => true, () => false)) break;
   }
   await p.page.evaluate(() => document.fonts.ready);
   await sleep(400);
   return p;
 }
 const y = (page) => page.evaluate(() => Math.round(window.scrollY));
+/** The number as it is read: the wheels it is on say only the figures that show. */
+const bigNumber = (page) => page.evaluate(() => document.querySelector(".log-wheels").textContent);
+/** One finger, put down, moved and lifted as a finger is. */
+async function finger(context, page) {
+  const cdp = await context.newCDPSession(page);
+  return (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type: `touch${type}`, touchPoints: type === "End" ? [] : [{ x, y, id: 1 }] });
+}
 /** Every row told on the longest day there is ("Wed 20 June"), so that what fits on the day this is run fits on any other. */
 const longDays = (page) => page.evaluate(() => {
   const cx = document.createElement("canvas").getContext("2d"); cx.font = getComputedStyle(document.querySelector("a[data-rep] small")).font;
@@ -74,76 +91,173 @@ async function width(w, side) {
   gamesMode.on = side === "games";
   const { context, page, said } = await open({ w, h: w < 375 ? 640 : 852, plan: () => resetPlan("code") }, `/history?view=${side}`);
   const at = `${side} at ${w}`;
+  const top = await page.evaluate(() => {
+    const line = document.querySelector(".log-line"), l = line.getBoundingClientRect(), bars = [...line.querySelectorAll(".line > i[data-up]")].map((b) => b.getBoundingClientRect());
+    const n = document.querySelector(".log-wheels").getBoundingClientRect(), says = document.querySelector(".log-said"), range = document.createRange();
+    range.selectNodeContents(says);
+    return { bars: bars.length, left: Math.min(...bars.map((b) => b.left)), right: Math.max(...bars.map((b) => b.right)), tall: Math.round(Math.max(...bars.map((b) => b.height))), line: Math.round(l.height), under: line.textContent, number: [Math.round(n.left), Math.round(n.right)], cut: range.getBoundingClientRect().bottom > l.top, wide: innerWidth };
+  });
+  ok(`${at}: ${top.bars} bars inside the page, the best as tall as the line, and nothing printed under them`, top.bars > 5 && top.left >= 15 && top.right <= top.wide - 15 && Math.abs(top.tall - top.line) <= 1 && top.under === "", JSON.stringify(top));
+  ok(`${at}: the number starts on the page's own margin and what stands under it is clear of the line`, Math.abs(top.number[0] - 16) <= 4 && top.number[1] < top.wide - 16 && !top.cut, JSON.stringify(top));
   await longDays(page);
-  const rows = await page.evaluate(() => [...document.querySelectorAll('main a[href^="/rep/"]')].map((a) => {
-    const title = a.querySelector(".log-title"), day = a.querySelector("small"), n = a.querySelector(".log-n").getBoundingClientRect(), box = a.getBoundingClientRect(), t = title.getBoundingClientRect();
-    return { h: Math.round(box.height), clear: t.right <= n.left && t.top >= box.top && day.getBoundingClientRect().bottom <= box.bottom, day: day.scrollWidth <= day.clientWidth + 1, mid: Math.abs(n.top + n.height / 2 - box.top - box.height / 2) <= 2, edge: Math.round(innerWidth - n.right), says: `${title.textContent} / ${day.textContent}` };
+  const rows = await page.evaluate(() => [...document.querySelectorAll("main a.log-row")].map((a) => {
+    const title = a.querySelector(".log-title"), day = a.querySelector("small"), n = a.querySelector(".log-n")?.getBoundingClientRect() ?? null, box = a.getBoundingClientRect(), t = title.getBoundingClientRect(), words = a.querySelector(".log-words").getBoundingClientRect(), disc = a.querySelector(".groove").getBoundingClientRect();
+    return { h: Math.round(box.height), ground: Math.round(box.height - Math.max(words.height, disc.height)), clear: (!n || t.right <= n.left) && t.top >= box.top && day.getBoundingClientRect().bottom <= box.bottom, day: day.scrollWidth <= day.clientWidth + 1, mid: !n || Math.abs(n.top + n.height / 2 - box.top - box.height / 2) <= 2, edge: n ? Math.round(innerWidth - n.right) : 16, says: `${title.textContent} / ${day.textContent}` };
   }));
   const bad = (how) => JSON.stringify(rows.filter((r) => !how(r)).slice(0, 4));
-  ok(`${at}: ${rows.length} rows, all one height, ${rows[0]?.h}`, rows.length >= (side === "daily" ? 22 : 9) && new Set(rows.map((r) => r.h)).size === 1 && rows[0].h >= 44, JSON.stringify(rows.map((r) => r.h)));
+  ok(`${at}: ${rows.length} rows, with twenty between any two, whatever they say`, rows.length >= (side === "daily" ? 22 : 9) && rows.every((r) => r.ground === 20 && r.h >= 44), JSON.stringify(rows.map((r) => [r.h, r.ground])));
   ok(`${at}: every title is inside its row and clear of the number`, rows.every((r) => r.clear), bad((r) => r.clear));
   ok(`${at}: no day is cut, every number is on the middle of its row and on the page's own margin`, rows.every((r) => r.day && r.mid && r.edge === 16), bad((r) => r.day && r.mid && r.edge === 16));
   if (side === "daily") {
     const cut = await page.evaluate((topics) => { const el = document.querySelector(".log-row .log-title"); return topics.filter((t) => { el.textContent = t; return el.scrollHeight > el.clientHeight + 1; }); }, TOPICS);
-    ok(`${at}: none of the ${TOPICS.length} topics is cut${w < 360 ? ", but the longest" : ""}`, TOPICS.length > 300 && cut.length <= (w < 360 ? 1 : 0), JSON.stringify(cut.slice(0, 4)));
+    ok(`${at}: none of the ${TOPICS.length} topics is cut`, TOPICS.length > 300 && !cut.length, JSON.stringify(cut.slice(0, 4)));
   }
   ok(`${at}: nothing is wider than the phone, and nothing threw`, (await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)) && !said.some((s) => /THREW/.test(s)), said.join(" | "));
   await context.close();
 }
 
-/* ---- 2. down it and back */
+/* ---- 2. a thumb on the line */
 await part(2, async () => {
+  /* thirty, and every one of them another number, so which one is said can be told */
+  repsMode.rows = Array.from({ length: 30 }, (_, i) => ({ ...MANY[80 + i], ethos_index: 500 + ((i * 37) % 211) }));
+  const numbers = repsMode.rows.map((r) => String(r.ethos_index)), now = numbers.at(-1);
+  const { context, page, said } = await open({ plan: () => resetPlan("code") });
+  await sleep(900);
+  const to = await finger(context, page);
+  const b = await page.locator(".log-line").boundingBox();
+  const mid = b.y + b.height * 0.5, x = (i) => b.x + (b.width / 31) * (i + 0.5);
+  const lit = () => page.evaluate(() => ({ i: [...document.querySelectorAll(".log-line .line > i")].findIndex((el) => el.hasAttribute("data-this")), n: document.querySelector(".log-wheels").textContent, y: Math.round(scrollY), at: location.pathname, tab: document.querySelector("nav.tabs [aria-current=page]")?.textContent }));
+  await to("Start", x(4), mid);
+  await sleep(140);
+  const seen = [await lit()];
+  for (let i = 5; i <= 24; i++) { await to("Move", x(i), mid + (i % 5) * 9); await sleep(24); if (i % 5 === 4) { await sleep(60); seen.push(await lit()); } }
+  ok("under a thumb the number is the number of the bar that is lit, all the way along", seen.map((s) => s.i).join() === "4,9,14,19,24" && seen.every((s) => s.n === numbers[s.i]), JSON.stringify(seen));
+  ok("and neither the page nor the tab has moved, whichever way the thumb drifted", seen.every((s) => s.y === 0 && s.at === "/history" && s.tab === "Log"), JSON.stringify(seen));
+  await to("End");
+  await sleep(500);
+  const first = () => page.evaluate(() => { const a = document.querySelector("a.log-row"); return { id: a.dataset.rep, n: a.querySelector(".log-n").textContent, day: a.querySelector("small").textContent }; });
+  const says = () => page.evaluate(() => document.querySelector(".log-said").textContent.replace(/\s+/g, " ").trim());
+  const left = await lit(), row = await first();
+  ok("let go of, it stays, and the list goes on from that one", left.i === 24 && left.n === numbers[24] && row.id === repsMode.rows[24].id && row.n === left.n, JSON.stringify([left, row]));
+  ok("its day is under it, with the way to open it, and where they are now is across from it", (await says()).startsWith(`${row.day}. `) && (await says()).endsWith("Open it") && (await page.locator(".log-now").textContent()) === `${now} now`, await says());
+  await page.locator(".log-said a").click();
+  await page.waitForURL(new RegExp(`/rep/${row.id}`), { timeout: 60_000 });
+  await sleep(1000);
+  await page.goBack();
+  await page.waitForSelector(".log-line[role=slider]", { timeout: 60_000 });
+  await sleep(900);
+  ok("opened and come back from, it is the one that is lit still", JSON.stringify([await lit(), await first()]) === JSON.stringify([left, row]), JSON.stringify([await lit(), await first()]));
+  const tab = async (href) => { await page.locator(`nav.tabs a[href="${href}"]`).click(); await page.waitForURL((u) => u.pathname === href, { timeout: 60_000 }); await sleep(1100); };
+  await tab("/you"); await tab("/history");
+  ok("another tab and back is the same place as well", JSON.stringify([await lit(), await first()]) === JSON.stringify([left, row]), JSON.stringify([await lit(), await first()]));
+  await page.locator('nav.tabs a[href="/history"]').click();
+  await sleep(900);
+  ok("the tab they are on, pressed again, is now", (await lit()).i === -1 && (await bigNumber(page)) === now && (await first()).n === now, JSON.stringify([await lit(), await first()]));
+  await to("Start", x(6), mid); await sleep(140); await to("End"); await sleep(400);
+  await page.locator(".log-number").click();
+  await page.waitForFunction((n) => document.querySelector(".log-wheels").textContent === n && !document.querySelector(".log-now"), now, { timeout: 4000 }).catch(() => {});
+  await sleep(300);
+  ok("pressing the number goes back to now, and the list with it", (await bigNumber(page)) === now && (await lit()).i === -1 && (await first()).n === now && /^out of 1000/.test(await says()), JSON.stringify([await lit(), await first(), await says()]));
+  /* up from it: that is somebody reading on */
+  await to("Start", x(12), b.y + b.height * 0.8);
+  for (let i = 1; i <= 12; i++) { await to("Move", x(12) + i / 3, b.y + b.height * 0.8 - i * 14); await sleep(12); }
+  const up = await lit();
+  await to("End");
+  await sleep(500);
+  ok("a thumb that sets off up from it scrolls the page, and picks nothing", up.y > 60 && up.i === -1 && up.n === now && (await y(page)) > 60, JSON.stringify([up, await y(page)]));
+  await page.evaluate(() => scrollTo(0, 0));
+  /* and with the keys of a keyboard */
+  await page.locator(".log-line").focus();
+  await page.keyboard.press("Home");
+  await sleep(200);
+  const one = [await lit(), await first(), await page.locator(".log-line").getAttribute("aria-valuetext")];
+  await page.keyboard.press("ArrowRight");
+  await sleep(200);
+  ok("Home is day 1 and an arrow the next one, and each is said", one[0].i === 0 && one[0].n === numbers[0] && one[2].startsWith(`${numbers[0]}, `) && (await lit()).i === 1, JSON.stringify(one));
+  await page.keyboard.press("Escape");
+  await sleep(900);
+  ok("Escape is now again, and nothing threw", (await lit()).i === -1 && (await bigNumber(page)) === now && !said.some((s) => /THREW/.test(s)), said.join(" | "));
+  await context.close();
+  /* on a computer it is enough to be over one */
+  const desk = await open({ w: 1280, h: 800, desk: true, plan: () => resetPlan("code") });
+  await sleep(900);
+  const d = await desk.page.locator(".log-line").boundingBox();
+  const mouse = async (i, down = 0) => { await desk.page.mouse.move(d.x + (d.width / 31) * (i + 0.5), d.y + 60 + down, { steps: 6 }); await sleep(260); return [await bigNumber(desk.page), await desk.page.locator(".log-row .log-n").first().textContent()]; };
+  const passed = [await mouse(9), await mouse(20), await mouse(20, 400)];
+  await mouse(12); await desk.page.mouse.down(); await desk.page.mouse.up();
+  ok("a mouse over one says it, and off it all is as it was; pressed, it stays", JSON.stringify([...passed, await mouse(20, 400)]) === JSON.stringify([[numbers[9], now], [numbers[20], now], [now, now], [numbers[12], numbers[12]]]), JSON.stringify([...passed, await mouse(20, 400)]));
+  await desk.context.close();
+});
+
+/* ---- 3. down it and back */
+await part(3, async () => {
   repsMode.rows = MANY;
   const { context, page } = await open({ plan: () => resetPlan("code") });
-  await page.getByRole("button", { name: "Go to day 1" }).click();
-  await page.waitForFunction(() => document.activeElement?.hasAttribute("data-day-one"), null, { timeout: 8000 }).catch(() => {});
-  const one = await page.evaluate(() => { const a = document.querySelector("[data-day-one]"); const r = a.getBoundingClientRect(); return { seen: r.top > 100 && r.bottom < document.querySelector("nav.tabs").getBoundingClientRect().top, on: document.activeElement === a, groove: !!a.querySelector(".groove path"), last: a === [...document.querySelectorAll('main a[href^="/rep/"]')].at(-1) }; });
-  ok("day one is brought on to the screen, with its groove, and the keyboard is on it", one.seen && one.on && one.last && one.groove, JSON.stringify(one));
   const bar = () => page.evaluate(() => document.querySelector(".screen-bar-title").textContent.trim());
+  await page.evaluate(() => window.scrollTo(0, 2600));
+  await sleep(700);
   const month = await page.evaluate(() => { const at = document.querySelector(".screen-bar").getBoundingClientRect().bottom + 2; return [...document.querySelectorAll("[data-month]")].find((m) => { const r = m.getBoundingClientRect(); return r.top <= at && r.bottom > at; })?.dataset.month; });
   ok("the bar says which month is under it", !!month && (await bar()) === month, `${await bar()} over ${month}`);
-  await page.evaluate(() => window.scrollTo(0, 2600));
-  await sleep(500);
   const before = await y(page);
-  const link = page.locator('main a[href^="/rep/"]').nth(27);
+  const link = page.locator("main a.log-row").nth(27);
   await link.scrollIntoViewIfNeeded();
   const left = await y(page);
   await link.click();
   await page.waitForURL(/\/rep\/log-/, { timeout: 60_000 });
   await sleep(1200);
   await page.goBack();
-  await page.waitForSelector("#log-recordings", { timeout: 60_000 });
+  await page.waitForSelector("#log-recordings", { timeout: 60_000, state: "attached" });
   await sleep(900);
   ok("a recording opened from half way down is come back from to the same place", Math.abs((await y(page)) - left) <= 3 && before > 1000, `${left} then ${await y(page)}`);
+  const last = await page.evaluate(() => { window.scrollTo(0, document.documentElement.scrollHeight); const a = [...document.querySelectorAll("a.log-row")].at(-1); return { one: a.hasAttribute("data-day-one"), says: a.querySelector("small").textContent }; });
+  await sleep(700);
+  const one = await page.evaluate(() => { const a = document.querySelector("[data-day-one]"), r = a.getBoundingClientRect(); return { groove: !!a.querySelector(".groove path"), seen: r.top > 100 && r.bottom < document.querySelector("nav.tabs").getBoundingClientRect().top }; });
+  ok("the last of them is day one, with its groove, clear of the tabs", last.one && /^Day 1, /.test(last.says) && one.groove && one.seen, JSON.stringify([last, one]));
   await page.evaluate(() => window.scrollTo(0, 0));
   await sleep(400);
   ok("at the top the bar is the page's own again", (await bar()) === "Log", await bar());
+  const brought = async (row) => {
+    await page.goto(`${BASE}/history?at=log-40`, { waitUntil: "domcontentloaded" });
+    await page.locator(row).first().waitFor({ timeout: 25_000 });
+    await sleep(1500);
+    return page.evaluate((row) => ({ gap: Math.round(document.querySelector(row).getBoundingClientRect().top - document.querySelector(".screen-bar").getBoundingClientRect().bottom), end: Math.ceil(scrollY + innerHeight) >= document.documentElement.scrollHeight, at: location.search }), row);
+  };
+  const there = await brought('a[data-rep="log-40"]');
+  ok("asked to open at one of them, it is just under the bar, and the address is the Log's own again", there.gap >= 0 && there.gap <= 12 && there.at === "", JSON.stringify(there));
+  resetPlan("free");
+  const held = await brought(".log-older");
+  ok("and at one the free plan holds back, where they are held back", (held.end || (held.gap >= 0 && held.gap <= 12)) && held.at === "", JSON.stringify(held));
   await context.close();
 });
 
-/* ---- 3. the free plan */
-await part(3, async () => {
+/* ---- 4. the free plan */
+await part(4, async () => {
   repsMode.rows = MANY;
+  const older = (page) => page.evaluate(() => { const rows = [...document.querySelectorAll("main a.log-row")], held = document.querySelector(".log-older"); return { n: rows.length, day: rows.at(-1).hasAttribute("data-day-one"), heading: rows.at(-1).closest(".log-part").querySelector("h3")?.textContent, after: !!(rows.at(-1).compareDocumentPosition(held) & Node.DOCUMENT_POSITION_FOLLOWING), is: held.tagName, says: held.innerText.replace(/\s+/g, " ").trim(), count: Number(held.innerText.match(/^\d+/)?.[0]) }; });
   const { context, page } = await open({ plan: () => resetPlan("free") });
-  await page.locator(".log-paid").waitFor({ timeout: 15_000 });
-  const list = await page.evaluate(() => { const rows = [...document.querySelectorAll('main a[href^="/rep/"]')]; const paid = document.querySelector(".log-paid").closest("button"); return { n: rows.length, day: rows.at(-1).hasAttribute("data-day-one"), under: !!(paid.compareDocumentPosition(rows.at(-1)) & Node.DOCUMENT_POSITION_FOLLOWING), over: !!(paid.compareDocumentPosition(rows.at(-2)) & Node.DOCUMENT_POSITION_PRECEDING), says: paid.textContent, count: document.querySelector(".section-head-count").textContent }; });
-  ok("the free plan lists its seven days, then what is older, then day one", list.day && list.under && list.over && list.n >= 7 && list.n <= 9, JSON.stringify(list));
-  ok("every recording is counted, and the held ones add up", list.count === "110" && Number(list.says.match(/^\d+/)[0]) + list.n === 110, JSON.stringify(list));
-  await page.locator(".log-paid").click();
-  ok("what is older opens the Premium sheet", await page.locator('[role="dialog"]').first().waitFor({ timeout: 20_000 }).then(() => true, () => false));
+  await page.locator(".log-older").waitFor({ timeout: 15_000 });
+  const list = await older(page);
+  ok("the free plan lists its seven days, then day one under its own name, then what is held back", list.day && list.heading === "Day 1" && list.after && list.n >= 7 && list.n <= 9, JSON.stringify(list));
+  ok("and the held ones add up", list.count + list.n === 110, JSON.stringify(list));
+  ok("where nothing is for sale that row is only read, and says it is not open yet", list.is === "DIV" && /^\d+ older recordings back to \d+ [A-Z][a-z]+ Not open yet$/.test(list.says) && (await page.locator('[role="dialog"]').count()) === 0, JSON.stringify(list));
+  /* one of them on the line: its number and its day are theirs, and what it was is behind the same door as its row */
+  const to = await finger(context, page), b = await page.locator(".log-line").boundingBox();
+  await to("Start", b.x + b.width * 0.4, b.y + 60); await sleep(140); await to("End"); await sleep(400);
+  const shut = await page.evaluate(() => ({ says: document.querySelector(".log-said").textContent.replace(/\s+/g, " ").trim(), link: !!document.querySelector(".log-said a"), rows: document.querySelectorAll("a.log-row").length }));
+  ok("one that is held back says its day on the line and that it is not open, and nothing opens it", /^[A-Z][a-z]{2} \d+ [A-Z][a-z]+\. Not open yet\.$/.test(shut.says) && !shut.link && shut.rows === 1, JSON.stringify(shut));
   await context.close();
   /* the newest of these is ten weeks old */
   repsMode.rows = MANY.slice(0, 40);
   const away = await open({ plan: () => resetPlan("free") });
-  await away.page.locator(".log-paid").waitFor({ timeout: 15_000 });
-  const met = await away.page.evaluate(() => ({ kinds: [...document.querySelectorAll(".log-list .log-row")].map((r) => (r.hasAttribute("data-day-one") ? "day one" : r.hasAttribute("data-rep") ? "recording" : "older")), n: document.querySelector(".log-row .log-n").textContent, top: document.querySelector(".log-top .huge").textContent, says: document.querySelector(".log-paid").closest("button").textContent }));
-  ok("back after ten weeks: the last thing they said, then what is held back, then day one", met.kinds.join(", ") === "recording, older, day one" && met.says.startsWith("38 older"), JSON.stringify(met));
+  await away.page.locator(".log-older").waitFor({ timeout: 15_000 });
+  const met = await away.page.evaluate(() => ({ kinds: [...document.querySelectorAll(".log-all .log-row")].map((r) => (r.hasAttribute("data-day-one") ? "day one" : r.hasAttribute("data-rep") ? "recording" : "older")), n: document.querySelector(".log-row .log-n").textContent, top: document.querySelector(".log-wheels").textContent, says: document.querySelector(".log-older").innerText }));
+  ok("back after ten weeks: the last thing they said, then day one, then what is held back", met.kinds.join(", ") === "recording, day one, older" && met.says.startsWith("38 older"), JSON.stringify(met));
   ok("and it is the one the number at the top came from", met.n === met.top, JSON.stringify(met));
   await away.context.close();
 });
 
-/* ---- 4. another tab and back */
-await part(4, async () => {
+/* ---- 5. another tab and back */
+await part(5, async () => {
   repsMode.rows = MANY;
   const { context, page } = await open({ plan: () => resetPlan("code") });
   await page.evaluate(() => window.scrollTo(0, 1400));
@@ -154,21 +268,29 @@ await part(4, async () => {
   let asked = 0;
   await context.route("http://supabase.local/rest/v1/reps*", (r) => { asked++; return supabaseRoute(r); });
   await page.locator('nav.tabs a[href="/history"]').click();
-  await page.waitForSelector("#log-recordings", { timeout: 60_000 });
+  await page.waitForSelector("#log-recordings", { timeout: 60_000, state: "attached" });
   const back = await page.evaluate(async () => { let moving = 0; const t0 = performance.now(); while (performance.now() - t0 < 700) { await new Promise((r) => requestAnimationFrame(r)); moving = Math.max(moving, document.querySelector("main").getAnimations({ subtree: true }).filter((a) => a.playState === "running" && Number.isFinite(Number(a.effect.getComputedTiming().endTime))).length); } return { moving, ghosts: document.querySelectorAll("main .skeleton").length }; });
   ok("another tab and back: drawn whole, with nothing moving", back.moving === 0 && back.ghosts === 0, JSON.stringify(back));
   ok("in the same place, with nothing asked twice", Math.abs((await y(page)) - 1400) <= 3 && asked === 0, `${await y(page)}, ${asked} asked`);
   await context.close();
 });
 
-/* ---- 5. the switch */
-await part(5, async () => {
+/* ---- 6. the switch */
+await part(6, async () => {
   repsMode.rows = null;
   gamesMode.on = true;
   const { context, page } = await open({}, "/history?view=daily");
+  await sleep(700);
+  const top = () => page.evaluate(() => { const r = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return [Math.round(b.top), Math.round(b.height)]; }; return { switch: r(".log-halves"), number: r(".log-wheels"), line: r(".log-line") }; });
+  const was = await top();
+  await page.evaluate(() => { document.querySelector(".log-wheels").dataset.same = ""; });
   await page.getByRole("radio", { name: "Games" }).click();
   await page.waitForSelector(".log-game", { timeout: 20_000 });
+  await sleep(500);
   ok("the switch puts the side in the address", new URL(page.url()).searchParams.get("view") === "games", page.url());
+  ok("the number rolls over where it stands: nothing over the list has moved, and it is the same number", JSON.stringify(await top()) === JSON.stringify(was) && (await page.locator(".log-wheels[data-same]").count()) === 1, JSON.stringify([was, await top()]));
+  const many = await page.evaluate(() => [Number(document.querySelector(".log-wheels").textContent), document.querySelectorAll(".log-line .line > i[data-up]").length, document.querySelector(".log-said").textContent]);
+  ok("and it is how many games there have been, with a bar for each", many[0] > 9 && many[1] === many[0] && /^games\. You won \d+\.$|^games so far$|^games\. You won them all\.$/.test(many[2]), JSON.stringify(many));
   await page.goto(`${BASE}/history`, { waitUntil: "domcontentloaded" });
   ok("and it is kept on this phone", await page.waitForSelector(".log-game", { timeout: 40_000 }).then(() => true, () => false));
   const rush = page.locator('section[data-game="rush"]');
@@ -184,8 +306,8 @@ await part(5, async () => {
   await context.close();
 });
 
-/* ---- 6. New Year */
-await part(6, async () => {
+/* ---- 7. New Year */
+await part(7, async () => {
   const year = new Date().getFullYear();
   const jan = new Date(year + 1, 0, 2, 9);
   const short = { transcript: "Um, so, I think that", ethos_index: null, fillers: [], filler_count: 0, duration_s: 6, pauses: [], stars: 0 };
@@ -198,7 +320,7 @@ await part(6, async () => {
     resetPlan(plan);
     await page.clock.setFixedTime(jan);
     await page.goto(`${BASE}/history?view=${side}`, { waitUntil: "domcontentloaded" });
-    await page.locator("#log-recordings, .log-game").first().waitFor({ timeout: 25_000 });
+    await page.locator("a.log-row").first().waitFor({ timeout: 25_000 });
     await page.evaluate(() => document.fonts.ready);
     await sleep(600);
     await longDays(page);
@@ -211,8 +333,8 @@ await part(6, async () => {
   gamesMode.on = false;
 });
 
-/* ---- 7. it opens as itself */
-await part(7, async () => {
+/* ---- 8. it opens as itself */
+await part(8, async () => {
   repsMode.rows = MANY;
   const { context, page } = await open({ w: 393, h: 852, plan: () => resetPlan("code") });
   let hold = 900, fails = false;
@@ -222,27 +344,79 @@ await part(7, async () => {
     const out = (window.__film = []);
     const at = (e) => { const r = e?.getBoundingClientRect(); return r ? [Math.round(r.left), Math.round(r.top + scrollY)] : null; };
     const look = () => {
-      if (/^\/rep\//.test(location.pathname)) { const m = document.querySelector("main"), q = (s) => m.querySelector(s); out.push({ t: performance.now(), title: q("h1, .large-title")?.innerText.replace(/\s+/g, " "), number: q(".huge")?.innerText ?? null, where: [at(q("h1, .large-title")), at(q(".huge")), at(q("[data-came] svg"))], groove: !!q("[data-came] svg"), stars: q(".stars") ? getComputedStyle(q(".stars")).visibility : null, words: !!document.querySelector("[data-stored]") }); }
+      /* from the frame the Log has gone: the address can be a moment ahead of the page */
+      if (/^\/rep\//.test(location.pathname) && !document.querySelector(".log-page")) { const q = (s) => document.querySelector(`main ${s}`); out.push({ t: performance.now(), title: q("h1")?.innerText.replace(/\s+/g, " "), number: q(".huge")?.innerText ?? null, where: [at(q("h1")), at(q(".huge")), at(q(".tr-disc"))], groove: !!q(".tr-disc path"), stars: q(".stars") ? getComputedStyle(q(".stars")).visibility : null, words: !!document.querySelector('[data-stored=""]') }); }
       if (out.length < 400 && !out.at(-1)?.words) requestAnimationFrame(look);
     };
     look();
   });
-  const press = async (i) => { const row = page.locator("a[data-rep]").nth(i), said = { title: (await row.locator(".log-title").innerText()).replace(/\s+/g, " "), n: await row.locator(".log-n").innerText() }; await film(); await row.click(); return said; };
+  const press = async (i) => { const row = page.locator("a[data-rep]").nth(i), said = { title: (await row.locator(".log-title").innerText()).replace(/\u2060/g, "").replace(/\s+/g, " "), n: await row.locator(".log-n").innerText() }; await film(); await row.click(); return said; };
   await sleep(600);
   const said = await press(2);
-  await page.waitForSelector("[data-stored]", { timeout: 20_000 }); await sleep(500);
+  await page.waitForSelector('[data-stored=""]', { timeout: 20_000 }); await sleep(500);
   const all = await page.evaluate(() => window.__film), [first, last] = [all[0], all.at(-1)];
   ok("in its first frame it is called what the row called it, with its number and its groove", first.title === said.title && first.number === said.n && first.groove, JSON.stringify([said, first]));
   ok("and it was not waited for: its words came later", !first.words && last.words && last.t - first.t > 500, `${Math.round(last.t - first.t)} ms`);
   ok("nothing of that moves when they do", all.every((f) => f.title === first.title && f.number === first.number && f.where.every((w, i) => !w || !last.where[i] || (Math.abs(w[1] - last.where[i][1]) <= 1 && (f.t - first.t < 420 || Math.abs(w[0] - last.where[i][0]) <= 1)))), JSON.stringify([first.where, last.where]));
   ok("and it says nothing yet that its words could take back", first.stars === "hidden" && last.stars === "visible", `${first.stars} then ${last.stars}`);
   /* and one that does not come */
-  await page.locator('main a[href="/history"], main .back').first().click().catch(() => {}); await page.waitForSelector("a[data-rep]", { timeout: 20_000 }); await sleep(900);
+  await page.goBack(); await page.waitForSelector("a[data-rep]", { timeout: 20_000 }); await sleep(900);
   fails = true; hold = 60;
   const lost = await press(3);
   await page.waitForFunction(() => /didn.t load|try again/i.test(document.querySelector("main")?.innerText ?? ""), null, { timeout: 20_000 }).catch(() => {});
   const is = await page.evaluate(() => document.querySelector("main").innerText.replace(/\s+/g, " "));
-  ok("one whose words do not come is still called what it is called", is.includes(lost.title) && /didn.t load/i.test(is), is.slice(0, 160));
+  ok("one whose words do not come says so, and that it is safe", /didn.t load/i.test(is) && /safe/i.test(is) && /Try again/.test(is), `${lost.title}: ${is.slice(0, 160)}`);
+  repsMode.rows = null;
+  await context.close();
+});
+
+/* ---- 9. one that waits */
+await part(9, async () => {
+  repsMode.rows = lifeRows(12);
+  const { context, page, said } = await phone(browser, {});
+  resetPlan("code");
+  let sends = false;
+  await context.route("**/api/analyze", (r) => {
+    if (!sends) return r.fulfill({ status: 503, contentType: "application/json", body: '{"error":"check"}' });
+    extraReps.push({ ...base, id: "rep-live", client_id: "rep-live", created_at: new Date().toISOString(), ethos_index: 777 });
+    return r.fulfill(json({ ...analyzeBody, repId: "rep-live", ethosIndex: 777 }));
+  });
+  /* and whether it waits on their yes is a question the server never answers: on a poor signal it is there all the same */
+  await context.route("**/api/ai-consent*", () => new Promise(() => {}));
+  await seeded(page, waiting);
+  ok("one that waits is there before a server has said a word about it", await wake(page, "/history?view=daily", said, "[data-log-waiting]"));
+  /* it is sent once by itself, and refused */
+  await page.waitForFunction(() => document.querySelector("[data-log-waiting]")?.dataset.state === "send", null, { timeout: 20_000 }).catch(() => {});
+  const box = await page.evaluate(() => { const el = document.querySelector("[data-log-waiting]"), keys = [...el.querySelectorAll(".key")]; return { first: el.getBoundingClientRect().bottom <= document.querySelector(".log-number").getBoundingClientRect().top, says: el.innerText.replace(/\s+/g, " ").trim(), keys: keys.map((k) => k.textContent), red: /delete/i.test(el.innerText) }; });
+  ok("one that waits is over the number, with one key, and nothing that deletes it", box.first && /^Your \d+:\d\d is waiting/.test(box.says) && box.keys.join() === "Send it" && !box.red, JSON.stringify(box));
+  await sleep(500);
+  await page.locator("[data-log-waiting] .on-its-way-press").click();
+  await page.locator("[data-look=log-waiting]").waitFor({ timeout: 9000 });
+  await sleep(700);
+  await page.getByRole("button", { name: "Delete this recording" }).click();
+  await page.locator("[role=alertdialog], [role=dialog]").nth(1).waitFor({ timeout: 9000 }).catch(() => {});
+  await sleep(500);
+  ok("on its sheet it is asked first, and it is there still", (await page.getByRole("button", { name: "Delete it" }).count()) === 1 && (await page.locator("[data-log-waiting]").count()) === 1);
+  await page.getByRole("button", { name: "Delete it" }).click();
+  await page.waitForFunction(() => !document.querySelector("[data-log-waiting]") && !document.querySelector("[role=dialog]"), null, { timeout: 9000 }).catch(() => {});
+  await page.locator(".toast .key").waitFor({ timeout: 9000 }).catch(() => {});
+  ok("a yes takes it off the page, and it is offered back", (await page.locator("[data-log-waiting]").count()) === 0 && /Undo/.test(await page.locator(".toast").first().innerText().catch(() => "")));
+  await sleep(600);
+  await page.locator(".toast .key").click();
+  ok("Undo brings it back", await page.locator("[data-log-waiting]").waitFor({ timeout: 9000 }).then(() => true, () => false));
+  /* it goes while they are looking at another one */
+  sends = true;
+  await sleep(700);
+  const to = await finger(context, page), b = await page.locator(".log-line").boundingBox();
+  await to("Start", b.x + 30, b.y + 60); await sleep(140); await to("End"); await sleep(400);
+  const was = await page.locator(".log-now").count();
+  await page.locator("[data-log-waiting] .key").click();
+  await page.locator('a.log-row[data-rep="rep-live"]').waitFor({ timeout: 20_000 }).catch(() => {});
+  await sleep(1200);
+  const in_ = await page.evaluate(() => ({ n: document.querySelector(".log-wheels").textContent, lit: !!document.querySelector(".log-line [data-this]"), first: document.querySelector("a.log-row").dataset.rep, box: !!document.querySelector("[data-log-waiting]"), bars: document.querySelectorAll(".log-line .line > i[data-up]").length }));
+  ok("it lands: the number is the new one, whichever they were on, and it is the first of them", was === 1 && in_.n === "777" && !in_.lit && in_.first === "rep-live" && !in_.box && in_.bars === 13, JSON.stringify(in_));
+  ok("and nothing threw", !quietly(said).some((s) => /THREW/.test(s)), said.join(" | "));
+  extraReps.length = 0;
   repsMode.rows = null;
   await context.close();
 });

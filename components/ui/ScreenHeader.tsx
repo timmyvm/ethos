@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type Ref } from "react";
 import { BackIcon } from "@/components/press/icons";
 import { backRetraces, goBack } from "@/lib/back";
-import { titleHandedOver } from "@/lib/title-handover";
+import { cutBetween, titleHandedOver } from "@/lib/title-handover";
 
 /**
  * Back retraces (#442, lib/back.ts). The chevron is a link to its
@@ -31,15 +31,83 @@ function BackWord({ label }: { label: string }) {
   return <span className={label === "Back" ? "sr-only" : undefined}>{label}</span>;
 }
 
+/** The page's name in its bar. One that is too long for it is cut between two of its words, with an ellipsis, and never in the middle of one. */
+function BarName({ children }: { children: ReactNode }) {
+  const el = useRef<HTMLDivElement>(null);
+  const whole = typeof children === "string" ? children : null;
+  const [shown, setShown] = useState<string | null>(null);
+  useLayoutEffect(() => {
+    const name = el.current, bar = name?.parentElement;
+    if (!name || !bar || whole === null) return;
+    const pen = document.createElement("canvas").getContext("2d");
+    const fit = () => {
+      const style = getComputedStyle(bar);
+      const [left, , right] = [...bar.children] as HTMLElement[];
+      /* the arrow has 44 at the left, whatever is at the right has as much as it is wide, and the name is in the middle of the two */
+      const side = Math.max(44, right?.firstElementChild ? (right.firstElementChild as HTMLElement).offsetWidth : 0, left ? 44 : 0);
+      const room = bar.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - 2 * (side + parseFloat(style.columnGap || "0"));
+      if (!pen || room <= 0) return;
+      const { fontWeight, fontSize, fontFamily } = getComputedStyle(name);
+      pen.font = `${fontWeight} ${fontSize} ${fontFamily}`;
+      setShown(cutBetween(whole, (words) => pen.measureText(words).width <= room - 1));
+    };
+    fit();
+    const watch = new ResizeObserver(fit);
+    watch.observe(bar);
+    void document.fonts?.ready.then(fit);
+    return () => watch.disconnect();
+  }, [whole]);
+  return <div ref={el} className="screen-bar-title" aria-hidden>{whole === null ? children : shown ?? whole}</div>;
+}
+
+/** The bar itself: the way back at the left, the page's name in the middle once `gone`, and whatever is always there at the right. */
+function Bar({ ref, back, name, edge, gone, children }: { ref?: Ref<HTMLDivElement>; back?: { href: string; label: string }; name: ReactNode; /** something has gone under it */ edge: boolean; gone: boolean; children?: ReactNode }) {
+  return (
+    <div ref={ref} className="screen-bar" data-edge={edge || undefined} data-collapsed={gone || undefined}>
+      <div className="screen-bar-side">
+        {back ? (
+          <Link href={back.href} onClick={(e) => retrace(e, back.href)} className="screen-bar-back">
+            <BackIcon />
+            <BackWord label={back.label} />
+          </Link>
+        ) : null}
+      </div>
+      <BarName>{name}</BarName>
+      <div className="screen-bar-side justify-end">{children}</div>
+    </div>
+  );
+}
+
+/**
+ * The bar of a page that has no big title, because somebody on it says it (a question asked
+ * again in Settings). It stays where it is as the page goes up, like every other, draws its
+ * rule once something is under it, and says the page's name then: `title`.
+ *
+ *   <main className="px-4 pb-[var(--nav-clear)] pt-7"><BackBar back={{ href: "/settings", label: "Settings" }} title="Working on" /> …
+ *
+ * First in a `main` that has 28 over it (`pt-7`), as a page with a ScreenHeader has.
+ */
+export function BackBar({ back, title }: { back: { href: string; label: string }; title: string }) {
+  const [edge, setEdge] = useState(false);
+  useEffect(() => {
+    const look = () => setEdge(window.scrollY > 2);
+    look();
+    window.addEventListener("scroll", look, { passive: true });
+    return () => window.removeEventListener("scroll", look);
+  }, []);
+  return <Bar back={back} name={title} edge={edge} gone={edge} />;
+}
+
 /**
  * The top of a place and of every screen one step off it: a large title, 30/800,
  * that hands over to a small one in the bar as it scrolls away. The answer to
  * "where am I?" is always the same size in the same spot.
  *
- *  - At rest the bar is empty: the large title IS the header.
+ *  - At rest the bar has the way back in it, an arrow and the name of the page before, and
+ *    nothing else: the large title IS the header.
  *  - Once something has gone under it, the bar draws its rule.
- *  - Once the large title is gone, its small twin comes up in the bar, so the name of
- *    the screen never leaves it.
+ *  - Once the large title is gone, its small twin comes up in the middle of the bar and the
+ *    arrow stands alone, so there is one name in the bar at a time and it is this page's.
  *  - Pulled past the top, the large title swells a little, the way the phone's own does.
  *
  * It sits inside the screen's `main` and reaches out to its edges by itself.
@@ -136,27 +204,7 @@ export function ScreenHeader({
 
   return (
     <>
-      <div
-        ref={bar}
-        className="screen-bar"
-        data-edge={edge || undefined}
-        data-collapsed={collapsed || undefined}
-      >
-        <div className="screen-bar-side">
-          {back ? (
-            <Link href={back.href} onClick={(e) => retrace(e, back.href)} className="screen-bar-back">
-              <BackIcon />
-              <BackWord label={back.label} />
-            </Link>
-          ) : null}
-        </div>
-        <div className="screen-bar-title" aria-hidden>
-          {barTitle ?? title}
-        </div>
-        <div className="screen-bar-side justify-end">
-          {barTrailing}
-        </div>
-      </div>
+      <Bar ref={bar} back={back} name={barTitle ?? title} edge={edge} gone={collapsed}>{barTrailing}</Bar>
       {/* Over the title row, not in it, so a date has the whole width at 320. */}
       {dated ? (
         <div className="large-title-eyebrow">{date ?? "\u00a0"}</div>

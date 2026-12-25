@@ -159,6 +159,11 @@ describe("the menu's claims", () => {
   });
 });
 
+/* Q&A and Hostile Q&A stood one over the other, and nobody knew which was which until they had played both. */
+it("calls no two of them nearly the same, and keeps the id each was stored under", () => {
+  expect(GAMES.map((g) => [g.id, g.name])).toEqual([["qa", "Interrupted"], ["rush", "Speed rush"], ["interview", "Interview"]]);
+});
+
 describe("levels (the games plan, item 2)", () => {
   it("gives every game three levels, in order, each with a direction and a condition", () => {
     for (const g of GAMES) {
@@ -179,13 +184,13 @@ describe("levels (the games plan, item 2)", () => {
     for (const g of GAMES) expect(g.direction).toBe(g.levels[0].direction);
   });
 
-  it("stages Q&A's cut-ins: one at 12 to 20, one early, then two", () => {
+  it("stages Interrupted's cut-ins: one at 12 to 20, one early, then two", () => {
     const qa = gameById("qa")!;
     expect(qa.levels.map((l) => l.cutIns)).toEqual([[[12, 20]], [[6, 10]], [[6, 10], [30, 40]]]);
     expect(qa.levels.map((l) => l.direction)).toEqual([
-      "Take a side. When Demos cuts in, hold a second before you answer.",
-      "Take a side. Demos cuts in early. Hold a second before you answer.",
-      "Take a side. Demos cuts in twice. Hold a second each time.",
+      "When Demos cuts in, hold a second.",
+      "Demos cuts in early. Hold a second.",
+      "Demos cuts in twice. Hold a second each time.",
     ]);
     expect(qa.levels.slice(1).map((l) => l.condition)).toEqual([
       "Demos cuts in early.",
@@ -203,11 +208,8 @@ describe("levels (the games plan, item 2)", () => {
   it("runs Speed rush at 45, 30 and 20 seconds", () => {
     const rush = gameById("rush")!;
     expect(rush.levels.map((l) => l.capS)).toEqual([45, 30, 20]);
-    expect(rush.levels.map((l) => l.direction)).toEqual([
-      "45 seconds. Land the ending before the clock does.",
-      "30 seconds. Land the ending before the clock does.",
-      "20 seconds. Land the ending before the clock does.",
-    ]);
+    /* how long that is, the end of the line of dots says */
+    expect(new Set(rush.levels.map((l) => l.direction))).toEqual(new Set(["Land the ending before the clock does."]));
     expect(rush.levels.slice(1).map((l) => l.condition)).toEqual(["30 seconds.", "20 seconds."]);
     expect(rush.levels.every((l) => l.cutIns.length === 0)).toBe(true);
   });
@@ -217,7 +219,7 @@ describe("levels (the games plan, item 2)", () => {
     expect(iv.levels.map((l) => l.reveal)).toEqual(["before", "record", "record"]);
     expect(iv.levels.map((l) => l.cutIns)).toEqual([[], [], [[35, 45]]]);
     expect(iv.levels.map((l) => l.direction)).toEqual([
-      "Answer like they asked you in the room. Finish between 1:00 and 1:30.",
+      "Finish between 1:00 and 1:30.",
       "Finish between 1:00 and 1:30.",
       "Demos asks one follow-up. Finish between 1:00 and 1:30.",
     ]);
@@ -251,7 +253,7 @@ describe("levels (the games plan, item 2)", () => {
     ]);
   });
 
-  it("makes Q&A's first tip the one the round measures (F2)", () => {
+  it("makes Interrupted's first tip the one the round measures (F2)", () => {
     expect(gameById("qa")!.tips[0]).toBe(
       "When Demos cuts in, stop. Wait a second, then answer. That pause is timed."
     );
@@ -437,7 +439,7 @@ describe("game of the day (the games plan, item 12)", () => {
     expect(gameOfTheDay("2026-12-31")).not.toBe(gameOfTheDay("2027-01-01"));
   });
 
-  it("opens Q&A always, a Premium game for Premium, and today's free game for one round", () => {
+  it("opens Interrupted always, a Premium game for Premium, and today's free game for one round", () => {
     const qa = gameById("qa")!;
     const today = "2026-11-06";
     const free = gameById(gameOfTheDay(today))!;
@@ -483,7 +485,7 @@ describe("the server's own check of a round (games review, finding 3)", () => {
     expect(roundEntitled(other, { premium: false, dayKey: today, storedToday: 0 })).toBe(false);
   });
 
-  it("opens every round on Premium, Q&A on any plan, and a plan it could not read", () => {
+  it("opens every round on Premium, Interrupted on any plan, and a plan it could not read", () => {
     expect(roundEntitled(other, { premium: true, dayKey: today, storedToday: 9 })).toBe(true);
     expect(roundEntitled(qa, { premium: false, dayKey: today, storedToday: 9 })).toBe(true);
     expect(roundEntitled(other, { premium: null, dayKey: today, storedToday: 0 })).toBe(true);

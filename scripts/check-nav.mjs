@@ -277,32 +277,50 @@ if (want("slow")) {
 }
 
 if (want("cut")) {
-  /* And the name is drawn whole. Its text was always right; what a
-     person saw on the recorder was "To…": the word's box had lost 12px
-     to its own negative margin (#442's regression). Measured, on every
-     screen that has a back, in the bar or by itself. */
-  const { context, page } = await open();
-  const cut = [];
-  let seen = 0;
-  for (const where of ["/shop", "/say", "/settings", "/settings/data", "/settings/data/stored", "/rep/rep-22", "/lessons/the-cold-open", "/privacy?from=settings-data"]) {
-    await visit(page, where);
-    await settle(page);
-    /* At the top, and with the page's own name beside it. */
-    for (const y of [0, 500]) {
-      await page.evaluate((y) => window.scrollTo(0, y), y);
-      await sleep(350);
-      const words = await page.evaluate(() => {
-        const title = document.querySelector(".screen-bar[data-collapsed] .screen-bar-title")?.getBoundingClientRect();
-        return [...document.querySelectorAll(".screen-bar-back > span:not(.sr-only)")]
-          .filter((w) => w.getBoundingClientRect().width > 0)
-          .map((w) => ({ text: w.textContent.trim(), cut: w.scrollWidth > w.clientWidth + 1, under: !!title && w.getBoundingClientRect().right > title.left + 0.5 }));
-      });
-      seen += words.length;
-      for (const w of words) if (w.cut || w.under) cut.push(`${where} at ${y}: ${w.text}${w.under ? ", under the name" : ""}`);
+  /* There is one name in the bar at a time. At the top it is the page before's, whole, beside
+     the arrow. Once the big title has gone under, it is this page's, in the middle, and the
+     arrow stands alone: at least 12 clear of it, and cut between two words where it is long,
+     never in the middle of one. Measured on every screen that has a way back, at both ends. */
+  const long = { "/rep/rep-3": true };
+  for (const width of [390, 320]) {
+    const { context, page } = await open(width);
+    const wrong = [];
+    let backs = 0, names = 0;
+    for (const where of ["/shop", "/say", "/settings", "/settings/data", "/settings/data/stored", "/rep/rep-3", "/lessons/the-cold-open", "/privacy?from=settings-data"]) {
+      await visit(page, where);
+      await settle(page);
+      for (const y of [0, 500]) {
+        await page.evaluate((y) => window.scrollTo(0, y), y);
+        await sleep(450);
+        const bar = await page.evaluate(() => {
+          const el = document.querySelector(".screen-bar");
+          if (!el) return null;
+          const box = (n) => { const r = n?.getBoundingClientRect(); return r && { l: r.left, r: r.right, w: r.width }; };
+          const seen = (n) => !!n && Number(getComputedStyle(n).opacity) > 0.5 && n.getBoundingClientRect().width > 0;
+          const word = el.querySelector(".screen-bar-back > span:not(.sr-only)"), name = el.querySelector(".screen-bar-title"), all = box(el);
+          return {
+            gone: el.hasAttribute("data-collapsed"), mid: (all.l + all.r) / 2, arrow: box(el.querySelector(".screen-bar-back > svg")),
+            word: seen(word) ? { text: word.textContent.trim(), cut: word.scrollWidth > word.clientWidth + 1 } : null,
+            name: seen(name) ? { text: name.textContent.trim(), cut: name.scrollWidth > name.clientWidth + 1, ...box(name) } : null,
+            title: (document.querySelector("h1.large-title")?.textContent ?? "").trim(),
+          };
+        });
+        if (!bar) continue;
+        const at = `${where} at ${y}: `;
+        if (!bar.gone) { if (bar.word) backs++; if (bar.word?.cut) wrong.push(`${at}${bar.word.text} is cut`); if (bar.name) wrong.push(`${at}two names`); continue; }
+        names++;
+        if (bar.word) wrong.push(`${at}${bar.word.text} is still beside the arrow`);
+        if (!bar.name) { wrong.push(`${at}no name`); continue; }
+        const { text, l, r, cut } = bar.name, kept = text.replace(/…$/, "");
+        if (Math.abs((l + r) / 2 - bar.mid) > 1) wrong.push(`${at}${text} is not in the middle`);
+        if (bar.arrow && l - bar.arrow.r < 12) wrong.push(`${at}${text} is ${Math.round(l - bar.arrow.r)} from the arrow`);
+        if (cut || (text.endsWith("…") && bar.title.startsWith(kept) && !/^[\s,.;:?!]/.test(bar.title.slice(kept.length)))) wrong.push(`${at}${text} is cut in a word`);
+        if (long[where] && !text.endsWith("…")) wrong.push(`${at}${text} was long enough to be cut`);
+      }
     }
+    ok(`one name in the bar at a time, whole or cut between words, on every screen at ${width}`, backs >= 6 && names >= 2 && wrong.length === 0, wrong.length ? wrong.join(" | ") : `${backs} ways back, ${names} names`);
+    await context.close();
   }
-  ok("no back's word is cut short at 390, or under the page's name, on any screen", seen >= 14 && cut.length === 0, cut.length ? cut.join(" | ") : `${seen} backs`);
-  await context.close();
 }
 
 await browser.close();

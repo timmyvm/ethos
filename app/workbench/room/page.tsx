@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { Demos } from "@/components/demos/Demos";
 import RoomArt, { type RoomArtProps } from "@/components/room/RoomArt";
 
 /**
@@ -10,7 +11,7 @@ import RoomArt, { type RoomArtProps } from "@/components/room/RoomArt";
  *
  *   ?mood=idle|listening|unimpressed|verdict
  *   &who=interviewer|you   &tx=-1..1 &ty=-1..1   &rm=1 (reduced motion)
- *   &say=Sell me this pen.   &ui=0 (no controls)   &live=1 (tilt the phone)
+ *   &say=Sell me this pen.   &ui=0 (no controls)   &live=1 (tilt the phone)   &guest=1 (Demos on the desk)
  *
  * The bubble here is a stand-in for the flow's, to judge where it sits.
  */
@@ -58,6 +59,7 @@ export default function RoomBench() {
   const [say, setSay] = useState<string | null>(null);
   const [ui, setUi] = useState(true);
   const [live, setLive] = useState(false);
+  const [guest, setGuest] = useState(false);
   const target = useRef({ x: 0, y: 0 });
 
   useEffect(() => {
@@ -71,6 +73,7 @@ export default function RoomBench() {
     setSay(q.get("say"));
     setUi(q.get("ui") !== "0");
     setLive(q.get("live") === "1");
+    setGuest(q.get("guest") === "1");
   }, []);
 
   /* Live: the phone's tilt, or the pointer on a desktop, smoothed. */
@@ -115,7 +118,7 @@ export default function RoomBench() {
 
   return (
     <main style={{ position: "fixed", inset: 0, background: "#000" }}>
-      <RoomArt tilt={tilt} who={who} mood={mood} reduceMotion={rm} bubble={bubble} />
+      <RoomArt tilt={tilt} who={who} mood={mood} reduceMotion={rm} bubble={bubble} guest={guest ? <Demos pose="neutral" size="100%" arrive /> : undefined} />
       {ui ? (
         <div
           style={{

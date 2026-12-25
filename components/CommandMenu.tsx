@@ -81,8 +81,10 @@ export function CommandMenu() {
       const href = tabForKey(e.key);
       if (!href || href === path) return;
       e.preventDefault();
-      // The tab lands on its own place (#443, components/Nav.tsx).
-      router.push(href, { scroll: false });
+      /* The tab itself is pressed, so it is lit and does its one thing from the key going down (components/Nav.tsx). A page with no bar on it only opens it. */
+      const tab = document.querySelector<HTMLElement>(`nav.tabs .tab[href="${href}"]`);
+      if (tab) tab.click();
+      else router.push(href, { scroll: false });
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

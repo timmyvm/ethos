@@ -134,7 +134,8 @@ function rejudged(rows: RepRow[]): RepRow[] {
 function readAll(rows: RepRow[]) {
   return {
     /* The line at the top of the Log and its best, read off the stored Index. */
-    line: logLine(rows),
+    /* a bar carries the recording it is, and what is held here is what the line makes of it */
+    line: ((l) => l && { ...l, bars: l.bars.map(({ r, ...bar }) => ({ id: r.id, ...bar })) })(logLine(rows)),
     best: bestRecording(rows)?.id ?? null,
     traits: rows.map((r) => readTraitsFromRow(r)),
     traitXp: rows.map((r) => repTraitXp(r)),

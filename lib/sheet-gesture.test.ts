@@ -301,14 +301,14 @@ describe("the price line refuses the browser's pan while a finger scrubs it", ()
   });
   it("says it owns sideways moves, the way Overlay asks, only where it scrubs", () => {
     const css = readFileSync("app/globals.css", "utf8");
-    expect(css).toMatch(/\.months\[role="slider"\] \{[^}]*touch-action: pan-y;/);
+    expect(css).toMatch(/\n\.months \{[^}]*touch-action: pan-y;/);
+    expect(src).toMatch(/className="months"[^>]*\{\.\.\.slider\}/);
     /*
-     * A picture (your plan, the price drop) does nothing sideways: claiming
+     * A picture (your own plan's, `.stairs`) does nothing sideways: claiming
      * sideways moves there kept an arcing swipe off it from closing the sheet.
      */
-    const plain = css.slice(css.indexOf("\n.months {"), css.indexOf("}", css.indexOf("\n.months {")));
-    expect(plain.length).toBeGreaterThan(20);
-    expect(plain).not.toMatch(/touch-action/);
+    for (const [, rule] of css.matchAll(/\n[^\n{]*\.stairs\b[^\n{]*\{([^}]*)\}/g)) expect(rule).not.toMatch(/touch-action/);
+    expect(readFileSync("components/premium/Steps.tsx", "utf8")).toMatch(/className=\{`stairs /);
   });
 });
 

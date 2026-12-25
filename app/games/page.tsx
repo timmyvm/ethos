@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { BossKey } from "@/components/games/BossKey";
+import { BossKey, SignKey } from "@/components/games/BossKey";
 import { Paywall } from "@/components/LazyPaywall";
 import type { PaywallAsk } from "@/components/Paywall";
 import { PictureKey } from "@/components/press/PictureKey";
@@ -11,39 +11,47 @@ import { LinkRow } from "@/components/settings/Rows";
 import { ErrorLine } from "@/components/ui/ErrorState";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { bossCardTopic, takeThisWeek } from "@/lib/boss";
-import { beatenThisWeek, lastBossIndex } from "@/lib/boss-fight";
+import { beatenThisWeek, coverageOf, lastBossIndex } from "@/lib/boss-fight";
 import { dayKey } from "@/lib/days";
 import { fetchGameRounds, fetchProfile, fetchRepSpine, heldGameRounds, heldPremium, heldSpine, type RepSpine } from "@/lib/client-data";
 import { expectDraw, markDrawn } from "@/lib/first-draw";
 import { askedIdsFrom, drawFresh, gameById, gameOfTheDay, GAMES, needsPremium, type Game } from "@/lib/games";
-import { dayState, hostileKey, lessonIdsNewestFirst, levelFact, MENU, NEEDS_NET, premiumAsk, premiumFact, tomorrowLine, UPLOAD_ROW, type BossWeek, type Fact, type Rounds } from "@/lib/games-menu";
-import { restoreHeld } from "@/lib/held";
+import { bossWeek, dayState, hostileKey, lessonIdsNewestFirst, levelFact, MENU, NEEDS_NAME, NEEDS_NET, premiumAsk, premiumKey, UPLOAD_ROW, type BossWeek, type Fact, type Rounds } from "@/lib/games-menu";
+import { signFrom, wallAt } from "@/lib/games-wall";
+import { forgetProfile, restoreHeld } from "@/lib/held";
+import { BOSS_NAME } from "@/lib/home-modes";
 import { ladderState } from "@/lib/ladder";
 import { weekStart } from "@/lib/level";
 import { GAMES_LOG_HREF, GAMES_LOG_LABEL } from "@/lib/log-view";
 import { repHref } from "@/lib/rep-config";
 import { phoneStore } from "@/lib/store";
+import { useOnSale } from "@/lib/use-on-sale";
 import { useOnline } from "@/lib/use-online";
 import { usePaywallReturn } from "@/lib/use-paywall-return";
 import { useRevalidate } from "@/lib/use-revalidate";
 import { useWarm } from "@/lib/use-warm";
 
 /**
- * Games: a short column of big keys, each one game. The week's boss first,
- * bigger than the rest and the only orange one; then the ones that are free;
- * then the two that are Premium; and flat under them, because neither is one, a
- * file of their own and their scores. What each says is lib/games-menu.ts.
+ * Games: a column of big keys, each one game. The week's boss first, bigger than
+ * the rest and the only orange one; then the rest, all of one height and one
+ * distance; and flat under them, because neither is one, a file of their own and
+ * their scores. What each says is lib/games-menu.ts.
  *
  *  - Nothing is guessed. The week and the day are the device's, read after
- *    mount; a level, a count or "Premium" is said once it is known, and the
- *    keys never move for it. A press that lands before then waits for it, and
- *    the key stays down: a player with level 2 open must not be sent to level 1.
- *  - Today's free Premium game is first of the two and plays. Once its round is
- *    taken it opens the Premium sheet, as the other does.
+ *    mount; a level is said once it is known, and the keys never move for it. A
+ *    press that lands before then waits for it, and the key stays down: a player
+ *    with level 2 open must not be sent to level 1.
+ *  - What cannot be played today is down, and says when it can. It comes up by
+ *    itself when that is so, with nobody pressing anything.
+ *  - Today's free Premium game is first of the two and plays. The other, and that
+ *    one once its round is taken, are down until their next day; or, where Premium
+ *    is for sale, up, and open its sheet.
  *  - A plan that did not load is never treated as free: somebody who pays must
  *    not meet the offer (#146). The two wait, down, under the reason.
  *  - Hostile Q&A and an upload are nothing without the server, so with no
  *    internet they are down. The rest record on the phone and are scored later.
+ *  - Somebody with no account who has had their one recording has one thing to
+ *    press for before the rest, and it is the poster (lib/games-wall.ts).
  */
 
 /** The week (its start) this phone last saw Demos turn up in: he arrives once a week, not on every visit. */
@@ -55,6 +63,7 @@ const PICTURE: Record<string, ReactNode> = { rush: art.sand, interview: art.brie
 export default function GamesPage() {
   const router = useRouter();
   const online = useOnline();
+  const sells = useOnSale();
   /* What this visit already read (lib/held.ts) is on the screen in its first frame, and read again behind it. */
   const warm = useWarm();
   const [now, setNow] = useState<Date | null>(() => (warm ? new Date() : null));
@@ -96,7 +105,7 @@ export default function GamesPage() {
 
   function readPlan() {
     setPlanFailed(false);
-    fetchProfile()
+    return fetchProfile()
       .then((p) => {
         planKnown.current = true;
         setPremium(p?.premium ?? false);
@@ -110,39 +119,46 @@ export default function GamesPage() {
     fetchRepSpine()
       .then(setSpine)
       .catch(() => {});
-    setRounds((was) => (was === "failed" ? null : was));
-    fetchGameRounds()
+    return fetchGameRounds()
       .then(setRounds)
       .catch(() => setRounds((was) => (was === null ? "failed" : was)));
   }
-  function readAll() {
-    readPlan();
-    readRounds();
-  }
+  const readAll = () => Promise.all([readPlan(), readRounds()]);
   useEffect(() => {
-    readAll();
+    void readAll();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  /* Looked at again after a while, or back on the network: the clock too, so the week, the day and "Next round" are still true on a tab left open. */
+  /* Looked at again after a while, or back on the network: the clock too, so the week, the day and when a key comes up are still true on a tab left open. */
   useRevalidate(() => {
     setNow(new Date());
-    readAll();
+    void readAll();
   });
 
-  const done = spine && now ? takeThisWeek(spine, now) !== null : null;
-  const week: BossWeek = done === null ? null : !done ? "open" : beatenThisWeek(spine!, now!) ? "beaten" : "done";
+  const take = spine && now ? takeThisWeek(spine, now) : null;
+  const week: BossWeek = !spine || !now ? null : bossWeek(take, { beaten: beatenThisWeek(spine, now), share: take && coverageOf(take) });
   const hostile = hostileKey({ now, premium, rows: spine });
   const today = now ? dayKey(now) : null;
   const dayGame = today ? gameById(gameOfTheDay(today)) : null;
   /* The one whose day it is comes first. That is the calendar's to say and not the plan's, so nothing changes places when the plan answers. */
-  const paid = GAMES.filter(needsPremium).sort((a, b) => Number(b.id === dayGame?.id) - Number(a.id === dayGame?.id));
+  const paid = GAMES.filter(needsPremium).sort((a, b) => Number(b.id === dayGame?.id) - Number(a.id === dayGame?.id)).map((g) => ({ g, key: premiumKey(g, { premium, rounds, now, sells }) }));
+  /** where a page of Games would send them first, for somebody who has to sign before the next one */
+  const spoken = !!spine?.some((r) => r.scorable !== false);
+  const wall = (href: string) => (now ? wallAt(href, { spoken, online }) : null);
+  const walled = wall("/rep") !== null;
 
-  /** Into a round: a question they have not answered yet, at the level they have open. */
-  function go(g: Game) {
+  /* A key that is down until an hour comes up at that hour. */
+  const comesUp = Math.min(...[hostile, ...paid.map((p) => p.key)].flatMap((k) => (k.off && k.at ? [k.at.getTime()] : [])));
+  useEffect(() => {
+    if (!Number.isFinite(comesUp)) return;
+    const id = window.setTimeout(() => setNow(new Date()), Math.min(2_147_483_647, Math.max(0, comesUp - Date.now()) + 250));
+    return () => window.clearTimeout(id);
+  }, [comesUp]);
+
+  /** A round of it: a question they have not answered yet, at the level they have open. A read that failed plays level 1, the one level that is always open. */
+  function roundOf(g: Game) {
     const read = Array.isArray(rounds) ? rounds : [];
     const q = drawFresh(g, askedIdsFrom(lessonIdsNewestFirst(read), g));
-    /* A read that failed plays level 1, the one level that is always open. */
-    router.push(repHref({ game: g.id, q: q.id, level: Array.isArray(rounds) ? ladderState(rounds, g.id, now ?? undefined).open : 1 }));
+    return repHref({ game: g.id, q: q.id, level: Array.isArray(rounds) ? ladderState(rounds, g.id, now ?? undefined).open : 1 });
   }
 
   /* A press waits, down, for the two things it depends on: the rounds, and for a Premium game the plan. */
@@ -153,10 +169,10 @@ export default function GamesPage() {
       const free = pressed.id === dayGame?.id && dayState(pressed, { dayKey: today, rows: rounds, now }) === "open";
       if (!free) {
         setPressed(null);
-        return setPaywall(premiumAsk(pressed, now));
+        return sells ? setPaywall(premiumAsk(pressed, now, roundOf(pressed))) : undefined;
       }
     }
-    go(pressed);
+    router.push(roundOf(pressed));
     const id = window.setTimeout(() => setPressed(null), GIVE_UP_MS);
     return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -171,49 +187,57 @@ export default function GamesPage() {
     <main className="px-4 pb-[var(--nav-clear)] pt-7">
       <ScreenHeader title="Games" />
 
-      <BossKey topic={now ? bossCardTopic(spine, now) : null} week={week} last={lastBossIndex(spine)} arrive={arrive} />
+      {walled ? <SignKey href={signFrom("/games")} /> : <BossKey topic={now ? bossCardTopic(spine, now) : null} week={week} last={lastBossIndex(spine)} premium={premium} arrive={arrive} />}
 
       {/* What is not there is said once, over the first thing it is missing from. That there is no internet is the strip's to say (components/OfflineNote.tsx), and the keys it stops say so themselves. */}
       {roundsFailed && online ? (
-        <ErrorLine onRetry={stuck ? readAll : readRounds} className="mt-6">{stuck ? "Your levels and your plan didn’t load." : "Your levels didn’t load."}</ErrorLine>
+        <ErrorLine onRetry={stuck ? readAll : readRounds} className="mt-5">{stuck ? "Your levels and your plan didn’t load." : "Your levels didn’t load."}</ErrorLine>
       ) : null}
 
-      <section aria-label="Free" className={`flex flex-col gap-3 ${online && roundsFailed ? "mt-4" : "mt-8"}`}>
-        <PictureKey art={art.qa} title={MENU.qa.name} line={MENU.qa.line} {...said(levelFact(rounds, "qa", now))} busy={pressed?.id === "qa"} onClick={() => setPressed(gameById("qa"))} />
-        <PictureKey art={art.horns} title={MENU.hostile.name} line={online ? hostile.line : NEEDS_NET} {...(online ? said(hostile.fact) : {})} href="/hostile" off={!online} />
+      <section aria-label="All of them" className="game-keys" data-even={stuck ? undefined : ""}>
+        {walled ? (
+          <>
+            <PictureKey art={art.boss} title={BOSS_NAME} line={NEEDS_NAME} href={wall("/boss") ?? "/boss"} />
+            <PictureKey art={art.qa} title={MENU.qa.name} line={NEEDS_NAME} href={wall("/rep?game=qa") ?? "/rep"} />
+            <PictureKey art={art.horns} title={MENU.hostile.name} line={NEEDS_NAME} href={wall("/hostile") ?? "/hostile"} />
+          </>
+        ) : (
+          <>
+            <PictureKey art={art.qa} title={MENU.qa.name} line={MENU.qa.line} {...said(levelFact(rounds, "qa", now))} busy={pressed?.id === "qa"} onClick={() => setPressed(gameById("qa"))} />
+            <PictureKey art={art.horns} title={MENU.hostile.name} line={online ? hostile.line : NEEDS_NET} href="/hostile" off={!online || hostile.off} />
+          </>
+        )}
         <PictureKey art={art.pen} title={MENU.room.name} line={MENU.room.line} href="/interview" />
-      </section>
-
-      {/* which of the two is first is the day's to say, and a server does not know the day: unseen until it is known, so neither changes places under a finger */}
-      <section aria-label="Premium" className="mt-8 flex flex-col gap-3" style={{ visibility: now ? undefined : "hidden" }}>
-        {stuck && online && !roundsFailed ? <ErrorLine onRetry={readPlan} className="mb-1">Your plan didn’t load, so these two have to wait.</ErrorLine> : null}
-        {paid.map((g) => {
+        {stuck && online && !roundsFailed ? <ErrorLine onRetry={readPlan} className="my-1">Your plan didn’t load, so these two have to wait.</ErrorLine> : null}
+        {paid.map(({ g, key }) => {
           const words = MENU[g.id as keyof typeof MENU];
-          const fact = premiumFact(g, { premium, rounds, now });
-          return (
-            <PictureKey
-              key={g.id}
-              art={PICTURE[g.id]}
-              title={words.name}
-              line={!stuck ? words.line : online ? undefined : NEEDS_NET}
-              {...said(fact)}
-              off={stuck}
-              busy={pressed?.id === g.id}
-              opens={premium === false && fact?.tone !== "now" ? "dialog" : undefined}
-              onClick={() => setPressed(g)}
-            />
+          return walled ? (
+            <PictureKey key={g.id} art={PICTURE[g.id]} title={words.name} line={NEEDS_NAME} href={wall(`/rep?game=${g.id}`) ?? "/rep"} />
+          ) : (
+            /* which of the two is first is the day's to say, and a server does not know the day: unseen until it is known, so neither changes places under a finger */
+            <div key={g.id} style={{ visibility: now ? undefined : "hidden" }}>
+              <PictureKey
+                art={PICTURE[g.id]}
+                title={words.name}
+                line={!stuck ? key.line : online ? undefined : NEEDS_NET}
+                {...said(key.fact)}
+                off={stuck || key.off}
+                busy={pressed?.id === g.id}
+                opens={key.sells ? "dialog" : undefined}
+                onClick={() => setPressed(g)}
+              />
+            </div>
           );
         })}
-        {/* the other one's turn */}
-        {premium === false && now ? <p className="text-caption text-ink-2">{tomorrowLine(now)}</p> : null}
       </section>
 
-      <div className="mt-6">
-        <LinkRow href="/upload" label={UPLOAD_ROW} off={online ? undefined : NEEDS_NET} />
+      <div className="mt-5">
+        <LinkRow href={wall("/upload") ?? "/upload"} label={UPLOAD_ROW} note={walled ? NEEDS_NAME : undefined} off={online ? undefined : NEEDS_NET} />
         <LinkRow href={GAMES_LOG_HREF} label={GAMES_LOG_LABEL} />
       </div>
 
-      {paywall && <Paywall {...paywall} onClose={() => setPaywall(null)} />}
+      {/* once they are in the page is right behind the sheet, before it goes */}
+      {paywall && <Paywall {...paywall} onIn={() => { forgetProfile(); void readPlan(); }} onUnlocked={() => setPaywall(null)} onClose={() => setPaywall(null)} />}
     </main>
   );
 }

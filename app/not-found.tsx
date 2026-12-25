@@ -1,15 +1,18 @@
-import { OnKey } from "@/components/demos/OnKey";
-import { KeyLink } from "@/components/press/Key";
+"use client";
 
-/** An address with nothing at it, and any lesson, skill or recording that does not exist. The tab bar stays: it is a way out too. */
+import { KeyLink } from "@/components/press/Key";
+import { PAGE_CLASS } from "@/components/settings/Rows";
+import { ScreenHeader } from "@/components/ui/ScreenHeader";
+import { StandsOn } from "@/components/ui/StandsOn";
+
+/** An address with nothing at it, and any lesson, skill or recording that does not exist. He has a look all the same. The tab bar stays: it is a way out too. */
 export default function NotFound() {
   return (
-    <main className="whole-page">
-      <h1 className="large-title">Nothing here</h1>
-      <p className="mt-2 text-read text-ink-2"><span className="block">This page never said a word.</span> <span className="block">Demos dozed off waiting.</span></p>
-      <OnKey pose="asleep" size="min(400px, 100%)" className="mt-auto pt-4">
-        <KeyLink href="/">Back to Today</KeyLink>
-      </OnKey>
+    <main className={PAGE_CLASS}>
+      <div className="stuck" data-missing="">
+        <ScreenHeader title="Nothing here" />
+        <StandsOn pose="peek"><KeyLink href="/">Back to Today</KeyLink></StandsOn>
+      </div>
     </main>
   );
 }

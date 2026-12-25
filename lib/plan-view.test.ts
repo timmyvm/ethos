@@ -1,61 +1,53 @@
 import { describe, expect, it } from "vitest";
+import { FREE_DAYS } from "./allowance-copy";
+import { APPLE_STATUS, PREMIUM_BACKSTOP_MS, appleStatusAt } from "./apple-plan";
 import type { AppleRow, BillingRow, ProfileRow } from "./client-data";
+import { DAILY_GRANT } from "./metering";
 import { FIRST_PRICE_CENTS, formatAud } from "./pricing";
 import { gymWord } from "./register";
 import {
-  APPLE_COPY,
   APPLE_EULA_URL,
   APPLE_SUBSCRIPTIONS_URL,
   APP_DECLINED,
   APP_PAYWALL_COPY,
-  STORE_COPY,
-  appleDeleteLine,
-  applePlanWords,
-  appleSettingsLine,
-  appPlanPeriod,
-  billedByApple,
-  otherAccountLine,
-  APP_PLAN_PERIOD,
-  APP_WEB_PLAN,
-  CHECKOUT_COPY,
+  CANCEL_COPY,
+  CANCEL_PATH,
+  CODE_COPY,
   CODE_EXPLORE,
   CODE_LINE,
   DELETE_ANY_PLAN,
+  IN_COPY,
   MANAGE_COPY,
+  NEWS_COPY,
+  OTHER_ACCOUNT,
   PAYWALL_COPY,
+  PLAN_PAGE,
+  STORE_COPY,
   addMonths,
-  appCancelledStatus,
-  appCardLabel,
-  appConfirmBody,
   appDeletePlanLine,
-  appPlanWords,
-  appSettingsLine,
+  appleDeleteLine,
+  billedByApple,
   calendarFromBilling,
   calendarFromToday,
-  cancelledStatus,
-  cardWords,
-  dayAndDate,
-  TRIAL_PLAN_COPY,
-  confirmBody,
+  cancelAsk,
   daysBetween,
   deletePlanLine,
   dropDecision,
   dropWords,
-  endingBody,
-  endingTitle,
   hasPlan,
   heldPlan,
+  keepLine,
   ladderSentence,
   longDate,
-  manageLine,
   monthStart,
-  monthsToFloor,
   parseSeen,
   paywallStep,
   pictureLabel,
+  planPresses,
+  planRow,
+  planSays,
   planView,
-  resumedStatus,
-  settingsLine,
+  settledPlan,
   shortDate,
   stepLabels,
   stepOf,
@@ -136,10 +128,10 @@ describe("the calendar", () => {
     expect(calendarFromBilling(row({ current_period_end: "not a date" }))).toBeNull();
   });
 
-  it("labels each step with its month, the floor with a plus, or counts them with no date", () => {
-    expect(stepLabels(calendarFromToday(TODAY))).toEqual(["Oct", "Nov", "Dec", "Jan", "Feb", "Mar", "Apr+"]);
-    expect(stepLabels(calendarFromBilling(ROWS.active3))).toEqual(["Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb+"]);
-    expect(stepLabels(null)).toEqual(["1", "2", "3", "4", "5", "6", "7+"]);
+  it("labels each step with its month, the last with \"on\", or counts them with no date", () => {
+    expect(stepLabels(calendarFromToday(TODAY))).toEqual(["Oct", "Nov", "Dec", "Jan", "Feb", "Mar", "Apr on"]);
+    expect(stepLabels(calendarFromBilling(ROWS.active3))).toEqual(["Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb on"]);
+    expect(stepLabels(null)).toEqual(["1", "2", "3", "4", "5", "6", "7 on"]);
     // Never "Sept".
     expect(stepLabels(calendarFromToday(d(2026, 9, 1)))[0]).toBe("Sep");
   });
@@ -227,11 +219,10 @@ describe("the plan state machine", () => {
     expect(u.priceCents).toBeGreaterThan(0);
     expect(u.calendar).toBeNull();
     expect(hasPlan(u)).toBe(false);
-    expect(cardWords(u, TODAY)).toBeNull();
+    expect(planRow(u, TODAY, false)).toBeNull();
   });
 
-  it("counts the months to the floor and the step of any month", () => {
-    expect([1, 3, 6, 7, 12].map(monthsToFloor)).toEqual([6, 4, 1, 0, 0]);
+  it("puts any month on its step", () => {
     expect([0, 1, 3, 7, 40, Number.NaN].map(stepOf)).toEqual([1, 1, 3, 7, 7, 1]);
   });
 
@@ -241,6 +232,60 @@ describe("the plan state machine", () => {
     )).toBe(true);
     expect(hasPlan(view(ROWS.ended, FREE_PROFILE))).toBe(false);
     expect(hasPlan(view(null, PAID_PROFILE))).toBe(false);
+  });
+});
+
+/*
+ * Premium that planView alone would call a code (#805, #809, #810). A code's Premium has
+ * no end (app/api/redeem writes none) and every paid source writes one (lib/billing.ts
+ * writePaidPremium: the paid time plus three days), so Premium with an end and no plan
+ * that runs is a paid plan whose row moved on first, and an App Store row past its end
+ * that Apple may still renew is Apple's.
+ */
+describe("a code, or a plan that is catching up", () => {
+  const CODE: ProfileRow = { ...PAID_PROFILE, premium_until: null };
+  const day = (n: number) => new Date(TODAY.getTime() + n * 86_400_000).toISOString();
+  const APPLE: AppleRow = { original_transaction_id: "2000000999000001", product_id: "com.speakethos.app.premium.monthly", environment: "Production", status: 1, expires_at: day(7), grace_until: null, auto_renew: true, billing_retry: false, revoked_at: null, updated_at: day(-1), in_trial: false, trial_started_at: null, cancelled_in_trial_at: null };
+  const is = (profile: ProfileRow, billing: BillingRow | null, apple: AppleRow | null | "billed" | undefined) => settledPlan(planView(profile, billing, TODAY, apple), profile, apple, TODAY).kind;
+
+  it("Premium with an end and nothing that runs is a paid plan catching up; the same rows under a code's are a code", () => {
+    const past = day(-1 / 24);
+    for (const [name, billing, apple] of [
+      ["an App Store plan past its end, set to end", null, { ...APPLE, expires_at: past, auto_renew: false }],
+      ["an App Store plan refunded", null, { ...APPLE, revoked_at: past }],
+      ["one refunded that would have renewed", null, { ...APPLE, expires_at: past, revoked_at: past }],
+      ["a web plan Stripe ended", ROWS.ended, null],
+      ["no row at all", null, null],
+    ] as const) {
+      expect(is(PAID_PROFILE, billing, apple), name).toBe("settling");
+      expect(is(CODE, billing, apple), name).toBe("code");
+    }
+    /* a plan that runs decides alone */
+    expect(is(PAID_PROFILE, null, APPLE)).toBe("apple");
+    expect(is(PAID_PROFILE, ROWS.active3, null)).toBe("active");
+  });
+
+  it("an App Store plan past its end that would renew is Apple's while its three days run, beside a code's Premium as well", () => {
+    for (const row of [{ ...APPLE, expires_at: day(-0.1) }, { ...APPLE, expires_at: day(-0.1), in_trial: true }, { ...APPLE, expires_at: day(-2.9) }]) for (const p of [PAID_PROFILE, CODE]) expect(is(p, null, row)).toBe("apple");
+    expect(is(PAID_PROFILE, ROWS.ended, { ...APPLE, expires_at: day(-0.1) })).toBe("apple");
+    expect(is(PAID_PROFILE, null, { ...APPLE, expires_at: day(-3.1) })).toBe("settling");
+    expect(is(CODE, null, { ...APPLE, expires_at: day(-3.1) })).toBe("code");
+  });
+
+  it("is a code exactly where no plan runs or may still renew, by a rule written out again here", () => {
+    const stripe = [null, ...["active", "past_due", "unpaid", "incomplete", "canceled"].flatMap((status) => [false, true].map((cancel_at_period_end) => row({ status, cancel_at_period_end })))];
+    const apple: (AppleRow | null | "billed")[] = [null, "billed", APPLE, { ...APPLE, auto_renew: false }, { ...APPLE, expires_at: day(-0.1) }, { ...APPLE, expires_at: day(-0.1), auto_renew: false }, { ...APPLE, revoked_at: day(-0.1) }, { ...APPLE, status: 3, expires_at: day(-0.1), billing_retry: true, grace_until: day(1) }, { ...APPLE, status: 3, expires_at: day(-0.1), billing_retry: true }, { ...APPLE, expires_at: day(-30) }];
+    let codes = 0, others = 0;
+    for (const b of stripe) for (const a of apple) {
+      const runs = b !== null && ["active", "past_due", "unpaid", "incomplete"].includes(String(b.status));
+      const appleRuns = a === "billed" || (a !== null && ([APPLE_STATUS.active, APPLE_STATUS.gracePeriod, APPLE_STATUS.billingRetry] as number[]).includes(appleStatusAt(a, TODAY)));
+      const renews = a !== null && a !== "billed" && !!a.auto_renew && !a.revoked_at && Date.parse(a.expires_at as string) + PREMIUM_BACKSTOP_MS > TODAY.getTime();
+      const code = !runs && !appleRuns && !renews;
+      expect(is(CODE, b, a) === "code", JSON.stringify([b?.status, a])).toBe(code);
+      expect(is(PAID_PROFILE, b, a), JSON.stringify([b?.status, a])).not.toBe("code");
+      if (code) codes++; else others++;
+    }
+    expect(Math.min(codes, others)).toBeGreaterThan(0);
   });
 });
 
@@ -264,12 +309,6 @@ describe("the paywall's words", () => {
       monthLine: "Month 7 on",
       valueText: "Month 7 on, from 25 April, A$6.99",
     });
-  });
-
-  it("names no day while nobody can start: checkout is shut", () => {
-    for (const n of [1, 4, 7]) expect(paywallStep(n, null)).toMatchObject({ cents: paywallStep(n, TODAY).cents, dateLine: "Once it’s on sale", monthLine: paywallStep(n, TODAY).monthLine });
-    expect(paywallStep(1, null).valueText).toBe("Month 1, A$12.99");
-    expect(paywallStep(7, null).valueText).toBe("Month 7 on, A$6.99");
   });
 
   it("says the whole ladder once", () => {
@@ -296,196 +335,148 @@ describe("the paywall's words", () => {
   });
 });
 
-describe("You, the manage sheet and Settings, per state", () => {
-  it("active, month 3", () => {
+/** What a plan says in all three places it stands: its page and its sheet, its row, and its picture. */
+const says = (v: PlanView, native = false) => {
+  const { stands, title, line } = planSays(v, TODAY, native);
+  return [stands, title, line];
+};
+const rowOf = (v: PlanView, native = false) => planRow(v, TODAY, native)?.line ?? null;
+
+describe("a plan's words: its name and what comes next, a row, and its picture", () => {
+  it("running: the price now stands on its step, so the words say only the next one", () => {
     const v = view(ROWS.active3);
-    expect(cardWords(v, TODAY)).toEqual({
-      month: "Month 3",
-      left: { caption: "This month", cents: 1099 },
-      right: { caption: "From 24 Nov", cents: 999 },
-      foot: "4 months to your lowest price, A$6.99 from 24 Feb.",
-      declined: false,
-      ghostAfter: false,
-    });
-    expect(manageLine(v, TODAY)).toBe("Month 3. A$9.99 from 24 Nov.");
-    expect(confirmBody(v, TODAY)).toBe("Premium runs to 24 Nov. If the plan ends, the next one starts at A$12.99.");
-    expect(cancelledStatus(v, TODAY)).toBe("Cancelled. Premium runs to 24 Nov.");
-    expect(settingsLine(v, TODAY)).toBe("Month 3, A$9.99 from 24 Nov");
-    expect(pictureLabel(v, TODAY)).toBe(
-      "Month 3. A$10.99 now, A$9.99 from 24 November, A$6.99 from 24 February."
-    );
+    expect(says(v)).toEqual(["runs", "Premium", "A$9.99 from 24 November."]);
+    expect(planSays(v, TODAY, false).line).not.toContain("10.99");
+    expect(rowOf(v)).toBe("Premium, A$9.99 from 24 Nov");
+    expect(pictureLabel(v, TODAY)).toBe("Month 3. A$10.99 now, A$9.99 from 24 November, A$6.99 from 24 February.");
   });
 
-  it("month 6 says one month, and its picture names the floor once", () => {
+  it("month 6, whose next price is the last: its picture names it once", () => {
     const v = view(row({ ladder_month: 6, price_cents: 799, next_price_cents: 699 }));
-    expect(cardWords(v, TODAY)!.foot).toBe("1 month to your lowest price, A$6.99 from 24 Nov.");
+    expect(says(v)[2]).toBe("A$6.99 from 24 November.");
     expect(pictureLabel(v, TODAY)).toBe("Month 6. A$7.99 now, A$6.99 from 24 November.");
   });
 
-  it("the floor", () => {
+  it("the lowest price, for as long as they stay", () => {
     const v = view(ROWS.floor);
-    expect(cardWords(v, TODAY)).toMatchObject({
-      month: "Month 9",
-      left: { caption: "This month", cents: 699 },
-      right: null,
-      foot: "Your lowest price, every month from here.",
-    });
-    expect(settingsLine(v, TODAY)).toBe("Month 9, A$6.99");
-    expect(manageLine(v, TODAY)).toBe("Month 9. Your lowest price, every month from here.");
+    expect(says(v)).toEqual(["runs", "Premium", "Your lowest price, for as long as you stay."]);
+    expect(rowOf(v)).toBe("Premium, A$6.99 a month");
     expect(pictureLabel(v, TODAY)).toBe("Month 9. A$6.99 now, your lowest price.");
   });
 
-  it("ending", () => {
+  it("cancelled: it says so, how long it is on, and what keeping it brings back", () => {
     const v = view(ROWS.ending);
-    expect(cardWords(v, TODAY)).toMatchObject({
-      left: { title: "Premium until 24 Nov" },
-      right: null,
-      foot: "Keep your plan and month 4 is A$9.99.",
-      ghostAfter: true,
-    });
-    expect(endingTitle(v, TODAY)).toBe("Premium until 24 Nov");
-    expect(endingBody(v, TODAY)).toBe("Then the plan ends. Keep it and month 4 is A$9.99.");
-    expect(settingsLine(v, TODAY)).toBe("Ends 24 Nov");
+    expect(says(v)).toEqual(["ending", "Cancelled", "It’s on until 24 November."]);
+    expect(rowOf(v)).toBe("Premium until 24 Nov");
+    expect(MANAGE_COPY.keep).toBe("Keep Premium after all");
+    expect(keepLine(v, TODAY)).toBe("A$9.99 from 24 November, as before");
     expect(pictureLabel(v, TODAY)).toBe("Month 3. A$10.99 now. The plan ends on 24 November.");
-    // After resume the row has its next price back.
-    expect(resumedStatus(view(ROWS.active3), TODAY)).toBe("You’re staying. Month 4 is A$9.99 from 24 Nov.");
   });
 
-  it("past due", () => {
+  it("declined: that first, that Premium is still on, and the card is the thing to do", () => {
     const v = view(ROWS.pastDue);
     expect([v.declined, v.cancelling]).toEqual([true, false]);
-    // The declined renewal is month 4's, and that is the amount being retried.
-    expect(cardWords(v, TODAY)).toMatchObject({
-      left: { title: "Card declined" },
-      right: null,
-      foot: "Premium stays on while month 4’s A$9.99 is retried.",
-      declined: true,
-      ghostAfter: false,
-    });
-    expect(settingsLine(v, TODAY)).toBe("Card declined");
+    expect(says(v)).toEqual(["declined", "Your card was declined", "Premium is still on for now. Put another one in and it stays that way."]);
+    expect(planRow(v, TODAY, false)).toEqual({ line: "Card declined", wrong: true });
+    /* the declined renewal is month 4's, and that is the amount being tried again */
     expect(pictureLabel(v, TODAY)).toBe("Month 3. Month 4’s A$9.99 is being retried.");
     expect(MANAGE_COPY.updateCard).toBe("Update card");
   });
 
-  it("past due says, before the confirm, that a cancel ends the plan now and the declined charge with it", () => {
-    // lib/billing.ts cancelPlan cancels a declined plan at once and voids
-    // the renewal Stripe was retrying, so Premium ends now too: it was
-    // only on while the retries ran.
-    const v = view(ROWS.pastDue);
-    expect(confirmBody(v, TODAY)).toBe(
-      "Your plan ends now, and the declined charge is cancelled. The next one starts at A$12.99."
-    );
-    // The cancel answers the ended row.
-    const after = view(row({ status: "canceled", next_price_cents: null }), FREE_PROFILE);
-    expect(after.kind).toBe("ended");
-    expect(cancelledStatus(after, TODAY)).toBe("Cancelled. The declined charge won’t be taken.");
-    expect(cancelledStatus(after, TODAY)).not.toMatch(/Premium runs to/);
-  });
-
-  it("past due set to end elsewhere keeps the decline in sight", () => {
-    // Set to end at the period's end in Stripe's portal, or by the app
-    // before a declined plan's cancel ended it at once.
+  it("declined and set to end elsewhere: until when, and only if it goes through", () => {
+    // Set to end at the period's end in Stripe's portal, or by the app before a declined plan's cancel ended it at once.
     const after = view(row({ status: "past_due", cancel_at_period_end: true, next_price_cents: null }));
     expect([after.kind, after.declined, after.cancelling]).toEqual(["ending", true, true]);
-    expect(cardWords(after, TODAY)).toMatchObject({
-      left: { title: "Card declined" },
-      foot: "The plan is set to end. Premium runs to 24 Nov if month 4’s A$9.99 goes through.",
-      declined: true,
-      ghostAfter: true,
-    });
-    expect(endingBody(after, TODAY)).toBe("The plan is set to end. Premium runs to 24 Nov if month 4’s A$9.99 goes through.");
-    expect(settingsLine(after, TODAY)).toBe("Card declined, set to end");
-    expect(pictureLabel(after, TODAY)).toBe(
-      "Month 3. Month 4’s A$9.99 is being retried, and the plan is set to end."
-    );
-    // Kept: the row goes back to past due, and the retry is still the news.
-    expect(resumedStatus(view(ROWS.pastDue), TODAY)).toBe("You’re staying. Month 4’s A$9.99 is still being retried.");
+    expect(says(after)).toEqual(["ending", "Cancelled", "It’s on until 24 November if the A$9.99 that was declined goes through."]);
+    expect(planRow(after, TODAY, false)).toEqual({ line: "Card declined, set to end", wrong: true });
+    expect(keepLine(after, TODAY)).toBeNull();
+    expect(pictureLabel(after, TODAY)).toBe("Month 3. Month 4’s A$9.99 is being retried, and the plan is set to end.");
   });
 
-  it("past due counts its months from the renewal Stripe already rolled into", () => {
-    // Stripe opens the next period when it invoices, paid or not: on a
-    // declined renewal the period end is where month m + 2 starts.
+  it("declined counts its months from the renewal Stripe already rolled into", () => {
+    // Stripe opens the next period when it invoices, paid or not: on a declined renewal the period end is where month m + 2 starts.
     const v = view(ROWS.pastDue);
-    expect(stepLabels(v.calendar)).toEqual(["Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan+"]);
+    expect(stepLabels(v.calendar)).toEqual(["Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan on"]);
     expect(monthStart(v.calendar!, 4)).toEqual(d(2026, 10, 24));
-    // The same subscription once the retry lands: month 4 paid, same period end, same labels.
-    expect(stepLabels(view(row({ ladder_month: 4, price_cents: 999, next_price_cents: 899 })).calendar)).toEqual(
-      stepLabels(v.calendar)
-    );
-    // Cancelled while declined: the same calendar.
-    expect(stepLabels(view(row({ status: "past_due", cancel_at_period_end: true, next_price_cents: null })).calendar)).toEqual(
-      stepLabels(v.calendar)
-    );
-    // Unpaid: Stripe keeps rolling periods nobody pays for, so no date is
-    // sure. The steps are counted instead.
-    expect(stepLabels(view(ROWS.unpaid, FREE_PROFILE).calendar)).toEqual(["1", "2", "3", "4", "5", "6", "7+"]);
+    // The same subscription once the retry lands, and cancelled while declined: the same labels.
+    expect(stepLabels(view(row({ ladder_month: 4, price_cents: 999, next_price_cents: 899 })).calendar)).toEqual(stepLabels(v.calendar));
+    expect(stepLabels(view(row({ status: "past_due", cancel_at_period_end: true, next_price_cents: null })).calendar)).toEqual(stepLabels(v.calendar));
+    // Unpaid: Stripe keeps rolling periods nobody pays for, so no date is sure. The steps are counted instead.
+    expect(stepLabels(view(ROWS.unpaid, FREE_PROFILE).calendar)).toEqual(["1", "2", "3", "4", "5", "6", "7 on"]);
   });
 
-  it("unpaid never says Premium runs on, and its cancel ends the plan now with the declined charge", () => {
+  it("unpaid never says Premium is on, and says what they made is", () => {
     const u = view(ROWS.unpaid, FREE_PROFILE);
-    expect([u.declined, u.cancelling]).toEqual([true, false]);
-    expect(confirmBody(u, TODAY)).toBe(
-      "Your plan ends now, and the declined charge is cancelled. The next one starts at A$12.99."
-    );
-    const ended = view(row({ status: "canceled", next_price_cents: null }), FREE_PROFILE);
-    expect(cancelledStatus(ended, TODAY)).toBe("Cancelled. The declined charge won’t be taken.");
+    expect(says(u)).toEqual(["declined", "Your card was declined", "Put another one in and Premium comes straight back. Everything you’ve made is still here."]);
+    expect(planRow(u, TODAY, false)).toEqual({ line: "Card declined", wrong: true });
     // One set to end elsewhere (the portal) is drawn with no cancel offered again.
     const after = view(row({ status: "unpaid", cancel_at_period_end: true, next_price_cents: null }), FREE_PROFILE);
     expect([after.kind, after.declined, after.cancelling]).toEqual(["unpaid", true, true]);
-    expect(cancelledStatus(after, TODAY)).toBe("Cancelled. The plan ends on 24 Nov.");
-    expect(cardWords(after, TODAY)).toMatchObject({
-      left: { title: "Card declined" },
-      foot: "Premium is off until month 4’s A$9.99 goes through, and the plan ends on 24 Nov.",
-      declined: true,
-      ghostAfter: true,
-    });
-    expect(settingsLine(after, TODAY)).toBe("Card declined, ends 24 Nov");
-    expect(pictureLabel(after, TODAY)).toBe(
-      "Month 3. Premium is off until month 4’s A$9.99 goes through. The plan ends on 24 November."
-    );
-    expect(resumedStatus(u, TODAY)).toBe("You’re staying. Premium switches back on once month 4’s A$9.99 goes through.");
-    for (const s of [confirmBody(u, TODAY), cancelledStatus(ended, TODAY), cancelledStatus(after, TODAY), resumedStatus(u, TODAY)]) {
-      expect(s).not.toMatch(/Premium runs to/);
-    }
+    expect(says(after)).toEqual(["ending", "Cancelled", "Premium is off, and the plan ends on 24 November."]);
+    expect(rowOf(after)).toBe("Card declined, ends 24 Nov");
+    expect(pictureLabel(after, TODAY)).toBe("Month 3. Premium is off until month 4’s A$9.99 goes through. The plan ends on 24 November.");
+    for (const v of [u, after]) expect(`${says(v)} ${rowOf(v)}`).not.toMatch(/still on|on until/);
   });
 
-  it("unpaid and incomplete have words of their own", () => {
-    const u = view(ROWS.unpaid, FREE_PROFILE);
-    expect(cardWords(u, TODAY)!.foot).toBe("Premium is off until month 4’s A$9.99 goes through.");
+  it("a first payment that is still with the bank: whose turn it is, and that it is nobody's here", () => {
     const i = view(ROWS.incomplete, FREE_PROFILE);
-    expect(cardWords(i, TODAY)).toMatchObject({ month: "Month 1", left: { title: "Payment pending" } });
-    expect(settingsLine(i, TODAY)).toBe("Payment pending");
+    expect(says(i)).toEqual(["pending", "Your bank is still checking", "Premium turns on by itself when they’re done."]);
+    expect(planRow(i, TODAY, false)).toEqual({ line: "Your bank is still checking", wrong: false });
+    expect(MANAGE_COPY.wait).toBe("One moment");
   });
 
-  it("free, code, ended and unknown draw no card and no Settings row", () => {
-    for (const v of [view(null, FREE_PROFILE), view(null, PAID_PROFILE), view(ROWS.ended, FREE_PROFILE), view(undefined)]) {
-      expect(cardWords(v, TODAY)).toBeNull();
-      expect(settingsLine(v, TODAY)).toBeNull();
-    }
+  it("over: that it is, and that nothing they made went with it", () => {
+    expect(says(view(ROWS.ended, FREE_PROFILE))).toEqual(["ended", "Your plan has ended", "Everything you’ve made is still here."]);
+  });
+
+  it("free, code, ended and unknown have no row", () => {
+    for (const v of [view(null, FREE_PROFILE), view(null, PAID_PROFILE), view(ROWS.ended, FREE_PROFILE), view(undefined)]) for (const native of [true, false]) expect(planRow(v, TODAY, native)).toBeNull();
     // Timothy's words, 16 Nov, emoji included (#485).
     expect(CODE_LINE).toBe("Yay! You’ve got Premium 🎉");
     expect(CODE_EXPLORE).toBe("Explore");
   });
 
-  it("a null period end still says something true", () => {
+  it("stands first in its group while it needs them, or is about to change, and nowhere else", () => {
+    const first = (["active3", "floor", "ending", "pastDue", "unpaid", "incomplete", "ended"] as const).filter((k) => planPresses(view(ROWS[k], FREE_PROFILE)));
+    expect(first).toEqual(["pastDue", "unpaid", "incomplete"]);
+    expect(planPresses(view(row({ status: "past_due", cancel_at_period_end: true, next_price_cents: null })))).toBe(false);
+    expect(planPresses(view(null, PAID_PROFILE))).toBe(false);
+  });
+
+  it("a row with no end still says something true", () => {
     const active = view(row({ current_period_end: null }));
     expect(active.calendar).toBeNull();
-    expect(cardWords(active, TODAY)).toMatchObject({
-      right: { caption: "Next month", cents: 999 },
-      foot: "4 months to your lowest price, A$6.99.",
-    });
-    expect(manageLine(active, TODAY)).toBe("Month 3. A$9.99 next month.");
-    expect(settingsLine(active, TODAY)).toBe("Month 3, A$9.99 next month");
-    expect(pictureLabel(active, TODAY)).toBe(
-      "Month 3. A$10.99 now, A$9.99 next month, A$6.99 from month 7."
-    );
+    expect(says(active)[2]).toBe("A$9.99 next month.");
+    expect(rowOf(active)).toBe("Premium, A$9.99 next month");
+    expect(pictureLabel(active, TODAY)).toBe("Month 3. A$10.99 now, A$9.99 next month, A$6.99 from month 7.");
     const ending = view(row({ current_period_end: null, cancel_at_period_end: true, next_price_cents: null }));
-    expect(endingTitle(ending, TODAY)).toBe("Premium until this month ends");
-    expect(confirmBody(ending, TODAY)).toBe(
-      "Premium runs to the end of this month. If the plan ends, the next one starts at A$12.99."
-    );
-    expect(settingsLine(ending, TODAY)).toBe("Ends this month");
-    expect(resumedStatus(view(row({ current_period_end: null })), TODAY)).toBe("You’re staying. Month 4 is A$9.99.");
+    expect(says(ending)[2]).toBe("It’s on until the end of this month.");
+    expect(rowOf(ending)).toBe("Premium until this month ends");
+    expect(keepLine(ending, TODAY)).toBe("A$9.99 next month, as before");
+  });
+});
+
+describe("Cancel Premium?", () => {
+  it("says what goes and on what day, what a new plan starts at, and that everything they made stays", () => {
+    expect(CANCEL_COPY).toEqual({ title: "Cancel Premium?", action: "Cancel it", keep: "Keep Premium" });
+    expect(cancelAsk(view(ROWS.active3), TODAY, false)).toEqual({
+      goes: "Scores past 3 a day, and your Log past 7 days, on 24 November. A new plan starts at A$12.99.",
+      stays: "Every recording, star and day\u00a0in\u00a0a\u00a0row.",
+      again: true,
+    });
+    expect([DAILY_GRANT, FREE_DAYS, formatAud(FIRST_PRICE_CENTS)]).toEqual([3, 7, "A$12.99"]);
+    expect(cancelAsk(view(row({ current_period_end: null })), TODAY, false).goes).toMatch(/when this month ends\./);
+  });
+
+  it("of a declined plan says that Premium goes now, because lib/billing.ts cancelPlan ends it there and then and voids what was being tried, and that this cannot be taken back", () => {
+    for (const v of [view(ROWS.pastDue), view(ROWS.unpaid, FREE_PROFILE)]) {
+      expect(cancelAsk(v, TODAY, false)).toEqual({ goes: "Premium, now. A new plan starts at A$12.99.", stays: "Every recording, star and day\u00a0in\u00a0a\u00a0row. What was declined is never taken.", again: false });
+    }
+  });
+
+  it("names no price in the app", () => {
+    expect(cancelAsk(view(ROWS.active3), TODAY, true).goes).toBe("Scores past 3 a day, and your Log past 7 days, on 24 November.");
+    expect(cancelAsk(view(ROWS.pastDue), TODAY, true).goes).toBe("Premium, now.");
   });
 });
 
@@ -501,8 +492,7 @@ describe("the paywall over a plan that is held", () => {
   });
 
   it("says why the tap opens Stripe's card page, never a second plan", () => {
-    expect(PAYWALL_COPY.heldOpening).toBe("You already have a plan. Opening its card and receipts…");
-    expect(PAYWALL_COPY.updateCard).toBe("Update card");
+    expect(PAYWALL_COPY.heldOpening).toBe("You already have a plan. Opening your card.");
   });
 });
 
@@ -537,13 +527,14 @@ describe("deleting the account", () => {
   });
 });
 
-describe("the checkout return and the price drop", () => {
-  it("says Premium is on, and which month it is", () => {
-    expect(CHECKOUT_COPY.on).toBe("Premium is on. Month 1 starts today.");
-    expect(CHECKOUT_COPY.slow).toBe("Your payment went through. Premium can take a minute to show here.");
-    /* the row under it says both prices, as it does every day after */
-    const v = view(row({ ladder_month: 1, price_cents: 1299, next_price_cents: 1199 }));
-    expect(cardWords(v, TODAY)).toMatchObject({ month: "Month 1", left: { caption: "This month", cents: 1299 }, right: { caption: "From 24 Nov", cents: 1199 } });
+describe("back from paying, and the price drop", () => {
+  it("says the money arrived before it says anything else, and after two minutes that it is safe", () => {
+    expect(NEWS_COPY).toEqual({
+      title: "Your payment’s in",
+      soon: "Premium turns on by itself, usually within a minute.",
+      slow: "It’s taking longer than it should. Your money is safe.",
+      write: "Write to us",
+    });
   });
 
   it("celebrates once per new month, never on first sight, never for month 1, never past the floor", () => {
@@ -576,184 +567,124 @@ describe("the checkout return and the price drop", () => {
   it("says the drop on the day it lands, and the day it started after that", () => {
     // Month 4 started today, 25 Oct: the period end is 25 Nov.
     const today = view(row({ ladder_month: 4, price_cents: 999, next_price_cents: 899, current_period_end: iso(2026, 11, 25) }));
-    expect(dropWords(today, TODAY)).toEqual({
-      when: "Month 4 starts today.",
-      next: "A$8.99 from 25 Nov.",
-      fromCents: 1099,
-      toCents: 999,
-      line: { from: 3, to: 4 },
-    });
+    expect(dropWords(today, TODAY)).toEqual({ when: "From today.", next: "It drops again if you stay.", fromCents: 1099, toCents: 999 });
     const late = view(row({ ladder_month: 4, price_cents: 999, next_price_cents: 899 }));
-    expect(dropWords(late, TODAY).when).toBe("Month 4 started on 24 Oct.");
+    expect(dropWords(late, TODAY).when).toBe("Since 24 October.");
     const floor = view(row({ ladder_month: 7, price_cents: 699, next_price_cents: 699, current_period_end: iso(2026, 11, 25) }));
-    expect(dropWords(floor, TODAY)).toMatchObject({
-      next: "Your lowest price, every month from here.",
-      line: { from: 6, to: 7 },
-    });
+    expect(dropWords(floor, TODAY).next).toBe("It stays there for as long as you do.");
     // Set to end: what is left of it, and no price that will not come.
     const ending = view(row({ ladder_month: 4, price_cents: 999, cancel_at_period_end: true, next_price_cents: null, current_period_end: iso(2026, 11, 25) }));
-    expect(dropWords(ending, TODAY).next).toBe("Premium runs to 25 Nov.");
+    expect(dropWords(ending, TODAY).next).toBe("It’s on until 25 November.");
   });
 
-  it("rolls from the price this device last saw, so a skipped month still shows its drop", () => {
+  it("goes from the price this phone last saw, so a skipped month still shows its drop", () => {
     const at = (m: number) =>
       view(row({ ladder_month: m, price_cents: null, next_price_cents: null, current_period_end: iso(2026, 11, 25) }));
-    // Last seen in month 5, back in month 9: A$8.99 down to the floor, step 5 to 7.
-    expect(dropWords(at(9), TODAY, 5)).toMatchObject({ fromCents: 899, toCents: 699, line: { from: 5, to: 7 } });
-    expect(dropWords(at(8), TODAY, 6)).toMatchObject({ fromCents: 799, toCents: 699, line: { from: 6, to: 7 } });
-    expect(dropWords(at(5), TODAY, 3)).toMatchObject({ fromCents: 1099, toCents: 899, line: { from: 3, to: 5 } });
-    // No baseline, or a nonsense one: the month before.
-    expect(dropWords(at(5), TODAY)).toMatchObject({ fromCents: 999, line: { from: 4, to: 5 } });
-    expect(dropWords(at(5), TODAY, 9)).toMatchObject({ fromCents: 999, line: { from: 4, to: 5 } });
+    // Last seen in month 5, back in month 9: A$8.99 down to the lowest.
+    expect(dropWords(at(9), TODAY, 5)).toMatchObject({ fromCents: 899, toCents: 699 });
+    expect(dropWords(at(8), TODAY, 6)).toMatchObject({ fromCents: 799, toCents: 699 });
+    expect(dropWords(at(5), TODAY, 3)).toMatchObject({ fromCents: 1099, toCents: 899 });
+    // Nothing seen, or a nonsense one: the month before.
+    expect(dropWords(at(5), TODAY)).toMatchObject({ fromCents: 999 });
+    expect(dropWords(at(5), TODAY, 9)).toMatchObject({ fromCents: 999 });
   });
 });
 
+/** Every state a web plan can be in, with its date and without. */
+const STATES: [string, PlanView][] = [
+  ...Object.entries(ROWS).map(([k, r]) => [k, view(r, FREE_PROFILE)] as [string, PlanView]),
+  ...Object.entries(ROWS).map(([k, r]) => [`${k}, no date`, view({ ...r, current_period_end: null }, FREE_PROFILE)] as [string, PlanView]),
+  ["month 6", view(row({ ladder_month: 6, price_cents: 799, next_price_cents: 699 }))],
+  ["pastDue, ending", view(row({ status: "past_due", cancel_at_period_end: true, next_price_cents: null }))],
+  ["unpaid, ending", view(row({ status: "unpaid", cancel_at_period_end: true, next_price_cents: null }), FREE_PROFILE)],
+  ["free", view(null, FREE_PROFILE)],
+  ["code", view(null, PAID_PROFILE)],
+  ["unknown", view(undefined)],
+];
+const HELD_OUT = /\b(gyms?|workouts?|drills?|training|train(?:s|ed)?|reps?)\b/i;
+/** Everything said of one plan. */
+const sayings = (v: PlanView, native: boolean) => {
+  const s = planSays(v, TODAY, native), ask = cancelAsk(v, TODAY, native);
+  return [s.title, s.line, planRow(v, TODAY, native)?.line ?? "", ask.goes, ask.stays, (native ? appDeletePlanLine : deletePlanLine)(v, TODAY) ?? "", ...(native ? [] : [pictureLabel(v, TODAY), keepLine(v, TODAY) ?? "", dropWords(v, TODAY).when, dropWords(v, TODAY).next])];
+};
+
 describe("every string", () => {
-  const states: PlanView[] = [
-    ...Object.values(ROWS).map((r) => view(r, FREE_PROFILE)),
-    ...Object.values(ROWS).map((r) => view({ ...r, current_period_end: null }, FREE_PROFILE)),
-    view(row({ ladder_month: 6, price_cents: 799, next_price_cents: 699 })),
-    view(null, FREE_PROFILE),
-    view(null, PAID_PROFILE),
-    view(undefined),
-  ];
   const strings: string[] = [
-    ...Object.values(PAYWALL_COPY),
-    ...Object.values(MANAGE_COPY),
-    ...Object.values(CHECKOUT_COPY),
+    ...[PAYWALL_COPY, MANAGE_COPY, CANCEL_COPY, CODE_COPY, IN_COPY, NEWS_COPY, PLAN_PAGE, STORE_COPY].flatMap((o) => Object.values(o)),
     CODE_LINE,
     CODE_EXPLORE,
     DELETE_ANY_PLAN,
     ladderSentence(),
     ...[1, 2, 3, 4, 5, 6, 7].flatMap((n) => Object.values(paywallStep(n, TODAY)).filter((s): s is string => typeof s === "string")),
+    ...STATES.flatMap(([, v]) => sayings(v, false)),
   ];
-  for (const v of states) {
-    const card = cardWords(v, TODAY);
-    if (card) {
-      strings.push(card.month, card.foot);
-      if ("title" in card.left) strings.push(card.left.title);
-      else strings.push(card.left.caption);
-      if (card.right) strings.push(card.right.caption);
-    }
-    strings.push(
-      pictureLabel(v, TODAY),
-      manageLine(v, TODAY),
-      confirmBody(v, TODAY),
-      cancelledStatus(v, TODAY),
-      endingTitle(v, TODAY),
-      endingBody(v, TODAY),
-      resumedStatus(v, TODAY),
-      settingsLine(v, TODAY) ?? "",
-      deletePlanLine(v, TODAY) ?? "",
-      dropWords(v, TODAY).when,
-      dropWords(v, TODAY).next
-    );
-  }
 
-  it("has no em dash", () => {
-    expect(strings.filter((s) => s.includes("—"))).toEqual([]);
-  });
-
-  it("has none of the banned words", () => {
-    const banned = /\b(gyms?|workouts?|drills?|training|train(?:s|ed)?|reps?)\b/i;
-    expect(strings.filter((s) => banned.test(s))).toEqual([]);
+  it("has no em dash, and none of the banned words", () => {
+    expect(strings.filter((s) => s.includes("\u2014") || HELD_OUT.test(s))).toEqual([]);
   });
 
   it("never prints NaN, undefined, null or a zero price", () => {
     expect(strings.filter((s) => /NaN|undefined|null|A\$0\.00/.test(s))).toEqual([]);
   });
+
+  it("puts no full stop on a title, and one on every line under it", () => {
+    for (const [name, v] of STATES) for (const native of [true, false]) {
+      const s = planSays(v, TODAY, native);
+      expect(s.title, name).not.toMatch(/[.!]$/);
+      expect(s.line, name).toMatch(/\.$/);
+    }
+  });
 });
 
 /*
- * Inside the iPhone app (lib/app-money.ts, plan P1): every plan surface's
- * words, for every state, say no price, no ladder month, no drop, no code,
- * nothing "soon" and no card. The web's words above are unchanged.
+ * Inside the iPhone app (lib/app-money.ts, plan P1): a plan's words, for every state, say
+ * no price, no month of the staircase, no code, nothing "soon" and no card.
  */
 describe("the app's words", () => {
-  const states: [string, PlanView][] = [
-    ...Object.entries(ROWS).map(([k, r]) => [k, view(r, FREE_PROFILE)] as [string, PlanView]),
-    ...Object.entries(ROWS).map(([k, r]) => [`${k}, no date`, view({ ...r, current_period_end: null }, FREE_PROFILE)] as [string, PlanView]),
-    ["pastDue, ending", view(row({ status: "past_due", cancel_at_period_end: true, next_price_cents: null }))],
-    ["unpaid, ending", view(row({ status: "unpaid", cancel_at_period_end: true, next_price_cents: null }), FREE_PROFILE)],
-    ["free", view(null, FREE_PROFILE)],
-    ["code", view(null, PAID_PROFILE)],
-    ["unknown", view(undefined)],
-  ];
-  const appStrings = (v: PlanView): string[] => {
-    const w = appPlanWords(v, TODAY);
-    return [
-      ...(w ? [w.title, w.line] : []),
-      appCardLabel(v, TODAY) ?? "",
-      appSettingsLine(v, TODAY) ?? "",
-      appConfirmBody(v, TODAY),
-      appCancelledStatus(v, TODAY),
-      appDeletePlanLine(v, TODAY) ?? "",
-    ];
-  };
-  const all = [
-    ...Object.values(APP_PAYWALL_COPY),
-    APP_PLAN_PERIOD,
-    APP_WEB_PLAN,
-    APP_DECLINED,
-    ...states.flatMap(([, v]) => appStrings(v)),
-  ];
+  const all = [...Object.values(APP_PAYWALL_COPY), APP_DECLINED, ...STATES.flatMap(([, v]) => sayings(v, true))];
 
-  it("never says a price, the ladder, a code, a card or soon", () => {
+  it("never says a price, the staircase, a code, a card or soon", () => {
     const priced = /A\$|\$\d|\d\.\d\d|\bdrop|\bcode\b|\bsoon\b|\bcard\b|stripe|month \d|ladder|lowest price/i;
     expect(all.filter((s) => priced.test(s))).toEqual([]);
+    expect(all.filter((s) => s.includes("\u2014") || HELD_OUT.test(s) || /NaN|undefined|null/.test(s))).toEqual([]);
   });
 
-  it("keeps the house rules: no em dash, no banned word, nothing unfilled", () => {
-    const banned = /\b(gyms?|workouts?|drills?|training|train(?:s|ed)?|reps?)\b/i;
-    expect(all.filter((s) => s.includes("—") || banned.test(s) || /NaN|undefined|null/.test(s))).toEqual([]);
+  it("says when a plan bought on the web renews, and where it was bought", () => {
+    expect(says(view(ROWS.active3), true)).toEqual(["runs", "Premium", "It renews on 24 November. You bought it on the web."]);
+    expect(says(view(ROWS.floor), true)[2]).toBe("It renews on 24 November. You bought it on the web.");
+    expect(says(view({ ...ROWS.active3, current_period_end: null }), true)[2]).toBe("It renews every month. You bought it on the web.");
+    expect(rowOf(view(ROWS.active3), true)).toBe("Premium, renews 24 Nov");
   });
 
-  it("says when a renewing plan renews, and where it came from", () => {
-    expect(appPlanWords(view(ROWS.active3), TODAY)).toEqual({ title: "Renews 24 Nov", line: "Bought on the web.", declined: false });
-    expect(appPlanWords(view(ROWS.floor), TODAY)?.title).toBe("Renews 24 Nov");
-    expect(appPlanWords(view({ ...ROWS.active3, current_period_end: null }), TODAY)?.title).toBe("Renews monthly");
-    expect(appSettingsLine(view(ROWS.active3), TODAY)).toBe("Renews 24 Nov");
+  it("says a cancelled plan and a declined one without the charge's price, and that only as a payment", () => {
+    expect(says(view(ROWS.ending), true)).toEqual(says(view(ROWS.ending)));
+    expect(says(view(ROWS.pastDue), true)).toEqual(["declined", "Your payment was declined", "Premium is still on while it’s tried again."]);
+    expect(says(view(ROWS.unpaid, FREE_PROFILE), true)[2]).toBe("Premium is off until it goes through. Everything you’ve made is still here.");
+    expect(planRow(view(ROWS.pastDue), TODAY, true)).toEqual({ line: "Payment declined", wrong: true });
+    expect(rowOf(view(ROWS.ending), true)).toBe(rowOf(view(ROWS.ending)));
   });
 
-  it("says a plan set to end, and a declined one, without the charge's price", () => {
-    expect(appPlanWords(view(ROWS.ending), TODAY)).toEqual({ title: "Premium until 24 Nov", line: "Then the plan ends.", declined: false });
-    expect(appPlanWords(view(ROWS.pastDue), TODAY)).toEqual({
-      title: "Payment declined",
-      line: "Premium stays on while the renewal is retried.",
-      declined: true,
-    });
-    expect(appPlanWords(view(ROWS.unpaid, FREE_PROFILE), TODAY)?.line).toBe("Premium is off until the renewal goes through.");
-    expect(appSettingsLine(view(ROWS.pastDue), TODAY)).toBe("Payment declined");
-    expect(appSettingsLine(view(ROWS.ending), TODAY)).toBe(settingsLine(view(ROWS.ending), TODAY));
-  });
-
-  it("draws no card for free, code, ended or unknown", () => {
-    for (const v of [view(null, FREE_PROFILE), view(null, PAID_PROFILE), view(ROWS.ended, FREE_PROFILE), view(undefined)]) {
-      expect(appPlanWords(v, TODAY)).toBeNull();
-      expect(appCardLabel(v, TODAY)).toBeNull();
-    }
-  });
-
-  it("confirms a cancel with what ends and when, and nothing about the next plan", () => {
-    expect(appConfirmBody(view(ROWS.active3), TODAY)).toBe("Premium runs to 24 Nov.");
-    expect(appConfirmBody(view(ROWS.pastDue), TODAY)).toBe("Your plan ends now, and the declined charge is cancelled.");
-    expect(appCancelledStatus(view(ROWS.ending), TODAY)).toBe("Cancelled. Premium runs to 24 Nov.");
+  it("deletes with the same warning, the declined renewal unpriced", () => {
     expect(appDeletePlanLine(view(ROWS.pastDue), TODAY)).toBe("Your plan ends now too, and the declined renewal is never charged.");
     expect(appDeletePlanLine(view(ROWS.active3), TODAY)).toBe(deletePlanLine(view(ROWS.active3), TODAY));
   });
+});
 
-  it("leaves the web's words as they were", () => {
-    expect(PAYWALL_COPY.start).toBe(`Start at ${formatAud(FIRST_PRICE_CENTS)} a month`);
-    expect(PAYWALL_COPY.head).toBe("Your price drops every month you stay");
-    expect(PAYWALL_COPY.shut).toBe("Not on sale here yet. Until it is, Premium is by invite code.");
-    expect(settingsLine(view(ROWS.active3), TODAY)).toBe("Month 3, A$9.99 from 24 Nov");
+describe("Settings, Plan, where there is no plan that runs", () => {
+  it("has a line for each: the free plan, nothing for sale, a code, and one that is catching up", () => {
+    expect(PLAN_PAGE.free).toBe("You’re on the free plan");
+    expect(PLAN_PAGE.shut).toBe("Premium isn’t open yet.");
+    expect(PLAN_PAGE.code).toBe("It came with an invite code. It’s yours to keep, and nothing renews.");
+    expect(PLAN_PAGE.settling).toBe("Your plan is being updated. It’s right again in a minute.");
+    /* a code is compared as it was typed (app/api/redeem) */
+    expect(CODE_COPY).toMatchObject({ row: "I have an invite code", head: "Invite code", help: "Exactly as you got it, capitals and all." });
   });
 });
 
 /*
  * An App Store plan (plan C1; design.md A8): Apple bills it and Apple's
- * sheet manages it, so its words name no price of ours, no ladder month,
- * no card, and say when it renews or ends and that Apple bills it. Every
+ * sheet manages it, so its words name no price of ours, no month of our
+ * staircase, no card, and say when it renews or ends and that Apple bills it. Every
  * status Apple has, the grace period, auto-renew off, a row that couldn't
  * be read, and the delete confirm's line.
  */
@@ -825,35 +756,28 @@ describe("an App Store plan", () => {
     expect(av(APPLE.renews, APPLE_PROFILE, ROWS.ended).kind).toBe("apple");
   });
 
-  it("says when it renews or ends, and that Apple bills it", () => {
-    expect(applePlanWords(av(APPLE.renews), TODAY)).toEqual({ title: "Renews 14 Nov", line: "Billed by Apple.", declined: false });
-    expect(applePlanWords(av(APPLE.ending), TODAY)).toEqual({ title: "Premium until 14 Nov", line: "Then the plan ends.", declined: false });
-    expect(applePlanWords(av(APPLE.grace), TODAY)).toEqual({
-      title: "Payment declined",
-      line: "Premium stays on while Apple retries, until 8 Nov.",
-      declined: true,
-    });
-    expect(applePlanWords(av(APPLE.retry, FREE_PROFILE), TODAY)).toEqual({
-      title: "Payment declined",
-      line: "Premium is off until Apple renews it. Update the payment method in your Apple Account.",
-      declined: true,
-    });
-    expect(applePlanWords(av("billed"), TODAY)).toEqual({ title: "Premium", line: "Billed by Apple.", declined: false });
-    // The app's card and the web's draw the same words for it.
-    expect(appPlanWords(av(APPLE.renews), TODAY)).toEqual(applePlanWords(av(APPLE.renews), TODAY));
-    expect(cardWords(av(APPLE.renews), TODAY)).toBeNull();
-    expect(appCardLabel(av(APPLE.renews), TODAY)).toBe("Premium plan. Renews 14 Nov. Billed by Apple. Manage plan.");
+  it("says its period, when it renews or ends, and that Apple bills it, the same in the app and on the web", () => {
+    const want = {
+      renews: ["runs", "Premium", "Monthly. It renews on 14 November, and Apple bills it."],
+      ending: ["ending", "Cancelled", "It’s on until 14 November."],
+      grace: ["declined", "Your payment was declined", "Premium is still on while Apple tries again, until 8 November."],
+      retry: ["declined", "Your payment was declined", "Premium is off for now. Change how you pay in your Apple Account and it comes back by itself."],
+    } as const;
+    for (const k of ["renews", "ending", "grace", "retry"] as const) for (const native of [true, false]) expect(says(av(APPLE[k], k === "retry" ? FREE_PROFILE : APPLE_PROFILE), native), k).toEqual(want[k]);
+    expect(says(av("billed"))).toEqual(["runs", "Premium", "Apple bills it."]);
+    /* the way there is said by the names that stand on it */
+    expect(CANCEL_PATH).toBe("Settings, Plan, then Manage it with Apple");
   });
 
-  it("gives Settings' row the same line in the app and on the web", () => {
-    expect(appleSettingsLine(av(APPLE.renews), TODAY)).toBe("Billed by Apple, renews 14 Nov");
-    expect(appleSettingsLine(av(APPLE.ending), TODAY)).toBe("Ends 14 Nov");
-    expect(appleSettingsLine(av(APPLE.grace), TODAY)).toBe("Payment declined");
-    expect(appleSettingsLine(av("billed"), TODAY)).toBe("Billed by Apple");
-    for (const k of ["renews", "ending", "grace"] as const) {
-      expect(settingsLine(av(APPLE[k]), TODAY)).toBe(appleSettingsLine(av(APPLE[k]), TODAY));
-      expect(appSettingsLine(av(APPLE[k]), TODAY)).toBe(appleSettingsLine(av(APPLE[k]), TODAY));
+  it("has one row, in the app and on the web", () => {
+    for (const native of [true, false]) {
+      expect(rowOf(av(APPLE.renews), native)).toBe("Premium, renews 14 Nov, billed by Apple");
+      expect(rowOf(av(APPLE.ending), native)).toBe("Premium until 14 Nov");
+      expect(planRow(av(APPLE.grace), TODAY, native)).toEqual({ line: "Payment declined", wrong: true });
+      expect(rowOf(av("billed"), native)).toBe("Premium, billed by Apple");
     }
+    expect(planPresses(av(APPLE.grace))).toBe(true);
+    expect(planPresses(av(APPLE.renews))).toBe(false);
   });
 
   it("warns before deleting that Apple keeps billing until it is cancelled with Apple (C10)", () => {
@@ -868,34 +792,29 @@ describe("an App Store plan", () => {
     expect(deletePlanLine(av(APPLE.expired, FREE_PROFILE), TODAY)).toBeNull();
   });
 
-  it("never says a price of ours, a ladder month, a card or a code, in any state", () => {
+  it("never says a price of ours, a month of our staircase, a card or a code, in any state", () => {
     const all = [
-      ...Object.values(APPLE_COPY),
       ...Object.values(STORE_COPY),
-      otherAccountLine("t•••@gmail.com"),
-      otherAccountLine(null),
+      OTHER_ACCOUNT,
       ...Object.values(APPLE).flatMap((r) => {
         const v = av(r, r === APPLE.retry ? FREE_PROFILE : APPLE_PROFILE);
-        const w = applePlanWords(v, TODAY);
-        return [w?.title ?? "", w?.line ?? "", appleSettingsLine(v, TODAY) ?? "", appleDeleteLine(v, TODAY) ?? "", appCardLabel(v, TODAY) ?? ""];
+        return [...says(v), rowOf(v) ?? "", appleDeleteLine(v, TODAY) ?? ""];
       }),
     ];
-    const priced = /A\$|\d\.\d\d|\bdrop|\bcode\b|\bsoon\b|\bcard\b|stripe|month \d|ladder|lowest price/i;
-    expect(all.filter((s) => priced.test(s))).toEqual([]);
-    const banned = /\b(gyms?|workouts?|drills?|training|train(?:s|ed)?|reps?)\b/i;
-    expect(all.filter((s) => s.includes("—") || banned.test(s) || /NaN|undefined|null/.test(s))).toEqual([]);
+    expect(all.filter((s) => /A\$|\d\.\d\d|\bdrop|\bcode\b|\bsoon\b|\bcard\b|stripe|month \d|ladder|lowest price/i.test(s))).toEqual([]);
+    expect(all.filter((s) => s.includes("\u2014") || HELD_OUT.test(s) || /NaN|undefined|null/.test(s))).toEqual([]);
   });
 
-  it("names whose plan it is, and Apple's own pages by their addresses", () => {
-    expect(otherAccountLine("t•••@gmail.com")).toBe("This plan is on another Ethos account, t•••@gmail.com.");
+  it("names Apple's own pages by their addresses", () => {
     expect(APPLE_EULA_URL).toBe("https://www.apple.com/legal/internet-services/itunes/dev/stdeula/");
     expect(APPLE_SUBSCRIPTIONS_URL).toBe("https://apps.apple.com/account/subscriptions");
   });
 });
 
 /**
- * The App Store plan's free trial wherever the plan is said: "Free trial, then renews
- * Wed 23 Dec" while it renews, "Free trial, ends Wed 23 Dec" once cancelled.
+ * The App Store plan's free trial wherever the plan is said: free until a day while it
+ * renews, and cancelled like any other once it is. The day to stop it by stands over the
+ * line (components/premium/PlanBody.tsx, lib/trial.ts `cancelBy`).
  */
 describe("an App Store plan's free trial", () => {
   /** Today is Sun 25 Oct; the trial ends on Wednesday 28 Oct. */
@@ -932,16 +851,13 @@ describe("an App Store plan's free trial", () => {
     expect(planView(FREE_PROFILE, null, TODAY, trialRow({ expires_at: iso(2026, 10, 24), auto_renew: false })).kind).toBe("ended");
   });
 
-  it("renewing and cancelled: the trial and its end, on You, your plan and Settings", () => {
-    expect(dayAndDate(new Date(END), TODAY)).toBe("Wed 28 Oct");
-    expect(applePlanWords(renewing(), TODAY)).toEqual({ title: "Free trial, then renews Wed 28 Oct", line: "Billed by Apple.", declined: false });
-    expect(applePlanWords(cancelled(), TODAY)).toEqual({ title: "Free trial, ends Wed 28 Oct", line: "Then the plan ends.", declined: false });
-    expect(appPlanWords(renewing(), TODAY)?.title).toBe(TRIAL_PLAN_COPY.renews("Wed 28 Oct"));
-    expect(appleSettingsLine(renewing(), TODAY)).toBe("Free trial, then renews Wed 28 Oct");
-    expect(appleSettingsLine(cancelled(), TODAY)).toBe("Free trial, ends Wed 28 Oct");
-    expect(settingsLine(cancelled(), TODAY)).toBe("Free trial, ends Wed 28 Oct");
-    expect(appSettingsLine(renewing(), TODAY)).toBe("Free trial, then renews Wed 28 Oct");
-    expect(appCardLabel(renewing(), TODAY)).toBe("Premium plan. Free trial, then renews Wed 28 Oct. Billed by Apple. Manage plan.");
+  it("renewing and cancelled: the trial and its end, on its page and in its row", () => {
+    expect(says(renewing())).toEqual(["trial", "Premium", "Then it renews on 28 October, and Apple bills it."]);
+    expect(says(cancelled())).toEqual(["ending", "Cancelled", "It’s on until 28 October."]);
+    for (const native of [true, false]) {
+      expect(rowOf(renewing(), native)).toBe("Premium, free until 28 Oct");
+      expect(rowOf(cancelled(), native)).toBe("Premium until 28 Oct");
+    }
   });
 
   it("an App Store plan says its own period where no date stands (lib/premium-plans.ts), never a month alone", () => {
@@ -949,26 +865,18 @@ describe("an App Store plan's free trial", () => {
     const Y = "com.speakethos.app.premium.yearly";
     const W = "com.speakethos.app.premium.weekly";
     const M = "com.speakethos.app.premium.monthly";
-    expect(at(Y).apple?.period).toBe("year");
-    expect(at(W).apple?.period).toBe("week");
-    expect(at(M).apple?.period).toBe("month");
-    expect(appPlanPeriod(at(Y))).toBe("Yearly");
-    expect(appPlanPeriod(at(W))).toBe("Weekly");
-    expect(appPlanPeriod(at(M))).toBe("Monthly");
-    // Billed by Apple with no row: no period to say, so none.
-    expect(appPlanPeriod(billedByApple())).toBeNull();
+    expect([Y, W, M].map((id) => at(id).apple?.period)).toEqual(["year", "week", "month"]);
+    expect([Y, W, M].map((id) => says(at(id))[2].split(".")[0])).toEqual(["Yearly", "Weekly", "Monthly"]);
     // With no date, the words follow the plan.
     const undated = (id: string, auto_renew: boolean) => {
       const v = at(id, { auto_renew });
       return { ...v, apple: v.apple ? { ...v.apple, until: null } : null };
     };
-    expect(applePlanWords(undated(Y, true), TODAY)?.title).toBe("Renews yearly");
-    expect(applePlanWords(undated(W, true), TODAY)?.title).toBe("Renews weekly");
-    expect(applePlanWords(undated(Y, false), TODAY)?.title).toBe("Premium until the paid year ends");
-    expect(appleSettingsLine(undated(Y, false), TODAY)).toBe("Ends with the paid year");
-    expect(appleSettingsLine(undated(W, false), TODAY)).toBe("Ends with the paid week");
-    const none = { ...billedByApple(), apple: { state: "renews" as const, until: null } };
-    expect(applePlanWords(none, TODAY)?.title).toBe("Renews automatically");
+    expect(says(undated(Y, true))[2]).toBe("Yearly. Apple bills it.");
+    expect(says(undated(Y, false))[2]).toBe("It’s on until the year you paid for is up.");
+    expect(says(undated(W, false))[2]).toBe("It’s on until the week you paid for is up.");
+    // Billed by Apple with no row: no period to say, so none.
+    expect(says(billedByApple())[2]).toBe("Apple bills it.");
   });
 
   it("a Sandbox trial (TestFlight, App Review) draws the customer's end it is handed, never Apple's 3 minutes (#779)", () => {
@@ -979,8 +887,8 @@ describe("an App Store plan's free trial", () => {
     // Handed the customer's end: the trial lines and their date, marked Sandbox for the reminder's re-check.
     const v = planView(PAID_PROFILE, null, TODAY, sandboxRow, customers);
     expect(v.apple).toEqual({ state: "renews", until: customers, trial: true, sandbox: true, period: "month" });
-    expect(applePlanWords(v, TODAY)?.title).toBe("Free trial, then renews Wed 28 Oct");
-    expect(appleSettingsLine(v, TODAY)).toBe("Free trial, then renews Wed 28 Oct");
+    expect(says(v)[2]).toBe("Then it renews on 28 October, and Apple bills it.");
+    expect(rowOf(v)).toBe("Premium, free until 28 Oct");
     // Not handed one (no StoreKit period yet, or none at all): Apple's own end, as before.
     expect(planView(PAID_PROFILE, null, TODAY, sandboxRow).apple).toEqual({ state: "renews", until: new Date(APPLES), trial: true, period: "month" });
     // A row that is no trial never takes it.
@@ -989,23 +897,14 @@ describe("an App Store plan's free trial", () => {
     expect(planView(FREE_PROFILE, null, TODAY, trialRow({ environment: "Sandbox", expires_at: iso(2026, 10, 24) }), customers).kind).toBe("ended");
   });
 
-  it("a plan that is no trial reads as before everywhere, the trial's words in none of them", () => {
+  it("a plan that is no trial has the trial's words nowhere", () => {
     const paid = planView(PAID_PROFILE, null, TODAY, trialRow({ in_trial: false }));
-    expect(applePlanWords(paid, TODAY)?.title).toBe("Renews 28 Oct");
-    expect(appleSettingsLine(paid, TODAY)).toBe("Billed by Apple, renews 28 Oct");
+    expect(says(paid)).toEqual(["runs", "Premium", "Monthly. It renews on 28 October, and Apple bills it."]);
+    expect(rowOf(paid)).toBe("Premium, renews 28 Oct, billed by Apple");
   });
 
-  it("keeps COPY-RULES: no em dash, no full stop on a title, no banned word, no price", () => {
-    const all = [renewing(), cancelled()].flatMap((v) => {
-      const w = applePlanWords(v, TODAY);
-      return [w?.title ?? "", w?.line ?? "", appleSettingsLine(v, TODAY) ?? ""];
-    });
-    expect(all.filter((x) => x.includes("\u2014"))).toEqual([]);
-    expect(all.filter((x) => gymWord(x) !== null || /A\$|\d\.\d\d|NaN|undefined|null/.test(x))).toEqual([]);
-    expect([TRIAL_PLAN_COPY.renews("Wed 28 Oct"), TRIAL_PLAN_COPY.ends("Wed 28 Oct")].filter((t) => t.endsWith("."))).toEqual([]);
-  });
-
-  it("dates the trial's end with its year past 300 days, as every plan date does", () => {
-    expect(dayAndDate(d(2027, 12, 1), TODAY)).toBe("Wed 1 Dec 2027");
+  it("keeps COPY-RULES: no em dash, no banned word, no price", () => {
+    const all = [renewing(), cancelled()].flatMap((v) => [...says(v), rowOf(v) ?? ""]);
+    expect(all.filter((x) => x.includes("\u2014") || gymWord(x) !== null || /A\$|\d\.\d\d|NaN|undefined|null/.test(x))).toEqual([]);
   });
 });

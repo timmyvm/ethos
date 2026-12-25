@@ -2,13 +2,12 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AVATAR_COPY, avatarRetry, samePhoto, type AvatarRetry } from "@/lib/avatar";
-import { fetchAvatar, heldAvatar, makeAvatar, removeAvatar, uploadAvatar, type MadeAvatar } from "@/lib/avatar-client";
+import { fetchAvatar, heldAvatar, makeAvatar, photosHere, removeAvatar, uploadAvatar, type MadeAvatar } from "@/lib/avatar-client";
 import { fetchProfile, updateEquippedPose } from "@/lib/client-data";
 import { initialOf } from "@/lib/home";
 import {
   INITIAL,
   PHOTO,
-  PICTURE_COPY,
   afterBrokenPhoto,
   needsLedger,
   photoPath,
@@ -21,6 +20,7 @@ import {
 } from "@/lib/picture";
 import { deviceChoice, fetchOwnedPoses, heldOwnedPoses, onPhotoBroke } from "@/lib/picture-client";
 import { adoptAccountPose, wearPose } from "@/lib/pose-save";
+import { authHref } from "@/lib/use-paywall-return";
 import { useRevalidate } from "@/lib/use-revalidate";
 import { useWarm } from "@/lib/use-warm";
 
@@ -35,18 +35,21 @@ export interface PictureState {
   owned: ReadonlySet<string> | null;
   /** The photo kept, or the phone's own copy while it saves; null for none, undefined unread. */
   photo: string | null | undefined;
+  /** Whether one can be kept at all, as far as the server has said. */
+  photos: boolean;
   letter: string | null;
   /** Whether the name has been read: until then the initial's own draws nothing, never a blank record. */
   nameKnown: boolean;
   saving: boolean;
   /** A failed line, or null. */
   error: string | null;
-  /** The one door under a failed photo line (lib/avatar.ts `avatarRetry`), and what it does. */
+  /** The one door after a failed line (lib/avatar.ts `avatarRetry`), and what it does. */
   retry: { label: NonNullable<AvatarRetry>["label"]; run: () => void } | null;
   choose: (row: PictureRow) => void;
   /** Opens the phone's own picker (#485's, the only one). */
   pickPhoto: () => void;
-  removePhoto: () => void;
+  /** Null once it is gone, else what the question it was asked on says. */
+  removePhoto: () => Promise<string | null>;
   /** The hidden file input and the saving line: render it once, anywhere on the page. */
   input: ReactNode;
 }
@@ -94,6 +97,7 @@ export function usePicture({
   const [error, setError] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const lastFile = useRef<File | null>(null);
+  const lastRow = useRef<PictureRow | null>(null);
   /** Which choice is the latest, so an older save's failure stays quiet. */
   const turn = useRef(0);
   const asked = useRef({ photo: false, ledger: false });
@@ -170,11 +174,12 @@ export function usePicture({
 
   /** Wear a choice: on this phone at once, then on the account, as a pose always was. */
   function wear(row: PictureRow) {
+    lastRow.current = row;
     setChoice(row);
     const mine = ++turn.current;
     void wearPose(row, updateEquippedPose).then((saved) => {
       if (saved || mine !== turn.current) return;
-      setError(PICTURE_COPY.failed);
+      setError(AVATAR_COPY.notWorn);
       fetchProfile()
         .then((p) => {
           if (p && mine === turn.current) setChoice(adoptAccountPose(p.equipped_pose));
@@ -224,33 +229,27 @@ export function usePicture({
     if (mine === turn.current) wear(PHOTO);
   }
 
-  async function removePhoto() {
+  async function removePhoto(): Promise<string | null> {
     setError(null);
-    const was = photo;
+    const gone = await removeAvatar();
+    if (!gone.ok) return gone.error;
     setLocal(null);
     setPhoto(null);
-    const gone = await removeAvatar();
-    if (!gone.ok) {
-      setPhoto(was);
-      setError(gone.error);
-    }
+    return null;
   }
 
   const pickPhoto = () => input.current?.click();
 
-  /* One door under a failed photo line, or none where a tap now could
-     not help (lib/avatar.ts `avatarRetry`): never the refused file sent
-     again. A failed choice has none: the list is the way to try again. */
+  /* One door after a failed line, or none where a press now could not help (lib/avatar.ts
+     `avatarRetry`): never the refused file sent again. */
   const door = error ? avatarRetry(error) : null;
-  const run =
-    door?.does === "again" && lastFile.current
-      ? () => void keep(lastFile.current!)
-      : door?.does === "remove"
-        ? () => void removePhoto()
-        : door
-          ? pickPhoto
-          : null;
-  const retry = door && run ? { label: door.label, run } : null;
+  const does: Record<NonNullable<AvatarRetry>["does"], () => void> = {
+    again: () => (lastFile.current ? void keep(lastFile.current) : pickPhoto()),
+    choose: pickPhoto,
+    wear: () => { setError(null); if (lastRow.current) wear(lastRow.current); },
+    signin: () => window.location.assign(authHref("signin", window.location.pathname)),
+  };
+  const retry = door ? { label: door.label, run: does[door.does] } : null;
 
   const inputNode = (
     <>
@@ -281,6 +280,7 @@ export function usePicture({
     rows,
     owned,
     photo: kept,
+    photos: photosHere(),
     letter,
     nameKnown,
     saving,
@@ -288,7 +288,7 @@ export function usePicture({
     retry,
     choose,
     pickPhoto,
-    removePhoto: () => void removePhoto(),
+    removePhoto,
     input: inputNode,
   };
 }

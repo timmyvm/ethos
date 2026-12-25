@@ -8,15 +8,17 @@
  * things), and a short one and a long one can still stand beside each other. The
  * four the coach judges are out of 100, as they are everywhere.
  *
- * Which way it has gone is against day one, in words, and only when it is better.
- * Nobody is ever told that they got worse.
+ * How it went is one of three words, and they are the ones its recording's own page has
+ * for it (lib/dimension-rows.ts), so the two never disagree. Beside it is the number it
+ * was on day one, in green once it has gone the right way and in grey until then: nobody
+ * is ever told that they got worse.
  */
 
 import { LESSONS, type Lesson } from "@/content/lessons";
 import type { Pool } from "@/content/portfolio";
 import type { TraitId } from "@/content/traits";
 import type { RepNumbers, RepRow } from "./client-data";
-import { DIMENSION_NAME, PACE_ZONE, type JudgedKey } from "./dimension-rows";
+import { DIMENSION_NAME, PACE_ZONE, bandOf, type Band, type JudgedKey } from "./dimension-rows";
 import { repairsFromScore } from "./index-score";
 import { skillOf, SKILLS, type Filed, type Life } from "./life";
 import { lastTopicOf, practiceOf, talkOf } from "./next-practice";
@@ -101,6 +103,12 @@ export function sinceDayOne(key: SkillKey, now: number, then: number): string | 
   return gain(key, now, then) >= ENOUGH[key] ? `${now < then ? "Down" : "Up"} from ${printed(key, then)} on day 1` : null;
 }
 
+/** How one recording did at a skill, out of 100, in the word its own page has for it. Null where it was not scored for it: one from before restarts were, or one no coach read. */
+export function bandIn(key: SkillKey, r: RepRow): Band | null {
+  const score = isCounted(key) ? r.dimensions?.tier1?.[key] : r.dimensions?.tier2?.[key]?.score;
+  return typeof score === "number" && Number.isFinite(score) ? bandOf(Math.max(0, Math.min(100, Math.round(score)))) : null;
+}
+
 export interface SkillRow {
   key: SkillKey;
   name: string;
@@ -109,7 +117,11 @@ export interface SkillRow {
   /** its last number as it is printed, or null where no recording has one */
   value: string | null;
   unit: string;
-  /** which way it has gone since day one, and only when it is better */
+  /** how that one went, or null where it was not scored for it */
+  band: Band | null;
+  /** what it was on day one, and whether it has gone the right way since; null until there is another one to hold against it */
+  since: { says: string; good: boolean } | null;
+  /** the same as one sentence, and only when it is better */
   better: string | null;
   /** its line on the page: how tall each one is, the oldest first */
   bars: number[];
@@ -127,9 +139,10 @@ export function skillRows(keys: readonly SkillKey[], rows: readonly RepRow[], da
     const said = { key, name: skillName(key), hue: skillHue(key), unit: UNIT[key] };
     const read = readingsOf(key, kept);
     const last = read.at(-1);
-    if (!last) return { ...said, value: null, better: null, bars: [] };
+    if (!last) return { ...said, value: null, band: null, since: null, better: null, bars: [] };
     const then = dayOne && dayOne.id !== last.id ? readingOf(key, dayOne) : null;
-    return { ...said, value: printed(key, last.v), better: then === null ? null : sinceDayOne(key, last.v, then), bars: barsOf(key, stepsOf(ways?.[key]?.n ?? read.slice(-ROW_BARS).map((r) => r.v), ROW_BARS)) };
+    const better = then === null ? null : sinceDayOne(key, last.v, then);
+    return { ...said, value: printed(key, last.v), band: bandIn(key, kept.find((r) => r.id === last.id)!), since: then === null ? null : { says: `${printed(key, then)} on day 1`, good: better !== null }, better, bars: barsOf(key, stepsOf(ways?.[key]?.n ?? read.slice(-ROW_BARS).map((r) => r.v), ROW_BARS)) };
   });
 }
 
@@ -140,22 +153,29 @@ export const FIVE: readonly TraitId[] = SKILLS.map((k) => k.id);
 /** As many as the line has places for (components/press/Line.tsx), and as many as there is room for in a row, between a name and its number. */
 export const LINE_BARS = 48;
 export const ROW_BARS = 22;
-/** Where a bar starts and how tall one can be, in the skill's own unit, so a change is seen for what it is: a rate from nothing, a pace and a share from the least anybody speaks at. */
-const REACH: Record<SkillKey, readonly [from: number, to: number]> = {
-  fillers: [0, 6], pause: [0, 5], repairs: [0, 3], pace: [60, 200], range: [30, 80],
-  structure: [0, 100], credibility: [0, 100], engagement: [0, 100], confidence: [0, 100],
-};
+/**
+ * How much of a change is as tall as the whole line, in the skill's own unit: less than
+ * that is drawn as the small change it is, and never stretched into a big one.
+ */
+const REACH: Record<SkillKey, number> = { fillers: 5, pause: 4, repairs: 2.5, pace: 40, range: 20, structure: 40, credibility: 40, engagement: 40, confidence: 40 };
 
 interface Reading { id: string; at: string; v: number }
 /** What each recording says of a skill, leaving out the ones that cannot. `kept` measured something, all of it. */
 const readingsOf = (key: SkillKey, kept: readonly RepNumbers[]): Reading[] => kept.flatMap((r) => { const v = readingOf(key, r); return v === null ? [] : [{ id: r.id, at: r.created_at, v }]; });
 /** All of it in as many places as there are, as the Log has it (lib/log.ts `shareOut`): the longer somebody has practised, the more of how far they have come is in each. */
 const stepsOf = (n: readonly number[], places: number): number[] => shareOut(n, places).map(mean);
-/** How tall each is, 0 to 1, against the tallest it stands with. */
+/**
+ * How tall each is, 0 to 1. They stand on a floor a little under the lowest of them, and
+ * never under nothing at all, so what is seen is what changed: twenty two recordings at
+ * 60 to 64 different words in a hundred were one block of the same bar. One by itself has
+ * nothing to be held against, and is half way up.
+ */
 export function barsOf(key: SkillKey, shown: readonly number[]): number[] {
-  const [from, to] = REACH[key];
-  const top = Math.max(to, ...shown);
-  return shown.map((v) => Math.max(0, Math.min(1, (v - from) / (top - from))));
+  if (shown.length < 2) return shown.map(() => 0.5);
+  const lo = Math.min(...shown);
+  const span = Math.max(REACH[key], Math.max(...shown) - lo);
+  const floor = Math.max(0, lo - span * 0.35);
+  return shown.map((v) => Math.min(1, (v - floor) / (lo + span - floor)));
 }
 
 /** One skill all the way: what every recording there has been says of it, the oldest first, and when the first of those was. */
@@ -217,7 +237,7 @@ export const WORTH: Record<SkillKey, string> = {
   pause: "Pauses of a second or so, after a full sentence. It’s the clearest sign you meant it.",
   repairs: "Sentences you stopped and started again. They sound as unsure as an um does.",
   pace: `${PACE_ZONE.lo} to ${PACE_ZONE.hi} is easy to follow. Too fast and people miss the point, too slow and they stop listening.`,
-  range: "Say the same phrase three times in a minute and that’s what people remember.",
+  range: "Use the same words again and again and people stop hearing them.",
   structure: "Whether the answer has a point, something to hold it up, and an ending.",
   credibility: "Whether you say things as known, without hedging them away.",
   engagement: "Whether somebody would stay with you to the last line.",
@@ -225,15 +245,15 @@ export const WORTH: Record<SkillKey, string> = {
 };
 
 /**
- * Where the last one puts them among people who speak, in one sentence that says
- * which way is better and that it is an estimate (lib/trait-readings.ts). Only the
- * five have one, and only when it is good news: "More pauses than 4 in 100 speakers"
- * is the bottom four, said as praise.
+ * Where the last one puts them among people who speak, in one line that says which way is
+ * better (lib/trait-readings.ts; `PLACE_FROM` goes under it). Only the five have one, and
+ * only when it is good news: "More than 4 in 100 people" is the bottom four, said as praise,
+ * and "More than 80 in 100 people" right under "Work on this" is two answers to one question.
  */
 export function placed(key: SkillKey, rows: readonly RepRow[]): string | null {
   if (!isCounted(key)) return null;
   const last = rows.findLast((r) => measured(r) && readingOf(key, r) !== null);
-  const reading = last ? readTraitsFromRow(last).find((r) => r.id === key) : null;
+  const reading = last && bandIn(key, last) !== "work" ? readTraitsFromRow(last).find((r) => r.id === key) : null;
   return reading && reading.percentile >= 50 ? placeWords(reading) : null;
 }
 
@@ -269,11 +289,3 @@ const PRACTISE: Record<TraitId, string> = {
 };
 export const practiseLabel = (skill: SkillKey | null): string => (skill && isCounted(skill) ? PRACTISE[skill] : "Talk for a minute");
 
-/** What a skill measures, for somebody who has not talked yet: what will be there. */
-export const TO_COME: Record<TraitId, string> = {
-  fillers: "The ums, uhs and likes",
-  pause: "Where you go quiet",
-  repairs: "Sentences you start twice",
-  pace: "Words a minute",
-  range: "How often you find a new word",
-};

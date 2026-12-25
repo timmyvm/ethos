@@ -5,7 +5,7 @@ import { ladderHere, portalHere } from "./app-money";
 import { syncPlan } from "./billing-client";
 import { fetchApplePlan, fetchBilling, heldApplePlan, heldBilling, type AppleRead, type BillingRow, type ProfileRow } from "./client-data";
 import { BILLING_KEY, hold } from "./held";
-import { withTimeout, READ_TIMEOUT_MS } from "./load";
+import { READ_TIMEOUT_MS, whileSignal, withTimeout } from "./load";
 import { isNativeApp } from "./native";
 import { STORE_CONFIRMED_EVENT, heldIntroPeriod, onIntroPeriod, premiumIntroPeriod } from "./native-store";
 import { planView, settledPlan, type PlanView, type SettledPlan } from "./plan-view";
@@ -69,14 +69,15 @@ export interface Plan {
 
 /**
  * The billing read with the page-level ceiling (lib/load.ts): a read
- * that never answers rejects after eight seconds, so the plan's skeleton
- * always ends, in the card or in "Premium didn't load" with its retry.
+ * that never answers rejects after eight seconds, and soon after the phone
+ * says it has no signal, so the plan's skeleton always ends, in the plan or
+ * in the line that says why there is none.
  */
 export function readBilling(
   read: () => Promise<BillingRow | null> = fetchBilling,
   ms: number = READ_TIMEOUT_MS
 ): Promise<BillingRow | null> {
-  return withTimeout(read(), ms);
+  return withTimeout(whileSignal(read()), ms);
 }
 
 /** The App Store row with the same ceiling; a read that fails or hangs is "couldn't tell" (undefined), never a failure. */
@@ -84,7 +85,7 @@ function readApple(
   read: () => Promise<AppleRead | undefined> = fetchApplePlan,
   ms: number = READ_TIMEOUT_MS
 ): Promise<AppleRead | undefined> {
-  return withTimeout(read(), ms).catch(() => undefined);
+  return withTimeout(whileSignal(read()), ms).catch(() => undefined);
 }
 
 /**

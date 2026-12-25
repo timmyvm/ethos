@@ -1,72 +1,70 @@
 "use client";
 
 /**
- * What he heard. His line about the recording is the heading, and he leans on the
- * thing it is about: their own words, with each filler marked and a key that
- * plays it. Under it, the one thing to do next time, and then at most one better
- * way to say something.
+ * What he heard, one thing of it. What to do next time is the title, as tomorrow's recorder will say
+ * it, and under it they can hear why: themselves, and then the same few seconds without the um. He
+ * stands on the key and listens too. Nothing plays by itself.
  *
- * After a boss it is about what they said that was wrong: each of those in their words,
- * with what is right under it and a key that plays it.
+ * Where there was nothing to do about it that is the page, and he is as tall as it is. And where they
+ * said a phrase they had saved, nothing else is on it.
  *
- * What he says, what can be played and what to do about it are lib/heard.ts; the
- * words are cut to five lines by lib/said.ts, and all of them are in Every number.
+ * What it is about is lib/heard.ts, the second sound is lib/result-cut.ts, and the two of them are
+ * the app's own `Player` (components/press/Player.tsx).
  */
 
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { AiReport } from "@/components/AiReport";
-import { Ask, plainLine } from "@/components/press/Bubble";
-import { Foot, Go, TOP } from "@/components/press/Flow";
+import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { Demos, type DemosHandle } from "@/components/demos/Demos";
+import { Foot, Go } from "@/components/press/Flow";
 import { Key } from "@/components/press/Key";
+import { Player, useRecording, useTakeSound } from "@/components/press/Player";
 import type { TakeAudio } from "@/components/TakeAudio";
-import { brief, UNSURE } from "@/lib/boss-fight";
 import { hapticAt } from "@/lib/haptics";
-import type { Heard as Says, HeardMoment, HeardWrong } from "@/lib/heard";
+import { youAt, type Heard as Says, type HeardPart } from "@/lib/heard";
+import { partOf, type PlayedWord } from "@/lib/player-line";
+import { QUIET_S } from "@/lib/result-cut";
 import type { SaidPiece } from "@/lib/said";
 import { playSound } from "@/lib/sound";
 import { curly } from "@/lib/typeset";
-import { HearKey, Words } from "./Words";
+import type { Without } from "./use-without";
 
-/** When the one they had saved is up: the last thing on the screen to rise. */
-const PROOF_MS = 480;
-/** How many seconds get a key of their own. The rest are in the words, and all of them in Every number. */
-const KEYS = 6;
-/** And how many things that were wrong are gone through here. The rest are there too. */
-const WRONGS = 3;
-/** On a short phone the words and the keys give way, so what to do tomorrow is on the screen before anybody scrolls. */
-export const shortPhone = () => typeof window !== "undefined" && window.innerHeight < 640;
+/** When their better words are up: he is, too. */
+const PROOF_MS = 320;
 
-interface Better { say: string; not: string }
-interface Proof { say: string; not: string | null; moment: HeardMoment; onOpen: () => void }
+interface Played { seconds: number; words: PlayedWord[]; ums: number[]; quiets: { at: number; len: number }[] }
 
-const Small = ({ children }: { children: ReactNode }) => <p style={{ font: "700 16px/22px var(--font-lexend)", color: "var(--ink-2)" }}>{children}</p>;
-const Big = ({ children }: { children: ReactNode }) => <p style={{ font: "700 20px/28px var(--font-lexend)", letterSpacing: "-0.008em", marginTop: 4, textWrap: "balance" }}>{children}</p>;
+/** The same few seconds, with the quiet where the um was: every word after it is said that much sooner or later. */
+function quietThere(all: Played, cut: { from: number; until: number }): Played {
+  const by = QUIET_S - (cut.until - cut.from), gone = (t: number) => t >= cut.from - 0.05 && t < cut.until - 0.02;
+  const move = (t: number) => (t >= cut.until - 0.05 ? t + by : t);
+  const words = all.words.filter((w) => !gone(w.at)).map((w) => ({ ...w, at: move(w.at) }));
+  const i = words.findIndex((w) => w.at > cut.from);
+  words.splice(i < 0 ? words.length : i, 0, { text: "", at: cut.from, len: QUIET_S, kind: "quiet" });
+  return { seconds: all.seconds + by, words, ums: all.ums.filter((t) => !gone(t)).map(move), quiets: [...all.quiets.filter((q) => !gone(q.at)).map((q) => ({ ...q, at: move(q.at) })), { at: cut.from, len: QUIET_S }] };
+}
 
-export function Heard({ heard, pieces, cut, take, repId = null, better = null, proof = null, onSeen, onAll, busy = false, go, under = null }: {
+export function Heard({ heard, take, pieces, fillers, pauses, without, onSeen, busy = false, go, under = null }: {
   heard: Says;
-  /** the part of what they said that the line is about, and whether that is not all of it */
-  pieces: readonly SaidPiece[];
-  cut: boolean;
   take: TakeAudio;
-  repId?: string | null;
-  /** the coach's pair: something they said, and the shorter way to say it */
-  better?: Better | null;
-  /** they said one they had saved (lib/say.ts proofIn). It takes the place of a new one. */
-  proof?: Proof | null;
+  /** all of what they said, with its times (lib/said.ts): each sound has the words of it under it */
+  pieces: readonly SaidPiece[];
+  fillers: readonly { t: number }[];
+  pauses: readonly { t: number; len: number }[];
+  /** the same without the um, made already or on its way (./use-without.ts) */
+  without: Without;
   /** the screen is up: what it proves is spent now, and not before */
   onSeen?: () => void;
-  /** all of it, in Every number */
-  onAll: () => void;
   /** the next screen is on its way */
   busy?: boolean;
   go: { label: string; onClick: () => void };
   under?: ReactNode;
 }) {
+  const { kind, title, better, struck, part, other } = heard;
   const head = useRef<HTMLHeadingElement>(null);
+  const him = useRef<DemosHandle>(null);
   useEffect(() => {
     head.current?.focus({ preventScroll: true });
     onSeen?.();
-    if (!proof) return;
+    if (kind !== "said") return;
     /* the hand won, on the frame it is up */
     const ring = playSound("round", { delayS: PROOF_MS / 1000 });
     const off = hapticAt("roundWon", PROOF_MS);
@@ -74,71 +72,40 @@ export function Heard({ heard, pieces, cut, take, repId = null, better = null, p
     // Once, as it opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const sound = take.playable;
-  const { moments, next } = heard;
-  const [keys] = useState(() => (shortPhone() ? 3 : KEYS));
-  const more = moments.length > keys;
+  const plays = part !== null && take.playable;
+  const alone = !plays && kind === "well";
   return (
     <>
-      <div data-heard="" className="flex flex-1 flex-col overflow-y-auto" style={{ padding: `${TOP} var(--gutter) 18px`, minHeight: 0 }}>
-        <h1 ref={head} tabIndex={-1} className="sr-only">{plainLine(curly(heard.say))}</h1>
-        <div aria-hidden="true" data-glance-line="" style={{ paddingTop: "min(14px, 1.6cqh)" }}><Ask pose={heard.count === null ? "listen" : undefined} count={heard.count ?? undefined} say={curly(heard.say)} /></div>
-        {heard.wrong ? <Wrongs all={heard.wrong} take={take} repId={repId} onAll={onAll} /> : <div className="flat rise relative" style={{ padding: 16, "--i": 5 } as CSSProperties}>
-          {sound && moments.length ? (
-            <div className="flex items-center" style={{ gap: 10, flexWrap: "wrap", marginBottom: 14 }}>
-              {/* four of them say it by themselves, and fill the row */}
-              {moments.length < 4 ? <span className="listen">Listen</span> : null}
-              {moments.slice(0, more ? keys - 1 : keys).map((m) => <HearKey key={`${m.kind}${m.t}`} moment={m} take={take} />)}
-              {more ? <Key size="s" tone="plain" style={{ "--on": "var(--ink-2)" } as CSSProperties} aria-label={`${moments.length - keys + 1} more, in all of what you said`} onClick={onAll}>+{moments.length - keys + 1}</Key> : null}
-            </div>
-          ) : null}
-          <Words pieces={pieces} take={take} repId={repId} doorToWords={false} />
-          <p className="tip" style={{ fontSize: 15, lineHeight: "21px", marginTop: 10 }}>Press a word for a better one.{cut ? <>{" "}<button type="button" className="text-link" style={{ fontSize: 15, lineHeight: "21px" }} onClick={onAll}>Read all of it</button></> : null}</p>
-        </div>}
-        {next ? (
-          <section className="rise" style={{ marginTop: 20, "--i": 7 } as CSSProperties} data-glance-cue="">
-            <Small>{next.when}</Small>
-            <Big>{curly(next.line)}</Big>
-          </section>
-        ) : null}
-        {proof ? (
-          <section className="rise" style={{ marginTop: 22, "--i": 9 } as CSSProperties} data-say-token="">
-            <Small>You said one you saved</Small>
-            {/* over the reach of the link under it, which covered the foot of its play key */}
-            <div className="relative z-[1] flex items-start" style={{ gap: 12, justifyContent: "space-between" }}>
-              <Big>“{curly(proof.say)}”</Big>
-              {sound ? <HearKey moment={proof.moment} take={take} /> : <span className="tip" style={{ fontSize: 17 }}>{proof.moment.clock}</span>}
-            </div>
-            <p className="tip" style={{ fontSize: 15, lineHeight: "21px", marginTop: 2 }}>{proof.not ? `Not “${curly(proof.not)}”. ` : ""}<button type="button" className="text-link" style={{ fontSize: 15, lineHeight: "21px" }} data-say-token-door="" aria-haspopup="dialog" onClick={proof.onOpen}>See how it’s going</button></p>
-          </section>
-        ) : better ? (
-          <section className="rise" style={{ marginTop: 22, "--i": 9 } as CSSProperties} data-better="">
-            <Small>A shorter way to say it</Small>
-            <Big>“{curly(better.say)}”</Big>
-            <p className="tip" style={{ fontSize: 15, lineHeight: "21px", marginTop: 2, textWrap: "balance" }}>Not “{curly(better.not)}”.</p>
-            <p className="tip" style={{ fontSize: 14, lineHeight: "20px", marginTop: 6 }}>AI-generated feedback. <AiReport where="Results, what he heard" id={repId} /></p>
-          </section>
-        ) : null}
+      <div data-heard={kind} data-alone={alone ? "" : undefined} data-two={plays && other && !without.off ? "" : undefined} className="heard">
+        <div className="heard-words">
+          <h1 ref={head} tabIndex={-1} className={`${kind === "word" ? "heard-word" : "heard-title"} outline-none!`}>{curly(title)}</h1>
+          {better ? <p className="heard-better rise">{curly(better)}</p> : null}
+          {struck ? <p className="heard-struck"><s>{curly(struck)}</s></p> : null}
+          {heard.under ? <p className="heard-under">{curly(heard.under)}</p> : null}
+          {plays ? <Sounds part={part} other={without.off ? null : other} take={take} pieces={pieces} fillers={fillers} pauses={pauses} without={without} onHeard={() => him.current?.beat("nod")} /> : null}
+        </div>
+        <div className="heard-room"><span className="heard-him"><Demos ref={him} pose={kind === "said" ? "celebrate" : kind === "well" ? "pleased" : "listen"} size="100%" /></span></div>
       </div>
       <Foot>{busy ? <Key busy>{go.label}</Key> : <Go onClick={go.onClick}>{go.label}</Go>}{under}</Foot>
     </>
   );
 }
 
-/** What they said and what is so, one under the other. */
-function Wrongs({ all, take, repId, onAll }: { all: readonly HeardWrong[]; take: TakeAudio; repId: string | null; onAll: () => void }) {
+function Sounds({ part, other, take, pieces, fillers, pauses, without, onHeard }: { part: HeardPart; other: string | null; take: TakeAudio; pieces: readonly SaidPiece[]; fillers: readonly { t: number }[]; pauses: readonly { t: number; len: number }[]; without: Without; /** they have heard the second of them to its end */ onHeard: () => void }) {
+  /* a pause that is still going as it stops is not between two of the words they can read */
+  const first = useMemo(() => { const whole = (p: { t: number; len: number }) => p.t + p.len < part.until; return partOf({ from: part.from, until: part.until, pieces, fillers, pauses: pauses.filter(whole), chips: whole }); }, [part, pieces, fillers, pauses]);
+  const cut = part.cut;
+  const second = useMemo(() => (cut ? quietThere(first, { from: cut.from - part.from, until: cut.until - part.from }) : null), [first, cut, part]);
+  const mine = useTakeSound(take, first.seconds, { from: part.from, until: part.until });
+  const then = useRecording(second ? without.link : null, second?.seconds ?? 0);
+  /* stopped by itself, at the end of it */
+  const was = useRef(false);
+  useEffect(() => { if (was.current && !then.on && !then.failed && then.at() < 0.01) onHeard(); was.current = then.on; }, [then, onHeard]);
+  const long = Math.max(first.seconds, second?.seconds ?? 0);
   return (
-    <div className="flat rise relative" style={{ padding: 16, "--i": 5 } as CSSProperties} data-wrong="">
-      {all.slice(0, WRONGS).map((w, i) => (
-        <div key={i} style={i ? { marginTop: 18 } : undefined}>
-          <div className="flex items-start" style={{ gap: 12, justifyContent: "space-between" }}>
-            <p style={{ font: "700 19px/27px var(--font-lexend)", letterSpacing: "-0.006em", textWrap: "pretty" }}>“{curly(brief(w.quote, 120))}”</p>
-            {take.playable && w.moment ? <HearKey moment={w.moment} take={take} /> : null}
-          </div>
-          <p className="tip" style={{ fontSize: 17, lineHeight: "24px", marginTop: 4, textWrap: "pretty" }}>{curly(w.why)}{w.unsure ? ` ${UNSURE}` : ""}</p>
-        </div>
-      ))}
-      <p className="tip" style={{ fontSize: 14, lineHeight: "20px", marginTop: 12 }}>AI-generated feedback. <AiReport where="Results, what was wrong" id={repId} />{all.length > WRONGS ? <>{" "}<button type="button" className="text-link" style={{ fontSize: 14, lineHeight: "20px" }} onClick={onAll}>See all {all.length}</button></> : null}</p>
+    <div className="heard-sounds">
+      <Player sound={mine} title={youAt(part)} words={first.words} ums={first.ums} quiets={first.quiets} over={long} />
+      {other && second ? <Player sound={then} title={other} words={second.words} ums={second.ums} quiets={second.quiets} over={long} /> : null}
     </div>
   );
 }

@@ -24,11 +24,12 @@ interface Said {
   line?: ReactNode;
 }
 
-const Words = ({ title, line, fact, tone = "plain", waiting = false }: Omit<Said, "art"> & { fact?: ReactNode; tone?: FactTone; waiting?: boolean }) => (
+const Words = ({ title, line, fact, tone = "plain", waiting = false, goes }: Omit<Said, "art"> & { fact?: ReactNode; tone?: FactTone; waiting?: boolean; /** a link's own three dots, which take the fact's place */ goes?: ReactNode }) => (
   <span className="min-w-0 flex-1">
     <span className="pk-name">
       <span className="min-w-0">{title}</span>
-      {waiting ? <span className="dots pk-dots"><span className="sr-only">One moment</span><i aria-hidden="true" /><i aria-hidden="true" /><i aria-hidden="true" /></span> : fact ? <span className={`pk-fact ${FACT[tone]}`}>{fact}</span> : null}
+      {waiting ? <span className="coming pk-dots"><span className="sr-only">One moment</span><i aria-hidden="true" /><i aria-hidden="true" /><i aria-hidden="true" /></span> : fact ? <span className={`pk-fact ${FACT[tone]}`}>{fact}</span> : null}
+      {goes}
     </span>
     {line ? <small>{line}</small> : null}
   </span>
@@ -58,31 +59,17 @@ export function PictureKey({ art, title, line, fact, tone, href, onClick, off = 
   opens?: "dialog";
 }) {
   const early = useSecondTap();
-  const inside = (
+  const inside = (goes?: ReactNode) => (
     <>
       <span className="art" aria-hidden="true">{art}</span>
-      <Words title={title} line={line} fact={fact} tone={tone} waiting={busy} />
+      <Words title={title} line={line} fact={fact} tone={tone} waiting={busy} goes={goes} />
     </>
   );
-  if (href && !off) return <Link href={href} className="choice pk" data-haptic="tap" onClick={(e) => { if (early(e)) e.preventDefault(); }}>{inside}<Coming /></Link>;
+  if (href && !off) return <Link href={href} className="choice pk" data-haptic="tap" onClick={(e) => { if (early(e)) e.preventDefault(); }}>{inside(<Coming />)}</Link>;
   return (
     <button type="button" aria-disabled={off || undefined} aria-busy={busy || undefined} aria-haspopup={opens} className="choice pk" onClick={(e) => { if (!off && !busy && !early(e)) onClick?.(); }}>
-      {inside}
+      {inside()}
       {off || busy ? null : <TapTick />}
     </button>
-  );
-}
-
-/**
- * The same thing to look at and not to press: flat, straight on the ground, with
- * room at the right for a small key of its own. A thing in the Shop, a thing earned.
- */
-export function PictureRow({ art, title, line, end, size = 60, className = "" }: Said & { end?: ReactNode; size?: number; className?: string }) {
-  return (
-    <div className={`pk-row ${className}`}>
-      <span className="art" style={{ width: size, height: size }} aria-hidden="true">{art}</span>
-      <Words title={title} line={line} />
-      {end}
-    </div>
   );
 }

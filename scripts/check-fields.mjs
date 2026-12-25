@@ -9,10 +9,10 @@
  *      scripts/check-onboarding.mjs, leg "name".)
  *   2. A field is set up for what goes in it: a name is capitalised and
  *      never corrected, a search's Return puts the keyboard away.
- *   3. A setting shows the value it holds. The reminder's hours are keys,
- *      every hour the results glance offers, and the one that is down is
- *      the one it holds, so an hour chosen there is the hour shown here.
- *   4. No row for what this phone cannot do: no Haptics switch where
+ *   3. A setting shows the value it holds. The reminder's hours are a line
+ *      with a place for every hour the results glance offers, and the bar is
+ *      on the one it holds, so an hour chosen there is the hour shown here.
+ *   4. No row for what this phone cannot do: no Buzz when I press where
  *      the phone can give no haptic (a vibration, or an iPhone's tick,
  *      #449).
  *   5. Privacy and Terms are a tap from both account asks, and their
@@ -121,7 +121,7 @@ for (const [path, label] of [["/settings/account/email", "New email"], ["/settin
     await keyboard(page, kbd);
     await sleep(600);
     const tap = await page.evaluate(() => {
-      const b = document.querySelector('main form button[type="submit"]');
+      const b = document.querySelector('form button[type="submit"]');
       return b ? Math.round(b.getBoundingClientRect().bottom) : null;
     });
     const visible = height - kbd;
@@ -196,40 +196,43 @@ for (const [path, last] of [["/signin", "#password"], ["/signup", "#password"], 
 }
 
 // ---- 3. the reminder's hour is the hour shown --------------------------------
-/** The hours, as keys: what each says, which one is down, and whether it can be pressed. They say nothing until the page has woken and read the phone's clock. */
-const hoursOn = async (page) => {
-  await page.getByRole("radio", { name: "9 am", exact: true }).waitFor({ timeout: 20000 }).catch(() => {});
-  return page.getByRole("radiogroup", { name: "Reminder time" }).evaluate((g) =>
-    [...g.querySelectorAll('[role="radio"]')].map((r) => ({ says: r.textContent.trim(), on: r.getAttribute("aria-checked") === "true", up: r.getAttribute("aria-disabled") !== "true" && !r.disabled, h: Math.round(r.getBoundingClientRect().height) }))
-  );
+/** The hours, as a line somebody drags along: what it says, how far it goes, and which of its places is the one. It says nothing until the page has woken and read the phone's clock. */
+const hourOn = async (page) => {
+  const line = page.getByRole("slider", { name: "When it comes" });
+  await line.waitFor({ timeout: 20000 }).catch(() => {});
+  return line.evaluate((e) => ({ says: e.getAttribute("aria-valuetext"), from: e.getAttribute("aria-valuemin"), to: e.getAttribute("aria-valuemax"), places: e.children.length, on: [...e.children].findIndex((c) => c.hasAttribute("data-on")), h: Math.round(e.getBoundingClientRect().height) }));
 };
 {
   const { context, page, errors } = await account({ prefs: { reminderHour: 9 }, notify: true });
   await page.goto(`${BASE}/settings/notifications`);
   await settle(page);
-  let keys = await hoursOn(page);
-  ok("an hour chosen on the glance (9 am) is the hour Settings shows", keys.filter((k) => k.on).map((k) => k.says).join() === "9 am", JSON.stringify(keys.filter((k) => k.on)));
-  ok("every hour outside quiet hours is a key, the glance's own list", keys.map((k) => k.says).join() === "7 am,8 am,9 am,10 am,11 am,12 pm,1 pm,2 pm,3 pm,4 pm,5 pm,6 pm,7 pm,8 pm,9 pm", keys.map((k) => k.says).join());
-  ok("each is 44 tall or more, and up", keys.every((k) => k.h >= 44 && k.up), JSON.stringify(keys.find((k) => k.h < 44 || !k.up) ?? null));
-  await page.getByRole("radio", { name: "6 pm", exact: true }).click();
-  await sleep(400);
-  keys = await hoursOn(page);
-  const kept = await page.evaluate(() => JSON.parse(localStorage.getItem("ethos.prefs") ?? "{}").reminderHour);
-  ok("pressing an hour keeps it and shows it", kept === 18 && keys.filter((k) => k.on).map((k) => k.says).join() === "6 pm", `${kept}, ${JSON.stringify(keys.filter((k) => k.on))}`);
+  const at = await hourOn(page);
+  ok("an hour chosen on the glance (9 am) is the hour Settings shows, on its own place", at.says === "9 am" && at.on === 2, JSON.stringify(at));
+  ok("every hour outside quiet hours has a place, the glance's own list", at.places === 15 && at.from === "7" && at.to === "21", JSON.stringify(at));
+  ok("and the line they are on is 44 tall or more under a thumb", at.h >= 44, String(at.h));
+  /* a thumb put down on 9 am and taken along to 6 pm */
+  const line = page.getByRole("slider"), box = await line.boundingBox(), x = (h) => box.x + ((h - 7 + 0.5) / 15) * box.width, kept = () => page.evaluate(() => JSON.parse(localStorage.getItem("ethos.prefs") ?? "{}").reminderHour);
+  await page.mouse.move(x(9), box.y + 40);
+  await page.mouse.down();
+  for (let h = 9; h <= 18; h += 0.5) await page.mouse.move(x(h), box.y + 40);
+  await sleep(200);
+  ok("dragged along, the hour goes with the thumb and nothing is kept yet", (await hourOn(page)).says === "6 pm" && (await kept()) === 9, `${(await hourOn(page)).says}, ${await kept()}`);
+  await page.mouse.up();
+  await sleep(500);
+  ok("let go, it is kept", (await kept()) === 18 && (await hourOn(page)).says === "6 pm", String(await kept()));
   await page.getByRole("switch", { name: "Daily reminder" }).click();
-  const hours = page.getByRole("radiogroup", { name: "Reminder time" });
-  await hours.waitFor({ state: "detached", timeout: 8000 }).catch(() => {});
-  ok("switched off, the hours go with it", (await hours.count()) === 0 && (await page.getByRole("switch", { name: "Daily reminder" }).getAttribute("aria-checked")) === "false");
+  await line.waitFor({ state: "detached", timeout: 8000 }).catch(() => {});
+  ok("switched off, the hours go with it", (await line.count()) === 0 && (await page.getByRole("switch", { name: "Daily reminder" }).getAttribute("aria-checked")) === "false");
   ok("Settings threw nothing", errors.length === 0, errors.join(" | "));
   await context.close();
 }
 {
-  // An hour kept from before quiet hours covered it is still the hour shown.
+  // An hour kept from before quiet hours covered it is still the hour shown, and stands on none of the places.
   const { context, page } = await account({ prefs: { reminderHour: 23 }, notify: true });
   await page.goto(`${BASE}/settings/notifications`);
   await settle(page);
-  const keys = await hoursOn(page);
-  ok("an hour inside quiet hours, kept from before, is listed and shown, and the page says nothing comes then", keys.length === 16 && keys.filter((k) => k.on).map((k) => k.says).join() === "11 pm" && /11 pm is in your quiet hours/.test(await page.locator("main").innerText()), JSON.stringify(keys.filter((k) => k.on)));
+  const at = await hourOn(page);
+  ok("an hour inside quiet hours, kept from before, is shown, and the page says nothing comes then", at.says === "11 pm" && at.on === -1 && /inside your quiet hours, so nothing comes/.test(await page.locator("main").innerText()), JSON.stringify(at));
   await context.close();
 }
 
@@ -243,9 +246,9 @@ for (const [name, opts, want] of [
   const { context, page } = await account(opts);
   await page.goto(`${BASE}/settings`);
   await settle(page);
-  const haptics = (await page.getByRole("switch", { name: "Haptics", exact: true }).count()) === 1;
-  const sound = (await page.getByRole("switch", { name: "Sound", exact: true }).count()) === 1;
-  ok(`${name}: Sound is there, and Haptics is ${want ? "shown" : "not offered"}`, sound && haptics === want, JSON.stringify({ sound, haptics }));
+  const haptics = (await page.getByRole("switch", { name: "Buzz when I press", exact: true }).count()) === 1;
+  const sound = (await page.getByRole("switch", { name: "Sounds", exact: true }).count()) === 1;
+  ok(`${name}: Sounds is there, and Buzz when I press is ${want ? "shown" : "not offered"}`, sound && haptics === want, JSON.stringify({ sound, haptics }));
   await context.close();
 }
 

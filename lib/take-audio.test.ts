@@ -106,32 +106,38 @@ describe("every screen that holds the take renders it, and the walk stops it", (
     (f) => f !== "components/TakeAudio.tsx" && /useTakeAudio\(/.test(src(f))
   );
 
-  it("is held by the live results, a stored recording, an upload, the recorder's own Play and Hostile's notes", () => {
-    expect(holders.sort()).toEqual(["app/rep/[id]/page.tsx", "app/upload/page.tsx", "components/hostile/Notes.tsx", "components/rep/PlayTake.tsx", "components/result/ResultFlow.tsx"]);
+  it("is held by the live results, a stored recording, an upload, and the recorder's own Play", () => {
+    expect(holders.sort()).toEqual(["app/rep/[id]/page.tsx", "app/upload/page.tsx", "components/result/ResultFlow.tsx"]);
   });
 
-  it("Hostile's notes play the turn each one is about, and only where the phone can", () => {
+  it("Hostile's notes play the turn each one is about, with the app's own key for it", () => {
     const notes = src("components/hostile/Notes.tsx");
-    expect(notes.match(/\{take\.element\}/g)).toHaveLength(1);
-    expect(notes).toMatch(/const take = useTakeAudio\(source\?\.url, source\?\.seconds \?\? 0\);/);
-    expect(notes).toMatch(/m && note\.where && take\.playable \?/);
+    expect(notes).toMatch(/note\.where && source \? <Hear where=\{note\.where\} source=\{source\} \/> : null/);
+    expect(notes).toMatch(/const sound = useRecording\(source\.url, m\.until - m\.from, \{ from: m\.from, until: m\.until \}\);/);
+    expect(notes).toMatch(/<HearIt sound=\{sound\} label=\{m\.label\} \/>/);
   });
 
   for (const f of ["app/rep/[id]/page.tsx", "app/upload/page.tsx"]) {
-    it(`${f} renders the take's element once and hands the take to the words and the player`, () => {
+    it(`${f} renders the take's element once and hands the take to the one page that plays it`, () => {
       const page = src(f);
       expect(page.match(/\{take\.element\}/g)).toHaveLength(1);
       expect(page).toMatch(/<RepResult[\s\S]*?take=\{take\}/);
-      expect(page).toMatch(/<AudioScrubber[\s\S]*?take=\{take\}/);
     });
   }
+
+  it("that page plays it from the record and from the words, which are the one sound", () => {
+    const page = src("components/RepResult.tsx");
+    expect(page).toMatch(/const sound = useTakeSound\(take, seconds\);/);
+    expect(page).toMatch(/<TakeRecord take=\{take\} sound=\{sound\} /);
+    expect(page).toMatch(/<Words [^>]*take=\{take\} sound=\{sound\} /);
+  });
 
   const flow = src("components/result/ResultFlow.tsx");
   it("the results render it once, outside the screens, so none of them going stops it by accident or keeps a second one", () => {
     expect(flow).toMatch(/const take = useTakeAudio\(audioUrl, metrics\.durationS\);/);
     expect(flow.match(/\{take\.element\}/g)).toHaveLength(1);
     expect(flow.indexOf("{take.element}")).toBeGreaterThan(flow.indexOf("</Flow>"));
-    for (const part of [/<Heard [\s\S]*?take=\{take\}/, /<AudioScrubber take=\{take\}/, /<Said [^>]*take=\{take\}/]) expect(flow).toMatch(part);
+    for (const part of [/<Heard [\s\S]*?take=\{take\}/, /<Score [\s\S]*?take=\{take\}/, /<Round [\s\S]*?take=\{take\}/, /<RepResult[\s\S]*?take=\{take\}/]) expect(flow).toMatch(part);
   });
 
   /* #427: whatever is sounding stops as its screen goes. Opening Every number does
@@ -140,15 +146,15 @@ describe("every screen that holds the take renders it, and the walk stops it", (
   it("a screen going stops it, opening the sheet does not, and closing the sheet does", () => {
     expect(flow).toMatch(/const turn = \(next: \(\) => void, stays: Stays = "him"\) => \{\s*take\.pause\(\);/);
     expect(flow).toMatch(/const leave = \(href: string\) => \{\s*if \(going \|\| out\.current\.gone\) return;\s*silenceAll\(\);\s*take\.pause\(\);/);
-    /* what was wrong in a boss is on the sheet with its check, further down than one card holds */
-    expect(flow).toMatch(/onAll=\{\(\) => setSheet\(heard\.wrong \? "top" : "said"\)\}/);
+    expect(flow).toMatch(/onClick=\{\(\) => setSheet\("said"\)\}/);
     expect(flow).toMatch(/onClick=\{\(\) => setSheet\("top"\)\}/);
     expect(flow).toMatch(/onClose=\{\(\) => \{ take\.pause\(\); setSheet\(null\); \}\}/);
   });
 
   it("nothing is handed a take it cannot play", () => {
-    expect(src("components/result/Words.tsx")).toMatch(/const sound = take\?\.playable \? take : null;/);
-    expect(src("components/result/Heard.tsx")).toMatch(/const sound = take\.playable;/);
-    expect(src("components/result/Heard.tsx")).toMatch(/\{sound && moments\.length \? \(/);
+    expect(src("components/result/Words.tsx")).toMatch(/const plays = take\.playable;/);
+    expect(src("components/result/Words.tsx")).toMatch(/const part = plays \? heardFrom\(w, seconds\) : null;/);
+    expect(src("components/result/Heard.tsx")).toMatch(/const plays = part !== null && take\.playable;/);
+    expect(src("components/result/TakeRecord.tsx")).toMatch(/const lit = take\.playable;/);
   });
 });

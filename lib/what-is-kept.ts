@@ -27,9 +27,9 @@ export type WayOut =
   | "replaced"
   /** a recording's own page, Delete this recording */
   | "recording"
-  /** Settings, Delete my recordings */
+  /** Settings, Privacy and data, Delete all of them */
   | "recordings"
-  /** Settings, Delete my account, and signing out of a guest login's, which deletes it */
+  /** Settings, Your account, Delete your account, and signing out of a guest login's, which deletes it */
   | "account";
 
 /** The line it is under in Settings, What Ethos keeps, and on the privacy page. Null is nobody's business but the phone's: which hint it has given, which way a list was left. */
@@ -124,7 +124,6 @@ export const ON_PHONE: readonly OnPhone[] = [
   { at: "ethos.first.later", where: "phone", what: "that Later was pressed", says: null },
   { at: "ethos.gate.*", where: "phone", what: "that saving was offered", says: null },
   { at: "ethos.pro.day3", where: "phone", what: "that Since day one was shown", says: null },
-  { at: "ethos.taste.*", where: "phone", what: "that a free round's sheet was shown", says: null },
   { at: "ethos.ladder.seen", where: "phone", what: "the price last seen", says: null },
   { at: "ethos.store.*", where: "phone", what: "when the App Store was last asked", says: null },
   { at: "ethos.ride.offered", where: "phone", what: "the day another round was offered", says: null },
@@ -138,7 +137,6 @@ export const ON_PHONE: readonly OnPhone[] = [
   { at: "ethos.log.view", where: "phone", what: "which side of the Log was open", says: null },
   { at: "ethos.log.place", where: "tab", what: "how far down the Log was", says: null },
   { at: "ethos.on-wait", where: "tab", what: "which recording the recorder was waiting for, so a reload opens on the same wait", says: null },
-  { at: "ethos.aiConsent.kept", where: "tab", what: "that a recording waits for the yes", says: null },
   { at: "ethos.splash", where: "tab", what: "that the opening was seen", says: null },
 ];
 

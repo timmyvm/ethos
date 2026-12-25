@@ -7,7 +7,8 @@
  *   node scripts/look-welcome.mjs                          both themes at 393x852, a sheet of each
  *   node scripts/look-welcome.mjs --size 320x568 --theme light --only pains,age
  *   node scripts/look-welcome.mjs --size 1440x900,1024x700 a computer's window, from 900 wide
- *   node scripts/look-welcome.mjs --as knock|app|inside    where a reminder can ring, the iPhone app, Instagram's browser
+ *   node scripts/look-welcome.mjs --as app|inside          the iPhone app, where the reminder is asked for, and Instagram's browser
+ *   node scripts/look-welcome.mjs --unsure                 "I'm not sure yet", and what he says to it over the next question
  *   node scripts/look-welcome.mjs --young                  Under 16, and what is left after it
  *   node scripts/look-welcome.mjs --sent                   the front page as the server sends it, before a script has run: the first thing a stranger sees
  *   node scripts/look-welcome.mjs --real --reduce --dir /somewhere
@@ -25,22 +26,17 @@ const DIR = String(opt("dir", process.env.LOOK_OUT ?? "/tmp/look-welcome/")).rep
 const OUT = opt("out", "walk"), AS = opt("as", ""), ONLY = opt("only", "").split(",").filter(Boolean);
 const SIZES = opt("size", "393x852").split(",").map((s) => s.split("x").map(Number));
 const THEMES = opt("theme", "light,dark").split(",");
-const YOUNG = has("young"), REAL = has("real"), TIME = has("time"), REPLIES = has("replies");
+const YOUNG = has("young"), REAL = has("real"), TIME = has("time"), REPLIES = has("replies"), UNSURE = has("unsure");
 mkdirSync(DIR, { recursive: true });
 
 /** The answers this walk gives. Two of the things they notice, because his reply is to the last one pressed. */
 export const SAYS = {
   goal: ["Be sharper at work or class"], level: ["A bit: a class, a few talks"], pains: ["I freeze on the spot", "Um, like, you know"],
-  age: [YOUNG ? "Under 16" : "18 to 24"], daily: ["2 minutes"], start: [REAL ? "Talent or effort?" : "Your morning routine"],
+  age: [YOUNG ? "Under 16" : "18 to 24"], daily: ["2"], start: [REAL ? "Talent or effort?" : "Your morning routine"],
 };
 
 /** Phones Chromium is not: each is what the page itself looks at. */
 const PHONES = {
-  /* a phone a reminder can ring on: headless Chromium says every notification is refused */
-  knock: () => {
-    const Say = function () {}; Say.permission = "default"; Say.requestPermission = async () => (Say.permission = "granted");
-    Object.defineProperty(window, "Notification", { value: Say, configurable: true });
-  },
   /* the iPhone app, by its bridge */
   app: () => {
     window.webkit = { messageHandlers: { bridge: { postMessage() {} } } };
@@ -110,15 +106,13 @@ async function steps({ w, h, theme }, kept) {
   await key().click();
   for (let i = 0; i < 20; i++) {
     /* the recorder is another page, and a dev server builds it when it is asked for */
-    await page.waitForFunction((was) => location.pathname !== "/welcome" || (document.querySelector("main")?.dataset.step ?? (document.querySelector(".landing") ? "landing" : "young")) !== was, was, { timeout: was === "ready" ? 60000 : 15000 });
+    await page.waitForFunction((was) => location.pathname !== "/welcome" || (document.querySelector("main")?.dataset.step ?? (document.querySelector(".landing") ? "landing" : "young")) !== was, was, { timeout: was === "start" ? 60000 : 15000 });
     if (!page.url().includes("/welcome")) break;
     const id = await here();
     seen.push([id, Date.now() - t0]);
     was = id;
-    if (id === "building") { await sleep(1500); await shot(id); if (!TIME) { await sleep(1400); await shot(`${id}-stops`); } continue; }
     if (id === "young") { await settle(); await shot(id); break; }
-    /* the record is made in front of them: day one alone on it, and then all of it */
-    if (id === "months" && !TIME) { await sleep(600); await shot("months-one"); await page.waitForFunction(() => !document.querySelector("[data-making]"), null, { timeout: 9000 }); }
+    if (id === "pains" && UNSURE) { await settle(); await page.locator(".flow .shelf .key").nth(1).click(); continue; }
     const answers = SAYS[id];
     if (answers) {
       if (!TIME) { await settle(); await shot(id); }
@@ -144,11 +138,11 @@ async function steps({ w, h, theme }, kept) {
 
 /** Where his words end, where the first answer begins, and where he does; and whether any of him is drawn under that edge with no answer over it. */
 const measure = (page) => page.evaluate(() => {
-  const words = [...document.querySelectorAll(".speak .word")].map((x) => x.getBoundingClientRect());
+  const words = [...document.querySelectorAll(".walk-now > .bub .word")].map((x) => x.getBoundingClientRect());
   const body = document.querySelector(".walk-body"), him = document.querySelector(".walk-him").getBoundingClientRect(), edge = body.getBoundingClientRect().top + body.clientTop;
   const first = document.querySelector(".choice").getBoundingClientRect(), covered = getComputedStyle(body).backgroundColor !== "rgba(0, 0, 0, 0)";
   /* his headphones start a ninth of the way across the box he is drawn in */
-  return { says: document.querySelector("h1.sr-only").textContent, over: Math.round(edge - Math.max(...words.map((r) => r.bottom))), clear: Math.round(him.left + him.width / 9 - Math.max(...words.map((r) => r.right))), shows: him.bottom > first.bottom && !covered };
+  return { says: document.querySelector(".walk-now > .bub").textContent, over: Math.round(edge - Math.max(...words.map((r) => r.bottom))), clear: Math.round(him.left + him.width / 9 - Math.max(...words.map((r) => r.right))), shows: him.bottom > first.bottom && !covered };
 });
 async function replies([w, h]) {
   const { context, page } = await phone(browser, { w, h, theme: "light", fresh: true, reduce: true, mic: false });
@@ -168,8 +162,7 @@ async function replies([w, h]) {
   }
   await page.evaluate(() => document.fonts.ready);
   await sleep(700);
-  for (let id = await at(); id !== "ready"; id = await at()) {
-    if (id === "building") { await page.waitForFunction(() => document.querySelector("main")?.dataset.step === "level", null, { timeout: 15000 }); continue; }
+  for (let id = await at(); ; id = await at()) {
     await sleep(500);
     const all = await page.locator(".choice").allTextContents();
     if (all.length) await look(id, "asked");
@@ -182,6 +175,7 @@ async function replies([w, h]) {
     }
     if (id === "pains") { for (const i of [3, 4, 5]) await pick(i); await look(id, "three of them"); }
     if (id === "age") { await pick(2); await sleep(150); }
+    if (id === "start") break;
     await next(id);
   }
   console.log(`${w}x${h}: ${n} lines of his read`);

@@ -14,9 +14,10 @@ import {
 } from "./boss";
 import * as boss from "./boss";
 import { COLD_TOPICS, inSentence, longTopic, weeklyTopic } from "./cold-topics";
-import { bossWeekRows } from "./games-log";
+import { playedGames } from "./log-games";
 import { recordingName } from "./log";
-import { BOSS_RULE, MENU, bossFact, type BossWeek } from "./games-menu";
+import { BOSS_RULE } from "./boss-page";
+import { MENU, bossSays, type BossWeek } from "./games-menu";
 import { rideTarget } from "./ride-win";
 import { BOSS_XP_BASE } from "./rep-config";
 
@@ -33,14 +34,15 @@ describe("the boss says what it asks, not its clocks", () => {
   const page = readFileSync("app/boss/page.tsx", "utf8");
   const first = page.slice(page.indexOf("  const spins = "));
   const reading = page.slice(page.indexOf("if (reading && topic) {"), page.indexOf("  const spins = "));
+  const words = readFileSync("lib/boss-page.ts", "utf8");
 
   it("prints no time frame, no countdown and no promise of what the take earns before Start", () => {
-    for (const [where, src] of [["Games", games], ["the first screen", first]] as const) {
+    for (const [where, src] of [["Games", games], ["the first screen", first], ["its words", words]] as const) {
       for (const gone of [/Read for \d/, /Explain it in/, /days left/, /"Last day"/, /90 seconds|1:30|a minute and a half/, /delivery score/, /BOSS_RESEARCH_SECONDS/]) {
         expect(src, `${where} ${gone}`).not.toMatch(gone);
       }
     }
-    expect(BOSS_RULE).toBe("Read it, then explain it from memory");
+    expect(BOSS_RULE).toBe("Read it. Then tell me all of it from memory.");
     expect(BOSS_RULE).not.toMatch(/\d|second|minute/);
     expect(readFileSync("app/boss/layout.tsx", "utf8")).not.toMatch(/\d+\s*(minutes?|seconds?)/);
   });
@@ -49,35 +51,42 @@ describe("the boss says what it asks, not its clocks", () => {
      "Weekly boss" a bare topic read as the boss's own name, so on Games it is
      what you do with it. */
   it("says the topic as what you do with it, in a sentence that reads", () => {
-    const html = (week: BossWeek, last?: number | null) => renderToStaticMarkup(createElement(BossKey, { topic: COLD_TOPICS.find((t) => t.id === "dunning-kruger")!, week, last, arrive: false })).replace(/<svg[\s\S]*?<\/svg>/g, "");
+    const html = (week: BossWeek, last?: number | null) => renderToStaticMarkup(createElement(BossKey, { topic: COLD_TOPICS.find((t) => t.id === "dunning-kruger")!, week, last, premium: false, arrive: false })).replace(/<svg[\s\S]*?<\/svg>/g, "");
     expect(html("open")).toContain(">Weekly boss<");
     expect(html("open")).toContain("Explain the Dunning\u2013Kruger effect");
     /* open or unread it is the one orange key, and it says what there is to beat; done, there is nothing left to press for */
     expect(html("open", 621)).toMatch(/data-tone="go"[\s\S]*621 to beat/);
     expect(html("open", null)).not.toMatch(/to beat/);
     expect(html(null, 621)).toContain('data-tone="go"');
-    expect(html("done", 621)).toMatch(/data-tone="plain"[\s\S]*Done this week/);
-    for (const week of ["done", "beaten"] as const) expect(html(week, 621)).not.toMatch(/Explain|to beat/);
-    /* beaten, it is gold until Monday */
-    expect(html("beaten", 621)).toMatch(/data-tone="gold"[\s\S]*Beaten this week/);
+    for (const week of ["done", "beaten", "standing"] as const) expect(html(week, 621)).not.toMatch(/Explain|to beat/);
+    /* and then it is how it went that is said as big as it was asked, with him up on it as it left him. Beaten, it is gold until Monday. */
+    expect(html("beaten", 621)).toMatch(/data-pose="beaten"[\s\S]*data-tone="gold"[\s\S]*New one Monday[\s\S]*You beat him/);
+    expect(html("standing", 621)).toMatch(/data-pose="smug"[\s\S]*data-tone="plain"[\s\S]*New one Monday[\s\S]*He’s still standing/);
+    expect(html("done", 621)).toMatch(/data-pose="neutral"[\s\S]*data-tone="plain"[\s\S]*Done this week/);
   });
 
   /* The stakes, and the boss's own clock is nobody's to see before Start (#486): he had a stopwatch in his paw on both. */
   it("shows what there is to beat before Start: how many points, never what, and one number", () => {
-    expect(first).toMatch(/<Line [^>]*bars=\{FULL\} slots=\{points\} to=\{stands\}/);
+    /* the row the result has, with him on the floor behind it */
+    expect(first).toMatch(/<BossRow of=\{points\} up=\{up\} pose=\{!done \? "focused" : /);
     /* a server does not know the week: how many there are is not said until the phone has said which topic it is */
-    for (const held of [/"tip invisible" : "tip"/, /topic \? "boss-line" : "boss-line invisible"/, /topic \? "boss-stakes" : "boss-stakes invisible"/, /className=\{topic \? "" : "invisible"\}/]) expect(first).toMatch(held);
+    for (const held of [/className=\{topic \? "" : "unread"\}/, /topic && !reel\.rolling \? "boss-beats" : "boss-beats invisible"/, /className=\{topic \? "" : "invisible"\}/]) expect(first).toMatch(held);
     expect(first).toMatch(/reel\.rolling \|\| !topic \? "tip invisible"/);
-    expect(first).toMatch(/<b>\{points\}<\/b>points to cover/);
-    expect(first).toMatch(/typeof last === "number" \? <p className="fact"><b>\{last\}<\/b>to beat/);
+    expect(first).toContain("beatsHim(points, last)");
     expect(page).toMatch(/const points = shown\.truth\.length;/);
     expect(Math.max(...COLD_TOPICS.map((t) => t.truth.length))).toBeLessThanOrEqual(8);
     for (const src of [first, readFileSync("components/games/BossKey.tsx", "utf8")]) { expect(src).toContain('"focused"'); expect(src).not.toMatch(/"clock"/); }
   });
 
+  /* He scowled once and was never seen again. */
+  it("is there on the reading, on the key, and goes on to the recorder as he is", () => {
+    expect(reading).toMatch(/<StandsOn pose="focused"><Go key="ready" onClick=\{takeTheFloor\}>/);
+    expect(page).toMatch(/gone\.current = true;\s*crossTo\("\/rep"\);\s*router\.push\(repHref\(\{ boss: topic\.id \}\)\);/);
+  });
+
   /* Its picture was the watch he used to hold: over the Log's list, in what Premium gives and on Today's row, which has him twice already and now has none. */
   it("has his own face for its picture wherever it has one, and never a clock", () => {
-    for (const f of ["components/log/GamesLog.tsx", "components/premium/Gives.tsx"]) expect(readFileSync(f, "utf8"), f).toMatch(/art\.boss\b/);
+    for (const f of ["components/log/GamesList.tsx", "components/premium/Gives.tsx"]) expect(readFileSync(f, "utf8"), f).toMatch(/art\.boss\b/);
     const art = readFileSync("components/press/art.tsx", "utf8");
     expect(art).toMatch(/  boss: <Face size="100%" mean \/>,/);
     expect(art).not.toMatch(/^  (?:watch|clock|stopwatch):/m);
@@ -86,31 +95,39 @@ describe("the boss says what it asks, not its clocks", () => {
   /* Its name was 32 tall at one height, then 27 at another, then 32 again, on three screens in a row. */
   it("says its topic at one size from its first screen to Record, whichever topic and whatever phone", () => {
     const [css, minute] = [readFileSync("app/globals.css", "utf8"), readFileSync("components/rep/Minute.tsx", "utf8")];
-    expect(first).toMatch(/<h1 className="boss-title[^"]*" data-long=\{longTopic\(shown\.title\)\}/);
+    expect(first).toMatch(/<h1 className="boss-title" data-long=\{longTopic\(shown\.title\)\}/);
     expect(reading).toMatch(/<h1 className="boss-title" data-long=\{longTopic\(topic\.title\)\}/);
     expect(minute).toMatch(/<h1 className="topic" [^>]*data-boss=\{boss \? "" : undefined\} data-long=\{long\}/);
     expect(readFileSync("app/rep/page.tsx", "utf8")).toMatch(/boss=\{!!config\.topic\}\s*long=\{config\.topic \? longTopic\(config\.topic\.title\) : undefined\}/);
-    /* a short one on the recorder is the kit's own size, at each height of phone */
-    const [tall, middling, short] = [/\.topic \{ font: 800 (\d+)px/, /max-height: 760px\) \{ \.topic \{ font-size: (\d+)px/, /max-height: 600px\) \{ \.topic \{ font-size: (\d+)px/].map((r) => css.match(r)![1]);
-    const boss = [...css.matchAll(/:is\(\.boss-head, \.boss-title\) \{ --size: (\d+)px; \}/g)].map((m) => m[1]);
-    expect(boss).toEqual([tall, middling, short]);
-    /* and nothing heavier sets it, or the phone's own height would never be heard */
-    expect(css).not.toMatch(/:is\([^)]*\.boss-title[^)]*\[data-long\][^)]*\) \{ --size/);
+    /* one rule sets it on all three, from one size at each height of phone, for a short one and for the two kinds of long */
+    expect(css).toMatch(/:is\(\.boss-title, \.topic\[data-boss\]\) \{ font: 800 var\(--size\)\/1\.22 /);
+    const sizes = (who: RegExp) => [...css.matchAll(who)].map((m) => Number(m[1]));
+    const [here, there] = [sizes(/:is\(\.boss-head, \.boss-title\)(?:, \.topic\[data-boss\]:not\(\[data-long\]\))? \{ --size: (\d+)px; \}/g), sizes(/\.topic\[data-boss\]:not\(\[data-long\]\) \{ --size: (\d+)px; \}/g)];
+    expect(here).toEqual([30, 28, 23]);
+    expect(there).toEqual(here);
+    expect(sizes(/:is\(\.boss-head, \.boss-title, \.topic\)\[data-long\] \{ --size: (\d+)px; \}/g)).toHaveLength(3);
+    expect(sizes(/:is\(\.boss-head, \.boss-title, \.topic\)\[data-long="very"\] \{ --size: (\d+)px; \}/g)).toHaveLength(3);
     /* it breaks where it did beside the key that turns it: `node scripts/look-games.mjs fit` measures all of them */
-    expect(css).toMatch(/\.topic\[data-boss\], \.boss-title:not\(\.boss-head \.boss-title\) \{ padding-right: 62px; \}/);
+    expect(css).toMatch(/\.topic\[data-boss\], \.boss-reads \.boss-title \{ padding-right: 62px; \}/);
     expect(COLD_TOPICS.filter((t) => longTopic(t.title) === undefined).length).toBeGreaterThan(30);
   });
 
   it("has one title, the topic, and the reel turns in its place", () => {
-    expect(first.match(/<h1\b/g)).toHaveLength(1);
+    /* and, once he is taken, the verdict in the same place */
+    expect(first.match(/<h1\b/g)).toHaveLength(2);
+    expect(first).toMatch(/\{done \? \([\s\S]*?<h1 className="boss-title" data-won=[\s\S]*?\) : \([\s\S]*?<h1 className="boss-title" data-long=/);
     expect(first.match(/<Reel\b/g)).toHaveLength(1);
-    expect(first.indexOf("<Reel")).toBeGreaterThan(first.indexOf("<h1"));
-    expect(first.indexOf("<Reel")).toBeLessThan(first.indexOf("</h1>"));
+    const title = first.slice(first.lastIndexOf("<h1"));
+    expect(title.indexOf("<Reel")).toBeGreaterThan(0);
+    expect(title.indexOf("<Reel")).toBeLessThan(title.indexOf("</h1>"));
   });
 
-  it("names Premium once on it, in words and in royal, only for somebody who does not have it", () => {
-    expect(first.match(/text-royal-ink">Premium</g)).toHaveLength(1);
-    expect(first).toMatch(/premium === false \? <span className="aside font-bold text-royal-ink">Premium<\/span> : null/);
+  it("names Premium only where it is for sale, in words and in royal, and never to somebody who has it", () => {
+    /* what is on the screen: every place that says it is behind the same question, but for the spins, which are asked it */
+    for (const said of first.match(/[^\n]*(?:with|than) Premium[^\n]*/gi)!) expect(said).toMatch(/onSale/);
+    expect(first).toMatch(/premium === false && onSale \? <Key tone="quiet" className="text-royal-ink"[^\n]*>Any topic with Premium</);
+    expect(first).toMatch(/locked && onSale \? <Key tone="quiet" className="text-royal-ink"[^\n]*>Another one with Premium</);
+    expect(first).toMatch(/spinsSay\(spinsLeft, onSale\)/);
   });
 
   it("keeps one line for a taken week, and only that", () => {
@@ -165,11 +182,12 @@ describe("the boss says what it asks, not its clocks", () => {
 
   it("locks nobody out for a read that failed: unknown is not taken, and not free", () => {
     expect(page).toMatch(/const locked = takenThisWeek && premium === false;/);
-    expect(page).toMatch(/const takenThisWeek = taken === true;/);
+    expect(page).toMatch(/const takenThisWeek = !!taken;/);
+    expect(page).toMatch(/useState<Taken \| null \| undefined>\(\(\) => \(held \? takenIn\(held, new Date\(\)\) : undefined\)\)/);
     expect(page).toMatch(/fetchRepSpine\(\)\.then\(readWeek\)\.catch\(\(\) => \{\}\);/);
-    /* and nobody whose plan is unread is offered it: the row waits, or says it did not load */
-    expect(first).toMatch(/disabled=\{premium === null\}/);
-    expect(first).toMatch(/planFailed && premium === null/);
+    /* and nobody whose plan is unread is offered it, or told how many spins they have: where it did not load it says so */
+    expect(first).toMatch(/const spins = premium === false && /);
+    expect(first).toMatch(/planFailed && premium === null\s*\? <ErrorLine /);
   });
 });
 
@@ -229,9 +247,10 @@ describe("this week's take", () => {
     const other = COLD_TOPICS.find((t) => t.id !== week.id) as (typeof COLD_TOPICS)[number];
     const shortOther: BossTakeRow = { id: "s", created_at: at(2026, 10, 3), lesson_id: `boss:${other.id}`, ethos_index: null };
     const scoredOther: BossTakeRow = { ...shortOther, id: "k", ethos_index: 640 };
-    // Games: nothing to say while the week is open and there is no number to beat, then Done this week.
-    expect(bossFact(takeThisWeek([shortOther], NOW) ? "done" : "open")).toBeNull();
-    expect(bossFact(takeThisWeek([scoredOther], NOW) ? "done" : "open")?.say).toBe(BOSS_DONE_LINE);
+    // Games: what he asks while the week is open, then that it is done.
+    const says = (rows: BossTakeRow[]) => bossSays(takeThisWeek(rows, NOW) ? "done" : "open", { asks: "Explain it", premium: false }).says;
+    expect(says([shortOther])).toBe("Explain it");
+    expect(says([scoredOther])).toBe(BOSS_DONE_LINE);
     // The ride from a win points at the boss while the week is open.
     expect(rideTarget([shortOther], false, NOW)).toBe("boss");
     expect(rideTarget([scoredOther], false, NOW)).not.toBe("boss");
@@ -239,7 +258,7 @@ describe("this week's take", () => {
     expect(bossCardTopic([shortOther], NOW).id).toBe(week.id);
     // /boss locks a free week (its take is what opens) on takeThisWeek alone, and Games' line reads the same rule.
     expect(readFileSync("app/boss/page.tsx", "utf8")).toContain("const take = takeThisWeek(reps, now);");
-    expect(readFileSync("app/games/page.tsx", "utf8")).toMatch(/takeThisWeek\(spine, now\) !== null/);
+    expect(readFileSync("app/games/page.tsx", "utf8")).toMatch(/takeThisWeek\(spine, now\)/);
   });
 
   it("reads only bosses, and files Sunday night in its own week", () => {
@@ -279,8 +298,8 @@ describe("the topic the boss's card names", () => {
     expect(bossCardTopic(rows, NOW).id).toBe(week.id);
     expect(bossCardTopic([row(16, other.id)], NOW).id).toBe(other.id);
     expect(bossCardTopic([row(16, other.id)], NOW).id).toBe(takeThisWeek([row(16, other.id)], NOW)?.lesson_id?.slice(5));
-    const [logRow] = bossWeekRows([{ id: "x", ...row(16, other.id) }]);
-    expect(bossCardTopic([row(16, other.id)], NOW).title).toBe(logRow.topic);
+    const [logRow] = playedGames([{ id: "x", ...row(16, other.id) }], NOW)[0].rows;
+    expect(bossCardTopic([row(16, other.id)], NOW).title).toBe(logRow.title);
   });
 
   it("falls back to the week's own for a topic this build no longer has", () => {
@@ -331,11 +350,12 @@ describe("last week, on the server", () => {
  * "Boss".
  */
 describe("a stored boss take says the boss's one name, once", () => {
-  it("is titled Weekly boss over its date alone, and its back says Weekly boss", () => {
+  it("is titled by its topic, under its date and the boss's one name, and its back says Weekly boss", () => {
     const page = readFileSync("app/rep/[id]/page.tsx", "utf8");
-    /* the date and nothing after it */
-    expect(page).toMatch(/eyebrow=\{(date|new Date\(rep\.created_at\)\.toLocaleDateString\([^}]*\{[^}]*\}\))\}/);
-    expect(page).not.toMatch(/, boss`/);
+    expect(page).toContain("const title = recordingTopic(rep, poolHere());");
+    expect(page).toContain("const name = recordingName(rep);");
+    expect(page).toMatch(/eyebrow=\{under \? `\$\{date\}, \$\{curly\(under\)\}` : date\} title=\{curly\(title\)\}/);
+    expect(recordingName({ lesson_id: "boss:x", mode: "boss" } as never)).toBe("Weekly boss");
     expect(page).toContain('const BACK_BOSS = { href: "/boss", label: "Weekly boss" };');
   });
 });

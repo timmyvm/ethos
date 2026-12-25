@@ -7,7 +7,7 @@
  *   talk      the record is pressed: its label is the Record key and he is on the way to his
  *             line. In the first frame of the recorder both are where they were in the last
  *             frame of Today
- *   back      Not now, and the same backwards; `cross` is the cross at the top doing it
+ *   back      the cross, and the same backwards
  *   home      a recording, and the record it was cut into is Today's: it does not move by a
  *             pixel on any frame, and the address is Today's own
  *   guest     somebody with no account sees the record, and then "Put your name on it"; Later,
@@ -15,7 +15,7 @@
  *   steps     from one screen to the next after a recording he is there on every frame, whole,
  *             and gets to where he is on it without a jump; so does the key at the foot; and
  *             their record, on the way to having a name put on it
- *   boss      he hops off his key in Games into the middle of the page it opens, and back
+ *   boss      he hops off his key in Games on to the floor of the page it opens, and back
  *   hostile   and after a round he goes from the verdict to his notes, and from them to the
  *             next claim, and is there on every frame of both
  *   first     the end of the first run: he and the line are where the recorder has them
@@ -35,7 +35,7 @@
  * them jumps, and at the end nothing of the last page is left.
  *
  *   node scripts/check-carry.mjs [name...]  --size 393x852,768x1024  --theme light,dark  --lite
- *   node scripts/check-carry.mjs talk back cross first browser --webkit      as Safari does it (it has no mic to record with)
+ *   node scripts/check-carry.mjs talk back first browser --webkit      as Safari does it (it has no mic to record with)
  */
 import { apart, at, crossed, drawn, hold, holdable, left, letGo, THERE_MS } from "./carried.mjs";
 import { answers as round } from "./hostile-fixtures.mjs";
@@ -57,7 +57,7 @@ const alive = async () => { if (!browser.isConnected()) browser = await start();
 let passed = 0, failed = 0, heard = [];
 const ok = (what, pass, detail = "") => heard.push([what, !!pass, detail]);
 
-const DISC = "button.rc-disc:not([aria-disabled])", FRAME = 1000 / 60;
+const DISC = "button.rc-disc:not([aria-disabled])", CROSS = ".flow-bar button, .flow-bar a", FRAME = 1000 / 60;
 const WALKED = { answers: { ageBand: "18_24", goal: "sharper", pains: ["fillers"], level: "some" }, step: 12, done: false, start: null, walk: 4 };
 
 /** Down with the finger, and what is on the page as it lifts. */
@@ -182,8 +182,7 @@ const toLast = async (page) => { await sleep(1600); await page.locator(".choice"
 
 const CASES = {
   talk: { run: async (page) => { await hold(page); await through(page, await press(page, DISC), "/rep", "in"); } },
-  back: { run: async (page) => { await talk(page); await hold(page); await through(page, await press(page, ".key[data-under=not-now]"), "/", "back"); } },
-  cross: { run: async (page) => { await talk(page); await hold(page); await through(page, await press(page, ".flow-bar button, .flow-bar a"), "/", "back"); } },
+  back: { run: async (page) => { await talk(page); await hold(page); await through(page, await press(page, CROSS), "/", "back"); } },
   home: {
     mic: true,
     run: async (page, { w }) => {
@@ -237,7 +236,7 @@ const CASES = {
   boss: {
     path: "/games", ready: 'a[href="/boss"]',
     run: async (page) => {
-      const HIM = { him: ".boss-him .demos, main .stand .demos" };
+      const HIM = { him: ".boss-him .demos, .boss-room .demos" };
       await film(page, HIM); await page.locator('a[href="/boss"]').first().click(); await stayed(page, "/games", "him");
       await sleep(900);
       await film(page, HIM); await page.locator(".flow-bar button, .flow-bar a").first().click(); await stayed(page, "/boss", "him");
@@ -248,17 +247,17 @@ const CASES = {
     },
   },
   hostile: {
-    mic: true, path: "/hostile", ready: 'main [role="radio"]',
+    mic: true, path: "/hostile", ready: 'main [data-pair="a"]',
     run: async (page, { context }) => {
-      const RECORD = 'main button[data-record="start"]:not([aria-disabled])', STOP = 'main button[data-record="stop"]', KEY = 'main .shelf .key:not([aria-disabled="true"])';
-      const HIM = { him: ".flow .demos" }, SCREENS = ["[data-verdict]", "[data-notes]", ".sides"];
+      const RECORD = 'main button[data-record="start"]:not([aria-disabled])', STOP = 'main button[data-record="stop"]', KEY = 'main .shelf .key:not([aria-disabled="true"])', NEXT = '[data-notes] > .key:not([aria-disabled="true"])';
+      const HIM = { him: ".flow .demos" }, SCREENS = ["[data-verdict]", "[data-notes]", ".hq"];
       await round(context);
-      await page.locator('main [role="radio"]').first().click();
+      await page.locator('main [data-pair="a"]').click();
       for (let i = 0; i < 3; i++) { await page.waitForSelector(RECORD, { timeout: 40_000 }); await sleep(900); await page.click(RECORD); await page.waitForSelector(STOP, { timeout: 40_000 }); await sleep(3300); await page.click(STOP); }
       await page.waitForSelector("[data-verdict]", { timeout: 40_000 }); await page.waitForSelector(KEY, { timeout: 40_000 }); await sleep(1500);
       await film(page, HIM, SCREENS); await page.click(KEY); await stayed(page, "[data-verdict]", "him");
-      await page.waitForSelector(KEY, { timeout: 40_000 }); await sleep(1500);
-      await film(page, HIM, SCREENS); await page.click(KEY); await stayed(page, "[data-notes]", "him");
+      await page.waitForSelector(NEXT, { timeout: 40_000 }); await sleep(1500);
+      await film(page, HIM, SCREENS); await page.click(NEXT); await stayed(page, "[data-notes]", "him");
     },
   },
   first: {
@@ -280,7 +279,7 @@ const CASES = {
         await two(page, DISC, gap); await sleep(2000); await whole(page, "/rep", at);
         ok(`${at}: one recorder`, (await page.evaluate(() => history.length)) <= n + 1, `${(await page.evaluate(() => history.length)) - n} pages on`);
         ok(`${at}: and nobody is recording`, !(await page.$("[data-record=stop]")));
-        await two(page, ".key[data-under=not-now]", gap); await sleep(2000); await whole(page, "/", at);
+        await two(page, CROSS, gap); await sleep(2000); await whole(page, "/", at);
         const sheet = await page.evaluate(() => document.querySelector("[role=dialog]")?.getAttribute("aria-label") ?? null);
         ok(`${at}: and nothing on Today was pressed`, !sheet, `“${sheet}” is open`);
         if (sheet || new URL(page.url()).pathname !== "/") { await page.goto(`${BASE}/`); await page.waitForSelector(DISC, { timeout: 40_000 }); await sleep(1700); }
@@ -323,16 +322,16 @@ const CASES = {
   still: {
     reduce: true,
     run: async (page) => {
-      for (const [sel, path] of [[DISC, "/rep"], [".key[data-under=not-now]", "/"]]) { await watched(page, path); await page.locator(sel).first().click(); const is = await arrived(page); ok(`${path}: at once`, !is.crossing && !is.push && is.opacity === "1", JSON.stringify(is)); await sleep(900); await whole(page, path); }
+      for (const [sel, path] of [[DISC, "/rep"], [CROSS, "/"]]) { await watched(page, path); await page.locator(sel).first().click(); const is = await arrived(page); ok(`${path}: at once`, !is.crossing && !is.push && is.opacity === "1", JSON.stringify(is)); await sleep(900); await whole(page, path); }
     },
   },
   cold: {
     path: "/rep", ready: "[data-record=start]", late: 3000,
     run: async (page) => {
-      await watched(page, "/"); await page.locator(".key[data-under=not-now]").click();
+      await watched(page, "/"); await page.locator(CROSS).first().click();
       const is = await arrived(page); ok("no push, and the recorder goes from over it", !is.push && is.over && is.opacity === "1", JSON.stringify(is));
       await sleep(260);
-      const shapes = await page.evaluate(() => { const r = document.querySelector(".today .rc[data-reading]"); return { there: !!r, seen: r ? Number(getComputedStyle(r).opacity) : 0 }; });
+      const shapes = await page.evaluate(() => { const r = document.querySelector(".today .rc-unread"); return { there: !!r, seen: r ? Number(getComputedStyle(r).opacity) : 0 }; });
       ok("onto Today's shapes, which waited for nothing", shapes.there && shapes.seen > 0.2, JSON.stringify(shapes));
       await page.waitForSelector(DISC, { timeout: 20_000 }); await sleep(900); await whole(page, "/");
     },

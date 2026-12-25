@@ -4,31 +4,43 @@
  * the few sums the screens need. No reads and no React (lib/say-view.test.ts).
  */
 
-import { SAY_LIMITED, dayAhead, markIn, saidBetter, saidOn, timesUsed, type LineCheck, type SayLists, type SwapView, type TestResult } from "./say";
+import { dayWords } from "./log";
+import { markIn, nowSays, saidBetter, saidOn, timesUsed, type LineCheck, type SayLists, type SwapView, type TestResult } from "./say";
 import { curly } from "./typeset";
-import { MIN_TAKE_MS } from "./unheard";
 
-/* ----------------------------------------------------------- the top of the page */
+/* ----------------------------------------------------------- the line of them */
 
-interface Count {
-  /** the number that is the screen */
-  n: number;
-  /** it is theirs: they have said this many by themselves */
-  earned: boolean;
-  /** after it, in one sentence */
-  words: string;
+/** What the line says, over it: how many of them have stood up. There is no line until one has. */
+export function lineSays({ n, m }: Pick<SayLists, "n" | "m">): string {
+  if (n === m) return m === 1 ? "You say it on your own now" : `You say ${m === 2 ? "both" : `all ${m}`} on your own now`;
+  return `You say ${n} of ${m} on your own now`;
 }
 
+export interface Place<V extends SwapView = SwapView> {
+  /** whose place it is */
+  v: V;
+  /** how tall its bar stands, nought to one; null is a dot, for one they do not say yet */
+  h: number | null;
+}
+/** As many places as a thumb can tell apart, and as the smallest phone has room for. */
+export const PLACES = 48;
 /**
- * The one number. How many they now say on their own, of all there are; and before
- * there is one of those, how many there are to say, because a nought would only be
- * telling them what they have not done.
+ * A place for each: a bar for one they now say, as tall as the times they have said it, and a
+ * dot for one they do not say yet. More than fit, and as much of the line stands as they say of
+ * the list.
  */
-export function countOf({ n, m }: Pick<SayLists, "n" | "m">): Count {
-  if (n === 0) return { n: m, earned: false, words: `better ${m === 1 ? "way" : "ways"} to say what you said. Say ${m === 1 ? "it" : "one"} in a recording and it counts.` };
-  if (n === m) return { n, earned: true, words: `and you say ${m === 1 ? "it" : "every one"} on your own now. The next one comes from a recording.` };
-  return { n, earned: true, words: `of ${m} you now say on your own` };
+export function placesOf<V extends SwapView>(lists: Pick<SayLists<V>, "nowSay" | "due" | "learning">): Place<V>[] {
+  const top = Math.max(4, ...lists.nowSay.map((v) => timesUsed(v.uses)));
+  const all: Place<V>[] = [...lists.nowSay, ...lists.due, ...lists.learning].map((v) => ({ v, h: nowSays(v) ? 0.42 + 0.58 * (Math.max(1, timesUsed(v.uses)) / top) : null }));
+  return all.length <= PLACES ? all : Array.from({ length: PLACES }, (_, i) => all[Math.floor((i * all.length) / PLACES)]);
 }
+
+/** The two halves of the list. Until they say one of them there is only the one, and it says what it is for. */
+export const NOW = "You say these now";
+export const notYet = (n: number, m: number): string => (n > 0 ? "Not yet" : m === 1 ? "Next time, say this" : "Next time, say these");
+
+/** The key at the foot: today's few, or where there is none left today, a recording, which is what makes one of them theirs. */
+export const keySays = (due: number): string => (due === 0 ? "Talk for a minute" : due === 1 ? "Say it out loud" : `Say ${due} out loud`);
 
 /** "yesterday", "on Monday", "on 12 Nov": the day they said something, in a sentence. */
 export function onDay(at: string, now: Date = new Date()): string {
@@ -36,23 +48,10 @@ export function onDay(at: string, now: Date = new Date()): string {
   return /^(today|yesterday)$/.test(day) ? day : `on ${day}`;
 }
 
-/** "Said it 6 times, last on Monday". Whatever it says, they said it. */
-export function whenSaid(v: SwapView, now: Date = new Date()): string {
-  const times = timesUsed(v.uses);
-  const last = v.uses[0]?.createdAt;
-  if (!last) return "Said it on your own";
-  return times > 1 ? `Said it ${times} times, last ${onDay(last, now)}` : `Said it ${onDay(last, now)}`;
-}
-
-/** "tomorrow", "Saturday", "on 2 Dec" */
-const comes = (due: string, today: string) => dayAhead(due, today).replace(/^(?=\d)/, "on ");
-/** Under one they do not say yet: what there is to do about it, or when it comes round again. */
-export const whenBack = (due: string, today: string): string => (due <= today ? "Try it today" : `Comes back ${comes(due, today)}`);
-
-/** Today's few, beginning with the one they pressed. */
-export function beginning<T extends { swap: { key: string } }>(few: readonly T[], key: string | null): T[] {
-  const at = few.findIndex((v) => v.swap.key === key);
-  return at < 1 ? [...few] : [few[at], ...few.slice(0, at), ...few.slice(at + 1)];
+/** What a recording of theirs is called beside another of them: "You, on Sun 13 Dec", "You, yesterday". */
+export function youOn(at: string, now: Date = new Date()): string {
+  const day = dayWords(at, now);
+  return `You, ${/^(Today|Yesterday)$/.test(day) ? day.toLowerCase() : `on ${day}`}`;
 }
 
 /* ------------------------------------------------------------- the line to say */
@@ -83,88 +82,89 @@ function lastWords(s: string, room: number): string {
   return `…${clause && clause.length > 12 ? clause : tail.replace(/^\S*\s+/, "")}`;
 }
 
-/** The sentence said the better way, as Demos says a line (components/press/Bubble.tsx): the better words are the ones to look at. */
-export function hisLine(sentence: string | null, said: string, better: string): string {
-  const at = sentence ? saidBetter(sentence, said, better) : null;
-  return curly(at ? `${at.before}##${at.match}##${at.after}` : `##${better}##`);
+/** Their sentence said the better way, in the parts it is drawn in: the better words one at a time, because each has a place of its own on the rule. */
+export interface Gap {
+  before: string;
+  /** what stands right up against the first of them and the last, and may not be parted from it: a quote, a comma */
+  lead: string;
+  words: string[];
+  tail: string;
+  after: string;
 }
+export function gapOf(sentence: string | null, said: string, better: string): Gap {
+  /* its quotes are turned while it is whole: half of one does not know which way it faces */
+  const at = sentence ? saidBetter(curly(sentence), said, curly(better)) : null;
+  const words = (at?.match ?? curly(better)).trim().split(/\s+/);
+  if (!at) return { before: "", lead: "", words, tail: "", after: "" };
+  const { before, after } = at;
+  const [lead, tail] = [/\S*$/.exec(before)![0], /^\S*/.exec(after)![0]];
+  return { before: before.slice(0, before.length - lead.length), lead, words, tail, after: after.slice(tail.length) };
+}
+/** All of it, as it is said. */
+export const wholeOf = ({ before, lead, words, tail, after }: Gap): string => `${before}${lead}${words.join(" ")}${tail}${after}`.trim();
 
-/** How big it is set: the biggest words on the screen are still a few of them. */
-export const sizeOf = (line: string): "s" | "m" | undefined => (line.length > 74 ? "s" : line.length > 42 ? "m" : undefined);
+/** How big it is set: a phrase with no sentence round it is the biggest thing on the screen, and a long sentence steps down once. */
+export const sizeOf = (gap: Gap): "l" | "s" | undefined => (!gap.before && !gap.lead && !gap.tail && !gap.after ? "l" : wholeOf(gap).length > 84 ? "s" : undefined);
 
-/** Over the mic: what is listened for, which is that what they said has gone. A long one is already on the screen, struck. */
-export const askOver = (said: string): string => (said.length <= 16 ? `Say it without “${curly(said)}”` : "Say it without those words");
+/** What is asked of them, over it. It is all there is to know: what they are reading is about to go. */
+export const READ_IT = "Read it, then say it without looking";
+export const LISTENING = "Listening back";
 
 /* ----------------------------------------------------------- what came of it */
 
-/** Where in their own line the better words were: the first slot of it, and the last. */
-export function slotsOf(check: Pick<LineCheck, "at">, better: string, seconds: number, slots: number): [number, number] | null {
-  if (check.at === null || !(seconds > 0)) return null;
-  /* where it starts is Whisper's; a word is about a third of a second */
-  const len = better.trim().split(/\s+/).length * 0.36;
-  const from = Math.min(slots - 1, Math.floor((check.at / seconds) * slots));
-  return [from, Math.min(slots - 1, Math.max(from, Math.ceil(((check.at + len) / seconds) * slots) - 1))];
-}
-
-/** What was heard, as a miss says it: the first few words. */
-export function shortHeard(text: string): string {
-  const words = text.replace(/[“”"]/g, "").trim().split(/\s+/);
-  return words.length > 7 ? `${words.slice(0, 7).join(" ")}…` : words.join(" ").replace(/[.!?,]+$/, "");
-}
+/** Where in their own line the better words were, in seconds. Where a line starts is Whisper's; a word is about a third of a second. */
+export const betterAt = (check: Pick<LineCheck, "at">, better: string, seconds: number): { at: number; len: number } | null =>
+  check.at === null || !(seconds > 0) ? null : { at: Math.min(check.at, seconds), len: Math.min(better.trim().split(/\s+/).length * 0.36, Math.max(0.2, seconds - check.at)) };
 
 /** `own` is a better way of their own (lib/another-way.ts): what they said has gone, and it is not ours that came instead. */
 export type Answer = TestResult | "own";
 /** What is kept of it: their own is said as much as ours is. */
 export const keptAs = (answer: Answer): TestResult => (answer === "own" ? "said" : answer);
-/** Over an answer, between that and the sentence said better, and under the sentence. */
-export function answerWords(answer: Answer, p: { said: string; check: LineCheck | null; due: string; today: string }): { title: string; lead?: string; line: string } {
-  const back = whenBack(p.due, p.today);
-  /* short enough for one line on the smallest phone, where he stands right under it */
-  const stuck = `Back ${comes(p.due, p.today)}, to see if it stuck.`;
-  if (answer === "said") return { title: "Said it", line: stuck };
-  if (answer === "own") return { title: `No “${p.said}”`, lead: "Another way:", line: stuck };
-  if (answer === "shown") return { title: "It goes like this:", line: `${back}.` };
-  return { title: p.check?.old ? `You said “${p.said}”` : `I heard “${shortHeard(p.check?.text ?? "")}”`, lead: "It goes like this:", line: `${back}.` };
+/** It was said, ours or theirs. */
+export const wasSaid = (answer: Answer | undefined): boolean => answer === "said" || answer === "own";
+
+/** As many letters of somebody's words as a title has room for on one line. */
+const TITLE_ROOM = 24;
+/** What came of a line, over the sentence. A miss says what was heard, and never that it was wrong. */
+export function answerSays(answer: Answer, said: string, check: Pick<LineCheck, "old" | "text"> | null): string {
+  if (answer === "own") return "Said it your own way";
+  if (answer !== "missed") return "Said it";
+  if (check?.old) return said.length <= TITLE_ROOM ? `You said “${curly(said)}”` : "You said it the old way";
+  return `I heard “${shortHeard(check?.text ?? "")}”`;
 }
+/** What was heard: the first few words of it, cut between two of them. */
+export function shortHeard(text: string): string {
+  const line = text.replace(/[“”"]/g, "").trim();
+  if (line.length <= HEARD_ROOM + 3) return curly(line.replace(/[.!?,]+$/, ""));
+  return `${curly(line.slice(0, HEARD_ROOM + 1).replace(/\s+\S*$/, "").replace(/[.!?,;:]+$/, ""))}…`;
+}
+const HEARD_ROOM = 19;
 
 /**
- * What can be said about a line that came to nothing, in the clock's place. The
- * screen is ready again; trying again is pressing Record. `unheard` is a mic that
- * heard nothing, and `unclear` one that heard somebody and got no words out of it:
- * nobody who spoke is told that they did not. `cut` is a line the phone ended (a
+ * A line that came to nothing. The screen is ready again, and trying again is pressing Record.
+ * `unheard` is a mic that heard nothing, and `unclear` one that heard somebody and got no words
+ * out of it: nobody who spoke is told that they did not. `cut` is a line the phone ended (a
  * call, another app, the mic pulled out), which is no answer and never a miss.
  */
 export type Trouble = "unheard" | "unclear" | "cut" | "short" | "failed" | "offline" | "limited";
-export function troubleWords(t: Trouble, seconds: number): { title: string; line: string } {
+/** One line of it, in the place of what they were asked, on the narrowest phone too. */
+export function troubleSays(t: Trouble, /** when he can hear them again: "4:12 pm" */ until: string | null = null): string {
   switch (t) {
-    case "unheard": return { title: `${Math.max(1, Math.round(seconds))} second${Math.round(seconds) > 1 ? "s" : ""} of nothing`, line: "Is something covering the mic?" };
-    case "unclear": return { title: "That didn’t come through", line: "Say it again, a little closer." };
-    case "cut": return { title: "The mic cut out", line: "That one doesn’t count. Say it again." };
-    case "short": return { title: "That was quick", line: `Under ${MIN_TAKE_MS / 1000} seconds is too short to hear.` };
-    case "failed": return { title: "That didn’t go through", line: "Say it once more." };
-    case "offline": return { title: "You’re offline", line: "I can’t hear you without a connection. You can still press Show me." };
-    case "limited": return { title: curly(SAY_LIMITED.split(". ")[0]), line: "Try again later. You can still press Show me." };
+    case "unheard": return "I heard nothing. Mic covered?";
+    case "unclear": return "I missed that. Say it again.";
+    case "cut": return "The mic cut out. Say it again.";
+    case "short": return "That was quick. Say all of it.";
+    case "failed": return "That didn’t send. Say it again.";
+    case "offline": return "You’re offline. I can’t hear you.";
+    case "limited": return until ? `My ears need a rest until ${until}.` : "My ears need a rest. Try later.";
   }
 }
 /** Whether Record could do anything about it now. */
 export const canRecord = (t: Trouble | null, online: boolean): boolean => online && t !== "limited";
 
-/* ---------------------------------------------------------------- the marks */
+/* ------------------------------------------------------------- how they did */
 
-interface Mark { /** how tall, nought to one; null for one they do not say yet */ h: number | null }
-/** As many marks as the row has room for on the smallest phone. */
-export const MARKS = 48;
-/**
- * A mark for each: a bar for one they now say, as tall as the times they have said it,
- * and the line's dot for one they do not say yet (components/press/Line.tsx).
- */
-export function marksOf(lists: Pick<SayLists, "nowSay" | "due" | "learning">): Mark[] {
-  const times = lists.nowSay.map((v) => Math.max(1, timesUsed(v.uses)));
-  const top = Math.max(4, ...times);
-  const bars = times.map((t) => ({ h: 0.4 + 0.6 * (t / top) }));
-  const dots = Array.from({ length: lists.due.length + lists.learning.length }, () => ({ h: null }));
-  const all = [...bars, ...dots];
-  if (all.length <= MARKS) return all;
-  /* more than fit: as much of the row stands as they say of the list */
-  return Array.from({ length: MARKS }, (_, i) => all[Math.floor((i * all.length) / MARKS)]);
-}
+/** Today's few are done. How many they said without looking; and where it was none, what becomes of them. */
+export const endSays = (said: number, of: number): string => (said === 0 ? (of === 1 ? "It comes back tomorrow" : "They come back tomorrow") : `${said} of ${of}, without looking`);
+/** The key, where there are some they have not said. */
+export const againSays = (left: number, of: number): string => (left === of ? (of === 1 ? "Say it again" : "Say them again") : left === 1 ? "Say the other one again" : `Say the other ${left} again`);

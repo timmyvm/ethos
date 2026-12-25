@@ -28,9 +28,9 @@ export const REST_MS: readonly [number, number] = [1900, 5200];
 export const restMs = (random = Math.random()) => REST_MS[0] + Math.min(1, Math.max(0, random)) * (REST_MS[1] - REST_MS[0]);
 
 /** his eyes are shut, or two happy lines: nothing to blink */
-const SHUT = new Set<DemosPose>(["celebrate", "pleased", "asleep", "listen"]);
+const SHUT = new Set<DemosPose>(["celebrate", "pleased", "beaten", "asleep", "snoozing", "listen"]);
 /** he is looking at something, so he does not look away from it */
-const LOOKING = new Set<DemosPose>(["think", "peek", "clock", "build"]);
+const LOOKING = new Set<DemosPose>(["think", "peek", "clock", "build", "unplugged", "opened"]);
 
 /** What he does next. Mostly he blinks. Listening, his ears are the voice's and he does nothing at all. */
 export function nextAct(pose: DemosPose, random = Math.random()): Act | null {
@@ -46,6 +46,10 @@ export const smooth = (from: number, to: number, ms: number) => from + (to - fro
 
 export interface Life {
   wear(pose: DemosPose): void;
+  /** somebody has a finger on him (poke.ts): he stops whatever he was doing by himself, */
+  hold(): void;
+  /** and goes on once that is over */
+  go(): void;
   end(): void;
 }
 
@@ -58,6 +62,7 @@ export function live(node: HTMLElement, calm = false): Life {
   let timer = 0;
   let clock = 0;
   let hand = 0;
+  let held = false;
 
   const stop = () => {
     window.clearTimeout(timer);
@@ -80,7 +85,7 @@ export function live(node: HTMLElement, calm = false): Life {
   };
   const begin = () => {
     stop();
-    if (!awake) return;
+    if (!awake || held) return;
     const first = opening;
     opening = undefined;
     if (first) play(first);
@@ -110,6 +115,14 @@ export function live(node: HTMLElement, calm = false): Life {
       pose = next;
       opening = OPENING[next];
       if (awake) begin();
+    },
+    hold() {
+      held = true;
+      stop();
+    },
+    go() {
+      held = false;
+      begin();
     },
     end() {
       watch.disconnect();

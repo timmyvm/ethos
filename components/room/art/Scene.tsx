@@ -1,165 +1,69 @@
-import { DESK_EDGE, FLOOR_LINE, HORIZON, VIEW_BOX } from "./geometry";
+import { DESK_EDGE, VIEW_BOX } from "./geometry";
+import s from "./room.module.css";
 
 /*
- * The room around him: the dusk sky, the office's frame and floor, the
- * desk between you, and the pen. Flat shapes, no outlines, no fades; depth
- * comes from value (the far things lighter and warmer) and from the layers.
+ * The office round him: one flat dusk, one window with four squares of it lit, a door, the
+ * slab of the desk and the pen that is on it. Everything but the pen is quiet, so the pen is
+ * what you see. The same light as on him, from the top left.
  */
 
-/* ---- the sky: deep at the top, burning low, the sun going down right ---- */
+const WALL = "#5b4d86";
+const FRAME = "#463a6b";
+const SHADE = "#3a305b";
 
-const SUN = { x: 632, y: HORIZON - 6 };
-
-/** Dusk, a band at a time: from the top of each to the top of the next. */
-const DUSK: readonly [from: number, colour: string][] = [
-  [-80, "#1c184a"], [176, "#271f5a"], [288, "#36296d"], [372, "#4c337d"], [434, "#653c8a"], [484, "#83458d"],
-  [526, "#a54d8b"], [562, "#c45a80"], [592, "#de6a74"], [617, "#ee7f6b"], [638, "#f99a68"], [655, "#ffb676"], [670, "#ffcf86"],
-];
-
-export function Sky() {
+/** The wall, and the window in it: the end of the day, in four panes. */
+export function Wall() {
   return (
     <svg viewBox={VIEW_BOX} aria-hidden="true" focusable="false">
-      {DUSK.map(([from, colour]) => <rect key={from} x="-80" y={from} width="1060" height={960 - from} fill={colour} />)}
-      {/* first stars */}
-      <g fill="#fff4e0">
-        <circle cx="540" cy="150" r="2.6" opacity="0.7" />
-        <circle cx="690" cy="96" r="2" opacity="0.55" />
-        <circle cx="236" cy="210" r="2.2" opacity="0.5" />
-        <circle cx="812" cy="236" r="2.6" opacity="0.6" />
-        <circle cx="96" cy="120" r="2" opacity="0.45" />
-        <circle cx="380" cy="104" r="1.8" opacity="0.5" />
-      </g>
-      {/* long flat clouds */}
-      <g>
-        <rect x="470" y="330" width="300" height="16" rx="8" fill="#9a4f95" opacity="0.55" />
-        <rect x="560" y="356" width="170" height="10" rx="5" fill="#9a4f95" opacity="0.45" />
-        <rect x="-80" y="402" width="250" height="14" rx="7" fill="#b9558e" opacity="0.5" />
-        <rect x="520" y="556" width="290" height="14" rx="7" fill="#f2877a" opacity="0.6" />
-        <rect x="610" y="580" width="180" height="9" rx="4.5" fill="#f2877a" opacity="0.5" />
-        <rect x="-40" y="532" width="160" height="10" rx="5" fill="#f5a07a" opacity="0.55" />
-      </g>
-      {/* the sun and its flat rings of light */}
-      <g fill="#ffd894">
-        <circle cx={SUN.x} cy={SUN.y} r="250" opacity="0.08" />
-        <circle cx={SUN.x} cy={SUN.y} r="170" opacity="0.12" />
-        <circle cx={SUN.x} cy={SUN.y} r="112" opacity="0.2" />
-      </g>
-      <circle cx={SUN.x} cy={SUN.y} r="64" fill="#fff0c9" />
+      <rect x="-400" y="-200" width="1700" height="2000" fill={WALL} />
+      <path d="M-400 1000V930H1300V1000Z" fill={FRAME} />
+      <rect x="94" y="430" width="156" height="232" rx="10" fill={FRAME} />
+      <path d="M108 444H165V540H108Z" fill="#8f7fc0" /><path d="M179 444H236V540H179Z" fill="#9b87c4" />
+      <path d="M108 554H165V648H108Z" fill="#b48fc0" /><path d="M179 554H236V648H179Z" fill="#c79bbd" />
+      <path d="M80 660H264V674Q264 682 256 682H88Q80 682 80 674Z" fill={SHADE} />
     </svg>
   );
 }
 
-/* ---- the office: ceiling, glass frame, floor, one plant ---- */
-
-const LEAVES: Array<[x: number, lean: number, h: number, w: number, tone: 0 | 1 | 2]> = [
-  [792, -34, 318, 34, 1],
-  [770, -60, 250, 30, 0],
-  [812, 8, 350, 32, 2],
-  [828, 46, 268, 30, 0],
-  [800, -10, 214, 28, 1],
-  [846, 70, 200, 26, 2],
-];
-
-const LEAF_FILL = ["#2c6b5c", "#3b8a6c", "#4fa27b"];
-
-function leaf([x, lean, h, w]: (typeof LEAVES)[number], base: number): string {
-  const tipX = x + lean;
-  const tipY = base - h;
-  const midY = base - h * 0.55;
-  return `M${x - w / 2} ${base}C${x - w * 0.62} ${midY} ${tipX - w * 0.3} ${tipY + h * 0.2} ${tipX} ${tipY}C${tipX + w * 0.25} ${tipY + h * 0.24} ${x + w * 0.66} ${midY} ${x + w / 2} ${base}Z`;
-}
-
-export function Office() {
-  const potTop = FLOOR_LINE - 96;
+/** The door, on our right. It is shut, until it is what he is pointing at: then it is open, and there is a light on out there. */
+export function Door({ open }: { open: boolean }) {
   return (
     <svg viewBox={VIEW_BOX} aria-hidden="true" focusable="false">
-      {/* floor, polished: the sky lies in it as a warm band */}
-      <rect x="-120" y={FLOOR_LINE} width="1140" height="168" fill="#1d1836" />
-      <rect x="-120" y={FLOOR_LINE + 6} width="1140" height="20" fill="#33264d" opacity="0.7" />
-      <rect x="-120" y={FLOOR_LINE - 6} width="1140" height="12" fill="#120f26" />
-      {/* the glass's frame: mullions floor to ceiling */}
-      <g fill="#16122d">
-        <rect x="770" y="0" width="18" height={FLOOR_LINE} />
-        <rect x="-120" y="-110" width="1140" height="182" />
-      </g>
-      <g fill="#3c3266">
-        <rect x="770" y="72" width="4" height={FLOOR_LINE - 72} opacity="0.7" />
-      </g>
-      {/* the glass catches the room's light in two long glares */}
-      <g fill="#ffffff">
-        <path d="M560 72h96L432 932h-96z" opacity="0.04" />
-        <path d="M690 72h24L520 932h-24z" opacity="0.05" />
-      </g>
-      {/* the ceiling's light line */}
-      <rect x="-120" y="58" width="1140" height="6" fill="#4a3d7a" />
-      <rect x="-120" y="64" width="1140" height="8" fill="#211a3e" />
-      {/* the plant, right of him, on the floor by the glass */}
-      <g>
-        {LEAVES.map((l, i) => (
-          <path key={i} d={leaf(l, potTop + 8)} fill={LEAF_FILL[l[4]]} />
-        ))}
-        <path
-          d={`M742 ${potTop}h112l-10 ${96}h-92z`}
-          fill="#d9744f"
-        />
-        <path d={`M742 ${potTop}h26l-6 ${96}h-10z`} fill="#f09a6c" />
-        <rect x="736" y={potTop - 8} width="124" height="16" rx="5" fill="#c4613f" />
+      <path d="M704 1000V452Q704 436 720 436H934Q950 436 950 452V1000Z" fill={FRAME} />
+      <path d="M728 1000V468Q728 460 736 460H926V1000Z" fill="#f7c98b" />
+      <g className={s.move} style={{ transform: open ? "scaleX(0.34)" : "none", transformOrigin: "930px 700px" }}>
+        <path d="M728 1000V468Q728 460 736 460H930V1000Z" fill="#524579" />
+        <path d="M756 494H902V690H756ZM756 720H902V1000H756Z" fill={FRAME} />
+        <circle cx="750" cy="744" r="12" fill="#b58a55" />
       </g>
     </svg>
   );
 }
 
-/* ---- the desk: dark, glossy, the sunset lying in it ---- */
-
-/** the sun's streak down the desk: as wide as it is at `y`, from its top to its foot */
-const streak = (from: number, to: number) => { const w = (y: number) => 70 + ((y - DESK_EDGE) / 520) * 60; return `M${SUN.x - w(from)} ${from}H${SUN.x + w(from)}L${SUN.x + w(to)} ${to}H${SUN.x - w(to)}Z`; };
-
+/** The desk: a slab, and its far edge where the light is on it. */
 export function Desk() {
   return (
     <svg viewBox={VIEW_BOX} aria-hidden="true" focusable="false">
-      <rect x="-160" y={DESK_EDGE} width="1220" height="760" fill="#2c264d" />
-      <rect x="-160" y={DESK_EDGE + 150} width="1220" height="610" fill="#231e41" />
-      <rect x="-160" y={DESK_EDGE + 350} width="1220" height="410" fill="#1a1632" />
-      {/* the sun's reflection, a long warm streak toward you, going out in three */}
-      <path d={streak(DESK_EDGE, DESK_EDGE + 150)} fill="#5f4460" />
-      <path d={streak(DESK_EDGE + 150, DESK_EDGE + 350)} fill="#42304f" />
-      <path d={streak(DESK_EDGE + 350, DESK_EDGE + 520)} fill="#28203d" />
-      {/* the far edge catching the light */}
-      <rect x="-160" y={DESK_EDGE - 2} width="1220" height="6" fill="#5c4d8e" />
-      <rect x={SUN.x - 110} y={DESK_EDGE - 2} width="220" height="6" fill="#ffb487" opacity="0.8" />
-      {/* your CV, under his heels */}
-      <g transform="rotate(-3 214 1118)">
-        <path d="M134 1084L294 1078L306 1150L122 1158Z" fill="#e9e1d4" />
-        <path d="M144 1092h40v24h-40z" fill="#c9bcaa" />
-        <path d="M196 1094h74v5h-74zM196 1106h60v5h-60zM142 1126h140v5h-140zM140 1138h124v5h-124z" fill="#b3a693" />
-      </g>
+      <rect x="-400" y={DESK_EDGE} width="1700" height="800" fill="#3d2f50" />
+      <rect x="-400" y={DESK_EDGE} width="1700" height="12" fill="#5d4a75" />
+      <rect x="-400" y={DESK_EDGE + 430} width="1700" height="400" fill="#33273f" />
     </svg>
   );
 }
 
-/* ---- the pen: black lacquer, gold, nearest thing to you ---- */
-
+/** The pen: big, blue and gold, and the only bright thing in the room (the same one as on its key in Games, `art.pen`). */
 export function Pen() {
   return (
     <svg viewBox={VIEW_BOX} aria-hidden="true" focusable="false">
-      <g transform="translate(596 1148) rotate(-14)">
-        {/* its long flat shadow, away from the sun */}
-        <path d="M-196 22L150 8Q196 8 226 22L232 34Q190 46 140 44L-190 40Z" fill="#06050f" opacity="0.42" />
-        {/* tip */}
-        <path d="M-172 -12L-214 -2Q-220 0 -214 2L-172 12Z" fill="#cdd0dc" />
-        <path d="M-172 -12L-214 -2L-172 -2Z" fill="#eef0f6" />
-        <rect x="-176" y="-13" width="9" height="26" rx="2" fill="#f2b544" />
-        {/* barrel */}
-        <rect x="-168" y="-15" width="290" height="30" rx="15" fill="#191626" />
-        <rect x="-150" y="-10" width="258" height="6" rx="3" fill="#4d4768" />
-        {/* cap */}
-        <rect x="118" y="-16" width="90" height="32" rx="16" fill="#100e1b" />
-        <rect x="116" y="-16" width="11" height="32" fill="#f2b544" />
-        <rect x="134" y="-11" width="62" height="5" rx="2.5" fill="#3d3856" />
-        {/* clip */}
-        <rect x="138" y="-27" width="70" height="9" rx="4.5" fill="#f6c45a" />
-        <circle cx="140" cy="-22.5" r="6" fill="#f6c45a" />
-        <rect x="150" y="-26" width="50" height="3" rx="1.5" fill="#fde7a8" />
+      <g transform="translate(580 1272) rotate(-16)">
+        <path d="M-196 40H214Q226 40 226 50 226 62 206 62H-150Q-196 62-196 40Z" fill="#2c2138" />
+        <path d="M-244 0L-164-27V27Z" fill="#e8edf4" /><path d="M-244 0L-164 8V27Z" fill="#b9c3d1" /><path d="M-252 0L-222-9V9Z" fill="#6d7988" />
+        <path d="M-166-34H-132V34H-166Z" fill="#ffc21a" /><path d="M-166 12H-132V34H-166Z" fill="#d18f00" />
+        <path d="M-134-38H156V38H-134Z" fill="#2b66ff" /><path d="M-134 14H156V38H-134Z" fill="#1c49c4" />
+        <path d="M-108-22H20" stroke="#8fb0ff" strokeWidth="11" strokeLinecap="round" />
+        <path d="M156-38H206Q232-38 232-12V12Q232 38 206 38H156Z" fill="#2b66ff" /><path d="M156 14H231Q228 38 206 38H156Z" fill="#1c49c4" />
+        <path d="M148-40H168V40H148Z" fill="#ffc21a" /><path d="M148 14H168V40H148Z" fill="#d18f00" />
+        <path d="M66-58H196Q208-58 208-48 208-38 196-38H66Q56-38 56-48 56-58 66-58Z" fill="#ffc21a" /><path d="M58-43H206Q203-38 196-38H66Q61-38 58-43Z" fill="#d18f00" />
       </g>
     </svg>
   );

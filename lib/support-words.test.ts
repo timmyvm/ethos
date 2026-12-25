@@ -6,7 +6,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { NextRequest } from "next/server";
 import { Reading } from "@/components/rep/Reading";
 import { RepResult, type ResultView } from "@/components/RepResult";
-import { Said } from "@/components/result/Numbers";
 import { carryCue, parseCueState, reminderCue, warmsUp, warmupSentence, type CueState } from "./carried-cue";
 import { tier1Scores } from "./index-score";
 import { computeMetrics, type Word } from "./metrics";
@@ -98,7 +97,7 @@ describe("the same evening", () => {
   it("the wait does not read them back, or count them out loud", () => {
     for (const s of HEAVY) {
       expect(readBack(early(s)), s).toBeNull();
-      expect(waitSays(early(s), { seconds: 40 })).toEqual(["Working out your score. This is the slow bit."]);
+      expect(waitSays(early(s))).toEqual(["Working out your number"]);
       const h = html(createElement(Reading, { levels: [0.4, 0.6], seconds: 40, wait: early(s) }));
       expect(h).not.toContain("You said");
       expect(h).not.toContain('class="um"');
@@ -107,16 +106,7 @@ describe("the same evening", () => {
   });
 
   it("the results are the score and the groove, with what he heard left out", () => {
-    expect(sitting({ scorable: true, tester: "asked", said: true, record: true, fight: true, heavy: true })).toEqual(["score", "groove"]);
-  });
-
-  it("the words are there to be read, and nothing is marked, offered or asked for", () => {
-    for (const s of HEAVY) {
-      const h = html(createElement(Said, { transcript: s, words: timed(s), metrics: made(s).metrics, take: null, repId: "rep-1" }));
-      expect(h).toContain('data-plain=""');
-      expect(h).not.toMatch(/role="button"|class="um"|class="tw"|better one/);
-    }
-    expect(html(createElement(Said, { transcript: FINE, words: timed(FINE), metrics: made(FINE).metrics, take: null, repId: "rep-1" }))).toContain('class="um"');
+    expect(sitting({ scorable: true, tester: "asked", said: true, record: true, round: true, heavy: true })).toEqual(["score", "groove"]);
   });
 
   it("nothing written about them is on the page, today or from the Log", () => {
@@ -126,14 +116,21 @@ describe("the same evening", () => {
       coach: { focus: "3 ums around “nobody came to lunch”.", strength: "You paused before “just quiet”.", supply: { original: "just quiet", upgrade: "silent", note: "" }, coachLine: "", dimensions: { structure: dim("“I walked home”"), credibility: dim("“nobody came”"), engagement: dim("“so it was just quiet”"), confidence: dim("“my phone was dead”") } },
       accuracy: { score: 50, covered: [], missed: [], confidentlyWrong: 0, claims: [{ quote: "nobody came to lunch", verdict: "unverifiable", why: "No way to check it.", hedged: false }] } as never,
     });
-    const page = (text: string) => html(createElement(RepResult as ComponentType<Record<string, unknown>>, { result: view(text), verdict: createElement("p", null, "A verdict on it") }));
+    const take = { element: null, ref: { current: null }, playable: true, failed: false, retry: () => {}, span: null, play: () => {}, pause: () => {} };
+    const page = (text: string) => html(createElement(RepResult as ComponentType<Record<string, unknown>>, { result: view(text), take, verdict: createElement("p", null, "A verdict on it") }));
     for (const s of HEAVY) {
       const h = page(s);
-      expect(h).not.toMatch(/data-coach=|data-accuracy=|data-better=/);
-      expect(plain(h)).not.toMatch(/A verdict on it|Say this instead|silent/);
+      expect(h).not.toMatch(/data-ai-report|data-better=|data-band-word|data-row="structure"/);
+      expect(plain(h)).not.toMatch(/A verdict on it|silent|out of 100\b|Open with the claim|nobody came to lunch”|I walked home”/);
       expect(h).toContain("data-came");
+      /* the words are there to be read, and nothing in them is marked, offered or asked for */
+      expect(h).toContain('data-plain=""');
+      expect(h).not.toMatch(/role="button"|data-word-mark|Press a|better one/);
     }
-    expect(page(FINE)).toMatch(/data-coach=/);
+    const fine = page(FINE);
+    expect(fine).toMatch(/data-ai-report/);
+    expect(fine).toMatch(/data-word-mark="filler"/);
+    expect(fine).toMatch(/data-row="structure"/);
   });
 });
 
@@ -184,19 +181,19 @@ const WHERE: Record<string, string> = {
   "app/say/test/page.tsx": "draws what sayable leaves",
   "app/settings/data/page.tsx": "their own file, asked for by them, whole",
   "app/upload/page.tsx": "draws RepResult; marks nothing on the line, and asks for no more",
-  "components/AccuracyCard.tsx": "never drawn over them (RepResult, ResultFlow)",
   "components/RepResult.tsx": "leaves out all that quotes them",
-  "components/WordSheet.tsx": "opened by Words, which Said does not draw over them",
+  "components/WordSheet.tsx": "opened by Words, which RepResult does not draw over them",
   "components/hostile/Notes.tsx": "a verdict, which a round with them in it never has",
   "components/hostile/StoredVerdict.tsx": "never drawn over them (RepResult)",
   "components/rep/Reading.tsx": "draws what readBack leaves",
+  "components/rep/Wait.tsx": "handed what readBack leaves by Reading, and nothing by an upload",
   "components/rep/TheirWords.tsx": "handed what readBack leaves by the wait, and by the score only where he goes through them again, which over these he does not (ResultFlow)",
   "components/result/Heard.tsx": "a screen that never comes after them (lib/result-steps.ts sitting)",
-  "components/result/Numbers.tsx": "Said draws them plain; CoachRead is never drawn over them",
-  "components/result/Points.tsx": "a screen that never comes after them (lib/result-steps.ts sitting)",
+  "components/result/PointList.tsx": "drawn by Round and by RepResult's Points row, neither of which is there over them",
+  "components/result/Round.tsx": "a screen that never comes after them (lib/result-steps.ts sitting)",
   "components/result/ResultFlow.tsx": "leaves out all that quotes them",
   "components/result/Score.tsx": "goes through them once more only when it is told to (reads), which over these it is not",
-  "components/result/Words.tsx": "drawn by Said, which leaves it out",
+  "components/result/Words.tsx": "not drawn over them: RepResult sets them plain",
   "components/say/SwapSheet.tsx": "draws what sayable leaves",
   "components/say/parts.tsx": "draws what sayable leaves",
 };
@@ -207,9 +204,9 @@ it("no other screen or route touches what somebody said", () => {
     .filter((f) => !f.startsWith("app/(marketing)"))
     .filter((f) => /\btranscript\b|\btranscription\b|\.sentence\b|\bsentence=|\.quote\b|\.quoted\b|citedMoment|\bcoachLine\b|\.said\} |wait\.early\b|<TheirWords\b|\bfight\.points\b/.test(code(f)));
   /* these say a sentence of ours, or none */
-  const ours = new Set(["components/press/Bubble.tsx", "components/premium/ManageSheet.tsx"]);
+  const ours = new Set(["components/press/Bubble.tsx", "components/settings/Leaving.tsx", "components/premium/ManageSheet.tsx", "components/log/LogSides.tsx"]);
   expect(touches.filter((f) => !ours.has(f) && !WHERE[f])).toEqual([]);
   /* what Score is told, by the one place that draws it */
-  expect(code("components/result/ResultFlow.tsx")).toMatch(/<Score [^]*? reads=\{scorable && !heavy && !fight\} /);
+  expect(code("components/result/ResultFlow.tsx")).toMatch(/<Score [^]*? reads=\{scorable && !heavy && !facts\.round\} /);
   for (const f of Object.keys(WHERE)) expect(readdirSync(f.slice(0, f.lastIndexOf("/"))), f).toContain(f.slice(f.lastIndexOf("/") + 1));
 });

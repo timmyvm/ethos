@@ -1,6 +1,5 @@
 import { Children, Suspense, isValidElement, type ReactElement, type ReactNode } from "react";
 import { MarketingHeader, MarketingLink } from "@/components/MarketingBack";
-import { Chevron } from "@/components/press/icons";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 
 /**
@@ -58,7 +57,7 @@ export function Legal({ title, updated, back, intro, other, children }: {
         <div className="legal-list">
           <p className="mt-5 text-read">{intro}</p>
           <nav aria-label="On this page" className="mt-4">
-            {parts.map(({ props: { id, name } }) => <a key={id} href={`#${id}`} className="go-row">{name}<Chevron className="ml-auto" /></a>)}
+            {parts.map(({ props: { id, name } }) => <a key={id} href={`#${id}`} className="legal-jump">{name}</a>)}
           </nav>
         </div>
         <div className="legal-words">

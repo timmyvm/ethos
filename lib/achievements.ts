@@ -9,10 +9,10 @@
  * best of each thing is in it too: "Your longest is 48" is said of all of them.
  *
  * The order is difficulty, the easiest first, and nothing ever says so: on You the
- * ones they have stand side by side, the hardest at the front, and under them is the
- * one that is nearest, with what it takes and how near it is (lib/you.ts). All
- * fourteen are behind the heading, for somebody who asks: what they have not done is
- * never put in front of them (DECISIONS #153).
+ * newest three they have stand side by side, and under them is the one that is nearest,
+ * with what it takes and how near it is (lib/you.ts). All fourteen are behind the
+ * heading, for somebody who asks: what they have not done is never put in front of
+ * them (DECISIONS #153).
  *
  * The pictures are components/you/pictures.tsx, by the same ids.
  */
@@ -33,14 +33,19 @@ export interface Won {
 
 export interface Achievement {
   id: string;
+  /** Short enough to stand on one line under a picture. */
   name: string;
-  /** What it takes: always a number they can check. Kept short. */
+  /** What it takes, whole: always a number they can check. */
   requirement: string;
+  /** The same on one line of a list. */
+  rule: string;
   earned: boolean;
   /** How near, 0 to 1. */
   progress: number;
   /** How near in words, where there is anything to say: "Your best is 690". */
   sofar: string | null;
+  /** And as a count, where it is one: "5 of 8". */
+  far: string | null;
   /** The skill that earns it, whose next practice is the way to it; null where any recording is. */
   skill: TraitId | null;
   won: Won | null;
@@ -158,30 +163,32 @@ export function tallyOf(rows: readonly RepNumbers[], { all = rows, bridged = [],
 
 /** All fourteen, the easiest first. One recording can win the first four; the last three take weeks, and the fortnight is what the whole economy is built around (#28), so it closes the shelf. */
 export function achievements(t: Tally | null): Achievement[] {
-  const share = (n: number, of: number) => Math.min(1, n / of);
-  const most = (n: number) => (n ? `Your most is ${n}` : null);
   const { longest = null, slips = null, rate = null, between = 0, held = 0, zone = 0, recordings = 0, run = 0, score = 0 } = t ?? {};
+  const most = (n: number) => (n ? `Your most is ${n}` : null);
+  /** one that is a count of so many: how far along it is, both ways of saying so */
+  const count = (n: number, of: number, sofar: string | null) => ({ progress: Math.min(1, n / of), far: n ? `${Math.min(n, of)} of ${of}` : null, sofar });
   const bestRun = run ? `Your best run is ${run}` : null;
   const bestScore = score ? `Your best is ${score}` : null;
-  const one = (id: string, name: string, requirement: string, progress: number, sofar: string | null, skill: TraitId | null): Achievement => {
+  const talked = Math.floor(longest ?? 0);
+  const one = (id: string, name: string, requirement: string, skill: TraitId | null, near: { progress: number; sofar?: string | null; far?: string | null; rule?: string } = { progress: 0 }): Achievement => {
     const won = t?.won[id] ?? null;
-    return { id, name, requirement, earned: won !== null, progress: won ? 1 : progress, sofar, skill, won };
+    return { id, name, requirement, rule: near.rule ?? requirement, earned: won !== null, progress: won ? 1 : near.progress, sofar: near.sofar ?? null, far: near.far ?? null, skill, won };
   };
   return [
-    one("first", "First words", "Talk once", 0, null, null),
-    one("minute", "Full minute", "Talk for 60 seconds", share(longest ?? 0, 60), longest ? `Your longest is ${Math.floor(longest)}` : null, null),
-    one("nolike", "No “like”", "A recording without “like”", 0, null, "fillers"),
-    one("between", "Full stop", "Pause between two sentences", 0, null, "pause"),
-    one("under3", "Under 3 slips", "Under 3 fillers and restarts in one recording", slips === null ? 0 : share(2, Math.max(slips, 2)), slips === null ? null : `Your fewest is ${slips}`, "fillers"),
-    one("clean", "Squeaky clean", "Under 3 fillers a minute", rate === null ? 0 : share(3, Math.max(rate, 0.01)), rate === null ? null : `Your fewest is ${fmtRaw(rate)}`, "fillers"),
-    one("silence", "Comfortable silence", "5 pauses between sentences in one recording", share(between, 5), most(between), "pause"),
-    one("seven", "Ethos 700", "Score 700 or higher", share(score, 700), bestScore, null),
-    one("zone", "In the zone", "5 recordings at 130 to 160 words a minute", share(zone, 5), zone ? `${zone} so far` : null, "pace"),
-    one("held", "Held the room", "8 one-second pauses in one recording", share(held, 8), most(held), "pause"),
-    one("week", "Seven straight", "Talk 7 days in a row", share(run, 7), bestRun, null),
-    one("eight", "Ethos 800", "Score 800 or higher", share(score, 800), bestScore, null),
-    one("thirty", "Thirty recordings", "Make 30 recordings", share(recordings, 30), recordings ? `${recordings} so far` : null, null),
-    one("fortnight", "Fourteen straight", "Talk 14 days in a row", share(run, 14), bestRun, null),
+    one("first", "First words", "Talk once", null),
+    one("minute", "Full minute", "Talk for 60 seconds", null, count(talked, 60, talked ? `Your longest is ${talked}` : null)),
+    one("nolike", "No “like”", "A recording without “like”", "fillers"),
+    one("between", "Full stop", "Pause between two sentences", "pause"),
+    one("under3", "Under 3 slips", "Under 3 fillers and restarts in one recording", "fillers", { rule: "Under 3 fillers and restarts", progress: slips === null ? 0 : 2 / Math.max(slips, 2), sofar: slips === null ? null : `Your fewest is ${slips}` }),
+    one("clean", "Squeaky clean", "Under 3 fillers a minute", "fillers", { progress: rate === null ? 0 : Math.min(1, 3 / Math.max(rate, 0.01)), sofar: rate === null ? null : `Your fewest is ${fmtRaw(rate)}` }),
+    one("silence", "Comfy silence", "5 pauses between sentences in one recording", "pause", { ...count(between, 5, most(between)), rule: "5 pauses between sentences" }),
+    one("seven", "Ethos 700", "Score 700 or higher", null, count(score, 700, bestScore)),
+    one("zone", "In the zone", "5 recordings at 130 to 160 words a minute", "pace", { ...count(zone, 5, zone ? `${zone} so far` : null), rule: "5 at 130 to 160 words a minute" }),
+    one("held", "Held the room", "8 one-second pauses in one recording", "pause", { ...count(held, 8, most(held)), rule: "8 one-second pauses" }),
+    one("week", "A full week", "Talk 7 days in a row", null, count(run, 7, bestRun)),
+    one("eight", "Ethos 800", "Score 800 or higher", null, count(score, 800, bestScore)),
+    one("thirty", "Thirty up", "Make 30 recordings", null, count(recordings, 30, recordings ? `${recordings} so far` : null)),
+    one("fortnight", "A fortnight", "Talk 14 days in a row", null, count(run, 14, bestRun)),
   ];
 }
 
@@ -204,7 +211,7 @@ const HOW: Record<string, (n: number) => string> = {
   fortnight: () => "your 14th day in a row",
 };
 
-/** "Earned on 14 December, at 148 words a minute": the day in the phone's own words, and its year where that is not this one. */
+/** "Earned on 14 December, at 148 words a minute": the day in the phone's own words, its year where that is not this one, and the number that did it. */
 export function earnedLine(id: string, { at, n }: Won, now: Date = new Date()): string {
   const d = new Date(at);
   return `Earned on ${d.toLocaleDateString(undefined, { day: "numeric", month: "long", ...(d.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) })}, ${HOW[id](n)}`;

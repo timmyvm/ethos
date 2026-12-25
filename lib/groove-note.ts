@@ -1,12 +1,14 @@
 /**
  * What one more groove means: the words over the record as it goes on
  * (components/result/Groove.tsx). One title and one or two sentences, from the
- * only person who has heard all of it.
+ * only person who has heard all of it, and at most one thing on the other side
+ * of the label.
  *
- * What is true comes first and is said once: why there is one more to do today,
- * the record going gold, a lesson finished, a whole ring, a level, a first. A
- * recording with none of those gets one of his own lines, each on its own
- * number, and after those one of a few in turn.
+ * What was won leads, the rarest first, and only that one: the record going gold,
+ * a badge, a game mastered, a lesson finished, a boss cut in gold, a level, a best.
+ * Before any of it, the day after a miss, is why there is one more to do today. A
+ * recording with none of those gets one of his own lines, each on its own number,
+ * and after those one of a few in turn.
  *
  * The number a record is for is how many white marks are on it: how many the
  * first nine had against the last nine. It is only ever said when it is fewer.
@@ -16,7 +18,9 @@ import type { TraitId } from "@/content/traits";
 import { BAND, PER_RECORD, type Groove } from "./record";
 import { markWord, type Said } from "./life";
 
-export interface GrooveNote { title: string; line: string }
+/** what the label turns over to show, once it is on: the badge, that game's picture on gold, or a tick */
+export type Turned = { kind: "badge"; id: string } | { kind: "game"; id: string } | { kind: "lesson" };
+export interface GrooveNote { title: string; line: string; turned?: Turned }
 
 /** Each of these is said once, on its own recording. */
 const ONCE: { readonly [recording: number]: string } = {
@@ -47,13 +51,19 @@ export function grooveNote(p: {
   plain?: boolean;
   /** the day after a miss: what the second recording does */
   repair?: string | null;
+  /** the hardest badge that was won on this one (lib/result-won.ts) */
+  badge?: { id: string; name: string; line: string; easy?: boolean } | null;
+  /** it was the last of a game's three days at three stars */
+  mastered?: { id: string; name: string } | null;
   /** this was the last of a lesson's three, and how each of them went ("4, 4 and 3 fillers") */
   lesson?: { title: string; counts: string | null } | null;
-  /** this was the ninth of a skill */
-  ring?: string | null;
-  /** a level, or several: the heading is that and the line what it means, or his where there is nothing to add (lib/glance.ts wonHead) */
-  won?: { title: string; line: string | null } | null;
-  /** a first, a best at what it was for: already a sentence */
+  /** a boss they beat, whose groove is cut in gold (lib/boss-fight.ts goldNote) */
+  gold?: { title: string; line: string } | null;
+  /** a level, and what the next takes where that is near */
+  level?: { title: string; line: string | null } | null;
+  /** a best at something, and what it passed */
+  best?: { title: string; line: string } | null;
+  /** something else that was measured, already a sentence */
   earned?: string | null;
 }): GrooveNote {
   const { recordings: n, grooves } = p;
@@ -62,16 +72,20 @@ export function grooveNote(p: {
   const fewer = grooves.length >= 2 * BAND && now < then;
   const word = (rows: readonly Pick<Said, "fillers">[], k: number) => markWord(rows, k);
   const on = "That’s on the record";
+  const dot = (s: string) => (/[.!?]$/.test(s) ? s : `${s}.`);
 
   if (p.plain) return { title: on, line: n === 1 ? "It’s kept." : "It’s kept, with the others." };
   if (full) return { title: "That’s gone gold", line: fewer ? `${n} recordings. The first nine${n > PER_RECORD ? " on this record" : ""} had ${then} ${word(p.rows, then)}, the last nine had ${now || "none"}.` : `${n} recordings, and every groove on it is you.` };
-  if (p.repair) return { title: on, line: /[.!?]$/.test(p.repair) ? p.repair : `${p.repair}.` };
-  if (n === 1) return { title: on, line: `Your first groove. The gaps are your pauses${grooves[0]?.nicks.length ? ` and the white marks are your ${word(p.rows, 2)}` : ""}. ${PER_RECORD} of these fill a record.` };
-  if (p.ring) return { title: `That’s the whole ${p.ring} ring`, line: p.lesson?.counts ? `Nine recordings. The last three had ${p.lesson.counts}.` : "Nine recordings, all of them about one thing." };
-  if (p.lesson) return { title: "That’s a lesson done", line: p.lesson.counts ? `“${p.lesson.title}”, all three of them: ${p.lesson.counts}.` : `“${p.lesson.title}”, all three of them.` };
   const his = ONCE[n] ?? (fewer && n % 2 ? `The first nine on this record had ${then} ${word(p.rows, then)}. The last nine had ${now || "none"}.` : ANY[n % ANY.length]);
-  if (p.won) return { title: p.won.title, line: p.won.line ?? his };
-  return { title: on, line: p.earned ?? his };
+  if (p.repair) return { title: p.repair, line: "You missed one yesterday. A second today covers it." };
+  if (p.badge && !(p.badge.easy && p.gold)) return { title: p.badge.name, line: p.badge.line, turned: { kind: "badge", id: p.badge.id } };
+  if (n === 1) return { title: on, line: `Your first groove. The gaps are your pauses${grooves[0]?.nicks.length ? ` and the white marks are your ${word(p.rows, 2)}` : ""}. ${PER_RECORD} of these fill a record.` };
+  if (p.mastered) return { title: `${p.mastered.name}, mastered`, line: "Three days at level 3, three stars every time.", turned: { kind: "game", id: p.mastered.id } };
+  if (p.lesson) return { title: "That’s a lesson done", line: p.lesson.counts ? `“${p.lesson.title}”, all three of them: ${p.lesson.counts}.` : `“${p.lesson.title}”, all three of them.`, turned: { kind: "lesson" } };
+  if (p.gold) return p.gold;
+  if (p.level) return { title: p.level.title, line: p.level.line ?? his };
+  if (p.best) return { title: p.best.title, line: dot(p.best.line) };
+  return { title: on, line: p.earned ? dot(p.earned) : his };
 }
 
 /** What the recordings of a lesson are counted in. A stored one keeps no count of its restarts or its different words, so a lesson about those is told by the numbers themselves. */

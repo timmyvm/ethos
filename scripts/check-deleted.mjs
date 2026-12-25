@@ -2,8 +2,10 @@
  * What is deleted, and what one person leaves on a phone, never comes back
  * (lib/what-is-kept.ts, lib/going.ts), in a real browser against the look fixtures:
  *
- *   log       deleted, and back to the Log while Undo stands: not listed, though the
- *             server still has it, nor once it has not
+ *   log       deleted on its own page, which goes with it: they are in the Log, it is not listed,
+ *             and it is offered back there for as long as they stay. They leave, and the server is
+ *             asked; not listed while it still has it, nor once it has not
+ *   undo      offered back and taken: it is in its place, and nothing is ever asked
  *   away      the phone put away while Undo stands: the server is asked at once
  *   refused   the server will not, and they have moved on: it is back in the Log, and the
  *             strip over the tabs says so
@@ -52,24 +54,43 @@ async function start({ says = () => json({ ok: true, deleted: 1 }), slow = 0, ..
   return s;
 }
 const listed = (page, id = ID) => page.locator(`a.log-row[href*="/rep/${id}"]`).count();
-const strip = (page) => page.evaluate(() => document.querySelector("[data-delete-refused]")?.innerText.replace(/\s+/g, " ").trim() ?? "");
+const strip = (page) => page.evaluate(() => document.querySelector("[data-strip=refused] .toast")?.innerText.replace(/\s+/g, " ").trim() ?? "");
 const owed = (page) => page.evaluate(() => (JSON.parse(localStorage.getItem("ethos.going") ?? "[]")).map((g) => g.id).join());
-async function press({ page, said }) {
-  await wake(page, `/rep/${ID}`, said, "[data-delete]");
+/** From the Log into it, as people do, and deleted there: the red words, the question, and back in the Log without it. */
+async function press({ page, said }, before = async () => {}) {
+  await wake(page, "/history?view=daily", said, "a.log-row");
+  await page.locator(`a.log-row[href*="/rep/${ID}"]`).tap();
+  await page.waitForSelector('[data-stored=""]', { timeout: 30000 });
   await sleep(900);
-  await page.locator("[data-delete]").tap();
-  await page.waitForSelector("[data-deleted]", { timeout: 9000 });
+  await before();
+  await page.getByRole("button", { name: "Delete this recording" }).tap();
+  await sleep(900);
+  await page.getByRole("button", { name: "Delete it" }).tap();
+  await page.waitForURL(/\/history/, { timeout: 20000 });
+  await page.waitForSelector("[data-strip=undo] .toast", { timeout: 9000 });
   await sleep(700);
 }
+const leave = async (page) => { await page.locator('nav.tabs a[href="/you"]').tap(); await page.waitForURL(/\/you/, { timeout: 20000 }); await sleep(700); };
 const toLog = async (page) => { await page.locator("nav.tabs a", { hasText: "Log" }).tap(); await page.waitForURL(/\/history/, { timeout: 20000 }); await page.waitForSelector("a.log-row", { timeout: 20000 }); };
 
 const SCENES = {
   async log() {
-    const s = await start({ slow: 1500 });
-    await press(s); await toLog(s.page); await sleep(400);
-    ok("log: gone from the Log while the server still has it", (await listed(s.page)) === 0 && !s.gone.has(ID));
-    await sleep(3000);
+    const s = await start({ slow: 5000 });
+    await press(s); await sleep(2000);
+    ok("log: gone from the Log, offered back there, and nothing is asked while it is", (await listed(s.page)) === 0 && (await s.page.locator("[data-strip=undo] .toast .key").count()) === 1 && s.asked.length === 0, s.asked.join());
+    await leave(s.page); await toLog(s.page); await sleep(400);
+    ok("log: they left, and it is not listed while the server still has it", (await listed(s.page)) === 0 && !s.gone.has(ID));
+    await sleep(6000);
     ok("log: and once it has not", (await listed(s.page)) === 0 && s.gone.has(ID) && s.asked.length === 1, s.asked.join());
+    return s;
+  },
+  async undo() {
+    const s = await start();
+    await press(s);
+    await s.page.locator("[data-strip=undo] .toast .key").tap(); await sleep(900);
+    ok("undo: it is in its place again", (await listed(s.page)) === 1 && (await s.page.locator("a.log-row").first().getAttribute("data-rep")) === ID && (await owed(s.page)) === "");
+    await leave(s.page); await sleep(1500);
+    ok("undo: and nothing is ever asked", s.asked.length === 0, s.asked.join());
     return s;
   },
   async away() {
@@ -82,20 +103,23 @@ const SCENES = {
   },
   async refused() {
     const s = await start({ says: () => json({ error: "That didn’t delete. Try again." }, 502) });
-    await press(s); await toLog(s.page);
-    await s.page.waitForSelector("[data-delete-refused]", { timeout: 15000 }).catch(() => {});
-    ok("refused: said on the strip, with a way to ask again", (await strip(s.page)) === "That recording didn’t delete. It’s still in your Log. Try again", await strip(s.page));
+    await press(s); await leave(s.page);
+    await s.page.waitForSelector("[data-strip=refused] .toast", { timeout: 15000 }).catch(() => {});
+    ok("refused: said on the strip, with a way to ask again", (await strip(s.page)) === "That recording didn’t delete It’s still in your Log Try again", await strip(s.page));
+    await toLog(s.page); await sleep(400);
     ok("refused: and it is back in the Log", (await listed(s.page)) === 1 && (await owed(s.page)) === "");
     return s;
   },
   async offline() {
     const s = await start();
-    await wake(s.page, `/rep/${ID}`, s.said, "[data-delete]"); await sleep(900);
-    s.off = true; await s.context.setOffline(true); await sleep(400);
-    await s.page.locator("[data-delete]").tap(); await s.page.waitForSelector("[data-deleted]"); await sleep(7200);
-    ok("offline: says so, and it is owed", /You’re offline, so our copy goes when you’re back\./.test(await s.page.locator("main").innerText()) && (await owed(s.page)) === ID);
+    await press(s, async () => { s.off = true; await s.context.setOffline(true); await sleep(400); });
+    ok("offline: off the Log, and it is owed", (await listed(s.page)) === 0 && (await owed(s.page)) === ID);
+    await sleep(7200);
+    ok("offline: and still offered back, however long they take", (await s.page.locator("[data-strip=undo] .toast .key").count()) === 1 && s.asked.length === 0);
+    await leave(s.page);
+    ok("offline: they have left it, and it is owed still", (await owed(s.page)) === ID);
     s.off = false; await s.context.setOffline(false); await sleep(2500);
-    ok("offline: done as soon as there is a network", s.asked.join() === ID && (await owed(s.page)) === "", s.asked.join());
+    ok("offline: done as soon as there is a network", s.asked.includes(ID) && (await owed(s.page)) === "", s.asked.join());
     return s;
   },
   async later() {
@@ -111,7 +135,7 @@ const SCENES = {
     await s.page.addInitScript((c) => { if (sessionStorage.getItem("cue")) return; sessionStorage.setItem("cue", "1"); localStorage.setItem("ethos.cue", c); }, JSON.stringify({ uid: "u1", state: cue("2026-01-01") }));
     const recorder = async () => { await wake(s.page, "/rep?topic=t2&ready=1&back=%2F", s.said, 'main button[data-record="start"]'); await sleep(1500); return (await s.page.locator("main").innerText()).replace(/\s+/g, " "); };
     const before = await recorder();
-    await press(s); await toLog(s.page); await sleep(1500);
+    await press(s); await leave(s.page); await sleep(1500);
     const after = await recorder();
     ok("tomorrow: it opened on what they said", /I had stopped/.test(before), before.slice(0, 160));
     ok("tomorrow: the number stands, and the words are not theirs", /“um” 4 times/.test(after) && !/doctor|stopped/.test(after) && !/doctor|stopped/.test(await s.page.evaluate(() => JSON.stringify(localStorage))), after.slice(0, 160));

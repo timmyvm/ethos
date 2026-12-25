@@ -441,7 +441,7 @@ describe("the link an unconfirmed account gets again (review 2)", () => {
     // Even in the tab a Google sign-up began in: the link is an email link.
     expect(callbackWelcome({ email: EMAIL, google: { mode: "signup" }, resent: true })).toBe(`${EMAIL} is confirmed.`);
     expect(callbackWelcome({ email: null, google: null, resent: true })).toBe("Your email is confirmed.");
-    expect(callbackWelcome({ email: EMAIL, google: null, resent: true, came: { recordings: 1, score: 612 } })).toBe(`${EMAIL} is confirmed. Your\u00a0612 came with you.`);
+    expect(callbackWelcome({ email: EMAIL, google: null, resent: true, came: { recordings: 1, score: 612 } })).toBe(`${EMAIL} is confirmed. Your recording came with you.`);
   });
 
   /* #497: "Say signing into account or account exists after u sign in." */
@@ -450,7 +450,7 @@ describe("the link an unconfirmed account gets again (review 2)", () => {
     expect(callbackWelcome({ email: EMAIL, google: null, resent: false })).toBe(`Account created for ${EMAIL}.`);
     expect(callbackWelcome({ email: null, google: null, resent: false })).toBe("Account created.");
     // Google that made the account.
-    expect(callbackWelcome({ email: EMAIL, google: { mode: "signup" }, resent: false, fresh: true, came: { recordings: 1, score: 612 } })).toBe(`Account created for ${EMAIL}. Your\u00a0612 came with you.`);
+    expect(callbackWelcome({ email: EMAIL, google: { mode: "signup" }, resent: false, fresh: true, came: { recordings: 1, score: 612 } })).toBe(`Account created for ${EMAIL}. Your recording came with you.`);
     expect(callbackWelcome({ email: EMAIL, google: { mode: "signup" }, resent: false, fresh: true, came: { recordings: 22, score: 640 } })).toBe(`Account created for ${EMAIL}. Your\u00a022 recordings came with you.`);
     expect(callbackWelcome({ email: EMAIL, google: { mode: "signup" }, resent: false, fresh: true })).toBe(`Account created for ${EMAIL}.`);
     expect(callbackWelcome({ email: EMAIL, google: { mode: "signin" }, resent: false, fresh: true })).toBe(`Account created for ${EMAIL}.`);
@@ -464,8 +464,8 @@ describe("the link an unconfirmed account gets again (review 2)", () => {
     expect(callbackWelcome({ email: null, google: { mode: "signin" }, resent: false })).toBe("Signed in to your account.");
     // And whichever it was, what they had recorded, once it is there.
     const came = { recordings: 1, score: 612 };
-    expect(callbackWelcome({ email: EMAIL, google: { mode: "signin" }, resent: false, came })).toBe(`Signed in to your account as ${EMAIL}. Your\u00a0612 came with you.`);
-    expect(callbackWelcome({ email: EMAIL, google: { mode: "signin" }, resent: false, switched: true, came })).toBe(`${exists} Your\u00a0612 came with you.`);
+    expect(callbackWelcome({ email: EMAIL, google: { mode: "signin" }, resent: false, came })).toBe(`Signed in to your account as ${EMAIL}. Your recording came with you.`);
+    expect(callbackWelcome({ email: EMAIL, google: { mode: "signin" }, resent: false, switched: true, came })).toBe(`${exists} Your recording came with you.`);
   });
 
   it("knows an account made by this round trip from one that was there", () => {

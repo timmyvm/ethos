@@ -42,7 +42,7 @@ async function ask(l: Left, token: string, renewed = false): Promise<Asked> {
 }
 
 /** Their session for another hour: one lasts no longer, and the phone may have been put away since. "over" is the auth server having no such session. */
-async function renew(l: Left): Promise<Left | "over" | null> {
+export async function renew(l: Left): Promise<Left | "over" | null> {
   const res = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
     method: "POST",
     headers: { "Content-Type": "application/json", apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "" },

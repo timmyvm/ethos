@@ -17,8 +17,8 @@
  * It is a gate too. It fails when the page throws or says an error, when anything
  * is wider than the phone or the page scrolls, when Record or the key is off the
  * screen, when Stop does not stand exactly where Record did, when Record is not the
- * round orange key (royal on a Premium round) or Stop the red one, when what he cuts
- * in with is under their own picture, and when the sentence of somebody else who used
+ * round orange key or Stop the red one, when he or the clock runs into the words over
+ * them, when he comes up to cut in under their own picture, and when the sentence of somebody else who used
  * this phone is shown to whoever has it now.
  *
  * Video scenes need the pose model: LOOK_POSE_MODEL=<dir with pose_landmarker_lite.task>
@@ -68,6 +68,8 @@ const dayOf = (ago) => { const d = new Date(Date.now() - ago * 86_400_000); retu
 const CUE = { v: 1, cue: { kind: "filler", word: "like", from: 9, last: 9, givenOn: dayOf(1), answeredOn: null, tries: 0, line: { text: "The thing about habits is, ‖ they compound quietly for months.", at: 31.4 } }, aside: [], at: new Date(Date.now() - 86_000_000).toISOString() };
 const left = (n) => ({ "ethos.scored.left": JSON.stringify({ uid: "u1", day: dayOf(0), left: n }) });
 const RECORD = 'main button[data-record="start"]:not([aria-disabled])'; const STOP = 'main button[data-record="stop"]';
+/** The key before the topic has come: it has words on it and no microphone. */
+const WORDS = 'main button[data-record="words"]';
 
 const rec = async (p, ms = 2600) => { await p.click(RECORD); await p.waitForSelector(STOP, { timeout: 30000 }); await sleep(ms); };
 /** To a second of the recording, its own clock run fast. */
@@ -78,7 +80,7 @@ const rec = async (p, ms = 2600) => { await p.click(RECORD); await p.waitForSele
 const cutsIn = async (p) => {
   await p.evaluate(() => { const real = window.setTimeout.bind(window); window.setTimeout = (f, ms, ...a) => real(f, ms === 3500 ? 60_000 : ms, ...a); Math.random = () => 0.7; });
   await rec(p, 300);
-  await p.waitForSelector(".cut-in, .speak", { timeout: 60_000 }); await sleep(1500);
+  await p.waitForSelector(".cut-words", { timeout: 60_000 }); await sleep(1500);
 };
 const to = async (p, s) => { await p.evaluate((s) => window.__fast(s), s); await p.waitForFunction(() => !window.__going, null, { timeout: 20000 }); await sleep(500); };
 const stop = async (p) => { await p.click(STOP); };
@@ -98,10 +100,12 @@ const SCENES = {
   "ready-browser": { at: LESSON, ua: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/22B83 Instagram 360.0.0.0.0" },
   "ready-news": { at: LESSON, none: true },
   "ready-repair": { at: LESSON, missed: true },
-  "ready-warm": { at: `${LESSON}&ready=1`, cue: true },
-  "ready-warm-skip": { at: `${LESSON}&ready=1`, cue: true, does: (p) => p.click("[data-warmup] button") },
+  "ready-warm": { at: `${LESSON}&ready=1`, cue: true, first: WORDS },
+  "ready-warm-long": { at: `${LESSON}&ready=1`, cue: true, first: WORDS, cueIs: { line: { text: "I think the reason nobody finishes the books they buy is that ‖ we buy who we would like to be", at: 12 } } },
+  "ready-warm-said": { at: `${LESSON}&ready=1`, cue: true, first: WORDS, does: async (p) => { await p.click(WORDS); await sleep(600); } },
+  "ready-warm-skip": { at: `${LESSON}&ready=1`, cue: true, first: WORDS, does: (p) => p.click("[data-under=skip]") },
   /* about how fast they went, where there is no word to leave out: the sentence is Ethos's own */
-  "ready-warm-pace": { at: `${LESSON}&ready=1`, cue: true, cueIs: { kind: "fast", word: null, from: 178, last: 178, line: null } },
+  "ready-warm-pace": { at: `${LESSON}&ready=1`, cue: true, first: WORDS, cueIs: { kind: "fast", word: null, from: 178, last: 178, line: null } },
   /* a phone two people use: what the last one said is kept on it under their name, and this one's own cannot be read */
   "ready-warm-other": { at: `${LESSON}&ready=1`, cue: "u2", noCue: true, none_of: "[data-warmup]" },
   "ready-crowd": { at: "/rep?lesson=f1&mods=crowd", premium: true },
@@ -116,7 +120,10 @@ const SCENES = {
   "game-interview": { at: "/rep?game=interview&q=iv9", premium: true },
   "game-hidden": { at: "/rep?game=interview&q=iv9&level=2", premium: true, climbed: true },
   "live-hidden": { at: "/rep?game=interview&q=iv9&level=2", premium: true, climbed: true, does: (p) => rec(p, 3000) },
-  "game-locked": { at: "/rep?game=rush&q=ru3", played: true },
+  /* a Premium game that is not theirs today: an old address goes to Games, whose key says when it is */
+  "game-locked": { at: "/rep?game=rush&q=ru3", played: true, first: "main h1", does: async (p) => { await p.waitForURL(/\/games/, { timeout: 20000 }); await sleep(900); } },
+  "boss-0-left": { at: "/rep?boss=crispr", set: left(0) },
+  "game-0-left": { at: GAME, set: left(0) },
   "opening": { at: LESSON, mic: "slow", does: async (p) => { await p.click(RECORD); await sleep(1100); } },
   "think": { at: LESSON, think: true, does: async (p) => { await p.click(RECORD); await sleep(1400); } },
   "live": { at: LESSON, does: (p) => rec(p, 3400) },
@@ -132,10 +139,10 @@ const SCENES = {
   "live-cut-in": { at: `${GAME}&cutinAt=3`, does: cutsIn },
   "live-camera": { at: LESSON, video: true, does: async (p) => { await p.click("[data-camera]"); await sleep(400); await rec(p, 5200); } },
   /* nobody stands in front of a fake camera, so what a slip looks like is put there by hand */
-  "live-camera-slip": { at: LESSON, video: true, does: async (p) => { await p.click("[data-camera]"); await sleep(400); await rec(p, 3200); await p.evaluate(() => { const slip = () => { document.querySelector("main .self-view").setAttribute("data-slip", ""); const says = document.querySelector("main .tip .keeps > :last-child"); if (says.textContent !== "Eyes down") says.textContent = "Eyes down"; }; slip(); /* and held there: a tactic comes at its second, and wrote over it */ setInterval(slip, 60); }); await sleep(300); } },
+  "live-camera-slip": { at: LESSON, video: true, does: async (p) => { await p.click("[data-camera]"); await sleep(400); await rec(p, 3200); await p.evaluate(() => { const on = document.querySelector("main .stage-self"); on.querySelector(".self-view").setAttribute("data-slip", ""); const b = document.createElement("b"), t = document.createElement("span"); b.className = "stage-says"; t.textContent = "Eyes up"; b.append(t); on.append(b); }); await sleep(300); } },
   "live-camera-cut-in": { at: `${GAME}&cutinAt=3`, video: true, does: async (p) => { await p.click("[data-camera]"); await sleep(400); await cutsIn(p); } },
   /* they looked at the sheet and went on: the camera waited with the mic */
-  "live-camera-again": { at: LESSON, video: true, does: async (p) => { await p.click("[data-camera]"); await sleep(400); await rec(p, 3200); await p.click('main button[aria-label="Leave"]'); await sleep(3000); await p.locator("[data-leave-sheet] .key", { hasText: "Keep talking" }).click(); await sleep(2600); } },
+  "live-camera-again": { at: LESSON, video: true, does: async (p) => { await p.click("[data-camera]"); await sleep(400); await rec(p, 3200); await p.click('main button[aria-label="Leave"]'); await sleep(3000); await p.locator("[data-look=leave] .key", { hasText: "Keep talking" }).click(); await sleep(2600); } },
   "leave": { at: LESSON, does: async (p) => { await rec(p); await to(p, 14); await p.click('main button[aria-label="Leave"]'); await sleep(700); } },
   "leave-short": { at: LESSON, does: async (p) => { await rec(p, 5200); await p.click('main button[aria-label="Leave"]'); await sleep(700); } },
   "leave-round": { at: GAME, does: async (p) => { await rec(p); await to(p, 14); await p.click('main button[aria-label="Leave"]'); await sleep(700); } },
@@ -160,7 +167,8 @@ const SCENES = {
   "wait-past": { at: LESSON, server: "held", does: async (p) => { await rec(p); await to(p, 72); await stop(p); await sleep(1200); } },
   "wait-round": { at: `${GAME}&cutinAt=3`, server: "held", does: async (p) => { await rec(p, 5200); await to(p, 26); await stop(p); await sleep(1200); } },
   "wait-lost": { at: LESSON, server: "held", does: async (p) => { await rec(p); await to(p, 16); await p.evaluate(() => window.__loseMic()); await sleep(1200); } },
-  "wait-stalled": { at: LESSON, server: "held", does: async (p) => { await rec(p); await to(p, 34); await stop(p); await sleep(600); await p.evaluate(() => window.__fast(16)); await sleep(2200); } },
+  /* past the time somebody should be made to wait: what he is doing and the way out of here take turns */
+  "wait-late": { at: LESSON, server: "held", does: async (p) => { await rec(p); await to(p, 34); await stop(p); await sleep(600); await p.evaluate((early) => { window.__open(); window.__say({ stage: "received" }); window.__say({ stage: "measured", early }); }, EARLY); await p.waitForFunction(() => /Go if you like/.test(document.querySelector(".wait-says")?.textContent ?? ""), null, { timeout: 40000 }); await sleep(500); } },
   "wait-failed": { at: LESSON, server: fail(500), does: async (p) => { await rec(p); await to(p, 34); await stop(p); await sleep(3900); } },
   "kept-offline": { at: LESSON, server: "real", does: async (p, c) => { await rec(p); await to(p, 41); await c.setOffline(true); await stop(p); await p.waitForSelector("[data-take-outcome]", { timeout: 40000 }); await sleep(700); } },
   "kept-server": { at: LESSON, server: fail(500), does: async (p) => { await rec(p); await to(p, 41); await stop(p); await impatient(p); await sleep(700); } },
@@ -177,11 +185,12 @@ const SCENES = {
   "too-big": { at: LESSON, server: fail(413), does: async (p) => { await rec(p, 3200); await stop(p); await sleep(2200); } },
   "consent": { at: LESSON, server: fail(428, { error: "x", aiConsent: true }), does: async (p) => { await rec(p); await to(p, 34); await stop(p); await p.waitForSelector("[data-ai-consent]", { timeout: 40000 }); await sleep(900); } },
   "consent-failed": { at: LESSON, server: fail(428, { error: "x", aiConsent: true }), noConsent: true, does: async (p) => { await rec(p); await to(p, 34); await stop(p); await p.waitForSelector("[data-ai-consent]", { timeout: 40000 }); await sleep(700); await p.click("[data-ai-consent-agree]"); await sleep(1500); } },
-  "deleted": { at: LESSON, server: "real", does: async (p, c) => { await rec(p); await to(p, 41); await c.setOffline(true); await stop(p); await p.waitForSelector("[data-take-delete]", { timeout: 15000 }); await sleep(500); await p.click("[data-take-delete]"); await sleep(700); } },
   "another": { at: LESSON, server: "real", does: async (p, c) => { await rec(p); await to(p, 41); await c.setOffline(true); await stop(p); await p.waitForSelector("[data-take-links]", { timeout: 15000 }); await sleep(500); await p.click("[data-take-links]"); await sleep(700); } },
   "blank": { at: LESSON, asleep: true },
-  /* and what is said on Today about one that was left behind (components/AiConsentKept.tsx, OutboxRetry.tsx) */
-  "strip-consent": { at: LESSON, server: fail(428, { error: "x", aiConsent: true }), does: async (p) => { await rec(p); await to(p, 34); await stop(p); await p.waitForSelector("[data-ai-consent-not-now]", { timeout: 40000 }); await sleep(700); await p.click("[data-ai-consent-not-now]"); await p.waitForSelector("[data-ai-consent-kept]", { timeout: 30000 }); await sleep(700); } },
+  /* letting go of one that only this screen has: it is asked first (components/rep/Kept.tsx) */
+  "kept-let-go": { at: LESSON, server: "real", noStore: true, does: async (p, c) => { await rec(p); await to(p, 41); await c.setOffline(true); await stop(p); await p.waitForSelector("[data-take-links]", { timeout: 40000 }); await sleep(700); await p.click("[data-take-links] .key, [data-take-links]"); await sleep(1100); } },
+  /* and what is said on Today about one that was left behind: its row, and the strip over the tabs (components/OutboxRetry.tsx) */
+  "strip-consent": { at: LESSON, server: fail(428, { error: "x", aiConsent: true }), does: async (p) => { await rec(p); await to(p, 34); await stop(p); await p.waitForSelector("[data-ai-consent-not-now]", { timeout: 40000 }); await sleep(700); await p.click("[data-ai-consent-not-now]"); await p.waitForSelector("[data-row=waiting]", { timeout: 30000 }); await sleep(1500); } },
   "strip-landed": { at: "/about", first: "main h1", server: { status: 200, body: { ...F.analyzeBody, repId: "rep-live" } }, does: waiting },
   "strip-lost": { at: "/about", first: "main h1", server: fail(422, { error: "unheard", unheard: true }), does: waiting },
 };
@@ -193,7 +202,7 @@ async function waiting(p) {
     await new Promise((res) => { const tx = db.transaction("reps", "readwrite"); tx.objectStore("reps").put({ id: `${at}-h4-seeded`, createdAt: at, audio: new Blob([new Uint8Array(2000)], { type: "audio/webm" }), filename: "rep.webm", fields: { lessonId: "h4", recordedAt: String(at), envelope }, owner: "u1" }); tx.oncomplete = res; });
     db.close();
   }, JSON.stringify({ levels: Array.from({ length: 680 }, (_, i) => (i % 9) / 20), rate: 20, clock: true }));
-  await p.goto(`${BASE}/`); await p.waitForSelector("[data-outbox-landed]", { timeout: 40000 }); await sleep(700);
+  await p.goto(`${BASE}/`); await p.waitForSelector("[data-strip=landed] .toast, [data-row=unheard]", { timeout: 40000 }); await sleep(1300);
 }
 /** Send it now, every time it is offered, until it has given up. */
 async function impatient(p) {
@@ -282,6 +291,8 @@ async function once(name, [w, h], theme, last) {
   if (s.noCue) await context.route("http://supabase.local/rest/v1/profiles**", (r) => (/carried_cue/.test(r.request().url()) ? r.fulfill(F.json({ message: "down" }, 500)) : r.fallback()));
   if (s.noRefresh) await context.route("http://supabase.local/auth/v1/token**", (r) => r.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: "invalid_grant" }) }));
   if (s.noConsent) await context.route("http://supabase.local/auth/v1/user**", (r) => r.request().method() === "PUT" ? r.fulfill({ status: 500, contentType: "application/json", body: "{}" }) : r.fallback());
+  /* the stand-in camera is a laptop's, wider than it is tall. A phone's stands on end. */
+  if (s.video && h > w) await context.addInitScript(() => document.addEventListener("DOMContentLoaded", () => document.head.append(Object.assign(document.createElement("style"), { textContent: ".self-view > video { aspect-ratio: 3 / 4; height: 480px; object-fit: cover; }" }))));
   if (s.video) await context.route("**/pose/**", (r) => { if (s.noPose) return r.fulfill({ status: 404, body: "" }); const f = new URL(r.request().url()).pathname.split("/").pop(); const p = f.endsWith(".task") ? join(MODEL, f) : join(WASM, f); return existsSync(p) ? r.fulfill({ body: readFileSync(p), contentType: f.endsWith(".js") ? "text/javascript" : f.endsWith(".wasm") ? "application/wasm" : "application/octet-stream" }) : r.fulfill({ status: 404, body: "" }); });
   if (s.asleep) await context.route("**/_next/static/chunks/**", (r) => r.abort());
   const file = `${DIR}${OUT}-${name}-${w}x${h}-${theme}.png`; let threw = false;
@@ -298,19 +309,20 @@ async function once(name, [w, h], theme, last) {
     const it = await page.evaluate(() => {
       const W = innerWidth, H = innerHeight; const out = []; const box = (q) => { const el = document.querySelector(q); const r = el?.getBoundingClientRect(); return r && r.width ? { top: r.top, bottom: r.bottom, h: r.height } : null; };
       for (const el of document.querySelectorAll("main *")) { const r = el.getBoundingClientRect(); if (r.width > 1 && (r.right > W + 1.5 || r.left < -1.5)) { let p = el.parentElement, cut = false; while (p && p.tagName !== "MAIN") { if (/hidden|auto|scroll|clip/.test(getComputedStyle(p).overflowX)) { cut = true; break; } p = p.parentElement; } if (!cut && !el.closest(".demos,.halo,.wait-words")) out.push(`${el.tagName.toLowerCase()}.${String(el.className?.baseVal ?? el.className).slice(0, 30)} ${Math.round(r.left)}..${Math.round(r.right)}`); } }
-      const stage = document.querySelector("main .minute > div"); const room = stage ? { need: [...stage.children].reduce((n, c) => n + c.getBoundingClientRect().height, 0), has: stage.getBoundingClientRect().height } : null;
+      /* him and the clock are clear of the words over them, and what is at the foot of the line is clear of the words under it */
+      const stage = document.querySelector("main .stage"), tops = stage ? [...stage.querySelectorAll(":scope > .clock:not([data-away]), :scope > .stage-him .d-up")].map((e) => Math.round(e.getBoundingClientRect().top - stage.getBoundingClientRect().top)) : [], room = stage ? { over: Math.min(...tops), has: Math.round(stage.getBoundingClientRect().height) } : null;
       /* less motion makes every colour a transition of 1ms, and a colour read inside one is the colour before it */
       const token = (name) => { const i = document.createElement("i"); i.style.cssText = `transition:none!important;color:var(${name})`; document.body.append(i); const c = getComputedStyle(i).color; i.remove(); return c; };
       const key = document.querySelector("main .rec:not([aria-disabled]):not([aria-busy])"), k = key && getComputedStyle(key), r = key?.getBoundingClientRect();
-      const face = key && { is: k.backgroundColor, want: token(key.hasAttribute("data-on") ? "--bad" : key.dataset.tone === "royal" ? "--royal" : "--go"), round: Math.abs(r.width - r.height) < 1 && k.borderTopLeftRadius === "50%", mark: k.color };
-      const his = document.querySelector("main .speak .bub, main .cut-in .bub")?.getBoundingClientRect(), them = document.querySelector("main .self-view")?.getBoundingClientRect();
+      const face = key && { is: k.backgroundColor, want: token(key.hasAttribute("data-on") ? "--bad" : "--go"), round: Math.abs(r.width - r.height) < 1 && k.borderTopLeftRadius === "50%", mark: k.color };
+      const his = document.querySelector("main .cut-words, main .stage-him[data-at^=clock]")?.getBoundingClientRect(), them = document.querySelector("main .stage-self[data-shown]")?.getBoundingClientRect();
       const hidden = !!his && !!them && them.width > 2 && his.right > them.left + 1 && his.left < them.right && his.bottom > them.top + 1 && his.top < them.bottom;
       return { W, H, face, hidden, wide: out.slice(0, 3), scrolls: document.documentElement.scrollHeight - H, rec: box("main .rec"), stop: !!document.querySelector('main [data-record="stop"]'), under: box("main [data-under]"), key: box("main .shelf .key"), room };
     });
     if (it.wide.length) say(`wider than the phone: ${it.wide.join(" | ")}`);
-    if (it.scrolls > 1) say(`the page scrolls by ${it.scrolls}`);
+    if (it.scrolls > 1 && new URL(page.url()).pathname === "/rep") say(`the page scrolls by ${it.scrolls}`);
     for (const k of ["rec", "under", "key"]) if (it[k] && it[k].bottom > it.H + 0.5) say(`${k} is ${Math.round(it[k].bottom - it.H)} under the screen`);
-    if (it.room && it.room.need > it.room.has + 1) say(`the minute needs ${Math.round(it.room.need)} and has ${Math.round(it.room.has)}`);
+    if (it.room && it.room.over < 0) say(`what stands on the line is ${-it.room.over} into the words over it`);
     /* It latches half way, 4 down: anything else is a key that moved. */
     if (it.stop && before !== null && Math.abs(it.rec.top - before - 4) > 1.5) say(`Stop is ${Math.round(it.rec.top - before - 4)} from where Record was`);
     if (it.hidden) say("what he cuts in with is under their own picture");

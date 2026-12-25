@@ -35,7 +35,7 @@ export type LevelN = 1 | 2 | 3;
 
 interface GameLevel {
   n: LevelN;
-  /** One line of stage direction on the recording screen, under the question. */
+  /** One line of stage direction on the recording screen, under the question. How long there is, the end of the line of dots says. */
   direction: string;
   /** The clock's cap in seconds. Absent: the daily cap, `GAME_CAP_S`. */
   capS?: number;
@@ -87,21 +87,21 @@ const LEVEL_XP: Record<LevelN, number> = { 1: 1, 2: 1.25, 3: 1.5 };
 const QA_LEVELS: Game["levels"] = [
   {
     n: 1,
-    direction: "Take a side. When Demos cuts in, hold a second before you answer.",
+    direction: "When Demos cuts in, hold a second.",
     cutIns: [[12, 20]],
     reveal: "before",
     condition: "Demos cuts in once.",
   },
   {
     n: 2,
-    direction: "Take a side. Demos cuts in early. Hold a second before you answer.",
+    direction: "Demos cuts in early. Hold a second.",
     cutIns: [[6, 10]],
     reveal: "before",
     condition: "Demos cuts in early.",
   },
   {
     n: 3,
-    direction: "Take a side. Demos cuts in twice. Hold a second each time.",
+    direction: "Demos cuts in twice. Hold a second each time.",
     cutIns: [
       [6, 10],
       [30, 40],
@@ -114,7 +114,7 @@ const QA_LEVELS: Game["levels"] = [
 const RUSH_LEVELS: Game["levels"] = [
   {
     n: 1,
-    direction: "45 seconds. Land the ending before the clock does.",
+    direction: "Land the ending before the clock does.",
     capS: 45,
     cutIns: [],
     reveal: "before",
@@ -122,7 +122,7 @@ const RUSH_LEVELS: Game["levels"] = [
   },
   {
     n: 2,
-    direction: "30 seconds. Land the ending before the clock does.",
+    direction: "Land the ending before the clock does.",
     capS: 30,
     cutIns: [],
     reveal: "before",
@@ -130,7 +130,7 @@ const RUSH_LEVELS: Game["levels"] = [
   },
   {
     n: 3,
-    direction: "20 seconds. Land the ending before the clock does.",
+    direction: "Land the ending before the clock does.",
     capS: 20,
     cutIns: [],
     reveal: "before",
@@ -141,7 +141,7 @@ const RUSH_LEVELS: Game["levels"] = [
 const INTERVIEW_LEVELS: Game["levels"] = [
   {
     n: 1,
-    direction: "Answer like they asked you in the room. Finish between 1:00 and 1:30.",
+    direction: "Finish between 1:00 and 1:30.",
     cutIns: [],
     reveal: "before",
     condition: "The question shows before you press Record.",
@@ -165,7 +165,8 @@ const INTERVIEW_LEVELS: Game["levels"] = [
 export const GAMES: Game[] = [
   {
     id: "qa",
-    name: "Q&A",
+    /* It was called Q&A, beside another that still is. Its id, its address and what is stored are as they were. */
+    name: "Interrupted",
     direction: QA_LEVELS[0].direction,
     modIds: ["interrupt"],
     levels: QA_LEVELS,
@@ -334,7 +335,7 @@ export function levelCapS(game: Game, n: unknown): number {
 /**
  * The mods a game stages at a level: its own, plus the interruption at a
  * level where Demos cuts in (Interview's follow-up at level 3 is the same
- * single scripted cut-in Q&A runs).
+ * single scripted cut-in Interrupted runs).
  */
 export function gameModIds(game: Game, n: unknown): string[] {
   const ids = [...game.modIds];
@@ -415,8 +416,8 @@ export function gameLessonId(game: Game, q: GameQuestion): string {
 
 /**
  * Is this game behind the Premium wall? It used to be read off the mods
- * (a game staging a premium mod was premium), which made Q&A paid and
- * Interview free. Since 26 Sep the tier is the game's own flag: Q&A is
+ * (a game staging a premium mod was premium), which made Interrupted paid and
+ * Interview free. Since 26 Sep the tier is the game's own flag: Interrupted is
  * the free game, Speed rush and Interview are Premium. Staged mods still
  * run as entitled inside a game (rep-config, #194).
  */
@@ -511,7 +512,7 @@ export function gameDayWindow(
 }
 
 /**
- * Can this account start a round of `game` now? Q&A always. A Premium
+ * Can this account start a round of `game` now? Interrupted always. A Premium
  * game for Premium, or for anyone when it is today's free game and they
  * have not played a round of it today. `premium` null (not read yet) is
  * not Premium.

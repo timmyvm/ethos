@@ -7,7 +7,7 @@
  *
  * What it holds:
  *   - Instagram: no Google key on the account ask ("Put your name on it",
- *     after the first recording), /signup, /signin or Settings, Account; "Google sign-in works in your browser" only on
+ *     after the first recording), /signup, /signin or Settings, Account; "Google only works in your own browser" only on
  *     /signin, on a sign-up that met an account, and in Settings, never
  *     under a new account's form (the browser that line opens has none of
  *     the walk, R1-1). Safari and the shell: Google, and no line. A
@@ -17,7 +17,7 @@
  *     keeps the first touch; the shell's link says from=app and carries
  *     no walk and no first touch;
  *   - Instagram's inbox says you carry on in your browser, with "Or sign
- *     in here" as a quiet link and no button (R1-5); Safari's has Sign in;
+ *     in here" on a plain key, never the orange one (R1-5); Safari's has Sign in;
  *   - that link, opened in Safari with nothing stored, takes the walk
  *     off the address before the session is read, writes it, and the way
  *     on is the page the sign-up came from, not the introduction;
@@ -74,7 +74,7 @@ const AGENT = {
   safari: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_5_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Mobile/15E148 Safari/604.1",
   shell: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_5_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 EthosApp/1.0.1",
 };
-const LINE = "Google sign-in works in your browser";
+const LINE = "Google only works in your own browser";
 
 // ---- The mocked Supabase host ---------------------------------------------
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "GET,POST,PATCH,PUT,DELETE,OPTIONS,HEAD", "Access-Control-Expose-Headers": "*" };
@@ -265,7 +265,7 @@ const SCREENS = [
   { name: "signin", path: "/signin", ready: asked },
   // The door's Sign in, or "Already have one?", after this browser's own new walk (R2-4).
   { name: "signin-walked", path: "/signin", walked: true, ready: asked },
-  { name: "settings-account", path: "/settings/account", who: "old", ready: (page) => page.getByText("Ways to sign in").waitFor({ timeout: 12000 }) },
+  { name: "settings-account", path: "/settings/account", who: "old", ready: (page) => page.getByText("Password", { exact: true }).first().waitFor({ timeout: 12000 }) },
 ];
 /** Where the line belongs in Instagram: an account that exists, never a new walk's. */
 const LINE_IN_APP = { "account-ask": false, signup: false, signin: true, "signin-walked": false, "settings-account": true };
@@ -346,10 +346,10 @@ for (const theme of ["light", "dark"]) {
   ok("instagram sign-up: the account keeps the first touch", JSON.stringify(seen.signup[0]?.data) === JSON.stringify({ first_touch: TOUCH }), JSON.stringify(seen.signup[0]?.data));
   const inbox = await text(page);
   ok("instagram inbox: says you carry on in your browser", /Open it and you carry on in your browser\./.test(inbox), inbox.slice(0, 200));
-  const quiet = page.getByRole("link", { name: "Or sign in here", exact: true });
-  ok("instagram inbox: sign-in is the quiet link, never a button", (await quiet.count()) === 1 && (await page.getByRole("link", { name: "Sign in", exact: true }).count()) === 0);
+  const quiet = page.getByRole("link", { name: "Sign in here", exact: true });
+  ok("instagram inbox: signing in here is there, and is not the orange key, because the link opens somewhere else", (await quiet.count()) === 1 && (await quiet.getAttribute("data-tone")) === "plain" && (await page.getByRole("link", { name: "Sign in", exact: true }).count()) === 0);
   const quietHref = (await quiet.count()) ? ((await quiet.getAttribute("href")) ?? "") : "";
-  ok("instagram inbox: the quiet link signs in to that address", /^\/signin\?.*email=new%40example\.com/.test(quietHref), quietHref || "no quiet link");
+  ok("instagram inbox: and it signs in to that address", /^\/signin\?.*email=new%40example\.com/.test(quietHref), quietHref || "no quiet link");
   link = { redirect, next };
   await ig.context.close();
 }
@@ -365,7 +365,7 @@ for (const theme of ["light", "dark"]) {
   await page.getByRole("button", { name: "Create my account", exact: true }).click();
   await page.getByRole("heading", { name: "Check your inbox" }).waitFor({ timeout: 10000 });
   await sleep(500);
-  ok("safari inbox: Open it, then sign in, with Sign in under the thumb", /Open it, then sign in\./.test(await text(page)) && (await page.getByRole("link", { name: "Sign in", exact: true }).count()) === 1 && (await page.getByRole("link", { name: "Or sign in here" }).count()) === 0);
+  ok("safari inbox: Open it, then sign in, with Sign in under the thumb", /Open it, then sign in\./.test(await text(page)) && (await page.getByRole("link", { name: "Sign in", exact: true }).count()) === 1 && (await page.getByRole("link", { name: "Sign in here" }).count()) === 0);
   await context.close();
 }
 

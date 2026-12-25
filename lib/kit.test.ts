@@ -82,9 +82,9 @@ describe("the colours", () => {
   }
   /* in dark, what somebody had got right was the dullest thing on the line, beside the orange of what they had only said */
   it("what was won is in the green words have, which is the brighter one in dark", () => {
-    for (const rule of [".round-marks > i[data-good] {", ".say-marks > i[data-up] {", ".lesson-tick {"]) expect(blockOf(rule), rule).toContain("var(--good-ink)");
-    expect(code("app/say/test/page.tsx")).toContain('[at[0] + k, "var(--good-ink)"]');
-    expect(code("components/ComparisonCard.tsx")).toContain('tone={claim.better ? "var(--good-ink)" : undefined}');
+    for (const rule of [".say-verdict[data-good] {", ".say-pair > b { color", ".say-word {", ".lesson-tick {"]) expect(blockOf(rule), rule).toContain("var(--good-ink)");
+    expect(code("components/say/Places.tsx")).toContain('tone="var(--good-ink)"');
+    expect(code("components/ComparisonCard.tsx")).toMatch(/r\.better \? "var\(--good-ink\)" : "var\(--ink\)"/);
     expect(ratio(DARK["good-ink"], DARK.ground)).toBeGreaterThan(ratio(DARK.go, DARK.ground));
   });
   /* "some buttons looks shit if as the accent colour" (Timothy, 24 Dec). The words on them were a second, darker orange, because the real one cannot be read that small: a rust beside every orange key, and beside the red of Delete */
@@ -96,9 +96,9 @@ describe("the colours", () => {
   });
   /* "Orange only means 'press me'. Then the big orange 662 on the Log and its bars aren't following that rule." (Timothy, 25 Dec) */
   it("orange means press me, and nothing else wears it: not a number, a bar, what is chosen, or where they are", () => {
-    for (const chosen of ['  .choice[aria-checked="true"], ', '  .segmented-option[aria-checked="true"] {', "  .key[data-worn] {", "  .switch[data-on] {", "  .line > i[data-up] {", "  .tabs > i::before {", "  .huge {"]) expect(blockOf(chosen), chosen).not.toMatch(/var\(--go/);
-    /* what is left of it in the stylesheets: keys, Record, the record, the line under words that are pressed, where the keyboard is, the moves those make, and the splash, which is the icon opening */
-    const PRESSED = /\.key\b|\.rec\b|\.rc-(disc|paper)|\.text-link|focus-visible|focus-within|\.splash|\.last-key|\.way-hear|\.royal|@keyframes|--color-go|^\s*--go/;
+    for (const chosen of ['  .choice[aria-checked="true"], ', '  .segmented-option[aria-checked="true"] {', '  .key[data-tone="plain"][data-lit]', "  .switch[data-on] {", "  .line > i[data-up] {", "  .tabs > i::before {", "  .huge {"]) expect(blockOf(chosen), chosen).not.toMatch(/var\(--go/);
+    /* what is left of it in the stylesheets: keys, Record, the record (and a recording's own, which plays), the line under words that are pressed, where the keyboard is, the moves those make, and the splash, which is the icon opening */
+    const PRESSED = /\.key\b|\.rec\b|\.rc-(disc|paper)|\.tr-disc|\.text-link|focus-visible|focus-within|\.splash|\.last-key|\.way-hear|\.royal|@keyframes|--color-go|^\s*--go/;
     for (const f of SHEETS) for (const m of strip(readFileSync(path.join(ROOT, f), "utf8")).matchAll(/([^{}]*)\{([^{}]*var\(--go(?:-tint|-edge|-lip)?\)[^{}]*)\}/g)) {
       const at = m[1].trim().split("\n").pop() ?? "";
       if (/^(\d|from|to|@theme|:root)/.test(at) && !/data-/.test(at)) continue;
@@ -140,7 +140,7 @@ it("on a computer the tabs are a rail down the left, the page has the whole heig
   const desk = css.slice(css.indexOf(".rail-name { display: none; }"));
   /* 30 and a shelf's own 16 and a lip of 4: a page's key stands 50 from the bottom of the window, as it does on a phone */
   expect(desk).toMatch(/^\.rail-name \{ display: none; \}\s*@media \(min-width: 900px\) \{\s*:root \{ --nav-h: 0px; --rail: 232px; --foot: 30px; \}/);
-  expect(desk).toMatch(/\.tabs \{ top: 0; bottom: 0; left: 0; width: var\(--rail\);[^}]*flex-direction: column;/);
+  expect(desk).toMatch(/\.tabs \{ top: 0; bottom: 0; left: 0; right: auto; width: var\(--rail\);[^}]*margin: 0; flex-direction: column;/);
   expect(desk).toMatch(/\.sheet-scrim \{ align-items: center; \}/);
   /* what is in a dialog is no taller than the dialog, or its last key is cut off */
   expect(desk).toMatch(/\.sheet-panel \{ max-height: calc\(100dvh - 48px\);/);
@@ -165,7 +165,7 @@ it("the second half of a double tap is never a press on the page that came", () 
   expect(isSecond(tap(5000), tap(0), 4900), "a swipe there, long after").toBe(false);
   expect(isSecond(tap(100), { x: 0, y: 0, at: -Infinity }, 60), "the first of a visit").toBe(false);
   expect(code("components/press/PressRoot.tsx")).toMatch(/watchTaps\(\)/);
-  for (const f of ["components/press/Key.tsx", "components/press/PictureKey.tsx", "components/auth/CompanyKey.tsx", "components/Nav.tsx", "components/home/Row.tsx", "components/settings/Rows.tsx", "components/log/LogRow.tsx"]) {
+  for (const f of ["components/press/Key.tsx", "components/press/PictureKey.tsx", "components/auth/Way.tsx", "components/Nav.tsx", "components/home/Row.tsx", "components/settings/Rows.tsx", "components/log/LogRow.tsx"]) {
     const src = code(f), name = src.match(/const (\w+) = useSecondTap\(/)?.[1];
     expect(name, f).toBeTruthy();
     expect(src, f).toMatch(new RegExp(`\\b${name}\\(e\\)`));
@@ -177,8 +177,7 @@ it("the second half of a double tap is never a press on the page that came", () 
 it("the app is as wide as the phone it is on, and a phone's column on anything wider", () => {
   expect(css).toMatch(/--app: 100vw;/);
   expect(css).toMatch(/@media \(min-width: 481px\) \{\s*:root \{ --app: 430px; \}/);
-  const own = SCREENS.filter((f) => /max-w-\[430px\]/.test(code(f)));
-  expect(own).toEqual(["components/TermsBilling.tsx"]); // a table in a page of words
+  expect(SCREENS.filter((f) => /max-w-\[430px\]/.test(code(f))), "nobody writes the old width again").toEqual([]);
 });
 
 describe("everything else is flat", () => {
@@ -205,7 +204,7 @@ describe("a sentence", () => {
   /* these three had been centred, over a key as wide as the page */
   it("starts on the left edge: his note, the interview's word about privacy, and Say it better with nothing to try", () => {
     for (const file of ["components/press/Walk.tsx", "components/room/Room.tsx"]) expect(readFileSync(path.join(ROOT, file), "utf8"), file).not.toMatch(/text-center|textAlign/);
-    for (const rule of [".walk-note {", ".way-note {", ".say-over {"]) expect(blockOf(rule), rule).not.toContain("text-align");
+    for (const rule of [".walk-note {", ".way-note {", ".say-line-says {"]) expect(blockOf(rule), rule).not.toContain("text-align");
   });
 });
 
@@ -228,7 +227,7 @@ describe("a flow's bar", () => {
     expect(code("components/press/Flow.tsx")).toMatch(/const look = \(\) => setUnder\(body\.scrollTop > 0\);/);
   });
   it("is over his notes", () => {
-    expect(code("components/hostile/Notes.tsx")).toMatch(/<FlowBar onClose=\{onLeave\} label=\{leaveLabel\} \/>\s*<div data-notes="" className="[^"]*overflow-y-auto"/);
+    expect(code("components/hostile/Notes.tsx")).toMatch(/<FlowBar onClose=\{onLeave\} label=\{leaveLabel\} \/>\s*<div data-notes="" className="flow-stands">\s*<Scrolls>/);
   });
 });
 
@@ -242,14 +241,18 @@ describe("the strip that says something happened", () => {
     const [under, tabs] = [Number(rule(".toast-dock").match(/z-index: (\d+)/)?.[1]), Number(readFileSync(path.join(ROOT, "components/Nav.tsx"), "utf8").match(/tabs fixed bottom-0[^"`]*z-(\d+)/)?.[1])];
     expect(under).toBeLessThan(tabs);
   });
+  /* 25 Dec: two of them stood one over the other, a score somebody had waited hours for was a caption, and Undo had gone before a slow thumb got to it. */
+  it("is one at a time, comes down with a finger, and leaves room under the page for one that stays", () => {
+    expect(code("components/ui/Strip.tsx")).toMatch(/joinLine\(setMine/);
+    for (const f of ["components/OfflineNote.tsx", "components/OutboxRetry.tsx", "components/DeleteOwed.tsx", "components/ui/Toast.tsx"]) expect(code(f), f).toMatch(/<Strip\b/);
+    expect(code("components/ui/Toast.tsx")).toMatch(/<Strip now stays look="undo"/);
+    expect(rule(".toast-dock[data-strip] > .toast")).toMatch(/touch-action: none;/);
+    expect(rule(":root:has(.toast[data-stays])")).toMatch(/--nav-clear: /);
+  });
   it("is the same thing at the top edge, the other way up", () => {
     expect(rule('.toast-dock[data-at="top"]')).toMatch(/--behind: -101%; top: 0;/);
     expect(rule('.toast-dock[data-at="top"] > .toast')).toMatch(/border-width: 0 0 2px;/);
     expect(rule('.toast-dock[data-at="top"] > .toast')).not.toMatch(/animation|radius/);
-    /* and where it stands in the recorder, words over their key, the 200 the words ask for across must not become 200 down */
-    expect(rule(".toast-text")).toMatch(/flex: 1 1 200px;/);
-    expect(rule('.toast-dock[data-at="here"] .toast')).toMatch(/flex-flow: column nowrap;/);
-    expect(rule('.toast-dock[data-at="here"] .toast-text')).toMatch(/flex: none;/);
   });
 });
 
@@ -265,13 +268,13 @@ describe("the key", () => {
     const own = SCREENS.filter((f) => code(f).split("\n").some((line) => /tone="quiet"/.test(line) && /"--on"/.test(line)));
     expect(own, "the slot under Record takes one from whoever uses it").toEqual(["components/rep/Minute.tsx"]);
     const given = SCREENS.flatMap((f) => [...code(f).matchAll(/<UnderKey[^>]*?\son=("[^"]*"|\{[^}]*\})/g)].map((m) => m[1]));
-    expect([...new Set(given)]).toEqual(['"var(--royal-ink)"']);
+    expect(given.filter((c) => c !== '"var(--royal-ink)"')).toEqual([]);
   });
   /* Continue went grey under the finger that had just pressed it, on every screen of the results and the first run. Grey is what cannot be pressed yet. */
   it("that was just pressed stays down in its own colour until what comes next is there", () => {
     expect(css).toMatch(/\.key\[data-tone="go"\]\[data-held\] \{ --face: var\(--go\); --on: #fff; \}/);
-    expect(readFileSync("components/press/Flow.tsx", "utf8")).toMatch(/disabled=\{!up \|\| spent\} data-held=\{spent \? "" : undefined\}/);
-    expect(readFileSync("components/press/Walk.tsx", "utf8")).toMatch(/data-held=\{shown\.held \|\| spent === "on" \? "" : undefined\}/);
+    expect(readFileSync("components/press/Flow.tsx", "utf8")).toMatch(/disabled=\{!up \|\| spent\} wants=\{up \? undefined : wants\} data-held=\{spent \? "" : undefined\}/);
+    expect(readFileSync("components/press/Walk.tsx", "utf8")).toMatch(/data-held=\{spent === "on" \? "" : undefined\}/);
   });
 
   it("that cannot be pressed keeps the keyboard's place: it is never disabled in the browser's sense", () => {
@@ -286,7 +289,7 @@ describe("the key", () => {
     expect(busy).toContain('<span class="sr-only">Save</span>');
   });
   it("that opens a page is a real link, inside the app and out of it", () => {
-    expect(html(createElement(KeyLink, { href: "/games", children: "Games" }))).toMatch(/^<a class="key " data-tone="go" href="\/games">Games<span hidden=""><\/span><\/a>$/);
+    expect(html(createElement(KeyLink, { href: "/games", children: "Games" }))).toMatch(/^<a class="key " data-tone="go" href="\/games">Games<span class="coming" aria-hidden="true"><i><\/i><i><\/i><i><\/i><\/span><\/a>$/);
     /* out of it: another kind of address, the app's own on an iPhone among them */
     for (const href of ["mailto:someone@example.com", "com.speakethos.app://"]) expect(html(createElement(KeyLink, { href, children: "Go" }))).toBe(`<a href="${href}" class="key " data-tone="go">Go</a>`);
   });

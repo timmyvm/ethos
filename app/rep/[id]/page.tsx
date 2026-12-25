@@ -2,53 +2,45 @@
 
 import { useRouter } from "next/navigation";
 import { use, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
-import { AudioScrubber } from "@/components/AudioScrubber";
-import { Demos } from "@/components/demos/Demos";
 import { OnKey } from "@/components/demos/OnKey";
 import { StoredVerdict } from "@/components/hostile/StoredVerdict";
 import { Paywall } from "@/components/LazyPaywall";
 import type { PaywallAsk } from "@/components/Paywall";
 import { PresenceCard } from "@/components/PresenceCard";
-import { Key, KeyLink } from "@/components/press/Key";
-import { Line } from "@/components/press/Line";
+import { useTakeSound } from "@/components/press/Player";
+import { KeyLink } from "@/components/press/Key";
 import { Came, RepResult, type ResultView } from "@/components/RepResult";
-import { OneGroove } from "@/components/result/OneGroove";
-import { LinkRow } from "@/components/settings/Rows";
+import { TakeRecord } from "@/components/result/TakeRecord";
 import { useTakeAudio } from "@/components/TakeAudio";
 import { MatchCheck } from "@/components/tester/MatchCheck";
 import { TesterPaused } from "@/components/tester/TesterPaused";
-import { ErrorLine, ErrorState } from "@/components/ui/ErrorState";
+import { Confirm, RedRow } from "@/components/ui/Confirm";
+import { ErrorState, useStuck } from "@/components/ui/ErrorState";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { Skeleton, SkeletonRegion } from "@/components/ui/Skeleton";
-import { UndoToast } from "@/components/ui/Toast";
-import { lessonById } from "@/content/lessons";
 import { fetchProfile, fetchRep, fetchRepSpine, heldReps, heldSpine, repAudioUrl, type RepRow, type StoredRep } from "@/lib/client-data";
+import type { CoachOutput } from "@/lib/coach";
 import { dayKey } from "@/lib/days";
-import { clock } from "@/lib/glance";
-import { beginGoing, refuse, stopGoing } from "@/lib/going";
+import { backRetraces, goBack } from "@/lib/back";
+import { beginGoing } from "@/lib/going";
 import { hostileRecordOf } from "@/lib/hostile";
 import { repairsFromScore } from "@/lib/index-score";
 import { parsePracticeId } from "@/lib/lesson-progress";
-import { grooveFor, skillFor, skillOf } from "@/lib/life";
-import { readable, readFailure, withTimeout } from "@/lib/load";
-import { TODAYS_PRACTICE, recordingName, recordingTopic } from "@/lib/log";
+import { grooveFor } from "@/lib/life";
+import { readable, withTimeout } from "@/lib/load";
+import { NO_TOPIC, TODAYS_PRACTICE, recordingName, recordingTopic } from "@/lib/log";
 import { computeMetrics, isScorable, substance, type StarCount } from "@/lib/metrics";
 import { placeOf } from "@/lib/on-record";
-import { plainRead, tracedStrength } from "@/lib/plain-read";
+import { plainRead } from "@/lib/plain-read";
 import { poolHere } from "@/lib/pool";
 import { fromRow } from "@/lib/presence";
-import { deleteRecording } from "@/lib/recording-delete";
-import { topicFromLessonId } from "@/lib/rep-config";
-import { resultLine } from "@/lib/result-line";
-import { modById } from "@/lib/stress-mods";
+import { againHref, topicFromLessonId } from "@/lib/rep-config";
 import { needsSupport } from "@/lib/support-line";
 import { pausedTester, scoreSnapshot, showsMatchCheck, storedSnapshotInput } from "@/lib/tester";
 import { useTester } from "@/lib/tester-client";
-import { withFrom } from "@/lib/back-from";
 import { curly } from "@/lib/typeset";
 import { shownSupply } from "@/lib/upgrade";
-import { useOnline } from "@/lib/use-online";
+import { useOnSale } from "@/lib/use-on-sale";
 import { usePaywallReturn } from "@/lib/use-paywall-return";
 
 /** Where back goes, on every state of this screen: the Log, Today when Today's
@@ -83,33 +75,20 @@ interface Kept { rep: RepRow; place: Stored["place"] }
 /** That row as a stored one, with none of its words. */
 const wordless = (rep: RepRow): StoredRep => ({ ...rep, transcript: "", focus: null, strength: null, supply: null, audio_path: null, xp_multiplier: 1, boss_topic_id: null, accuracy: null, capture_mode: "voice", delivery_metrics: null, presence_score: null, delivery_moments: null });
 
-/** What it was about, what was practised, and the day. */
-function aboutOf(rep: RepRow) {
-  const practice = parsePracticeId(rep.lesson_id);
-  const lesson = practice ? lessonById(practice.lessonId) : null;
-  /* What the Log's row called it (#506), and under it what was practised, unless the lesson's row says it or it would only repeat the title. "Today's practice" is for a row that has no day over it. */
+/** The day it was, with the game or the boss it was made for, and what it was about. */
+function Head({ rep, back }: { rep: RepRow; back: { href: string; label: string } }) {
+  /* What the Log's row called it (#506). "Today's practice" is for a row that has no day over it, and "Recording" is what all of them are. */
   const title = recordingTopic(rep, poolHere());
   const name = recordingName(rep);
-  /* the day it was, and the year where it is not this one, as the Log's row says it */
   const made = new Date(rep.created_at);
+  /* the year where it is not this one, as the Log's row says it */
   const date = made.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", ...(made.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) });
-  return { practice, lesson, date, title: curly(title), under: lesson || name === title || name === "Recording" || name === TODAYS_PRACTICE ? undefined : curly(name) };
+  const under = parsePracticeId(rep.lesson_id) || [title, NO_TOPIC, TODAYS_PRACTICE].includes(name) ? null : name;
+  return <ScreenHeader eyebrow={under ? `${date}, ${curly(under)}` : date} title={curly(title)} back={back} />;
 }
-/** That, over its page, and what made it harder, with what that multiplied on one that paid (#510). */
-function Head({ rep, times = null, back }: { rep: RepRow; times?: number | null; back: { href: string; label: string } }) {
-  const { date, title, under } = aboutOf(rep);
-  const mods = rep.mods ?? [];
-  return (
-    <>
-      <ScreenHeader eyebrow={date} title={title} subtitle={under} back={back} />
-      {mods.length ? <p className="num-note" style={{ marginTop: 4 }}>{mods.map((m) => modById(m)?.name ?? m).join(", ")}{times === null ? "" : `. ×${times} XP`}</p> : null}
-    </>
-  );
-}
-/** The groove it is, and how long: at the right of its number. */
-const Beside = ({ rep, groove, place, best }: { rep: RepRow; groove: ReturnType<typeof grooveFor>; place: Stored["place"]; best: boolean }) => (
-  <OneGroove groove={groove} no={place?.no} best={best} size="min(132px, 33vw)" label={`Its groove, ${clock(rep.duration_s)}${groove.nicks.length ? `, with ${groove.nicks.length} white mark${groove.nicks.length === 1 ? "" : "s"}` : ""}`}><b style={{ font: "800 16cqw/1 var(--font-lexend)", letterSpacing: "-0.005em" }}>{clock(rep.duration_s)}</b></OneGroove>
-);
+
+type Judged = CoachOutput["dimensions"];
+const inPlainWords = (all: Judged): Judged => Object.fromEntries(Object.entries(all).map(([key, d]) => [key, { ...d, citedMoment: plainRead(d.citedMoment ?? ""), improve: plainRead(d.improve ?? "") }])) as Judged;
 
 /** A stored row as a result. What was kept is what is shown: nothing is scored again. */
 function viewOf(rep: StoredRep): ResultView {
@@ -140,8 +119,8 @@ function viewOf(rep: StoredRep): ResultView {
     metrics,
     tier1: dims?.tier1 ?? { pause: 0, fillers: 0, pace: 0, range: 0 },
     anchors: dims?.anchors ?? { hedgeCount: 0, restartCount: 0 },
-    /* A stored pair shows only while it still passes the checks any pair must (#429), and a stored read keeps its text with the app's own pause labels in plain words (#484): what went well shows only the sentences that trace to a number or a quote. */
-    coach: rep.focus && dims?.tier2 ? { focus: plainRead(rep.focus), strength: tracedStrength(plainRead(rep.strength ?? "")), supply: shownSupply(rep.supply, rep.transcript), coachLine: "", dimensions: dims.tier2 } : null,
+    /* A stored pair shows only while it still passes the checks any pair must (#429), and what the coach said of each of the four keeps its text with the app's own names for a pause in plain words (#484). */
+    coach: rep.focus && dims?.tier2 ? { focus: rep.focus, strength: "", supply: shownSupply(rep.supply, rep.transcript), coachLine: "", dimensions: inPlainWords(dims.tier2) } : null,
     ethosIndex: rep.ethos_index,
     accuracy: rep.accuracy,
     capped: dims?.capped === true,
@@ -170,6 +149,8 @@ export default function RepDetail({ params, searchParams }: { params: Promise<{ 
   /** Its read failed: unknown for good, drawn open, never walled. */
   const [planFailed, setPlanFailed] = useState(false);
   const [paywall, setPaywall] = useState<PaywallAsk | null>(null);
+  const onSale = useOnSale();
+  const stuck = useStuck(failed, stored !== null);
   const take = useTakeAudio(stored?.audio ?? null, stored?.rep?.duration_s ?? 0);
   /* A friend testing the scores can answer, or change, the question about any recording here. */
   const tester = useTester();
@@ -190,34 +171,23 @@ export default function RepDetail({ params, searchParams }: { params: Promise<{ 
   }, [load]);
 
   /*
-   * Deleted is off every screen at once, written down (lib/going.ts), and offered back here for
-   * a few seconds. It goes when the offer does, or when they leave it standing: another page, or
-   * the phone put away, which may be the last this page ever hears. An answer that comes once
-   * they are somewhere else moves nobody: a no is the strip's to say then (components/DeleteOwed.tsx).
+   * Deleted is off every screen at once and written down (lib/going.ts), and offered back in the
+   * Log, on the strip over the tabs (components/result/JustDeleted.tsx): this page is of
+   * something that is not there any more. Once the question has gone the page follows it, a step
+   * back where the Log was under it.
    */
-  const [gone, setGone] = useState<"offered" | "going" | null>(null);
-  const [stays, setStays] = useState<string | null>(null);
-  const here = useRef(false);
-  const online = useOnline();
-  const finish = useRef(async () => {});
-  finish.current = async () => {
-    if (gone !== "offered") return;
-    setGone("going");
-    const r = await deleteRecording(id);
-    /* with no internet the Log may not open, and what stands here is what they need to know */
-    if (r.ok || r.owed) return here.current && navigator.onLine !== false ? router.replace(back.href) : undefined;
-    if (!here.current) return refuse(id);
-    setGone(null);
-    setStays(r.error);
-  };
+  const [asks, setAsks] = useState(false);
+  const yes = useRef(false);
   useEffect(() => {
-    here.current = true;
-    const leave = () => void finish.current();
-    const away = () => { if (document.visibilityState === "hidden") leave(); };
-    window.addEventListener("pagehide", leave);
-    document.addEventListener("visibilitychange", away);
-    return () => { here.current = false; window.removeEventListener("pagehide", leave); document.removeEventListener("visibilitychange", away); leave(); };
-  }, [id]);
+    if (asks || !yes.current) return;
+    if (backRetraces(BACK.href)) goBack(); else router.replace(BACK.href);
+  }, [asks, router]);
+  const remove = async () => {
+    take.pause();
+    yes.current = true;
+    beginGoing(id, stored?.rep?.client_id ?? null, stored?.rep ?? undefined);
+    return null;
+  };
 
   /* Opened from Today's Answer (#402): the question comes into view once it is there, and is brought back whenever the arriving page moves it, until they move the page themselves. */
   useEffect(() => {
@@ -249,14 +219,15 @@ export default function RepDetail({ params, searchParams }: { params: Promise<{ 
   const beaten = !heavy && !!stored?.place?.beaten;
   const groove = useMemo(() => (rep ? grooveFor({ ...rep, beaten }) : null), [rep, beaten]);
 
-  if (failed) return <main className={PAGE}>{kept ? <Head rep={kept.rep} back={back} /> : <ScreenHeader title="Recording" eyebrow={HELD} back={back} />}<ErrorState className="mt-4" {...readFailure("This recording")} onRetry={() => void load()} /></main>;
+  /* A page of its own, so nothing stands over it: what it was of is not known, or is not the point. */
+  if (stuck) return <main className={PAGE}><ErrorState page {...stuck} back={back} title="This recording didn’t load" body="It’s safe, and still in your Log." where="A recording" onRetry={load} /></main>;
   if (stored === null) {
     return (
-      <main className={PAGE}>
+      <main className={PAGE} data-stored="waits">
         {/* The header is drawn for real, so the way back works while it reads. */}
-        {kept ? <Head rep={kept.rep} back={back} /> : <ScreenHeader title="Recording" back={back} eyebrow={<span className="block py-1"><Skeleton className="h-3 w-36" /></span>} />}
-        {kept && kept.rep.ethos_index !== null ? <CameThen {...kept} /> : null}
-        <Bones score={!kept || kept.rep.ethos_index === null} />
+        {kept ? <Head rep={kept.rep} back={back} /> : <ScreenHeader title={<Skeleton type="large-title" lines={["17rem", "9rem"]} />} back={back} eyebrow={<Skeleton type="" lines={["9rem"]} />} />}
+        {kept ? <CameThen {...kept} /> : null}
+        <Bones top={!kept} />
       </main>
     );
   }
@@ -269,86 +240,71 @@ export default function RepDetail({ params, searchParams }: { params: Promise<{ 
       </main>
     );
   }
-  if (gone) {
-    return (
-      <main className={`flex min-h-dvh flex-col ${PAGE}`} data-deleted="">
-        <ScreenHeader title="Deleted" eyebrow={HELD} back={back} />
-        <p className="text-read mt-2 text-ink-2" style={{ textWrap: "pretty" }}>Its words, its numbers and its groove are gone. If it was your only one that day, the day goes too. You keep the XP and coins it earned.{online ? null : " You’re offline, so our copy goes when you’re back."}</p>
-        {/* the line it was, with nobody's voice in it */}
-        <div className="flex flex-1 flex-col justify-center pb-24" aria-hidden="true">
-          <div className="relative z-[1] flex justify-end pr-1" style={{ marginBottom: -23 }}><Demos pose="neutral" size="min(150px, 19dvh)" /></div>
-          <Line bars={[]} to={0} height={40} />
-        </div>
-        {gone === "offered" ? <UndoToast message="Recording deleted" onUndo={() => { stopGoing(id); setGone(null); }} onDone={() => void finish.current()} /> : null}
-      </main>
-    );
-  }
 
-  const { practice, lesson } = aboutOf(rep);
-  const skill = skillFor(rep.lesson_id);
   const delivery = fromRow(rep.delivery_metrics);
   /* the verdict on a round of Hostile Q&A is filed on its opening */
   const round = hostileRecordOf(rep.round);
   const upsell = () => setPaywall({ reason: "Delivery readout · premium", headline: "See what the camera measured", first: "video" });
-  const goes = () => { take.pause(); setStays(null); beginGoing(id, rep.client_id ?? null, rep); setGone("offered"); window.scrollTo(0, 0); };
   return (
     /* The tab bar stays, with the Log lit (#442). */
     <main className={PAGE} data-stored="">
-      <Head rep={rep} times={rep.stars > 0 && !heavy ? rep.xp_multiplier : null} back={back} />
+      <Head rep={rep} back={back} />
       {take.element}
       <RepResult
         result={view}
         topic={topicFromLessonId(rep.lesson_id)}
         take={take}
-        best={!!stored.place?.best}
+        groove={groove}
+        no={stored.place?.no}
+        best={!heavy && !!stored.place?.best}
         beaten={beaten}
+        again={<KeyLink tone="plain" size="s" href={againHref(rep.lesson_id)}>Say it again</KeyLink>}
         verdict={round ? <StoredVerdict record={round} id={rep.id} /> : null}
-        beside={view.scorable ? <Beside rep={rep} groove={groove} place={stored.place} best={!heavy && !!stored.place?.best} /> : null}
-        player={stored.audio ? <AudioScrubber take={take} durationS={rep.duration_s} fillers={heavy ? [] : rep.fillers ?? []} pauses={rep.pauses ?? []} bars={resultLine([], groove)} /> : null}
-        sayDoor={<Link href={`/say?from=${encodeURIComponent(`/rep/${rep.id}`)}`} data-say-door="" className="text-link" style={{ display: "inline-block", marginTop: 6 }}>Saved to Say it better</Link>}
         camera={
-          /* The clip lived in the tab that made it and nowhere else: what is left is its numbers and its moments. */
-          !delivery ? null : premium === null && !planFailed ? (
-            <SkeletonRegion label="Loading what the camera saw"><Skeleton className="h-7 w-48" /><Skeleton className="mt-3 h-24 w-full" /></SkeletonRegion>
-          ) : <PresenceCard metrics={delivery} moments={rep.delivery_moments ?? []} premium={premium !== false} videoUrl={null} onUpgrade={upsell} />
+          /* The clip lived in the tab that made it and nowhere else: what is left is its moments, which the sound still has, and its numbers. */
+          !delivery ? null : premium === null && !planFailed ? onSale && (
+            <SkeletonRegion label="Loading what the camera saw"><Skeleton type="text-head" lines={["60%"]} className="mt-8" /><Skeleton type="text-row" lines={["90%", "74%"]} className="mt-3" /></SkeletonRegion>
+          ) : <PresenceCard metrics={delivery} moments={rep.delivery_moments ?? []} premium={premium !== false} take={take} onUpgrade={upsell} />
+        }
+        under={
+          <>
+            {/* A friend's question about this one, once everything it is about has been read. */}
+            {!heavy && rep.client_id && showsMatchCheck({ tester, scorable: rep.ethos_index !== null, clientId: rep.client_id }) ? <MatchCheck key={rep.client_id} clientId={rep.client_id} repId={rep.id} scores={scoreSnapshot(storedSnapshotInput(rep), rep.presence_score, "log")} className="mt-7" /> : null}
+            {!heavy && pausedTester(tester) && rep.ethos_index !== null ? <TesterPaused back={`/rep/${rep.id}`} className="mt-7" /> : null}
+            <div className="mt-5" data-delete="">
+              <RedRow onPress={() => setAsks(true)}>Delete this recording</RedRow>
+            </div>
+          </>
         }
       />
-      {/* The practice it was, to do again: never under words like those. */}
-      {lesson && practice && !heavy ? <div style={{ marginTop: 22 }}><LinkRow href={withFrom(`/lessons/${lesson.id}`, "log")} label={lesson.title} note={`${skill ? `${skillOf(skill).name}, p` : "P"}ractice ${practice.practice} of ${lesson.practices.length}`} /></div> : null}
-      {/* A friend's question about this one, once everything it is about has been read. */}
-      {!heavy && rep.client_id && showsMatchCheck({ tester, scorable: rep.ethos_index !== null, clientId: rep.client_id }) ? <MatchCheck key={rep.client_id} clientId={rep.client_id} repId={rep.id} scores={scoreSnapshot(storedSnapshotInput(rep), rep.presence_score, "log")} className="mt-7" /> : null}
-      {!heavy && pausedTester(tester) && rep.ethos_index !== null ? <TesterPaused back={`/rep/${rep.id}`} className="mt-7" /> : null}
-      <div style={{ marginTop: 34 }}>
-        {stays ? <ErrorLine onRetry={goes} className="mb-3">{stays}</ErrorLine> : null}
-        <Key tone="plain" danger data-delete="" onClick={goes}>Delete this recording</Key>
-      </div>
+      {asks ? <Confirm title="Delete this recording?" line="Its sound, its words and its number go, and its groove comes off your record." action="Delete it" onYes={remove} onClose={() => setAsks(false)} /> : null}
       {paywall ? <Paywall {...paywall} onClose={() => setPaywall(null)} /> : null}
     </main>
   );
 }
 
-/** Its number and its groove, before its words are there. */
+/** Its number and its groove, before its words are there: the page is laid out as it will be, and the sound is still being asked for. */
 function CameThen({ rep, place }: Kept) {
   const view = useMemo(() => viewOf(wordless(rep)), [rep]);
   const beaten = !!place?.beaten;
   const groove = useMemo(() => grooveFor({ ...rep, beaten }), [rep, beaten]);
-  return <Came waits result={view} topic={topicFromLessonId(rep.lesson_id)} best={!!place?.best} beaten={beaten} more={null} plain={false} beside={view.scorable ? <Beside rep={rep} groove={groove} place={place} best={!!place?.best} /> : null} />;
+  const none = useTakeAudio(null, rep.duration_s);
+  const sound = useTakeSound(none, rep.duration_s);
+  return <Came waits result={view} topic={topicFromLessonId(rep.lesson_id)} best={!!place?.best} beaten={beaten} record={<TakeRecord waits take={none} sound={sound} groove={groove} seconds={rep.duration_s} no={place?.no} />} />;
 }
 
-/** Its shape while it is on its way: the stars, the number and the groove where the phone has none of them, then the player and the words. */
-function Bones({ score }: { score: boolean }) {
+/** The shape of what is on its way: the number and the record where the phone has neither, then the words and a row for each number. */
+function Bones({ top }: { top: boolean }) {
   return (
     <SkeletonRegion label="Loading this recording">
-      {score ? (
-        <div className="flex items-start justify-between" style={{ marginTop: 18 }}>
-          <div><Skeleton className="h-[34px] w-[112px]" /><Skeleton className="mt-3 h-[76px] w-[168px]" /><Skeleton className="mt-3 h-4 w-44" /></div>
-          <Skeleton className="size-[min(132px,33vw)]" rounded="rounded-full" />
+      {top ? (
+        <div className="take-top">
+          <div className="min-w-0"><Skeleton type="huge" lines={["8.5rem"]} /><Skeleton type="take-under" lines={["9rem", "4rem"]} className="mt-2" /></div>
+          <span className="take-record" aria-hidden="true"><span className="tr-disc" /></span>
         </div>
       ) : null}
-      <Skeleton className="mt-9 h-6 w-36" />
-      <Skeleton className="mt-6 h-[50px] w-full" />
-      <Skeleton className="mt-12 h-6 w-36" />
-      {[94, 86, 97, 78, 91, 54].map((w, i) => <span key={i} className="block" style={{ width: `${w}%` }}><Skeleton className="mt-3.5 h-4 w-full" /></span>)}
+      <div className="take-said"><Skeleton type="words" lines={["94%", "86%", "97%", "78%", "91%", "54%"]} /></div>
+      <div className="take-rows">{["5rem", "6rem", "5.4rem", "3.6rem"].map((w) => <span key={w} className="go-row"><Skeleton type="" lines={[w]} /></span>)}</div>
     </SkeletonRegion>
   );
 }

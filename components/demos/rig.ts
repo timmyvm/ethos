@@ -11,6 +11,9 @@
  * nothing, and the moving is CSS on the named groups (demos.css): d-tail,
  * d-body, d-arm-l, d-arm-r, d-head, d-ear-l, d-ear-r, d-brows, d-eye, d-pupil,
  * and one group per mouth shape, so talking is one attribute changing.
+ *
+ * What he does when he is pressed (poke.ts) is in the drawing too, and not shown:
+ * the other pair of eyes, two lids to frown with, and where a finger is on him.
  */
 
 import { ROUND, tailMarkup } from "./tail";
@@ -49,6 +52,8 @@ interface Arm {
   fold?: boolean;
   /** which way his fingers run, in degrees, on a paw that holds something or leans on it */
   grip?: number;
+  /** the paw lies flat on the edge of something, its underside on it */
+  flat?: boolean;
 }
 interface Tail {
   a: Pt;
@@ -60,6 +65,10 @@ interface PoseSpec {
   tail?: Tail;
   /** curled up on the floor with his tail for a pillow, in place of standing */
   curled?: boolean;
+  /** and with his stopwatch held to him */
+  hugs?: boolean;
+  /** sat on the floor with his legs out in front of him, the soles of his feet to us */
+  sat?: boolean;
   arms?: { l?: Arm; r?: Arm };
   /** arms that pass in front of the head (a mic, a paw on the chin) */
   late?: { l?: Arm; r?: Arm; under?: string; over?: string };
@@ -68,14 +77,19 @@ interface PoseSpec {
   /** worn on the head, tilting with it */
   crown?: string;
   head?: number;
+  /** his head is this much lower: his weight is on his paws */
+  low?: number;
   ears?: number;
   brow?: number;
   browTilt?: number;
+  /** the brow on our right goes up this much further, by itself */
+  arch?: number;
   look?: Pt;
   lid?: number;
   lidTilt?: number;
   cheek?: number;
-  eyes?: "open" | "happy" | "shut";
+  /** open, two happy lines, shut, or screwed up tight with laughing */
+  eyes?: "open" | "happy" | "shut" | "tight";
   mouth?: MouthName;
   /** what a round coin shows of this one, where a paw or a prop would be cut off by the usual one */
   bust?: string;
@@ -85,8 +99,13 @@ const REST: { l: Arm; r: Arm } = {
   l: { s: [150, 288], e: [108, 322], p: [126, 362] },
   r: { s: [250, 288], e: [292, 322], p: [274, 362] },
 };
-const TAIL_UP: Tail = { a: [240, 384], b: [330, 404], c: [394, 340], d: [352, 262] };
-const TAIL_LOW: Tail = { a: [236, 392], b: [334, 414], c: [406, 376], d: [370, 302] };
+/* Out of the small of his back, down behind his leg and up again beside him. So what is seen at his hip, wherever no arm hangs over it, is his own back going on into a tail. */
+const TAIL_UP: Tail = { a: [214, 330], b: [262, 442], c: [408, 407], d: [352, 262] };
+const TAIL_LOW: Tail = { a: [214, 334], b: [268, 431], c: [417, 408], d: [368, 302] };
+/** along the floor beside him with its end up, for somebody who has sat down in a hurry */
+const TAIL_FLOOR: Tail = { a: [214, 330], b: [270, 412], c: [396, 411], d: [374, 350] };
+/** flat out along the floor, with nothing in it either */
+const TAIL_FLAT: Tail = { a: [214, 330], b: [262, 408], c: [346, 394], d: [374, 388] };
 /** round in front of him, where he has put his head down on it */
 const TAIL_PILLOW: Tail = { a: [396, 372], b: [372, 412], c: [250, 392], d: [94, 396] };
 
@@ -95,6 +114,8 @@ const TAIL_PILLOW: Tail = { a: [396, 372], b: [372, 412], c: [250, 392], d: [94,
 /** the counter's window, with a number in it */
 const reads = (n: number, name = "") => `<rect x="236" y="303" width="50" height="42" rx="9" fill="#fff"/><text${name} x="261" y="337.5" text-anchor="middle" style="font:800 37px var(--font-lexend),system-ui,sans-serif" fill="#3a3633">${n}</text>`;
 const NOUGHT = reads(0, ` class="d-count"`);
+/** the arm he has free, across him and over the counter: what somebody pressing him finds (poke.ts, "caught") */
+const COVERS: Arm = { s: [152, 292], e: [172, 376], p: [271, 305] };
 /** a tally counter: a window with the count in it, and a thumb on the plunger. One click for each thing he counts. */
 const COUNTER = `<g transform="translate(8 -22) rotate(-9 262 320)"><g class="d-plunge"><rect x="249" y="272" width="26" height="24" rx="7" fill="#FFC53D"/><rect x="266" y="272" width="9" height="24" rx="4" fill="#E09E00"/></g><rect x="222" y="288" width="80" height="72" rx="22" fill="#2B66FF"/><path d="M284 288h-4a22 22 0 0 1 22 22v28a22 22 0 0 1-22 22h-6a22 22 0 0 0 22-22v-28a22 22 0 0 0-12-19.6z" fill="#1C49C4"/>${NOUGHT}</g><ellipse cx="250" cy="346" rx="15" ry="12" fill="${BASE.dark}" transform="rotate(-28 250 346)"/>`;
 const MIC = `<g transform="translate(286 306) rotate(-40) scale(1.18) translate(-232 -332)"><rect x="224" y="286" width="16" height="66" rx="8" fill="#3B4653"/><rect x="214" y="246" width="36" height="46" rx="18" fill="#8894A3"/><path d="M214 262h36M214 274h36" stroke="#6D7988" stroke-width="4"/><rect x="211" y="284" width="42" height="9" rx="4.5" fill="#FFC53D"/></g>`;
@@ -103,9 +124,41 @@ const WATCH = `<g transform="translate(313 272) rotate(9)"><rect x="-11" y="-75"
 const PHONES = `<path d="M70 150 C60 10 340 10 330 150" fill="none" stroke="#2B66FF" stroke-width="17" stroke-linecap="round"/><path d="M84 96 C108 26 292 26 316 96" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="5" stroke-linecap="round"/><rect x="38" y="118" width="46" height="84" rx="22" fill="#1C49C4"/><rect x="48" y="118" width="36" height="84" rx="18" fill="#2B66FF"/><rect x="316" y="118" width="46" height="84" rx="22" fill="#1C49C4"/><rect x="316" y="118" width="36" height="84" rx="18" fill="#2B66FF"/>`;
 const HAT = `<path d="M112 86 C112 6 288 6 288 86Z" fill="#FFC21A"/><path d="M232 30 C266 38 288 60 288 86 H262 C262 62 252 42 232 30Z" fill="#E09E00"/><path d="M184 20 q0 -8 8 -8 h16 q8 0 8 8 v58 h-32z" fill="#FFD75E"/><path d="M92 80 h216 q14 0 14 11 q0 11 -14 11 H92 q-14 0 -14 -11 q0 -11 14 -11z" fill="#FFC21A"/><path d="M78 91 h244 q0 11 -14 11 H92 q-14 0 -14 -11z" fill="#E09E00"/>`;
 const CONE = `<g transform="translate(20 340)"><path d="M34 6 q6 -8 12 0 l20 74 H14z" fill="#2B66FF"/><path d="M27 32 h26 l5 18 H22z" fill="#fff"/><path d="M46 6 l20 74 H50 L40 2 q4 0 6 4z" fill="#1C49C4"/><path d="M44 32 h9 l5 18 H48z" fill="#D9E4FF"/><rect x="0" y="78" width="80" height="14" rx="7" fill="#2B66FF"/><path d="M0 87 h80 q-1 5 -7 5 H7 q-6 0 -7 -5z" fill="#1C49C4"/></g>`;
+/** the lead of his headphones, out of the cup on the far side, across him, and up to the paw that has the end of it */
+const LEAD = `<path class="d-lead" d="M60 176C46 300 88 402 196 402C262 402 296 388 312 360" fill="none" stroke="#1C49C4" stroke-width="10" stroke-linecap="round"/>`;
+/** and that end: a plug, and it is not in anything */
+const PLUG = `<g transform="translate(340 324) rotate(21) scale(1.1)"><rect x="-7" y="34" width="14" height="26" rx="6" fill="#1C49C4"/><rect x="-18" y="-22" width="36" height="66" rx="11" fill="#2B66FF"/><path d="M8-22a11 11 0 0 1 10 11v44a11 11 0 0 1-11 11H2A11 11 0 0 0 10 33v-44A11 11 0 0 0 4-21.400z" fill="#1C49C4"/><path d="M-9-30v-44q0-5 4-8l5-5 5 5q4 3 4 8v44z" fill="#FFC53D"/><path d="M2-85l3 3q4 3 4 8v44H2z" fill="#E09E00"/><path d="M-9-62H9M-9-46H9" stroke="#2A1310" stroke-width="4.5"/><rect x="-21" y="-33" width="42" height="13" rx="6.5" fill="#8FB0FF"/></g>`;
+/** a letter, sealed with the same gold as the things he is lent */
+const LETTER = `<rect x="122" y="276" width="156" height="104" rx="13" fill="#2B66FF"/><path d="M265 276a13 13 0 0 1 13 13v78a13 13 0 0 1-13 13H135q-5 0-9-3.600H252a13 13 0 0 0 13-13z" fill="#1C49C4"/><path d="M126.500 279.500Q130 276 135 276H265Q270 276 273.500 279.500L212 332Q200 342 188 332Z" fill="#8FB0FF"/><path d="M131 374l44-38M269 374l-44-38" stroke="#1C49C4" stroke-width="6" stroke-linecap="round"/><circle cx="200" cy="332" r="17.500" fill="#FFC53D"/><path d="M206 315.600a17.500 17.500 0 0 1 0 32.800 22 22 0 0 0 0-32.800z" fill="#E09E00"/>`;
+/** and the same letter with its flap up, and nothing in it */
+const OPENED = `<path d="M124 320l64-52q12-9 24 0l64 52z" fill="#8FB0FF"/><path d="M276 320l-64-52q-6-4.500-12-4.500 4 2 6 4l58 52.500z" fill="#6E95FF"/><rect x="122" y="310" width="156" height="104" rx="13" fill="#153A9E"/><path d="M122 316l64 44q14 9 28 0l64-44v85a13 13 0 0 1-13 13H135a13 13 0 0 1-13-13z" fill="#2B66FF"/><path d="M278 316v85a13 13 0 0 1-13 13H135q-5 0-9-3.600H252a13 13 0 0 0 13-13v-72.500z" fill="#1C49C4"/>`;
 const ZZZ = `<g class="d-zzz" fill="none" stroke="#8FA9E3" stroke-linecap="round" stroke-linejoin="round"><path d="M304 186h18l-18 23h18" stroke-width="7.5"/><path d="M338 136h25l-25 32h25" stroke-width="9"/></g>`;
 
 /* ------------------------------------------------------------------ poses */
+
+/** curled up, a coin has all of him, with the night over him */
+const NIGHT = "-34 62 484 484";
+/** `leaning`: how far down his drawing the keys he leans on begin, which is where the undersides of his paws are, and the middle of each paw. */
+const LEANS = { edge: 344, l: 80, r: 320 } as const;
+
+/*
+ * One picture of him means one thing, on every page. On a page of his own he is as tall as
+ * the room, 326 at the most, and stands on the key (OnKey.tsx).
+ *
+ *   nothing yet, or resting (an empty Log, no rounds, a limit)                           asleep
+ *   a reminder that is off, and one that is on                                           snoozing, clock
+ *   something did not reach him (a page, a word, a payment, no signal, a blocked mic)    unplugged
+ *   a letter, on its way or run out                                                      letter, and with `open`
+ *   it is not there                                                                      peek
+ *   he is waiting for you to talk, and while you do                                      waiting, listen
+ *   good news, and a small good thing                                                    celebrate, pleased
+ *   hello, and goodbye                                                                   hello
+ *   he is working something out                                                          think
+ *   the boss, and Hostile                                                                focused, or leaning on two keys; then beaten (you won) or smug (you did not)
+ *   he counts, and nothing else                                                          count
+ *
+ * Asleep is never a fault. Nothing here is sad, and nothing here is disappointed in anybody.
+ */
 
 const POSES = {
   /** at ease, looking a little to his left, where the bubble is */
@@ -133,6 +186,8 @@ const POSES = {
   },
   /** headphones on, eyes shut: he is listening */
   listen: { eyes: "shut", head: 4, brow: 5, crown: PHONES, arms: REST },
+  /** and before they have said a word: the same headphones, his eyes open and on them */
+  waiting: { look: [0, 2], brow: 7, ears: 3, crown: PHONES, arms: REST },
   mic: {
     mouth: "open", head: -3, look: [3, 0], brow: 5, arms: { l: REST.l },
     late: { under: MIC, r: { s: [250, 290], e: [306, 356], p: [292, 300], fold: true, grip: 38 } },
@@ -143,6 +198,11 @@ const POSES = {
   },
   /** the boss, Hostile Q&A: he means it */
   focused: { lid: 0.27, lidTilt: 5, browTilt: 8, brow: -5, mouth: "smirk", look: [4, 4] },
+  /** the same, leaning over the two keys in front of him with a paw flat on the edge of each (`LEANS`). All of him is there behind them. */
+  leaning: {
+    lid: 0.27, lidTilt: 5, browTilt: 8, brow: -5, mouth: "smirk", look: [0, 3], low: 15, ears: 2, tail: TAIL_FLAT,
+    arms: { l: { s: [152, 296], e: [62, 278], p: [LEANS.l, LEANS.edge - 15], flat: true }, r: { s: [248, 296], e: [338, 278], p: [LEANS.r, LEANS.edge - 15], flat: true } },
+  },
   proud: { cheek: 0.55, brow: 4 },
   /** looking down at his own tail, waiting for it to do something */
   peek: { look: [11, 10], head: 5, brow: 3, mouth: "flat" },
@@ -150,12 +210,45 @@ const POSES = {
   pleased: { eyes: "happy", mouth: "open", brow: 9, ears: 3 },
   /** hard hat on, watching the cone: something is being made */
   build: { crown: HAT, brow: -16, look: [-6, 6], arms: REST, late: { over: CONE } },
+  /** you beat him: his feet have gone from under him, his paws are up, and he thinks it is funnier than you do */
+  beaten: {
+    bust: "-2 34 404 404", sat: true, tail: TAIL_FLOOR, eyes: "tight", mouth: "open", head: -7, brow: 10, browTilt: -34, ears: 13,
+    arms: { l: { s: [150, 296], e: [44, 350], p: [24, 232], palm: true }, r: { s: [250, 296], e: [356, 350], p: [376, 232], palm: true } },
+  },
+  /** you did not: his arms are folded, and one brow has gone up by itself */
+  smug: {
+    lid: 0.2, lidTilt: 1, brow: -2, browTilt: 4, arch: 26, mouth: "smirk", head: 4, look: [5, 5], ears: -2, arms: {},
+    late: { l: { s: [150, 290], e: [112, 344], p: [262, 338], fold: true }, r: { s: [250, 290], e: [290, 336], p: [136, 316], fold: true, grip: -8 } },
+  },
+  /** something did not reach him: he has found the end of his own headphones, and it is not in anything */
+  unplugged: {
+    tail: TAIL_FLAT, crown: PHONES, look: [11, 8], head: 7, brow: 6, arch: 12, mouth: "flat", over: LEAD, arms: { l: REST.l },
+    late: { under: PLUG, r: { s: [250, 290], e: [302, 390], p: [333, 334], fold: true, grip: 84 } },
+  },
+  /** a letter, held to his chest in both paws */
+  letter: {
+    look: [0, 2], brow: 9, arms: {},
+    late: { under: LETTER, l: { s: [150, 290], e: [92, 352], p: [136, 356], fold: true, grip: 96 }, r: { s: [250, 290], e: [308, 352], p: [264, 356], fold: true, grip: 84 } },
+  },
+  /** the same letter, looked into: `letter` with `open` (Demos.tsx) */
+  opened: {
+    look: [0, 13], brow: 10, browTilt: -8, mouth: "flat", arms: {},
+    late: { under: OPENED, l: { s: [150, 290], e: [92, 366], p: [132, 386], fold: true, grip: 96 }, r: { s: [250, 290], e: [308, 366], p: [268, 386], fold: true, grip: 84 } },
+  },
   /** nothing here, so he has curled up: his head on his own tail */
-  asleep: { bust: "-26 128 330 330", curled: true, eyes: "shut", mouth: "smirk", brow: -6, head: -5, ears: 9, late: { over: ZZZ } },
+  asleep: { bust: NIGHT, curled: true, eyes: "shut", mouth: "smirk", brow: -6, head: -5, ears: 9, late: { over: ZZZ } },
+  /** the same, with his stopwatch in his arms: a reminder that is off. Its hand is where it stopped. */
+  snoozing: { bust: NIGHT, curled: true, hugs: true, eyes: "shut", mouth: "smirk", brow: -6, head: -5, ears: 9, late: { over: ZZZ } },
 } satisfies Record<string, PoseSpec>;
 
 export type DemosPose = keyof typeof POSES;
 export const DEMOS_POSES = Object.keys(POSES) as DemosPose[];
+
+/** Whether his eyes are shut in a pose, and where he looks when they are not: what he turns from when he is pressed (poke.ts). */
+export function eyesOf(name: DemosPose): { shut: boolean; look: Pt } {
+  const { eyes = "open", look = [4, 1] }: PoseSpec = POSES[name];
+  return { shut: eyes !== "open", look: eyes === "open" ? look : [0, 0] };
+}
 
 /** The viewBox for a pose and a crop. */
 export function cropBox(name: DemosPose, crop: DemosCrop = "full"): string {
@@ -209,14 +302,17 @@ function curve(pts: Pt[], open = true): string {
   return d;
 }
 
-function limb(s: Pt, e: Pt, p: Pt, w0: number, w1: number): string {
-  const { L, R } = ribbon((t) => quad(s, e, p, t), (t) => w0 + (w1 - w0) * t, 14);
+/** A limb: from a shoulder round an elbow to a paw, thick at one end and less at the other. The man in the office has the same arms (components/room/art/Man.tsx). */
+export function limb(s: Pt, e: Pt, p: Pt, w0: number, w1: number): string {
+  const { L, R } = ribbon((t) => quad(s, e, p, t), (t) => w0 + (w1 - w0) * t, 8);
   const back = [...R].reverse();
   return `${curve(L)}A${w1 / 2} ${w1 / 2} 0 0 0 ${xy(back[0])}${curve(back, false)}A${w0 / 2} ${w0 / 2} 0 0 0 ${xy(L[0])}Z`;
 }
 
 /* ------------------------------------------------------------------ parts */
 
+/** how far down he has his eyes */
+const EYES = 163;
 const HEAD =
   "M200 46 C278 46 332 92 339 158 C340 170 346 178 358 183 C351 193 343 197 335 198 C337 207 333 215 324 219 C304 252 256 272 200 272 C144 272 96 252 76 219 C67 215 63 207 65 198 C57 197 49 193 42 183 C54 178 60 170 61 158 C68 92 122 46 200 46Z";
 /** the head without its tufts: what the light falls on */
@@ -227,6 +323,11 @@ const LOAF = "M92 430 C74 330 150 236 284 232 C394 230 442 318 438 386 C436 416 
 const THIGH = "M300 430 C276 372 316 316 372 318 C420 320 442 360 438 396 C434 422 420 430 398 430Z";
 const LEG_L = "M142 364 h50 v40 q0 26 -20 26 h-34 q-18 0 -18 -14 q0 -12 20 -16z";
 const LEG_R = "M258 364 h-50 v40 q0 26 20 26 h34 q18 0 18 -14 q0 -12 -20 -16z";
+/** sat down: how much lower all of him is but his feet, and a leg out in front of him with the sole of a foot on the end of it */
+const SAT = 40;
+const SHIN_L = "M158 366C130 368 96 386 92 410C90 426 104 430 124 430H172C192 430 200 420 200 408C198 384 184 366 158 366Z";
+const SHIN_R = "M242 366C270 368 304 386 308 410C310 426 296 430 276 430H228C208 430 200 420 200 408C202 384 216 366 242 366Z";
+const SOLE = "M0-31C20-31 31-17 31 1C31 18 19 28 0 28C-19 28-31 18-31 1C-31-17-20-31 0-31Z";
 const EAR_L = "M80 122 C54 76 50 30 72 16 C94 4 142 28 164 64Z";
 const EAR_R = "M320 122 C346 76 350 30 328 16 C306 4 258 28 236 64Z";
 /** everywhere, for what is cut out of it */
@@ -268,8 +369,8 @@ const CURL = 0.88;
 /** What of him moves on its own: his tail, what he stands on, the rest of him, and what is beside him. Each is a drawing of its own so that a phone can move it without painting it again (Demos.tsx). */
 interface DemosLayers { back: string; legs: string; up: string; over: string }
 
-/** `days`: the days in a row, worn as stripes. Below nought he has no tail here, because the screen draws it for him, or because there is no room for one. */
-export function demosLayers(name: DemosPose, uid: string, days?: number, crop: DemosCrop = "full", outline = false): DemosLayers {
+/** `days`: the days in a row, worn as stripes. Below nought he has no tail here, because the screen draws it for him, or because there is no room for one. `alive`: he can be pressed (poke.ts), so what he answers with is in the drawing. */
+export function demosLayers(name: DemosPose, uid: string, days?: number, crop: DemosCrop = "full", outline = false, alive = false): DemosLayers {
   const pose: PoseSpec = POSES[name];
   let n = 0;
   const id = () => `${uid}${(n++).toString(36)}`;
@@ -297,10 +398,16 @@ export function demosLayers(name: DemosPose, uid: string, days?: number, crop: D
   const dark = (d: string) => form(d, "dark", { shade: [-8, -5] });
   /** the upper half of a bent arm: behind his body, so it grows out of a shoulder */
   const shoulder = (a?: Arm) => (a?.fold ? dark(limb(a.s, [(a.s[0] + a.e[0]) / 2 + 8, (a.s[1] + a.e[1]) / 2 - 4], a.e, 38, 36)) : "");
-  const arm = (a: Arm | undefined, side: "l" | "r") => {
+  const arm = (a: Arm | undefined, side: "l" | "r" | "c") => {
     if (!a) return "";
     const { s, e, p } = a;
-    const size = a.palm ? 25 : a.fold ? 25 : 19;
+    if (a.flat) {
+      /* his knuckles, four of them, over the front of a paw that has his weight on it */
+      const [x, y] = p;
+      const paw = `M${x - 31} ${y + 15}C${x - 35} ${y - 2} ${x - 22} ${y - 19} ${x} ${y - 19}C${x + 22} ${y - 19} ${x + 35} ${y - 2} ${x + 31} ${y + 15}Z`;
+      return `<g class="d-arm-${side}" style="transform-origin:${s[0]}px ${s[1]}px">${dark(limb(s, e, [x, y - 4], 38, 34))}${dark(paw)}<path d="M${x - 15} ${y + 2}v13M${x} ${y}v15M${x + 15} ${y + 2}v13" fill="none" stroke="${SHADE.dark}" stroke-width="5" stroke-linecap="round"/></g>`;
+    }
+    const size = a.palm || a.fold ? 25 : side === "c" ? 27 : 19;
     const pads = a.palm
       ? `<g fill="${BASE.coat}"><ellipse cx="${p[0]}" cy="${p[1] + 6}" rx="10.5" ry="8.5"/><circle cx="${p[0] - 13}" cy="${p[1] - 6}" r="4.8"/><circle cx="${p[0]}" cy="${p[1] - 12.5}" r="5"/><circle cx="${p[0] + 13}" cy="${p[1] - 6}" r="4.8"/></g>`
       : "";
@@ -323,18 +430,16 @@ export function demosLayers(name: DemosPose, uid: string, days?: number, crop: D
       return `<path d="M${pts.map(xy).join("L")}Z" fill="${fill}"/>`;
     };
     const marks = (p: Palette) =>
-      [0.125, 0.3125, 0.5, 0.6875].map((u) => band(u, u + 0.1042, p.buff)).join("") +
-      band(0.875, 1, p.dark) +
+      [0.1875, 0.3542, 0.5208, 0.6875].map((u) => band(u, u + 0.0938, p.buff)).join("") +
+      band(0.8542, 1, p.dark) +
       oval(t.d[0], t.d[1], half + 6, half + 6, p.dark);
     return `<g class="d-tail">${form(outline, "coat", { shade: [-10, -9], marks })}</g>`;
   };
 
-  const eye = (x: number, side: 1 | -1) => {
-    const y = 163;
-    const { eyes = "open", look = [4, 1], lid = 0, lidTilt = 0, cheek = 0 } = pose;
-    const line = `fill="none" stroke="${INK}" stroke-linecap="round"`;
-    if (eyes === "happy") return `<path d="M${x - 24} ${y + 10} Q${x} ${y - 26} ${x + 24} ${y + 10}" ${line} stroke-width="12"/>`;
-    if (eyes === "shut") return `<path d="M${x - 22} ${y} Q${x} ${y + 19} ${x + 22} ${y}" ${line} stroke-width="10.5"/>`;
+  const inked = `fill="none" stroke="${INK}" stroke-linecap="round" stroke-linejoin="round"`;
+  /** An eye that is open. Each turns to a thing by itself, so a finger on his nose is looked at by both. */
+  const open = (x: number, side: 1 | -1, { look = [4, 1], lid = 0, lidTilt = 0, cheek = 0 }: PoseSpec) => {
+    const y = EYES;
     const k = id();
     const rx = 28;
     const ry = 32;
@@ -349,14 +454,34 @@ export function demosLayers(name: DemosPose, uid: string, days?: number, crop: D
     const py = y + look[1];
     return (
       `<clipPath id="${k}u"><path d="${under}"/></clipPath><clipPath id="${k}e"><ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}"/></clipPath>` +
-      `<g class="d-eye"><g clip-path="url(#${k}u)">${oval(x, y, rx, ry, "#fff")}<g clip-path="url(#${k}e)"><g class="d-gaze"><g class="d-pupil">${oval(px, py, rx * 0.72, ry * 0.77, INK)}` +
+      `<g class="d-eye"><g clip-path="url(#${k}u)">${oval(x, y, rx, ry, "#fff")}<g clip-path="url(#${k}e)"><g class="d-gaze d-gaze-${side > 0 ? "l" : "r"}"><g class="d-pupil">${oval(px, py, rx * 0.72, ry * 0.77, INK)}` +
       `<circle cx="${px - 7}" cy="${py - 10}" r="7.6" fill="#fff"/><circle cx="${px + 8}" cy="${py + 11}" r="3.4" fill="#fff" opacity=".5"/></g></g>` +
       `${cheek ? oval(x, y + ry + 17 - cheek * 24, rx + 12, 18, BASE.cream) : ""}</g></g></g>` +
-      (lid ? `<path d="M${r1(x - half - 3)} ${r1(top - tilt * 0.9)} Q${x} ${r1(top + 6)} ${r1(x + half + 3)} ${r1(top + tilt * 0.9)}" ${line} stroke-width="7"/>` : "")
+      (lid ? `<path d="M${r1(x - half - 3)} ${r1(top - tilt * 0.9)} Q${x} ${r1(top + 6)} ${r1(x + half + 3)} ${r1(top + tilt * 0.9)}" ${inked} stroke-width="7"/>` : "")
     );
   };
+  /** and one that is not */
+  const shut = (x: number, side: 1 | -1, how: "happy" | "shut" | "tight") => {
+    const y = EYES;
+    if (how === "happy") return `<path d="M${x - 24} ${y + 10} Q${x} ${y - 26} ${x + 24} ${y + 10}" ${inked} stroke-width="12"/>`;
+    if (how === "tight") return `<path d="M${x - 22 * side} ${y - 17}L${x + 20 * side} ${y + 1}L${x - 22 * side} ${y + 17}" ${inked} stroke-width="11.5"/>`;
+    return `<path d="M${x - 22} ${y} Q${x} ${y + 19} ${x + 22} ${y}" ${inked} stroke-width="10.5"/>`;
+  };
+  /** A lid come down on the inside, over whatever eye is there: what he frowns with when he has had enough of being pressed. */
+  const low = (x: number, side: 1 | -1) => {
+    const [out, into] = [x - 26 * side, x + 29.5 * side];
+    return `<path d="M${out} ${EYES - 16}A29.5 33.5 0 0 ${side > 0 ? 1 : 0} ${into} ${EYES - 1}Q${x + 3 * side} ${EYES - 5} ${out} ${EYES - 16}Z" fill="${BASE.coat}"/><path d="M${out - 3 * side} ${EYES - 17}Q${x + 3 * side} ${EYES - 5} ${into + 2 * side} ${EYES}" ${inked} stroke-width="7.5"/>`;
+  };
+  const { eyes = "open" } = pose;
+  const own = (x: number, side: 1 | -1) => (eyes === "open" ? open(x, side, pose) : shut(x, side, eyes));
+  /* The pair he has not got on: open where his own are shut, and laughing where they are open. Not shown until he is pressed, and nor are two lids, and both of them screwed up. */
+  const other = (x: number, side: 1 | -1) => (eyes === "open" ? shut(x, side, "happy") : open(x, side, { look: [0, 0], lid: pose.curled ? 0.3 : 0 }));
+  const pair = (["l", "r"] as const).map((e, i) => {
+    const [x, side] = i ? [254, -1 as const] : [146, 1 as const];
+    return alive ? `<g class="d-own d-${e}">${own(x, side)}</g><g class="d-other d-${e}" display="none">${other(x, side)}</g><g class="d-low" display="none">${low(x, side)}</g><g class="d-tight" display="none">${shut(x, side, "tight")}</g>` : own(x, side);
+  }).join("");
 
-  const { head = 0, ears = 0, brow = 0, browTilt = 0, mouth = "smile", late = {}, arms = REST } = pose;
+  const { head = 0, low: down = 0, ears = 0, brow = 0, browTilt = 0, arch = 0, mouth = "smile", late = {}, arms = REST } = pose;
   const mouthId = id();
   const mouths = (Object.keys(MOUTHS) as MouthName[])
     .map((m) => `<g class="d-mouth" data-m="${m}"${m === mouth ? ' data-rest=""' : ""}>${MOUTHS[m](mouthId)}</g>`)
@@ -365,28 +490,40 @@ export function demosLayers(name: DemosPose, uid: string, days?: number, crop: D
     `<g transform="rotate(${turn} ${x} 100)"><g class="d-ear-${side}" style="transform-origin:${x}px 100px">${form(d, "buff", { shade: [-9, -4] })}${mark(inside, BASE.dark)}</g></g>`;
 
   const face =
-    `<g transform="rotate(${head} 200 262)"><g class="d-head">` +
+    `<g transform="${down ? `translate(0 ${down}) ` : ""}rotate(${head} 200 262)"><g class="d-head">` +
     ear(EAR_L, "M94 108 C80 76 76 48 88 41 C102 35 128 54 142 78Z", "l", 104, -ears) +
     ear(EAR_R, "M306 108 C320 76 324 48 312 41 C298 35 272 54 258 78Z", "r", 296, ears) +
     form(HEAD, "coat", { cut: SKULL, shade: [-15, 0], light: [7, 11], marks: faceMarks(TEARS[pose.eyes && pose.eyes !== "open" ? "shut" : "open"]) }) +
-    `<g transform="translate(0 ${-brow})"><g class="d-brows">${oval(137, 108, 25, 12, BASE.cream, ` transform="rotate(${15 + browTilt} 137 108)"`)}${oval(263, 108, 25, 12, BASE.cream, ` transform="rotate(${-15 - browTilt} 263 108)"`)}</g></g>` +
-    eye(146, 1) + eye(254, -1) +
+    `<g transform="translate(0 ${-brow})"><g class="d-brows"><g class="d-brow-l">${oval(137, 108, 25, 12, BASE.cream, ` transform="rotate(${15 + browTilt} 137 108)"`)}</g><g class="d-brow-r">${oval(263, 108 - arch, 25, 12, BASE.cream, ` transform="rotate(${-15 - browTilt} 263 ${108 - arch})"`)}</g></g></g>` +
+    pair +
     `${mark("M176 196 Q200 187 224 196 Q227 211 207 222 Q200 226 193 222 Q173 211 176 196Z", INK)}${oval(191, 201, 8, 3.6, "#fff", ' opacity=".55"')}` +
     `${mouths}${pose.crown ?? ""}</g></g>`;
   if (crop === "head") return { back: "", legs: "", up: face, over: "" };
+  const behind = (own: Tail) => (days === undefined ? tail(pose.tail ?? own) : days < 0 ? "" : tailMarkup(ROUND, days, uid));
+  /* Where a finger is on him: a little more than all of him, in a few round pieces, so a thumb on an ear counts and one in the gap under his arm does too. */
+  const blob = (x: number, y: number, rx: number, ry = rx) => `M${r1(x - rx)} ${r1(y)}a${rx} ${ry} 0 1 0 ${rx * 2} 0a${rx} ${ry} 0 1 0 ${-rx * 2} 0z`;
+  const hit = (d: string) => (alive ? `<path class="d-hit" d="${d}" fill="none"/>` : "");
+  const reach = [arms.l, arms.r, late.l, late.r].map((a) => (a ? blob(...quad(a.s, a.e, a.p, 0.6), 34) + blob(...a.p, 38) : "")).join("");
   if (pose.curled) {
     /* he is longer lying down than he is wide standing up, so all of him is drawn a little smaller */
+    const paw = (x: number, y: number, rx = 27, ry = 20, turn = 0) => `<g transform="translate(${x} ${y}) rotate(${turn})">${oval(0, 0, rx, ry, BASE.dark)}<path d="M-15 -3l-2 9M-3 -1l-1 9" fill="none" stroke="${SHADE.dark}" stroke-width="5" stroke-linecap="round"/></g>`;
     const up =
       `<g transform="translate(${r1(200 * (1 - CURL))} ${r1(430 * (1 - CURL))}) scale(${CURL})">${form(LOAF, "coat", { shade: [-13, -8] })}${form(THIGH, "coat", { shade: [-13, -6], light: [6, 9] })}` +
-      `${tail(TAIL_PILLOW)}<g transform="translate(-64 128)">${face}</g>${oval(262, 384, 27, 20, BASE.dark)}<path d="M247 381l-2 9M259 383l-1 9" fill="none" stroke="${SHADE.dark}" stroke-width="5" stroke-linecap="round"/></g>`;
+      `${tail(TAIL_PILLOW)}${pose.hugs ? `<g transform="translate(8 129) scale(0.92)">${WATCH}</g>` : ""}<g transform="translate(-64 128)">${face}</g>${pose.hugs ? paw(272, 400, 25, 17, -8) + paw(352, 378, 18, 24, 24) : paw(262, 384)}</g>${hit(blob(202, 296, 206, 142))}`;
     return { back: "", legs: "", up, over: late.over ?? "" };
   }
+  const trunk = `<g class="d-body">${form(BODY, "coat", { shade: [-11, -5], marks: (p) => oval(200, 338, 37, 48, p.cream) })}</g>`;
+  const himself = hit(blob(200, 148, 172, 156) + "M104 236H296V430H104Z" + (days === undefined ? blob(...cubic(pose.tail ?? TAIL_UP, 0.6), 50) + blob(...(pose.tail ?? TAIL_UP).d, 44) : "") + reach);
+  if (pose.sat) {
+    const sole = (x: number, turn: number) =>
+      `<g transform="translate(${x} 402) rotate(${turn})">${dark(SOLE)}<g fill="${BASE.coat}"><ellipse cx="0" cy="8" rx="13.5" ry="10.5"/><circle cx="-17" cy="-7" r="5.6"/><circle cx="-6.2" cy="-16.5" r="5.8"/><circle cx="6.2" cy="-16.5" r="5.8"/><circle cx="17" cy="-7" r="5.6"/></g></g>`;
+    const down = (drawn: string) => `<g transform="translate(0 ${SAT})">${drawn}</g>`;
+    return { back: behind(TAIL_FLOOR), legs: "", up: `${down(arm(arms.l, "l") + arm(arms.r, "r") + trunk)}${dark(SHIN_L)}${dark(SHIN_R)}${sole(110, -14)}${sole(290, 14)}${down(face + himself)}`, over: late.over ?? "" };
+  }
   return {
-    back: days === undefined ? tail(pose.tail ?? TAIL_UP) : days < 0 ? "" : tailMarkup(ROUND, days, uid),
+    back: behind(TAIL_UP),
     legs: form(LEG_L, "dark", { shade: [-8, -4] }) + form(LEG_R, "dark", { shade: [-8, -4] }),
-    up:
-      `${shoulder(late.l)}${shoulder(late.r)}${arm(arms.l, "l")}${arm(arms.r, "r")}<g class="d-body">${form(BODY, "coat", { shade: [-11, -5], marks: (p) => oval(200, 338, 37, 48, p.cream) })}</g>` +
-      `${pose.over ?? ""}${face}${late.under ?? ""}${arm(late.l, "l")}${arm(late.r, "r")}`,
+    up: `${shoulder(late.l)}${shoulder(late.r)}${arm(arms.l, "l")}${arm(arms.r, "r")}${trunk}${pose.over ?? ""}${face}${late.under ?? ""}${arm(late.l, "l")}${arm(late.r, "r")}${alive && pose.over === COUNTER ? `<g class="d-cover" display="none">${arm(COVERS, "c")}</g>` : ""}${himself}`,
     over: late.over ?? "",
   };
 }

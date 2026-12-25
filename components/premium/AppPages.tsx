@@ -1,54 +1,51 @@
 "use client";
 
-import { useId, useState, type MouseEvent, type ReactNode } from "react";
+import { type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import type { PaywallAsk } from "@/components/Paywall";
 import { Choices } from "@/components/press/Choices";
 import { Key, KeyLink } from "@/components/press/Key";
-import { Disclosure } from "@/components/ui/Disclosure";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { problemMailto } from "@/content/settings-help";
 import { isNativeApp } from "@/lib/native";
 import { TRIAL_REMINDER_HOUR, trialReminderAt, type TrialBooking } from "@/lib/native-reminders";
 import type { StoreProduct } from "@/lib/native-store";
-import { appGives, type SpineFacts } from "@/lib/paywall-gives";
+import { appGives, givesLine, type SpineFacts } from "@/lib/paywall-gives";
 import {
+  CANCEL_ANSWER,
   MONEY_COPY,
-  MONEY_KEPT_HELP,
-  MONEY_LINES,
-  MONEY_REFUSED_HELP,
   SHEET_V2_COPY,
-  cancelByLine,
-  emailUsParts,
   forgetAnswer,
+  moneyLetter,
   perMonthLine,
   periodOfProduct,
   planTerms,
-  reminderSetLine,
   saveLine,
-  sheetCancelAnswer,
   sheetDates,
-  sheetRefundAnswer,
   timelineSteps,
+  trialLine,
   trialTap,
+  trialTitle,
   trialWords,
   worthAnswer,
   yearlySaving,
+  type InFor,
   type MoneyLine,
-  type PremiumWay,
   type ReminderReach,
   type SheetKind,
   type TimelineStep,
-  type YoureIn,
 } from "@/lib/paywall-v2-copy";
-import { APPLE_EULA_URL, APP_PAYWALL_COPY, OTHER_ACCOUNT, PAYWALL_COPY, STORE_COPY } from "@/lib/plan-view";
+import { APPLE_EULA_URL, PAYWALL_COPY, STORE_COPY, shortDate } from "@/lib/plan-view";
 import { PERIOD_WORDS, PREMIUM_MONTHLY, PREMIUM_YEARLY } from "@/lib/premium-plans";
 import { formatHour } from "@/lib/time-label";
-import { cancelBy, cancelByLabel, trialDay, trialEnd, trialOffer } from "@/lib/trial";
+import { cancelBy, cancelByLabel, trialEnd, trialOffer } from "@/lib/trial";
 import { authHref } from "@/lib/use-paywall-return";
-import { Gives } from "./Gives";
-import { Done, NotNow, PremiumSheet } from "./PremiumSheet";
+import { Fold, Gives, MoreGives } from "./Gives";
+import { Away, HisKey, NotNow, PremiumSheet } from "./PremiumSheet";
+import { Restore } from "./Restore";
+import { RollNumber } from "./RollNumber";
+import { Said } from "./Said";
 import { sheetTitle, underTitle } from "./title";
-import { WinKey, WinStage, useWin } from "./Win";
+import { YoureIn } from "./YoureIn";
 
 /**
  * What the Premium sheet says in the iPhone app, from what is known. AppSheet.tsx is
@@ -56,31 +53,30 @@ import { WinKey, WinStage, useWin } from "./Win";
  * state it can be in is drawn, and held, by handing it the facts
  * (lib/premium-words.test.ts).
  *
- * What stands on it, in the order somebody deciding needs it (Timothy, 17 and 18
- * Dec): what Premium adds, the three plans with Yearly picked, the trial day by day
- * where there is one, and three questions that open in place. At the foot, whatever
- * is scrolled, what pressing the key agrees to, over the key (3.1.2: that nothing is
+ * Where there is a trial the title is the offer, how long it is free and what it costs
+ * after that in one size, and it turns to the plan that is picked. Under it what opens,
+ * the trial in three days side by side, and the three plans with Yearly picked. At the
+ * foot, whatever is scrolled, what pressing the key agrees to (3.1.2: that nothing is
  * due today, the trial and what it turns into, the plan's price and period, that it
- * renews by itself, where to cancel, and the Terms of Use and Privacy it is under);
- * then the key, and under it Restore and the way out, as keys of their own. The
- * billed price is the largest money on the sheet (3.1.2(c)).
+ * renews by itself, where to cancel, and the Terms of Use and Privacy it is under), a
+ * line of its own for whatever went wrong, the key, and the way out. Further down: all
+ * of what it opens, the questions, and Restore.
  *
  * A trial is said only when StoreKit offers one to this Apple Account
  * (lib/trial.ts) and NEXT_PUBLIC_APP_TRIAL_COPY is not "off", and never before
  * StoreKit has answered.
  *
  * What a purchase comes to takes the place of what was for sale (PremiumSheet's
- * `id`): bought and waiting on somebody's approval, bought and not yet confirmed by
- * our server, refused by it, another account's, in need of an account, already
- * theirs, and You're in. None of those can start a second purchase. What only
- * stopped it (offline, a declined payment, nothing to restore) is a line over the
- * key, in the place of what it stopped.
+ * `id`): waiting for somebody's yes, taken by Apple and not yet seen by our server,
+ * refused by it, another account's, in need of an account, and You're in, which is also
+ * what somebody who had it already is shown. None of those can start a second purchase.
  */
 export type Store = "loading" | "ready" | "noProduct" | "busy" | "restoring" | "checking" | "other" | "have";
-export type StoreSays = MoneyLine & { /** a purchase that is still out */ kind?: "pending" | "kept" | "refused" };
-export type Unlocked = YoureIn & { booking?: "busy" | TrialBooking };
+/** A purchase that is out: what of, since when, and how often it has been looked for again. */
+export interface Out { kind: "pending" | "kept" | "refused"; at: Date; looks: number }
+export type Unlocked = InFor & { booking?: "busy" | TrialBooking };
 
-export interface AppFacts extends Pick<PaywallAsk, "headline" | "taste" | "first"> {
+export interface AppFacts extends Pick<PaywallAsk, "headline" | "taste" | "first" | "go"> {
   /** This phone's date, as it was last looked at. */
   now: Date;
   store: Store;
@@ -88,9 +84,12 @@ export interface AppFacts extends Pick<PaywallAsk, "headline" | "taste" | "first
   plans: readonly StoreProduct[];
   picked: string;
   /** The one line over the key. */
-  storeLine: StoreSays | null;
-  /** Turned over each time Check again finds it still unconfirmed, so the press is seen to have done something. */
-  asked: number;
+  line: MoneyLine | null;
+  /** StoreKit has had nothing for them more than once. */
+  lostAgain: boolean;
+  /** What Restore came to, under its own name. */
+  restored: string | null;
+  out: Out | null;
   otherAccount: string | null;
   needsAccount: boolean;
   unlocked: Unlocked | null;
@@ -98,8 +97,6 @@ export interface AppFacts extends Pick<PaywallAsk, "headline" | "taste" | "first
   reach: ReminderReach;
   spine: SpineFacts | null;
   busyDays: number | null;
-  /** With Premium already on, where it came from (#792, #796); undefined while that is read. */
-  way: PremiumWay | undefined;
   /** NEXT_PUBLIC_APP_TRIAL_COPY. */
   copyOn: boolean;
   /** Where an account's doors bring them back to. */
@@ -109,6 +106,7 @@ interface AppActs {
   onClose: () => void;
   onLeave: () => void;
   onDone: () => void;
+  onGo: (href: string) => void;
   onPick: (id: string) => void;
   subscribe: () => void;
   restore: () => void;
@@ -121,53 +119,22 @@ export const chosen = (plans: readonly StoreProduct[], picked: string): StorePro
 export const offered = (product: StoreProduct | null, copyOn: boolean) => (copyOn && product ? trialOffer(product) : null);
 
 /** What the sheet is saying. */
-export function sheetKind({ unlocked, store, needsAccount, storeLine }: Pick<AppFacts, "unlocked" | "store" | "needsAccount" | "storeLine">): SheetKind {
+export function sheetKind({ unlocked, store, needsAccount, out }: Pick<AppFacts, "unlocked" | "store" | "needsAccount" | "out">): SheetKind {
   if (unlocked) return unlocked.kind === "trial" ? "inTrial" : "inPaid";
   if (store === "have") return "have";
   if (needsAccount) return "account";
   if (store === "other") return "other";
-  return storeLine?.kind ?? "sell";
+  return out?.kind ?? "sell";
 }
 
-export function AppPages({ headline, taste, first, now, store, plans, picked, storeLine, asked, otherAccount, needsAccount, unlocked, reach, spine, busyDays, way, copyOn, here, onClose, onLeave, onDone, onPick, subscribe, restore, checkAgain }: AppFacts & AppActs) {
+export function AppPages({ headline, taste, first, go, now, store, plans, picked, line, lostAgain, restored, out, otherAccount, needsAccount, unlocked, reach, spine, busyDays, copyOn, here, onClose, onLeave, onDone, onGo, onPick, subscribe, restore, checkAgain }: AppFacts & AppActs) {
   const product = chosen(plans, picked);
-  const kind = sheetKind({ unlocked, store, needsAccount, storeLine });
-  const offer = offered(product, copyOn);
-  const end = offer ? trialEnd(offer, now) : null;
-  const byDate = end ? cancelBy(end, now) : null;
-  const trial = offer
-    ? {
-        words: trialWords(offer.length),
-        tap: trialTap(offer.length),
-        cancelBy: byDate ? cancelByLabel(byDate, now) : null,
-        endShort: end ? cancelByLabel(end, now) : null,
-        cancelDay: byDate ? trialDay(byDate, now) : 0,
-        endDay: end ? trialDay(end, now) : 0,
-      }
-    : null;
-  /* A purchase that is out was a trial or was not, and started when Apple says: nothing here says a date about it (#775), nor once nothing here can start one (#784). Every date on the sheet comes through these. */
-  const dates = sheetDates({ kind, cancelBy: trial?.cancelBy ?? null, endShort: trial?.endShort ?? null });
-  const steps: TimelineStep[] | null = dates && product && trial ? timelineSteps({ ...dates, cancelDay: trial.cancelDay, endDay: trial.endDay, price: product.displayPrice, reach }) : null;
-  /* True only while the key starts a trial it can date: nothing is charged at the purchase. It is this state's one "no", so the closing line gives way to it. */
-  const nothingDue = !!steps;
-  const loading = store === "loading";
-  const working = store === "busy" || store === "restoring" || store === "checking";
-
-  const gives = appGives(spine, now, first);
-  const win = useWin(!!unlocked, gives.length);
+  const kind = sheetKind({ unlocked, store, needsAccount, out });
   const frame = { onClose, onLeave };
 
-  if (unlocked) {
-    const inTrial = unlocked.kind === "trial" ? unlocked : null;
-    const by = inTrial?.cancelBy ? cancelByLabel(inTrial.cancelBy, now) : null;
-    const line = inTrial ? SHEET_V2_COPY.listening : PAYWALL_COPY.unlockedLine;
-    return (
-      <PremiumSheet {...frame} id="in" look="paywall-youre-in" cross={false} title={<span className="win-title">{PAYWALL_COPY.unlockedTitle}</span>} say={`${PAYWALL_COPY.unlockedTitle}. ${line}`} foot={<WinKey over={win.over} onDone={onDone}>{APP_PAYWALL_COPY.done}</WinKey>}>
-        <p className="text-body text-ink-2">{line}</p>
-        {inTrial ? <TrialFacts by={by} reach={reach} inTrial={inTrial} now={now} /> : null}
-        <WinStage rows={gives} shown={win.shown} />
-      </PremiumSheet>
-    );
+  if (unlocked || kind === "have") {
+    const said = unlocked?.kind === "trial" ? trialLine({ end: unlocked.end, by: unlocked.cancelBy, rings: rings(unlocked, reach, now) }) : null;
+    return <YoureIn {...frame} go={go} onDone={onDone} onGo={onGo} more={said ? <p role="status" data-look="paywall-in-line" className="in-line text-read text-balance">{said}</p> : null} />;
   }
 
   if (kind === "account") {
@@ -175,293 +142,248 @@ export function AppPages({ headline, taste, first, now, store, plans, picked, st
       <PremiumSheet
         {...frame}
         id="account"
-        title={PAYWALL_COPY.needsAccountHead}
-        say={`${PAYWALL_COPY.needsAccountHead}. ${PAYWALL_COPY.needsAccount}`}
+        title={PAYWALL_COPY.accountHead}
+        say={`${PAYWALL_COPY.accountHead}. ${PAYWALL_COPY.accountLine}`}
         foot={
           <>
             <KeyLink tone="card" href={authHref("signup", here)}>{PAYWALL_COPY.createAccount}</KeyLink>
-            <KeyLink tone="plain" href={authHref("signin", here)}>{PAYWALL_COPY.haveAccount}</KeyLink>
-            <NotNow onClose={onClose} />
+            <KeyLink tone="quiet" href={authHref("signin", here)}>{PAYWALL_COPY.haveAccount}</KeyLink>
           </>
         }
       >
-        <p className="text-body text-ink-2">{PAYWALL_COPY.needsAccount}</p>
+        <p className="text-body text-ink-2">{PAYWALL_COPY.accountLine}</p>
       </PremiumSheet>
     );
   }
 
   if (kind === "other") {
+    const title = MONEY_COPY.otherHead(otherAccount);
     return (
       <PremiumSheet
         {...frame}
         id="other"
         look="paywall-other"
-        title={OTHER_ACCOUNT}
-        say={`${OTHER_ACCOUNT}. ${otherAccount ?? ""}`}
+        title={<span className="whole-address">{title}</span>}
+        say={`${title}. ${MONEY_COPY.other}`}
         foot={
           <>
-            <KeyLink tone="card" href={authHref("signin", here)}>{STORE_COPY.signInToIt}</KeyLink>
+            <KeyLink tone="card" href={authHref("signin", here)}>{MONEY_COPY.otherKey}</KeyLink>
             <NotNow onClose={onClose} />
           </>
         }
       >
-        {otherAccount ? <p className="text-body text-ink-2">{otherAccount}</p> : null}
+        <p className="text-body text-pretty text-ink-2">{MONEY_COPY.other}</p>
       </PremiumSheet>
     );
   }
 
-  if (kind === "kept") {
+  if (out?.kind === "pending") {
+    return (
+      <PremiumSheet {...frame} id="pending" look="paywall-pending" title={MONEY_COPY.pendingHead} say={`${MONEY_COPY.pendingHead}. ${MONEY_COPY.pending}`} foot={<HisKey pose="listen" room={260}><Away onClose={onClose}>{MONEY_COPY.done}</Away></HisKey>}>
+        <p className="text-body text-ink-2">{MONEY_COPY.pending}</p>
+      </PremiumSheet>
+    );
+  }
+
+  if (out) {
+    /* Apple has the money. The one thing that can work now is on the key: looking for it again, or somebody to write to, with when it was bought in the letter already. */
+    const refused = out.kind === "refused";
+    const letter = problemMailto(moneyLetter(refused ? "refused" : "not confirmed", out.at));
+    const says = refused ? MONEY_COPY.refused : out.looks ? MONEY_COPY.stillKept : MONEY_COPY.kept;
     return (
       <PremiumSheet
         {...frame}
-        id="kept"
-        look="paywall-kept"
-        title={MONEY_COPY.keptHead}
-        say={`${MONEY_COPY.keptHead}. ${MONEY_COPY.kept}`}
+        id={out.kind}
+        look={`paywall-${out.kind}`}
+        title={MONEY_COPY.safeHead}
+        say={`${MONEY_COPY.safeHead}. ${says}`}
         foot={
           <>
-            <Key tone="card" data-look="paywall-check-again" busy={store === "checking"} onClick={checkAgain}>{MONEY_COPY.checkAgain}</Key>
-            <div className="grid grid-cols-2 gap-2">
-              <KeyLink tone="quiet" data-look="paywall-email" href={problemMailto(MONEY_KEPT_HELP)}>{MONEY_COPY.emailUs}</KeyLink>
-              <NotNow onClose={onClose}>{MONEY_COPY.close}</NotNow>
-            </div>
+            <HisKey pose="unplugged" room={330}>
+              {refused ? <KeyLink tone="card" data-look="paywall-email" href={letter}>{MONEY_COPY.writeToUs}</KeyLink> : <Key tone="card" data-look="paywall-check-again" busy={store === "checking"} onClick={checkAgain}>{MONEY_COPY.lookAgain}</Key>}
+            </HisKey>
+            {refused ? <NotNow onClose={onClose} /> : <KeyLink tone="quiet" data-look="paywall-email" href={letter}>{MONEY_COPY.writeToUs}</KeyLink>}
           </>
         }
       >
-        <p key={asked} role="status" data-look="paywall-store-line" className="rise text-body text-ink-2">{MONEY_COPY.kept}</p>
+        <p key={out.looks} role="status" data-look="paywall-store-line" className="his-words rise text-body text-pretty text-ink-2">{says}</p>
       </PremiumSheet>
     );
   }
 
-  if (kind === "refused") {
+  if (store === "noProduct") {
+    /* The App Store did not answer, so there is nothing to sell: it is said as any page that did not load is. */
     return (
       <PremiumSheet
         {...frame}
-        id="refused"
-        look="paywall-refused"
-        title={MONEY_COPY.refusedHead}
-        say={`${MONEY_COPY.refusedHead}. ${MONEY_COPY.refused}`}
+        id="lost"
+        look="paywall-lost"
+        title={MONEY_COPY.lostHead}
+        say={`${MONEY_COPY.lostHead}. ${MONEY_COPY.lost}`}
         foot={
           <>
-            <KeyLink tone="card" data-look="paywall-email" href={problemMailto(MONEY_REFUSED_HELP)}>{MONEY_COPY.emailUs}</KeyLink>
-            <NotNow onClose={onClose}>{MONEY_COPY.close}</NotNow>
+            <HisKey pose="unplugged" room={lostAgain ? 300 : 270}><Key tone="card" data-look="paywall-subscribe" onClick={subscribe}>{STORE_COPY.tryAgain}</Key></HisKey>
+            {lostAgain ? <KeyLink tone="quiet" data-look="paywall-email" href={problemMailto(MONEY_COPY.lostLetter)}>{MONEY_COPY.writeToUs}</KeyLink> : null}
           </>
         }
       >
-        <p data-look="paywall-store-line" className="text-body text-ink-2">{MONEY_COPY.refused}</p>
+        <p role="alert" data-look="paywall-store-line" className="text-body text-ink-2">{lostAgain ? MONEY_COPY.lostAgain : MONEY_COPY.lost}</p>
       </PremiumSheet>
     );
   }
 
-  /* The questions: held while what answers them is read (null), and left out where nothing true does (undefined). */
-  const wayHeld = kind === "have" && way === undefined;
-  const cancel = sheetCancelAnswer(kind, !!trial, way?.cancel);
-  const refund = sheetRefundAnswer(kind, way?.source);
-  const questions = (
-    <Questions
-      rows={[
-        /* bought already: whether it is worth it is not what anybody is asking */
-        kind === "pending" ? undefined : { look: "worth", q: SHEET_V2_COPY.worth, a: worthAnswer({ busy: busyDays, trial: trial?.words ?? null, cancelBy: dates?.cancelBy ?? null }) },
-        wayHeld ? null : refund ? { look: "refund", q: SHEET_V2_COPY.refund, a: refund } : undefined,
-        (kind === "sell" && loading) || wayHeld
-          ? null
-          : dates
-            ? { look: "forget", q: SHEET_V2_COPY.forget, a: forgetAnswer(dates.cancelBy, reach, formatHour(TRIAL_REMINDER_HOUR)) }
-            : cancel
-              ? { look: "cancel", q: SHEET_V2_COPY.cancel, a: cancel }
-              : undefined,
-      ]}
-    />
-  );
-  const closing = <p data-look="paywall-closing" className="text-caption text-ink-2">{PAYWALL_COPY.closing}</p>;
+  const offer = offered(product, copyOn);
+  const end = offer ? trialEnd(offer, now) : null;
+  const byDate = end ? cancelBy(end, now) : null;
+  /* Every date on the sheet comes through here, and there is none once nothing on it can start a trial. */
+  const dates = sheetDates({ kind, cancelBy: byDate ? cancelByLabel(byDate, now) : null, endShort: end ? cancelByLabel(end, now) : null });
+  const steps = dates && byDate && end ? timelineSteps({ cancelBy: shortDate(byDate, now), endShort: shortDate(end, now), reach }) : null;
+  const trial = offer ? trialWords(offer.length) : null;
+  const loading = store === "loading";
+  /* Before StoreKit has answered nothing says a trial, but the sheet has the shape it will most likely have: most people who open it have never had one. */
+  const hopes = loading && copyOn;
+  const working = store === "busy" || store === "restoring" || store === "checking";
+  const gives = appGives(spine, now, first);
+  /* the sheet's own name has said the first of them already */
+  const named = !headline && gives.three[0]?.id === "scored";
+  const yearly = plans.find((p) => p.id === PREMIUM_YEARLY) ?? null;
+  /* "IDR 799,000.00" is twice as long as "A$79.99", and as true: the plans' prices are the size the longest of them has room for */
+  const longest = Math.max(0, ...plans.map((p) => p.displayPrice.length));
+  const save = yearlySaving(yearly, plans.find((p) => p.id === PREMIUM_MONTHLY) ?? null);
   const legal = (
     <span data-look="paywall-links" className="whitespace-nowrap">
       <a href={APPLE_EULA_URL} target="_blank" rel="noopener noreferrer" className={LEGAL}>{STORE_COPY.termsOfUse}</a>, <a href="/privacy" onClick={overTheSheet} className={LEGAL}>{STORE_COPY.privacy}</a>
     </span>
   );
-  const restoring = <Key tone="quiet" busy={store === "restoring"} disabled={working && store !== "restoring"} onClick={restore}>{STORE_COPY.restore}</Key>;
-
-  if (kind === "have") {
-    return (
-      <PremiumSheet {...frame} id="have" look="paywall-youre-in" title={PAYWALL_COPY.unlockedTitle} say={`${PAYWALL_COPY.unlockedTitle}. ${STORE_COPY.have}`} foot={<Done onClose={onClose}>{APP_PAYWALL_COPY.done}</Done>}>
-        <div className="sell">
-          <p className="text-body text-ink-2">{STORE_COPY.have}</p>
-          <Gives rows={gives} />
-          {questions}
-          {closing}
-        </div>
-      </PremiumSheet>
-    );
-  }
-
-  if (kind === "pending") {
-    return (
-      <PremiumSheet {...frame} id="pending" look="paywall-pending" title={MONEY_COPY.pendingHead} say={MONEY_LINES.pending.text} foot={<><Done onClose={onClose}>{MONEY_COPY.done}</Done>{restoring}</>}>
-        <div className="sell">
-          <p key={asked} role="status" data-look="paywall-store-line" className="rise text-body text-ink-2">{MONEY_COPY.pending}</p>
-          {questions}
-          {closing}
-          <p className="text-caption text-ink-2">{legal}</p>
-        </div>
-      </PremiumSheet>
-    );
-  }
-
-  const under = underTitle(headline ?? SHEET_V2_COPY.headline, taste);
-  const yearly = plans.find((p) => p.id === PREMIUM_YEARLY) ?? null;
-  const save = yearlySaving(yearly, plans.find((p) => p.id === PREMIUM_MONTHLY) ?? null);
   return (
     <PremiumSheet
       {...frame}
       id="sell"
       look="paywall-app"
-      title={sheetTitle(headline ?? SHEET_V2_COPY.headline)}
+      title={trial && product ? <Offer {...offerOf(product, trial)} value={product.price} longest={Math.max(...plans.map((p) => { const o = offerOf(p, trial); return `${o.then} ${o.price}${o.after}`.length; }))} /> : hopes ? <OfferToCome /> : sheetTitle(headline ?? SHEET_V2_COPY.headline)}
       foot={
         <>
-          {storeLine ? <StoreLine line={storeLine} /> : store === "noProduct" ? <StoreLine line={MONEY_LINES.noProduct} /> : null}
-          {loading ? <div aria-hidden="true" data-look="paywall-terms-hold" className="grid gap-[5px] py-[3px]"><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-3/4" /></div> : null}
-          <p className="text-caption text-ink-2">
-            {nothingDue ? <><b data-look="paywall-no-payment" className="font-bold text-ink">{SHEET_V2_COPY.noPaymentNow}.</b> </> : null}
-            {product ? <><span data-look="paywall-terms">{planTerms({ trial: trial ? trial.words : null, price: product.displayPrice, period: periodOfProduct(product) })}</span> </> : null}
-            {legal}
-          </p>
+          {loading ? <Skeleton now type="law" lines={["100%", "96%", "46%"]} /> : (
+            <p className="law">
+              {steps ? <><b data-look="paywall-no-payment">{SHEET_V2_COPY.noPaymentNow}.</b> </> : null}
+              {/* the subscription's own title heads its plans, and is said here where a short phone has no room for that */}
+              {product ? <><span className="no-room">{SHEET_V2_COPY.plans}, </span><span data-look="paywall-terms">{planTerms({ trial: trial && trial.replace(" ", "\u00a0"), price: product.displayPrice, period: periodOfProduct(product) })}</span> </> : null}
+              {legal}
+            </p>
+          )}
+          <Said look="paywall-store-line" wrong={line?.alert ? <StoreLine line={line} /> : null} news={line && !line.alert ? line.text : null} />
           <Key tone="card" data-look="paywall-subscribe" busy={store === "busy"} disabled={loading || store === "restoring"} onClick={subscribe}>
-            {store === "noProduct" ? STORE_COPY.tryAgain : trial ? trial.tap : STORE_COPY.subscribe}
+            {line?.alert ? STORE_COPY.tryAgain : offer ? trialTap(offer.length) : STORE_COPY.subscribe}
           </Key>
-          <div className="grid grid-cols-2 gap-2">
-            {restoring}
-            <NotNow onClose={onClose} />
-          </div>
+          <NotNow onClose={onClose} />
         </>
       }
     >
-      {/* What free keeps, under the sheet's own headline only: an opener's says its own reason. */}
-      <div className="sell">
-        {!headline ? <p data-look="paywall-allowance" className="text-body text-ink-2">{SHEET_V2_COPY.allowance}</p> : under ? <p className="text-body text-ink-2">{under}</p> : null}
-        <Gives rows={gives} />
-        {store === "noProduct" ? null : (
-          <section data-look="paywall-plans" aria-labelledby="paywall-plans-head">
-            {/* The subscription's own title (3.1.2). */}
-            <h3 id="paywall-plans-head" className="mb-2 text-row">{SHEET_V2_COPY.plans}</h3>
-            {loading ? (
-              <div aria-hidden="true" data-look="paywall-plans-hold" className="grid gap-2.5"><Skeleton className="h-16 w-full" /><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /></div>
-            ) : (
-              <Choices
-                label={SHEET_V2_COPY.plans}
-                value={product ? [product.id] : []}
-                onPick={onPick}
-                options={plans.map((p) => {
-                  const words = PERIOD_WORDS[periodOfProduct(p)];
-                  const each = p.id === PREMIUM_YEARLY ? perMonthLine(p) : null;
-                  const saves = p.id === PREMIUM_YEARLY && save ? saveLine(save) : null;
-                  return {
-                    id: p.id,
-                    look: `paywall-plan-${periodOfProduct(p)}`,
-                    label: words.name,
-                    note: each ? <span data-look="paywall-per-month">{each}</span> : undefined,
-                    aside: <><b data-look="paywall-plan-price">{p.displayPrice}</b> {words.per}{saves ? <small data-look="paywall-save">{saves}</small> : null}</>,
-                  };
-                })}
-              />
-            )}
+      <div className="sell" data-long={longest > 10 ? "" : undefined}>
+        <p data-look="paywall-allowance" data-offered={trial || hopes ? "" : undefined} className="text-body text-balance text-ink-2">{trial || hopes ? givesLine(gives) : headline ? underTitle(headline, taste) : SHEET_V2_COPY.allowance}</p>
+        {steps ? <TrialDays steps={steps} /> : hopes ? <DaysToCome /> : trial ? null : <Gives rows={named ? gives.three.slice(1) : gives.three} />}
+        <section data-look="paywall-plans" aria-labelledby="paywall-plans-head" style={{ "--price": longest || undefined } as CSSProperties}>
+          {/* The subscription's own title (3.1.2). */}
+          <h3 id="paywall-plans-head" className="with-room mb-2 text-row">{SHEET_V2_COPY.plans}</h3>
+          {loading ? <PlansToCome /> : (
+            <Choices
+              label={SHEET_V2_COPY.plans}
+              value={product ? [product.id] : []}
+              onPick={onPick}
+              options={plans.map((p) => {
+                const words = PERIOD_WORDS[periodOfProduct(p)];
+                const each = p.id === PREMIUM_YEARLY ? perMonthLine(p) : null;
+                const saves = p.id === PREMIUM_YEARLY && save ? saveLine(save) : null;
+                return {
+                  id: p.id,
+                  look: `paywall-plan-${periodOfProduct(p)}`,
+                  label: words.name,
+                  /* what it saves is about the plan, and stands under its name; the money is one column, so a long price has the whole of the line and never folds the short one */
+                  note: saves ? <span data-look="paywall-save">{saves}</span> : undefined,
+                  aside: <><b data-look="paywall-plan-price">{p.displayPrice}</b> {words.per}{each ? <small data-look="paywall-per-month">{each}</small> : null}</>,
+                };
+              })}
+            />
+          )}
+        </section>
+      </div>
+      <div className="sell-more">
+        {trial || hopes ? (
+          <section aria-labelledby="paywall-gives-head">
+            <h3 id="paywall-gives-head" className="mb-2 text-row">{SHEET_V2_COPY.gives}</h3>
+            <Gives rows={gives.three} />
           </section>
-        )}
-        {steps ? <TrialDays steps={steps} /> : loading && copyOn ? <div aria-hidden="true" data-look="paywall-timeline-hold" className="grid gap-2.5">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-5 w-4/5" />)}</div> : null}
-        {questions}
-        {!nothingDue ? closing : null}
+        ) : null}
+        <MoreGives rows={gives.more} />
+        <section data-look="paywall-questions" aria-labelledby="paywall-questions-head">
+          <h3 id="paywall-questions-head" className="pt-5 text-row">{SHEET_V2_COPY.questions}</h3>
+          <Question look="worth" q={SHEET_V2_COPY.worth} a={worthAnswer({ busy: busyDays, trial, cancelBy: dates?.cancelBy ?? null })} />
+          <Question look="refund" q={SHEET_V2_COPY.refund} a={SHEET_V2_COPY.refundAnswer} />
+          {dates ? <Question look="forget" q={SHEET_V2_COPY.forget} a={forgetAnswer(dates.cancelBy, reach, formatHour(TRIAL_REMINDER_HOUR))} /> : <Question look="cancel" q={SHEET_V2_COPY.cancel} a={`${CANCEL_ANSWER}`} />}
+        </section>
+        <Restore busy={store === "restoring"} off={working || loading} said={restored} onRestore={restore} />
+        <p data-look="paywall-closing" className="mt-3 text-caption text-ink-2">{PAYWALL_COPY.closing}</p>
       </div>
     </PremiumSheet>
   );
 }
 
 /**
- * The trial, day by day, as the app draws anything that has or has not happened: a
- * bar for today, a dot for the day we remind them and a dot for the day they pay
- * (Timothy, 17 Dec: when you are charged). Its name is for a screen reader.
+ * The offer, all of it in one size: how long it is free, and under that, on one line, what
+ * it costs after. When another plan is picked only the figures that changed turn, and no
+ * word goes to another line: the size is the one the longest of the plans has room for.
  */
+function Offer({ free, then, price, after, value, longest }: { free: string; then: string; price: string; after: string; value: number; longest: number }) {
+  const [, before, figure, behind] = /^(\D*)(.*\d)(\D*)$/.exec(price) ?? ["", "", price, ""];
+  return (
+    <span data-look="paywall-offer" className="offer" style={{ "--chars": longest } as CSSProperties}>
+      <span>{free}</span> <span>{then} {before}<RollNumber text={figure} value={value} />{behind}<i key={after}>{after}</i></span>
+    </span>
+  );
+}
+
+const offerOf = (p: StoreProduct, trial: string) => trialTitle({ trial, price: p.displayPrice, period: periodOfProduct(p) });
+
+/** The same before StoreKit has answered: two lines of dots, as long as they will be. */
+const OfferToCome = () => <Skeleton now type="text-offer" lines={[190, 262]} />;
+
+/** The trial, three days side by side: today, the day it can still be stopped by for nothing, and the day it starts. */
 function TrialDays({ steps }: { steps: TimelineStep[] }) {
-  const head = useId();
   return (
-    <section aria-labelledby={head}>
-      <h3 id={head} className="sr-only">{SHEET_V2_COPY.timelineLabel}</h3>
-      <ol data-look="paywall-timeline" className="days">
-        {steps.map((s) => (
-          <li key={s.key} data-look={`paywall-step-${s.key}`}><b>{s.when}</b> <span>{s.what}</span></li>
-        ))}
-      </ol>
-    </section>
+    <ol data-look="paywall-timeline" aria-label={SHEET_V2_COPY.timelineLabel} className="trial-days">
+      {steps.map((s) => (
+        <li key={s.key} data-look={`paywall-step-${s.key}`} className="trial-day"><b>{s.when}</b> <span>{s.what}{s.more ? <span className="with-room">{s.more}</span> : null}</span></li>
+      ))}
+    </ol>
   );
 }
 
-/** Under "You're in", for a trial: the date it stays free by, and what the phone did about reminding them. The second line holds its place while iOS is asked. */
-function TrialFacts({ by, reach, inTrial, now }: { by: string | null; reach: ReminderReach; inTrial: Extract<Unlocked, { kind: "trial" }>; now: Date }) {
-  const canBook = !!inTrial.end && !!inTrial.cancelBy && (reach === "granted" || reach === "prompt") && trialReminderAt({ end: inTrial.end, cancelBy: inTrial.cancelBy, now }) !== null;
-  const booked = inTrial.booking ?? null;
-  const line =
-    booked === "booked" && by
-      ? { look: "paywall-reminder-set", text: reminderSetLine(by, formatHour(TRIAL_REMINDER_HOUR)) }
-      : booked === "denied" || (!canBook && reach === "denied")
-        ? { look: "paywall-in-line", text: SHEET_V2_COPY.deniedLine }
-        : booked === "busy" || (booked === null && canBook)
-          ? { look: "paywall-reminder-busy", text: SHEET_V2_COPY.setting }
-          : { look: "paywall-in-line", text: SHEET_V2_COPY.absentLine };
-  return (
-    <div className="mt-4">
-      {by ? <p data-look="paywall-cancel-by" className="text-row">{cancelByLine(by)}</p> : null}
-      <p key={line.look} role="status" data-look={line.look} className="mt-1 min-h-[42px] text-caption text-ink-2">{line.text}</p>
-    </div>
-  );
+const DaysToCome = () => (
+  <div aria-hidden="true" data-look="paywall-timeline-hold" className="trial-days">
+    {[0, 1, 2].map((i) => <span key={i} className="trial-day"><Skeleton now type="text-lead" lines={[56]} /><Skeleton now type="text-caption" lines={["92%", "60%"]} /></span>)}
+  </div>
+);
+
+/** Where the plans will be: three answers, the first with its second line, each with its dots and as tall as it will be. */
+const PlansToCome = () => (
+  <div aria-hidden="true" data-look="paywall-plans-hold" className="plans-to-come">
+    {[0, 1, 2].map((i) => <span key={i} className="choice" aria-disabled="true" data-tall={i ? undefined : ""}><Skeleton now className="h-5 w-20" /><Skeleton now className="ml-auto h-5 w-28" /></span>)}
+  </div>
+);
+
+/** Whether something will ring on the day to cancel by: null while iOS is being asked. */
+function rings(inTrial: Extract<Unlocked, { kind: "trial" }>, reach: ReminderReach, now: Date): boolean | null {
+  if (inTrial.booking === "booked") return true;
+  if (inTrial.booking && inTrial.booking !== "busy") return false;
+  const can = !!inTrial.end && !!inTrial.cancelBy && (reach === "granted" || reach === "prompt") && trialReminderAt({ end: inTrial.end, cancelBy: inTrial.cancelBy, now }) !== null;
+  return can ? null : false;
 }
 
-interface Question {
-  look: "worth" | "refund" | "forget" | "cancel";
-  q: string;
-  a: string;
-}
+const Question = ({ look, q, a }: { look: string; q: string; a: string }) => <Fold label={q} look={`paywall-q-${look}`}><p className="pb-3 text-body text-pretty text-ink-2">{a}</p></Fold>;
 
-/** Three questions that open in place. Undefined is one nothing true answers; null is one whose answer is still being read. */
-function Questions({ rows }: { rows: readonly (Question | null | undefined)[] }) {
-  const head = useId();
-  return (
-    <section data-look="paywall-questions" aria-labelledby={head}>
-      <h3 id={head} className="text-row">{SHEET_V2_COPY.questions}</h3>
-      <ul>
-        {rows.map((row, i) =>
-          row === undefined ? null : row === null ? (
-            <li key={`hold-${i}`} aria-hidden="true" data-look="paywall-q-hold" className="flex min-h-14 items-center"><Skeleton className="h-5 w-3/5" /></li>
-          ) : (
-            <QuestionRow key={row.look} row={row} />
-          )
-        )}
-      </ul>
-    </section>
-  );
-}
-
-function QuestionRow({ row }: { row: Question }) {
-  const [open, setOpen] = useState(false);
-  const answer = useId();
-  return (
-    <li data-look={`paywall-q-${row.look}`}>
-      <button type="button" aria-expanded={open} aria-controls={answer} onClick={() => setOpen((o) => !o)} className="go-row">
-        <span className="min-w-0 flex-1">{row.q}</span>
-        <span className="turns" data-open={open ? "" : undefined}><Disclosure /></span>
-      </button>
-      {open ? <p id={answer} className="rise pb-3 text-body text-ink-2">{row.a}</p> : null}
-    </li>
-  );
-}
-
-/** Why nothing was bought or restored, over the key it stopped. "or email us." is its own door; a line that only offers help ends on one. */
-function StoreLine({ line }: { line: MoneyLine }) {
-  const parts = emailUsParts(line.text);
-  const mail = (children: ReactNode) => <a data-look="paywall-email" href={problemMailto(line.help ?? "")} className="font-bold underline underline-offset-4">{children}</a>;
-  return (
-    <p key={line.text} role={line.alert ? "alert" : "status"} data-look="paywall-store-line" className="rise text-caption">
-      {parts && line.help ? <>{parts.before}{mail(parts.link)}{parts.after}</> : line.text}
-      {!parts && line.help ? <> {mail(MONEY_COPY.emailUs)}</> : null}
-    </p>
-  );
+/** Why nothing was bought, over the key it stopped; the second time, with somebody to write to. */
+function StoreLine({ line }: { line: MoneyLine }): ReactNode {
+  return line.help ? <>{line.text} <a data-look="paywall-email" href={problemMailto(line.help)} className="text-link">{MONEY_COPY.writeToUs}</a></> : line.text;
 }
 
 /** A document named inside a sentence: as tall as a finger, and the sentence no taller for it. */

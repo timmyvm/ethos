@@ -28,6 +28,7 @@ const IN_A_LIST = ".choice,.go-row,[data-press='row']";
 /** A quick tap is 40 to 60 ms. Under this a press reads as a flicker. */
 const MIN_DOWN_MS = 95;
 const LIST_WAIT_MS = 45;
+const MOVED_PX = 8;
 /** Whether anything it is in can move under the finger. Where nothing can (every question of the first run), nobody is about to scroll, and it goes down as fast as a key does. */
 const canScroll = (k: Element) => {
   for (let x = k.parentElement; x; x = x.parentElement) if (x.scrollHeight - x.clientHeight > 1 && (x === document.scrollingElement || /auto|scroll/.test(getComputedStyle(x).overflowY))) return true;
@@ -58,6 +59,7 @@ export function attachPress(root: Document, onDown?: Felt, onUp?: () => void): (
   let downAt = 0;
   let wait = 0;
   let box: DOMRect | null = null;
+  let from: [number, number] = [0, 0];
   const lifting = new Map<HTMLElement, number>();
 
   const dead = (k: HTMLElement) => (k as HTMLButtonElement).disabled === true || k.getAttribute("aria-disabled") === "true" || k.getAttribute("aria-busy") === "true";
@@ -98,12 +100,17 @@ export function attachPress(root: Document, onDown?: Felt, onUp?: () => void): (
     drop(true);
     el = k;
     box = k.getBoundingClientRect();
+    from = [e.clientX, e.clientY];
     if (e.pointerType === "touch" && k.matches(IN_A_LIST) && canScroll(k)) {
       wait = window.setTimeout(() => { wait = 0; if (el === k) down(k); }, LIST_WAIT_MS);
     } else down(k);
   };
   const onPointerMove = (e: PointerEvent) => {
-    if (!el || !box || wait) return;
+    if (!el || !box) return;
+    /* a page that is being pulled aside is not being pressed (components/TabSwipe.tsx), and what the finger landed on lets go: a row is as wide as the swipe, and stayed lit all the way across */
+    if (el.closest("[data-swiping]")) return drop(true);
+    /* on its way somewhere before it has even gone down: a scroll or a swipe that starts here, and nothing was pressed or felt */
+    if (wait) return Math.hypot(e.clientX - from[0], e.clientY - from[1]) > MOVED_PX ? drop(true) : undefined;
     const inside = e.clientX > box.left - SLACK && e.clientX < box.right + SLACK && e.clientY > box.top - SLACK && e.clientY < box.bottom + SLACK;
     if (inside) down(el);
     else el.removeAttribute("data-down");

@@ -7,15 +7,16 @@
  *              a screen reader once; your two turns open the mic (and only they
  *              do), stand the line up and end on silence; the phone's tilt moves
  *              the room; Demos says "That was alright." and "What if that was
- *              real?", the key under it is the next recording, and Go again
- *              plays it again.
- *              Nothing is sent anywhere, and there is no way out on the screen
- *              while a turn stands
+ *              real?", the key under it is the next recording and is up from
+ *              his first word, and Go again plays it again with two other lines
+ *              in the middle. Nothing is sent anywhere, and the cross is there
+ *              from the first frame to the last, a turn or not
  *   silent     the same scene entered from the keyboard, on the smallest phone,
- *              with a silent mic: "That was horrible.", and the cross to Games
+ *              with a silent mic: he waits, and never says that somebody who said
+ *              nothing makes no sense; "You didn't say a word.", and the cross to Games
  *   denied     he says his first line and none of the others: nobody is turned
- *              down for a turn they never had. Demos says it plainly, in about
- *              three seconds, and how to let him have it; motion denied says nothing
+ *              down for a turn they never had. The page is the one the whole app has
+ *              for a mic that is blocked; motion denied says nothing
  *   reduced    each line arrives whole with one pop; the tilt holds still, and
  *              the frame does not open out
  *   hidden     the phone put away mid-turn: the mic closes, the scene
@@ -188,9 +189,11 @@ const enter = async (page) => {
 const standing = (page) => page.waitForSelector("[data-room-turn]:not([data-out])", { timeout: 8000 }).then(() => true, () => false);
 const key = (page, name) => page.getByRole("button", { name, exact: true });
 /** Demos has said all of it, and his keys are up. */
-const over = (page) => page.waitForFunction(() => [...document.querySelectorAll("[data-room-ending] .key")].some((b) => b.textContent === "Go again" && b.getAttribute("aria-disabled") !== "true"), null, { timeout: 20_000 }).then(() => true, () => false);
+const over = (page) => page.waitForFunction(() => [...document.querySelectorAll("[data-room-demos] .bub")].every((b) => !b.hasAttribute("aria-hidden")) && [...document.querySelectorAll("[data-room-ending] .key")].every((b) => b.getAttribute("aria-disabled") !== "true"), null, { timeout: 20_000 }).then(() => true, () => false);
+/** His keys can be pressed, and how much he has still to say. */
+const early = (page) => page.waitForFunction(() => [...document.querySelectorAll("[data-room-ending] .key")].length > 0 && [...document.querySelectorAll("[data-room-ending] .key")].every((b) => b.getAttribute("aria-disabled") !== "true") ? { still: document.querySelectorAll("[data-room-demos] .bub[aria-hidden]").length } : null, null, { timeout: 20_000 }).then((h) => h.jsonValue(), () => null);
 /** The way out as somebody would find it: drawn, and answering. */
-const wayOut = (page) => page.evaluate(() => [...document.querySelectorAll("main.room button")].some((b) => b.getAttribute("aria-label") === "Back to Games" && getComputedStyle(b).visibility === "visible" && !b.closest("[inert]")));
+const wayOut = (page) => page.evaluate(() => [...document.querySelectorAll("main button")].some((b) => b.getAttribute("aria-label") === "Back to Games" && getComputedStyle(b).visibility === "visible" && !b.closest("[inert]")));
 /** What he says stands clear of the keys under it. */
 const clearOfKeys = (page) =>
   page.evaluate(() => {
@@ -253,11 +256,11 @@ if (want("speaking")) {
   }
   ok("the line stands up as you talk", peak > 0.3, peak.toFixed(2));
   ok("the mic is open for your turn", (await log(page)).live === 1);
-  ok("and there is no way out on the screen while it is", !(await wayOut(page)) && (await page.locator("main.room[data-live]").count()) === 1);
+  ok("and the way out is where it was", (await wayOut(page)) && (await page.locator("main.room[data-live]").count()) === 1);
 
   ok("he pushes back", await beat(page, "push", 30_000));
   ok("the turn ended on its own, on the silence after speech", (await room(page))?.turn === undefined);
-  ok("and the mic closed with it, and the way out is back", (await log(page)).live === 0 && (await wayOut(page)));
+  ok("and the mic closed with it, and the way out has not moved", (await log(page)).live === 0 && (await wayOut(page)));
   ok("he asks why", await beat(page, "why"));
   ok("your second turn", (await beat(page, "answer")) && (await standing(page)));
   /* Mid-sentence: Done ends a turn at once, with what was said kept. */
@@ -267,15 +270,15 @@ if (want("speaking")) {
   ok("Done ends the turn at once", (await room(page))?.turn === undefined);
   ok("and lets the mic go: no track left live", (await log(page)).live === 0);
   ok("his verdict", await beat(page, "verdict"));
-  ok("Demos comes up", await beat(page, "demos"));
-  ok("and his keys come up after he has said it", await over(page));
+  ok("Demos steps up", await beat(page, "demos"));
+  const up = await early(page);
+  ok("his keys are up from his first word, with more of it still to come", !!up && up.still === 2, JSON.stringify(up));
+  await over(page);
   const r = await log(page);
-  const end = await room(page);
-  ok("steady speech is alright", end?.verdict === "alright", end?.verdict);
   const clear390 = await clearOfKeys(page);
   ok("what he says stands clear of his keys", clear390.clear, `${clear390.gap}px`);
   const last = await page.$$eval("[data-room-ending] .key", (all) => all.map((k) => `${k.dataset.tone}:${k.textContent}`).join(", "));
-  ok("the key under him is the next recording, then the scene again, and the cross is back", last === "go:Talk for a minute, quiet:Go again" && (await wayOut(page)), last);
+  ok("the key under him is the next recording, then the scene again, and the cross is there", last === "go:Talk for a minute, quiet:Go again" && (await wayOut(page)), last);
   ok("he says so, then what if it was real", /^That was alright\. What if that was real\? Let’s get you ready for it\.$/.test(r.demos.at(-1) ?? ""), r.demos.at(-1));
   for (const line of LINES) {
     const partial = r.bubble.filter((t) => t.length < line.length && line.startsWith(t) && t.length > 0);
@@ -293,6 +296,10 @@ if (want("speaking")) {
   ok("from the press to the end, nothing was sent anywhere", asked.length === 0, asked.slice(0, 4).join(" | "));
   await key(page, "Go again").tap();
   ok("Go again plays it again from his first line", (await beat(page, "open")) && (await standing(page)) && (await log(page)).live === 1);
+  await sleep(1200);
+  await key(page, "Done").tap();
+  const other = (line) => page.waitForFunction((l) => document.querySelector(".room-bubble-text")?.textContent === l, line, { timeout: 15_000 }).then(() => true, () => false);
+  ok("and he has other things to say in the middle", (await other("Sorry, was that it?")) && (await other("I’ve got a pen. Look.")));
   ok("no page errors", errors.length === 0, errors.join(" | "));
   await browser.close();
 }
@@ -308,14 +315,15 @@ if (want("silent")) {
   ok("silent: he says his line", await beat(page, "open"));
   ok("silent: your turn comes, with the keyboard on Done", (await beat(page, "pitch")) && (await standing(page)) && (await sleep(200), await page.evaluate(() => document.activeElement?.textContent === "Done")));
   ok("silent: and ends when nobody speaks", await beat(page, "push", 20_000));
+  ok("silent: he asks whether anybody is there, and waits", await page.waitForFunction((l) => document.querySelector(".room-bubble-text")?.textContent === l, "Take your time. I’ve got till five.", { timeout: 15_000 }).then(() => true, () => false));
   await beat(page, "verdict", 45_000);
   await page.waitForFunction((l) => document.querySelector(".room-bubble-text")?.textContent === l, LINES[3], { timeout: 8000 }).catch(() => {});
-  const top = await page.$eval(".room-bubble", (e) => Math.round(e.getBoundingClientRect().top)).catch(() => -1);
-  ok("silent: at 320x568 his longest line is all on the screen, with nothing under it", top >= 0 && !(await wayOut(page)), `${top}px`);
+  const clear = await page.evaluate(() => { const b = document.querySelector(".room-bubble")?.getBoundingClientRect(), x = document.querySelector(".room-bar .ico svg")?.getBoundingClientRect(); return b && x ? { top: Math.round(b.top), right: Math.round(window.innerWidth - b.right), wide: Math.round(b.width), over: !(b.left > x.right || b.top > x.bottom) } : null; });
+  ok("silent: at 320x568 his longest line is all on the screen, 240 wide at the most, and off the cross", !!clear && clear.top >= 0 && clear.right >= 0 && clear.wide <= 241 && !clear.over && (await wayOut(page)), JSON.stringify(clear));
   ok("silent: Demos comes up", (await beat(page, "demos", 45_000)) && (await over(page)));
   const r = await log(page);
-  ok("silent: silence is horrible", (await room(page))?.verdict === "horrible", (await room(page))?.verdict);
-  ok("silent: Demos says so", /That was horrible\./.test(r.demos.at(-1) ?? ""), r.demos.at(-1));
+  ok("silent: nobody who said nothing is told that they make no sense", !r.bubble.some((b) => LINES[1].startsWith(b) && b.length > 4) && !/horrible/.test(r.demos.at(-1) ?? ""), JSON.stringify(r.said));
+  ok("silent: Demos says what happened", /^You didn’t say a word\./.test(r.demos.at(-1) ?? ""), r.demos.at(-1));
   ok("silent: the keyboard is on the way on", await page.evaluate(() => document.activeElement?.textContent === "Talk for a minute"));
   await key(page, "Back to Games").tap();
   ok("silent: the cross goes back to Games", await page.waitForURL(/\/games/, { timeout: 40_000 }).then(() => true, () => false), page.url());
@@ -331,19 +339,21 @@ if (want("denied")) {
   await enter(page);
   ok("mic denied: the room still opens", await beat(page, "open"));
   ok("mic denied: the phone says no", await page.waitForFunction(() => document.querySelector("main.room")?.dataset.mic === "denied", null, { timeout: 5000 }).then(() => true, () => false));
-  ok("mic denied: Demos comes up at the first turn there would have been", await beat(page, "demos", 8000), `${((Date.now() - pressed) / 1000).toFixed(1)} s after the press`);
-  ok("mic denied: and his key", await over(page));
+  ok("mic denied: it stops at the first turn there would have been", await page.waitForSelector("[data-mic-blocked]", { timeout: 9000 }).then(() => true, () => false), `${((Date.now() - pressed) / 1000).toFixed(1)} s after the press`);
+  await sleep(500);
   const r = await log(page);
   ok("mic denied: none of his other lines is said to somebody who had no turn", r.bubble.includes(LINES[0]) && !LINES.slice(1).some((l) => r.bubble.some((b) => b && l.startsWith(b))), JSON.stringify(r.said));
-  const only = await page.$$eval("[data-room-ending] .key", (all) => all.map((k) => `${k.dataset.tone}:${k.textContent}`).join(", "));
-  ok("mic denied: the one key is the scene again, and the cross is there to leave by", only === "go:Go again" && (await wayOut(page)), only);
+  ok("mic denied: it says so plainly, as the whole app does", /^The mic is blocked/.test((await page.locator("main h1").first().textContent()) ?? ""), await page.locator("main h1").first().textContent());
+  ok("mic denied: one key, and the cross is there to leave by", (await key(page, "Try again").isVisible()) && (await wayOut(page)));
   ok("mic denied: no turn ever opened", r.opened === 0 && !r.said.includes("Your turn"), JSON.stringify(r.said));
-  ok("mic denied: Demos says it plainly", /^I couldn’t hear you\. Let me have the mic, then go again\.$/.test(r.demos.at(-1) ?? ""), r.demos.at(-1));
-  ok("mic denied: and how, for the browser it is", (await page.locator(".room-steps li").count()) >= 2);
-  ok("mic denied: and no verdict is made up", (await room(page))?.verdict === undefined);
-  const clear320 = await clearOfKeys(page);
-  ok("mic denied: at 320x568 it all stands clear of his keys", clear320.clear, `${clear320.gap}px`);
-  ok("motion denied: nothing is said about it", !r.said.some((s) => /motion|tilt/i.test(s)));
+  await sleep(700);
+  await key(page, "Try again").tap();
+  await sleep(1500);
+  ok("mic denied: tried again and still no, it says that it is still blocked", /^Still blocked/.test((await page.locator("main h1").first().textContent()) ?? ""), await page.locator("main h1").first().textContent());
+  await page.evaluate(() => (window.__denyMic = false));
+  await key(page, "Try again").tap();
+  ok("mic denied: and once it is let in, the scene from the top", await beat(page, "open", 10_000));
+  ok("motion denied: nothing is said about it", !(await log(page)).said.some((s) => /motion|tilt/i.test(s)));
   ok("mic denied: no page errors", errors.length === 0, errors.join(" | "));
   await browser.close();
 }

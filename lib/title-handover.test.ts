@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { HANDOVER_DEPTH, lineFoot, titleHandedOver } from "./title-handover";
+import { HANDOVER_DEPTH, cutBetween, lineFoot, titleHandedOver } from "./title-handover";
 
 const root = join(__dirname, "..");
 const header = readFileSync(join(root, "components/ui/ScreenHeader.tsx"), "utf8");
@@ -48,5 +48,23 @@ describe("the large title hands over on its line, not its box", () => {
     expect(header).toContain('from "@/lib/title-handover"');
     expect(header).toMatch(/setCollapsed\(titleHandedOver\(rect\.bottom, getComputedStyle\(h\)\.paddingBottom, barBottom\)\)/);
     expect(header).not.toMatch(/rect\.bottom\s*-\s*6\s*</);
+  });
+});
+
+describe("a page's name in its bar is cut between two words", () => {
+  const room = (n: number) => (words: string) => words.length <= n;
+
+  it("leaves a name alone that has the room", () => {
+    expect(cutBetween("Working on", room(20))).toBe("Working on");
+  });
+
+  it("never cuts a word, nor leaves a comma or a full stop before the three dots", () => {
+    expect(cutBetween("Explain your favourite app to your grandmother", room(27))).toBe("Explain your favourite app…");
+    expect(cutBetween("Sorry, but that is not what I asked", room(9))).toBe("Sorry…");
+    expect(cutBetween("Is it hard? Yes. And", room(13))).toBe("Is it hard?…");
+  });
+
+  it("gives back a first word that is too long by itself, for the stylesheet to end", () => {
+    expect(cutBetween("Donaudampfschifffahrt today", room(6))).toBe("Donaudampfschifffahrt today");
   });
 });

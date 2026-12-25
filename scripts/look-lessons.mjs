@@ -39,26 +39,40 @@ const paces = (...wpm) => () => { F.repsMode.rows = F.lifeRows(wpm.length, "now"
 /** The newest of three, with three words in it. */
 const short = () => { const rows = F.lifeRows(3, "now"); const last = rows.reduce((a, b) => (a.created_at > b.created_at ? a : b)); F.repsMode.rows = rows.map((r) => (r === last ? { ...r, transcript: "one two three", word_count: 3 } : r)); };
 
-const lesson = (id, o = {}) => async ({ page, context, shot }) => { life(o.life); if (o.reps) await reps(context, o.reps); if (o.reps === never) await reading(page, `/lessons/${id}`); else await go(page, `/lessons/${id}`, o.reps ? "[data-practice]" : "a[data-practice]"); await sleep(o.wait ?? 1400); if (o.then) await o.then(page); await shot(); };
-/** `pick`: which of the two they say it was. The second is the better one. */
-const skill = (id, pick = 1, n) => async ({ page, shot }) => {
-  life(n); await go(page, `/practice/${id}`, "[data-skill-step=what]"); await sleep(2600); await shot("what");
-  await next(page); await page.waitForSelector("[data-skill-step=ways]"); await sleep(4200); await shot("said"); await page.waitForSelector("[data-asks]", { timeout: 25000 }); await sleep(600); await shot("asks");
-  await page.locator(`[data-telling="${pick}"]`).click(); await sleep(1300); await shot(pick ? "right" : "other");
+/** The lesson their newest recording was a practice of. */
+const newest = () => F.repsMode.rows.reduce((a, b) => (a.created_at > b.created_at ? a : b)).lesson_id.split(":")[1];
+const lesson = (which, o = {}) => async ({ page, context, shot }) => { life(o.life); const id = typeof which === "function" ? which() : which; if (o.reps) await reps(context, o.reps); if (o.reps === never) await reading(page, `/lessons/${id}`); else await go(page, `/lessons/${id}`, o.reps ? "[data-practice]" : "a[data-practice], a[data-lesson-again], [data-all-lessons]"); await sleep(o.wait ?? 1400); if (o.then) await o.then(page); await shot(); };
+/** `pick`: which of the two they say it was. The second is the better one. `asked` is a lesson they pressed in a skill that is new to them: the two ways first, and then the recorder. */
+const skill = (id, pick = 1, n, asked) => async ({ page, shot }) => {
+  life(n);
+  if (asked) await go(page, `/practice/${id}?from=today&lesson=${asked}`, "[data-skill-step=ways]");
+  else { await go(page, `/practice/${id}`, "[data-skill-step=what]"); await sleep(3600); await shot("what"); await next(page); }
+  await page.waitForSelector("[data-pair=a]"); await sleep(3300); await shot("said");
+  await page.waitForFunction(() => { window.__quiet = document.querySelector(".player[data-on]") ? 0 : (window.__quiet ?? 0) + 1; return window.__quiet > 12; }, null, { timeout: 25000, polling: 100 }); await shot("asks");
+  await page.locator(`[data-pair="${pick ? "b" : "a"}"]`).click(); await sleep(1300); await shot(pick ? "right" : "other");
+  if (asked) return;
   await next(page); await page.waitForSelector("[data-skill-step=how]"); await sleep(2200); await shot("how");
 };
-const after = (id, o = {}) => async ({ page, context, shot }) => { if (o.set) o.set(); else life(o.life); if (o.reps) await reps(context, o.reps); if (o.reps === never) await reading(page, `/practice/${id}?done=1`); else await go(page, `/practice/${id}?done=1`, o.reps ? "[data-skill-step=after]" : ".skill-after .tip"); await sleep(o.wait ?? 2400); await shot(); };
+const after = (id, o = {}) => async ({ page, context, shot }) => { if (o.set) o.set(); else life(o.life); if (o.reps) await reps(context, o.reps); if (o.reps === never) await reading(page, `/practice/${id}?done=1`); else await go(page, `/practice/${id}?done=1`, o.reps ? "[data-skill-step=after]" : ".skill-of"); await sleep(o.wait ?? 2400); await shot(); };
 
 const SCENES = {
   "lesson-new": lesson("the-cold-open", { life: 0 }),
   "lesson-part": lesson("closed-mouth"),
   "lesson-done": lesson("the-landing"),
-  "lesson-long": lesson("the-crutch"),
+  /* a skill they have said nothing in: it is heard before it is tried */
+  "lesson-unheard": lesson("change-gear"),
+  "lesson-long": lesson("inside-or-after"),
+  /* the last of the forty five was this lesson's, and nothing has been said since */
+  "lesson-fifteen": lesson(newest, { life: 45 }),
+  /* and another of them on that day: it can be done again, and the next one starts them all again */
+  "lesson-whole": lesson("the-landing", { life: 45 }),
   "lesson-loading": lesson("closed-mouth", { reps: never }),
   "lesson-failed": lesson("closed-mouth", { reps: broken, wait: 3800 }),
   "lesson-offline": lesson("closed-mouth", { reps: (r) => r.abort(), wait: 600, then: async (page) => { await page.evaluate(() => { Object.defineProperty(navigator, "onLine", { get: () => false }); window.dispatchEvent(new Event("offline")); }); await sleep(3600); } }),
   ...Object.fromEntries(["pause", "fillers", "repairs", "pace", "range"].map((id) => [`skill-${id}`, skill(id)])),
   "other-pause": skill("pause", 0),
+  /* somebody who pressed a lesson in a skill they have never recorded in (lib/lesson-view.ts `lessonHref`) */
+  "asked-pause": skill("pause", 1, 0, "inside-or-after"),
   /* and to somebody who has never recorded: there is no number of theirs in it */
   "never-pause": skill("pause", 1, 0),
   "after-up": after("pause"),

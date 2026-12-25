@@ -4,8 +4,9 @@ import {
   RECENT_TOPICS,
   TOPIC_WALK_KEY,
   cleanWalk,
+  drawFor,
   drawTopic,
-  nextTopic,
+  noteShown,
   readWalk,
   shown,
   writeWalk,
@@ -14,6 +15,13 @@ import {
 import { fitsPool, TOPICS, type Topic } from "./topics";
 
 const SCHOOL = TOPICS.filter((t) => fitsPool(t, "school"));
+/** The swap key, pressed once: the reel draws the one it will stop on and a handful to go past, and stops (components/Reel.tsx). */
+function nextTopic(pool: readonly Topic[], onScreen: string | null, rand: () => number = Math.random): Topic {
+  const landed = drawFor(pool, onScreen, rand);
+  for (let i = 0; i < 6; i++) drawFor(pool, landed.id, rand);
+  noteShown(pool, onScreen, landed.id);
+  return landed;
+}
 
 /** A seeded generator, so a failing walk can be replayed. */
 function seeded(seed: number): () => number {
@@ -50,7 +58,7 @@ function minGap(seq: string[]): number {
   return gap;
 }
 
-describe("the reroll's walk", () => {
+describe("the swap key's walk", () => {
   const pools: [string, readonly Topic[]][] = [
     ["all", TOPICS],
     ["school", SCHOOL],

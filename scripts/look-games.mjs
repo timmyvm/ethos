@@ -27,7 +27,8 @@ const DIR = flag("dir", process.env.PEEK_DIR ?? "/tmp/peek").replace(/\/?$/, "/"
 const SIZES = flag("size", "393x852").split(",").map((s) => s.split("x").map(Number));
 const THEMES = flag("theme", "light,dark").split(",");
 const { LAUNCH, open, phone, playwright, sheet, sleep } = await import("./phone.mjs");
-const { analyzeBody, extraReps, gamesMode, reps, resetPlan } = await import("./look-fixtures.mjs");
+const { analyzeBody, extraReps, gamesMode, reps, resetPlan, session } = await import("./look-fixtures.mjs");
+const { withStore } = await import("./app-store-stub.mjs");
 mkdirSync(DIR, { recursive: true });
 
 /* ---- the recordings some of them need ---- */
@@ -37,6 +38,9 @@ const take = (id, over) => ({ id, client_id: id, mode: "daily", duration_s: 80, 
 const LAST = take("boss-last", { lesson_id: "boss:crispr", boss_topic_id: "crispr", mode: "boss", ethos_index: 648, created_at: ago(24 * 9), accuracy: { score: 75, coverage: 0.75, covered: [0, 1, 2], missed: [], confidentlyWrong: 0, claims: [] } });
 const TAKEN = { ...LAST, id: "boss-now", client_id: "boss-now", lesson_id: "boss:great-vowel-shift", boss_topic_id: "great-vowel-shift", ethos_index: 602, created_at: ago(1), accuracy: { ...LAST.accuracy, score: 40, coverage: 0.5, covered: [0, 1] } };
 const BEATEN = { ...TAKEN, ethos_index: 675, accuracy: LAST.accuracy };
+const BEATEN_ALL = { ...BEATEN, accuracy: { ...LAST.accuracy, score: 96, coverage: 1, covered: [0, 1, 2, 3] } };
+/* the check of its points never came back */
+const UNCHECKED = { ...TAKEN, accuracy: null };
 const THREE_ROUNDS = [1, 3, 5].map((h) => take(`round-${h}`, { lesson_id: "hostile-take", created_at: ago(h) }));
 const THREE_STARS = take("three-now", { lesson_id: "f1", stars: 3 });
 
@@ -53,9 +57,12 @@ const choose = async (page, buffer, mimeType = "audio/wav") => { await page.wait
 const upload = async (page) => { await page.locator("text=Choose a file").waitFor(); await choose(page, wav(41)); };
 /** the scoring server, answering for this state */
 const answers = (status, body) => (context) => context.route("**/api/analyze", (r) => r.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) }));
-const never = (context) => context.route("**/api/analyze", () => {});
-/** at its limit until it is not, on a clock that can be run on */
-const opensLater = async (context) => { let n = 0; await context.clock.install(); await context.route("**/api/analyze", (r) => (n++ ? r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(analyzeBody) }) : r.fulfill({ status: 429, contentType: "application/json", body: JSON.stringify({ error: "That’s the practice limit for today. It resets in about 3 hours.", retryAfterS: 10800 }) }))); };
+/** the server as the recorder and an upload hear it, a line at a time: nothing until `__open()`, and then what `__say()` is given */
+const held = (context) => context.addInitScript(() => {
+  const real = window.fetch.bind(window), enc = new TextEncoder();
+  window.fetch = (input, init) => (/\/api\/analyze\b/.test(typeof input === "string" ? input : (input.url ?? input.href)) ? new Promise((resolve) => { window.__open = () => resolve(new Response(new ReadableStream({ start(c) { window.__say = (line) => c.enqueue(enc.encode(JSON.stringify(line) + "\n")); } }), { status: 200, headers: { "Content-Type": "application/x-ndjson" } })); }) : real(input, init));
+});
+const early = (({ transcript, words, metrics: m }) => ({ transcript, words, durationS: m.durationS, wordCount: m.wordCount, wpm: m.wpm, fillerCount: m.fillerCount, fillers: m.fillers, scorable: true, reads: true }))(analyzeBody);
 
 const see = (text) => (page) => page.locator(`text=${text}`).first().waitFor();
 /** a key that has only just come takes no notice of a tap, in case it is the second half of the one before (components/press/still.ts NEW_MS) */
@@ -66,6 +73,8 @@ const awake = (page) => page.waitForFunction(() => /^Explain/.test(document.quer
 const foot = async (page) => { await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await sleep(250); };
 const hold = async (page, selector) => { const b = await page.locator(selector).first().boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); };
 const lobby = see("Start reading");
+/** one of the topics, looked for and chosen */
+const picked = async (page, word, title) => { await lobby(page); await press(page, "Pick a topic"); await page.fill("#boss-search", word); await press(page, title); await page.locator("[role=dialog]").waitFor({ state: "detached" }); };
 const camera = async (page, n) => { await page.waitForFunction(() => Object.keys(document.querySelector("main .key") ?? {}).some((k) => k.startsWith("__reactProps"))); await sleep(900); for (const key of ["Let’s go", "They’re there", "It’s propped"].slice(0, n)) await press(page, key); };
 /** the model that reads a body, and the engine it runs on, from this machine */
 const MODEL = process.env.LOOK_POSE_MODEL; const POSE = !!MODEL && existsSync(join(MODEL, "pose_landmarker_lite.task"));
@@ -85,54 +94,88 @@ const measured = (p) => p.evaluate(() => {
 /** both of this week's spins gone: the week is the phone's own */
 const spentSpins = (context) => context.addInitScript(() => { const d = new Date(); const monday = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7)); localStorage.setItem("ethos.boss.spins", JSON.stringify({ week: monday.toISOString().slice(0, 10), used: 2 })); });
 
+/** this week's has been deleted: it took the week all the same (lib/spent.ts) */
+const deletedBoss = (context) => context.addInitScript(() => localStorage.setItem("ethos.spent", JSON.stringify([{ id: "gone", lesson_id: "boss:el-nino", created_at: new Date().toISOString(), of: null }])));
+
+/** a guest who has had their one recording, and said Later */
+const signs = (context) => context.addInitScript((session) => {
+  for (const k of ["sb-supabase-auth-token", "sb-supabase.local-auth-token"]) localStorage.setItem(k, JSON.stringify({ ...session, user: { ...session.user, is_anonymous: true, email: "" } }));
+  localStorage.setItem("ethos.first.scored", "2026-12-01T00:00:00Z"); localStorage.setItem("ethos.first.later", "2026-12-01T00:00:00Z");
+  localStorage.setItem("ethos.onboarding", JSON.stringify({ answers: { ageBand: "18_24", pains: ["fillers"] }, step: 9, done: true, synced: true }));
+}, session);
+
 /** name, path, then what makes it so: rows (as well as the fixture's, which have no boss in them), plan, played, net, context, and what to do there */
 const STATES = [
   ["games", "/games", { rows: [LAST], then: see("648 to beat") }],
-  ["games-first", "/games", { then: see("rounds left") }],
+  ["games-first", "/games", { then: see("Level 1") }],
   ["games-premium", "/games", { rows: [LAST], plan: "code", played: true, then: see("Mastered") }],
-  ["games-end", "/games", { then: async (p) => { await see("rounds left")(p); await foot(p); } }],
-  ["games-pressed", "/games", { then: async (p) => { await see("rounds left")(p); await hold(p, ".boss-face"); }, settle: 0 }],
+  ["games-end", "/games", { then: async (p) => { await see("Level 1")(p); await foot(p); } }],
+  ["games-pressed", "/games", { then: async (p) => { await see("Level 1")(p); await hold(p, ".boss-face"); }, settle: 0 }],
   ["games-waiting", "/games", { net: [["**/rest/v1/reps**", "slow"]], then: async (p) => { await awake(p); await press(p, "Demos cuts in"); } }],
-  ["games-spent", "/games", { rows: [LAST, TAKEN, ...THREE_ROUNDS], played: true, then: see("Done this week") }],
-  ["games-beaten", "/games", { rows: [LAST, BEATEN], then: see("Beaten this week") }],
-  ["games-spent-end", "/games", { rows: [TAKEN, ...THREE_ROUNDS], played: true, then: async (p) => { await see("Done this week")(p); await foot(p); } }],
+  /* everything a day has, had */
+  ["games-spent", "/games", { rows: [LAST, TAKEN, ...THREE_ROUNDS], played: true, then: see("He’s still standing") }],
+  ["games-spent-end", "/games", { rows: [TAKEN, ...THREE_ROUNDS], played: true, then: async (p) => { await see("Free again")(p); await foot(p); } }],
+  ["games-beaten", "/games", { rows: [LAST, BEATEN], then: see("You beat him") }],
+  ["games-unchecked", "/games", { rows: [LAST, UNCHECKED], then: see("Done this week") }],
   ["games-premium-end", "/games", { plan: "code", played: true, then: async (p) => { await see("Mastered")(p); await foot(p); } }],
+  /* where Premium is for sale, what is not free today is up, and says so */
+  ["games-sold-end", "/games", { store: true, played: true, then: async (p) => { await p.locator(".pk-fact.text-royal-ink").nth(1).waitFor(); await foot(p); } }],
+  /* no account, and the one recording that needs none is made */
+  ["games-wall", "/games", { context: signs, then: see("Put your name on it") }],
+  ["games-wall-end", "/games", { context: signs, then: async (p) => { await see("Put your name on it")(p); await foot(p); } }],
   /* their rounds are on the other side of the Log, and one press from here (#491) */
-  ["games-scores", "/games", { played: true, then: async (p) => { await press(p, "Your game scores"); await p.waitForURL(/\/history\?view=games$/); await p.locator("main .log-game").first().waitFor(); } }],
+  ["games-scores", "/games", { played: true, then: async (p) => { await press(p, "Your game scores"); await p.waitForURL(/\/history\?view=games$/); await p.locator("main .log-row, main .log-game").first().waitFor(); } }],
   ["games-no-levels", "/games", { net: [["**/rest/v1/reps**", "500"]], then: see("levels didn’t load") }],
   ["games-no-plan-end", "/games", { net: [["**/rest/v1/profiles**", "500"]], then: async (p) => { await see("plan didn’t load")(p); await foot(p); } }],
-  ["games-offline", "/games", { then: async (p, c) => { await see("rounds left")(p); await c.setOffline(true); } }],
-  ["boss", "/boss", { rows: [LAST], then: see("648 ") }],
-  ["boss-first", "/boss", { then: see("spins left") }],
-  ["boss-turning", "/boss", { then: async (p) => { await see("spins left")(p); await sleep(NEW); await p.locator('[aria-label^="Spin"]').click(); await sleep(380); }, settle: 0 }],
-  ["boss-reading", "/boss", { then: async (p) => { await see("spins left")(p); await press(p, "Start reading"); } }],
-  ["boss-late", "/boss", { fast: true, then: async (p) => { await see("spins left")(p); await press(p, "Start reading"); await p.locator("text=/^0:0[5-9]$/").waitFor(); }, settle: 0 }],
-  ["boss-earned", "/boss", { rows: [THREE_STARS], then: see("3 spins left, one you earned") }],
-  ["boss-no-spins", "/boss", { context: spentSpins, then: see("No spins left") }],
-  ["boss-taken", "/boss", { rows: [LAST, TAKEN], then: see("See how it went") }],
-  ["boss-beaten", "/boss", { rows: [LAST, BEATEN], then: see("Beaten this week") }],
-  ["boss-another", "/boss", { rows: [LAST, TAKEN], plan: "code", then: see("Another one?") }],
-  ["boss-topics", "/boss", { plan: "code", then: async (p) => { await lobby(p); await press(p, "Pick your own"); } }],
-  ["boss-topics-none", "/boss", { plan: "code", then: async (p) => { await lobby(p); await press(p, "Pick your own"); await p.fill("#boss-search", "pancakes"); } }],
+  ["games-offline", "/games", { then: async (p, c) => { await see("Level 1")(p); await c.setOffline(true); } }],
+  ["boss", "/boss", { rows: [LAST], then: see("more than 648") }],
+  ["boss-first", "/boss", { then: see("2 left") }],
+  ["boss-long", "/boss", { rows: [LAST], plan: "code", then: (p) => picked(p, "cosmic", "The cosmic microwave background") }],
+  ["boss-turning", "/boss", { then: async (p) => { await see("2 left")(p); await sleep(NEW); await p.locator('[aria-label^="Spin"]').click(); await sleep(380); }, settle: 0 }],
+  /* the topic they had is one press away, and costs nothing */
+  ["boss-spun", "/boss", { then: async (p) => { await see("2 left")(p); await sleep(NEW); await p.locator('[aria-label^="Spin"]').click(); await see("Back to El Niño")(p); await see("1 left")(p); } }],
+  ["boss-reading", "/boss", { then: async (p) => { await see("2 left")(p); await press(p, "Start reading"); } }],
+  ["boss-reading-most", "/boss", { plan: "code", then: async (p) => { await picked(p, "position", "The Global Positioning System"); await press(p, "Start reading"); } }],
+  ["boss-late", "/boss", { fast: true, then: async (p) => { await see("2 left")(p); await press(p, "Start reading"); await p.locator("text=/^0:0[5-9]$/").waitFor(); }, settle: 0 }],
+  ["boss-earned", "/boss", { rows: [THREE_STARS], then: see("3 left") }],
+  ["boss-no-spins", "/boss", { context: spentSpins, then: see("0 left") }],
+  ["boss-no-spins-sold", "/boss", { store: true, context: spentSpins, then: see("Premium") }],
+  ["boss-taken", "/boss", { rows: [LAST, TAKEN], then: see("He’s still standing") }],
+  ["boss-beaten", "/boss", { rows: [LAST, BEATEN], then: see("You beat him") }],
+  ["boss-beaten-all", "/boss", { rows: [LAST, BEATEN_ALL], then: see("4 of 4") }],
+  ["boss-unchecked", "/boss", { rows: [LAST, UNCHECKED], then: see("See how it went") }],
+  ["boss-deleted", "/boss", { context: deletedBoss, then: see("Back to Games") }],
+  ["boss-taken-sold", "/boss", { store: true, rows: [LAST, TAKEN], then: see("Another one with Premium") }],
+  ["boss-another", "/boss", { rows: [LAST, TAKEN], plan: "code", then: see("Take another one") }],
+  ["boss-topics", "/boss", { plan: "code", then: async (p) => { await lobby(p); await press(p, "Pick a topic"); } }],
+  ["boss-topics-down", "/boss", { plan: "code", then: async (p) => { await lobby(p); await press(p, "Pick a topic"); await p.locator(".topic-list").evaluate((el) => el.scrollTo(0, 1300)); } }],
+  ["boss-topics-found", "/boss", { plan: "code", then: async (p) => { await lobby(p); await press(p, "Pick a topic"); await p.fill("#boss-search", "internet"); } }],
+  ["boss-topics-none", "/boss", { plan: "code", then: async (p) => { await lobby(p); await press(p, "Pick a topic"); await p.fill("#boss-search", "pancakes"); } }],
   ["boss-no-plan", "/boss", { net: [["**/rest/v1/profiles**", "500"]], then: see("plan didn’t load") }],
-  ["boss-offline", "/boss", { then: async (p, c) => { await see("spins left")(p); await c.setOffline(true); } }],
+  ["boss-offline", "/boss", { then: async (p, c) => { await see("2 left")(p); await c.setOffline(true); } }],
   ["upload", "/upload", { then: see("Choose a file") }],
-  ["upload-listening", "/upload", { context: never, then: async (p) => { await upload(p); await see("Listening to it")(p); await sleep(900); } }],
+  ["upload-listening", "/upload", { context: held, then: async (p) => { await upload(p); await see("Got it")(p); await sleep(900); } }],
+  /* and then as the server says it, a stage at a time: their words stand up out of the dots */
+  ["upload-words", "/upload", { context: held, then: async (p) => { await upload(p); await see("Got it")(p); await p.waitForFunction(() => window.__open); await sleep(600); await p.evaluate((early) => { window.__open(); window.__say({ stage: "received" }); window.__say({ stage: "measured", early }); }, early); await see("Timing your pauses")(p); } }],
+  ["upload-again", "/upload", { context: answers(502, null), then: async (p) => { await upload(p); await see("Trying again")(p); }, settle: 300 }],
   ["upload-done", "/upload", { then: async (p) => { await upload(p); await see("Another file")(p); await sleep(900); } }],
-  /* the first one under the new scoring of pauses, over one from before it: how much of the jump is that, said once (#491, lib/pause-rules.ts) */
-  ["upload-new-rules", "/upload", { context: answers(200, { ...analyzeBody, pauseRules: 476, tier1: { ...analyzeBody.tier1, pause: 96 } }), then: async (p) => { await upload(p); const said = await p.locator("[data-rules-note]").innerText(); const was = Math.round(reps.at(-1).dimensions.tier1.pause); if (!said.endsWith(`went ${was} to 96.`) || (await p.evaluate(() => localStorage.getItem("ethos.pauseRules.told"))) !== "476") throw new Error(`it says "${said}"`); await sleep(900); } }],
+  /* the first one under the new scoring of pauses, over one from before it: how much of the jump is that, said once, in the row it is about (#491, lib/pause-rules.ts) */
+  ["upload-new-rules", "/upload", { context: answers(200, { ...analyzeBody, pauseRules: 476, tier1: { ...analyzeBody.tier1, pause: 96 } }), then: async (p) => { await upload(p); await see("Another file")(p); await p.locator(".take-rows button", { hasText: "Pausing" }).first().click(); const was = Math.round(reps.at(-1).dimensions.tier1.pause); await see(`went ${was} to 96`)(p); if ((await p.evaluate(() => localStorage.getItem("ethos.pauseRules.told"))) !== "476") throw new Error("it was not marked as told"); await sleep(900); } }],
   /* words the support line comes up for (#562): the number, and nothing asked for */
   ["upload-support", "/upload", { context: answers(200, { ...analyzeBody, transcript: "Some days I want to, um, kill myself and I do not know who to tell about it, so I talk to my phone in the car instead." }), then: async (p) => { await upload(p); await p.locator("[data-look=support-sheet] .key").last().click(); await sleep(900); if (await p.locator("text=Another file").count() || await p.locator("[data-um], .stars").count()) throw new Error("something is asked for, or marked, after words like those"); } }],
-  ["upload-too-big", "/upload", { then: async (p) => { await see("Choose a file")(p); await choose(p, Buffer.alloc(12 * 1024 * 1024)); await see("12 MB")(p); } }],
-  ["upload-too-long", "/upload", { then: async (p) => { await see("Choose a file")(p); await choose(p, wav(552, 3000)); await see("9:12 long")(p); } }],
+  ["upload-too-big", "/upload", { then: async (p) => { await see("Choose a file")(p); await choose(p, Buffer.alloc(12 * 1024 * 1024)); await see("4 is the most")(p); } }],
+  ["upload-too-long", "/upload", { then: async (p) => { await see("Choose a file")(p); await choose(p, wav(552, 3000)); await see("That one’s 9:12")(p); } }],
   ["upload-limit", "/upload", { context: answers(429, { error: "That’s the practice limit for today. It resets in about 3 hours.", retryAfterS: 10800 }), then: async (p) => { await upload(p); await see("today’s limit")(p); } }],
-  ["upload-opens", "/upload", { context: opensLater, then: async (p, c) => { await upload(p); await see("today’s limit")(p); await c.clock.fastForward("03:02:00"); await see("Another file")(p); await sleep(900); } }],
   ["upload-hour", "/upload", { context: answers(429, { error: "That’s a lot of practice in one hour. It opens again in about 40 minutes.", retryAfterS: 2400 }), then: async (p) => { await upload(p); await see("a lot in one hour")(p); } }],
   ["upload-guest", "/upload", { context: answers(429, { error: "Ethos is full of guests right now. Create an account to keep going.", guestFull: true, retryAfterS: 3600 }), then: async (p) => { await upload(p); await see("Full for now")(p); } }],
   ["upload-unheard", "/upload", { context: answers(422, { error: "x", unheard: true }), then: async (p) => { await upload(p); await see("Nobody’s talking")(p); } }],
+  ["upload-wont-open", "/upload", { context: answers(422, { error: "The audio couldn’t be read." }), then: async (p) => { await upload(p); await see("won’t open")(p); } }],
+  ["upload-slow", "/upload", { context: answers(504, null), then: async (p) => { await upload(p); await see("It took too long")(p); } }],
   ["upload-failed", "/upload", { context: answers(500, { error: null }), then: async (p) => { await upload(p); await see("Send it again")(p); } }],
   ["upload-offline", "/upload", { then: async (p, c) => { await see("Choose a file")(p); await c.setOffline(true); } }],
   ["upload-held", "/upload", { context: answers(500, { error: null }), then: async (p, c) => { await upload(p); await see("Send it again")(p); await c.setOffline(true); } }],
+  /* with a mouse, a file held over the page */
+  ["upload-over", "/upload", { then: async (p) => { await see("Choose a file")(p); await p.locator("main").dispatchEvent("dragover"); await see("Drop it here")(p); } }],
   ["camera-1", "/calibrate", {}],
   ["camera-2", "/calibrate", { then: (p) => camera(p, 1) }],
   ["camera-3", "/calibrate", { then: (p) => camera(p, 2) }],
@@ -142,7 +185,7 @@ const STATES = [
   ["camera-counting", "/calibrate", { pose: true, context: reads, then: async (p) => { await filmed(p); await press(p, "I’m in it"); await press(p, "Record 20 seconds"); await p.locator(".frame-left").waitFor(); await sleep(2200); }, settle: 0 }],
   ["camera-warned", "/calibrate", { pose: true, context: reads, fast: true, then: async (p) => { await filmed(p); await press(p, "I’m in it"); await press(p, "Record 20 seconds"); await p.locator(".frame-note").waitFor(); } }],
   ["camera-measured", "/calibrate", { pose: true, context: reads, then: async (p) => { await filmed(p); await measured(p); await see("What it measured")(p); } }],
-  ["camera-refused", "/calibrate", { then: async (p) => { await camera(p, 3); await p.evaluate(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new Error("no")); }); await press(p, "Start the camera"); await see("didn’t open")(p); } }],
+  ["camera-refused", "/calibrate", { then: async (p) => { await camera(p, 3); await p.evaluate(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new Error("no")); }); await press(p, "Start the camera"); await see("didn’t start")(p); } }],
 ];
 
 const { chromium } = await playwright();
@@ -159,6 +202,8 @@ for (const [w, h] of SIZES) for (const theme of THEMES) {
     /* somebody else's edit is not sent to the page: it put a state back to its beginning half way to its picture */
     await context.routeWebSocket(/webpack-hmr/, () => {});
     if (state.plan) resetPlan(state.plan);
+    /* the iPhone app, where Premium is for sale: a browser sells nothing until Checkout is open */
+    if (state.store) await withStore(context, { storefront: "AU" });
     await state.context?.(context);
     if (state.fast) await context.addInitScript(() => { const every = window.setInterval; window.setInterval = (f, ms, ...a) => every(f, ms >= 900 ? ms / 14 : ms, ...a); });
     const file = `${DIR}${name}-${w}x${h}-${theme}.png`;
@@ -178,16 +223,21 @@ for (const [w, h] of SIZES) for (const theme of THEMES) {
   if (shots.length) { const out = `${DIR}all-${w}x${h}-${theme}.png`; await sheet(browser, shots, out); console.log(`${out}  (${shots.length} pictures)`); }
 }
 
-/* ---- every topic, in the title's own place and in its own size, and then where the reading and the recorder have it ---- */
+/* ---- every topic, in the title's own place and in its own size, and then where the reading and the recorder have it; all of its facts; and its line in the sheet they are picked from ---- */
 if (!argv.length || argv.includes("fit")) {
-  const written = [...readFileSync(new URL("../lib/cold-topics.ts", import.meta.url), "utf8").matchAll(/^\s*title: (".*?"),?\s[^]*?truth: \[([^]*?)\]/gm)].map((m) => ({ title: JSON.parse(m[1]), truth: JSON.parse(`[${m[2].trim().replace(/,$/, "")}]`) }));
-  const topics = written.map((t) => t.title);
+  const file = (name) => readFileSync(new URL(`../lib/${name}.ts`, import.meta.url), "utf8");
+  const written = [...file("cold-topics").matchAll(/^\s*title: (".*?"),?\s[^]*?truth: \[([^]*?)\]/gm)].map((m) => ({ title: JSON.parse(m[1]), truth: JSON.parse(`[${m[2].trim().replace(/,$/, "")}]`) }));
+  const topics = written.map((t) => t.title), lines = [...file("boss-topics").matchAll(/^ {4}"?[\w-]+"?: "(.*?)",$/gm)].map((m) => m[1]);
+  if (lines.length !== topics.length) { bad++; console.log(`✗ ${topics.length} topics and ${lines.length} lines to go with them`); }
   for (const [w, h] of [[430, 932], [393, 852], [375, 667], [360, 640], [320, 568]]) {
     const { context, page, said } = await phone(browser, { w, h });
     await open(page, "/boss", said);
     await lobby(page);
-    const { over, moved } = await page.evaluate((all) => {
-      const head = document.querySelector(".boss-head"); const wide = head.querySelector(".boss-title").getBoundingClientRect().width;
+    const { over, moved, long } = await page.evaluate(({ all, lines }) => {
+      const head = document.querySelector(".boss-head"), flow = head.parentElement, wide = head.querySelector(".boss-title").getBoundingClientRect().width;
+      /* the reading has a room of its own, and so does the sheet */
+      const room = (name, style) => { const el = document.createElement("div"); el.className = name; el.style.cssText = style; flow.append(el); return el; };
+      const reads = room("boss-reads", "position:absolute;left:0;right:0;top:0"), sheet = room("topic-list", "position:absolute;left:0;right:0;top:0;margin:0;visibility:hidden");
       /** its size, and where each of its words starts */
       const set = (t, into, name, at) => {
         const one = document.createElement("h1"); one.className = name; if (name === "topic") one.dataset.boss = "";
@@ -202,24 +252,30 @@ if (!argv.length || argv.includes("fit")) {
       for (const t of all) {
         const first = set(t, head, "boss-title", `width:${wide}px`);
         if (first.lines > 2 || first.cut) over.push(t);
-        if (![set(t, head.parentElement, "boss-title", full), set(t, head.parentElement, "topic", full)].every((there) => same(first, there))) moved.push(t);
+        if (![set(t, reads, "boss-title", full), set(t, flow, "topic", full)].every((there) => same(first, there))) moved.push(t);
       }
-      return { over, moved };
-    }, topics);
-    /* and all of its facts are on the phone at once: there is a clock on them */
+      const long = lines.filter((line) => { const row = document.createElement("div"); row.className = "go-row"; row.innerHTML = "<span class='min-w-0 flex-1'><small></small></span>"; const small = row.querySelector("small"); small.textContent = line; sheet.append(row); const lh = parseFloat(getComputedStyle(small).lineHeight); return small.getBoundingClientRect().height > lh * 1.5; });
+      reads.remove(); sheet.remove();
+      return { over, moved, long };
+    }, { all: topics, lines });
+    if (long.length) { bad++; console.log(`✗ ${w}: a line in the sheet of topics that is two: ${long.join(", ")}`); }
+    /* and all of its facts are on the phone at once: there is a clock on them. The page makes room for them by itself, as it does when the phone is turned */
     await page.waitForFunction(() => { if (document.querySelector(".facts")) return true; document.querySelector(".shelf .key")?.click(); return false; }, null, { polling: 500 }).catch(() => said.push("the reading never opened"));
-    const below = await page.evaluate((all) => {
-      const [title, list] = [document.querySelector(".boss-title"), document.querySelector(".facts")]; if (!list) return ["the reading"];
-      const li = list.firstElementChild; const box = list.parentElement;
-      return all.filter((t) => {
+    const { below, alone } = await page.evaluate((all) => {
+      const [title, list] = [document.querySelector("main:not(.last-page *) .boss-title"), document.querySelector("main:not(.last-page *) .facts")]; if (!list) return { below: ["the reading"], alone: [] };
+      const li = list.firstElementChild, box = list.parentElement, him = box.parentElement.querySelector(".stands-him"), [below, alone] = [[], []];
+      for (const t of all) {
         title.textContent = t.title; if (t.title.length > 30) title.dataset.long = "very"; else if (t.title.length > 24) title.dataset.long = ""; else delete title.dataset.long;
         list.replaceChildren(...t.truth.map((fact) => { const one = li.cloneNode(true); one.lastElementChild.textContent = fact; return one; }));
-        return box.scrollHeight > box.clientHeight + 1;
-      }).map((t) => t.title);
+        window.dispatchEvent(new Event("resize"));
+        if (box.scrollHeight > box.clientHeight + 1) below.push(t.title);
+        if (him.getBoundingClientRect().height < 40) alone.push(t.title);
+      }
+      return { below, alone };
     }, written);
     if (below.length) { bad++; console.log(`✗ ${w}: facts that are not all on the reading at once: ${below.join(", ")}`); }
     if (over.length || moved.length || !topics.length) bad++;
-    console.log(`${over.length || moved.length ? "✗" : "✓"} ${w}: ${topics.length} topics${over.length ? `, these do not fit: ${over.join(", ")}` : ", each on two lines at most"}${moved.length ? `, and these are set differently on the reading or the recorder: ${moved.join(", ")}` : ", and set the same on the reading and the recorder"}`);
+    console.log(`${over.length || moved.length ? "✗" : "✓"} ${w}: ${topics.length} topics${over.length ? `, these do not fit: ${over.join(", ")}` : ", each on two lines at most"}${moved.length ? `, and these are set differently on the reading or the recorder: ${moved.join(", ")}` : ", and set the same on the reading and the recorder"}. He has a place to watch from on ${topics.length - alone.length} of them.`);
     await context.close();
   }
 }

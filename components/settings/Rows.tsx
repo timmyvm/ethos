@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { Coming } from "@/components/press/Coming";
-import { useId, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { useId, useState, type ReactElement, type ReactNode } from "react";
 import { Key } from "@/components/press/Key";
 import { Chevron, Tick } from "@/components/press/icons";
 import { useSecondTap } from "@/components/press/second-tap";
+import { Disclosure } from "@/components/ui/Disclosure";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { TapTick } from "@/components/ui/TapTick";
 
@@ -49,7 +50,7 @@ function Words({ label, value, note }: { label: ReactNode; value?: ReactNode; no
   return (
     <span className="go-words">
       <span>{label}</span>
-      {value === null ? <span className="aside"><Skeleton className="h-3.5 w-14" /></span> : value !== undefined ? <span className="aside">{value}</span> : null}
+      {value === null ? <span className="aside"><Skeleton type="" lines={[56]} /></span> : value !== undefined ? <span className="aside">{value}</span> : null}
       {note ? <small>{note}</small> : null}
     </span>
   );
@@ -93,34 +94,35 @@ export function InfoRow({ label, value, note }: { label: ReactNode; value?: Reac
 /**
  * A row with something to press in it. The key has the verb; `name` is the whole
  * sentence for somebody who hears it on its own ("Download your data"). While it
- * works it is down with three dots and keeps its width, so nothing beside it
- * moves. What came of it is said in the row's second line (`note`), where the
- * eye already is.
+ * works it is down with three dots. What came of it is said in the row's second line
+ * (`note`), where the eye already is; what went wrong (`wrong`) is said there in red,
+ * and the key says "Try again". It is as wide from the start as the widest thing it
+ * will ever say (`or`), so nothing beside it moves.
  */
-export function KeyRow({ label, note, value, action, name, onClick, busy = false, disabled = false, danger = false, said = false }: {
+export function KeyRow({ label, note, value, action, or, name, onClick, busy = false, disabled = false, said = false, wrong }: {
   label: ReactNode;
   note?: ReactNode;
   value?: ReactNode;
   action: string;
+  /** what else the key may come to say */
+  or?: string;
   name?: string;
   onClick: () => void;
   busy?: boolean;
   disabled?: boolean;
-  danger?: boolean;
   /** the second line changes as it goes: a screen reader is told */
   said?: boolean;
+  /** it did not work, and why */
+  wrong?: string | null;
 }) {
-  const key = useRef<HTMLButtonElement>(null);
-  const [wide, setWide] = useState<number>();
-  /* Its width before it was pressed: three dots are narrower than any word. */
-  useLayoutEffect(() => { if (!busy && key.current) setWide(key.current.offsetWidth); }, [busy, action]);
   return (
     <div className="go-row">
-      <Words label={label} value={value} note={note ? (said ? <span role="status">{note}</span> : note) : undefined} />
-      <Key ref={key} tone="plain" size="s" danger={danger} busy={busy} disabled={disabled} aria-label={name} onClick={onClick} className="flex-none" style={busy ? { minWidth: wide } : undefined}>{action}</Key>
+      <Words label={label} value={value} note={wrong ? <span role="alert" className="text-bad-ink">{wrong}</span> : note ? (said ? <span role="status">{note}</span> : note) : undefined} />
+      <Key tone="plain" size="s" or={or ?? (wrong === undefined ? undefined : AGAIN)} busy={busy} disabled={disabled} aria-label={wrong ? `${name ?? action}, try again` : name} onClick={onClick} className="flex-none">{wrong ? AGAIN : action}</Key>
     </div>
   );
 }
+const AGAIN = "Try again";
 
 /** Rows that are on their way: a line where the name will be, and one where its note will be, each as tall as the words. */
 export function RowBones({ n = 1, note = false }: { n?: number; note?: boolean }) {
@@ -139,34 +141,39 @@ export function RowBones({ n = 1, note = false }: { n?: number; note?: boolean }
 }
 
 /**
- * A question that opens its answer under it, and shuts again. Flat, because
- * nothing happens: there is only more to read. Its mark points down, where the
- * answer will be, and never at another page.
+ * A row that opens under itself, and shuts again: a question and its answer, or one
+ * plain line (`says`) that is in view all along and the rest of it inside. Flat,
+ * because nothing happens: there is only more to read. Its mark points down, where
+ * that will be, and up once it is there. Shut, what is in it is on the page and out
+ * of reach (`inert`).
  */
-export function FoldRow({ label, children }: { label: string; children: ReactNode }) {
+export function FoldRow({ label, says, children }: { label: string; says?: ReactNode; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   return (
     <div>
       <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)} className="go-row">
-        <Words label={label} />
-        <span className="unfolds" data-open={open ? "" : undefined}><Chevron className="flex-none" /></span>
+        <span className="go-words"><span>{label}</span>{says ? <span className="go-says">{says}</span> : null}</span>
+        <Disclosure open={open} />
       </button>
-      {open ? <p id={id} className="rise pb-3 text-body text-pretty text-ink-2">{children}</p> : null}
+      <div id={id} className="folds" data-open={open ? "" : undefined} inert={!open}><div><div className="pb-3 text-body text-pretty text-ink-2">{children}</div></div></div>
     </div>
   );
 }
 
 /**
  * A row that does something and has no key of its own, for a list where every row
- * is one press (your picture's). Red words are for the one that takes something
- * away.
+ * is one press (leaving, on their account). Nothing stands at its right end, so
+ * nobody takes it for a way to another page; while it works there are three dots
+ * there. Red words are for the one that takes something away, and one that cannot
+ * be undone is a `RedRow` (components/ui/Confirm.tsx).
  */
-export function ActionRow({ label, onClick, disabled = false, tone = "ink", trailing }: { label: string; onClick: () => void; disabled?: boolean; tone?: "ink" | "destructive"; trailing?: ReactNode }) {
+export function ActionRow({ label, onClick, disabled = false, busy = false, tone = "ink", trailing, asks = false }: { label: ReactNode; onClick: () => void; disabled?: boolean; busy?: boolean; tone?: "ink" | "destructive"; trailing?: ReactNode; /** it opens a question first */ asks?: boolean }) {
+  const second = useSecondTap();
   return (
-    <button type="button" onClick={() => { if (!disabled) onClick(); }} aria-disabled={disabled || undefined} data-danger={tone === "destructive" ? "" : undefined} className="go-row">
+    <button type="button" onClick={(e) => { if (!disabled && !busy && !second(e)) onClick(); }} aria-disabled={disabled || undefined} aria-busy={busy || undefined} aria-haspopup={asks ? "dialog" : undefined} data-danger={tone === "destructive" ? "" : undefined} className="go-row">
       <Words label={label} />
-      {trailing}
+      {busy ? <span aria-hidden="true" className="dots"><i /><i /><i /></span> : trailing}
     </button>
   );
 }

@@ -1,7 +1,8 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Said } from "@/components/result/Numbers";
+import { RepResult } from "@/components/RepResult";
+import type { TakeAudio } from "@/components/TakeAudio";
 import { computeMetrics } from "./metrics";
 
 const store = new Map<string, string>();
@@ -32,10 +33,13 @@ describe("how their words work is said three times, and then never again", () =>
     for (const id of ["a", "b", "c", "d"]) { saidHow(id); expect(saysHow(id)).toBe(true); }
   });
   it("stands over the words, and where it is over they start where it stood", () => {
-    const page = () => renderToStaticMarkup(createElement(Said, { transcript: "So the thing is that habits compound.", words: null, metrics: computeMetrics([], 20), take: null, repId: "x" }));
-    expect(page()).toMatch(/data-said-how=""[^>]*>Press /);
+    const words = "So the thing is that habits compound.".split(" ").map((word, i) => ({ word, start: i * 0.4, end: i * 0.4 + 0.3 }));
+    const take: TakeAudio = { element: null, ref: { current: null }, playable: true, failed: false, retry: () => {}, span: null, play: () => {}, pause: () => {} };
+    const result = { transcript: "So the thing is that habits compound.", words, repId: "x", metrics: computeMetrics(words, 20), tier1: { pause: 50, fillers: 50, pace: 50, range: 50 }, anchors: { hedgeCount: 0, restartCount: 0 }, coach: null, ethosIndex: null, scorable: false };
+    const page = () => renderToStaticMarkup(createElement(RepResult, { result, take }));
+    expect(page()).toMatch(/data-said-how=""[^>]*>Press any word to hear it\./);
     store.set("ethos.said.told", "3");
-    expect(page()).not.toContain("Press ");
+    expect(page()).not.toContain("Press any");
     expect(page()).toContain("habits");
   });
 });

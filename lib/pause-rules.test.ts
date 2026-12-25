@@ -198,9 +198,8 @@ describe("the note read off an answer that just landed (#491 review)", () => {
     expect(upload).toContain("rulesNote={rulesText}");
     /* No "Best yet" stands on Upload, so its best note never shows there. */
     expect(upload).toMatch(/earned: null/);
-    /* one place says it on a page to read, under the number it qualifies */
+    /* one place says it on a page to read, inside the row it is about (lib/numbers.ts foldedRows) */
     const result = readFileSync("components/RepResult.tsx", "utf8");
-    expect(result.match(/data-rules-note/g)?.length).toBe(1);
-    expect(result).toContain("rules: more");
+    expect(result.match(/rules: heavy \? null : rulesNote/g)?.length).toBe(1);
   });
 });

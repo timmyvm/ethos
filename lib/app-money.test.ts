@@ -2,15 +2,18 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   PREMIUM_IN_APP,
+  carriesStore,
   checkoutHere,
   codeAccepted,
   codeHere,
   ladderHere,
+  onSaleHere,
   portalHere,
   premiumOffered,
   priceHere,
   trialCopyOn,
 } from "./app-money";
+import { STORE_PLUGIN, storeAvailable } from "./native-store";
 
 /* Money in the app against the web (plan 3.1, Wave 0; P1 wires it in). */
 describe("checkoutHere", () => {
@@ -51,17 +54,57 @@ describe("priceHere: what About says Premium costs", () => {
     expect(priceHere(false, false)).toBe("shut");
     for (const flag of [true, false]) expect(priceHere(true, flag)).toBe(PREMIUM_IN_APP ? "app" : "none");
   });
-  it("is what the page asks, and the line it draws while Checkout is shut has no price in it", () => {
-    const page = readFileSync("app/(marketing)/about/Price.tsx", "utf8");
+  it("is what the page asks, and while nothing is on sale About has one column, and no word about another", () => {
+    const page = readFileSync("app/(marketing)/about/Price.tsx", "utf8"), plans = readFileSync("app/(marketing)/about/Plans.tsx", "utf8");
     expect(page).toMatch(/setHere\(priceHere\(isNativeApp\(\), process\.env\.NEXT_PUBLIC_CHECKOUT_OPEN === "1"\)\)/);
-    expect(page).toMatch(/here === "shut" \? "Premium isn’t on sale here yet\. Until it is, it’s by invite code\." : null/);
+    expect(page).not.toMatch(/invite code|isn’t on sale/);
+    expect(plans).toMatch(/const sells = useOnSale\(\);/);
+    expect(plans).toMatch(/\{sells \? <Price \/> : null\}/);
+    expect(plans).toMatch(/\{sells \? <td>\{premium\}<\/td> : null\}/);
     expect(page.match(/formatAud\((FIRST|FLOOR)_PRICE_CENTS\)/g)).toHaveLength(2);
-    expect(page.slice(page.indexOf('here === "web"'), page.indexOf('here === "shut"'))).toMatch(/FIRST_PRICE_CENTS[\s\S]*FLOOR_PRICE_CENTS/);
+    expect(page.slice(page.indexOf('here === "web"'), page.indexOf('here === "app"'))).toMatch(/FIRST_PRICE_CENTS[\s\S]*FLOOR_PRICE_CENTS/);
+  });
+});
+
+describe("onSaleHere: what every door to Premium asks first", () => {
+  it("is where somebody can pay: a browser once Checkout is open, and a build of the app that carries the App Store's purchase", () => {
+    expect(onSaleHere(false, true)).toBe(true);
+    expect(onSaleHere(false, false)).toBe(false);
+    for (const flag of [true, false]) {
+      expect(onSaleHere(true, flag, true)).toBe(PREMIUM_IN_APP);
+      /* a build with no store in it sells nothing, whatever the web does: it is the free plan's page and no more */
+      expect(onSaleHere(true, flag, false)).toBe(false);
+    }
+  });
+  it("asks the bridge whether the store is there, and answers as lib/native-store.ts does", () => {
+    const shell = (platform: string, more: object) => ({ Capacitor: { isNativePlatform: () => platform !== "web", getPlatform: () => platform, ...more } });
+    const listed = { PluginHeaders: [{ name: "LocalNotifications" }, { name: STORE_PLUGIN }] };
+    for (const [w, there] of [
+      [null, false],
+      [{}, false],
+      [shell("web", listed), false],
+      [shell("ios", {}), false],
+      [shell("ios", { PluginHeaders: [{ name: "LocalNotifications" }] }), false],
+      [shell("ios", listed), true],
+      [shell("ios", { isPluginAvailable: (name: string) => name === STORE_PLUGIN }), true],
+    ] as const) {
+      expect(carriesStore(w), JSON.stringify(w)).toBe(there);
+      expect(storeAvailable(w ?? {}), JSON.stringify(w)).toBe(there);
+    }
+  });
+  it("never sells where a page may not say what it costs", () => {
+    for (const native of [true, false]) for (const flag of [true, false]) expect(onSaleHere(native, flag, true)).toBe(["web", "app"].includes(priceHere(native, flag)));
+  });
+  it("is the build's own answer where nobody passes one, and shut unset, as production is", () => {
+    expect(onSaleHere(false)).toBe(false);
+  });
+  it("is asked the same way by every component, so the app and a browser hydrate the same page", () => {
+    expect(readFileSync("lib/use-on-sale.ts", "utf8")).toMatch(/return onSaleHere\(useNativeApp\(\)\);/);
   });
 });
 
 describe("the web's payments", () => {
-  it("keeps Stripe's portal and Keep my plan on the web only", () => {
+  it("keeps Stripe's portal, and keeping a plan that was cancelled, on the web only", () => {
     expect(portalHere(false)).toBe(true);
     expect(portalHere(true)).toBe(false);
   });

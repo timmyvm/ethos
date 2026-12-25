@@ -114,7 +114,7 @@ for (const theme of ["light", "dark"]) {
     const box = await page.locator("img").boundingBox();
     const tap = await page.getByRole("button", { name: "Try again" }).boundingBox();
     ok(`offline ${theme} ${w}x${h}: Try again is whole on the screen, 48 tall with its lip`, tap && tap.y + tap.height + 4 <= h && tap.height + 4 >= 48, JSON.stringify(tap));
-    ok(`offline ${theme} ${w}x${h}: Demos is asleep on it`, box && box.y > 0 && Math.abs(box.y + box.height - tap.y) <= 3, `${(box.y + box.height).toFixed(1)} against ${tap.y.toFixed(1)}`);
+    ok(`offline ${theme} ${w}x${h}: Demos stands on it`, box && box.y > 0 && Math.abs(box.y + box.height - tap.y) <= 3, `${(box.y + box.height).toFixed(1)} against ${tap.y.toFixed(1)}`);
     const up = tap.y;
     await page.mouse.move(tap.x + tap.width / 2, tap.y + tap.height / 2);
     await page.mouse.down();

@@ -20,9 +20,10 @@ const src = (file: string) =>
     .replace(/^\s*\/\/.*$/gm, "");
 
 describe("no tab has a colour world of its own", () => {
-  it("You stands on the ground: no stage, no card, and no Demos of its own on it", () => {
-    for (const f of ["app/you/page.tsx", "components/you/Who.tsx", "components/you/Facts.tsx", "components/you/Five.tsx", "components/you/Earned.tsx"]) {
-      expect(src(f), f).not.toMatch(/<HeroStage\b|<YouDemos\b|<Demos\b|className="[^"]*\bcard\b/);
+  it("You stands on the ground: no stage, no card, and one Demos on it, at the front of his own tail", () => {
+    for (const f of ["app/you/page.tsx", "components/you/Who.tsx", "components/you/Tail.tsx", "components/you/Five.tsx", "components/you/Earned.tsx"]) {
+      expect(src(f), f).not.toMatch(/<HeroStage\b|<YouDemos\b|className="[^"]*\bcard\b/);
+      if (f !== "components/you/Tail.tsx") expect(src(f), f).not.toMatch(/<Demos\b/);
     }
   });
 
@@ -35,7 +36,7 @@ describe("under the hero, colour is an accent", () => {
   const tabs = [
     "components/home/Today.tsx",
     "components/home/Row.tsx",
-    "components/home/LessonsSheet.tsx",
+    "components/lessons/LessonsSheet.tsx",
     "components/lessons/OneLesson.tsx",
     "components/lessons/SkillWalk.tsx",
     "app/say/page.tsx",

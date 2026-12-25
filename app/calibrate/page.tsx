@@ -4,9 +4,9 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Flow, FlowBar, FlowBody, Foot } from "@/components/press/Flow";
 import { Key } from "@/components/press/Key";
-import { Stand } from "@/components/press/Stand";
-import type { DemosPose } from "@/components/demos/Demos";
+import { Demos } from "@/components/demos/Demos";
 import { KeyRow } from "@/components/settings/Rows";
+import { StandsOn } from "@/components/ui/StandsOn";
 import { backRetraces, goBack } from "@/lib/back";
 import { loadPose, samplePose, type PoseSampler } from "@/lib/pose-client";
 import { PRESENCE_CONSTANTS, scorePresence, type DeliveryMetrics, type PoseFrame, type PresenceResult } from "@/lib/presence";
@@ -32,10 +32,10 @@ const SETTINGS = "/settings";
 const WANDERED = 0.08;
 
 /** Before the camera: what has to be true of the room. A phone in a hand made every number of the first real session wrong, so it is asked for and not diagnosed after. */
-const FIRST: { title: string; line: string; pose: DemosPose; key: string }[] = [
-  { title: `Four recordings, ${TAKE_SECONDS} seconds each`, line: "They tune the camera score to you. Nothing leaves this phone.", pose: "build", key: "Let’s go" },
-  { title: "Put some notes off to one side", line: "Anything you can read from. They’re for the third one.", pose: "neutral", key: "They’re there" },
-  { title: "Prop the phone at face height", line: "It has to stand still by itself, so not in your hand.", pose: "build", key: "It’s propped" },
+const FIRST: { title: string; line: string; key: string }[] = [
+  { title: `Four recordings, ${TAKE_SECONDS} seconds each`, line: "They tune the camera score to you. Nothing leaves this phone.", key: "Let’s go" },
+  { title: "Put some notes off to one side", line: "Anything you can read from. They’re for the third one.", key: "They’re there" },
+  { title: "Prop the phone at face height", line: "It has to stand still by itself, so not in your hand.", key: "It’s propped" },
 ];
 
 const TAKES: { label: TakeLabel; name: string; title: string; line: string }[] = [
@@ -224,25 +224,38 @@ export default function CalibratePage() {
       : now
         ? now
         : camera === "failed"
-          ? { title: "The camera didn’t open", line: "It, or the part that reads it, didn’t load. Check that this site may use the camera, or try Chrome." }
+          ? { title: "The camera didn’t start", line: "See that this site may use it, or try another browser." }
           : { title: "Step back until your head, shoulders and hands are in it", line: "" };
 
+  const bar = <FlowBar onBack={back} label="Back" hidden={recording} progress={at / (FIRST.length + 1 + TAKES.length)} />;
+  const words = (
+    <div key={ask.title} className="rise">
+      <h1 className="head">{ask.title}</h1>
+      {ask.line ? <p className="tip mt-2">{ask.line}</p> : null}
+    </div>
+  );
+  /* he is putting something together, from the first word of it to the last */
+  if (asking) return (
+    <Flow>
+      {bar}
+      <div className="flow-stands">
+        <div className="flow-stands-words">{words}</div>
+        <StandsOn pose="build"><Key onClick={() => setFirst((n) => n + 1)}>{FIRST[first].key}</Key></StandsOn>
+      </div>
+    </Flow>
+  );
   return (
     <Flow>
-      <FlowBar onBack={back} label="Back" hidden={recording} progress={at / (FIRST.length + 1 + TAKES.length)} />
+      {bar}
       <FlowBody>
-        <div key={ask.title} className="rise">
-          <h1 className="head">{ask.title}</h1>
-          {ask.line ? <p className="tip mt-2">{ask.line}</p> : null}
-        </div>
-        {asking ? <Stand pose={FIRST[first].pose} arrive={first === 0} /> : null}
-
+        {words}
         {/* The video is always in the page: the camera is attached to it before it is shown, and one that came later was a camera nobody was watching. */}
-        <div className="frame" hidden={asking || finished}>
-          {!on ? <Where /> : null}
+        <div className="frame" hidden={finished}>
+          {/* until there is a picture he is in the place of it, looking over the edge */}
+          {!on ? <span className="frame-him"><Demos pose={camera === "failed" ? "unplugged" : "peek"} size="100%" /></span> : null}
           {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
           <video ref={video} autoPlay muted playsInline hidden={!on} />
-          {on && take === null ? <Where over /> : null}
+          {on && take === null ? <Where /> : null}
           {recording ? <p role="timer" aria-label={`${left} seconds left`} className="frame-left">{left}</p> : null}
           {note ? <p role="alert" className="frame-note">{note.says}</p> : null}
         </div>
@@ -273,15 +286,13 @@ export default function CalibratePage() {
         ) : null}
       </FlowBody>
       <Foot>
-        {asking ? (
-          <Key onClick={() => setFirst((n) => n + 1)}>{FIRST[first].key}</Key>
-        ) : finished ? (
+        {finished ? (
           <>
             <Key onClick={copy}>{copied ? "Copied" : "Copy the constants"}</Key>
             <Key tone="quiet" onClick={download}>Download everything</Key>
           </>
         ) : !on ? (
-          <Key tone={camera === "failed" ? "plain" : "go"} busy={camera === "opening"} onClick={() => void open()}>{camera === "failed" ? "Try again" : "Start the camera"}</Key>
+          <Key busy={camera === "opening"} onClick={() => void open()}>{camera === "failed" ? "Try again" : "Start the camera"}</Key>
         ) : take === null ? (
           <Key onClick={next}>I’m in it</Key>
         ) : note?.kept ? (
@@ -297,10 +308,10 @@ export default function CalibratePage() {
   );
 }
 
-/** Where to stand: a head and shoulders and the corners of the frame, on its own before the camera is on and over the picture until they are in it. */
-function Where({ over = false }: { over?: boolean }) {
+/** Where to stand: a head and shoulders, drawn over the picture until they are in it. */
+function Where() {
   return (
-    <svg className="where" data-over={over ? "" : undefined} viewBox="0 0 300 300" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+    <svg className="where" viewBox="0 0 300 300" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
       <circle cx="150" cy="112" r="52" />
       <path d="M38 300c0-72 44-112 112-112s112 40 112 112z" />
     </svg>

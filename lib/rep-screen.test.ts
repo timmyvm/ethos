@@ -23,12 +23,16 @@ import {
   tipRooms,
   lostAsked,
   overRecord,
-  overStop,
   recordsBroken,
   micLostLine,
   micLostSaid,
   tooShort,
-  WAIT_LINES,
+  GOT_IT,
+  bossTip,
+  newsBefore,
+  oneLine,
+  overSays,
+  slipSays,
   waitTitle,
   withoutDone,
 } from "./rep-screen";
@@ -129,21 +133,34 @@ describe("askOf: the topic, and the one thing to do this time", () => {
       lesson.practices.forEach((practice, i) => {
         const ask = askOf(resolveRepConfig({ lesson: lesson.id, q: String(i + 1), pool: "all" }));
         expect(ask.topic, lesson.id).toBe(practice.prompt);
-        expect(ask.tip, lesson.id).toBe(practice.tips[0]);
+        expect(practice.tips[0].startsWith(ask.tip), lesson.id).toBe(true);
         /* the last one is from memory, and says so before they start */
-        expect(ask.also, lesson.id).toBe(i === 2 ? "From memory: the topic disappears when you start." : "");
+        expect(ask.also, lesson.id).toBe(i === 2 ? "From memory: the topic goes as you start." : "");
       });
     }
   });
 
+  /* Why it works is a second line, and nobody reads two before they talk. */
+  it("is one thing to do, said once: what explains it goes, and one half of it never does", () => {
+    expect(oneLine('Close your mouth between sentences. You can\'t say "um" with it shut.')).toBe("Close your mouth between sentences.");
+    expect(oneLine("Pause long enough to count to two in your head.")).toBe("Pause long enough to count to two in your head.");
+    for (const whole of ['Need a second to think? Stay quiet instead of saying "um".', 'Name a thing in full once, like "my new phone". Then just say "it".', 'Skip "really" and "very". Say the exact word instead.']) expect(oneLine(whole), whole).toBe(whole);
+  });
+
+  it("never says a length that is not the one at the end of the dots", () => {
+    expect(askOf(resolveRepConfig({ lesson: "f1" })).tip).toBe("Sixty seconds, no notes.");
+    expect(askOf(resolveRepConfig({ lesson: "f1", mods: "tight", premium: true })).tip).toBe("30 seconds, no notes.");
+  });
+
   it("says a game's direction and the boss's rule whole: a score may not mark down what the screen never said", () => {
     const boss = resolveRepConfig({ boss: "crispr" });
-    expect(askOf(boss)).toEqual({ topic: "CRISPR", tip: bossPrompt(boss.topic!), also: "" });
+    expect(askOf(boss)).toEqual({ topic: "CRISPR", tip: bossTip(boss.topic!.truth.length), also: "" });
+    /* how many there are to cover, no clock (#486), and that a wrong one owned up to costs less, which is the check's own rule (lib/rep-config.ts) */
+    expect(BOSS_RULE).toMatch(/Say so/);
     expect(bossPrompt(boss.topic!)).toContain(BOSS_RULE);
-    /* how many there are to cover, and no clock (#486) */
-    expect(bossPrompt(boss.topic!)).toContain(`${boss.topic!.truth.length}\u00a0points`);
-    expect(bossPrompt(boss.topic!)).not.toMatch(/second|minute/);
-    expect(askOf(resolveRepConfig({ game: "qa", q: "qa2" }))).toEqual({ topic: "Would you rather be respected or liked?", tip: "Take a side. When Demos cuts in, hold a second before you answer.", also: "" });
+    expect(bossTip(5)).toBe("All 5, from memory. Not sure of one? Say so, and getting it wrong costs less.");
+    expect(bossTip(5)).not.toMatch(/second|minute/);
+    expect(askOf(resolveRepConfig({ game: "qa", q: "qa2" }))).toEqual({ topic: "Would you rather be respected or liked?", tip: "When Demos cuts in, hold a second.", also: "" });
   });
 
   it("splits an older practice's paragraph into what to talk about and what to do", () => {
@@ -178,53 +195,60 @@ describe("askOf: the topic, and the one thing to do this time", () => {
  * is said, and nothing else is.
  */
 describe("overRecord: one line, in its order", () => {
-  const all = { waiting: "mic", locked: "Speed rush", blocked: true, online: false, noVideo: true, video: true, news: true, inApp: "Instagram", crowdNoise: true, repair: { run: 5, counted: 1 }, left: 0, best: "Your best at level 2: 712." } as const;
+  const all = { waiting: "mic", online: false, noVideo: true, video: true, news: true, inApp: "Instagram", crowdNoise: true, repair: { run: 5, counted: 1 }, spent: true, best: "Your best at level 2: 712." } as const;
   it("goes down the list as each stops being true", () => {
-    const order = ["wait", "locked", "blocked", "offline", "no-video", "video", "first", "browser", "noise", "keep", "spent", "best", "none"];
-    const keys = ["waiting", "locked", "blocked", "online", "noVideo", "video", "news", "inApp", "crowdNoise", "repair", "left", "best"] as const;
+    const order = ["wait", "offline", "no-video", "video", "first", "browser", "noise", "keep", "spent", "best", "none"];
+    const keys = ["waiting", "online", "noVideo", "video", "news", "inApp", "crowdNoise", "repair", "spent", "best"] as const;
     let p: Parameters<typeof overRecord>[0] = { ...all };
     expect(overRecord(p).kind).toBe(order[0]);
     keys.forEach((k, i) => {
-      p = { ...p, [k]: k === "online" ? true : null };
+      p = { ...p, [k]: k === "online" ? true : k === "spent" ? false : null };
       expect(overRecord(p).kind, `without ${k}`).toBe(order[i + 1]);
     });
   });
 
   it("has nothing to say where nothing is news: Today said talk for a minute, and the line of dots says how long (loop-21)", () => {
     expect(overRecord({}).text).toBe("");
-    expect(overRecord({ left: 2, online: true }).text).toBe("");
-  });
-
-  it("and over Stop only when it will stop by itself: a red key with a square on it needs no words", () => {
-    const p = { goal: 60, cap: 90 };
-    for (const seconds of [0, 30, 60, 79]) expect(overStop({ ...p, seconds }), `${seconds}`).toBe("");
-    for (const seconds of [80, 89]) expect(overStop({ ...p, seconds }), `${seconds}`).toBe("It stops at 1:30.");
-    expect(overStop({ goal: 30, cap: 90, seconds: 81 })).toBe("It stops at 1:30.");
-    /* a round's own words have said it */
-    expect(overStop({ goal: 30, cap: 30, seconds: 25 })).toBe("");
+    expect(overRecord({ online: true }).text).toBe("");
   });
 
   it("sends the promises about the mic and the camera on to Privacy, and nothing else", () => {
     expect(overRecord({ video: true })).toMatchObject({ text: "The video never leaves this device.", privacy: true });
     expect(overRecord({ news: true })).toMatchObject({ text: "The mic is only on while you record.", privacy: true });
-    expect(overRecord({ left: 0 }).privacy).toBeUndefined();
-  });
-
-  it("counts nobody out while a day can still be kept: the repair is said over a spent allowance", () => {
-    /* one that has no Ethos score still has its 20 words and keeps the day (lib/streak.ts keptDays) */
-    expect(overRecord({ left: 0, repair: { run: 5, counted: 1 } }).text).toBe("One more of 20+ words keeps your 5 days in a row");
-    expect(overRecord({ left: 0 }).text).toBe("Scores are back at midnight. This one still counts");
-    /* and with one left there is nothing to say here: the count is at the top */
-    expect(overRecord({ left: 1 }).kind).toBe("none");
+    expect(overRecord({ spent: true }).privacy).toBeUndefined();
   });
 
   it("takes no full stop where it is a name for the key, and is short enough to be read before pressing it", () => {
-    for (const p of [{ locked: "Interview" }, { blocked: true }, { online: false }, { noVideo: true }, { crowdNoise: true }, { left: 0 }, { best: "Your best at level 2: 712." }]) {
+    for (const p of [{ online: false }, { noVideo: true }, { crowdNoise: true }, { spent: true }, { best: "Your best at level 2: 712." }]) {
       const { text } = overRecord(p);
       expect(text, text).not.toMatch(/\.$|—|–/);
       expect(text.length, text).toBeLessThan(70);
     }
   });
+});
+
+/* How many are left is on no screen. That this one will have no number is, before they talk and where the advice was, because it is the one thing about the allowance that changes what they are about to get. */
+describe("newsBefore: what they will not get for this one", () => {
+  it("is said when the day's three are given, and never what is left of them", () => {
+    for (const left of [null, 1, 2, 3]) expect(newsBefore({ left, game: false, boss: false }), `${left}`).toBeNull();
+    expect(newsBefore({ left: 0, game: false, boss: false })).toBe("This one gets stars, not a number. Numbers are back at midnight.");
+  });
+  it("tells somebody about to spend their one go at the boss that nobody can check it today", () => {
+    expect(newsBefore({ left: 0, game: false, boss: true })).toBe("No number today, and nobody to check your points. Back at midnight.");
+  });
+  it("leaves a round's own rule where it is, and says it over the key", () => {
+    expect(newsBefore({ left: 0, game: true, boss: false })).toBeNull();
+    expect(overRecord({ spent: true }).text).toBe("This one gets stars, not a number");
+    const page = readFileSync("app/rep/page.tsx", "utf8");
+    expect(page).toContain("spent: left === 0 && !!game,");
+    expect(page).not.toMatch(/scores? left|scoredLeftToday/);
+  });
+});
+
+/* The phone is propped two steps away: two grey words under the topic told nobody anything. */
+it("slipSays what to do and not what is wrong, short enough to be as big as their picture will hold", () => {
+  expect(slipSays("ok")).toBeNull();
+  for (const s of ["eyes", "slouch", "hands"] as const) expect(slipSays(s)).toMatch(/^\w+ up$/);
 });
 
 /*
@@ -272,23 +296,22 @@ describe("liveSays: under the topic while they talk", () => {
     expect(liveSays({ ...p, tip: "One moment only" })).toBe("One moment only");
   });
   it("says when they are there, and stops nobody", () => {
-    expect(liveSays({ ...p, seconds: 60, tip: "One moment only" })).toBe("That’s your minute. Stop when you’ve made your point.");
-    expect(liveSays({ ...p, seconds: 30, goal: 30 })).toBe("That’s your 30 seconds. Stop when you’ve made your point.");
-    /* to the end of it: when it stops by itself is over the key (overStop) */
-    expect(liveSays({ ...p, seconds: 89 })).toMatch(/^That’s your minute/);
+    expect(liveSays({ ...p, seconds: 60, tip: "One moment only" })).toBe("That’s your minute. Finish your point.");
+    expect(liveSays({ ...p, seconds: 30, goal: 30 })).toBe("That’s your 30 seconds. Finish your point.");
+    /* and in the last ten seconds, when it will stop by itself: a red key with a square on it needs no words of its own */
+    expect(liveSays({ ...p, seconds: 79 })).toMatch(/^That’s your minute/);
+    for (const seconds of [80, 89]) expect(liveSays({ ...p, seconds, tip: "One moment only" })).toBe("It stops at 1:30.");
+    expect(readFileSync("app/rep/page.tsx", "utf8")).toContain('over={live || warming ? "" :');
   });
   it("leaves a round to its own words: the clock is the game, and its topic has said how long", () => {
     expect(liveSays({ ...p, seconds: 28, goal: 30, cap: 30, tip: "Last line is the one they keep." })).toBe("Last line is the one they keep.");
-  });
-  it("puts a nudge about this second over everything", () => {
-    expect(liveSays({ ...p, seconds: 85, nudge: "Eyes down", tip: "One moment only" })).toBe("Eyes down");
   });
 });
 
 describe("leaveSays: what will happen to the one they are leaving", () => {
   const p = { seconds: 14.6, game: false, boss: false, here: "phone" };
   it("keeps one of ten seconds and over until midnight, and says its length as the clock did", () => {
-    expect(leaveSays(p)).toMatchObject({ title: "Leave this one?", line: "Your 0:14 stays on this phone until midnight, or until you record another." });
+    expect(leaveSays(p)).toMatchObject({ title: "Leave without this one?", line: "Your 0:14 stays on this phone until midnight, or until you record another." });
     expect(leaveSays({ ...p, seconds: 10 }).line).toMatch(/^Your 0:10 stays/);
   });
   it("never says one stays that does not (lib/kept-take.ts)", () => {
@@ -298,6 +321,9 @@ describe("leaveSays: what will happen to the one they are leaving", () => {
       expect(leaveSays(q).goes).toBe(true);
     }
     expect(leaveSays(p).goes).toBe(false);
+  });
+  it("asks about starting over in as few words, and says how long the one that goes is", () => {
+    expect(overSays(14.6)).toEqual({ title: "Start over?", line: "Your 0:14 goes.", go: "Start over", goes: true });
   });
   it("says the same of one the phone took the mic from while the sheet was asking (record-5)", () => {
     expect(lostAsked(p).title).toBe("Your 0:14 is still here");
@@ -413,31 +439,28 @@ describe("the recording screen's back link", () => {
   });
 });
 
-describe("the wait's heading, in his voice (#560)", () => {
+describe("the wait's heading", () => {
+  const heading = (props: Parameters<typeof Reading>[0]) => /<h1[^>]*>([^<]*)<\/h1>/.exec(renderToStaticMarkup(createElement(Reading, props)))?.[1] ?? "";
+  const take = { levels: [0.2, 0.5], seconds: 62 };
+
   it("keeps the copy rules: no number, no stop on a title, nothing a recording could contradict", () => {
-    for (const l of [...WAIT_LINES, waitTitle(false, "x")]) {
+    for (const l of [waitTitle(), GOT_IT]) {
       expect(l).not.toMatch(/\.$|\d|—|–/);
       expect(l.length).toBeLessThanOrEqual(28);
-      expect(l).not.toMatch(/\b(reps?|gym|workout|drill|training)\b|confiden/i);
     }
   });
 
-  it("is the same all day and turns over across a week", () => {
-    expect(waitTitle(true, "Thu Dec 10 2026")).toBe(waitTitle(true, "Thu Dec 10 2026"));
-    const week = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d, i) => waitTitle(true, `${d} Dec ${7 + i} 2026`));
-    expect(new Set(week).size).toBeGreaterThan(1);
-    for (const l of week) expect(WAIT_LINES).toContain(l);
+  /* It was three more titles in turn over a small line that said something else (A90). */
+  it("is one thing from Stop to the score, and what he is doing is the small line's", () => {
+    for (const stage of ["sending", "received", "transcribing", "reading", "saving"] as const) expect(heading({ ...take, wait: { stage, early: null } }), stage).toBe("Got all of that");
+    expect(heading({ ...take, cuts: [14.5] })).toBe("Got all of that");
   });
 
-  const heading = (props: Parameters<typeof Reading>[0]) => /<h1[^>]*>([^<]*)<\/h1>/.exec(renderToStaticMarkup(createElement(Reading, props)))?.[1] ?? "";
-  const his = (s: string) => (WAIT_LINES as readonly string[]).includes(s);
-
-  it("claims no work before the server has it, gives way to a round's one fact, and to a send that failed", () => {
-    const take = { levels: [0.2, 0.5], seconds: 62 };
-    expect(his(heading(take))).toBe(false);
-    expect(his(heading({ ...take, wait: { stage: "received", early: null } }))).toBe(true);
-    expect(heading({ ...take, wait: { stage: "received", early: null }, fact: "Demos cut in at 0:14." })).toBe("Demos cut in at 0:14");
-    expect(heading({ ...take, wait: { stage: "received", early: null }, attempt: 1 })).toBe("Sending it again");
+  it("does not say he has all of one the phone stopped hearing, and says he has it when it did not get through", () => {
+    expect(heading({ ...take, lost: micLostLine({ at: 41.6, why: "mic" }) })).toBe("The mic cut out at 0:41");
+    expect(heading({ ...take, attempt: 1 })).toBe(GOT_IT);
+    /* the server has it: the try before is over */
+    expect(heading({ ...take, attempt: 1, wait: { stage: "received", early: null } })).toBe("Got all of that");
   });
 });
 
@@ -461,13 +484,11 @@ describe("leaving the score cuts its sound and haptic at once (plan section 4)",
 
 describe("tipRooms: what else can come to stand under the topic", () => {
   it("is that they have done the time they were asked for, where they may go on past it", () => {
-    expect(tipRooms("Finish, then pause.", 60, 90)).toEqual(["Finish, then pause.", "That’s your minute. Stop when you’ve made your point."]);
-    expect(tipRooms("Finish, then pause.", 30, 90)).toEqual(["Finish, then pause.", "That’s your 30 seconds. Stop when you’ve made your point."]);
+    expect(tipRooms("Finish, then pause.", 60, 90)).toEqual(["Finish, then pause.", "That’s your minute. Finish your point."]);
+    expect(tipRooms("Finish, then pause.", 30, 90)).toEqual(["Finish, then pause.", "That’s your 30 seconds. Finish your point."]);
     expect(tipRooms("Finish, then pause.", 60, 60)).toEqual(["Finish, then pause."]);
   });
-  /* the same words, in the same room, on the recorder and in the copy of it the first run stands on */
-  it("is asked of here by both screens that have that minute on them", () => {
-    expect(readFileSync("app/rep/page.tsx", "utf8")).toContain("tipRoom={tipRooms(readyTip, goal, config.maxSeconds)}");
-    expect(readFileSync("components/rep/Unsaid.tsx", "utf8")).toContain("tipRoom={tipRooms(tip, goal, config.maxSeconds)}");
+  it("is asked of here by the recorder", () => {
+    expect(readFileSync("app/rep/page.tsx", "utf8")).toContain("tipRoom={tipRooms(ask.also || ask.tip, goal, config.maxSeconds)}");
   });
 });

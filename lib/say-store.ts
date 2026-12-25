@@ -20,8 +20,12 @@
  * timed words only for the few moments a screen plays.
  */
 
+import { FREE_DAYS } from "./allowance-copy";
+import { fetchProfile, fetchRepSpine } from "./client-data";
+import { limit } from "./entitlement";
 import { withoutDeleted } from "./going";
 import { held, heldMark, hold, once, phoneToken } from "./held";
+import { logList } from "./log";
 import { currentSession, sessionToken, supabaseBrowser } from "./supabase-browser";
 import { own } from "./own-rows";
 import {
@@ -258,19 +262,20 @@ async function readTakes(since: string): Promise<TakeText[]> {
   const me = await myId();
   /* With its Ethos number, or the meter's mark: a take with neither (no
      star, or a judged read that failed) is no use (lib/say.ts usesOf). */
-  const { data, error } = await own(db.from("reps").select("id, created_at, transcript, ethos_index, capped:dimensions->capped"), me)
+  const { data, error } = await own(db.from("reps").select("id, created_at, transcript, ethos_index, capped:dimensions->capped, audio_path"), me)
     .gte("created_at", since)
     .order("created_at", { ascending: false })
     .limit(TAKES_READ);
   if (error) throw error;
   return withoutDeleted(
-    (data as { id: string; created_at: string; transcript: string | null; ethos_index?: number | null; capped?: unknown }[] | null) ?? []
+    (data as { id: string; created_at: string; transcript: string | null; ethos_index?: number | null; capped?: unknown; audio_path?: string | null }[] | null) ?? []
   ).map((r) => ({
     id: r.id,
     created_at: r.created_at,
     transcript: r.transcript,
     ethos_index: r.ethos_index,
     capped: r.capped === true,
+    sound: !!r.audio_path,
   }));
 }
 
@@ -286,11 +291,11 @@ async function readTakesById(ids: readonly string[]): Promise<TakeText[]> {
   const me = await myId();
   const out: TakeText[] = [];
   for (let i = 0; i < want.length; i += 100) {
-    const { data, error } = await own(db.from("reps").select("id, created_at, transcript"), me)
+    const { data, error } = await own(db.from("reps").select("id, created_at, transcript, audio_path"), me)
       .in("id", want.slice(i, i + 100));
     if (error) throw error;
-    for (const r of withoutDeleted((data as { id: string; created_at: string; transcript: string | null }[] | null) ?? [])) {
-      out.push({ id: r.id, created_at: r.created_at, transcript: r.transcript });
+    for (const r of withoutDeleted((data as { id: string; created_at: string; transcript: string | null; audio_path?: string | null }[] | null) ?? [])) {
+      out.push({ id: r.id, created_at: r.created_at, transcript: r.transcript, sound: !!r.audio_path });
     }
   }
   return out;
@@ -299,7 +304,7 @@ async function readTakesById(ids: readonly string[]): Promise<TakeText[]> {
 /** Whisper's timed words for a few recordings, for the moments a screen plays. */
 export async function fetchTakeWords(ids: readonly string[]): Promise<Map<string, TimedWord[] | null>> {
   const out = new Map<string, TimedWord[] | null>();
-  const want = [...new Set(ids)].slice(0, 24);
+  const want = [...new Set(ids)].slice(0, WORDS_AT_ONCE);
   const db = supabaseBrowser();
   if (!db || want.length === 0) return out;
   const me = await myId();
@@ -310,16 +315,44 @@ export async function fetchTakeWords(ids: readonly string[]): Promise<Map<string
   }
   return out;
 }
+const WORDS_AT_ONCE = 24;
+
+/** The timed words this visit has read. A recording's never change, so each is asked for once. */
+const WORDS_KEY = "say.words";
+export const heldWords = (): ReadonlyMap<string, TimedWord[] | null> => held<Map<string, TimedWord[] | null>>(WORDS_KEY) ?? new Map();
+/** These recordings' timed words, and `each` is told whenever some of them have come. */
+export async function readWords(ids: readonly string[], each: () => void): Promise<void> {
+  const want = [...new Set(ids)].filter((id) => !heldWords().has(id));
+  for (let i = 0; i < want.length; i += WORDS_AT_ONCE) {
+    const mark = heldMark(), some = want.slice(i, i + WORDS_AT_ONCE);
+    const got = await fetchTakeWords(some);
+    /* one the server had nothing for has none, and is not asked for again */
+    hold(WORDS_KEY, new Map([...heldWords(), ...some.map((id) => [id, got.get(id) ?? null] as const)]), mark);
+    each();
+  }
+}
+
+/** Whether a recording of theirs can be opened, by its id. */
+export type Opens = (id: string) => boolean;
+const OPENS_KEY = "say.opens";
+export const heldOpens = (): Opens | null => held<Opens>(OPENS_KEY) ?? null;
+/**
+ * Which of their recordings can be opened: every one, or on the free plan those the Log
+ * lists, by the Log's own rule (lib/log.ts logList). One that cannot be opened there is not
+ * offered to be heard here. A plan or a list that did not load is not a no: then it is all.
+ */
+export async function readOpens(now: Date = new Date()): Promise<Opens> {
+  const mark = heldMark();
+  const [plan, spine] = await Promise.all([fetchProfile().catch(() => null), fetchRepSpine().catch(() => null)]);
+  const days = plan && !plan.premium ? limit(FREE_DAYS, false) : null;
+  if (days === null || !spine) return hold(OPENS_KEY, () => true, mark);
+  const { rows, first } = logList(spine, [], now.getTime() - days * 86_400_000);
+  const listed = new Set([...rows, ...(first ? [first] : [])].map((r) => r.id));
+  const known = new Set(spine.map((r) => r.id));
+  return hold(OPENS_KEY, (id: string) => listed.has(id) || !known.has(id), mark);
+}
 
 /* ---- what a screen draws ------------------------------------------------- */
-
-/*
- * The one of today's few that was pressed on the list, for the test to begin with. It is
- * for the page that press opens and is told to nobody else, so it is not in the address.
- */
-let first: string | null = null;
-export const beginWith = (key: string | null): void => { first = key; };
-export const begunWith = (): string | null => first;
 
 /** One swap as a screen draws it: its state, its later uses, and where it was said. */
 export interface SayItem extends SwapView {
@@ -329,8 +362,6 @@ export interface SayItem extends SwapView {
 
 export interface SayRead {
   items: SayItem[];
-  /** There has been something on the list, whatever is left of it: an empty one is not told that its first is on the way. */
-  had: boolean;
   /** The recordings read, by id, for a sheet's moments. */
   takes: Map<string, TakeText>;
 }
@@ -357,10 +388,9 @@ export function fetchSay(): Promise<SayRead> {
 async function readSay(): Promise<SayRead> {
   const mark = heldMark();
   const [swaps, states] = await Promise.all([fetchSwaps(), fetchStates()]);
-  const had = swaps.length > 0 || Object.keys(states).length > 0;
   /* Taken off a while ago and still there: the page that took it off went before it could ask, or nothing deleted them yet when it was. */
   void dropTakenOff(swaps.flatMap(coachKeys).filter((k) => states[k]?.hidden && Date.parse(states[k].at) < Date.now() - OFFERED_MS));
-  if (swaps.length === 0) return hold(SAY_READ_KEY, { items: [], had, takes: new Map() }, mark);
+  if (swaps.length === 0) return hold(SAY_READ_KEY, { items: [], takes: new Map() }, mark);
   const oldest = swaps.reduce((a, s) => (s.savedAt < a ? s.savedAt : a), swaps[0].savedAt);
   const since = new Date(Date.parse(oldest) - 2 * 86_400_000).toISOString();
   const list = await readTakes(since);
@@ -384,7 +414,7 @@ async function readSay(): Promise<SayRead> {
       void saveSwapState(i.swap, next).catch(() => {});
     }
   }
-  return hold(SAY_READ_KEY, { items, had, takes }, mark);
+  return hold(SAY_READ_KEY, { items, takes }, mark);
 }
 
 /* ---- taking one off, and putting it back (#435) -------------------------- */

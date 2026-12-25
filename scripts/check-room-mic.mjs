@@ -12,8 +12,8 @@
  *              the web
  *   app done   Done pressed while the ask is up ends that turn without
  *              opening the mic for it, and the scene goes on
- *   app denied the ask refused: the panel goes, he says nothing more, and Demos
- *              says he couldn't hear you, and how to let him
+ *   app denied the ask refused: the panel goes, he says nothing more, and the page
+ *              is the app's own for a blocked mic, with the key to the phone's Settings
  *   browser    the web's order: the mic is asked inside the door's press
  *
  *   LOOK_BASE=http://localhost:3123 node scripts/check-room-mic.mjs
@@ -203,6 +203,7 @@ if (want("app")) {
   ok("app: no way out is on the screen at the ask", !!ask && ask.out.length === 0, JSON.stringify(ask?.out));
   await page.waitForFunction(() => document.querySelector("main.room")?.dataset.mic === "granted", null, { timeout: 5000 }).catch(() => {});
   ok("app: granted, the room knows it", (await room(page)).mic === "granted");
+  ok("app: and the way out is back for the turn itself", await page.getByRole("button", { name: "Back to Games" }).isVisible().catch(() => false));
   ok("app: with Done to end the turn", await page.getByRole("button", { name: "Done" }).isVisible().catch(() => false));
   let peak = 0;
   for (let k = 0; k < 30; k++) {
@@ -247,19 +248,15 @@ if (want("denied")) {
   await page.waitForFunction(() => window.__mic.events.some((e) => e.kind === "mic"), null, { timeout: 20_000 }).catch(() => {});
   let l = await log(page);
   ok("app denied: the mic is asked for over Your turn", l.events.some((e) => e.kind === "mic" && e.turn));
-  await page.waitForFunction(() => document.querySelector("main.room")?.dataset.mic === "denied", null, { timeout: 5000 }).catch(() => {});
-  ok("app denied: the phone says no", (await room(page)).mic === "denied");
+  await page.waitForSelector("[data-mic-blocked]", { timeout: 9000 }).catch(() => {});
   await sleep(300);
-  ok("app denied: the panel goes", (await page.locator("[data-room-turn]:not([data-out])").count()) === 0);
-  ok("app denied: he does not carry on without them", !(await beat(page, "push", 4000)));
-  await page.waitForFunction(() => document.querySelector("main.room")?.dataset.stage === "ending", null, { timeout: 60_000 }).catch(() => {});
-  await page.waitForFunction(() => [...document.querySelectorAll("[data-room-ending] .key")].some((b) => b.textContent === "Go again" && b.getAttribute("aria-disabled") !== "true"), null, { timeout: 30_000 }).catch(() => {});
-  const said = (await page.locator("[data-room-demos]").textContent().catch(() => "")) ?? "";
-  ok("app denied: Demos says he couldn't hear you", /I couldn’t hear you\./.test(said), said.slice(0, 80));
-  ok("app denied: and where the app's own switch is", /Settings app/.test((await page.locator(".room-steps").textContent().catch(() => "")) ?? ""));
+  ok("app denied: the panel goes, and he does not carry on without them", (await page.locator("[data-room-turn]").count()) === 0 && (await page.locator(".room-bubble").count()) === 0);
+  const said = (await page.locator("main").innerText().catch(() => "")) ?? "";
+  ok("app denied: it says that the mic is blocked", /The mic is blocked/.test(said), said.slice(0, 80));
+  ok("app denied: with the key to the phone's own page for it, and trying again under it", (await page.getByRole("button", { name: "Open Settings" }).isVisible().catch(() => false)) && (await page.getByRole("button", { name: "Try again" }).isVisible().catch(() => false)));
   l = await log(page);
   ok("app denied: no turn asked again", l.events.filter((e) => e.kind === "mic").length === 1, `${l.events.filter((e) => e.kind === "mic").length} asks`);
-  ok("app denied: Go again is there, and the way back to Games", (await page.getByRole("button", { name: "Go again" }).isVisible().catch(() => false)) && (await page.getByRole("button", { name: "Back to Games", exact: true }).last().isVisible().catch(() => false)));
+  ok("app denied: and the way back to Games", await page.getByRole("button", { name: "Back to Games", exact: true }).last().isVisible().catch(() => false));
   ok("app denied: nothing threw", errors.length === 0, errors.join(" | "));
   await context.close();
 }

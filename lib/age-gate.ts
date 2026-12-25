@@ -1,9 +1,10 @@
 /**
  * Ethos is for 16 and up (#561).
  *
- * The first run's age question offers "Under 16" beside the bands, a
- * neutral age screen: nothing on it hints which answer gets in, and
- * there is no way past it without one. Picking it and pressing Continue
+ * The first run's age question offers "Under 16" after the bands, a
+ * neutral age screen: nothing on it hints which answer gets in, he
+ * answers every one of them and the key reads every one of them back, and
+ * there is no way past it without one. Picking it and pressing the key
  * ends the walk on the stop screen, and this device remembers, so going
  * back and picking an older band does not reopen it, the sign-up form
  * refuses too (components/AuthForm.tsx), and so does every screen that
@@ -24,7 +25,7 @@ import { phoneStore } from "./store";
 
 export const MIN_AGE = 16;
 
-/** The neutral row on the age question, above the bands. */
+/** The neutral row on the age question, under the bands, with a space before it: it was the first, where a thumb lands, and one slip shut the phone for good. */
 export const AGE_FLOOR = { id: "u16", label: `Under ${MIN_AGE}` } as const;
 
 /**
@@ -39,9 +40,12 @@ export const isOfAge = (band: unknown): boolean => OF_AGE.includes(band);
 /** The stop screen, in Demos's voice: consoling, never a scolding. */
 export const AGE_STOP = {
   title: `Ethos is for ${MIN_AGE} and up`,
-  line: `Come back when you’re ${MIN_AGE}. I’ll save your seat.`,
-  /** The one tap: somewhere to read, since there is nothing to do here. */
-  action: "About Ethos",
+  /* it is a hair too wide for a line of its own on any phone, so it is told where to turn */
+  line: `Come back\u00a0when you’re\u00a0${MIN_AGE}. I’ll save your seat.`,
+  /** The phone does not open again by itself, so somebody who slipped is told who can help. */
+  slip: "Pressed the wrong one? Write to",
+  write: "hello@speakethos.com",
+  action: "Write to us",
 } as const;
 
 /** This device has answered "Under 16". The head script reads it before paint (lib/walk-boot.ts). */

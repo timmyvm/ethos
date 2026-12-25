@@ -7,6 +7,12 @@ import { curly } from "@/lib/typeset";
 /** The rule, said once, under the field, before anybody types. Never as the placeholder, which goes at the first keystroke. */
 export const PASSWORD_HELP = `${MIN_PASSWORD} characters or more. A phrase youâ€™ll remember works.`;
 
+/** What the key of its form says for as long as it is down (components/press/Key.tsx `wants`): it counts down as they type, and with nothing left to count it is up. */
+export function passwordWants(password: string, email = ""): string {
+  const state = passwordState(password, email), left = MIN_PASSWORD - password.length;
+  return state === "empty" ? "Write a password" : state === "common" ? "Pick another password" : left === 1 ? "1 more letter" : `${left} more letters`;
+}
+
 /**
  * A new password's field and the line under it (#462). Sign-up, the page an email's
  * link opens and Settings share it.
@@ -16,9 +22,11 @@ export const PASSWORD_HELP = `${MIN_PASSWORD} characters or more. A phrase youâ€
  *    rule. Then it is done, so it is green, and under it the rule is ticked off:
  *    "That'll do." No "weak" and no "strong".
  *  - Reward early, punish late: it grows from the first letter; "too short" is
- *    never said while anybody is typing, only by the key.
+ *    never said while anybody is typing. The key says how many letters are left.
  *  - Inline validation: a password everyone tries first is said at once, in red,
  *    line and words both, because typing more will not fix it.
+ *  - One answer at a time: whatever has gone wrong, the words under it and its line go
+ *    red in the same frame, and never the one without the other.
  *
  * The line runs clockwise from the top left on top of the field's own 2px one. Its
  * length is the rounded rectangle's perimeter, measured, because `pathLength` on a
@@ -30,7 +38,6 @@ export function NewPasswordField({
   email = "",
   inputRef,
   error,
-  invalid = !!error,
   help,
 }: {
   value: string;
@@ -38,10 +45,8 @@ export function NewPasswordField({
   /** The account's email, so the password is not that either. */
   email?: string;
   inputRef?: Ref<HTMLInputElement>;
-  /** The key was pressed and this field is why not: it stands where the rule did, so nothing moves. */
+  /** The key was pressed and it did not go through: it stands where the rule did, so nothing moves. */
   error?: ReactNode;
-  /** Whether it is this field that is wrong: false where what went wrong is not the password. */
-  invalid?: boolean;
   /** The rule, said before anyone types. */
   help: string;
 }) {
@@ -69,7 +74,7 @@ export function NewPasswordField({
 
   return (
     <>
-      <div ref={box} className="new-password relative mt-1.5" data-state={state} data-wrong={invalid ? "" : undefined}>
+      <div ref={box} className="new-password relative mt-1.5" data-state={state} data-wrong={error ? "" : undefined}>
         <input
           ref={(el) => {
             field.current = el;
@@ -86,7 +91,7 @@ export function NewPasswordField({
           required
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          aria-invalid={invalid || state === "common" || undefined}
+          aria-invalid={!!error || state === "common" || undefined}
           aria-describedby={error ? "password-wrong" : "password-help"}
           className="field pr-20!"
         />

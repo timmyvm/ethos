@@ -4,8 +4,8 @@
  * (docs/growth/07-lifecycle.md §1: push echoes the user's plan at their
  * hour, nothing else). No streak to keep, no deadline, no day-two pep:
  * closure.md §4 is against open loops across days, and "keeps it" was a
- * loss frame the measurement does not need. Every line traces to the
- * hour they picked or a number they spoke (CLAUDE.md).
+ * loss frame the measurement does not need. Every line traces to a
+ * number they spoke (CLAUDE.md).
  *
  * Pure, so the cron route, the phone's local tiers and the service
  * worker's fallback say the same thing.
@@ -30,38 +30,23 @@ const QUOTE_MIN_SECONDS = 30;
 /** The line when there is no take to quote; also sw.js's fallback body. */
 export const FIRST_BODY = "About a minute. Demos does the counting.";
 
-/** The title of a reminder that came late, or has no hour to name. */
+/** The title of a reminder that came late. */
 export const LATE_TITLE = "Demos saved you a topic";
 
 /*
  * The title is Demos's register (COPY-RULES, two registers, #560): it is
- * seen once a day, so it rotates through a small set picked by the day,
- * and every one names the hour they chose. The body is the ledger: their
- * own number, or the warm-up's two lines.
+ * seen once a day, so it rotates through a small set picked by the day.
+ * None of them says the hour: the phone writes that at the right of the
+ * same line. The body is the ledger: their own number, or the warm-up's
+ * two lines.
  */
-export const ON_TIME_TITLES: readonly ((hour: string) => string)[] = [
-  (h) => `${h}, ears on`,
-  (h) => `It’s ${h}. The mic’s warm.`,
-  (h) => `Your ${h} minute`,
-  (h) => `${h}. Demos has a topic ready.`,
-];
-
-/**
- * "6 pm", "12 pm", "12 am": the hour as Ethos's testers' phones say it.
- * The server cannot know the phone's locale; the app's own screens say it
- * the device's way (lib/time-label.ts).
- */
-export function hourWords(h: number): string {
-  const hh = ((Math.trunc(h) % 24) + 24) % 24;
-  const twelve = hh % 12 === 0 ? 12 : hh % 12;
-  return `${twelve} ${hh < 12 ? "am" : "pm"}`;
-}
+export const ON_TIME_TITLES = ["Ears on", "The mic’s warm", "Got a minute?", "Demos has a topic ready"] as const;
 
 /** Which title a day gets: the same all day, a different one most days. */
-export function titleFor(hour: number, day?: string | null): string {
+export function titleFor(day?: string | null): string {
   let n = 0;
   for (const c of day ?? "") n = (n * 31 + c.charCodeAt(0)) >>> 0;
-  return ON_TIME_TITLES[n % ON_TIME_TITLES.length](hourWords(hour));
+  return ON_TIME_TITLES[n % ON_TIME_TITLES.length];
 }
 
 /** The newest take long enough to quote, from rows newest first. */
@@ -107,8 +92,8 @@ function cueBody(cue: Pick<Cue, "kind" | "word" | "last">): string {
 }
 
 /**
- * The notification: its title names the hour they chose while the send
- * is on time. The body is the cue carried into today, as the warm-up says
+ * The notification: the day's own title while the send is on time. The
+ * body is the cue carried into today, as the warm-up says
  * it, when there is one that fits; otherwise their last take's numbers.
  */
 export function reminderCopy(p: {
@@ -125,7 +110,7 @@ export function reminderCopy(p: {
 } {
   const said = p.cue ? cueBody(p.cue) : null;
   return {
-    title: p.hour !== null && p.onTime ? titleFor(p.hour, p.day) : LATE_TITLE,
+    title: p.hour !== null && p.onTime ? titleFor(p.day) : LATE_TITLE,
     body: said !== null && said.length <= PUSH_BODY_MAX ? said : takeLine(p.last),
   };
 }

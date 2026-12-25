@@ -13,7 +13,7 @@
  *   public/badge-96.png              the mark in Android's status bar, which is white and nothing else: a voice
  *   native/ios/…/AppIcon-512@2x.png  1024, square and opaque (App Store Connect refuses a transparent one)
  *   native/ios/…/SplashName.imageset the name, white, at the size and place components/Splash.tsx has it
- *   native/www/demos.svg             him asleep, for the page the app shows when it cannot open
+ *   native/www/demos.svg             him unplugged, for the page the app shows when it cannot open
  *
  * The last three are inside the app's binary: they reach nobody until a new
  * build does (docs/native/ios.md). scripts/og-card.mjs draws the link card.
@@ -134,7 +134,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (wanted("demos.svg")) {
     /* a picture on its own: his mouth at rest, and his limbs lifted on a dark page as the app lifts them (app/globals.css) */
     const css = `.d-mouth{display:none}.d-mouth[data-rest]{display:inline}@media(prefers-color-scheme:dark){svg{--demos-dark:#9a3e29;--demos-dark-lo:#7a2b19}}`;
-    await put("native/www/demos.svg", `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-8 116 420 314"><style>${css}</style>${demosSvg("asleep", "d")}</svg>\n`);
+    /* from over his ears down to his feet, which are on the key */
+    await put("native/www/demos.svg", `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-8 0 420 429"><style>${css}</style>${demosSvg("unplugged", "d")}</svg>\n`);
   }
   await browser.close();
   const { rmSync } = await import("node:fs");

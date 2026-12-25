@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { grooveOf } from "./record";
-import { numbered, resultLine, umPlaces } from "./result-line";
+import { lineWithin, quietPlaces, resultLine, umPlaces } from "./result-line";
 import { lineOf } from "./voice-line";
 
 describe("the line on a result", () => {
@@ -21,21 +21,20 @@ describe("the line on a result", () => {
     expect(places.every((p) => p >= 0 && p < 48)).toBe(true);
     expect(umPlaces([], 60)).toEqual([]);
   });
-  it("numbers every one where every one has room, and leans two that are close", () => {
-    expect([...numbered([2, 20, 40])]).toEqual([[2, 0], [20, 0], [40, 0]]);
-    expect([...numbered([6, 8])]).toEqual([[6, -2.5], [8, 2.5]]);
-    expect(numbered([]).size).toBe(0);
+  it("colours a quiet that is long enough to be a pause, and never a place where they were still talking", () => {
+    const bars = Array.from({ length: 48 }, (_, i) => (i >= 20 && i < 24 ? 0 : 0.5));
+    /* 48 places in 48 seconds: from 20 to 24 they said nothing */
+    expect(quietPlaces([{ t: 20, len: 4 }], 48, bars, 0.8)).toEqual([20, 21, 22, 23]);
+    expect(quietPlaces([{ t: 20, len: 0.4 }], 48, bars, 0.8)).toEqual([]);
+    expect(quietPlaces([{ t: 20, len: 4, kind: "beat" }], 48, bars, 0.8)).toEqual([]);
+    expect(quietPlaces([{ t: 2, len: 4 }], 48, bars, 0.8)).toEqual([]);
   });
-  /* Fourteen ums read 1, 3, 4, 7, 8, 9, 10, 12, 13, 14: a counting mistake, to look at. */
-  it("where they come too thick for that, puts one number on the line and it is the total", () => {
-    const many = umPlaces([2, 5, 6, 9, 13, 14, 15, 21, 28, 33, 40, 41, 50, 58], 62);
-    expect([...numbered(many)]).toEqual([[many[13], 0]]);
-    /* and on the way through them that one number goes along the line, counting: never a row that is taken away again */
-    for (let n = 1; n <= many.length; n++) expect([...numbered(many, n)]).toEqual([[many[n - 1], 0]]);
-    expect(numbered(many, 0).size).toBe(0);
-  });
-  it("decides that once, for all of them: where there is room, each one he gets to keeps its number", () => {
-    const few = [2, 6, 8, 20];
-    expect([0, 1, 2, 3, 4].map((n) => [...numbered(few, n).keys()])).toEqual([[], [2], [2, 6], [2, 6, 8], [2, 6, 8, 20]]);
+  it("against a round's own clock is as much of it as they used, and the rest is what nobody said", () => {
+    const bars = Array.from({ length: 48 }, () => 0.5);
+    const line = lineWithin(bars, 30, 60);
+    expect(line).toHaveLength(48);
+    expect(line.filter(Boolean)).toHaveLength(24);
+    expect(line.slice(24).every((h) => h === 0)).toBe(true);
+    expect(lineWithin(bars, 60, 60)).toEqual(bars);
   });
 });

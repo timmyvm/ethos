@@ -47,7 +47,7 @@ const hash = (user) => `#access_token=${token(user.id, false)}&expires_in=86400&
 const FIRST = { ...reps.at(-1), id: "first", created_at: dayIso(0, 9), ethos_index: 612, scorable: true, lesson_id: "lesson:the-cold-open:1" };
 
 /** The auth server. `account`: what already has the address typed: "confirmed", "unconfirmed" or nothing. `says`: an answer of its own to anything sent. */
-const host = ({ who = null, made = 0, account: has = null, says = null, slow = 0, onboarded = true } = {}) => async (route) => {
+const host = ({ who = null, made = 0, left = 1, account: has = null, says = null, slow = 0, onboarded = true } = {}) => async (route) => {
   const req = route.request();
   const url = new URL(req.url());
   const p = url.pathname;
@@ -72,6 +72,8 @@ const host = ({ who = null, made = 0, account: has = null, says = null, slow = 0
   }
   if (p === "/auth/v1/token") return url.searchParams.get("grant_type") === "password" ? no(400, "invalid_credentials", "Invalid login credentials") : route.fulfill(json(sessionOf(who ?? NEW)));
   if (p.startsWith("/auth/v1/")) return route.fulfill(json({}));
+  /* what a guest left on this phone, asked for with their own session (lib/left-recording.ts) */
+  if (p.startsWith("/rest/v1/reps") && req.headers().authorization === `Bearer ${token("guest", true)}` && !who) return route.fulfill(json(Array.from({ length: left }, (_, i) => ({ ...FIRST, id: `left${i}`, created_at: dayIso(3 + i, 19) }))));
   if (p.startsWith("/rest/v1/reps") && who && who.id === "guest") return route.fulfill(json(single ? FIRST : Array.from({ length: made }, (_, i) => (i ? { ...FIRST, id: `r${i}`, created_at: dayIso(i, 9) } : FIRST))));
   if (p.startsWith("/rest/v1/onboarding") && !onboarded) return single ? route.fulfill(json({ code: "PGRST116", message: "0 rows" }, 406)) : route.fulfill(json([]));
   return supabaseRoute(route);
@@ -82,7 +84,8 @@ const type = (sel, words) => (page) => page.locator(sel).fill(words);
 const press = (name) => (page) => page.getByRole("button", { name, exact: true }).or(page.getByRole("link", { name, exact: true })).first().click({ timeout: 8000 });
 const submit = (page) => page.locator("button[type='submit']").click({ timeout: 8000 });
 const wait = (ms) => () => sleep(ms);
-const email = press("Continue with email");
+/** and then a moment: the form's own key is where that one was, and a press as quick as a script's is the second half of a double tap (components/press/second-tap.ts) */
+const email = async (page) => { await press("Continue with email")(page); await sleep(450); };
 /** An iPhone's keyboard: it lies over the page, and only the visual viewport hears of it. What it covers is drawn over in grey. */
 const keyboard = () => async (page) => {
   await page.evaluate(() => {
@@ -128,6 +131,10 @@ const SCENES = {
   /* and before anybody has written on it, which is how it is met: the first run asks for no name */
   "name-empty": { at: "/welcome/name?next=%2F", ...guest, keep: walked("") },
   "name-long": { at: "/welcome/name?next=%2F", ...guest, keep: walked("Alexandra Rose") },
+  "name-longest": { at: "/welcome/name?next=%2F", ...guest, keep: walked("Wilhelmina Montgomery-WW") },
+  /* pressed, and written on with the keyboard up: all of the label is over it */
+  "name-pressed": { at: "/welcome/name?next=%2F", ...guest, keep: walked(""), do: [wait(900), async (page) => { await page.locator("[data-carries] label").click(); }, keyboard(), wait(600)] },
+  "name-writing": { at: "/welcome/name?next=%2F", ...guest, keep: walked(""), do: [wait(900), async (page) => { await page.locator("[data-carries] label").click(); await page.keyboard.type("Alexandra", { delay: 20 }); }, keyboard(), wait(600)] },
   "name-again": { at: "/welcome/name?next=%2Frep", ...guest, keep: { ...sam, "ethos.first.later": now } },
   "name-inside": { at: "/welcome/name?next=%2F", on: "instagram", ...guest, keep: sam },
   "name-app": { at: "/welcome/name?next=%2F", on: "app", ...guest, keep: sam },
@@ -156,7 +163,7 @@ const SCENES = {
   "new-typing": { at: "/signup", do: [email, type("#email", EMAIL), type("#password", "bike"), wait(400)] },
   "new-good": { at: "/signup", do: [email, type("#email", EMAIL), type("#password", "my red bike"), press("Show password"), wait(400)] },
   "new-common": { at: "/signup", do: [email, type("#email", EMAIL), type("#password", "password1"), wait(400)] },
-  "new-short": { at: "/signup", do: [email, type("#email", EMAIL), type("#password", "bike"), submit, wait(500)] },
+  "new-short": { at: "/signup", do: [email, type("#email", EMAIL), type("#password", "bike"), wait(500)] },
   /* 32 */
   "young": { at: "/signup", keep: { "ethos.under16": "1" } },
   /* 33 to 36: what went wrong */
@@ -168,10 +175,10 @@ const SCENES = {
   "in-down": { at: "/signin", says: [500, "unexpected_failure", "Database error querying schema"], do: [email, type("#email", EMAIL), type("#password", "my red bike"), submit, wait(700)] },
   "in-many": { at: "/signin", says: [429, "over_request_rate_limit", "Request rate limit reached"], do: [email, type("#email", EMAIL), type("#password", "my red bike"), submit, wait(700)] },
   "in-unknown": { at: "/signin", says: [400, "odd", "Something nobody has seen"], do: [email, type("#email", EMAIL), type("#password", "my red bike"), submit, wait(700)] },
-  "apple-open": { at: "/signin", on: "app", do: [press("Continue with Apple"), wait(500)] },
-  "google-open": { at: "/signin", hang: true, do: [press("Continue with Google"), wait(500)] },
-  "apple-no": { at: "/signin", on: "app", apple: "refused", do: [press("Continue with Apple"), wait(700)] },
-  "google-no": { at: "/signin", on: "app", do: [press("Continue with Google"), wait(900)] },
+  "apple-open": { at: "/signin", on: "app", do: [wait(700), press("Continue with Apple"), wait(500)] },
+  "google-open": { at: "/signin", hang: true, do: [wait(700), press("Continue with Google"), wait(500)] },
+  "apple-no": { at: "/signin", on: "app", apple: "refused", do: [wait(700), press("Continue with Apple"), wait(700)] },
+  "google-no": { at: "/signin", on: "app", do: [wait(700), press("Continue with Google"), wait(900)] },
   /* 37, 38: a sign-up whose email has an account */
   "existing": { at: "/welcome/name?next=%2F", ...guest, account: "confirmed", keep: sam, do: [viaAsk, type("#email", EMAIL), submit, wait(800)] },
   "existing-wrong": { at: "/welcome/name?next=%2F", ...guest, account: "confirmed", keep: sam, do: [viaAsk, type("#email", EMAIL), submit, wait(800), type("#password", "not it"), submit, wait(800)] },
@@ -182,8 +189,10 @@ const SCENES = {
   /* the page loaded again while they were in Mail, and its minute is over */
   "sent-back": { at: "/signup?next=%2F", ...guest, keep: { ...sam, ...asked(130) } },
   "sent-went": { at: "/signup?next=%2F", ...guest, keep: { ...sam, ...asked(130) }, do: [press("Send it again"), wait(1300)] },
-  "sent-not": { at: "/signup?next=%2F", ...guest, keep: { ...sam, ...asked(130) }, says: "off", do: [async (page) => { await page.context().setOffline(true); }, press("Send it again"), wait(900)] },
-  "sent-fix": { at: "/signup?next=%2F", ...guest, keep: { ...sam, ...asked(130) }, do: [press(`${EMAIL}, change it`), wait(400)] },
+  "sent-not": { at: "/signup?next=%2F", ...guest, keep: { ...sam, ...asked(130) }, says: "off", do: [async (page) => { await page.context().setOffline(true); }, press("Send it again"), wait(100)] },
+  "sent-fix": { at: "/signup?next=%2F", ...guest, keep: { ...sam, ...asked(130) }, do: [press("Change it"), wait(400)] },
+  /* whose mail it is can be told from the address */
+  "sent-gmail": { at: "/signup?next=%2F#email", ...guest, keep: sam, do: [type("#email", "sam.smythe@gmail.com"), submit, wait(900)] },
   /* a password picked in another browser: this phone's session ended with it */
   "picked": { at: "/signin?next=%2F", keep: { ...sam, ...asked(400) } },
   "sent-guest-long": { at: "/signup?next=%2F", on: "instagram", ...guest, keep: sam, do: [type("#email", LONG), submit, wait(900)] },
@@ -200,7 +209,7 @@ const SCENES = {
   /* 45 to 50 */
   "reset-checking": { at: `/auth/reset${hash(NEW)}`, who: NEW, slow: 6000, early: 1300 },
   "reset": { at: `/auth/reset${hash(NEW)}`, who: NEW },
-  "reset-wrong": { at: `/auth/reset${hash(NEW)}`, who: NEW, do: [type("#password", "bike"), submit, wait(500)] },
+  "reset-wrong": { at: `/auth/reset${hash(NEW)}`, who: NEW, do: [type("#password", "bike"), wait(500)] },
   "reset-offline": { at: `/auth/reset${hash(NEW)}`, who: NEW, says: "off", offline: true, do: [type("#password", "my red bike"), submit, wait(500)] },
   "reset-same": { at: `/auth/reset${hash(NEW)}`, who: NEW, says: [422, "same_password", "New password should be different from the old password."], do: [type("#password", "my red bike"), submit, wait(500)] },
   "reset-done": { at: `/auth/reset${hash(NEW)}`, who: NEW, says: null, saves: true, do: [type("#password", "my red bike"), submit, wait(1200)] },
@@ -234,6 +243,8 @@ const SCENES = {
   "back-taken-app": { at: `/auth/callback${TAKEN}`, on: "app", ...guest, keep: sam, tab: { "ethos.oauth": attempt("/welcome/name?next=%2F", "signup", 1) }, do: [press("Continue with Google"), wait(900)] },
   "back-taken-settings": { at: `/auth/callback?linked=google&next=%2Fsettings%2Faccount${TAKEN}` },
   "back-half": { at: "/auth/callback?changed=email#message=Confirmation+link+accepted.+Please+proceed+to+confirm+link+sent+to+the+other+email" },
+  /* and on the phone it was asked for on, both of them are known */
+  "back-half-named": { at: "/auth/callback?changed=email#message=Confirmation+link+accepted.+Please+proceed+to+confirm+link+sent+to+the+other+email", who: person("u1", { email: "sam@old.com", new_email: "sam@new.com", is_anonymous: false }), over: false, in: true },
   "back-dead": { at: "/auth/callback#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired" },
   /* pressed twice, by somebody who is in */
   "back-dead-in": { at: "/auth/callback#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired", signed: true },
@@ -249,6 +260,10 @@ const SCENES = {
   /* a link with an account in it, opened where somebody had recorded: nothing is moved until they say whose it was (components/auth/FromBefore.tsx) */
   "from-before": { at: "/", signed: true, keep: LEFT, do: [wait(2600)] },
   "from-before-not": { at: "/", signed: true, keep: LEFT, brings: null, do: [wait(2600), press("Put it in my Log"), wait(900)] },
+  "from-before-many": { at: "/", signed: true, keep: LEFT, left: 3, do: [wait(2600)] },
+  "from-before-sure": { at: "/", signed: true, keep: LEFT, do: [wait(2600), press("It wasn’t me"), wait(700)] },
+  /* it could not be read: there are only the words */
+  "from-before-unread": { at: "/", signed: true, keep: LEFT, unread: true, do: [wait(2600)] },
 };
 
 /* ------------------------------------------------------------- the camera */
@@ -266,8 +281,9 @@ const jobs = SIZES.flatMap(([w, h]) => THEMES.flatMap((theme) => wanted.map((nam
 
 async function shoot({ w, h, theme, name }, at) {
   const s = SCENES[name];
-  const { context, page, said } = await phone(browser, { w, h, theme, scale: 1.5, guest: !s.signed, fresh: s.bare, reduce: false, ua: s.on === "instagram" ? INSTAGRAM : s.on === "app" ? APP : IPHONE, set: { ...(s.who?.is_anonymous || s.over ? { "sb-supabase-auth-token": JSON.stringify(sessionOf(s.over ? GUEST : s.who)) } : {}), ...(s.keep ?? {}) } });
+  const { context, page, said } = await phone(browser, { w, h, theme, scale: 1.5, guest: !s.signed, fresh: s.bare, reduce: false, ua: s.on === "instagram" ? INSTAGRAM : s.on === "app" ? APP : IPHONE, set: { ...(s.who?.is_anonymous || s.over || s.in ? { "sb-supabase-auth-token": JSON.stringify(sessionOf(s.over ? GUEST : s.who)) } : {}), ...(s.keep ?? {}) } });
   const answer = host(s);
+  if (s.unread) await context.addInitScript(() => { const own = window.fetch; window.fetch = (u, o) => (/rest\/v1\/reps/.test(String(u?.url ?? u)) && !(o?.signal) && /limit=50/.test(String(u?.url ?? u)) ? Promise.reject(new TypeError("Failed to fetch")) : own(u, o)); });
   /* what they had recorded, moved to the account, or a server that cannot now */
   await context.route("**/api/bring", (route) => route.fulfill(s.brings ? json(s.brings) : json({ error: "not now" }, 503)));
   await context.route("http://supabase.local/**", (route) => {
@@ -309,7 +325,7 @@ async function shoot({ w, h, theme, name }, at) {
         for (const part of ["::before", "::after"]) { const cs = getComputedStyle(el, part); if (cs.content !== "none") { width = Math.max(width, parseFloat(cs.width) || 0); height = Math.max(height, parseFloat(cs.height) || 0); } }
         if (height < 43.5 || width < 43.5) say.push(`SMALL "${(el.getAttribute("aria-label") ?? el.textContent ?? el.id).trim().slice(0, 24)}" ${Math.round(width)}x${Math.round(height)}`);
       }
-      for (const el of document.querySelectorAll(".blank input, .signed i > span:last-child")) if (el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).textOverflow !== "ellipsis") say.push(`CUT "${el.value ?? el.textContent}" by ${el.scrollWidth - el.clientWidth}`);
+      for (const el of document.querySelectorAll(".signed-field > input, .signed-by > span:last-child")) if (el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).textOverflow !== "ellipsis") say.push(`CUT "${el.value ?? el.textContent}" by ${el.scrollWidth - el.clientWidth}`);
       const body = [...document.querySelectorAll("[data-look='auth'] > div")].find((el) => /auto|scroll/.test(getComputedStyle(el).overflowY));
       if (body && body.scrollHeight - body.clientHeight > 1) say.push(`SCROLLS by ${body.scrollHeight - body.clientHeight}`);
       return say;

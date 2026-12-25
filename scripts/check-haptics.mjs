@@ -373,7 +373,7 @@ if (!ONLY.length) {
       ticks: b.querySelectorAll(":scope > label.tap-tick").length,
     }))
   );
-  ok("Settings offers Haptics on an iPhone that can tick", rows.some((r) => r.name === "Haptics"), rows.map((r) => r.name).join(", "));
+  ok("Settings offers Haptics on an iPhone that can tick", rows.some((r) => r.name === "Buzz when I press"), rows.map((r) => r.name).join(", "));
   ok("every switch carries one tick", rows.length >= 3 && rows.every((r) => r.ticks === 1), JSON.stringify(rows.filter((r) => r.ticks !== 1)));
   const soundRow = page.getByRole("switch", { name: /^Sound/ });
   const was = await soundRow.getAttribute("aria-checked");
@@ -386,14 +386,14 @@ if (!ONLY.length) {
   ok("and a second tap throws it back", (await soundRow.getAttribute("aria-checked")) === was);
   if (SHOTS) {
     await page.addStyleTag({ content: ".tap-tick{outline:2px dashed #0a84ff;outline-offset:-2px;background:rgb(10 132 255 / 0.12)}" });
-    await page.getByRole("switch", { name: /^Haptics/ }).scrollIntoViewIfNeeded();
+    await page.getByRole("switch", { name: /^Buzz when I press/ }).scrollIntoViewIfNeeded();
     await page.evaluate(() => window.scrollBy(0, -260));
     await sleep(300);
     await page.screenshot({ path: `${SHOTS}tap-tick-settings-drawn-in.png` });
     await page.evaluate(() => document.querySelectorAll("style").forEach((s) => s.textContent.includes("dashed #0a84ff") && s.remove()));
   }
   // Haptics off: every overlay on the screen goes, in the same tap.
-  const haptics = page.getByRole("switch", { name: /^Haptics/ });
+  const haptics = page.getByRole("switch", { name: /^Buzz when I press/ });
   await haptics.tap({ force: true });
   await sleep(300);
   ok("Haptics switched off takes every tick off the screen at once", (await haptics.getAttribute("aria-checked")) === "false" && (await ticks(page)) === 0, `${await ticks(page)} left`);
@@ -468,8 +468,8 @@ if (!ONLY.length) {
     }
   }
   ok("every tick sits in a 44pt button, never a link or a disabled control, fills it inside its border, and holds a native hidden switch", unsound.length === 0, unsound.slice(0, 3).join(" | "));
-  /* On an iPhone: Think time, Sound and Haptics on the front page (video is never offered there, #412), Reduced motion and Lite graphics on Appearance. */
-  ok("ticks are drawn on Today, the recorder, Hostile, the Shop and Settings", where["/"] >= 1 && where["/rep?lesson=h4"] >= 1 && where["/hostile"] >= 1 && where["/shop"] >= 1 && where["/settings"] >= 3 && where["/settings/appearance"] >= 2 && seen >= 10, JSON.stringify(where));
+  /* On an iPhone: Think time, Sound and Haptics on the front page (video is never offered there, #412), what moves on Appearance. */
+  ok("ticks are drawn on Today, the recorder, Hostile, the Shop and Settings", where["/"] >= 1 && where["/rep?lesson=h4"] >= 1 && where["/hostile"] >= 1 && where["/shop"] >= 1 && where["/settings"] >= 3 && where["/settings/appearance"] >= 1 && seen >= 10, JSON.stringify(where));
   ok("the sweep threw nothing", errors.length === 0, errors.join(" | "));
   await context.close();
 }
@@ -490,7 +490,7 @@ for (const [name, opts, row] of ONLY.length ? [] : [
   await page.goto(`${BASE}/settings`);
   await settle(page);
   const onSettings = await ticks(page);
-  const offered = await page.evaluate(() => [...document.querySelectorAll('main button[role="switch"]')].some((b) => b.textContent.trim().startsWith("Haptics")));
+  const offered = await page.evaluate(() => [...document.querySelectorAll('main button[role="switch"]')].some((b) => b.textContent.trim().startsWith("Buzz when I press")));
   ok(`${name}: no tick is drawn`, onRecorder === 0 && onSettings === 0, `${onRecorder} on the recorder, ${onSettings} in Settings`);
   ok(`${name}: Settings ${row ? "offers" : "does not offer"} Haptics`, offered === row, String(offered));
   ok(`${name}: threw nothing`, errors.length === 0, errors.join(" | "));
@@ -618,7 +618,7 @@ if (wants("score")) {
   await context.close();
 }
 if (!ONLY.length) {
-  /* A tab swipe lands on Games: felt as the app moves. It starts on the words: the record is for turning. */
+  /* A tab swipe lands on Games: felt at the notch, and as the app moves. It starts on the words: the record is for turning. */
   const { context, page, errors } = await open({ userAgent: null, vibrates: true });
   await page.goto(`${BASE}/`);
   await page.waitForSelector('main [data-look="today-row"]', { timeout: 20000 });
@@ -636,7 +636,7 @@ if (!ONLY.length) {
   await page.waitForFunction(() => location.pathname === "/games", null, { timeout: 5000 }).catch(() => {});
   await sleep(500);
   const felt = await since(page, at);
-  ok(`a tab swipe landing on its neighbour is felt (swipeLand, ${P("swipeLand")}), once`, (await page.evaluate(() => location.pathname)) === "/games" && same(felt.map((v) => v.p), [P("swipeLand")]), JSON.stringify(felt));
+  ok(`a tab swipe is felt twice and no more: where letting go will do it (detent, ${P("detent")}), and as it lands on its neighbour (swipeLand, ${P("swipeLand")})`, (await page.evaluate(() => location.pathname)) === "/games" && same(felt.map((v) => v.p), [P("detent"), P("swipeLand")]) && felt[1].t - felt[0].t > 100, JSON.stringify(felt));
   /* The tab bar: another tab tapped is a selection. */
   const back = (await vib(page)).length;
   await page.locator('nav[aria-label="Sections"] a[href="/"]').tap();
@@ -678,7 +678,8 @@ if (wants("round")) {
   const rounds = felt.filter((v) => same(v.p, P("roundWon")));
   const stars = felt.filter((v) => STAR_P.some((p) => same(v.p, p)));
   ok(`a won round is felt once (roundWon, ${P("roundWon").join(", ")})`, rounds.length === 1, JSON.stringify(felt));
-  ok("and after its stars, on the number", rounds.length === 1 && stars.length > 0 && stars.every((v) => v.t < rounds[0].t), JSON.stringify({ stars, rounds }));
+  /* who won it is a screen of its own, before the one that has the stars (lib/result-steps.ts) */
+  ok("on the page that says who won, before any star", (await page.evaluate(() => document.querySelector("main[data-results]")?.dataset.step)) === "round" && stars.length === 0, JSON.stringify({ stars, rounds }));
   ok("the round threw nothing", errors.length === 0, errors.join(" | "));
   resetPlan();
   await context.close();
@@ -743,7 +744,7 @@ if (!ONLY.length) {
   ok("the Vibration API is never asked in the app", (await vib(page)).length === 0, JSON.stringify(await vib(page)));
   await page.goto(`${BASE}/settings`);
   await settle(page);
-  ok("Settings offers Haptics in the app", (await page.getByRole("switch", { name: /^Haptics/ }).count()) === 1);
+  ok("Settings offers Haptics in the app", (await page.getByRole("switch", { name: /^Buzz when I press/ }).count()) === 1);
   ok("the app threw nothing", errors.length === 0, errors.join(" | "));
   await context.close();
 }
@@ -810,7 +811,7 @@ if (!ONLY.length) {
   ok("Safari keeps its switch, one to a key, and draws no press marker", (await page.locator(`${RECORD} > .tap-tick`).count()) === 1 && (await page.evaluate(() => [...document.querySelectorAll(".tap-tick")].every((l) => l.parentElement.querySelectorAll(":scope > .tap-tick").length === 1))) && (await page.locator("[data-tap-haptic]").count()) === 0);
   await page.goto(`${BASE}/settings`);
   await settle(page);
-  ok("and Settings offers Haptics there, claiming nothing under it: Safari only ticks under a tap", (await page.getByRole("switch", { name: "Haptics", exact: true }).count()) === 1);
+  ok("and Settings offers Haptics there, claiming nothing under it: Safari only ticks under a tap", (await page.getByRole("switch", { name: "Buzz when I press", exact: true }).count()) === 1);
   ok("Safari threw nothing", errors.length === 0, errors.join(" | "));
   await context.close();
 }

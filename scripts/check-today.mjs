@@ -172,8 +172,10 @@ const CHECKS = {
   async talk() {
     await on({}, async (page) => {
       const href = await talk(page);
-      ok("the address is the next practice of the lesson they are on", asks(href, { lesson: "inside-or-after", q: "1", ready: "1", back: "/" }), href);
-      ok("the record is named by what pressing it does", (await page.getAttribute(DISC, "aria-label")) === `Talk for a minute about: ${await topic(page)}`, await page.getAttribute(DISC, "aria-label"));
+      /* every second day what they talk about is one of the four for what they came for (lib/next-practice.ts), and the lesson is the same */
+      const own = new URL(href, BASE).searchParams.get("topic");
+      ok("the address is the next practice of the lesson they are on", asks(href, { lesson: "inside-or-after", q: "1", ready: "1", back: "/", ...(own ? { topic: own } : null) }), href);
+      ok("the record is named by what pressing it does", [`Talk for a minute about: ${await topic(page)}`, `Talk for a minute: ${await topic(page)}`].includes(await page.getAttribute(DISC, "aria-label")), await page.getAttribute(DISC, "aria-label"));
       const b = await box(page, DISC);
       await page.mouse.move(b.x + b.width / 2, b.y + b.height * 0.8);
       await page.mouse.down();
@@ -325,7 +327,7 @@ const CHECKS = {
     const guest = { ...session, user: { ...session.user, is_anonymous: true } };
     await on({ life: 1, spoke: "today", phone: { set: { ...LATER, "sb-supabase-auth-token": JSON.stringify(guest), "sb-supabase.local-auth-token": JSON.stringify(guest) } }, routes: { "http://supabase.local/auth/v1/user*": refuse(200, guest.user) } }, async (page) => {
       const said = await page.locator(".today-ask").innerText();
-      ok("the record says what it does", (await page.locator(".rc-label").innerText()).trim() === "Sign up" && /^Put your name on it\s+The next one needs an account\./.test(said), said);
+      ok("the record says what it does", (await page.locator(".rc-label").innerText()).trim() === "Sign up" && /^The next one needs an account\s+It’s free, and it keeps your first one too\./.test(said), said);
       ok("and nothing else is asked of them", (await page.locator(ROW).count()) === 0 && (await page.locator(SWAP).count()) === 0);
       await page.locator(DISC).click(); await page.waitForURL((u) => u.pathname === "/welcome/name", { timeout: 60000 });
       ok("pressing it opens the page that asks for a name, and that one comes back here", new URL(page.url()).searchParams.get("next") === "/", page.url());
@@ -450,7 +452,7 @@ const CHECKS = {
     await on({ seed: waiting, routes: { "**/api/analyze": never } }, async (page) => {
       await page.waitForSelector(WAITS, { timeout: 20000 });
       const said = await page.locator(".today-foot").innerText();
-      ok("a recording that has not been sent says that it is one, and safe", /^Your 1:02 recording is safe\s+(It sends itself next time you open Ethos|Sending it now)$/.test(said.trim()), said.replace(/\n/g, " / "));
+      ok("a recording that has not been sent says that it is one, and safe", /^Your 1:02 recording is safe\s+(I’ll keep trying|Sending it now)$/.test(said.trim()), said.replace(/\n/g, " / "));
       ok("today is done, and nobody is told that it is on the record", /^That’s today done\s+It goes on the record once it’s sent\.$/.test(await page.locator(".today-ask").innerText()), await page.locator(".today-ask").innerText());
       ok("nothing on the page deletes it", !/delete/i.test(await page.locator("body").innerText()) && (await page.locator(".today [data-danger]").count()) === 0);
       await page.click(WAITS);
@@ -496,17 +498,18 @@ const CHECKS = {
       const rc = document.querySelector(".today .rc"), d = rc?.querySelector(".rc-disc");
       if (!d) return null;
       const now = { cuts: rc.dataset.cuts ?? null, down: d.hasAttribute("data-low"), says: rc.querySelector(".rc-label").innerText.replace(/\s+/g, " ").trim(), bars: [...rc.querySelectorAll(".rc-new path")].reduce((n, p) => n + ((p.getAttribute("d") ?? "").match(/L/g) ?? []).length, 0) };
-      return new Function("r", `return ${when}`)(now) ? now : null;
+      /* named here and not made of words: a real build runs nothing that was made on the way */
+      return ({ true: () => true, w0: (r) => (r.cuts === 'on' || r.cuts === 'over'), w1: (r) => r.cuts === 'goes' && r.bars > 4 && r.bars < 70, w2: (r) => r.cuts === null && !r.down })[when](now) ? now : null;
     }, when, { timeout: 8000, polling: "raf" }).then((h) => h.jsonValue(), () => null);
     for (const [deck, word] of [["done", "One more"], ["lit", "Talk"]]) await on({ path: `/workbench/cut?wait=1&n=14&deck=${deck}` }, async (page) => {
       const before = await is(page);
       ok(`${deck}: it is not there until it is cut`, before?.says === word && before.cuts === null, JSON.stringify(before));
       await page.locator("[data-again]").click();
-      const goes = await is(page, "r.cuts === 'goes' && r.bars > 4 && r.bars < 70");
+      const goes = await is(page, "w1");
       ok(`${deck}: as it goes round there is some of it, the label says how many there were, and it is down`, goes?.down && /^13/.test(goes.says), JSON.stringify(goes));
-      const on = await is(page, "(r.cuts === 'on' || r.cuts === 'over')");
+      const on = await is(page, "w0");
       ok(`${deck}: then all of it is on, and there is one more`, on && /(^|\s)14\s/.test(on.says) && on.bars > 80, JSON.stringify(on));
-      const after = await is(page, "r.cuts === null && !r.down");
+      const after = await is(page, "w2");
       ok(`${deck}: and the label has turned over to what pressing it does, and it is up`, after?.says === word, JSON.stringify(after));
       await page.locator("[data-again]").click();
       await sleep(400);

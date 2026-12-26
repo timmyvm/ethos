@@ -7,8 +7,9 @@
  *
  * For each of the newest recordings: its length, when it went quiet, when an um
  * fell, and how loud it was. Times and numbers, never a word that was said, so a
- * mark is kept as when it fell, and the recording as whether every one of them was
- * an um (which is all lib/life.ts `markWord` asks).
+ * mark is kept as when it fell, and the recording as which of the four names its marks
+ * go by (`NAMES`), which is all lib/life.ts `markWord` asks: a count that is called one
+ * thing in the first frame may not be called another once the rows are read.
  */
 
 import { TRAITS, type TraitId } from "@/content/traits";
@@ -52,6 +53,12 @@ export function heldGrooves(): KeptGrooves | null {
 }
 export { heldMark };
 
+/** Ums, ums and likes, likes, or filler words: what a recording's marks are called, by its place here, and what stands for each of them in the first two. 1 was "all of them ums" before there were four, and 0 anything else. */
+const NAMES: readonly ((i: number) => string)[] = [() => "", () => "um", (i) => (i ? "like" : "um"), () => "like"];
+const nameOf = (words: readonly string[]) => {
+  const rest = words.filter((w) => !isHum(w));
+  return !rest.length ? 1 : rest.some((w) => w.toLowerCase() !== "like") ? 0 : rest.length < words.length ? 2 : 3;
+};
 const nums = (v: unknown): v is number[] => Array.isArray(v) && v.every((n) => typeof n === "number" && Number.isFinite(n));
 const c2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -64,7 +71,7 @@ export function packGrooves(k: KeptGrooves): unknown {
       r.lesson_id,
       c2(r.duration_s),
       (r.fillers ?? []).map((f) => c2(f.t)),
-      (r.fillers ?? []).every((f) => isHum(f.word)) ? 1 : 0,
+      nameOf((r.fillers ?? []).map((f) => f.word)),
       (r.pauses ?? []).flatMap((p) => [c2(p.t), c2(p.len)]),
       r.voice?.length ? r.voice : 0,
     ]),
@@ -79,7 +86,7 @@ export function unpackGrooves(raw: unknown): KeptGrooves | null {
   const rows: Said[] = [];
   for (const row of r) {
     if (!Array.isArray(row) || row.length !== 8) return null;
-    const [id, created_at, lesson_id, duration_s, ums, hums, quiet, voice] = row as unknown[];
+    const [id, created_at, lesson_id, duration_s, ums, name, quiet, voice] = row as unknown[];
     if (typeof id !== "string" || typeof created_at !== "string" || Number.isNaN(Date.parse(created_at))) return null;
     if ((lesson_id !== null && typeof lesson_id !== "string") || typeof duration_s !== "number") return null;
     if (!nums(ums) || !nums(quiet) || quiet.length % 2 || (voice !== 0 && !nums(voice))) return null;
@@ -88,7 +95,7 @@ export function unpackGrooves(raw: unknown): KeptGrooves | null {
       created_at,
       lesson_id: lesson_id as string | null,
       duration_s,
-      fillers: ums.map((t) => ({ word: hums === 1 ? "um" : "", t })),
+      fillers: ums.map((t, i) => ({ word: (NAMES[name as number] ?? NAMES[0])(i), t })),
       pauses: Array.from({ length: quiet.length / 2 }, (_, i) => ({ t: quiet[i * 2], len: quiet[i * 2 + 1] })),
       voice: voice === 0 ? null : (voice as number[]),
     });

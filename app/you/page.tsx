@@ -51,7 +51,7 @@ export default function YouPage() {
   return (
     <main className="px-4 pb-[var(--nav-clear)] pt-7">
       <ScreenHeader
-        title={nobodys && !you.name ? <span className="you-sign">Put your name on it</span> : <Name name={you.name} known={you.nameKnown} onEdit={() => setSheet({ is: "name" })} />}
+        title={nobodys && !you.name ? <span className="you-sign">No name yet</span> : <Name name={you.name} known={you.nameKnown} onEdit={() => setSheet({ is: "name" })} />}
         barTitle="You"
         barTrailing={<Gear />}
         around={(heading) => (

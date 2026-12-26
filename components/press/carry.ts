@@ -52,6 +52,9 @@ function toPlace(him: Element, from: Box, to: Box, k = 1): Animation {
  *
  * The page the card was on stands behind it while it grows, and `:root` has
  * `data-crossing="cover"` for as long, so what else is on the new page can wait for it.
+ * What is on the cover goes with it, to where that thing stands in the room (app/globals.css
+ * `.cover-art`), and gives way to the real one there: without it a room began as an empty
+ * sheet of its colour.
  */
 type Thing = "line" | "him" | "host" | "cover";
 const were = new Map<Thing, { at: DOMRect; when: number }>();
@@ -61,7 +64,7 @@ const where = (name: Thing) => { const was = were.get(name); return was && perfo
 export const leaveAt = (name: Thing, el: Element | null | undefined) => {
   if (!el) return;
   were.set(name, { at: el.getBoundingClientRect(), when: performance.now() });
-  if (name === "cover") shelf = { scrolled: window.scrollY, bar: document.querySelector("nav.tabs") };
+  if (name === "cover") shelf = { scrolled: window.scrollY, bar: document.querySelector("nav.tabs"), art: (el.querySelector("svg")?.cloneNode(true) as Element | undefined) ?? null };
 };
 /** It was on the last screen, and nothing has come from there yet. */
 export const isComing = (name: Thing) => where(name) !== undefined;
@@ -78,18 +81,34 @@ export function comeFrom(name: Thing, el: HTMLElement | null, how?: { duration: 
   else toPlace(el, from, to, k);
 }
 
-/** The page the card was on: how far down it was, and its tabs. And whether the cover has found its room. */
-let shelf: { scrolled: number; bar: Element | null } | null = null;
+/** The page the card was on: how far down it was, its tabs, and what was on the cover. And whether the cover has found its room. */
+let shelf: { scrolled: number; bar: Element | null; art: Element | null } | null = null;
 let grown = false;
 const GROWS_MS = 320;
+/** What is on the cover is gone by the time the room's own thing has come up in its place. */
+const ART_MS = 420;
 /** It ends a little bigger than the window: a spring takes a hundred milliseconds over its last hundredth, and all there was to see of that was a white line down two sides of the room. */
 const PAST = 0.04;
-/** Its corners are the card's, whatever it is stretched by on its way: round at the left, where the card is, and square at the right, where the words were. */
+/** Its corners are the card's, whatever it is stretched by on its way: round at the left, where the card is, and square at the right, where the words were. A wall that is less than the window (the pen man's office is a picture in a frame) ends at its own size, with its own corners. */
 function grow(wall: HTMLElement, from: Box, to: Box, k: number) {
   const [x, y] = [(12 * to.width) / from.width / k, (12 * to.height) / from.height / k];
-  const [start] = between(from, to, k), end = { transformOrigin: "0 0", transform: `translate(${(-to.width * PAST) / 2 / k}px, ${(-to.height * PAST) / 2 / k}px) scale(${1 + PAST})` };
+  const whole = to.width >= window.innerWidth - 1, past = whole ? PAST : 0, own = whole ? "0px" : getComputedStyle(wall).borderTopLeftRadius || "0px";
+  const [start] = between(from, to, k), end = { transformOrigin: "0 0", transform: `translate(${(-to.width * past) / 2 / k}px, ${(-to.height * past) / 2 / k}px) scale(${1 + past})` };
+  const art = shelf?.art;
+  if (art) {
+    const on = document.createElement("span");
+    on.className = "cover-art";
+    on.setAttribute("aria-hidden", "true");
+    on.append(art);
+    wall.after(on);
+    /* it is as tall as the card, and its middle is the middle of the square */
+    const side = from.height;
+    ride(on, between({ left: from.left + (from.width - side) / 2, top: from.top, width: side, height: side }, boxOf(on), k), { duration: GROWS_MS });
+    on.animate([{ opacity: 1 }, { opacity: 1, offset: 0.76 }, { opacity: 0 }], { duration: ART_MS, easing: "linear", fill: "forwards" });
+    window.setTimeout(() => on.remove(), ART_MS);
+  }
   ride(wall, [start, end], { duration: GROWS_MS });
-  ride(wall, [{ borderRadius: `${x}px 0 0 ${x}px / ${y}px 0 0 ${y}px` }, { borderRadius: "0 0 0 0 / 0 0 0 0" }], { duration: GROWS_MS });
+  ride(wall, [{ borderRadius: `${x}px 0 0 ${x}px / ${y}px 0 0 ${y}px` }, { borderRadius: `${own} ${own} ${own} ${own} / ${own} ${own} ${own} ${own}` }], { duration: GROWS_MS });
   document.documentElement.dataset.crossing = "cover";
   grown = true;
   /* whoever else had a hand in it: nothing on the page waits for longer than this */
@@ -97,7 +116,7 @@ function grow(wall: HTMLElement, from: Box, to: Box, k: number) {
 }
 /** The page the card was on, as it stood, behind the room while that grows over it. Then it is put back: a finger may yet pull it in beside another tab (lib/tab-stand-in.ts). */
 function standUnder(last: HTMLElement, now: HTMLElement): () => void {
-  const { scrolled, bar } = shelf ?? { scrolled: 0, bar: null };
+  const { scrolled, bar } = shelf ?? { scrolled: 0, bar: null as Element | null };
   const rest = document.createElement("div"), page = document.createElement("div");
   rest.className = "last-page";
   rest.style.overflow = "clip";

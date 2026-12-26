@@ -248,8 +248,8 @@ const LEG = {
     ok(`${at}: and says so as soon as anybody else's would`, said < 6000 && SAFE.test(r.about) && /when you’re online/.test(r.body), `${said} ms, ${r.about}, ${r.body}`);
     return it;
   },
-  async "500"(at, theme) { return ladder(at, theme, (r) => r.fulfill({ status: 500, contentType: "text/html", body: "<html>bad gateway</html>" }), "My end is having trouble. It sends itself next time you open Ethos."); },
-  async "503"(at, theme) { return ladder(at, theme, json(503, { error: "Scoring is offline" }), "My end is having trouble. It sends itself next time you open Ethos."); },
+  async "500"(at, theme) { return ladder(at, theme, (r) => r.fulfill({ status: 500, contentType: "text/html", body: "<html>bad gateway</html>" }), "My end is having trouble. I’ll keep trying."); },
+  async "503"(at, theme) { return ladder(at, theme, json(503, { error: "Scoring is offline" }), "My end is having trouble. I’ll keep trying."); },
   async "429-day"(at, theme) { return limit(at, theme, "That’s the practice limit for today. It resets in about 40 minutes.", "That’s today’s limit."); },
   async "429-hour"(at, theme) { return limit(at, theme, "That’s a lot of practice in one hour. It opens again in about 40 minutes.", "That’s a lot of talking in one hour."); },
   async "401"(at, theme) {

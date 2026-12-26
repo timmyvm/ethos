@@ -31,8 +31,4 @@ describe("what a game asks of somebody with no account", () => {
     store.delete(KEY);
     expect(await wall("/boss")).toBeNull();
   });
-
-  it("comes back to Games from the poster", async () => {
-    expect((await import("./games-wall")).signFrom("/games")).toBe("/welcome/name?next=%2Fgames");
-  });
 });

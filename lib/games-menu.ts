@@ -62,16 +62,11 @@ export const UPLOAD_ROW = "Score a recording you already have";
 
 /** Needs the server the whole way through, so with no internet it cannot start. */
 export const NEEDS_NET = "Needs a signal";
-/** Somebody with no account who has had the one recording that needs none (lib/games-wall.ts). It is said once, on the key over the games, and each of them says what it is; only the file at the foot, which is no game, says it for itself. */
-export const GAMES_NEED_NAME = "Every game but the pen one needs an account.";
+/** Somebody with no account who has had the one recording that needs none (lib/games-wall.ts). It is said once, under the name of the page, and the page is the one everybody has; only the file at the foot, which is no game, says it for itself. */
+export const GAMES_NEED_NAME = "All but the pen one need an account. It’s free.";
 export const NEEDS_NAME = "Needs an account";
-/** The boss, for somebody who has never met him */
-export const BOSS_LINE = "Read it, then say it from memory";
 /** What the boss's key is called here. "New boss" is a new manager to somebody at work, and this one is only this week's. */
 export const BOSS_HERE = "This week’s boss";
-/** He has no room, and his own card is the orange one; this is his sleeve among the others, for somebody who has to sign first. */
-export const BOSS_COVER = "#7A4A1E";
-
 /**
  * What is left of the day's three scores, under the page's name, for whoever counts them: it is
  * the one thing that changes what they are about to get, and two people found it out afterwards.

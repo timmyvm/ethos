@@ -3,9 +3,8 @@
 /**
  * Say it better (DECISIONS #507): what they said in their own recordings, and the better
  * way to say it. What they said is grey and struck, the better words are green, and both are
- * always there to be read. Once they have said one of them on their own there is a line of
- * them over the list, a place a phrase: a bar for one they now say, a dot for one they do not
- * say yet. The key at the foot is the day's three, out loud.
+ * always there to be read. The ones they now say on their own are first, under how many of
+ * them that is. The key at the foot is the day's three, out loud.
  *
  * The coach's "say this instead" and what they saved from a word are one list
  * (lib/say.ts mergeSwaps). It costs nothing and is never cut short: every one was
@@ -17,11 +16,10 @@ import { Demos } from "@/components/demos/Demos";
 import { glide, letGo } from "@/components/hostile/moves";
 import { boxOf, type Box } from "@/components/press/carry";
 import { Key, KeyLink } from "@/components/press/Key";
-import { HearIt, type Playable } from "@/components/press/Player";
+import { HearIt } from "@/components/press/Player";
 import { Chevron } from "@/components/press/icons";
 import { still } from "@/components/press/still";
 import { Pair } from "@/components/say/parts";
-import { Places } from "@/components/say/Places";
 import { SwapSheet } from "@/components/say/SwapSheet";
 import { useMoment, useMoments, type Ask } from "@/components/say/useMoments";
 import { ErrorLine, ErrorState, useStuck } from "@/components/ui/ErrorState";
@@ -33,7 +31,7 @@ import { readable } from "@/lib/load";
 import type { Moment } from "@/lib/say-moment";
 import { dayOf, sayLists } from "@/lib/say";
 import { coachKeys, dropTakenOff, fetchSay, heldSay, removeSwap, restoreSwap, type SayItem, type SayRead } from "@/lib/say-store";
-import { LEAST_PLACES, keySays, lineSays, notYet, nowTitle, placesOf } from "@/lib/say-view";
+import { keySays, notYet, nowTitle } from "@/lib/say-view";
 import { todayHrefHere } from "@/lib/today-here";
 import { curly } from "@/lib/typeset";
 import { useOnline } from "@/lib/use-online";
@@ -194,20 +192,7 @@ function List({ read, setRead, empty }: { read: SayRead; setRead: (next: (r: Say
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [off]);
 
-  /* One sound each, and a bar and a row are two ways to the same one. */
   const at = useMoments(read.takes, lists.nowSay.map((item): Ask => ({ key: item.swap.key, item, of: "new" })));
-  const sounds = useRef(new Map<string, Playable>());
-  const [sounding, setSounding] = useState<string | null>(null);
-  const onSound = useCallback((key: string, sound: Playable | null) => {
-    if (sound) sounds.current.set(key, sound); else sounds.current.delete(key);
-    setSounding((was) => (sound?.on ? key : was === key ? null : was));
-  }, []);
-  const press = ({ swap }: SayItem): boolean => {
-    const sound = sounds.current.get(swap.key);
-    if (!sound || sound.none) return false;
-    if (sound.on) sound.stop(); else sound.play(0);
-    return !sound.on;
-  };
 
   const all = lists.m > 0 && lists.n === lists.m;
   /* What did not work is said where it was done: under the row that came back, or in the place of the one that did not. */
@@ -219,7 +204,7 @@ function List({ read, setRead, empty }: { read: SayRead; setRead: (next: (r: Say
   ) : null;
   const row = (v: SayItem) => {
     const mine = lost?.item.swap.key === v.swap.key;
-    return mine && lost?.undo ? <li key={v.swap.key} className="say-row" data-part={v.swap.key}>{why}</li> : <Row key={v.swap.key} v={v} moment={at.get(v.swap.key)} says={shown.nowSay.includes(v)} onOpen={() => setOpen(v)} onSound={onSound}>{mine ? why : null}</Row>;
+    return mine && lost?.undo ? <li key={v.swap.key} className="say-row" data-part={v.swap.key}>{why}</li> : <Row key={v.swap.key} v={v} moment={at.get(v.swap.key)} says={shown.nowSay.includes(v)} onOpen={() => setOpen(v)}>{mine ? why : null}</Row>;
   };
   const talk = <KeyLink href={todayHrefHere()} data-say-talk="">{keySays(0)}</KeyLink>;
   return (
@@ -227,7 +212,6 @@ function List({ read, setRead, empty }: { read: SayRead; setRead: (next: (r: Say
       <p role="status" className="sr-only">{said}</p>
       {empty ? <>{why}<StandsOn pose="asleep">{talk}</StandsOn></> : (
         <>
-          {lists.n > 0 && lists.m >= LEAST_PLACES ? <Places places={placesOf(lists)} says={lineSays(lists)} sounding={sounding} onPress={press} /> : null}
           {shown.nowSay.length > 0 ? <Rows title={nowTitle(lists)} look="now">{shown.nowSay.map(row)}</Rows> : null}
           {shown.due.length + shown.learning.length > 0 ? <Rows title={notYet(lists.n, lists.m)} look="learning">{[...shown.due, ...shown.learning].map(row)}</Rows> : null}
           <AtTheFoot all={all}>
@@ -269,16 +253,16 @@ function List({ read, setRead, empty }: { read: SayRead; setRead: (next: (r: Say
 /** Everything in the list that has a place of its own: the rows, and what is over them. */
 const parts = () => [...document.querySelectorAll<HTMLElement>(".say-page [data-part]")];
 
-/** One half of the list, under its name. Where every one of them is theirs, what is over the line has said it. */
-const Rows = ({ title, look, children }: { title: string | null; look: string; children: ReactNode }) => (
+/** One half of the list, under its name: the ones they say, under how many that is, and the ones they do not say yet. */
+const Rows = ({ title, look, children }: { title: string; look: string; children: ReactNode }) => (
   <section className="say-list" data-say-list={look}>
-    {title ? <h2 className="section-head" data-part={look}>{title}</h2> : null}
+    <h2 className="section-head" data-part={look}>{title}</h2>
     <ul>{children}</ul>
   </section>
 );
 
 /** One of them, and every one alike: what they said, and the better words under it. Pressing it opens its sheet, and one they have said has a key of its own, beside the row and not in it, that plays them saying it. */
-function Row({ v, moment, says, onOpen, onSound, children }: { v: SayItem; moment: Moment | null | undefined; says: boolean; onOpen: () => void; onSound: (key: string, sound: Playable | null) => void; /** what did not work about it, under it */ children?: ReactNode }) {
+function Row({ v, moment, says, onOpen, children }: { v: SayItem; moment: Moment | null | undefined; says: boolean; onOpen: () => void; /** what did not work about it, under it */ children?: ReactNode }) {
   const { said, better, key } = v.swap;
   const heard = says && v.uses.length > 0 && moment !== null;
   return (
@@ -287,18 +271,13 @@ function Row({ v, moment, says, onOpen, onSound, children }: { v: SayItem; momen
         <Pair said={said} better={better} />
         {heard ? null : <Chevron />}
       </button>
-      {heard ? <Hear id={key} better={better} moment={moment} onSound={onSound} /> : null}
+      {heard ? <Hear better={better} moment={moment} /> : null}
       {children}
     </li>
   );
 }
 
-function Hear({ id, better, moment, onSound }: { id: string; better: string; moment: Moment | undefined; onSound: (key: string, sound: Playable | null) => void }) {
-  const sound = useMoment(moment);
-  useEffect(() => onSound(id, sound), [id, sound, onSound]);
-  useEffect(() => () => onSound(id, null), [id, onSound]);
-  return <HearIt sound={sound} label={`Hear yourself say “${curly(better)}”`} />;
-}
+const Hear = ({ better, moment }: { better: string; moment: Moment | undefined }) => <HearIt sound={useMoment(moment)} label={`Hear yourself say “${curly(better)}”`} />;
 
 /** Less room than this, and he is too small to be pleased about anything. */
 const LEAST = 116;

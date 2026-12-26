@@ -1872,6 +1872,24 @@ The build had a critic and a fix round of 16 items. It passed 2478 tests and the
 
 974. 2026-12-25 · **No coin is spent on what is already theirs** · the server checks the price and the coins and not whether they have it, so the Shop reads the ledger before every purchase. With it open on a phone and a laptop the same hat cost twice. Only a check in `spend_coins` closes it fully: in `future.md`.
 
+975. 2026-12-25 · **The daily recording is made on a desk of paper** · after the four rooms the page everybody opens every day was the one nobody had drawn. It is the rooms’ own idea with nothing in it: from the line down to the foot of the phone it is paper, the line is its edge, he stands on that with the microphone lying on it, and the edge is at the height of their ledge to the pixel. It comes up from the foot as Today goes, and at Stop it goes as a room does. The boss, a lesson and a phrase said out loud are said over it too (`Desk`, `components/rep/Room.tsx`). It takes the place of "the daily recording stays the white page" in the round’s own orders.
+
+976. 2026-12-25 · **What is on a game’s cover goes into the room with it** · the cover grew as an empty sheet of its colour and the room came up on it afterwards. Now the door, the glass, the clock, his cross face and the pen go from the card to where that very thing stands (`.cover-art`, `--lands`), and the real one is there as it arrives, so nothing climbs up from behind the ledge any more. The pen man’s office ends at its own size with its own corners.
+
+977. 2026-12-25 · **"Put your name on it" is said once** · a guest met it after the first score, on Today, in Games, on You and in Settings. It is the title of its own page and of nothing else. Today says "The next one needs an account", with "It’s free", You says "No name yet", Settings "Create an account", and Games is the page everybody has, with one line under its name.
+
+978. 2026-12-25 · **What a guest agrees to is on the sheet, not under the topics** · six lines of small print stood on the page where somebody is most nervous. The account line stays there. "A machine scores it, not a person. You can delete it." and the Terms line are word for word on "Before you talk", and on "Before I score this" for whoever said Not now, and no guest’s recording goes anywhere without one of those two (`components/AiConsentGate.tsx`, `terms`).
+
+979. 2026-12-25 · **A count names only what is in it** · "7 ums and likes" stood over "3 um, 3 basically, 1 like". Ums, likes, ums and likes; and where somebody’s own word is among them, filler words, with every one of them named beside it (`fillerWord`, `lib/life.ts`). The phone keeps which of the four names a recording’s marks go by, and still no word.
+
+980. 2026-12-25 · **On a computer an account page stands in the middle** · with the floor at the foot of the window "You’re in" left the upper half empty. The floor of every page in two halves is the same desk of paper, on an account page a third of the way up; and "Put your name on it" is one of them, their record where it stands on the page after it.
+
+981. 2026-12-25 · **The first sleeve in Premium’s crate opens by itself** · nobody could know that they opened. It comes up a second after they have all come to rest, where the crate has room for the others’ names beside it, and each has the mark of a row that opens (`components/premium/Crate.tsx`).
+
+982. 2026-12-25 · **A steady line still says something** · somebody whose pace is always good had a flat wall for a line, and steady variety was a row of stubs. Pace is drawn by how near each one was to the middle of what is easy to follow (145), and a skill that has no best stands round the middle of its line (`barsOf`, `lib/trait-sheet.ts`). No number, word or score changes.
+
+983. 2026-12-25 · **Small words** · "I’ll keep trying", because it does (#973). A lesson that ends on a recording that also won a badge is said after the badge ("And “The crutch” is done."). "More clean pauses" says what a clean one is. "What made 746" waits for the 746. The badge for under three is "Barely an um".
+
 ## Open queue (research-once, decide, move up)
 - **From the Apple HIG pass (#440 to #448), Timothy's calls.** Each touches a call already logged, needs an account only he has, or is a taste decision; none is built.
   - ~~Sign in with Apple beside Google~~: **BUILT 14 Dec (#705)**, in the app only, above Google. Timothy, 11 Nov, "ill add a sign in with apple once we move to native".

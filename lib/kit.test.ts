@@ -85,7 +85,6 @@ describe("the colours", () => {
   /* in dark, what somebody had got right was the dullest thing on the line, beside the orange of what they had only said. (The tick on a lesson that is done is grey: done is not better than before, and green is for that.) */
   it("what was won is in the green words have, which is the brighter one in dark", () => {
     for (const rule of [".say-verdict[data-good] {", ".say-pair > b { color", ".say-word {"]) expect(blockOf(rule), rule).toContain("var(--good-ink)");
-    expect(code("components/say/Places.tsx")).toContain('tone="var(--good-ink)"');
     expect(code("components/ComparisonCard.tsx")).toMatch(/r\.better \? "var\(--good-ink\)" : "var\(--ink\)"/);
     expect(ratio(DARK["good-ink"], DARK.ground)).toBeGreaterThan(ratio(DARK.go, DARK.ground));
   });
@@ -256,7 +255,7 @@ describe("a sentence", () => {
   /* these three had been centred, over a key as wide as the page */
   it("starts on the left edge: his note, the interview's word about privacy, and Say it better with nothing to try", () => {
     for (const file of ["components/press/Walk.tsx", "components/room/Room.tsx"]) expect(readFileSync(path.join(ROOT, file), "utf8"), file).not.toMatch(/text-center|textAlign/);
-    for (const rule of [".walk-note {", ".way-note {", ".say-line-says {"]) expect(blockOf(rule), rule).not.toContain("text-align");
+    for (const rule of [".walk-note {", ".way-note {"]) expect(blockOf(rule), rule).not.toContain("text-align");
   });
 });
 

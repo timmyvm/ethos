@@ -101,7 +101,7 @@ export const FIRST_ASK = "Press Talk, then just talk. I’ll do the counting.";
 /** And once it is on. */
 export const FIRST_LIVE = "Just talk. I’ll do the counting.";
 /** The boss's: how many there are to cover, because that is what beats him, and the check's own rule, because nobody may be marked down for what the screen never said (lib/rep-config.ts). */
-export const bossTip = (points: number): string => `All ${points}, from memory. Not sure of one? Say so, and a wrong one costs less.`;
+export const bossTip = (points: number): string => `All ${points} points, from memory. Not sure of one? Say so.`;
 
 /**
  * What they will not get for this one, said in the place of the advice before they talk,

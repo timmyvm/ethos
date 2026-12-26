@@ -179,7 +179,7 @@ export function achievements(t: Tally | null): Achievement[] {
     one("minute", "Full minute", "Talk for 60 seconds", null, count(talked, 60, talked ? `Your longest is ${talked}` : null)),
     one("nolike", "No “like”", "A recording without “like”", "fillers"),
     one("between", "Full stop", "Pause between two sentences", "pause"),
-    one("under3", "Under 3 ums, likes and restarts", "Under 3 ums, likes and restarts in one recording", "fillers", { rule: "In one recording", progress: slips === null ? 0 : 2 / Math.max(slips, 2), sofar: slips === null ? null : `Your fewest is ${slips}` }),
+    one("under3", "Barely an um", "Under 3 ums, likes and restarts in one recording", "fillers", { rule: "Under 3 ums, likes and restarts", progress: slips === null ? 0 : 2 / Math.max(slips, 2), sofar: slips === null ? null : `Your fewest is ${slips}` }),
     one("clean", "Squeaky clean", "Under 3 ums and likes a minute", "fillers", { progress: rate === null ? 0 : Math.min(1, 3 / Math.max(rate, 0.01)), sofar: rate === null ? null : `Your fewest is ${fmtRaw(rate)}` }),
     one("silence", "Comfy silence", "5 pauses between sentences in one recording", "pause", { ...count(between, 5, most(between)), rule: "5 pauses between sentences" }),
     one("seven", "Seven hundred", "Score 700 or higher", null, count(score, 700, bestScore)),

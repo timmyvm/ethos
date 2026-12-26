@@ -104,6 +104,9 @@ describe("a life of recordings", () => {
     expect(markWord([{ fillers: [{ word: "um", t: 1 }, { word: "Uh", t: 2 }] }], 2)).toBe("ums");
     expect(markWord([{ fillers: [{ word: "um", t: 1 }] }], 1)).toBe("um");
     expect(markWord([{ fillers: [{ word: "um", t: 1 }, { word: "like", t: 2 }] }], 2)).toBe("ums and likes");
+    expect(markWord([{ fillers: [{ word: "like", t: 1 }] }], 1)).toBe("like");
+    /* the first score anybody saw said "7 ums and likes" over "3 um, 3 basically, 1 like" */
+    expect(markWord([{ fillers: [{ word: "um", t: 1 }, { word: "basically", t: 2 }, { word: "like", t: 3 }] }], 3)).toBe("filler words");
     expect(markWord([], 0)).toBe("ums");
   });
 

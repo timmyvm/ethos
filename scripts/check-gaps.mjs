@@ -349,7 +349,7 @@ for (const theme of ["light", "dark"]) {
      The fixtures are put back after, for the screens that follow. */
   const SAY_SCREENS = [
     ["say-you", "/you", "[data-look='say-door'] .aside:not(:has(.skeleton))", {}],
-    ["say", "/say", ".say-line", {}],
+    ["say", "/say", "[data-say-list='now']", {}],
     ["say-dry", "/say", "[data-say-talk]", { dry: true }],
     ["say-new", "/say", "main[data-empty]", { empty: true }],
     ["say-test", "/say/test", "[data-say-sentence]", {}],

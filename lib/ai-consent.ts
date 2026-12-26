@@ -107,6 +107,8 @@ export const AI_CONSENT_COPY = {
   wordToo: "The same yes lets me score you: OpenAI gets your voice, Anthropic gets the words and your numbers.",
   first: "Nothing goes until you agree.",
   close: "Neither may use it to build their AI.",
+  /** To somebody with no account, over what they agree to by recording (components/TermsLine.tsx). */
+  machine: "A machine scores it, not a person. You can delete it.",
   privacy: "Privacy",
   agree: "Agree",
   notNow: "Not now",

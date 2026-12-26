@@ -10,7 +10,6 @@
 import { LESSONS } from "@/content/lessons";
 import type { Pool } from "@/content/portfolio";
 import type { TraitId } from "@/content/traits";
-import { NEXT_ONE } from "./auth-words";
 import { dayKey } from "./days";
 import type { WaitingState } from "./home-modes";
 import { DAILY_GRANT } from "./metering";
@@ -104,8 +103,8 @@ export const doneWords = (on: { seconds: number; groove: number } | null, { quie
   title: "That’s today done",
   line: quiet ? null : !on ? "It goes on the record once it’s sent." : `Your ${clock(on.seconds)} is groove ${on.groove} of ${PER_RECORD}.${on.groove === PER_RECORD ? " It’s gold now." : ""}`,
 });
-/** Word for word what the page behind it says (app/welcome/name). */
-export const signWords = (): { title: string; line: string | null } => ({ title: "Put your name on it", line: NEXT_ONE });
+/** For whoever said Later. "Put your name on it" is the page behind this one (app/welcome/name) and is said there and nowhere else: a good line once, and by the fourth time a sales line. So this is the fact, and what it costs, which is nothing. */
+export const signWords = (): { title: string; line: string | null } => ({ title: "The next one needs an account", line: "It’s free, and it keeps your first one too." });
 
 /** What pressing the record does, for somebody who cannot see it. */
 export const talkLabel = (prompt: string, shape: TopicShape, seconds = 60) => (isTask(shape) ? `Talk for ${asLong(seconds)}: ${prompt}` : `Talk for ${asLong(seconds)} about: ${prompt}`);
@@ -171,7 +170,7 @@ export const failedWords = (online: boolean): RowWords => ({ title: "Your record
 export const keptWords = (seconds: number): RowWords => ({ title: `Your ${clock(seconds)} recording is still here`, line: "Score it by midnight and it counts for today" });
 /** One that has not been sent: that it is safe, and what is so. Its key is in the Log, where this goes. */
 export function waitingWords(seconds: number | null, state: WaitingState): RowWords {
-  const line = { offline: "It sends itself when you’re online", send: "It sends itself next time you open Ethos", sending: "Sending it now", failed: "It didn’t go through", consent: "It needs your yes before it can go" }[state];
+  const line = { offline: "It sends itself when you’re online", send: "I’ll keep trying", sending: "Sending it now", failed: "It didn’t go through", consent: "It needs your yes before it can go" }[state];
   return { title: `Your ${seconds === null ? "" : `${clock(seconds)} `}recording is safe`, line };
 }
 /** One the server heard nobody in. It is gone, and what it was about is still to say. */

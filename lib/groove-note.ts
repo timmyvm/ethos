@@ -6,7 +6,8 @@
  *
  * What was won leads, the rarest first, and only that one: the record going gold, a badge, a
  * game mastered, a lesson finished, a boss cut in gold. Before any of it, the day after a miss,
- * is why there is one more to do today.
+ * is why there is one more to do today. But a lesson is three days of somebody's, so one that
+ * was finished by the same recording is said after whatever leads (`also`), and never not at all.
  *
  * Nothing is congratulated that did not go up. A lesson whose last is no better than its first
  * is all three done, which is worth its three rings, and says which of them was the best.
@@ -45,12 +46,13 @@ export function grooveNote(p: {
   gold?: { title: string; line: string } | null;
 }): GrooveNote | null {
   const { recordings: n, grooves } = p;
-  if (p.repair) return { title: p.repair, line: "You missed one yesterday. A second today covers it." };
+  const also = p.lesson ? ` And “${p.lesson.title}” is done.` : "";
+  if (p.repair) return { title: p.repair, line: `You missed one yesterday. A second today covers it.${also}` };
   if (grooves.length === PER_RECORD) {
     const [then, now] = [marksIn(grooves.slice(0, BAND)), marksIn(grooves.slice(-BAND))];
-    return { title: "That’s gone gold", line: now < then ? `${n} recordings. The first nine${n > PER_RECORD ? " on this record" : ""} had ${then} ${markWord(p.rows, then)}, the last nine had ${now || "none"}.` : `${n} recordings, and every groove on it is you.` };
+    return { title: "That’s gone gold", line: now < then ? `${n} recordings. The first nine${n > PER_RECORD ? " on this record" : ""} had ${then} ${markWord(p.rows, then)}, the last nine had ${now || "none"}.${also}` : `${n} recordings, and every groove on it is you.${also}` };
   }
-  if (p.badge && !(p.badge.easy && p.gold)) return { title: p.badge.name, line: p.badge.line, turned: { kind: "badge", id: p.badge.id } };
+  if (p.badge && !(p.badge.easy && p.gold)) return { title: p.badge.name, line: `${p.badge.line}${also}`, turned: { kind: "badge", id: p.badge.id } };
   if (p.mastered) return { title: `${p.mastered.name}, mastered`, line: "Three days at level 3, three stars every time.", turned: { kind: "game", id: p.mastered.id } };
   if (p.lesson) {
     const { title, hue, counts } = p.lesson;

@@ -213,9 +213,13 @@ describe("its line in the row", () => {
   const rows = Array.from({ length: 60 }, (_, i) => rep({ filler_count: Math.max(0, 12 - Math.floor(i / 5)) }));
   const bars = (some: RepRow[], ways: ReturnType<typeof waysOf> | null = waysOf(some)) => skillRows(["fillers"], some, some[0] ?? null, ways)[0].bars;
   /* Twenty two recordings at 60 to 64 different words in a hundred were one block of the same bar. */
-  it("stands on a floor a little under the lowest of them, so what is seen is what changed", () => {
+  it("stands round the middle where there is no best, so what is seen is what changed, and a steady one is not a row of stubs", () => {
     const steady = barsOf("range", [62, 60, 64, 61]);
-    expect(Math.min(...steady)).toBeLessThan(0.4);
+    expect(Math.min(...steady)).toBeGreaterThan(0.4);
+    /* and goes from the foot to the top where there is all of that to climb */
+    const climbs = barsOf("structure", [20, 55, 90]);
+    expect(climbs[0]).toBeLessThan(0.12);
+    expect(climbs[2]).toBeCloseTo(1, 5);
     expect(Math.max(...steady) - Math.min(...steady)).toBeGreaterThan(0.1);
     /* a small change is still drawn as a small one, and never stretched into a big one */
     expect(Math.max(...steady)).toBeLessThan(0.7);
@@ -229,10 +233,13 @@ describe("its line in the row", () => {
   it("is taller for better on every one of the nine, whatever is counted", () => {
     const worse: Record<string, number[]> = { fillers: [12, 6, 0], repairs: [3, 1, 0], pause: [0, 2, 5], range: [50, 60, 70], structure: [40, 60, 90], credibility: [40, 60, 90], engagement: [40, 60, 90], confidence: [40, 60, 90] };
     for (const [key, n] of Object.entries(worse)) { const b = barsOf(key as never, n); expect(b[0], key).toBeLessThan(b[1]); expect(b[1], key).toBeLessThan(b[2]); }
-    /* pace is how near it is to easy to follow, from either side, and anywhere in that is as good as it gets */
+    /* pace is how near it is to the middle of what is easy to follow, from either side: with all of that drawn as the top, somebody who always talks at a good one had a flat wall */
     const [fast, near, easy, also, slow] = barsOf("pace", [210, 170, 158, 132, 80]);
     expect(fast).toBeLessThan(near);
-    expect([easy, also]).toEqual([1, 1]);
+    expect(near).toBeLessThan(easy);
+    expect(easy).toBeCloseTo(also, 5);
+    expect(easy).toBeGreaterThan(0.75);
+    expect(easy).toBeLessThan(1);
     expect(slow).toBeLessThan(near);
   });
   it("touches the top only where it cannot get any better: not one um, or right where it is easy to follow", () => {

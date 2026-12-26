@@ -125,8 +125,8 @@ const STATES = [
   /* where Premium is for sale, what is not free today is up, and says so */
   ["games-sold-end", "/games", { store: true, played: true, then: async (p) => { await p.locator(".pk-fact.text-royal-ink").nth(1).waitFor(); await foot(p); } }],
   /* no account, and the one recording that needs none is made */
-  ["games-wall", "/games", { context: signs, then: see("Put your name on it") }],
-  ["games-wall-end", "/games", { context: signs, then: async (p) => { await see("Put your name on it")(p); await foot(p); } }],
+  ["games-wall", "/games", { context: signs, then: see("need an account") }],
+  ["games-wall-end", "/games", { context: signs, then: async (p) => { await see("need an account")(p); await foot(p); } }],
   /* their rounds are on the other side of the Log, and one press from here (#491) */
   ["games-scores", "/games", { played: true, then: async (p) => { await press(p, "Your game scores"); await p.waitForURL(/\/history\?view=games$/); await p.locator("main .log-row, main .log-game").first().waitFor(); } }],
   ["games-no-levels", "/games", { net: [["**/rest/v1/reps**", "500"]], then: see("levels didn’t load") }],

@@ -21,9 +21,10 @@ import { measured } from "./trait-readings";
 export interface Better { key: SkillKey; title: string; line: string }
 
 /** What got better, said so that nobody has to know which way is the good one. */
-const SAYS: Record<SkillKey, readonly [title: string, unit: string]> = {
+const SAYS: Record<SkillKey, readonly [title: string, unit: string, which?: string]> = {
   fillers: ["Fewer ums and likes", " a minute"],
-  pause: ["More clean pauses", " a minute"],
+  /* it is the only place some of them ever meet the word, so it says there what a clean one is */
+  pause: ["More clean pauses", " a minute", "after a full sentence, "],
   repairs: ["Fewer restarts", " a minute"],
   pace: ["Easier to follow", " words a minute"],
   range: ["More different words", ""],
@@ -62,7 +63,7 @@ export function gotBetter({ now, before, all }: { now: Now; before: readonly Row
     const were = (key === "repairs" ? rows.filter((r) => restartRulesOf(r.dimensions) >= RESTART_RULES) : rows).map((r) => readingOf(key, r)).filter((v): v is number => v !== null).slice(0, USUAL_OF);
     if (!were.length || !enough(key, is, were[0]) || !enough(key, is, middle(were))) continue;
     const [from, to] = [printed(key, were[0]), printed(key, is)], how = far(is, were[0]);
-    if (from !== to && (!best || how > best.far)) best = { key, title: SAYS[key][0], line: `${from} to ${to}${SAYS[key][1]}`, far: how };
+    if (from !== to && (!best || how > best.far)) best = { key, title: SAYS[key][0], line: `${SAYS[key][2] ?? ""}${from} to ${to}${SAYS[key][1]}`, far: how };
   }
   return best && { key: best.key, title: best.title, line: best.line };
 }

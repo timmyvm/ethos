@@ -2,8 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Demos } from "@/components/demos/Demos";
-import { BossKey, SignKey } from "@/components/games/BossKey";
+import { BossKey } from "@/components/games/BossKey";
 import { Paywall } from "@/components/LazyPaywall";
 import type { PaywallAsk } from "@/components/Paywall";
 import { PictureKey } from "@/components/press/PictureKey";
@@ -17,8 +16,8 @@ import { dayKey } from "@/lib/days";
 import { fetchGameRounds, fetchProfile, fetchRepSpine, heldGameRounds, heldPremium, heldSpine, type RepSpine } from "@/lib/client-data";
 import { expectDraw, markDrawn } from "@/lib/first-draw";
 import { askedIdsFrom, drawFresh, gameById, gameOfTheDay, GAMES, needsPremium, type Game } from "@/lib/games";
-import { BOSS_COVER, BOSS_HERE, BOSS_LINE, bossWeek, dayState, hostileKey, lessonIdsNewestFirst, levelFact, MENU, NEEDS_NAME, NEEDS_NET, premiumAsk, premiumKey, scoresLine, UPLOAD_ROW, type BossWeek, type Fact, type Rounds } from "@/lib/games-menu";
-import { signFrom, wallAt } from "@/lib/games-wall";
+import { bossWeek, dayState, GAMES_NEED_NAME, hostileKey, lessonIdsNewestFirst, levelFact, MENU, NEEDS_NAME, NEEDS_NET, premiumAsk, premiumKey, scoresLine, UPLOAD_ROW, type BossWeek, type Fact, type Rounds } from "@/lib/games-menu";
+import { wallAt } from "@/lib/games-wall";
 import { forgetProfile, restoreHeld } from "@/lib/held";
 import { ladderState } from "@/lib/ladder";
 import { weekStart } from "@/lib/level";
@@ -55,8 +54,10 @@ import { useWarm } from "@/lib/use-warm";
  *    not meet the offer (#146). The two wait, down, under the reason.
  *  - Hostile Q&A and an upload are nothing without the server, so with no
  *    internet they are down. The rest record on the phone and are scored later.
- *  - Somebody with no account who has had their one recording has one thing to
- *    press for before the rest, and it is the poster (lib/games-wall.ts).
+ *  - Somebody with no account who has had their one recording has the same page as
+ *    everybody. The line under its name says that all but one of these need an account,
+ *    and that is where they lead (lib/games-wall.ts). It was a poster of its own, and the
+ *    fourth place in one evening that said "Put your name on it".
  */
 
 /** The week (its start) this phone last saw Demos turn up in: he arrives once a week, not on every visit. */
@@ -185,7 +186,7 @@ export default function GamesPage() {
   }, [pressed, rounds, now, premium]);
 
   /* the last answer this phone had about them, or what it has read of today's */
-  const left = walled || !now ? null : scoresLine({ premium, used: scoredUsedToday({ entry: readScoredLeft(), uid: phoneAccount(), now, rows: spine && spine.map((r) => ({ created_at: r.created_at, ethos_index: r.ethos_index ?? null })) }) });
+  const left = walled ? GAMES_NEED_NAME : !now ? null : scoresLine({ premium, used: scoredUsedToday({ entry: readScoredLeft(), uid: phoneAccount(), now, rows: spine && spine.map((r) => ({ created_at: r.created_at, ethos_index: r.ethos_index ?? null })) }) });
 
   const said = (f: Fact | null) => (f ? { fact: f.say, tone: f.tone } : {});
   const roundsFailed = rounds === "failed";
@@ -201,7 +202,7 @@ export default function GamesPage() {
       {left ? <p className="games-left">{left}</p> : null}
 
       {/* the two halves of it on a computer (app/globals.css, the area `computer`); on a phone they are one under the other and nothing more */}
-      <div className="games-boss">{walled ? <SignKey href={signFrom("/games")} /> : <BossKey topic={now ? bossCardTopic(spine, now) : null} week={week} last={lastBossIndex(spine)} premium={premium} arrive={arrive} />}</div>
+      <div className="games-boss"><BossKey topic={now ? bossCardTopic(spine, now) : null} week={week} last={lastBossIndex(spine)} premium={premium} arrive={arrive} href={wall("/boss") ?? "/boss"} /></div>
 
       <div className="games-rest">
       {/* What is not there is said once, over the first thing it is missing from. That there is no internet is the strip's to say (components/OfflineNote.tsx), and the keys it stops say so themselves. */}
@@ -212,7 +213,6 @@ export default function GamesPage() {
       <section aria-label="All of them" className="game-keys" data-even={stuck ? undefined : ""}>
         {walled ? (
           <>
-            <PictureKey cover={BOSS_COVER} picture={<Demos pose="smug" size="100%" quiet bare />} title={BOSS_HERE} line={BOSS_LINE} href={wall("/boss") ?? "/boss"} />
             <PictureKey {...sleeve("qa")} line={MENU.qa.line} href={wall("/rep?game=qa") ?? "/rep"} />
             <PictureKey {...sleeve("hostile")} line={MENU.hostile.line} href={wall("/hostile") ?? "/hostile"} />
           </>

@@ -55,10 +55,16 @@ describe("the record, kept between opens", () => {
     expect(text.length, "a year of it is still small").toBeLessThan(60_000);
   });
 
-  it("still says what the white marks are: ums, or ums and likes where one of them was a word", () => {
+  it("still calls the white marks what they are called once the rows are read", () => {
     const back = (r: RepRow[]) => unpackGrooves(JSON.parse(JSON.stringify(packGrooves({ rows: r, weakest: [] }))))!.rows;
     expect(markWord(back([row(1)]), 2)).toBe("ums");
-    expect(markWord(back([row(1), row(3, { fillers: [{ word: "like", t: 1 }] as RepRow["fillers"] })]), 2)).toBe("ums and likes");
+    const said = (...words: string[]) => row(3, { fillers: words.map((word, t) => ({ word, t })) as RepRow["fillers"] });
+    for (const words of [["um", "uh"], ["um", "like"], ["like", "like"], ["um", "basically", "like"], ["you know"]]) expect(markWord(back([said(...words)]), 2)).toBe(markWord([said(...words)], 2));
+    expect(markWord(back([row(1), said("like")]), 2)).toBe("ums and likes");
+    /* what a phone kept before there were four names */
+    const old = JSON.parse(JSON.stringify(packGrooves({ rows: [said("um", "like")], weakest: [] })));
+    old.r[0][5] = 0;
+    expect(markWord(unpackGrooves(old)!.rows, 2)).toBe("filler words");
     expect(markWord(back([row(1, { fillers: [] })]), 1)).toBe("um");
   });
 

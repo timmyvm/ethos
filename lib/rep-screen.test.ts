@@ -157,7 +157,7 @@ describe("askOf: the topic, and the one thing to do this time", () => {
     /* how many there are to cover, no clock (#486), and that a wrong one owned up to costs less, which is the check's own rule (lib/rep-config.ts) */
     expect(BOSS_RULE).toMatch(/Say so/);
     expect(bossPrompt(boss.topic!)).toContain(BOSS_RULE);
-    expect(bossTip(5)).toBe("All 5, from memory. Not sure of one? Say so, and a wrong one costs less.");
+    expect(bossTip(5)).toBe("All 5 points, from memory. Not sure of one? Say so.");
     expect(bossTip(5)).not.toMatch(/second|minute/);
     expect(askOf(resolveRepConfig({ game: "qa", q: "qa2" }))).toEqual({ topic: "Would you rather be respected or liked?", tip: "When I cut in, hold a second.", also: "" });
   });

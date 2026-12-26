@@ -21,7 +21,6 @@ vi.mock("./account-gate", async (real) => ({ ...(await real<typeof import("./acc
 vi.mock("./supabase-browser", () => ({ supabaseBrowser: () => null, sessionToken: async () => null, currentSession: async () => null }));
 const { Today } = await import("@/components/home/Today");
 /** what the page behind it says, word for word */
-const { NEXT_ONE } = await import("./auth-words");
 
 /** Six in the evening on a Tuesday. They were here on the Monday, so they have met this week's boss (lib/once-a-day.ts). */
 const NOW = new Date(2026, 10, 10, 18);
@@ -318,8 +317,8 @@ describe("a guest who has had their one recording", () => {
   it("reads on the record what pressing it does, and is asked for nothing else", () => {
     const { deck, says, text, html, record, talk, rows } = guest();
     expect([deck, says]).toEqual(["lit", "Sign up"]);
-    expect(text).toContain("Put your name on it");
-    expect(text).toContain(NEXT_ONE);
+    expect(text).toContain("The next one needs an account");
+    expect(text).toContain("It’s free, and it keeps your first one too.");
     expect(label(record)).toMatch(/^Sign up/);
     expect(talk).toBe("/welcome/name?next=%2F");
     expect(html).not.toMatch(/Another topic|today-topic/);

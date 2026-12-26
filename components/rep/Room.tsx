@@ -99,6 +99,48 @@ function Standing({ set, gone, ref }: { set: RoomSet; gone: boolean; ref?: Ref<H
   );
 }
 
+/**
+ * What every other recording is made on, a phrase said out loud too (app/say/test): a desk of
+ * paper, from the line down to the foot of the phone. The line is its edge, so he stands on something, and the microphone lies on it. It is
+ * the rooms' own idea with nothing in it: the same two flat colours, its edge at the height of
+ * their ledge, and the page over it stays the page's own ground, because nothing here may take
+ * anybody's eye off what they are about to say. At Stop it goes as they do.
+ */
+export function Desk({ on, ref }: { /** false as soon as it is over; it goes by itself */ on: boolean; ref?: Ref<HTMLDivElement> }) {
+  const el = useRef<HTMLDivElement | null>(null);
+  const [here, setHere] = useState(on);
+  if (on && !here) setHere(true);
+  useEffect(() => {
+    if (on || !here) return;
+    const id = window.setTimeout(() => setHere(false), still() ? 0 : GOES_MS);
+    return () => window.clearTimeout(id);
+  }, [on, here]);
+  useLayoutEffect(() => {
+    const desk = el.current, flow = desk?.parentElement;
+    if (!desk || !flow || !on) return;
+    const look = () => {
+      const stage = flow.querySelector<HTMLElement>(".stage");
+      if (!stage) return;
+      let top = 0;
+      for (let e: HTMLElement | null = stage; e && e !== flow; e = e.offsetParent as HTMLElement | null) top += e.offsetTop;
+      /* where the line has a player in its place, that stands where the line stood */
+      desk.style.setProperty("--ledge-top", `${top + stage.offsetHeight - baseOf(stage)}px`);
+    };
+    look();
+    const watch = new ResizeObserver(look);
+    for (const child of [flow, ...flow.querySelectorAll(".stage")]) watch.observe(child);
+    return () => watch.disconnect();
+  }, [on, here]);
+  return here ? <div ref={(node) => { el.current = node; if (typeof ref === "function") ref(node); else if (ref) ref.current = node; }} className="desk" data-gone={on ? undefined : ""} aria-hidden="true" /> : null;
+}
+/** How far up the stage the dots are: `--base`, which is worked out from the stage's own height, so it is asked of something that stands there. */
+function baseOf(stage: HTMLElement): number {
+  const line = stage.querySelector<HTMLElement>(".stage-line");
+  if (line) return stage.offsetHeight - line.offsetTop - line.offsetHeight / 2;
+  const him = stage.querySelector<HTMLElement>(".stage-player");
+  return him ? stage.offsetHeight - him.offsetTop - him.offsetHeight + 22 : 72;
+}
+
 /** Where he is in the room, for the walk to his place on the line once it is over: the set's own Demos, which it has marked `data-him`. */
 export function himIn(flow: Element | null | undefined): Element | null {
   const marked = flow?.querySelector(".game-room [data-him]");

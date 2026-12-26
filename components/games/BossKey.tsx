@@ -5,7 +5,7 @@ import { Demos, type DemosPose } from "@/components/demos/Demos";
 import { comeFrom, isComing, leaveAt } from "@/components/press/carry";
 import { KeyLink } from "@/components/press/Key";
 import { inSentence, type ColdTopic } from "@/lib/cold-topics";
-import { BOSS_HERE, bossSays, GAMES_NEED_NAME, type BossWeek } from "@/lib/games-menu";
+import { BOSS_HERE, bossSays, type BossWeek } from "@/lib/games-menu";
 
 /** What it was last time shows on his face: he leans on this week's from behind and means it, and once he is taken he is up on it, sat down laughing, or with his arms folded. */
 const HIS: Record<Exclude<BossWeek, null>, DemosPose> = { open: "focused", beaten: "beaten", standing: "smug", done: "neutral" };
@@ -20,7 +20,7 @@ const HIS: Record<Exclude<BossWeek, null>, DemosPose> = { open: "focused", beate
  * went and the orange goes. One they beat is gold until Monday. It still opens: how
  * it went is behind it, and on Premium another.
  */
-export function BossKey({ topic, week, last, premium, arrive }: {
+export function BossKey({ topic, week, last, premium, arrive, href = "/boss" }: {
   /** null until the device's clock is read: a server does not know the week */
   topic: ColdTopic | null;
   /** null while the recordings are read */
@@ -31,6 +31,8 @@ export function BossKey({ topic, week, last, premium, arrive }: {
   premium: boolean | null;
   /** he has just turned up with a new one */
   arrive: boolean;
+  /** where it leads, for somebody who has to sign before the next one (lib/games-wall.ts) */
+  href?: string;
 }) {
   const { says, fact } = bossSays(week, { asks: topic ? `Explain ${inSentence(topic.title)}` : "A new topic", last, premium });
   const done = week !== null && week !== "open";
@@ -42,7 +44,7 @@ export function BossKey({ topic, week, last, premium, arrive }: {
   return (
     <div className="boss-key" data-week={week ?? undefined}>
       <span ref={him} className="boss-him" data-behind={done ? undefined : ".boss-face"} aria-hidden="true"><Demos key={turnsUp ? "arrive" : "here"} pose={HIS[week ?? "open"]} size="100%" arrive={turnsUp} /></span>
-      <KeyLink href="/boss" tone={week === "beaten" ? "gold" : done ? "plain" : "go"} className="boss-face" onClick={(e) => { if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) leaveAt("him", e.currentTarget.parentElement?.querySelector(".demos")); }}>
+      <KeyLink href={href} tone={week === "beaten" ? "gold" : done ? "plain" : "go"} className="boss-face" onClick={(e) => { if (href === "/boss" && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) leaveAt("him", e.currentTarget.parentElement?.querySelector(".demos")); }}>
         <span className="pk-name w-full">
           <span>{BOSS_HERE}</span>
           {fact ? <span className="pk-fact">{fact}</span> : null}
@@ -50,20 +52,6 @@ export function BossKey({ topic, week, last, premium, arrive }: {
         {/* a server does not know the week, so the line keeps its place and says nothing yet */}
         <span className="boss-ask" style={{ visibility: topic ? undefined : "hidden" }}>{says}</span>
         {done ? null : <Paw />}
-      </KeyLink>
-    </div>
-  );
-}
-
-/** In its place for somebody who has had the one recording that needs no account (lib/games-wall.ts): the next of them needs one, so that is what there is to press. */
-export function SignKey({ href }: { href: string }) {
-  return (
-    <div className="boss-key" data-week="sign">
-      <span className="boss-him" aria-hidden="true"><Demos pose="listen" size="100%" /></span>
-      <KeyLink href={href} className="boss-face">
-        <span className="boss-ask">Put your name on it</span>
-        <span className="boss-why">{GAMES_NEED_NAME}</span>
-        <Paw />
       </KeyLink>
     </div>
   );

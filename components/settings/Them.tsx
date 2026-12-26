@@ -63,8 +63,8 @@ export function Them({ who, account, email, recorded }: { who: TheirName; accoun
   const second = useSecondTap();
   const href = !nobody ? "/settings/account" : recorded ? `${NAME_PAGE}?next=/settings` : "/signup?next=/settings";
   /* with no name to say, it says what the page is */
-  const title = nobody ? (recorded ? "Put your name on it" : "Create an account") : who.name ?? (who.known || who.profile === "failed" ? "Your account" : null);
-  const line = nobody ? "An account opens it anywhere." : account?.guestLogin ? "Guest login" : email ? <Address>{email}</Address> : null;
+  const title = nobody ? "Create an account" : who.name ?? (who.known || who.profile === "failed" ? "Your account" : null);
+  const line = nobody ? "So your recording opens anywhere." : account?.guestLogin ? "Guest login" : email ? <Address>{email}</Address> : null;
   return (
     <Link ref={holds} href={href} className="go-row them" data-look="settings-them" onClick={(e) => { if (second(e)) e.preventDefault(); }}>
       <PictureCoin picture={nobody ? { kind: "initial", letter: null } : picture.picture} size={56} still />

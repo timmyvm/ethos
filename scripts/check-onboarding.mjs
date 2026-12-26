@@ -133,9 +133,9 @@ if (want("walk")) await at("/", { seen: false }, async ({ page, sent }) => {
       await page.locator(".choice").first().waitFor();
       await sleep(500);
       const shut = (await key(page).getAttribute("aria-disabled")) === "true", wants = await says(page);
-      if (was === "daily") ok("walk: the minutes open on one, with what it comes to there from the start, and the key up and saying it", !shut && wants === "1 minute a day" && (await page.locator('.choice[aria-checked="true"]').innerText()).startsWith("1") && /90/.test(await page.locator(".record-label").innerText()), wants);
+      if (was === "daily") ok("walk: the minutes open on one, with what it comes to there from the start, and the key up and saying it", !shut && wants === "1 minute a day" && (await page.locator('.choice[aria-checked="true"]').innerText()).startsWith("1") && /90\s+minutes\s+by\s\d+\s\w+/.test(await page.locator(".record-label").innerText()), wants);
       const asked = await said(page), up0 = await bars(page), first = await page.locator(".choice").first().boundingBox();
-      if (was === "start") ok("walk: what there is to know before anybody talks is there before there is an answer: what this one costs, and the next", /^This one needs no account\. The\s+next one does, and it’s\s+free\.\s+Your phone will ask to use the mic\. A machine scores it, not a person\. You can delete it\./.test(await page.locator(".posters-note").innerText()) && /By recording, you agree to the Terms and Privacy Policy\./.test(await page.locator("[data-terms-line]").innerText()) && (await page.locator("[data-terms-line] a[target=_blank]").count()) === 2 && !(await stored(page)).done);
+      if (was === "start") ok("walk: what there is to know before anybody talks is there before there is an answer: what this one costs, and the next", /^This one needs no account\. The\s+next one does, and it’s\s+free\.\s+Your phone will ask to use the mic\.$/.test((await page.locator(".posters-note").innerText()).trim()) && (await page.locator("[data-terms-line]").count()) === 0 && !(await stored(page)).done);
       /* some of many: one of them is a press more, and it is not counted here */
       for (const a of SAYS[was]) await pick(page, a);
       presses++;
@@ -145,7 +145,7 @@ if (want("walk")) await at("/", { seen: false }, async ({ page, sent }) => {
       if (now === asked || (await over(page)).replace(/\s+/g, " ") !== asked.replace(/\s+/g, " ")) ok(`walk: ${was}, he says something back, and the question is still there over it`, false, [now, await over(page)]);
       const moved = (await page.locator(".choice").first().boundingBox()).y - first.y;
       if (Math.abs(moved) > 0.5) ok(`walk: ${was}, nothing moves under the finger when he says it`, false, moved);
-      if (was === "daily") ok("walk: the minutes are answered in hours, and with the records they make, on the same page", /^That’s four and a half hours of you talking by \d+\s\w+\.$/.test(now) && (await page.locator(".record-gold[data-out]").count()) === 5 && /270/.test(await page.locator(".record-label").innerText()), now);
+      if (was === "daily") ok("walk: the minutes are answered in hours, and with the records they make, on the same page", /^That’s four and a half hours of you talking\.$/.test(now) && (await page.locator(".record-gold[data-out]").count()) === 5 && /270/.test(await page.locator(".record-label").innerText()), now);
       stood.push((await bars(page)) - up0);
       keys[was] = await says(page);
     }

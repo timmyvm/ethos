@@ -88,7 +88,7 @@ describe("the number it comes back with", () => {
     expect(afterOf("fillers", rows)).toMatchObject({ title: "That’s better", went: "better", now: "4", of: "ums in\u00a060\u00a0seconds, 9 in\u00a060 last time", line: null });
     expect(lastTime("fillers", rows)).toEqual({ now: "4", of: "ums in\u00a060\u00a0seconds, last time" });
     /* a like is not an um */
-    expect(afterOf("fillers", [ums(9), like(4)]).of).toBe("ums and likes in\u00a060\u00a0seconds, 9 in\u00a060 last time");
+    expect(afterOf("fillers", [ums(9), like(4)]).of).toBe("likes in\u00a060\u00a0seconds, 9 in\u00a060 last time");
   });
   it("is better, the same or neither, and each of its titles is true by itself", () => {
     const says = (skill: TraitId, a: RepRow, b: RepRow) => { const x = afterOf(skill, [a, b]); return [x.title, x.went, x.of]; };

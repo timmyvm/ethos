@@ -282,7 +282,7 @@ for (const [name, opts, want] of [
   const { context, page } = await account();
   await page.goto(`${BASE}/boss`);
   await settle(page);
-  await page.getByRole("button", { name: "Pick your own" }).click({ timeout: 20000 }).catch(() => {});
+  await page.getByRole("button", { name: "Pick a topic" }).click({ timeout: 20000 }).catch(() => {});
   const search = page.locator("#boss-search");
   await search.waitFor({ timeout: 8000 }).catch(() => {});
   await sleep(700);

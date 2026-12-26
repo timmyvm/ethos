@@ -32,7 +32,7 @@ user-facing string.
 ## Keys, sheets and things that went wrong
 
 - **A key says what pressing it does, the way he would say it**: "Talk for a
-  minute", "Count me in", "Put your name on it", "Delete 38 recordings".
+  minute", "Count me in", "Get it for 9 coins", "Delete 38 recordings".
   Sentence case, two to four words, no full stop, no "OK", no "Submit", no
   "Yes". One orange key a screen. The way out under it is quiet and is never
   guilt: "Later", "Not now", "Keep them".
@@ -58,10 +58,11 @@ own words (rep, take, trait, streak, freeze, index); nobody reads them aloud.
 | your usual score | what it is held against: the middle one of the last seven | average, your line |
 | What made 746; What I counted | the small key under a score, and the sheet it opens; the second where there is no score | Every number |
 | Fillers, Pausing, Restarts, Pace, Variety | the five *skills*, and nothing else. Premium adds Structure, Credibility, Engagement, Steadiness: *all nine*. What each is, in one plain line, is `WHAT_IT_IS` in `lib/numbers.ts` and nowhere else | trait, dimension, Filler control, a level, XP |
-| um; ums and likes | A count says what it counted, because nobody has been told that a filler is an um: "4 ums" where all of them were an um or an uh, "2 um, 1 like, 1 basically" where there is room, "ums and likes" where there is room for one phrase (`markWord`, `umsWord`) | 4 fillers, verbal tic |
-| ums, likes and restarts | what stars are counted in. "Slip" is only the badge's name, which says what it means under it | fillers and restarts, slips, mistakes |
+| um; ums and likes; filler words | A count says what it counted, and names nothing that is not in it: "4 ums" where all of them were an um or an uh, "2 um, 1 like, 1 basically" where there is room. Where there is room for one phrase: "ums and likes", "likes", or, where somebody's own word is among them, "7 filler words" with each of them named beside it (`fillerWord`) | 4 fillers, verbal tic |
+| ums, likes and restarts | what stars are counted in | fillers and restarts, slips, mistakes |
 | a sentence started twice | one of them: "3 sentences started twice". *Restarts* is the skill, and the count beside the ums ("3 um, 1 like, 2 restarts") | sentence restart, restarted, self-correction |
-| clean pause | after a full sentence, 0.8 to 3.5 seconds, no um beside it | landed, held, composed |
+| clean pause | after a full sentence, 0.8 to 3.5 seconds, no um beside it; and wherever somebody could be meeting it for the first time it says so ("6 clean pauses, after a full sentence") | landed, held, composed |
+| Put your name on it | the title of one page, `/welcome/name`, and said nowhere else. Everywhere else a guest reads the fact: "The next one needs an account", "Create an account" | on a card, on You, in Settings |
 | you told me | what they ticked in the first run. "You said" is only ever about their voice | you said freezing |
 | days in a row, best run | | streak |
 | a day off | what covers a day somebody missed | freeze |
@@ -71,7 +72,7 @@ own words (rep, take, trait, streak, freeze, index); nobody reads them aloud.
 | the weekly boss, Interrupted, Hostile Q&A, Speed rush, Interview, Sell me this pen | the games. The boss has *points* and a few other *topics*, Hostile has *rounds*, each said on its own page and nowhere else. As the boss Demos is *him*, never *me*: "All 5 beats him" | Q&A by itself |
 | Say it better, a phrase | the list and what is on it: "You say 3 of 10 now" | swap, upgrade, on your own |
 | Say it again; Another round | the same topic once more; the same game | Run it back, Again (beside a play key that is playing it again) |
-| offline, online; a signal | "You're offline". What waits "sends itself when you're online"; where there is a signal and nobody answered, "next time you open Ethos". No third way. A page "needs a signal" and "opens by itself when you're online" | when you're back, later, a connection |
+| offline, online; a signal | "You're offline". What waits "sends itself when you're online"; where there is a signal and nobody answered, "I’ll keep trying", because that is what happens. No third way. A page "needs a signal" and "opens by itself when you're online" | when you're back, later, a connection |
 | Ethos didn't answer; that didn't go through | what a fault was to them. A second time: "Still nothing. Leave it with me and look again later." | the server, an error |
 | Opens tomorrow, Opens on Sunday, Kept safe | what is not open yet, and when. *Free* only ever means no money | Free tomorrow, Not open yet |
 | Talk | the microphone's key, on every page that has one | Record, Start |

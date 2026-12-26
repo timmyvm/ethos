@@ -24,8 +24,8 @@ import { recordedSince } from "@/lib/you";
 /**
  * Who am I here: their picture, their name as big as the names of the other tabs,
  * and one line under it. The name is the heading of the page, and pressing it
- * changes it. Somebody with recordings and no account has a name to put on them
- * where a name would be.
+ * changes it. Somebody with recordings and no account has no name yet, which is what
+ * it says, and what the next recording takes.
  */
 export function Who({ coin, heading, children }: { coin: ReactNode; /** the page's own heading (components/ui/ScreenHeader.tsx `around`) */ heading: ReactNode; /** what is under the name */ children: ReactNode }) {
   return (
@@ -74,7 +74,7 @@ export function Since({ spine }: { spine: readonly RepSpine[] | null }) {
 
 /* ---------------------------------------------------------- somebody with no account */
 
-/** What is under "Put your name on it": the one sentence there is about it anywhere (lib/auth-words.ts), or, once they have given an email, that there is a letter to open, and to whom it went. */
+/** What is under "No name yet": what the page behind the key says too (lib/auth-words.ts), or, once they have given an email, that there is a letter to open, and to whom it went. */
 export function Unsigned({ asked, wrong }: { asked: EmailAsked | null; /** the letter did not go again, and why */ wrong: string | null }) {
   if (wrong) return <p className="you-line" role="alert" data-wrong="">{wrong}</p>;
   if (!asked) return <p className="you-line text-balance">{NEXT_ONE}</p>;
@@ -89,7 +89,7 @@ export function KeepIt({ asked, onWrong }: { asked: EmailAsked | null; onWrong: 
   const left = useSecondsLeft(from + AGAIN_MS);
   const online = useOnline();
   useEffect(() => { if (asked) setFrom((was) => Math.max(was, asked.at)); }, [asked]);
-  if (!asked) return <KeyLink href={`${NAME_PAGE}?next=/you`} className="mt-5">Keep it</KeyLink>;
+  if (!asked) return <KeyLink href={`${NAME_PAGE}?next=/you`} className="mt-5">Create an account</KeyLink>;
   /* no address of it on this phone, so there is nowhere to send one from here */
   if (!asked.email) return <KeyLink tone="plain" href="/signup?next=/you" className="mt-5">Send it again</KeyLink>;
   const again = async () => {

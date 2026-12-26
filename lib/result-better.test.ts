@@ -20,7 +20,7 @@ const same = [1, 2, 3, 4, 5, 6, 7].map((n) => was(n));
 describe("a skill that got better", () => {
   it("is said by its own number, the last one that was measured and then this one", () => {
     expect(gotBetter({ now: now({ ums: 2 }), before: [was(1, { ums: 6 }), ...same.slice(1)], all: false })).toEqual({ key: "fillers", title: "Fewer ums and likes", line: "6.0 to 2.0 a minute" });
-    expect(gotBetter({ now: now({ pauses: 5 }), before: same, all: false })).toEqual({ key: "pause", title: "More clean pauses", line: "3.0 to 5.0 a minute" });
+    expect(gotBetter({ now: now({ pauses: 5 }), before: same, all: false })).toEqual({ key: "pause", title: "More clean pauses", line: "after a full sentence, 3.0 to 5.0 a minute" });
     expect(gotBetter({ now: now({ wpm: 150 }), before: same.map((_, i) => was(i + 1, { wpm: 184 })), all: false })).toEqual({ key: "pace", title: "Easier to follow", line: "184 to 150 words a minute" });
     expect(gotBetter({ now: now({ different: 66 }), before: same, all: false })).toMatchObject({ key: "range", title: "More different words", line: "60% to 66%" });
   });

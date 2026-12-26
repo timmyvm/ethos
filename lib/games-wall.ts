@@ -11,7 +11,6 @@ import { NAME_PAGE, accountState, gateTo, readGuest, resting } from "./account-g
 import { EMAIL_ASKED_KEY } from "./email-asked";
 import { phoneAccount, phoneUser } from "./phone-session";
 import { phoneStore } from "./store";
-import { authHref } from "./use-paywall-return";
 
 /** Where a game at `href` would take them instead, or null where it would start. `spoken` is whether something of theirs is on the record, as far as the page has read. */
 export function wallAt(href: string, { spoken, online }: { spoken: boolean; online: boolean }): string | null {
@@ -23,6 +22,3 @@ export function wallAt(href: string, { spoken, online }: { spoken: boolean; onli
   const guest = readGuest(state), to = gateTo(state, href, false, { ...guest, scored: guest.scored || spoken }, online);
   return to?.startsWith(NAME_PAGE) ? to : null;
 }
-
-/** "Put your name on it", and then back here. */
-export const signFrom = (here: string): string => authHref("signup", here).replace(/^\/signup/, NAME_PAGE);

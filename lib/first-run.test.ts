@@ -8,6 +8,7 @@ import { Choices } from "@/components/press/Choices";
 import { TermsLine } from "@/components/TermsLine";
 import { Posters } from "@/app/welcome/Posters";
 import { AGE_STOP } from "./age-gate";
+import { AI_CONSENT_COPY } from "./ai-consent";
 import { MAX_PAINS } from "./answers";
 import { startsFor } from "./welcome-steps";
 
@@ -107,13 +108,17 @@ describe("going back", () => {
 });
 
 describe("before the recorder", () => {
-  it("says what the phone will ask, who hears it, and what they can do about it, on the last page, before there is an answer on it", () => {
-    for (const line of ["will ask to use the mic.", "A machine scores it, not a person.", "You can delete it."]) expect(screen("start"), line).toContain(line);
+  const gate = readFileSync(path.join(__dirname, "../components/AiConsentGate.tsx"), "utf8");
+  it("says what the first one costs and what the phone will ask on the last page, before there is an answer on it, and nothing more: it is where somebody is most nervous", () => {
+    for (const line of ["{FREE_ONE}", "will ask to use the mic."]) expect(screen("start"), line).toContain(line);
     expect(screen("start")).not.toMatch(/start && <p|start \? <p/);
+    expect(screen("start")).not.toMatch(/A machine scores it|TermsLine/);
   });
-  it("says what they agree to by recording, where they are about to, and reading it does not leave the walk", () => {
+  it("says who hears it, what they can do about it and what they agree to by recording on the sheet that every guest passes, before the first one or before it is sent; and reading it does not leave the walk", () => {
     const read = (el: string) => el.replace(/<[^>]*>/g, "");
-    expect(screen("start")).toContain('<TermsLine doing="recording" />');
+    expect(AI_CONSENT_COPY.machine).toBe("A machine scores it, not a person. You can delete it.");
+    expect(gate).toContain('const terms = where === "first" || (where === "recorder" && phoneUser()?.is_anonymous !== false);');
+    expect(gate).toMatch(/\{terms \? \(\s*<div className="ask-terms">\s*<p>\{AI_CONSENT_COPY\.first\} \{AI_CONSENT_COPY\.close\}<\/p>\s*<p>\{AI_CONSENT_COPY\.machine\}<\/p>\s*<TermsLine doing="recording" \/>/);
     const here = renderToStaticMarkup(createElement(TermsLine, { doing: "recording" }));
     expect(read(here)).toBe("By recording, you agree to the Terms and Privacy Policy.");
     expect(here).toMatch(/<a href="\/terms" target="_blank" rel="noopener"[^>]*>Terms</);

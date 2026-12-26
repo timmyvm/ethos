@@ -197,14 +197,16 @@ describe("the sums", () => {
   it("three months is that many grooves, forty five of them fill a record, and the day is ninety from today", () => {
     const now = new Date(2026, 11, 25, 23, 30);
     for (const m of [1, 2, 3] as const) {
-      const { minutes, records, say } = inThreeMonths(m, now);
+      const { minutes, records, by, say } = inThreeMonths(m, now);
       expect(minutes).toBe(m * 90);
       expect(records).toBe(minutes / PER_RECORD);
       /* he says it in hours: nobody has met a record of theirs yet */
-      expect(say).toBe(`That’s ${{ 1: "an hour and a half", 2: "three hours", 3: "four and a half hours" }[m]} of you talking by 25\u00a0March.`);
+      expect(say).toBe(`That’s ${{ 1: "an hour and a half", 2: "three hours", 3: "four and a half hours" }[m]} of you talking.`);
+      /* by when is on the record's label, where whoever goes straight on from one minute sees it too */
+      expect(by).toBe("by\u00a025\u00a0Mar");
       expect(aDay(m)).toBe(`${m} minute${m > 1 ? "s" : ""} a day`);
     }
-    expect(inThreeMonths(2, new Date(2027, 5, 30)).say).toContain("by 28\u00a0September.");
+    expect(inThreeMonths(2, new Date(2027, 5, 30)).by).toMatch(/^by\u00a028\u00a0Sept?$/);
   });
 });
 

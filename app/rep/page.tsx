@@ -23,7 +23,7 @@ import { LevelKey, LevelSheet } from "@/components/rep/LevelKey";
 import { RecordKey, Topic, UnderKey } from "@/components/rep/Minute";
 import { Reading } from "@/components/rep/Reading";
 import { SelfView } from "@/components/rep/SelfView";
-import { himIn, Room, type RoomSet } from "@/components/rep/Room";
+import { Desk, himIn, Room, type RoomSet } from "@/components/rep/Room";
 import { Stage, STEPS } from "@/components/rep/Stage";
 import { Think } from "@/components/rep/Think";
 import { lieDown, pen, reached } from "@/components/rep/voice";
@@ -270,6 +270,7 @@ function Blank() {
   const row = useRef<HTMLDivElement>(null);
   return (
     <Flow>
+      <Desk on />
       <FlowBar />
       <Topic tip=" " room={["The most overrated piece of advice you have been given"]} tipRoom={["Close your mouth between sentences."]}>{" "}</Topic>
       <Stage at="middle" pose="waiting" line={row} seconds={0} end={60} short />
@@ -2552,6 +2553,8 @@ function RepScreen() {
           anywhere in the app is felt while it is there (PressRoot.tsx). */}
       <Flow data-live={live || opening ? "" : undefined} data-room={room?.game} data-dark={room ? "" : undefined}>
         <Room ref={roomEl} set={room} />
+        {/* and everything that is not a game is said over a desk of paper, whose edge is the line */}
+        {game ? null : <Desk ref={roomEl} on={!reading && !keptOne && !mic} />}
         {reading ? (
           <Reading
             key={lessonKey}

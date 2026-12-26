@@ -113,6 +113,8 @@ async function asks(page, said, email = EMAIL) {
   await page.locator("#email").waitFor({ timeout: 25_000 });
   await page.waitForTimeout(400);
   await page.locator("#email").fill(email);
+  /* nobody types an address and presses in one instant: a key that has only just come up takes no press where the last one was (components/press/second-tap.ts) */
+  await page.waitForTimeout(500);
   await page.locator("button[type=submit]").click();
   return hears(page, /Check your inbox/);
 }

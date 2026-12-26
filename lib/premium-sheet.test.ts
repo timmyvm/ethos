@@ -163,6 +163,9 @@ describe("what Premium opens, as a crate of records (components/premium/Crate.ts
     expect(drawn.match(/<button type="button" data-press="row"[^>]* aria-expanded="false" class="sleeve"/g)).toHaveLength(4);
     expect(drawn.match(/<small aria-hidden="true">/g)).toHaveLength(4);
     expect(code("components/premium/Crate.tsx")).toMatch(/<small aria-hidden=\{open === i \? undefined : "true"\}>/);
+    /* a judge would never have pressed one: the first comes up by itself, where there is room for the others beside it, and each has the mark of a row that opens */
+    expect(code("components/premium/Crate.tsx")).toMatch(/if \(!touched\.current && \(list\.current\?\.offsetHeight \?\? 0\) > ROOM_PX\) up\(0\);/);
+    expect(drawn.match(/class="sleeve-more"/g)).toHaveLength(4);
   });
 
   it("the subscription's own title is painted on it, and names the plans (App Review 3.1.2)", () => {

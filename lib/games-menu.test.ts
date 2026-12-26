@@ -15,7 +15,7 @@ import {
   lessonIdsNewestFirst,
   levelFact,
   MENU,
-  BOSS_LINE,
+  GAMES_NEED_NAME,
   NEEDS_NAME,
   NEEDS_NET,
   nextFreeDay,
@@ -215,7 +215,7 @@ describe("the draw's memory from the rounds", () => {
 });
 
 describe("what Games says (COPY-RULES)", () => {
-  const lines = [...Object.values(MENU).flatMap((m) => [m.name, m.line]), UPLOAD_ROW, NEEDS_NET, NEEDS_NAME, BOSS_LINE, BOSS_HERE, opensLine("rush", NOW)!, opensLine("interview", NOW)!, ...[1, 2, 3].map((used) => scoresLine({ premium: false, used })!)];
+  const lines = [...Object.values(MENU).flatMap((m) => [m.name, m.line]), UPLOAD_ROW, NEEDS_NET, NEEDS_NAME, BOSS_HERE, opensLine("rush", NOW)!, opensLine("interview", NOW)!, ...[1, 2, 3].map((used) => scoresLine({ premium: false, used })!)];
   it("has no em dash, no banned word and no full stop at the end of anything", () => {
     for (const l of lines) {
       expect(l).not.toMatch(/\u2014/);
@@ -297,7 +297,7 @@ describe("the page", () => {
   it("has what is shut last of them, and says how many scores are left under the page's name, only to whoever counts them", () => {
     expect(page).toMatch(/\{hostile\.off \? null : qanda\}/);
     expect(page).toMatch(/\{!walled && hostile\.off \? qanda : null\}\s*<\/section>/);
-    expect(page).toMatch(/const left = walled \|\| !now \? null : scoresLine\(\{ premium, used: scoredUsedToday\(/);
+    expect(page).toMatch(/const left = walled \? GAMES_NEED_NAME : !now \? null : scoresLine\(\{ premium, used: scoredUsedToday\(/);
   });
   it("has each of them in the sleeve of its own room, in the colour its wall is", () => {
     const walls = readFileSync("app/globals.css", "utf8") + ["index", "Door", "Glass", "Panel"].map((f) => { try { return readFileSync(`components/rep/sets/${f}.tsx`, "utf8"); } catch { return ""; } }).join("") + readFileSync("lib/game-sets.ts", "utf8");
@@ -317,10 +317,12 @@ describe("the page", () => {
     expect(page.match(/<BossKey\b/g)).toHaveLength(1);
   });
   /* "3 rounds left" was said to somebody who could have none. */
-  it("says once, on the key over them, that they need an account, to somebody with none who has had theirs, and each of them says what it is", () => {
-    expect(page.match(/line=\{(?:BOSS_LINE|MENU\.\w+\.line|MENU\[id\]\.line)\} href=\{wall\(/g)).toHaveLength(4);
+  it("says once, under its name, that they need an account, to somebody with none who has had theirs, and is otherwise the page that everybody has", () => {
+    expect(GAMES_NEED_NAME).toBe("All but the pen one need an account. It’s\u00a0free.");
+    expect(page).toContain("const left = walled ? GAMES_NEED_NAME : ");
+    expect(page.match(/line=\{(?:MENU\.\w+\.line|MENU\[id\]\.line)\} href=\{wall\(/g)).toHaveLength(3);
+    expect(page).toMatch(/<BossKey [^>]*href=\{wall\("\/boss"\) \?\? "\/boss"\} \/>/);
     expect(page.match(/\{NEEDS_NAME\}|\? NEEDS_NAME/g)).toHaveLength(1);
-    expect(readFileSync("components/games/BossKey.tsx", "utf8")).toContain("<span className=\"boss-why\">{GAMES_NEED_NAME}</span>");
-    expect(page).toMatch(/\{walled \? <SignKey href=\{signFrom\("\/games"\)\} \/> : <BossKey /);
+    expect(page).not.toMatch(/>[^<]*Put your name on it/);
   });
 });

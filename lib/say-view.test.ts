@@ -1,10 +1,12 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { Pair, Sentence } from "@/components/say/parts";
 import { dayWords } from "./log";
 import { freshState, markIn, sayLists, type Swap, type SwapView } from "./say";
-import { LEAST_PLACES, PLACES, READ_IT, ROOM, againSays, answerSays, around, canRecord, endSays, gapOf, keptAs, keySays, lineSays, notYet, nowTitle, onDay, placesOf, shortHeard, sizeOf, troubleSays, wasSaid, wholeOf, withoutUms, youOn, type Trouble } from "./say-view";
+import { READ_IT, ROOM, againSays, answerSays, around, canRecord, endSays, gapOf, keptAs, keySays, notYet, nowTitle, onDay, shortHeard, sizeOf, troubleSays, wasSaid, wholeOf, withoutUms, youOn, type Trouble } from "./say-view";
 
 const NOW = new Date(2026, 10, 18, 12);
 const ago = (days: number) => new Date(NOW.getTime() - days * 86_400_000).toISOString();
@@ -15,45 +17,19 @@ const view = (times = 0, days = 1): SwapView => { const s = swap(); return { swa
 /** Nothing on these screens may be any of these. */
 const plain = (line: string) => { expect(line).not.toMatch(/—|–|!/); expect(line).not.toMatch(/\b(gym|workout|drill|reps?|training|lexicon|streak|server)\b/i); };
 
-describe("what the line of them says", () => {
+describe("what is over the two halves of the list", () => {
   it("is how many they now say, of all there are", () => {
-    expect(lineSays({ n: 3, m: 10 })).toBe("You say 3 of 10 now");
-    expect(lineSays({ n: 10, m: 10 })).toBe("You say all 10 now");
+    expect([[3, 10], [1, 2], [1, 1], [2, 2], [3, 3], [10, 10]].map(([n, m]) => nowTitle({ n, m }))).toEqual(["You say 3 of 10 now", "You say 1 of 2 now", "You say this now", "You say both now", "You say all 3 now", "You say all 10 now"]);
   });
-  /* a row of dots with nothing standing in it is the riddle Timothy asked about: until one stands there is no line, and the list says what it is for */
-  it("and what is under it says what it is for, before there is one of them to say so", () => {
+  it("and over the rest, that they do not say those yet; before they say any, what they are for", () => {
     expect([notYet(0, 12), notYet(0, 1), notYet(3, 10)]).toEqual(["Next time, say these", "Next time, say this", "Not yet"]);
   });
-  /* two green sticks side by side and nothing else is a pause mark */
-  it("is not there for one phrase or for two, and then the list says it; and it is never said twice", () => {
-    const over = [[3, 10], [1, 2], [2, 2], [1, 1], [3, 3]].map(([n, m]) => [m >= LEAST_PLACES ? lineSays({ n, m }) : null, nowTitle({ n, m })]);
-    expect(over).toEqual([["You say 3 of 10 now", "Yours now"], [null, "You say this now"], [null, "You say both now"], [null, "You say this now"], ["You say all 3 now", null]]);
+  /* Timothy, 25 Dec: "I'm not sure people will get what the dotted lines mean." There were two of them, and neither is there */
+  it("and nothing on the page is a row of dots", () => {
+    expect(readFileSync(join(process.cwd(), "app/say/page.tsx"), "utf8")).not.toMatch(/<Line\b|Places/);
   });
   it("and the key says what pressing it does, whatever is left of today's", () => {
     expect([3, 2, 1, 0].map(keySays)).toEqual(["Say 3 out loud", "Say 2 out loud", "Say it out loud", "Talk for a minute"]);
-  });
-});
-
-describe("a place for each", () => {
-  const lists = (times: number[], learning: number) => sayLists([...times.map((t) => view(t)), ...Array.from({ length: learning }, () => view())], "2026-11-18");
-  it("stands up for one they say, taller for one they say more, and lies down for the rest", () => {
-    const places = placesOf(lists([8, 2], 3));
-    expect(places).toHaveLength(5);
-    expect(places[0].h!).toBeGreaterThan(places[1].h!);
-    expect(places[0].h).toBe(1);
-    expect(places.slice(2).every((p) => p.h === null)).toBe(true);
-  });
-  it("leaves room over one said once: it is not as tall as it gets", () => {
-    expect(placesOf(lists([1], 0))[0].h!).toBeLessThan(0.7);
-  });
-  it("is whose it says it is, in the order the rows are in", () => {
-    const l = lists([2, 1], 2);
-    expect(placesOf(l).map((p) => p.v.swap.key)).toEqual([...l.nowSay, ...l.due, ...l.learning].map((v) => v.swap.key));
-  });
-  it("stands for as much of the line as they say of the list, once there are more than fit", () => {
-    const places = placesOf(lists(Array.from({ length: 50 }, () => 1), 150));
-    expect(places).toHaveLength(PLACES);
-    expect(places.filter((p) => p.h !== null).length / PLACES).toBeCloseTo(0.25, 1);
   });
 });
 

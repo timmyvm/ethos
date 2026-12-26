@@ -27,11 +27,14 @@ describe("what a recording won, over its record", () => {
   const lesson = (counts: (number | null)[], trait: "fillers" | "pause" = "fillers") => ({ title: "The crutch", hue: "pink" as const, counts: lessonCounts(trait, counts) });
   const gold = { title: "That one’s gold", line: "A boss you beat is cut in gold. That’s your first." };
   it("puts why there is one more to do today before anything they won", () => {
-    expect(grooveNote({ ...at, repair: "One more keeps your 5 days", badge, lesson: lesson([7, 7, 4]) })).toEqual({ title: "One more keeps your 5 days", line: "You missed one yesterday. A second today covers it." });
+    expect(grooveNote({ ...at, repair: "One more keeps your 5 days", badge, lesson: lesson([7, 7, 4]) })).toEqual({ title: "One more keeps your 5 days", line: "You missed one yesterday. A second today covers it. And “The crutch” is done." });
+    expect(grooveNote({ ...at, repair: "One more keeps your 5 days", badge })!.line).toBe("You missed one yesterday. A second today covers it.");
   });
-  it("then the rarest thing they won, and only that one", () => {
+  it("then the rarest thing they won, and only that one, but for a lesson that the same recording finished: that is never left unsaid", () => {
     const won = { badge, mastered: { id: "qa", name: "Q&A" }, lesson: lesson([7, 7, 4]), gold };
-    expect(grooveNote({ ...at, ...won })).toEqual({ title: "Ethos 700", line: badge.line, turned: { kind: "badge", id: "seven" } });
+    expect(grooveNote({ ...at, ...won })).toEqual({ title: "Ethos 700", line: `${badge.line} And “The crutch” is done.`, turned: { kind: "badge", id: "seven" } });
+    expect(grooveNote({ ...at, badge })!.line).toBe(badge.line);
+    expect(grooveNote({ ...life(PER_RECORD, 8, 2), lesson: lesson([7, 7, 4]) })!.line).toMatch(/ And “The crutch” is done\.$/);
     expect(grooveNote({ ...at, ...won, badge: null })).toEqual({ title: "Q&A, mastered", line: "Three days at level 3, three stars every time.", turned: { kind: "game", id: "qa" } });
     expect(grooveNote({ ...at, lesson: lesson([7, 7, 4]), gold })).toEqual({ title: "That’s a lesson done", line: "“The crutch”, all three: 7, then 7, then 4 ums and likes.", turned: { kind: "lesson", better: true, hue: "pink" } });
     expect(grooveNote({ ...at, gold })).toEqual(gold);

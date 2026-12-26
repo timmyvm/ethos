@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 
 /*
- * "It sends itself next time you open Ethos", and what opening it is to somebody whose
- * iPhone kept it as it was: coming back to it. Until 25 December only a page that loaded
+ * "I’ll keep trying." It is tried as they come back to Ethos, which to somebody whose
+ * iPhone kept it as it was is no new page, and every five minutes while they look at it. Until 25 December only a page that loaded
  * tried again, so a recording could wait in an app that was opened ten times a day.
  */
 let shown = "visible";

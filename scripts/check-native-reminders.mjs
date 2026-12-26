@@ -491,8 +491,10 @@ for (const theme of ["light", "dark"]) {
     ok("trial: the daily reminder Off clears every daily id and leaves the trial's", ids.length === 1 && ids[0] === 4390 && (await trialCancels(page)).length === 0, JSON.stringify(ids));
     // A tap on the trial's reminder opens Settings, Plan.
     await page.evaluate(() => window.__ln.listeners.localNotificationActionPerformed?.({ actionId: "tap", notification: { id: 4390, extra: { kind: "ethos-trial", url: "/settings/plan" } } }));
-    await page.waitForURL((u) => u.pathname === "/settings/plan", { timeout: 45000 }).catch(() => {});
-    ok("trial: a tap on its reminder opens Settings, Plan", new URL(page.url()).pathname === "/settings/plan", page.url());
+    /* where there is no plan any more, as on this phone, that is the sheet over Settings that says so (#963) */
+    const plan = (u) => u.pathname === "/settings/plan" || (u.pathname === "/settings" && u.searchParams.has("plan"));
+    await page.waitForURL(plan, { timeout: 45000 }).catch(() => {});
+    ok("trial: a tap on its reminder opens Settings, Plan", plan(new URL(page.url())), page.url());
     ok("trial: no page errors beside the daily reminder", errors.length === 0, errors.join(" | "));
     await context.close();
   }

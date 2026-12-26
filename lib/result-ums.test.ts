@@ -40,6 +40,7 @@ describe("what they were", () => {
     expect(whichUms([], 3)).toBe("ums and likes");
     expect(umsWord([f("um", 1), f("like", 2)], 2)).toBe("ums and likes");
     expect(umsWord([f("um", 1)], 1)).toBe("um");
+    expect(umsWord([f("um", 1), f("basically", 2)], 2)).toBe("filler words");
   });
 });
 

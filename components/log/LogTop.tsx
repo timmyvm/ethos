@@ -27,6 +27,9 @@ const ALONG_PX = 4;
 /** Back to now, from the first of them or from the one that is chosen: so long a bar, and never more than half a second for all of it. */
 const RUN = { least: 150, each: 38, most: 520 } as const;
 
+/** Under so many a line of them is no climb yet. */
+const FEW = 5;
+
 /** The line has stood up once this visit. */
 let stood = false;
 
@@ -203,7 +206,8 @@ export function LogTop({ number, caption, back, line, said, tell, chosen = null,
   const drawn = useMemo(() => <Line ref={row} stands bars={heights} to={up} slots={places} hues={hues} best={best} dot="var(--bar-wide)" height="100%" />, [heights, up, places, hues, best]);
 
   return (
-    <section data-look={look} className="log-top">
+    /* with only a few of them the line is no taller than it is wide, on a window that has room for more */
+    <section data-look={look} className="log-top" data-few={n && n < FEW ? "" : undefined}>
       {shown === null ? (
         <div className="log-number"><Skeleton type="" lines={["1.8em"]} /></div>
       ) : (

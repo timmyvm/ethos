@@ -72,13 +72,13 @@ const openRow = async (page, list) => { await page.locator(`[data-say-list='${li
 const takeOff = async (page) => { await page.locator("[data-say-row^='w:']").last().click(); await page.waitForSelector("[data-say-sheet]"); await sleep(900); await page.locator("[data-look='say-off']").click(); await page.getByRole("button", { name: "Take it off", exact: true }).click(); await sleep(1700); };
 
 const SCENES = {
-  page: async ({ page, shot }) => { person(); await go(page, "/say", ".say-line"); await shot("top"); await page.evaluate(() => scrollTo(0, 9999)); await sleep(300); await shot("end"); },
+  page: async ({ page, shot }) => { person(); await go(page, "/say", "[data-say-list='now']"); await shot("top"); await page.evaluate(() => scrollTo(0, 9999)); await sleep(300); await shot("end"); },
   "page-dry": async ({ page, shot }) => { person({ dry: true }); await go(page, "/say", "[data-say-talk]"); await shot(); },
   "page-empty": async ({ page, shot }) => { person({ empty: true }); await go(page, "/say", "main[data-empty]"); await shot(); },
   "page-none-yet": async ({ page, context, shot }) => { await only([["very cold", "freezing"], ["got a hold of", "grasped"], ["a bunch of", "several"], ["really tired", "worn out", null, 0]])(context); await go(page, "/say", "[data-say-list]"); await shot(); },
   "page-one": async ({ page, context, shot }) => { await only([["very cold", "freezing"]])(context); await go(page, "/say", "[data-say-list]"); await shot(); },
-  "page-all": async ({ page, context, shot }) => { await only([["got", "landed"], ["at the end of the day", "in the end"]])(context); await go(page, "/say", ".say-line"); await shot(); },
-  "page-many": async ({ page, context, shot }) => { await only(Array.from({ length: 74 }, (_, i) => [`plain phrase ${i + 1}`, KNOWN[i] ?? `better one ${i + 1}`]))(context); await go(page, "/say", ".say-line"); await shot(); },
+  "page-all": async ({ page, context, shot }) => { await only([["got", "landed"], ["at the end of the day", "in the end"]])(context); await go(page, "/say", "[data-say-list='now']"); await shot(); },
+  "page-many": async ({ page, context, shot }) => { await only(Array.from({ length: 74 }, (_, i) => [`plain phrase ${i + 1}`, KNOWN[i] ?? `better one ${i + 1}`]))(context); await go(page, "/say", "[data-say-list='now']"); await shot(); },
   "page-loading": async ({ page, context, shot }) => { person(); await context.route("**/rest/v1/lexicon**", never); await early(page, "/say"); await shot(); },
   "page-failed": async ({ page, context, shot }) => { person(); await context.route("**/rest/v1/lexicon**", broken); await go(page, "/say", "[role=alert]"); await shot(); },
   "page-offline": async ({ page, context, shot }) => { person(); await context.route("**/rest/v1/**", (r) => r.abort()); await context.addInitScript(() => Object.defineProperty(navigator, "onLine", { get: () => false })); await go(page, "/say", "[role=alert]"); await shot(); },

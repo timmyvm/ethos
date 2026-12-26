@@ -2,7 +2,7 @@
 
 Ethos has been live on speakethos.com since 28 November 2026 and on the App Store in Australia since 19 December. The engine, the daily loop, and streaks and progress have shipped. In the app Apple sells Premium. On the web the paywall is built but checkout is switched off, so nobody can pay there yet. On 23 December every screen was drawn again, on a branch: main still serves the old look.
 
-How to use this file: read it top to bottom. Sections and the lines inside them are in priority order. Each line names an owner ([Timothy], [Claude] or [either]) and a size (S, M or L). Delete a line when it ships, and log each decision in DECISIONS.md (the next free number is #929). The house rules are in CLAUDE.md and are not repeated here: push to main only when Timothy says "push", one batch at a time; work on the session branch; run the look loop on every UI task; read COPY-RULES.md before writing any string; keep the banned words out.
+How to use this file: read it top to bottom. Sections and the lines inside them are in priority order. Each line names an owner ([Timothy], [Claude] or [either]) and a size (S, M or L). Delete a line when it ships, and log each decision in DECISIONS.md (the next free number is #984). The house rules are in CLAUDE.md and are not repeated here: push to main only when Timothy says "push", one batch at a time; work on the session branch; run the look loop on every UI task; read COPY-RULES.md before writing any string; keep the banned words out.
 
 ## The new look: before it goes live, and the day it does
 
@@ -10,6 +10,7 @@ In this order. `STATE.md` says what it is and `docs/duo/plan.md` why.
 
 1. [Timothy] M. **Try the private preview on your phone, and say push.** Vercel makes one of every push to `claude/adoring-faraday-s6l31x`, and it opens only for somebody signed in to Vercel. Nothing goes to main before that word.
 2. [Timothy, then Claude] S. **A yes to one new column in the live database:** `supabase/migrations/0044_voice.sql`. It keeps how loud each part of a recording was, as 48 numbers, so a groove is cut from the voice and not only from the words. No recording already there changes. Nothing breaks without it, but every recording made before it has its groove drawn from the pauses for good, so it is worth having on the first day. After the yes, Claude applies it and has the database read its own shape again, as #839 did for 0043.
+   **And one to eight prices:** `supabase/migrations/0045_things_to_wear.sql`. Eight rows in `shop_prices` and nothing else. The Shop asks for one of them by itself, so the hats, the glasses and the blue vinyl are in it from that minute, with no new version of anything. Until then it shows the four things it has always had.
 3. [Timothy] S. **How many recordings people with no account may make in a day, all of them together.** Everybody now talks before they make an account, so this is how many new people Ethos can meet. Today it is 300 a day and 60 an hour (`guestall` in `lib/rate-limit.ts`) and 240 minutes of audio (`GUEST_MINUTES.all` in `lib/guest-minutes.ts`), and the minutes run out first, at 120 to 240 recordings. Then a new person reads "Recording without an account is full for now." Recommended: 1,000 a day and 200 an hour, with 2,000 minutes beside them, which is about US$50 a day at the very most. An App Review reviewer counts against it too. And one setting only you can reach: Supabase, Authentication, Rate Limits, anonymous sign-ins. It starts at 30 an hour for each address, and so does Ethos's own (`guestip` in `lib/rate-limit.ts`): one classroom on one Wi-Fi goes past both. 150 there and 100 here would hold a class.
 4. [Timothy] S. **Whether recordings by people who never make an account are deleted after 30 days.** Today they are kept until that person deletes them, and Privacy says so. A yes is a sweep like the guest login's (`lib/guest-accounts.ts`) and a new line on Privacy. It deletes real people's recordings, so it is nobody else's to say.
 5. [Timothy] S. **Whether day 1 stays open in the free Log.** It is built that way (`lib/log.ts` `logList`): the first run tells everybody that in three months they can play day one back, and seven days alone would make that untrue. It is one recording more than free used to show. **Claude: yes.**
@@ -21,7 +22,11 @@ In this order. `STATE.md` says what it is and `docs/duo/plan.md` why.
    - one real weekly boss: the check now has to say which point each thing you said was about, and only answers we wrote ourselves have been through it;
    - with no signal: open Ethos once, turn on airplane mode, close it, open it, press Talk and record; then turn the signal on and see it land once;
    - delete a recording and swipe the app away at once; open it again and it should be gone;
-   - the keyboard on your name: does the key stay in sight?
+   - the keyboard on your name: does the key stay in sight, and is the label clear of it?
+   - the games' rooms: the door that turns, the sand, and Hostile's lamp going over to you. On an old phone too: the dark in that room is one big sheet that turns for 0.7 s, and it has only been seen on a computer;
+   - what cannot be opened (a game that opens tomorrow): are its two soft taps one no, or two mistakes?
+   - turn the record on Today, fast, on the phone's own speaker: is the scratch too loud, or too thin? Both dials are `SCRATCH` in `lib/sound.ts`;
+   - Premium's crate, and a sleeve pressed;
    - a reminder, ringing with the app closed;
    - the feel of a key: down under the finger, back up when it lifts. And the record: Talk, Not now, the last Continue home, and a swipe back from the recorder's left edge, where nothing should move;
    - record as a guest, then sign in to an account you already have, by password, by Google and by Apple: the recording should be in that account's Log. It has only met a stand-in for the sign-in server;
@@ -154,8 +159,10 @@ In this order. `STATE.md` says what it is and `docs/duo/plan.md` why.
 
 **Left open by the new look**
 - Crowd noise can only be reached by typing `/rep?mods=crowd`, on Premium. The other three harder settings live in lessons, Speed rush and Q&A; none has a switch.
-- Changing Goal in Settings is saved and changes nothing on any screen. Give it something to do or take it out.
-- Hostile Q&A never tells the server which side they took, and does not send how loud they were, so its groove is drawn from the pauses.
+- Hostile Q&A never tells the server which side they took, so the Log cannot say "you were for it". [Timothy] One field: is it all right to keep? It does not send how loud they were either, so its groove is drawn from the pauses.
+- `spend_coins` checks the price and the coins and not whether the thing is theirs already. The Shop reads that first (#974), and two phones in the same second would still pay twice. One line in the function, in a migration of its own.
+- "Restarts" are counted more fairly on new recordings (#964), and the norm they are measured against still counts a word stumbled over twice as published research does. Fit it to our own recordings once there are a few hundred (docs/percentiles.md).
+- "Like" in "I like it" is counted as a filler. The same kind of fix as #964 would do for it.
 - From the last word of a recording to Today is three to six presses. A tap hurries each, and somebody in a rush will still feel it.
 - A skill picked in Settings, Working on waits until the nine practices they have begun are done, so Today still names the old one. The page says so; it may still look as if the pick did not take.
 - Three states have not been looked at (`docs/duo/audit/CHECKLIST.md`): recording with the camera on, its nudges, and what iOS itself puts up.

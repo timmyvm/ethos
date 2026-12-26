@@ -163,8 +163,19 @@ export function groovesOf(ids: readonly string[], rows: readonly Said[], beaten?
 
 const HUMS = new Set(["um", "uh", "er", "erm", "umm", "uhh", "ah", "hm", "hmm", "mm"]);
 export const isHum = (word: string): boolean => HUMS.has(word.toLowerCase());
-/** What to call the white marks on some recordings: ums if that is all they are, and ums and likes if anything else is among them. Nobody has been told that a filler is an um, so a count never says it. */
-export function markWord(rows: readonly Pick<Said, "fillers">[], n: number): string {
-  if (rows.every((r) => (r.fillers ?? []).every((f) => isHum(f.word)))) return n === 1 ? "um" : "ums";
-  return n === 1 ? "um or like" : "ums and likes";
+/**
+ * What to call some of them: by the words that are in them, and by no other. "ums" where that is
+ * all they are, "ums and likes" where there are both, "likes" where there is nothing else; and
+ * where somebody's own word is among them (basically, you know) they are filler words, because
+ * "7 ums and likes" over "3 um, 3 basically, 1 like" was a count that could not count. Which they
+ * were stands beside it wherever there is room (lib/result-ums.ts `whichUms`).
+ */
+export function fillerWord(words: readonly string[], n: number): string {
+  const rest = words.filter((w) => !isHum(w)), one = n === 1;
+  if (!rest.length) return one ? "um" : "ums";
+  if (rest.some((w) => w.toLowerCase() !== "like")) return one ? "filler word" : "filler words";
+  if (rest.length === words.length) return one ? "like" : "likes";
+  return one ? "um or like" : "ums and likes";
 }
+/** The same of the white marks on some recordings. */
+export const markWord = (rows: readonly Pick<Said, "fillers">[], n: number): string => fillerWord(rows.flatMap((r) => (r.fillers ?? []).map((f) => f.word)), n);

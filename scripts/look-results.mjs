@@ -155,7 +155,7 @@ const WALKS = {
   /* what they were asked to change yesterday, "um" so many times, and what he says came of it (lib/carried-cue.ts) */
   cue: { asked: 5, answers: "2 “um” down from 5" },
   /* no better at that one: what did get better is said in its place */
-  "cue-again": { asked: 2, answers: "More clean pauses 1.8 to 2.9 a minute" },
+  "cue-again": { asked: 2, answers: "More clean pauses after a full sentence, 1.8 to 2.9 a minute" },
   /* a better phrase they had saved, said (lib/say.ts proofIn): the fixtures' "making the habit small" is in this one */
   proof: { say: true },
   /* and each other advice he has, heard twice: a pause in the middle, stops nobody stopped at, and too fast */

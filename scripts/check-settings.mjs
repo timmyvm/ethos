@@ -64,7 +64,7 @@ for (const [label, theme] of [["Dark", "dark"], ["System", "system"], ["Light", 
 
 /* ------------------------------------------------------------ the questions */
 for (const [at, label, says, is] of [
-  ["/settings/practice/daily", /^3/, /^That.s four and a half hours of you talking by /, async () => String(await kept("ethos.daily")) === "3"],
+  ["/settings/practice/daily", /^3/, /^That.s four and a half hours of you talking\.$/, async () => String(await kept("ethos.daily")) === "3"],
   /* the one picked goes first, and what they had said before stays behind it (lib/next-practice.ts withFocus) */
   ["/settings/practice/focus", /I rush/, /^I.ll clock your words a minute\.$/, async () => JSON.stringify((await kept("ethos.onboarding")).answers.pains) === '["rushing","fillers"]'],
   ["/settings/practice/goal", /Hold a room/, /^The slides are the easy half\.$/, async () => (await kept("ethos.onboarding")).answers.goal === "present"],

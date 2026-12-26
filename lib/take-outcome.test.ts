@@ -33,14 +33,14 @@ describe("a take kept on this device", () => {
       const o = out({ status, tries: 4 });
       expect(o.cause).toBe(status === 503 ? "down" : "server");
       expect(o.title).toBe("Your 0:41 is safe");
-      expect(o.body).toBe("My end is having trouble. It sends itself next time you open Ethos.");
+      expect(o.body).toBe("My end is having trouble. I’ll keep trying.");
       expect(o.tap).toEqual({ kind: "send", label: "Send it now", disabled: false });
       expect(o.links.map((l) => l.label)).toEqual(["Record a new one"]);
     }
     /* nobody answered: that may as well have been their signal */
     for (const o of [out({ status: 200, tries: 1 }), out({ status: 0, tries: 4 })]) {
       expect(o.cause).toBe("server");
-      expect(o.body).toBe("That didn’t go through. It sends itself next time you open Ethos.");
+      expect(o.body).toBe("That didn’t go through. I’ll keep trying.");
       expect(o.body).not.toContain(MY_END);
     }
   });

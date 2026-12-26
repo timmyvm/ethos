@@ -9,35 +9,10 @@ import { markIn, nowSays, saidBetter, saidOn, timesUsed, type LineCheck, type Sa
 import { STOPWORDS } from "./thesaurus";
 import { curly } from "./typeset";
 
-/* ----------------------------------------------------------- the line of them */
+/* ------------------------------------------------------- the list, and its key */
 
-/** What the line says, over it: how many of them have stood up. There is no line until one has. */
-export const lineSays = ({ n, m }: Pick<SayLists, "n" | "m">): string => `You say ${n === m ? `all ${m}` : `${n} of ${m}`} now`;
-
-export interface Place<V extends SwapView = SwapView> {
-  /** whose place it is */
-  v: V;
-  /** how tall its bar stands, nought to one; null is a dot, for one they do not say yet */
-  h: number | null;
-}
-/** As many places as a thumb can tell apart, and as the smallest phone has room for. */
-export const PLACES = 48;
-/**
- * A place for each: a bar for one they now say, as tall as the times they have said it, and a
- * dot for one they do not say yet. More than fit, and as much of the line stands as they say of
- * the list.
- */
-export function placesOf<V extends SwapView>(lists: Pick<SayLists<V>, "nowSay" | "due" | "learning">): Place<V>[] {
-  const top = Math.max(4, ...lists.nowSay.map((v) => timesUsed(v.uses)));
-  const all: Place<V>[] = [...lists.nowSay, ...lists.due, ...lists.learning].map((v) => ({ v, h: nowSays(v) ? 0.42 + 0.58 * (Math.max(1, timesUsed(v.uses)) / top) : null }));
-  return all.length <= PLACES ? all : Array.from({ length: PLACES }, (_, i) => all[Math.floor((i * all.length) / PLACES)]);
-}
-
-/** Fewer than this is no line: one bar is a stick, and two side by side are a pause mark. Then the list says it, over its rows. */
-export const LEAST_PLACES = 3;
-
-/** The two halves of the list. The line over them has said that they say these now, so under it the first half is only theirs; and where every one of them is, there is no first half to name. Until they say one of them there is only the other, and it says what it is for. */
-export const nowTitle = ({ n, m }: Pick<SayLists, "n" | "m">): string | null => (m >= LEAST_PLACES ? (n === m ? null : "Yours now") : n === 1 ? "You say this now" : "You say both now");
+/** The two halves of the list. The first is under how many of them they now say, of all there are, which is the only place it is said: a row of bars and dots over it was one more thing to work out (Timothy, 25 Dec, "I'm not sure people will get what the dotted lines mean"). Until they say one of them there is only the other half, and it says what it is for. */
+export const nowTitle = ({ n, m }: Pick<SayLists, "n" | "m">): string => `You say ${n < m ? `${n} of ${m}` : m === 1 ? "this" : m === 2 ? "both" : `all ${m}`} now`;
 export const notYet = (n: number, m: number): string => (n > 0 ? "Not yet" : m === 1 ? "Next time, say this" : "Next time, say these");
 
 /** The key at the foot: today's few, or where there is none left today, a recording, which is what makes one of them theirs. */

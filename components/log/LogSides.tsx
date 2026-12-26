@@ -186,7 +186,7 @@ export const LogSides = memo(function LogSides({ view, at, onMonth }: { view: Lo
   if (view === "games") {
     if (stuckGames) body = <ErrorState className="log-stuck" {...stuckGames} {...wentWrong("Your games")} where="the Log’s games" onRetry={games.retry} />;
     else if (games.reading) { top = { look: "games", number: null, caption: null, line: null, tell: NOTHING }; body = <GamesGhost />; }
-    else if (!played.length) body = <LogEmpty title="No games yet" body="How each one went ends up here." pose="peek"><KeyLink href="/games">Go to Games</KeyLink></LogEmpty>;
+    else if (!played.length) body = <LogEmpty title="No games yet" body="How each one went ends up here." pose="asleep"><KeyLink href="/games">Go to Games</KeyLink></LogEmpty>;
     else {
       const { number, is, back } = gamesCaption(played);
       top = { look: "games", number, caption: { is, news: null }, back, line: gamesBars, said: `${played.length === 1 ? "One bar, for your first game" : `A bar for each of your ${played.length} games`}. ${number} ${is}`, tell: tellGames, chosen: from, onChoose: goTo };

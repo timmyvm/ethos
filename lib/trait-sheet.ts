@@ -191,36 +191,41 @@ const HAS_BEST = new Set<SkillKey>(["fillers", "repairs", "pace"]);
 /** How far under the lowest of them the floor is, and how low a bar may be before it is a dot again. */
 const UNDER = 0.35;
 const LEAST = 0.09;
+/** Where a line that has no best stands, and half as much over it and under it as there is. */
+const MIDDLE = (1 + LEAST) / 2;
+/** Words a minute, right in the middle of what is easy to follow. */
+const EASIEST = (PACE_ZONE.lo + PACE_ZONE.hi) / 2;
 
 interface Reading { id: string; at: string; v: number }
 /** What each recording says of a skill, leaving out the ones that cannot. `kept` measured something, all of it. */
 const readingsOf = (key: SkillKey, kept: readonly RepNumbers[]): Reading[] => kept.flatMap((r) => { const v = readingOf(key, r); return v === null ? [] : [{ id: r.id, at: r.created_at, v }]; });
 /**
  * How tall each is, 0 to 1, and taller is better whatever is counted: ums and restarts are
- * the other way up, and pace is how near it is to the stretch that is easy to follow. So every
+ * the other way up, and pace is how near it is to the middle of what is easy to follow. So every
  * line in the app climbs as somebody gets better. Past `places` it is all of them in as many
  * steps, as the Log has it (lib/log.ts `shareOut`): the longer somebody has practised, the
  * more of how far they have come is in each.
  *
  * Where there is a best, the top is that: a bar that touches it is a recording without one
- * um. The rest stand on a floor a little under the lowest of them, and never under nothing at
- * all, so what is seen is what changed: twenty two recordings at 60 to 64 new words in a
- * hundred were one block of the same bar. One of those by itself has nothing to be held
- * against, and is half way up.
+ * um. (Anywhere from 130 to 160 words a minute is as good as another and scores the same; but
+ * drawn so, somebody whose pace is always good had a flat wall for a line, and nothing of theirs
+ * in it. So the bars say how near each was to the middle of that.) Where there is none, they
+ * stand round the middle of the line, so what is seen is what changed: twenty two recordings
+ * at 60 to 64 new words in a hundred were one block of the same bar, and then a row of stubs.
+ * One of those by itself has nothing to be held against, and is half way up.
  */
 export function barsOf(key: SkillKey, all: readonly number[], places = Math.max(all.length, 2)): number[] {
   /* each is turned the right way up before some of them are put together: one far too fast and one far too slow are not a good one between them */
-  const ups = shareOut(all.map((v) => upOf(key, v)), places).map(mean);
+  const ups = shareOut(all.map((v) => (key === "pace" ? -Math.abs(v - EASIEST) : upOf(key, v))), places).map(mean);
   if (!ups.length) return [];
-  const lo = Math.min(...ups);
-  const span = Math.max(REACH[key], Math.max(...ups) - lo);
+  const lo = Math.min(...ups), hi = Math.max(...ups);
+  const span = Math.max(REACH[key], hi - lo);
   if (HAS_BEST.has(key)) {
     const floor = Math.min(lo - span * UNDER, -REACH[key] * (1 + UNDER));
     return ups.map((u) => Math.max(LEAST, 1 - u / floor));
   }
   if (ups.length < 2) return [0.5];
-  const floor = Math.max(0, lo - span * UNDER);
-  return ups.map((u) => Math.max(LEAST, Math.min(1, (u - floor) / (lo + span - floor))));
+  return ups.map((u) => MIDDLE + ((u - (lo + hi) / 2) / span) * (1 - LEAST));
 }
 
 /** One skill all the way: what every recording there has been says of it, the oldest first, and when the first of those was. */

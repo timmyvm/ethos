@@ -153,12 +153,12 @@ export const PHONE_ASKS = "Your phone asks you next. You can say no there.";
 
 /** Three months of it, from today: a minute is a groove, and forty five of them fill a record (lib/record.ts PER_RECORD, held by the test). */
 const MONTHS_3 = 90, A_RECORD = 45;
-/** What ninety minutes, and twice and three times that, are called. He says how long it is, and never how many records: nobody has met one yet. */
+/** What ninety minutes, and twice and three times that, are called. He says how long it is, and never how many records: nobody has met one yet. By when is on the record's label, under the number it is about, because one minute is chosen as the page opens and whoever goes straight on never hears him say it. */
 const HOURS: Record<Daily, string> = { 1: "an hour and a half", 2: "three hours", 3: "four and a half hours" };
-export function inThreeMonths(minutes: Daily, now: Date): { minutes: number; records: number; say: string } {
+export function inThreeMonths(minutes: Daily, now: Date): { minutes: number; records: number; by: string; say: string } {
   const all = minutes * MONTHS_3;
-  const by = new Date(now.getFullYear(), now.getMonth(), now.getDate() + MONTHS_3).toLocaleDateString("en-AU", { day: "numeric", month: "long" });
-  return { minutes: all, records: all / A_RECORD, say: `That’s ${HOURS[minutes]} of you talking by ${by.replace(" ", "\u00a0")}.` };
+  const by = new Date(now.getFullYear(), now.getMonth(), now.getDate() + MONTHS_3).toLocaleDateString("en-AU", { day: "numeric", month: "short" });
+  return { minutes: all, records: all / A_RECORD, by: `by\u00a0${by.replace(" ", "\u00a0")}`, say: `That’s ${HOURS[minutes]} of you talking.` };
 }
 /** What the key says to it, which is the answer. */
 export const aDay = (minutes: Daily): string => `${minutes} minute${minutes > 1 ? "s" : ""} a day`;

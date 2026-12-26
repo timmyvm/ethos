@@ -72,8 +72,8 @@ const OLD: readonly [RegExp, string][] = [
   [/\btraits?\b|\bdimensions?\b/i, "skill"],
   /* Hostile Q&A keeps its name, and what its opening is called with it */
   [/(?<!Hostile )\bQ&A\b/i, "Interrupted"],
-  /* a count says what it counted: nobody has been told that a filler is an um */
-  [/(?:\bN|\d|\bno|\bmore)(?: fewer)? fillers?\b/i, "ums and likes"],
+  /* a count says what it counted: nobody has been told that a filler is an um. "7 filler words" is what they are called everywhere, and is said where one of them is neither an um nor a like */
+  [/(?:\bN|\d|\bno|\bmore)(?: fewer)? fillers?\b(?! words?\b)/i, "ums and likes"],
   [/\brun it back\b/i, "Say it again"],
   /* free only ever means no money */
   [/\bfree (?:tomorrow|again|on (?:mon|tues|wednes|thurs|fri|satur|sun)day)\b(?<!play it free.*)|\bnot open yet\b/i, "Opens tomorrow"],

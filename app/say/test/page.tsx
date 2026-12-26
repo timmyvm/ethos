@@ -35,6 +35,7 @@ import { Tick } from "@/components/press/icons";
 import { still } from "@/components/press/still";
 import { LeaveSheet } from "@/components/rep/LeaveSheet";
 import { RecordKey, UnderKey } from "@/components/rep/Minute";
+import { Desk } from "@/components/rep/Room";
 import { Stage } from "@/components/rep/Stage";
 import { OneLine, Sentence } from "@/components/say/parts";
 import { useMoment, useMoments, type Ask } from "@/components/say/useMoments";
@@ -241,6 +242,7 @@ function Aloud({ queue, takes, online, onLeave }: { queue: SayItem[] | null; tak
   const says = title ?? (wrong ? troubleSays(wrong, rests && backAt(rests, new Date()).replace(/^at /, "")) : phase === "checking" ? LISTENING : READ_IT);
   return (
     <Flow ref={flow} data-live={live || take.state === "opening" ? "" : undefined}>
+      <Desk on={phase === "ask" && !mic} />
       <div hidden data-say-walk={take.blocked ? "blocked" : live ? "recording" : (wrong ?? phase)} data-say-result={answered ? phase : undefined} />
       {mic ? <MicBlocked {...mic} onAgain={take.start} onLeave={leave} leaveLabel={BACK} /> : (
         <>

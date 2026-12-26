@@ -36,7 +36,6 @@ import { arriveStep, crossTo, leaveAt, leaveFoot } from "@/components/press/carr
 import { Choices, type Option } from "@/components/press/Choices";
 import { Flow } from "@/components/press/Flow";
 import { Walk, type WalkStep } from "@/components/press/Walk";
-import { TermsLine } from "@/components/TermsLine";
 import { AGE_BANDS, AGE_REPLY, FLOOR_REPLY, GOALS, LEVELS, PAINS, PAINS_FULL, UNSURE } from "@/content/portfolio";
 import { readGuest, walkedAlready } from "@/lib/account-gate";
 import { AGE_FLOOR, markUnderAge, readUnderAge } from "@/lib/age-gate";
@@ -440,11 +439,8 @@ export function FirstRun() {
             {phone.inside ? <p><b>Better in your own browser.</b> Open it from the •••&nbsp;menu, and your answers come too.</p> : null}
             {/* said before the first one and not after it: nobody likes a wall they were not told of */}
             {account ? null : <p className="posters-free"><Sentences>{FREE_ONE}</Sentences></p>}
-            {phone.inside
-              ? <p>A machine scores it, not a person. You can delete it.</p>
-              /* three of them run on, two of them have a line each */
-              : <p>{phone.micOpen ? <Sentences>A machine scores it, not a person. You can delete it.</Sentences> : `Your ${phone.word} will ask to use the mic. A machine scores it, not a person. You can delete it.`}</p>}
-            <TermsLine doing="recording" />
+            {/* who hears it, that it can be deleted and what they agree to are on the sheet that comes next (components/AiConsentGate.tsx): this is the page where somebody is most nervous, and it was six lines of it */}
+            {phone.micOpen || phone.inside ? null : <p>Your {phone.word} will ask to use the mic.</p>}
           </Posters>
         ),
         ...(opening?.at === "stuck" || opening?.at === "offline" ? { cta: "Try again", up: opening.tries } : { cta: "Let’s hear it", busy: opening?.at === "coming" || opening?.at === "slow" }),

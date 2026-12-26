@@ -132,6 +132,9 @@ describe("the stars at rest", () => {
     expect(restGoal({ ...m(20, 0, 1), fillers: [...said("um", 19), ...said("like", 1)] })?.text).toBe("20 ums and likes. Under 12 for the next star");
     expect(restGoal({ ...m(4, 0, 2), fillers: said("like", 4) })?.text).toBe("4 likes. Under 4 for the next star");
     expect(restGoal({ ...m(4, 1, 2), fillers: said("um", 4) })?.text).toBe("5 ums and restarts. Under 4 for the next star");
+    /* and names nothing that is not in it */
+    expect(restGoal({ ...m(7, 0, 2), fillers: [...said("um", 3), ...said("basically", 3), ...said("like", 1)] })?.text).toBe("7 filler words. Under 4 for the next star");
+    expect(restGoal({ ...m(4, 1, 2), fillers: [...said("um", 2), ...said("you know", 2)] })?.text).toBe("5 filler words and restarts. Under 4 for the next star");
     expect(restGoal(m(0, 4, 2))?.text).toBe("4 restarts. Under 4 for the next star");
     /* one that was so short that the next takes none at all */
     expect(restGoal({ ...m(1, 0, 2, 10), fillers: said("um", 1) })?.text).toBe("1 um. The next star takes none");

@@ -8,7 +8,7 @@
  * and a breath after.
  */
 
-import { isHum } from "./life";
+import { fillerWord, isHum } from "./life";
 import type { FillerHit, Word } from "./metrics";
 import { SLOTS } from "@/components/press/sentence";
 
@@ -57,18 +57,16 @@ export function whichUms(fillers: readonly Pick<FillerHit, "word">[] | null | un
   return `${some.map(([w, n]) => `${n}\u00a0${w.replace(/ /g, "\u00a0")}`).join(", ")}${rest ? ` and ${rest}\u00a0more` : ""}`;
 }
 
-/** The same in one word or two, where there is room for no more: "um", "ums", "ums and likes". */
+/** The same in one word or two, where there is room for no more: "um", "ums and likes", "filler words". A row that kept how many and not which says the two everybody says. */
 export function umsWord(fillers: readonly Pick<FillerHit, "word">[] | null | undefined, count: number): string {
-  if (!fillers?.length || !fillers.every((f) => isHum(f.word))) return count === 1 ? "um or like" : "ums and likes";
-  return count === 1 ? "um" : "ums";
+  return fillers?.length ? fillerWord(fillers.map((f) => f.word), count) : count === 1 ? "um or like" : "ums and likes";
 }
 
-/** Everything the stars count, in the words that are true of these: "ums", "ums and likes", "ums, likes and restarts", "restart". */
+/** Everything the stars count, in the words that are true of these: "ums", "ums and likes", "ums, likes and restarts", "filler words and restarts", "restart". */
 export function slipsWord(fillers: readonly Pick<FillerHit, "word">[] | null | undefined, ums: number, restarts: number): string {
-  const one = ums + restarts === 1, s = one ? "" : "s", all = fillers ?? [];
-  const said = !ums ? [] : all.length && all.every((f) => isHum(f.word)) ? [`um${s}`] : all.length && all.every((f) => f.word.toLowerCase() === "like") ? [`like${s}`] : one ? ["um or like"] : ["ums", "likes"];
-  const kinds = [...said, ...(restarts ? [`restart${s}`] : [])];
-  return kinds.length < 2 ? (kinds[0] ?? "ums and likes") : `${kinds.slice(0, -1).join(", ")} and ${kinds[kinds.length - 1]}`;
+  const said = ums ? umsWord(fillers, ums + restarts) : "", again = `restart${ums + restarts === 1 ? "" : "s"}`;
+  if (!restarts) return said || "ums and likes";
+  return !said ? again : `${said.replace(" and ", ", ")} and ${again}`;
 }
 
 /** which place on the line a second of the recording has */

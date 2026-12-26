@@ -373,10 +373,10 @@ for (const size of [[390, 844], [320, 568]]) {
         const fill = svg ? getComputedStyle(svg.querySelector("path")).fill : null;
         return { bg: cs.backgroundColor, color: cs.color, fill, label: el.textContent.trim(), font: parseFloat(cs.fontSize), svgH: svg?.getBoundingClientRect().height ?? 0, h: el.getBoundingClientRect().height };
       });
-      /* one of a set (components/auth/Way.tsx): the page's own ground with an outline, and only the mark is Apple's, in black */
+      /* one of a set (components/auth/Way.tsx): the paper every second key is on, which Apple allows (a button's background may go with the app's own), and only the mark is Apple's, in black, which it may not be anything but */
       const beside = await googleBtn(page).evaluate((el) => { const cs = getComputedStyle(el), m = el.querySelector(".way-mark").getBoundingClientRect(), r = el.getBoundingClientRect(); return { bg: cs.backgroundColor, color: cs.color, font: parseFloat(cs.fontSize), h: r.height, mark: Math.round((m.left + m.right) / 2 - r.left) }; }).catch(() => null);
       const mark = await appleBtn(page).evaluate((el) => { const m = el.querySelector(".way-mark").getBoundingClientRect(); return Math.round((m.left + m.right) / 2 - el.getBoundingClientRect().left); });
-      ok(`${s.name} ${size[0]}: its logo black, on the page's own ground, in light`, look.bg === "rgb(255, 255, 255)" && look.fill === "rgb(0, 0, 0)", JSON.stringify(look));
+      ok(`${s.name} ${size[0]}: its logo black, on the same paper as the others, in light`, look.bg === beside.bg && look.bg === "rgb(248, 240, 229)" && look.fill === "rgb(0, 0, 0)", JSON.stringify(look));
       ok(`${s.name} ${size[0]}: "Continue with Apple", and Google's beside it is the same key: its face, its words, its height, and its mark in the same place`, look.label === "Continue with Apple" && !!beside && beside.bg === look.bg && beside.color === look.color && beside.font === look.font && beside.h === look.h && beside.mark === mark, JSON.stringify({ look, beside, mark }));
       const room = await appleBtn(page).evaluate((el) => {
         const r = el.getBoundingClientRect();

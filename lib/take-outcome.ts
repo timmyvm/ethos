@@ -291,7 +291,7 @@ export function takeOutcome(p: {
         ? account ? `${lead} I can score again ${when}.` : lead
         : `${lead} ${ONLY_HERE}. It sends ${when}.`
       : held
-        ? `${lead} It sends itself next time you open Ethos.`
+        ? `${lead} I’ll keep trying.`
         : `${lead} ${ONLY_HERE} and send it again later.`;
     /* A new take cannot score either, so there is no Record here, and the way out is the cross. */
     return kept(
@@ -309,5 +309,5 @@ export function takeOutcome(p: {
   }
   /* a 503 is scoring switched off, which to them is the same as a 5xx through the whole of the ladder */
   const why = p.status >= 500 ? MY_END : NOT_THROUGH;
-  return onceAgreed(kept(p.status === 503 ? "down" : "server", held ? `${why} It sends itself next time you open Ethos.` : `${why} ${stay}`, send(), [recordNew]));
+  return onceAgreed(kept(p.status === 503 ? "down" : "server", held ? `${why} I’ll keep trying.` : `${why} ${stay}`, send(), [recordNew]));
 }

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type Re
 import { Key } from "@/components/press/Key";
 import { art } from "@/components/press/art";
 import { useOverlayClose } from "@/components/ui/Overlay";
+import { TermsLine } from "@/components/TermsLine";
 import { SheetPage } from "@/components/ui/SheetPage";
 import {
   AI_CONSENT_COPY,
@@ -24,6 +25,7 @@ import { haptic } from "@/lib/haptics";
 import { isNativeApp } from "@/lib/native";
 import { openOver } from "@/lib/open-over";
 import { flushOutbox } from "@/lib/outbox-flush";
+import { phoneUser } from "@/lib/phone-session";
 import { useBackFrom } from "@/lib/use-back-from";
 
 /**
@@ -32,7 +34,10 @@ import { useBackFrom } from "@/lib/use-back-from";
  * right before iOS's mic prompt. Mounted by the segment layouts:
  *
  *  - `first` (app/welcome/FirstRun.tsx): on the way from the topic to the microphone,
- *    and either answer goes on to it.
+ *    and either answer goes on to it. What somebody with no account agrees to by recording,
+ *    and that a machine scores it, stand here and not on the page before it, where they were
+ *    five lines of small print under the two topics. Every guest's recording passes this
+ *    sheet before it goes anywhere: here, or after Stop (`recorder`).
  *  - `recorder` (app/rep/layout.tsx): asks after Stop, before anything goes
  *    (lib/rep-outbox.ts), and that there is something to ask is found out while
  *    they talk. The page they stop on makes room for the sheet, comes to rest,
@@ -131,6 +136,8 @@ export function AiConsentGate({ place }: {
 
   if (!asking) return null;
   const where = asking;
+  /* nobody with an account: that was agreed to as it was made */
+  const terms = where === "first" || (where === "recorder" && phoneUser()?.is_anonymous !== false);
   return (
     <SheetPage
       id="consent"
@@ -164,13 +171,19 @@ export function AiConsentGate({ place }: {
             </li>
           ))}
         </ul>
-        <Small>{where === "words" ? `${AI_CONSENT_COPY.wordToo} ` : null}{AI_CONSENT_COPY.first} {AI_CONSENT_COPY.close}</Small>
+        {terms ? (
+          <div className="ask-terms">
+            <p>{AI_CONSENT_COPY.first} {AI_CONSENT_COPY.close}</p>
+            <p>{AI_CONSENT_COPY.machine}</p>
+            <TermsLine doing="recording" />
+          </div>
+        ) : <Small>{where === "words" ? `${AI_CONSENT_COPY.wordToo} ` : null}{AI_CONSENT_COPY.first} {AI_CONSENT_COPY.close}</Small>}
       </div>
     </SheetPage>
   );
 }
 
-/** The last line of it, and where the rest is. */
+/** The last line of it, and where the rest is. With the Terms under it, that line leads there. */
 function Small({ children }: { children: ReactNode }) {
   return (
     <p className="text-caption text-pretty text-ink-2">

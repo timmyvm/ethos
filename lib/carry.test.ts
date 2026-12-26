@@ -43,7 +43,7 @@ describe("the words of the topic, on their way between two sizes", () => {
 /* A game's card is the cover of the room it is played in (components/press/PictureKey.tsx, components/rep/Room.tsx). */
 describe("the cover of a card", () => {
   let now = 0;
-  const card = { getBoundingClientRect: () => at(16, 400, 84, 84) } as unknown as Element;
+  const card = { querySelector: () => null, getBoundingClientRect: () => at(16, 400, 84, 84) } as unknown as Element;
   beforeEach(() => {
     now = 0;
     vi.stubGlobal("performance", { now: () => now });

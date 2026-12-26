@@ -169,7 +169,7 @@ describe("somebody with recordings and no account", () => {
     expect(src("components/you/useYou.ts")).toMatch(/is \? readAccountState\(\)\.then\(\(a\) => \{ if \(a\?\.pendingEmail\) setAsked\(emailAsked\(\) \?\? /);
   });
   it("has one key, and it does what it says: the name's own page, or the same letter again, a minute after the last one", () => {
-    expect(who).toMatch(/<KeyLink href=\{`\$\{NAME_PAGE\}\?next=\/you`\} className="mt-5">Keep it<\/KeyLink>/);
+    expect(who).toMatch(/<KeyLink href=\{`\$\{NAME_PAGE\}\?next=\/you`\} className="mt-5">Create an account<\/KeyLink>/);
     expect(who).toMatch(/await createAccount\(asked\.email, "", "\/you"\)/);
     expect(who).toMatch(/useSecondsLeft\(from \+ AGAIN_MS\)/);
     expect(who).toMatch(/<Counting left=\{left\}>Send it again<\/Counting>/);

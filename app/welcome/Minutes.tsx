@@ -49,7 +49,7 @@ export function Minutes({ label, minutes, skill, now, onPick }: { label: string;
 }
 
 function Records({ minutes, skill, now }: { minutes: Daily | null; skill: TraitId; now: Date }) {
-  const { minutes: all, records } = minutes ? inThreeMonths(minutes, now) : { minutes: 0, records: 1 };
+  const { minutes: all, records, by } = minutes ? inThreeMonths(minutes, now) : { minutes: 0, records: 1, by: "" };
   const gold = records - 1;
   /** how many were out before this answer: they set out, or come back, one after another from there. The first of them anybody sees are simply there. */
   const was = useRef(gold);
@@ -62,7 +62,7 @@ function Records({ minutes, skill, now }: { minutes: Daily | null; skill: TraitI
   }, [gold]);
   return (
     <div className="records-room" data-gap-stage="">
-      <div className="records" style={{ "--gold": gold } as CSSProperties} role="img" aria-label={all ? `${all} minutes` : "A record"}>
+      <div className="records" style={{ "--gold": gold } as CSSProperties} role="img" aria-label={all ? `${all} minutes ${by}` : "A record"}>
         {Array.from({ length: MOST }, (_, i) => {
           const k = MOST - i;
           /* on the way out the nearest goes first, and on the way back the furthest */
@@ -71,7 +71,7 @@ function Records({ minutes, skill, now }: { minutes: Daily | null; skill: TraitI
         })}
         <span className="record-front">
           <Vinyl skill={skill} />
-          <span className="record-label">{all ? <><b><RollNumber text={String(all)} value={all} /></b><span>minutes</span></> : null}</span>
+          <span className="record-label">{all ? <><b><RollNumber text={String(all)} value={all} /></b><span>minutes<br />{by}</span></> : null}</span>
         </span>
       </div>
     </div>

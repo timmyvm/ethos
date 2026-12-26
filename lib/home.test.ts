@@ -169,8 +169,8 @@ describe("where the topic was", () => {
     expect(doneWords(null).line).toBe("It goes on the record once it’s sent.");
     expect(doneWords({ seconds: 63, groove: 14 }, { quiet: true })).toEqual({ title: "That’s today done", line: null });
   });
-  it("says what the record is for, to a guest who has had their one", () => {
-    expect(signWords()).toEqual({ title: "Put your name on it", line: "The next one needs an account. It keeps your first one too." });
+  it("says what the next one takes, to a guest who has had their one, and leaves the line about their name to the page behind it", () => {
+    expect(signWords()).toEqual({ title: "The next one needs an account", line: "It’s free, and it keeps your first one too." });
   });
   it("keeps to the copy rules", () => {
     for (const w of [doneWords({ seconds: 63, groove: 1 }), doneWords({ seconds: 63, groove: 45 }), doneWords(null), signWords()]) { reads(w.title, w.line!); expect(w.title).not.toMatch(/\.$/); }
@@ -237,8 +237,10 @@ describe("once they have spoken: how many ums there were", () => {
     expect(todayWords(said("now", { fillers: ums(7), duration_s: 87.9 }), first, true)).toEqual({ title: "7 ums today", line: "Your 1:27, word for word" });
     expect(todayWords(said("now", { fillers: ums(1) }), null, true).title).toBe("1 um today");
     expect(todayWords(said("now"), null, true)).toEqual({ title: "Not one um today", line: "Your 1:00, word for word" });
-    /* a "like" among them, and they are not all ums (lib/life.ts markWord) */
-    expect(todayWords(said("now", { fillers: ums(7, "like") }), first, true).title).toBe("7 ums and likes today");
+    /* a "like" among them, and they are not all ums; and nothing is named that is not in it (lib/life.ts fillerWord) */
+    expect(todayWords(said("now", { fillers: [...ums(6), ...ums(1, "like")] }), first, true).title).toBe("7 ums and likes today");
+    expect(todayWords(said("now", { fillers: ums(7, "like") }), first, true).title).toBe("7 likes today");
+    expect(todayWords(said("now", { fillers: [...ums(3), ...ums(3, "basically"), ...ums(1, "like")] }), first, true).title).toBe("7 filler words today");
     for (const [n, word] of [[38, "like"], [138, "um"], [0, "like"]] as const) for (const alone of [true, false]) readsRow(todayWords(said("now", { fillers: ums(n, word) }), said("first", { fillers: ums(141, "like") }), alone));
   });
   it("says last time, not today, when there have been two today", () => {

@@ -13,6 +13,10 @@ import {
   type OutboxRep,
 } from "./rep-outbox";
 
+/* Whether this phone knows already that the yes is missing. No, unless a test says so: then what the server answers is what is held here. */
+const waits = vi.hoisted(() => ({ now: false }));
+vi.mock("./ai-consent", async (own) => ({ ...(await own<typeof import("./ai-consent")>()), waitsForYes: async () => waits.now }));
+
 function rep(fields: Record<string, string> = {}): OutboxRep {
   return {
     id: newOutboxId("l1-baseline"),
@@ -98,7 +102,7 @@ describe("sendWithRetry", () => {
       "fetch",
       vi.fn().mockResolvedValue(jsonResponse(200, { repId: null }))
     );
-    // With a session, an unstored rep is a server-side failure: keep it.
+    // With a session, an unstored recording is a server-side failure: keep it.
     expect((await sendWithRetry(new FormData(), "token")).settled).toBe(false);
     vi.stubGlobal(
       "fetch",
@@ -355,8 +359,15 @@ describe("sendWithRetry and the yes to the AI services", () => {
     const m = new Map<string, string>();
     return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
   };
+  /** A page's two stores, under both names it has for each. */
+  const stores = () => {
+    const both = { localStorage: memory(), sessionStorage: memory() };
+    vi.stubGlobal("window", both);
+    for (const [name, s] of Object.entries(both)) vi.stubGlobal(name, s);
+  };
   let offAsk: (() => void) | null = null;
   afterEach(() => {
+    waits.now = false;
     offAsk?.();
     offAsk = null;
     vi.unstubAllGlobals();
@@ -381,6 +392,38 @@ describe("sendWithRetry and the yes to the AI services", () => {
     expect(out.ok && out.settled).toBe(true);
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(fetchMock.mock.calls[1][1].body).toBe(form);
+  });
+
+  it("asks before the first byte where the phone knows that there is no yes: the recording goes up once", async () => {
+    const { onAiConsentAsk } = await import("./ai-consent");
+    waits.now = true;
+    const order: string[] = [];
+    offAsk = onAiConsentAsk(async (where) => { order.push(where); return true; });
+    vi.stubGlobal("fetch", vi.fn(async () => { order.push("sent"); return jsonResponse(200, { repId: "r1" }); }));
+    const out = await sendWithRetry(replayForm(rep()), async () => "token", undefined, undefined, () => {});
+    expect(order).toEqual(["recorder", "sent"]);
+    expect(out.ok && out.settled).toBe(true);
+  });
+
+  it("and Not now sends nothing at all: the take is kept, and says what it needs", async () => {
+    const { onAiConsentAsk } = await import("./ai-consent");
+    waits.now = true;
+    offAsk = onAiConsentAsk(async () => false);
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const out = await sendWithRetry(replayForm(rep()), async () => "token", undefined, undefined, () => {});
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(out).toMatchObject({ ok: false, status: 428, settled: false, data: { aiConsent: true } });
+  });
+
+  it("is not asked first by what nobody is watching: that is left to who sends it", async () => {
+    const { onAiConsentAsk } = await import("./ai-consent");
+    waits.now = true;
+    const ask = vi.fn(async () => true);
+    offAsk = onAiConsentAsk(ask);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(refused()));
+    await sendWithRetry(replayForm(rep()), async () => "token", undefined, 1);
+    expect(ask).not.toHaveBeenCalled();
   });
 
   it("Not now leaves the 428 as the answer: one send, nothing more, the take unsettled", async () => {
@@ -414,7 +457,7 @@ describe("sendWithRetry and the yes to the AI services", () => {
   });
 
   it("a page that already holds the yes (no session: this device's) sends again once, with its header", async () => {
-    vi.stubGlobal("window", { localStorage: memory(), sessionStorage: memory() });
+    stores();
     window.localStorage.setItem("ethos.aiConsent", "1");
     const fetchMock = vi.fn().mockResolvedValueOnce(refused()).mockResolvedValueOnce(jsonResponse(200, { repId: null }));
     vi.stubGlobal("fetch", fetchMock);
@@ -431,7 +474,7 @@ describe("sendWithRetry and the yes to the AI services", () => {
       forced.push(!!force);
       return force ? "fresh" : "stale";
     };
-    vi.stubGlobal("window", { localStorage: memory(), sessionStorage: memory() });
+    stores();
     window.localStorage.setItem("ethos.aiConsent", "1");
     const fetchMock = vi.fn().mockResolvedValueOnce(refused()).mockResolvedValueOnce(jsonResponse(200, { repId: "r1" }));
     vi.stubGlobal("fetch", fetchMock);
@@ -479,7 +522,9 @@ describe("the ladder the wait reads", () => {
     const heard: boolean[] = [];
     const off = ladder.subscribe(() => heard.push(ladder.get().sending));
     const out = sendWithRetry(replayForm(rep()), "t", undefined, undefined, () => {});
-    await Promise.resolve();
+    /* from the press, before anything has gone: it may still be finding out whether it has their yes */
+    expect(ladder.get().sending).toBe(true);
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
     expect(ladder.get().sending).toBe(true);
     answer(jsonResponse(200, { repId: "r1" }));
     await out;
@@ -605,7 +650,11 @@ describe("a watched take that lands after its screen was left", () => {
   });
 
   it("reads a take's length off its envelope, and none off a missing one", () => {
-    expect(envelopeSeconds(JSON.stringify({ rate: 20, levels: Array(680).fill(0.2) }))).toBe(34);
+    const long = (samples: number) => envelopeSeconds(JSON.stringify({ rate: 20, levels: Array(samples).fill(0.2) }));
+    expect(long(680)).toBe(34);
+    /* 25 Dec: "Your 0:10 is safe" on the recorder, and "Your 0:11 recording is safe" on Today, of the same one */
+    expect(long(212)).toBe(10);
+    expect(long(1198)).toBe(60);
     expect(envelopeSeconds(null)).toBeNull();
     expect(envelopeSeconds("not json")).toBeNull();
   });

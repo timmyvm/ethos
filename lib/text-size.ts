@@ -31,7 +31,8 @@
  *  - change while the app is open. It is read when the page loads; a
  *    new text size is followed the next time Ethos opens. Changing the
  *    viewport of a running page is the part of this that iOS has broken
- *    before, and it is not needed.
+ *    before, and it is not needed: the switch in Settings opens its page
+ *    again (`openAgain`).
  *
  * In the iPhone app the scale is locked where it lands (Timothy, 17 Dec,
  * #832): the tag adds `maximum-scale` at the same scale and
@@ -77,18 +78,7 @@ export function textZoom(bodyPx: number, deviceWidth: number): number {
 }
 
 /** The iPhone app's user agent, as lib/native.ts `inEthosShell` reads it. */
-export const APP_AGENT = /\bEthosApp\//;
-
-/** What the app adds to the tag: the scale held where the text size put it. */
-export function zoomLock(zoom: number): string {
-  return `, maximum-scale=${zoom}, user-scalable=no`;
-}
-
-/** The viewport tag's content for a zoom; `app` locks the scale (the iPhone app only). */
-export function viewportFor(zoom: number, app = false): string {
-  const base = zoom > 1 ? `initial-scale=${zoom}, viewport-fit=cover` : VIEWPORT_PLAIN;
-  return app ? base + zoomLock(zoom > 1 ? zoom : 1) : base;
-}
+const APP_AGENT = /\bEthosApp\//;
 
 /**
  * The boot script. Writes the page's one viewport tag, and says the zoom
@@ -105,8 +95,10 @@ export const textSizeBootScript = `
   var plain = '${VIEWPORT_PLAIN}';
   var content = plain, zoom = 1, app = false;
   try { app = ${APP_AGENT}.test((window.navigator && window.navigator.userAgent) || ''); } catch (e) {}
+  var p = {};
+  /* storage blocked throws at its name, and the phone's text is no smaller for it */
+  try { p = JSON.parse(localStorage.getItem('ethos.prefs')||'{}') || {}; } catch (e) {}
   try {
-    var p = JSON.parse(localStorage.getItem('ethos.prefs')||'{}');
     if (p.followTextSize !== false && window.CSS && CSS.supports && CSS.supports('font','-apple-system-body')) {
       var probe = document.createElement('span');
       probe.style.cssText = 'font:-apple-system-body;position:absolute;visibility:hidden;pointer-events:none';
@@ -150,7 +142,7 @@ export function appliedTextZoom(): number {
  * Apple device, which is the one place `-apple-system-body` means
  * anything.
  */
-export function textSizeFollowed(): boolean {
+function textSizeFollowed(): boolean {
   try {
     return typeof CSS !== "undefined" && CSS.supports("font", "-apple-system-body");
   } catch {
@@ -158,24 +150,48 @@ export function textSizeFollowed(): boolean {
   }
 }
 
+/** What this phone's text size asks of Ethos, whether or not it is being followed: nothing, bigger words, or bigger words on a phone that has no room for them. */
+export type AskedText = "no" | "grows" | "narrow";
+export const askedTextOf = (bodyPx: number, deviceWidth: number): AskedText => (textZoom(bodyPx, deviceWidth) > 1 ? "grows" : bodyPx > BODY_DEFAULT_PX * ZOOM_FLOOR && deviceWidth <= MIN_LAYOUT_WIDTH ? "narrow" : "no");
+
 /**
- * The zoom this phone's text size asks for, whether or not Ethos is
- * following it: what the boot script applies with the switch on. 1
- * where the text is at its default or under, where the phone has no
- * room to spare, and where the browser cannot say. Settings shows its
- * row only where this is over 1: a switch that could change nothing is
- * not offered (#446).
+ * The same, of the phone in their hand. Settings has a row only where it is
+ * not "no": a switch that could change nothing is not offered (#446), and one
+ * somebody has reason to look for says why it cannot.
  */
-export function askedTextZoom(): number {
-  if (typeof document === "undefined" || !textSizeFollowed()) return 1;
+export function askedText(): AskedText {
+  if (typeof document === "undefined" || !textSizeFollowed()) return "no";
   try {
     const probe = document.createElement("span");
     probe.style.cssText = "font:-apple-system-body;position:absolute;visibility:hidden;pointer-events:none";
     document.documentElement.appendChild(probe);
     const body = parseFloat(getComputedStyle(probe).fontSize);
     probe.remove();
-    return textZoom(body, Math.min(window.screen.width, window.screen.height));
+    return askedTextOf(body, Math.min(window.screen.width, window.screen.height));
   } catch {
-    return 1;
+    return "no";
   }
+}
+
+/** In the address of a page that opens itself again: how far down the glass what was pressed stood. */
+const STOOD = "stood";
+
+/**
+ * Opens this page again in the size it asks for now. A fresh address and never
+ * a reload: a browser gives a page it loads again the zoom it had, and a page
+ * laid out anew under the old zoom hangs off the edge of the phone.
+ */
+export function openAgain(pressed: Element | null): void {
+  const to = new URL(window.location.href);
+  to.searchParams.set(STOOD, String(Math.round((pressed?.getBoundingClientRect().top ?? 0) * appliedTextZoom())));
+  window.location.replace(to);
+}
+
+/** And once it has: what was pressed is as far down the glass as it was, and the address is the page's own. */
+export function cameBack(pressed: Element | null): void {
+  const at = new URL(window.location.href), stood = Number(at.searchParams.get(STOOD));
+  if (!at.searchParams.has(STOOD)) return;
+  at.searchParams.delete(STOOD);
+  window.history.replaceState(window.history.state, "", at);
+  if (pressed && Number.isFinite(stood)) window.scrollBy(0, pressed.getBoundingClientRect().top - stood / appliedTextZoom());
 }

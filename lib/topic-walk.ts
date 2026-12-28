@@ -1,29 +1,23 @@
 /**
- * The reroll's memory (#473): Today's "Another topic" and "Spin again"
- * walk the whole pool before any topic comes back.
+ * The swap key's memory (#473): Another topic, on Today, walks the whole pool
+ * before any topic comes back.
  *
- * The roulette drew at random and excluded only the topic on screen, so
- * with twenty topics a few spins brought the same ones round again. The
- * test said so in three voices ("it kept cycling over the same ones",
- * "I always get the same few when rerolling", "it needed more
- * prompts").
- *
- * This is the games' `drawFresh` (lib/games.ts) applied to what was
+ * A draw at random brings the same few round again ("I always get the
+ * same few when rerolling"), so this is the games' `drawFresh` (lib/games.ts) applied to what was
  * SHOWN rather than what was answered: a topic the person has not been
  * shown in this walk comes first, and once every topic in their pool has
  * been, a new walk starts that never opens on one of the last
  * `RECENT_TOPICS`. The games read their memory from stored recordings;
- * a spin stores nothing, so this one lives on the device, in
+ * a swap stores nothing, so this one lives on the device, in
  * localStorage beside the app's other per-device memories (`ethos.*`,
  * emptied with the rest when the account is deleted). A cleared or
  * private browser starts a new walk, which is all it costs.
  *
- * What is remembered is what was on screen: the topic Today's card
- * showed when the roulette opened, and each topic the wheel landed on.
- * The candidates that flash past mid-spin are not draws and are not
- * remembered (`useReel`'s `pass`, components/Reel.tsx).
+ * What is remembered is what was on screen, and nothing that went past on
+ * the way.
  */
 
+import { phoneStore } from "./store";
 import { TOPICS, type Topic } from "./topics";
 
 export const TOPIC_WALK_KEY = "ethos.topics.seen";
@@ -31,9 +25,9 @@ export const TOPIC_WALK_KEY = "ethos.topics.seen";
 /**
  * Never one of the last this many shown, even where one walk turns into
  * the next. A walk never runs dry before it is done while every pool is
- * at least twice this (the school pool is 362 since #481). Kept at 20
- * rather than grown with the pool: it only guards the turn between
- * walks, and a walk of 365 is a long way from one.
+ * at least twice this. Kept at 20 rather than grown with the pool: it
+ * only guards the turn between walks, and a walk of nearly four hundred
+ * is a long way from one.
  */
 export const RECENT_TOPICS = 20;
 
@@ -49,8 +43,8 @@ export const NO_WALK: TopicWalk = { walk: [], recent: [] };
 /**
  * The next topic: one this walk has not shown and none of the recent
  * ones; with the walk done, any but the recent ones (a new walk); and
- * never `exclude`, the topic on screen. `rand` is injected, as `spin`
- * and `drawFresh` take it. The fallbacks after the first two only reach
+ * never `exclude`, the topic on screen. `rand` is injected, as
+ * `drawFresh` takes it. The fallbacks after the first two only reach
  * a pool smaller than twice `RECENT_TOPICS`, which no shipped pool is.
  */
 export function drawTopic(
@@ -77,7 +71,7 @@ export function drawTopic(
 /**
  * The memory once `id` has been on screen. A walk that already holds
  * every topic in `pool` is done, and `id` opens the next one. A set, so
- * a spin stays one pass over the pool at 365 rather than one per topic.
+ * a swap stays one pass over the pool rather than one per topic.
  */
 export function shown(memory: TopicWalk, id: string, pool: readonly Topic[]): TopicWalk {
   const walked = new Set(memory.walk);
@@ -110,8 +104,7 @@ export function cleanWalk(v: unknown): TopicWalk {
 
 export function readWalk(): TopicWalk {
   try {
-    if (typeof localStorage === "undefined") return NO_WALK;
-    const raw = localStorage.getItem(TOPIC_WALK_KEY);
+    const raw = phoneStore.getItem(TOPIC_WALK_KEY);
     return raw ? cleanWalk(JSON.parse(raw)) : NO_WALK;
   } catch {
     return NO_WALK;
@@ -119,32 +112,19 @@ export function readWalk(): TopicWalk {
 }
 
 export function writeWalk(w: TopicWalk): void {
-  try {
-    if (typeof localStorage === "undefined") return;
-    localStorage.setItem(TOPIC_WALK_KEY, JSON.stringify({ v: 1, walk: w.walk, recent: w.recent }));
-  } catch {
-    /* No storage: the next spin is drawn without the memory, as before. */
-  }
+  phoneStore.setItem(TOPIC_WALK_KEY, JSON.stringify({ v: 1, walk: w.walk, recent: w.recent }));
 }
 
+/** One for the reel to go past or to stop on (components/Reel.tsx). Nothing has been shown by it yet. */
+export const drawFor = (pool: readonly Topic[], not: string | null, rand: () => number = Math.random): Topic => drawTopic(pool, readWalk(), not, rand);
+
 /**
- * The reroll, on this device: `onScreen` (the card's topic, or the one
- * the wheel last landed on) counts as seen, the next is drawn from what
- * is left of the walk, and it is remembered as shown. The wheel's own
- * last landing is already the newest shown, so only a topic the memory
- * has not just recorded (the card's) is added: noted twice, the last of
- * a walk would open the next one too.
+ * It has stopped on `now`, where `before` stood: both have been shown on this device. The last
+ * one shown is already the newest in the memory, so `before` is only added where the memory has
+ * not just noted it: noted twice, the last of a walk would open the next one too.
  */
-export function nextTopic(
-  pool: readonly Topic[],
-  onScreen: string | null,
-  rand: () => number = Math.random
-): Topic {
+export function noteShown(pool: readonly Topic[], before: string | null, now: string): void {
   let memory = readWalk();
-  if (onScreen && memory.recent[0] !== onScreen && pool.some((t) => t.id === onScreen)) {
-    memory = shown(memory, onScreen, pool);
-  }
-  const next = drawTopic(pool, memory, onScreen, rand);
-  writeWalk(shown(memory, next.id, pool));
-  return next;
+  if (before && memory.recent[0] !== before && pool.some((t) => t.id === before)) memory = shown(memory, before, pool);
+  writeWalk(shown(memory, now, pool));
 }

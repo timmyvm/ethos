@@ -27,7 +27,7 @@
 import { fillerSpans, type FillerHit, type Word } from "./metrics";
 import { SET_PHRASES, STOPWORDS, VAGUE_BIGRAMS, VAGUE_SET, wordKey } from "./thesaurus";
 
-export type WordMark = "filler" | "vague" | "repeat" | null;
+type WordMark = "filler" | "vague" | "repeat" | null;
 
 export interface TranscriptUnit {
   kind: "word";
@@ -54,7 +54,7 @@ export interface TranscriptUnit {
   inSentence: number;
 }
 
-export interface TranscriptGap {
+interface TranscriptGap {
   kind: "gap";
   text: string;
 }

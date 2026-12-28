@@ -8,6 +8,8 @@ import type { OutboxRep } from "./rep-outbox";
  */
 let store: OutboxRep[] = [];
 let me: { userId: string; token: string } | null = null;
+/** Whose session is on the phone where the auth client will not hand it over: its token ran out, and there is no signal to renew it. */
+let lapsed: string | null = null;
 const ensureSession = vi.fn(async () => "minted-token");
 
 vi.mock("./supabase-browser", () => ({
@@ -18,6 +20,10 @@ vi.mock("./supabase-browser", () => ({
   sessionToken: async () => me?.token ?? (ensureSession.mock.calls.length ? "minted-token" : null),
 }));
 
+/** What the phone knows of their yes to the AI services: they have said it, but where a test says otherwise. */
+let unasked = false;
+vi.mock("./ai-consent", async (real) => ({ ...(await real<typeof import("./ai-consent")>()), waitsForYes: async () => unasked }));
+vi.mock("./phone-session", async (real) => ({ ...(await real<typeof import("./phone-session")>()), phoneAccount: () => me?.userId ?? lapsed }));
 vi.mock("./rep-outbox", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./rep-outbox")>()),
   outboxAll: async () => [...store].sort((a, b) => a.createdAt - b.createdAt),
@@ -28,10 +34,15 @@ vi.mock("./rep-outbox", async (importOriginal) => ({
     store = [...store.filter((r) => r.id !== rep.id), rep];
     return true;
   },
+  outboxOne: async (id: string) => store.find((r) => r.id === id) ?? null,
+  outboxNote: async (id: string, note: Partial<OutboxRep>) => {
+    store = store.map((r) => (r.id === id ? { ...r, ...note } : r));
+  },
 }));
 
 const { flushOutbox, sendWaiting, comingOfAge, MIN_AGE_MS } = await import("./outbox-flush");
-const { takeLandings, markInFlight, clearInFlight, ladder } = await import("./rep-outbox");
+const { takeLandings, markInFlight, clearInFlight, holdOnScreen, ladder, stillTheOutbox, whatCame } = await import("./rep-outbox");
+const { localDayKey, readScoredLeft } = await import("./scored-left");
 
 const calls: { auth: string | null }[] = [];
 function held(id: string, owner?: string | null, ageMs = 60_000): OutboxRep {
@@ -48,6 +59,8 @@ function held(id: string, owner?: string | null, ageMs = 60_000): OutboxRep {
 beforeEach(() => {
   store = [];
   me = null;
+  lapsed = null;
+  unasked = false;
   calls.length = 0;
   ensureSession.mockClear();
   vi.stubGlobal(
@@ -168,7 +181,7 @@ describe("the outbox flush and a recording the server refuses", () => {
 
 /*
  * The review's should-fix: offline at Stop, back online 10 s later, and
- * the row on Today said "Sends itself when you're online" while the
+ * the row on Today said "Sends itself when you’re online" while the
  * flush skipped the take for being under 20 s old and nothing tried
  * again. A skipped take now names the moment it comes of age.
  */
@@ -205,7 +218,21 @@ describe("a take too young for the flush is flushed when it comes of age", () =>
 });
 
 describe("the outbox flush and the yes to the AI services", () => {
-  it("stops at a 428, counts no try and keeps every take, however old", async () => {
+  /* "Nothing goes until you agree." */
+  it("sends nothing at all of somebody's who has not said yes, and it goes the next time once they have", async () => {
+    me = { userId: "user-a", token: "token-a" };
+    unasked = true;
+    store = [held("a", "user-a"), held("b", "user-a")];
+    await flushOutbox();
+    expect(calls).toEqual([]);
+    expect(store).toHaveLength(2);
+    expect(store.every((r) => r.attempts === undefined && r.lastTriedAt === undefined)).toBe(true);
+    unasked = false;
+    await flushOutbox();
+    expect(store).toEqual([]);
+  });
+
+  it("told so only by the server, it stops at the first 428, counts no try and keeps every take, however old", async () => {
     me = { userId: "user-a", token: "token-a" };
     const old = 30 * 86_400_000;
     store = [{ ...held("a", "user-a", old), attempts: 9 }, held("b", "user-a", old)];
@@ -251,6 +278,25 @@ describe("the outbox flush says what landed", () => {
     ]);
     // Said once.
     expect(takeLandings()).toEqual([]);
+  });
+
+  it("knows what is left of today's scored recordings before anybody hears of it (loop-6)", async () => {
+    const kept = new Map<string, string>([["ethos.scored.left", JSON.stringify({ uid: "user-a", day: localDayKey(new Date()), left: 3 })]]);
+    vi.stubGlobal("localStorage", { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) });
+    try {
+      const answer = (body: object) => vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ repId: "r-a", ...body }), { status: 200 })));
+      store = [held("a", "user-a")];
+      answer({ judged: { ran: true, unlimited: false, remaining: 2, capped: false, counted: true } });
+      await flushOutbox();
+      expect(readScoredLeft()?.left).toBe(2);
+      /* the server had it already, and says nothing of the day: three left would be one too many */
+      store = [held("b", "user-a")];
+      answer({ duplicate: true });
+      await flushOutbox();
+      expect(readScoredLeft()).toBeNull();
+    } finally {
+      vi.stubGlobal("localStorage", undefined);
+    }
   });
 
   it("reports a take it lets go, and whether no speech was heard in it", async () => {
@@ -300,7 +346,84 @@ describe("Send it now, on a waiting take", () => {
     expect(calls).toHaveLength(0);
   });
 
+  it("with a token that ran out and no signal, their own is still theirs: the tap has an answer, and nobody else's moves", async () => {
+    me = null;
+    lapsed = "user-a";
+    store = [held("mine", "user-a"), held("theirs", "user-b")];
+    expect(await sendWaiting("mine")).toMatchObject({ kind: "stop", status: 0 });
+    expect(await sendWaiting("theirs")).toBeNull();
+    expect(ensureSession).not.toHaveBeenCalled();
+    expect([calls, store.length]).toEqual([[], 2]);
+  });
+
   it("a take already gone (it landed meanwhile) is nothing to send", async () => {
     expect(await sendWaiting("gone")).toBeNull();
+  });
+});
+
+/* What two readers of the code found on 25 December. */
+describe("the outbox flush and what is no longer to be sent", () => {
+  const sent: string[] = [];
+  const answers = (after?: (id: string) => void, status = 200) =>
+    vi.stubGlobal("fetch", vi.fn(async (_to: string, init: RequestInit) => {
+      const id = String((init.body as FormData).get("clientId"));
+      sent.push(id);
+      after?.(id);
+      return new Response(JSON.stringify(status === 200 ? { repId: `r-${id}` } : {}), { status });
+    }));
+  beforeEach(() => { sent.length = 0; me = { userId: "user-a", token: "token-a" }; });
+
+  it("never sends one that was deleted while another was on its way", async () => {
+    store = [held("older", "user-a", 90_000), held("newer", "user-a", 60_000)];
+    answers((id) => { if (id === "older") store = store.filter((r) => r.id !== "newer"); });
+    await flushOutbox();
+    expect(sent).toEqual(["older"]);
+  });
+  it("nor puts one back that was deleted while it failed", async () => {
+    store = [held("mine", "user-a")];
+    answers(() => { store = []; }, 500);
+    await flushOutbox();
+    expect(store).toEqual([]);
+  });
+  it("starts nothing more once all of them are about to be deleted, and the delete waits for the one on its way", async () => {
+    store = [held("one", "user-a", 90_000), held("two", "user-a", 60_000)];
+    let over: (() => void) | null = null;
+    answers((id) => { if (id === "one") void stillTheOutbox().then((o) => { over = o; }); });
+    await flushOutbox();
+    expect(sent).toEqual(["one"]);
+    expect(over).not.toBeNull();
+    over!();
+    await flushOutbox();
+    expect(sent).toEqual(["one", "two"]);
+  });
+  it("leaves the one that a page is standing on to that page", async () => {
+    store = [held("shown", "user-a")];
+    answers();
+    const letGo = holdOnScreen("shown");
+    await flushOutbox();
+    expect(sent).toEqual([]);
+    letGo();
+    await flushOutbox();
+    expect(sent).toEqual(["shown"]);
+  });
+  it("tells who asks what came of one that was on its way already", async () => {
+    vi.stubGlobal("window", new EventTarget());
+    store = [held("going", "user-a")];
+    let came: Promise<unknown> | null = null;
+    answers(() => { came = whatCame("going"); });
+    await flushOutbox();
+    expect(await came).toMatchObject({ id: "going", repId: "r-going" });
+    expect(await whatCame("nobody")).toBeNull();
+    vi.unstubAllGlobals();
+  });
+  it("sends nothing at a look while a limit stands, and all of it when the app opens or the signal is back", async () => {
+    store = [held("full", "user-a")];
+    vi.stubGlobal("fetch", vi.fn(async () => { sent.push("full"); return new Response(JSON.stringify({ retryAfterS: 3600 }), { status: 429 }); }));
+    await flushOutbox();
+    await flushOutbox(true);
+    await flushOutbox(true);
+    expect(sent).toHaveLength(1);
+    await flushOutbox();
+    expect(sent).toHaveLength(2);
   });
 });

@@ -20,13 +20,6 @@ export type MatchAnswer = "too_low" | "about_right" | "too_high";
 
 export const MATCH_ANSWERS: readonly MatchAnswer[] = ["too_low", "about_right", "too_high"];
 
-/**
- * 0020's answers ("Did this score match how it felt?"). Still in the
- * table and in the report, never written again: an old one reopens as
- * no answer, since it answered a different question.
- */
-export type OldMatchAnswer = "yes" | "roughly" | "no";
-
 export function isMatchAnswer(v: unknown): v is MatchAnswer {
   return typeof v === "string" && (MATCH_ANSWERS as readonly string[]).includes(v);
 }
@@ -151,7 +144,7 @@ export interface SnapshotInput {
  * and the camera's when it scored. Numbers only and flat, so the row
  * stays small (0020 caps it at 4000 bytes) and a later change to the
  * engine cannot rewrite what the tester was looking at. The question is
- * asked on the debrief's last step, after the score and the numbers, so
+ * asked on the last screen of the results, after the score and the numbers, so
  * every number here was on screen; `seen` says whether the answer came
  * on results or later from the Log.
  */
@@ -195,7 +188,7 @@ export function scoreSnapshot(
 export type ScoreSnapshot = ReturnType<typeof scoreSnapshot>;
 
 /** The stored recording's columns a snapshot reads (lib/client-data.ts RepRow). */
-export interface StoredForSnapshot {
+interface StoredForSnapshot {
   ethos_index: number | null;
   stars: number;
   wpm: number;
@@ -314,7 +307,7 @@ function merged<R extends FeedbackRow>(older: R, newer: R): R {
  * said. Saves of one recording merge: how it felt, waiting, rides with
  * the answer after the score. An older value never replaces a newer one.
  */
-export type PendingMatches<R extends FeedbackRow = FeedbackRow> = Record<string, R>;
+type PendingMatches<R extends FeedbackRow = FeedbackRow> = Record<string, R>;
 
 export function withPending<R extends FeedbackRow>(map: PendingMatches<R>, row: R): PendingMatches<R> {
   const had = map[row.client_id];

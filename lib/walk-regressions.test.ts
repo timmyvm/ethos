@@ -1,8 +1,9 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ScoringStage } from "@/components/rep/ScoringStage";
+import { Topic } from "@/components/rep/Minute";
+import { Reading } from "@/components/rep/Reading";
+import { repSource } from "./test-stubs/rep-source";
 
 /*
  * What the games work moved on screens that are not a game (the
@@ -12,57 +13,34 @@ import { ScoringStage } from "@/components/rep/ScoringStage";
  * source, since the walk renders only in a browser; the browser repros
  * (verify-today f1, f2, f3) measured the same on the build.
  */
-const page = readFileSync("app/rep/page.tsx", "utf8");
+const page = repSource();
 
-describe("the last step's closing", () => {
-  /* Was "stands at a section's distance only for a level opened or a
-     game mastered" (today F1): the closing was a card, and a card under
-     "Records broken" kept the stack's 12px. Since #423 (Timothy, 6 Nov)
-     no closing is a card: every one is the closing note, the take's
-     last word, at a section's distance for every recording alike, so
-     nothing a game round does can move another recording's ending. */
-  /* #427: the closing is the last word of the door's sheet. Every
-     section there, the closing included, stands at the same distance
-     from the one above it, drawn by RepResult's "detail", so nothing a
-     game round does can move another recording's ending. */
-  it("is the same note at the same distance for every recording, game or not", () => {
-    const at = page.indexOf("closing: closingNow ? ");
-    expect(at).toBeGreaterThan(0);
-    const wrapper = page.slice(at, at + 80);
-    expect(wrapper).toContain("<ClosingNote moment={closingNow} />");
-    expect(wrapper).not.toContain("ladder?.moment ?");
-    expect(page).toMatch(/const closingNow = ladder\?\.moment \?\? closing;/);
-    const detail = readFileSync("components/RepResult.tsx", "utf8");
-    expect(detail).toContain('<div key={k} data-sheet-section={k} className={i === 0 ? "" : "mt-7"}>');
+describe("the wait after one he cut in on", () => {
+  /* A round's or a lesson's: they are the places this phone wrote down as he did it, so none is there that did not happen. */
+  it("has the print of his paw where he did, and none where he did not", () => {
+    expect(page).toMatch(/cuts=\{waitRef\.current\?\.cutIns \?\? \[\]\}/);
+    const wait = (over: Partial<Parameters<typeof Reading>[0]>) => renderToStaticMarkup(createElement(Reading, { levels: [0.2, 0.5, 0.1], seconds: 30, ...over }));
+    expect(wait({})).not.toContain("cut-print");
+    const game = wait({ cuts: [14.5] });
+    expect(game.match(/class="cut-print"/g)).toHaveLength(1);
+    /* 14.5 of 30 seconds, in the middle of the four places of the line's forty eight it has to itself */
+    expect(game).toMatch(/class="cut-print"[^>]*--from:21"/);
   });
 });
 
-describe("the scoring wait on a take that is not a game", () => {
-  it("passes the wave only a game round's cut-ins", () => {
-    expect(page).toMatch(/cutIns=\{waitTicks\(\{ gameId, cutIns: waitNow\?\.cutIns \?\? \[\] \}\)\}/);
-    expect(page).not.toMatch(/cutIns=\{waitNow\?\.cutIns \?\? \[\]\}/);
-  });
-
-  it("draws a plain wave with no ticks, at the baseline's foot", () => {
-    const html = renderToStaticMarkup(
-      createElement(ScoringStage, { levels: [0.2, 0.5, 0.1], seconds: 30, cutIns: [] })
-    );
-    expect(html).not.toContain("bg-ink");
-    expect(html).toContain("-mx-1 -mt-1 pb-4");
-    const game = renderToStaticMarkup(
-      createElement(ScoringStage, { levels: [0.2, 0.5, 0.1], seconds: 30, cutIns: [14.5], fact: "Demos cut in at 0:14." })
-    );
-    expect(game).toContain("bg-ink");
-    expect(game).toContain("-mx-1 -mt-1 pb-6");
-  });
-});
-
-describe("the recording card's words on Record", () => {
-  const card = readFileSync("components/rep/TopicCard.tsx", "utf8");
-
-  it("fade in only when the question is revealed, never on No notes' swap", () => {
-    expect(card).toMatch(/if \(!compact \|\| !reveal\) return;/);
-    expect(card).toMatch(/reveal = false,/);
-    expect(page).toMatch(/reveal=\{config\.revealOnRecord\}/);
+describe("the topic's words on Record", () => {
+  it("change in place: whatever else could stand there keeps its room, so nothing under them moves", () => {
+    expect(page).toMatch(/room=\{\[ask\.topic\]\}/);
+    const long = "Tell me about a time you led without being asked", minute = "That’s your minute. Finish your point.";
+    const drawn = (now: string) => renderToStaticMarkup(createElement(Topic, { children: now, room: [long], tip: "One thing", tipRoom: ["One thing", minute] }));
+    for (const now of ["From memory now", long]) {
+      const [, room = "", seen = ""] = /<div class="invisible" aria-hidden="true">(.*?)<\/div>(<div.*)$/.exec(drawn(now)) ?? [];
+      /* everything that can come to stand there is in the room that is kept, out of sight and out of the page's reading */
+      const words = room.replace(/<[^>]*>/g, "");
+      for (const could of [now, long, "One thing", minute]) expect(words, `${now}: ${could}`).toContain(could);
+      /* and what is there now is there once */
+      expect(seen.match(new RegExp(now, "g")), now).toHaveLength(1);
+      expect(seen).not.toContain(minute);
+    }
   });
 });

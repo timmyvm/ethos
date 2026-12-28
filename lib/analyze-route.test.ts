@@ -15,6 +15,7 @@ vi.mock("@/lib/db", () => {
   removeRepAudio: vi.fn(async () => {}),
   findRepByClientId: vi.fn(async () => null),
   getUserFromAuthHeader,
+  supabaseAdmin: vi.fn(() => null),
   // The route reads the four-way answer; tests that set a user through
   // getUserFromAuthHeader get it as "user" here.
   resolveAuthHeader: vi.fn(async (h: string | null) => {
@@ -102,6 +103,7 @@ import { computeMetrics } from "@/lib/metrics";
 import { substanceColumns } from "@/lib/rep-substance";
 import { reportJudged, type JudgedPause } from "@/lib/pause-quality";
 import { PAUSE_RULES, rulesNote } from "@/lib/pause-rules";
+import { RESTART_RULES } from "./restarts";
 import { SHAPED_TAKE, whisperTake } from "@/lib/__fixtures__/whisper-take";
 
 function post(form: FormData | null): Promise<Response> {
@@ -126,7 +128,7 @@ const WORDS =
   "So um my name is Tim and I am building a speech coach called Ethos " +
   "which measures the fillers pauses and pace in every rep you record";
 
-// A realistic rep: enough varied speech to clear the substance gate, so
+// A realistic recording: enough varied speech to clear the substance gate, so
 // the coach layer actually runs. A six-word fixture is (correctly) not
 // scorable any more.
 const FIXTURE = {
@@ -141,7 +143,7 @@ const FIXTURE = {
   raw: {},
 };
 
-/** Nothing said: zero fillers, clean pace, and no rep to score. */
+/** Nothing said: zero fillers, clean pace, and no recording to score. */
 const EMPTY_FIXTURE = {
   text: "I don't know. I don't know. I don't know. I don't know.",
   durationS: 60,
@@ -207,7 +209,7 @@ function meterRow(start: MeterState) {
   return () => row;
 }
 
-/** A rep good enough to be judged, with the coach layer stubbed out. */
+/** A recording good enough to be judged, with the coach layer stubbed out. */
 function coachedFixture() {
   const dim = {
     score: 60,
@@ -386,8 +388,8 @@ describe("POST /api/analyze", () => {
   /* #562: words that sound like someone thinking of harming themselves
      are never rewritten. The take is scored as any other; only its
      "Say this instead" goes, from the reply and from the row. */
-  it("drops the upgrade, and only the upgrade, when the words sound like self-harm", async () => {
-    const heavy = { ...FIXTURE, text: `${FIXTURE.text} Some days I want to kill myself.` };
+  it.each(["Some days I want to kill myself.", "Some days I want to, um, kill, like, myself.", "Some days I want to... I want to, uh, die."])("drops the upgrade, and only the upgrade, when the words sound like self-harm: %s", async (said) => {
+    const heavy = { ...FIXTURE, text: `${FIXTURE.text} ${said}` };
     vi.mocked(transcribe).mockResolvedValue(heavy);
     const dim = { score: 60, citedMoment: '"my name is Tim"', improve: "Open with the claim." };
     vi.mocked(coachRep).mockResolvedValue({
@@ -429,7 +431,7 @@ describe("POST /api/analyze", () => {
     vi.mocked(transcribe).mockResolvedValue(FIXTURE);
     vi.mocked(coachRep).mockResolvedValue(null);
     const form = audioForm();
-    // A forged form: premium mods this anonymous rep isn't entitled to,
+    // A forged form: premium mods this anonymous recording isn't entitled to,
     // plus a multiplier the client made up.
     form.append("mods", "tight,crowd,interrupt");
     form.append("xpMultiplier", "9");
@@ -619,7 +621,7 @@ describe("POST /api/analyze", () => {
 });
 
 /**
- * §3 — meter the judged tier, never the rep. The tests that matter here
+ * §3 — meter the judged tier, never the recording. The tests that matter here
  * are the two guardrails: the cap must never break a streak, and it must
  * never quietly bill someone for an analysis they didn't receive.
  */
@@ -631,7 +633,7 @@ describe("POST /api/analyze", () => {
  */
 describe("the XP a take pays (#510)", () => {
   const paths: [string, (f: FormData) => void][] = [
-    ["Today's practice", (f) => f.append("lessonId", "topic:t12:pause")],
+    ["Today’s practice", (f) => f.append("lessonId", "topic:t12:pause")],
     ["a lesson", (f) => f.append("lessonId", "lesson:the-landing:1")],
     ["the weekly boss", (f) => f.append("bossTopicId", "crispr")],
     [
@@ -727,7 +729,7 @@ describe("judged-analysis metering", () => {
 
     expect(coachRep).not.toHaveBeenCalled();
     expect(body.judged).toMatchObject({ ran: false, capped: true });
-    // Every rep returns something. Fillers, WPM, pauses and the
+    // Every recording returns something. Fillers, WPM, pauses and the
     // transcript are free forever.
     expect(body.metrics.fillerCount).toBe(1);
     expect(body.transcript).toBeTruthy();
@@ -1027,7 +1029,7 @@ describe("rate limiting", () => {
     const body = await res.json();
     expect(body.rateLimited).toBe(true);
     expect(body.retryAfterS).toBe(1200);
-    expect(body.error).toContain("reopens in about 20 minutes");
+    expect(body.error).toContain("I can score again in about 20 minutes");
     expect(res.headers.get("Retry-After")).toBe("1200");
     // The whole point: the spend never happens.
     expect(transcribe).not.toHaveBeenCalled();
@@ -1111,7 +1113,7 @@ describe("guests on one address share a ceiling (#416)", () => {
     expect(res.status).toBe(429);
     const body = await res.json();
     expect(body).toMatchObject({ rateLimited: true, guestFull: true, retryAfterS: 7200 });
-    expect(body.error).toBe("Recording without an account is full for now. Create an account to keep going.");
+    expect(body.error).toBe("Ethos is full of guests right now. Create an account to keep going.");
     expect(transcribe).not.toHaveBeenCalled();
     expect(refundRateLimit).toHaveBeenCalledWith("u:anon-3");
     expect(vi.mocked(refundRateLimit).mock.calls.some(([s]) => /^guest:ip:/.test(s))).toBe(true);
@@ -1685,6 +1687,24 @@ describe("the Index scores the pauses the take stores", () => {
     return report;
   }
 
+  /* Migration 0044: forty eight numbers of it, so the groove a recording cuts is the
+     person's own voice. What the phone sent is still kept nowhere, and nothing about
+     the score reads them. */
+  it("keeps how loud it was with the recording, as forty eight numbers, and never the envelope it came from", async () => {
+    const { saved, body } = await send(clockEnvelope([], []));
+    const row = saved as unknown as Record<string, unknown> & { voice: number[] | null };
+    expect(row.voice).toHaveLength(48);
+    for (const n of row.voice!) expect(Number.isInteger(n) && n >= 0 && n <= 100).toBe(true);
+    /* talking is tall, and there is somewhere in it they were quiet */
+    expect(Math.max(...row.voice!)).toBeGreaterThan(90);
+    expect(Math.min(...row.voice!)).toBeLessThan(20);
+    expect(JSON.stringify(saved)).not.toMatch(/"levels"|"envelope"/);
+    const bare = await send(null);
+    expect((bare.saved as unknown as { voice: unknown }).voice).toBeNull();
+    expect(bare.body.ethosIndex).toBe(body.ethosIndex);
+    expect(bare.body.tier1).toEqual(body.tier1);
+  });
+
   /** The take scored from its words alone, as before #422 and without an envelope. */
   const WORDS_ONLY = (() => {
     const m = computeMetrics(TAKE.words, TAKE.durationS, []);
@@ -2117,6 +2137,9 @@ describe("a take as Whisper returns it (#476)", () => {
     const first = await (await post(audioForm())).json();
     expect(vi.mocked(saveRep).mock.calls[0][0].pauseRules).toBe(PAUSE_RULES);
     expect(first.pauseRules).toBe(PAUSE_RULES);
+    /* and the ones that counted its restarts, so what the phone marks is what was counted (lib/restarts.ts) */
+    expect(vi.mocked(saveRep).mock.calls[0][0].restartRules).toBe(RESTART_RULES);
+    expect(first.restartRules).toBe(RESTART_RULES);
 
     /* The same reply as it was stored before #476: Pause 26, the rest alike. */
     const tier2 = { structure: 60, credibility: 60, engagement: 60, confidence: 60 };

@@ -20,13 +20,13 @@ type Va = ((...args: unknown[]) => void) & { q?: unknown[] };
 export type VaHost = { va?: Va; vaq?: unknown[][] };
 
 /** What a page needs to load the script: a lookup, a script element and the head. */
-export type ScriptHost = {
+type ScriptHost = {
   querySelector(selector: string): unknown;
   createElement(tag: "script"): { src: string; defer: boolean };
   head: { appendChild(node: never): unknown };
 };
 
-export type AttributionPage = {
+type AttributionPage = {
   win: VaHost;
   doc: ScriptHost;
   /** window.location.search, for the campaign tags. */
@@ -39,10 +39,10 @@ export type AttributionPage = {
 };
 
 /** A page view as Vercel's script hands it to `beforeSend`. */
-export type PageView = { url: string } & Record<string, unknown>;
+type PageView = { url: string } & Record<string, unknown>;
 
 /** The page view as it leaves: its address cut by `analyticsUrl`, the rest as it was. */
-export function cutPageView<E extends PageView>(event: E): E {
+function cutPageView<E extends PageView>(event: E): E {
   return { ...event, url: analyticsUrl(event.url) };
 }
 

@@ -1,10 +1,14 @@
 "use client";
 
 import { useEffect } from "react";
-import { drawExpected, onDrawn, whenIdle } from "@/lib/first-draw";
+import { OfflineNote } from "@/components/OfflineNote";
+import { afterFirstScreen, drawExpected, onDrawn, whenIdle } from "@/lib/first-draw";
 
 /**
- * Registers the offline shell. Silent when unsupported.
+ * The app without a network: the worker that keeps its pages and pictures, and
+ * the strip that says the connection has gone (components/OfflineNote.tsx).
+ * Silent when unsupported. A new version of the worker takes over by itself and
+ * is not announced: there is nothing for anybody to do about it.
  *
  * After the first screen, never beside it (#508): the install pre-caches
  * the shell (public/sw.js), and on a first open it used to start on the
@@ -19,12 +23,25 @@ import { drawExpected, onDrawn, whenIdle } from "@/lib/first-draw";
 const LATEST_MS = 10_000;
 
 /**
+ * Whether more may be asked of this link than the screen needs: not of one that is paid
+ * for by the megabyte, nor of one that is barely there. Safari never says, and is taken
+ * to be neither.
+ */
+function goodLink(): boolean {
+  const link = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+  return !link?.saveData && (link?.effectiveType ?? "4g") === "4g";
+}
+
+/**
  * Hands the worker the build files this page loaded before it was there
  * (#516 review): the screen's stylesheet, fonts and scripts came before
  * the install and never passed through it, so offline after one visit the
  * pages drew with no CSS or JS. Once the worker is active it keeps them
  * (public/sw.js, `keep-static`). A page the worker already serves posts
  * the same list and the worker finds every file held.
+ *
+ * `ahead` has it fetch the recorder and the rest of the shell as well, so that
+ * a phone that has been here once can record in a tunnel.
  */
 export function keepStatic(): Promise<void> {
   return navigator.serviceWorker.ready.then((reg) => {
@@ -32,7 +49,7 @@ export function keepStatic(): Promise<void> {
       .getEntriesByType("resource")
       .map((r) => r.name)
       .filter((u) => u.startsWith(`${location.origin}/_next/static/`));
-    if (urls.length > 0) reg.active?.postMessage({ type: "keep-static", urls });
+    if (urls.length > 0) reg.active?.postMessage({ type: "keep-static", urls, ahead: goodLink() });
   });
 }
 
@@ -45,6 +62,13 @@ export function ServiceWorker() {
     let stopDraw = () => {};
     let latest = 0;
     let asked = false;
+    /* A new version of the worker has emptied what the last one kept, this page's files with it. */
+    let cancelAgain = () => {};
+    const taken = () => {
+      cancelAgain();
+      cancelAgain = afterFirstScreen(() => void keepStatic().catch(() => {}), 3000);
+    };
+    navigator.serviceWorker.addEventListener("controllerchange", taken);
     const register = () => {
       if (asked) return;
       asked = true;
@@ -62,11 +86,13 @@ export function ServiceWorker() {
     if (document.readyState === "complete") onLoad();
     else window.addEventListener("load", onLoad);
     return () => {
+      navigator.serviceWorker.removeEventListener("controllerchange", taken);
+      cancelAgain();
       window.removeEventListener("load", onLoad);
       window.clearTimeout(latest);
       stopDraw();
       cancelIdle();
     };
   }, []);
-  return null;
+  return <OfflineNote />;
 }

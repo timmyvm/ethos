@@ -8,21 +8,20 @@
  * day, and it is the thing that quietly gets better the longer you stay.
  *
  * It is also incapable of overstating (DECISIONS #47): it counts days
- * that contain a real rep, not days since you signed up. Miss a month
+ * that contain a real recording, not days since you signed up. Miss a month
  * and you come back to Day 12, not Day 43.
  *
- * Pure arithmetic over stored reps, never an LLM call (DECISIONS #30).
+ * Pure arithmetic over stored recordings, never an LLM call (DECISIONS #30).
  */
 
-export interface TrainedDay {
+interface TrainedDay {
   /** 1-based: this was your Nth day of speaking. */
   day: number;
   /** Local calendar key, YYYY-MM-DD. */
   date: string;
   /**
    * The day's best Ethos Index, or null if nothing that day scored.
-   * Best-of matches how stars already summarise a lesson (`starsByLesson`)
-   * — a warm-up rep after a good one shouldn't erase the good one.
+   * The best, because a second go after a good one shouldn't erase it.
    */
   index: number | null;
 }
@@ -32,13 +31,14 @@ interface RepLike {
   ethos_index: number | null;
 }
 
-function dayKey(d: Date): string {
+/** The day it is on this phone, YYYY-MM-DD. The one everything that counts days uses. */
+export function dayKey(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
     d.getDate()
   ).padStart(2, "0")}`;
 }
 
-/** One entry per local day that contains a rep, oldest first. */
+/** One entry per local day that contains a recording, oldest first. */
 export function trainedDays(reps: RepLike[]): TrainedDay[] {
   const byDate = new Map<string, number | null>();
   for (const rep of reps) {

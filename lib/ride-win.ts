@@ -11,13 +11,14 @@
  */
 
 import { takeThisWeek, type BossTakeRow } from "./boss";
-import { dayKey } from "./coins";
+import { dayKey } from "./days";
 import { hostileAllowance } from "./hostile";
+import { phoneStore } from "./store";
 
 export type RideTo = "boss" | "hostile";
 
 /** The day the offer was last made on this phone, "YYYY-MM-DD". */
-export const RIDE_KEY = "ethos.ride.offered";
+const RIDE_KEY = "ethos.ride.offered";
 
 const RIDES: Record<RideTo, { tap: string; href: string }> = {
   boss: { tap: "Take the weekly boss", href: "/boss?from=today" },
@@ -44,7 +45,7 @@ export function won(p: { ethosIndex: number | null; line: number | null; stars: 
   return (p.ethosIndex !== null && p.line !== null && p.ethosIndex > p.line) || p.stars === 3;
 }
 
-/** The offer as the glance draws it, or null. */
+/** The offer as the results draw it, or null. */
 export function rideOffer(
   p: { ethosIndex: number | null; line: number | null; stars: number },
   to: RideTo | null,
@@ -57,18 +58,10 @@ export function rideOffer(
 
 /** The day this phone last made the offer; null when it never has, or storage is shut. */
 export function offeredOn(): string | null {
-  try {
-    return localStorage.getItem(RIDE_KEY);
-  } catch {
-    return null;
-  }
+  return phoneStore.getItem(RIDE_KEY);
 }
 
 /** Remember today's offer, so the day's next win makes none. */
 export function markOffered(now: Date = new Date()): void {
-  try {
-    localStorage.setItem(RIDE_KEY, dayKey(now));
-  } catch {
-    /* A shut storage offers again on the next win: one more quiet link, no harm. */
-  }
+  phoneStore.setItem(RIDE_KEY, dayKey(now));
 }

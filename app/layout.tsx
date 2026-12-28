@@ -4,24 +4,29 @@ import localFont from "next/font/local";
 import { CommandMenu } from "@/components/CommandMenu";
 import { Nav } from "@/components/Nav";
 import { PageTransition } from "@/components/PageTransition";
+import { DeleteOwed } from "@/components/DeleteOwed";
 import { OutboxRetry } from "@/components/OutboxRetry";
 import { TesterLayer } from "@/components/tester/TesterLayer";
 import { AccountGate } from "@/components/AccountGate";
+import { BringGuest } from "@/components/BringGuest";
+import { EmailWatch } from "@/components/EmailWatch";
 import { AuthNote } from "@/components/LazyAuthNote";
 import { ServiceWorker } from "@/components/ServiceWorker";
 import { ThemeSync } from "@/components/Theme";
 // From a plain module, never a "use client" one: see lib/theme-boot.ts.
 import { themeBootScript } from "@/lib/theme-boot";
+import { wornBootScript } from "@/components/demos/wear/boot";
 import { textSizeBootScript, VIEWPORT_PLAIN } from "@/lib/text-size";
 import { graphicsBootScript } from "@/lib/graphics";
 import { googleTakenBootScript } from "@/lib/google-taken";
 import { GoogleTakenSwitch } from "@/components/GoogleTakenSwitch";
 import { Splash, splashBootScript } from "@/components/Splash";
-import { testerBootScript } from "@/lib/tester-boot";
 import { firstRunBootScript, walkBootScript } from "@/lib/walk-boot";
 import { SplashLift } from "@/components/SplashLift";
 import { NativeShell } from "@/components/NativeShell";
 import { SoundUnlock } from "@/components/SoundUnlock";
+import { PressRoot } from "@/components/press/PressRoot";
+import { pressBootScript } from "@/lib/press-boot";
 import { SpeedVitals } from "@/components/SpeedVitals";
 import { WebAttribution } from "@/components/WebAttribution";
 import { OG_BASE, OG_IMAGE } from "@/lib/og";
@@ -66,24 +71,21 @@ export const metadata: Metadata = {
   // §8 — the acquisition line goes anywhere a stranger meets Ethos
   // first. Clarity converts at zero awareness.
   metadataBase: new URL("https://speakethos.com"),
-  title: "Ethos: practice being worth listening to",
-  description:
-    "Practice being worth listening to. Five minutes of practice a day, measured against timestamps, not vibes.",
+  title: "Ethos: speaking practice that counts your ums",
+  description: "Talk for a minute. Ethos counts your ums, your pauses and your pace, and shows you where each one was.",
   icons: { apple: "/apple-touch-icon.png" },
   /* Every segment spreads the same base under its own title (lib/og.ts),
      so each page's link card keeps the picture. */
   openGraph: {
     ...OG_BASE,
     url: "/",
-    title: "Ethos: practice being worth listening to",
-    description:
-      "Five minutes of practice a day, measured against timestamps, not vibes.",
+    title: "Ethos: speaking practice that counts your ums",
+    description: "Talk for a minute. Ethos counts your ums, your pauses and your pace, and shows you where each one was.",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Ethos: practice being worth listening to",
-    description:
-      "Five minutes of practice a day, measured against timestamps, not vibes.",
+    title: "Ethos: speaking practice that counts your ums",
+    description: "Talk for a minute. Ethos counts your ums, your pauses and your pace, and shows you where each one was.",
     images: [{ url: OG_IMAGE.url, alt: OG_IMAGE.alt }],
   },
 };
@@ -122,24 +124,25 @@ export default function RootLayout({
         </noscript>
         {/* Before paint, or a dark-mode user gets a white flash. */}
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+        {/* And what they bought Demos to wear, which the server cannot know. */}
+        <script dangerouslySetInnerHTML={{ __html: wornBootScript }} />
         {/* After the theme's: lite graphics (#412), from the first paint
             of the page a crash reloads. */}
         <script dangerouslySetInnerHTML={{ __html: graphicsBootScript }} />
+        {/* The press, before the page's own code is here (DESIGN.md, the press). */}
+        <script dangerouslySetInnerHTML={{ __html: pressBootScript }} />
         {/* And whether this open is Google saying the account already
             has Ethos (#414), before a redirect drops the fragment. */}
         <script dangerouslySetInnerHTML={{ __html: googleTakenBootScript }} />
-        {/* A phone that has never opened Ethos goes to the room before
+        {/* A phone that has never opened Ethos goes to the first run before
             Today's code loads (#508); before the splash's script, so the
-            splash plays on the room, not on the way to it. */}
+            splash plays on the landing, not on the way to it. */}
         <script dangerouslySetInnerHTML={{ __html: firstRunBootScript }} />
         {/* Also before paint: whether this open gets the splash. */}
         <script dangerouslySetInnerHTML={{ __html: splashBootScript }} />
         {/* And on /welcome, whether the server's door is this walk's
             first frame or stays hidden for one that resumes (#508). */}
         <script dangerouslySetInnerHTML={{ __html: walkBootScript }} />
-        {/* And whether Today holds the test tile's place from its first
-            paint: a tester's device, during the test (#402). */}
-        <script dangerouslySetInnerHTML={{ __html: testerBootScript }} />
       </head>
       <body
         className={`${lexend.variable} ${digits.variable} antialiased`}
@@ -150,7 +153,9 @@ export default function RootLayout({
             before the page, so a route change silences the last screen
             before the new one lays its first sound. Renders nothing. */}
         <SoundUnlock />
-        <div className="mx-auto min-h-dvh max-w-[430px]">
+        {/* Everything pressable goes down under a finger, and is felt there. */}
+        <PressRoot />
+        <div className="mx-auto min-h-dvh max-w-[var(--app)]">
           <PageTransition>{children}</PageTransition>
         </div>
         <Nav />
@@ -163,6 +168,7 @@ export default function RootLayout({
         {/* The iPhone app's wiring (#570); nothing in a browser. */}
         <NativeShell />
         <OutboxRetry />
+        <DeleteOwed />
         {/* Testers on consent version 3 only (docs/testers.md): renders
             nothing, and on any other device reads nothing. */}
         <TesterLayer />
@@ -170,6 +176,10 @@ export default function RootLayout({
             in instead of being asked to sign up again (#414). */}
         <GoogleTakenSwitch />
         <AccountGate />
+        {/* What a guest recorded follows them to the account they signed in to. */}
+        <BringGuest />
+        {/* A guest whose link was opened in another browser goes on here too. */}
+        <EmailWatch />
         {/* What a sign-in just did, once, on the page it landed on (#497). */}
         <AuthNote />
         {/* DESIGN.md: speed is the loudest signal. Vercel's Speed

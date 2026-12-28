@@ -1,10 +1,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { HANDOVER_DEPTH, lineFoot, titleHandedOver } from "./title-handover";
+import { HANDOVER_DEPTH, cutBetween, lineFoot, titleHandedOver } from "./title-handover";
 
 const root = join(__dirname, "..");
-const css = readFileSync(join(root, "app/globals.css"), "utf8");
 const header = readFileSync(join(root, "components/ui/ScreenHeader.tsx"), "utf8");
 
 /** The first scroll at which the bar carries the small title, for a title whose box starts `top` down the page. */
@@ -32,21 +31,16 @@ describe("the large title hands over on its line, not its box", () => {
     expect(titleHandedOver(61, "0px", 56)).toBe(true);
   });
 
-  it("hands Today's padded greeting over at the scroll an unpadded one would (390x844)", () => {
-    // The greeting's clip room: padding over and under, pulled back by as
-    // much margin, so the line stands where it did and the box is taller.
-    const rule = css.match(/\.home \.large-title \{[^}]*\}/)?.[0] ?? "";
-    const pad = rule.match(/padding-block:\s*(\d+)px/)?.[1];
-    expect(pad, "Today's greeting pads its line for its clip").toBeDefined();
-    expect(rule).toMatch(new RegExp(`margin-block:\\s*-${pad}px`));
-    // Measured at 390x844 (scrollY 0): the box runs 90 to 142, its 40px
-    // line 96 to 136; the bar's foot is at 56.
-    const padded = firstHandover(90, 40 + 2 * Number(pad), `${pad}px`, 56);
+  it("hands a padded title over at the scroll an unpadded one would (390x844)", () => {
+    // Room for a clip: 6px of padding over and under, pulled back by as much
+    // margin, so the line stands where it did and the box is taller. The box
+    // runs 90 to 142, its 40px line 96 to 136; the bar's foot is at 56.
+    const padded = firstHandover(90, 52, "6px", 56);
     const plain = firstHandover(96, 40, "0px", 56);
     expect(plain).toBe(75);
     expect(padded).toBe(plain);
-    // Read on the box, it came 6px of scroll late (81), the greeting
-    // faded under the frost and the bar empty all that way.
+    // Read on the box, it came 6px of scroll late (81), the title faded
+    // under the bar and the bar empty all that way.
     expect(firstHandover(90, 52, "0px", 56)).toBe(81);
   });
 
@@ -54,5 +48,23 @@ describe("the large title hands over on its line, not its box", () => {
     expect(header).toContain('from "@/lib/title-handover"');
     expect(header).toMatch(/setCollapsed\(titleHandedOver\(rect\.bottom, getComputedStyle\(h\)\.paddingBottom, barBottom\)\)/);
     expect(header).not.toMatch(/rect\.bottom\s*-\s*6\s*</);
+  });
+});
+
+describe("a page's name in its bar is cut between two words", () => {
+  const room = (n: number) => (words: string) => words.length <= n;
+
+  it("leaves a name alone that has the room", () => {
+    expect(cutBetween("Working on", room(20))).toBe("Working on");
+  });
+
+  it("never cuts a word, nor leaves a comma or a full stop before the three dots", () => {
+    expect(cutBetween("Explain your favourite app to your grandmother", room(27))).toBe("Explain your favourite app…");
+    expect(cutBetween("Sorry, but that is not what I asked", room(9))).toBe("Sorry…");
+    expect(cutBetween("Is it hard? Yes. And", room(13))).toBe("Is it hard?…");
+  });
+
+  it("gives back a first word that is too long by itself, for the stylesheet to end", () => {
+    expect(cutBetween("Donaudampfschifffahrt today", room(6))).toBe("Donaudampfschifffahrt today");
   });
 });

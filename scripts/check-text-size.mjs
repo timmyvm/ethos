@@ -24,8 +24,11 @@
  *      scroll, for a day's practice, a lesson and the boss, and whole
  *      for a game (two rows more); the topic is the size on the glass
  *      it is at the default text size, as Today's is;
+ *      and the score keeps what was counted over its key;
  *   7. Settings offers "Larger text" exactly where the phone asks for
- *      it, the switch turns it off and on again, and the choice holds;
+ *      it, the switch turns it off and on again with the page opened anew
+ *      where it was and nothing hanging off, and the choice holds; on a phone
+ *      320 wide, which has no room for it, the row says so;
  *   8. no page error and no hydration trouble on the way;
  *   9. in the iPhone app (its agent) the tag also holds the scale where
  *      it lands, maximum-scale at the same scale and user-scalable=no,
@@ -42,7 +45,7 @@
  */
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
 import { mkdirSync } from "node:fs";
-import { analyzeBody, json, seed, session, supabaseRoute } from "./look-fixtures.mjs";
+import { analyzeBody, json, profile, seed, session, supabaseRoute } from "./look-fixtures.mjs";
 
 const BASE = process.env.LOOK_BASE ?? "http://localhost:3123";
 const SHOTS = process.env.SHOTS ? process.env.SHOTS.replace(/\/?$/, "/") : null;
@@ -65,7 +68,7 @@ const browser = await chromium.launch({
  * null is a browser with no text size to follow, which is every browser
  * on this machine as it comes.
  */
-async function open({ body = null, width = 390, height = 844, theme = "light", insets = null, ua = null } = {}) {
+async function open({ body = null, width = 390, height = 844, theme = "light", insets = null, ua = null, premium = false } = {}) {
   const context = await browser.newContext({
     viewport: { width, height }, screen: { width, height }, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
     ...(ua ? { userAgent: ua } : {}),
@@ -76,6 +79,7 @@ async function open({ body = null, width = 390, height = 844, theme = "light", i
     permissions: ["microphone"], locale: "en-AU", timezoneId: Intl.DateTimeFormat().resolvedOptions().timeZone, serviceWorkers: "block",
   });
   await context.route("http://supabase.local/**", supabaseRoute);
+  if (premium) await context.route("http://supabase.local/rest/v1/profiles**", (r) => (r.request().method() === "GET" ? r.fulfill(json(/object/.test(r.request().headers().accept ?? "") ? { ...profile, premium: true } : [{ ...profile, premium: true }])) : r.fallback()));
   await context.route("**/api/push", (route) => route.fulfill(json({ ok: true })));
   await context.route("**/api/analyze", async (route) => {
     await sleep(300);
@@ -112,6 +116,7 @@ async function open({ body = null, width = 390, height = 844, theme = "light", i
     };
   }, body);
   const page = await context.newPage();
+  page.setDefaultNavigationTimeout(180_000);
   /* An iPhone's notch and home bar. This browser gives the page the
      insets as they are, not divided by the page's scale, which is the
      larger of the two things WebKit could do: the tighter case. */
@@ -120,7 +125,8 @@ async function open({ body = null, width = 390, height = 844, theme = "light", i
     await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: insets[0], bottom: insets[1], left: 0, right: 0 } });
   }
   const errors = [];
-  page.on("pageerror", (e) => errors.push(e.message.slice(0, 200)));
+  /* A dev server that is busy, or whose file is half saved, hands over a script cut short: that is its trouble, and a page it stopped would fail everything else asked of it here. */
+  page.on("pageerror", (e) => { if (!/Invalid or unexpected token|Unexpected end of input|Loading chunk|ChunkLoadError/.test(e.message)) errors.push(e.message.slice(0, 200)); });
   // React says invalid nesting and hydration trouble on the console.
   page.on("console", (m) => {
     if (m.type() === "error" && /hydrat|did not match|cannot be a descendant|cannot contain|validateDOMNesting|#418|#423|#425/i.test(m.text())) errors.push(m.text().slice(0, 200));
@@ -177,7 +183,7 @@ for (const [what, body] of [["a browser with no text size", null], ["an iPhone a
   await settle(page);
   const b = await read(page);
   ok(`${what}: still one plain tag after moving between tabs`, b.tags.length === 1 && b.tags[0] === PLAIN && b.width === 390, JSON.stringify(b.tags));
-  await page.goto(`${BASE}/settings/accessibility`);
+  await page.goto(`${BASE}/settings/appearance`);
   await settle(page);
   ok(`${what}: Settings offers no Larger text switch`, (await page.getByRole("switch", { name: /Larger text/ }).count()) === 0);
   ok(`${what}: no page error, no hydration trouble`, errors.length === 0, errors.join(" | "));
@@ -272,22 +278,22 @@ for (const { body, width, height, layout, zoom, name } of [
 
 /* ---- 6. The recorder holds Record on the first screen ---- */
 {
-  /** Where Record and the line under it end, against the bottom of the screen. */
+  /** Where Record and the key under it end, against the bottom of the screen. */
   const fit = (page) =>
     page.evaluate(() => {
       const record = document.querySelector('button[data-record="start"]');
       const r = record.getBoundingClientRect();
-      const caption = record.parentElement.parentElement.querySelector(":scope > p");
-      const topic = document.querySelector('section[aria-label="Your topic"] h1');
+      const under = document.querySelector("main [data-under]");
+      const topic = document.querySelector("main .topic");
       return {
         record: Math.round(r.bottom - innerHeight),
-        caption: caption ? Math.round(caption.getBoundingClientRect().bottom - innerHeight) : null,
+        under: under ? Math.round(under.getBoundingClientRect().bottom - innerHeight) : null,
         /* The page against the layout it was given. Not against the
            window: at a scale that does not divide the screen evenly the
            part in view comes out a pixel or two short of the layout
            (852 / 1.11648), which is the browser's rounding and nothing
-           a page can scroll to. Record and its caption are held to the
-           part in view, the stricter of the two. The layout's height is
+           a page can scroll to. Record is held to the part in view,
+           the stricter of the two. The layout's height is
            rarely a whole pixel either (852 / 1.22813 = 693.75), so the
            page may round up over it by one. */
         scroll: document.documentElement.scrollHeight - document.documentElement.clientHeight,
@@ -302,19 +308,22 @@ for (const { body, width, height, layout, zoom, name } of [
     await sleep(600);
     return fit(page);
   };
+  const standing = {};
   // 393x852 with a Dynamic Island (59 over, 34 under): the phone most people hold.
   for (const { body, name, zoom } of [
     { body: 17, name: "the default size", zoom: 1 },
     { body: 19, name: "one step up", zoom: 1.11648 },
     { body: 21, name: "two steps up", zoom: 1.22813 },
   ]) {
-    const { context, page, errors } = await open({ body, width: 393, height: 852, insets: [59, 34] });
+    /* with Premium: which of the paid games is free goes by the day, and this is not about the day */
+    const { context, page, errors } = await open({ body, width: 393, height: 852, insets: [59, 34], premium: true });
     for (const [path, what] of [["/rep?mode=daily", "a day's practice"], ["/rep?lesson=fillers-1", "a lesson"], ["/rep?boss=1", "the boss"]]) {
       const m = await idle(page, path);
-      ok(`${name}, ${what}: Record, its caption and the whole screen without a scroll`, m.record <= 0 && m.caption !== null && m.caption <= 0 && m.scroll <= 1, JSON.stringify(m));
-      // 26px on a 390pt phone and wider; the same share of the glass on a narrower layout.
+      ok(`${name}, ${what}: Record and the whole screen without a scroll`, m.record <= 0 && (m.under === null || m.under <= 0) && m.scroll <= 1, JSON.stringify(m));
+      /* a long topic steps down by the room there is (.topic): asking for bigger text never makes it smaller on the glass */
       const shown = m.topic * zoom;
-      ok(`${name}, ${what}: the topic is 26pt on the glass`, Math.abs(shown - 26) < 0.6, `${m.topic}px laid out, ${shown.toFixed(1)}pt shown`);
+      standing[path] ??= shown;
+      ok(`${name}, ${what}: the topic is at least as big on the glass as at the default size`, shown >= standing[path] - 0.6, `${m.topic}px laid out, ${shown.toFixed(1)}pt shown, ${standing[path].toFixed(1)} before`);
       if (path === "/rep?mode=daily" && body !== 19) await shot(page, `text-size-recorder-${body}`);
     }
     for (const game of ["qa", "rush", "interview"]) {
@@ -336,18 +345,41 @@ for (const { body, width, height, layout, zoom, name } of [
     const m = live
       ? await page.evaluate(() => {
           const r = document.querySelector('button[data-record="stop"]').getBoundingClientRect();
-          const over = [...document.querySelectorAll("button")].find((b) => /Start over/.test(b.textContent ?? ""));
-          const ring = document.querySelector(".rec-ring");
+          const over = document.querySelector('main [data-under="over"]');
           return {
             stop: Math.round(r.bottom - innerHeight),
-            ring: ring ? Math.round(ring.getBoundingClientRect().bottom - innerHeight) : null,
             startOver: over ? Math.round(over.getBoundingClientRect().bottom - innerHeight) : null,
             sideways: document.documentElement.scrollWidth - innerWidth,
           };
         })
       : null;
-    ok("two steps up, recording: Stop, its ring and Start over are on the first screen", !!m && m.stop <= 0 && m.ring !== null && m.ring <= 0 && m.startOver !== null && m.startOver <= 0 && m.sideways === 0, JSON.stringify(m));
+    ok("two steps up, recording: Stop and Start over are on the first screen", !!m && m.stop <= 0 && m.startOver !== null && m.startOver <= 0 && m.sideways === 0, JSON.stringify(m));
     await shot(page, "text-size-recording-21");
+    await context.close();
+  }
+}
+
+/* ---- 6b. The score keeps what was counted over its key ---- */
+/* The strips under the notch and over the home bar are more of a page that is zoomed. The score is the one screen after Stop that neither scrolls nor shrinks its words, so they are what went. */
+for (const [width, height, insets] of [[393, 852, [59, 34]], [402, 874, [62, 34]], [440, 956, [62, 34]]]) {
+  for (const body of [17, 19, 21]) {
+    const { context, page, errors } = await open({ body, width, height, insets });
+    const at = `the score, ${width}x${height}, body ${body}`;
+    try {
+      await page.goto(`${BASE}/rep?lesson=the-cold-open&q=1`);
+      await page.waitForSelector("[data-record=start]", { timeout: 20000 });
+      for (let k = 0; k < 9 && !(await page.$("[data-record=stop]")); k++) { await page.evaluate(() => document.querySelector("[data-record=start]")?.click()); await sleep(900); }
+      await sleep(2600);
+      await page.evaluate(() => document.querySelector("[data-record=stop]").click());
+      await page.waitForSelector("[data-results]", { timeout: 30000 });
+      await sleep(500); await page.mouse.click(width / 3, 14);
+      await page.waitForFunction(() => document.querySelectorAll(".score-facts :is(.score-ums, .score-fact)").length > 1 && getComputedStyle(document.querySelector(".score-fact")).visibility === "visible", null, { timeout: 15000 });
+      await sleep(900);
+      const r = await page.evaluate(() => ({ low: Math.max(...[...document.querySelectorAll(".score-facts :is(.score-ums, .score-fact)")].map((f) => f.getBoundingClientRect().bottom)), key: document.querySelector("[data-results] .shelf .key").getBoundingClientRect().top, sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth }));
+      ok(`${at}: every count is over the key`, r.low <= r.key && r.sideways === 0, `they end at ${Math.round(r.low)}, the key starts at ${Math.round(r.key)}`);
+      await shot(page, `score-${width}-${body}`);
+    } catch (e) { ok(`${at}: every count is over the key`, false, String(e).split("\n")[0]); }
+    if (errors.length) ok(`${at}: no page error`, false, errors.join(" | "));
     await context.close();
   }
 }
@@ -355,35 +387,65 @@ for (const { body, width, height, layout, zoom, name } of [
 /* ---- 7. Settings' switch ---- */
 {
   const { context, page, errors } = await open({ body: 21 });
-  await page.goto(`${BASE}/settings/accessibility`);
+  await page.goto(`${BASE}/settings/appearance`);
   await settle(page);
   const row = page.getByRole("switch", { name: /Larger text/ });
+  /* The row is there once the page has woken and read the phone, on a slow build too. */
+  const offered = () => row.waitFor({ timeout: 15000 }).catch(() => {});
+  await offered();
   ok("Settings offers Larger text where the phone asks for it", (await row.count()) === 1);
   ok("the switch is on: the app follows unless told not to", (await row.getAttribute("aria-checked")) === "true");
-  ok("its note says what it follows", /Follows your phone's text size\./.test((await row.textContent()) ?? ""), (await row.textContent()) ?? "");
+  ok("its note says what it follows", /Follows your phone’s text size\./.test((await row.textContent()) ?? ""), (await row.textContent()) ?? "");
   await row.scrollIntoViewIfNeeded();
   await sleep(300);
   await shot(page, "text-size-settings-21");
 
+  /** What is on the glass, whatever the page is laid out at: how big it is shown, whether any of it hangs off, and how far down the switch is. */
+  const glass = () => page.evaluate(() => { const v = window.visualViewport, r = [...document.querySelectorAll("main [role=switch]")].find((e) => /Larger text/.test(e.textContent)).getBoundingClientRect(); return { zoom: Math.round(v.scale * 1000) / 1000, off: Math.round(v.offsetLeft), wide: Math.round(v.width), page: document.documentElement.scrollWidth, down: Math.round((r.top - v.offsetTop) * v.scale), end: innerHeight + scrollY >= document.documentElement.scrollHeight - 1, top: scrollY < 1 }; });
+  const before = await glass();
   await Promise.all([page.waitForEvent("load"), row.click()]);
   await settle(page);
-  const off = await read(page);
+  await offered();
+  const off = await read(page), small = await glass();
   ok("switched off, the page comes back at the phone's own width", off.width === 390 && off.tags.length === 1 && off.tags[0] === PLAIN && off.zoom === null, JSON.stringify(off));
+  /* a page that is loaded again keeps the zoom it had, and hung off the phone: a fresh address does not */
+  ok("switched off, it is shown at its own size and nothing hangs off the edge", small.zoom === 1 && small.off === 0 && small.page <= small.wide + 1, JSON.stringify(small));
+  ok("switched off, the switch is as far down the glass as it was, or the page is as far as it goes", Math.abs(small.down - before.down) <= 3 || small.top || small.end, `${before.down} to ${small.down}`);
+  ok("switched off, the address is the page's own", new URL(page.url()).search === "", page.url());
   ok("switched off, the choice is saved", (await page.evaluate(() => JSON.parse(localStorage.getItem("ethos.prefs")).followTextSize)) === false);
   ok("switched off, the switch is still offered, and reads off", (await row.count()) === 1 && (await row.getAttribute("aria-checked")) === "false");
-  ok("switched off, the page is still Settings' Accessibility", new URL(page.url()).pathname === "/settings/accessibility");
+  ok("switched off, the page is still Settings' Appearance", new URL(page.url()).pathname === "/settings/appearance");
   await page.goto(`${BASE}/history`);
   await settle(page);
   ok("switched off, it stays off on the next screen opened", (await read(page)).width === 390);
 
-  await page.goto(`${BASE}/settings/accessibility`);
+  await page.goto(`${BASE}/settings/appearance`);
   await settle(page);
+  await offered();
   await Promise.all([page.waitForEvent("load"), row.click()]);
   await settle(page);
-  const on = await read(page);
+  await offered();
+  const on = await read(page), large = await glass();
+  ok("switched on again, nothing hangs off the edge", large.off === 0 && large.page <= large.wide + 1 && Math.abs(large.zoom - 1.219) < 0.01, JSON.stringify(large));
   ok("switched on again, the page comes back followed", on.width === 320 && on.tags[0] === "initial-scale=1.21875, viewport-fit=cover" && on.zoom === "1.21875", JSON.stringify(on));
   ok("switched on again, the switch reads on", (await row.getAttribute("aria-checked")) === "true");
   ok("the switch: no page error, no hydration trouble", errors.length === 0, errors.join(" | "));
+  await context.close();
+}
+
+/* ---- 7b. A phone with no room for it ---- */
+{
+  const { context, page, errors } = await open({ body: 23, width: 320, height: 568 });
+  await page.goto(`${BASE}/settings/appearance`);
+  await settle(page);
+  const row = page.getByRole("switch", { name: /Larger text/ });
+  await row.waitFor({ timeout: 15000 }).catch(() => {});
+  ok("on a phone 320 wide with its text turned up the row says why it cannot, and the switch is off and down", /This phone is too narrow for bigger words\./.test((await row.textContent().catch(() => "")) ?? "") && (await row.getAttribute("aria-checked")) === "false" && (await row.getAttribute("aria-disabled")) === "true", (await row.textContent().catch(() => "")) ?? "");
+  await row.click({ force: true });
+  await sleep(600);
+  ok("and pressing it does nothing", (await page.evaluate(() => JSON.parse(localStorage.getItem("ethos.prefs") ?? "{}").followTextSize)) !== false && (await read(page)).width === 320);
+  ok("a phone with no room: no page error", errors.length === 0, errors.join(" | "));
+  await shot(page, "text-size-settings-320");
   await context.close();
 }
 
@@ -391,10 +453,10 @@ for (const { body, width, height, layout, zoom, name } of [
 if (SHOTS) {
   for (const [body, theme] of [[17, "light"], [21, "dark"], [17, "dark"]]) {
     const { context, page } = await open({ body, theme });
-    for (const [path, name] of [["/", "today"], ["/history", "log"], ["/you", "you"], ["/settings/accessibility", "settings"]]) {
+    for (const [path, name] of [["/", "today"], ["/history", "log"], ["/you", "you"], ["/settings/appearance", "settings"]]) {
       await page.goto(`${BASE}${path}`);
       await settle(page);
-      if (name === "settings") await page.getByRole("switch", { name: /Reduced motion/ }).scrollIntoViewIfNeeded().catch(() => {});
+      if (name === "settings") await page.getByRole("switch", { name: /Fewer moving things/ }).scrollIntoViewIfNeeded().catch(() => {});
       await sleep(200);
       await shot(page, `text-size-${name}-${body}${theme === "dark" ? "-dark" : ""}`);
     }

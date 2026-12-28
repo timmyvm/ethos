@@ -6,9 +6,10 @@
  * tester's days in that zone (tester_admin.zones, 0020), so Today's test
  * tile counts them there too (#402, lib/tester-days.ts `testZone`).
  *
- * A plain module, with no browser import at the top, so the head's boot
- * script (lib/tester-boot.ts) can be built from the same key.
+ * A plain module, with no browser import at the top, so the server can read it too.
  */
+
+import { phoneStore } from "./store";
 
 export const PUSH_ACK_KEY = "ethos.push.ack";
 
@@ -28,7 +29,7 @@ export function deviceZone(): string | undefined {
  */
 export function remindersZone(): string | null {
   try {
-    const ack = JSON.parse(localStorage.getItem(PUSH_ACK_KEY) ?? "null") as { tz?: unknown } | null;
+    const ack = JSON.parse(phoneStore.getItem(PUSH_ACK_KEY) ?? "null") as { tz?: unknown } | null;
     if (!ack) return null;
     return (typeof ack.tz === "string" && ack.tz) || deviceZone() || null;
   } catch {

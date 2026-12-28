@@ -1,16 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { LESSONS, FINAL_MOD, lessonById, lessonsForTrait } from "@/content/lessons";
+import { LESSONS, FINAL_MOD, lessonById } from "@/content/lessons";
 import { TRAITS } from "@/content/traits";
 import { TOPICS } from "./topics";
 import { modById } from "./stress-mods";
 import { resolveRepConfig } from "./rep-config";
-import { lessonProgress, nextPractice, parsePracticeId, practiceLessonId } from "./lesson-progress";
+import { parsePracticeId, practiceLessonId } from "./lesson-progress";
+import { lifeOf } from "./life";
 
 describe("the lessons", () => {
   it("is fifteen, three per trait", () => {
     expect(LESSONS.length).toBe(15);
     for (const t of TRAITS) {
-      expect([t.id, lessonsForTrait(t.id).length]).toEqual([t.id, 3]);
+      expect([t.id, LESSONS.filter((l) => l.trait === t.id).length]).toEqual([t.id, 3]);
     }
   });
 
@@ -49,7 +50,7 @@ describe("the lessons", () => {
   });
 });
 
-describe("lesson progress", () => {
+describe("what a practice is filed as", () => {
   it("round-trips a practice id", () => {
     expect(parsePracticeId(practiceLessonId("the-landing", 2))).toEqual({
       lessonId: "the-landing",
@@ -57,51 +58,21 @@ describe("lesson progress", () => {
     });
   });
 
+  /* Somebody who swaps the topic is still doing that practice. What they talked about
+     goes on the end of the id, because it is the only record of it. */
+  it("round-trips one on another topic, and it counts for the lesson all the same", () => {
+    expect(practiceLessonId("the-landing", 2, "t212")).toBe("lesson:the-landing:2:t212");
+    expect(parsePracticeId("lesson:the-landing:2:t212")).toEqual({ lessonId: "the-landing", practice: 2, topicId: "t212" });
+    for (const own of [null, undefined, ""]) expect(practiceLessonId("the-landing", 2, own)).toBe("lesson:the-landing:2");
+    const did = lifeOf(["lesson:the-landing:2:t212", "lesson:the-landing:2", "lesson:the-landing:1:t9"].map((lesson_id, i) => ({ id: `r${i}`, created_at: `2026-01-0${i + 1}T08:00:00Z`, lesson_id })));
+    expect(did.lessons["the-landing"]).toBe(2);
+    expect(did.practices["the-landing"]).toEqual([1, 2]);
+  });
+
   it("ignores ids that are not lesson practices", () => {
     for (const id of [null, "f1", "topic:t3", "game:qa:qa3", "lesson:", "lesson:x:0"]) {
       expect([id, parsePracticeId(id)]).toEqual([id, null]);
     }
-  });
-
-  /* Doing practice 1 four times is one of three, not four of three. */
-  it("counts distinct practices, not recordings", () => {
-    const rows = [
-      { lesson_id: "lesson:the-landing:1" },
-      { lesson_id: "lesson:the-landing:1" },
-      { lesson_id: "lesson:the-landing:2" },
-      { lesson_id: "f1" },
-    ];
-    expect(lessonProgress(rows)["the-landing"]).toBe(2);
-  });
-
-  /* P3 (L1-09): a take too short to score did not do the practice. Rows
-     the server stored as unscorable (migration 0037's `scorable`) are not
-     progress; rows read without the column (before 0037, or the take on
-     the screen) count as they always did. */
-  it("counts only practices with a take that could be scored", () => {
-    const rows = [
-      { lesson_id: "lesson:the-landing:1", scorable: true },
-      { lesson_id: "lesson:the-landing:2", scorable: false },
-      { lesson_id: "lesson:the-landing:3", scorable: null },
-      { lesson_id: "lesson:the-cold-open:1" },
-    ];
-    const p = lessonProgress(rows);
-    expect(p["the-landing"]).toBe(2);
-    expect(p["the-cold-open"]).toBe(1);
-    // A short take beside a real one of the same practice: still done.
-    expect(lessonProgress([{ lesson_id: "lesson:the-landing:2", scorable: false }, { lesson_id: "lesson:the-landing:2", scorable: true }])["the-landing"]).toBe(1);
-  });
-
-  it("gives every lesson a number even with no history", () => {
-    const p = lessonProgress([]);
-    for (const l of LESSONS) expect([l.id, p[l.id]]).toEqual([l.id, 0]);
-  });
-
-  it("offers the first undone practice, then holds at the last", () => {
-    const l = lessonById("the-landing")!;
-    expect(nextPractice(l, 0)).toBe(1);
-    expect(nextPractice(l, 2)).toBe(3);
-    expect(nextPractice(l, 3)).toBe(3);
   });
 });
 

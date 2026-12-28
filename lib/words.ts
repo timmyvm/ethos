@@ -58,7 +58,7 @@ export const KEEP_NOTES = [
   "It's already the precise word.",
 ] as const;
 
-export type KeepNote = (typeof KEEP_NOTES)[number];
+type KeepNote = (typeof KEEP_NOTES)[number];
 
 /** A keep whose reason did not come back as one of the lines above. */
 export const DEFAULT_KEEP_NOTE: KeepNote = "It's already the precise word.";

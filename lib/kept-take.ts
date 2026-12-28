@@ -15,9 +15,14 @@
  * Its own store, apart from the outbox (lib/rep-outbox.ts): anything in
  * the outbox is sent on the next open without a tap, and a kept take is
  * scored only when the person asks. One a day: a newer one replaces it.
+ *
+ * It is a voice, so it is only ever offered to the account it was made on, by the
+ * outbox's own rule (`ownedBy`): on a phone two people use, the second was shown the
+ * first one's and, pressing it, sent it as theirs.
  */
 
-import type { OutboxRep } from "./rep-outbox";
+import { ownedBy, type OutboxRep } from "./rep-outbox";
+import { openStore } from "./store";
 
 /** Seconds a take must run to be kept: 10 since L1-18 (it was the closure table's ~30 of 60). */
 export const KEEP_FROM_S = 10;
@@ -41,11 +46,14 @@ export function keepable(p: { seconds: number; game: boolean; boss: boolean }): 
   return p.seconds >= KEEP_FROM_S && !p.game && !p.boss;
 }
 
-/** The kept take still good today, or null; one from an earlier day is past its midnight. */
-export function keptToday(takes: readonly KeptTake[], today: string): KeptTake | null {
-  const fresh = takes.filter((t) => t.keptOn === today).sort((a, b) => b.rep.createdAt - a.rep.createdAt);
+/** The kept take of `me`'s still good today, or null; one from an earlier day is past its midnight. */
+export function keptToday(takes: readonly KeptTake[], today: string, me: string | null): KeptTake | null {
+  const fresh = takes.filter((t) => t.keptOn === today && ownedBy([t.rep], me).length > 0).sort((a, b) => b.rep.createdAt - a.rep.createdAt);
   return fresh[0] ?? null;
 }
+
+/** Those past their midnight, whoever's they are: that is what was promised about each of them. */
+export const pastMidnight = (takes: readonly KeptTake[], today: string): KeptTake[] => takes.filter((t) => t.keptOn !== today);
 
 /** "0:34": the take's length as the recording screen's clock shows it. */
 export function keptClock(seconds: number): string {
@@ -56,24 +64,7 @@ export function keptClock(seconds: number): string {
 const DB_NAME = "ethos-kept";
 const STORE = "takes";
 
-function openDb(): Promise<IDBDatabase | null> {
-  if (typeof indexedDB === "undefined") return Promise.resolve(null);
-  return new Promise((resolve) => {
-    let req: IDBOpenDBRequest;
-    try {
-      req = indexedDB.open(DB_NAME, 1);
-    } catch {
-      resolve(null);
-      return;
-    }
-    req.onupgradeneeded = () => {
-      if (!req.result.objectStoreNames.contains(STORE)) req.result.createObjectStore(STORE, { keyPath: "id" });
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => resolve(null);
-    req.onblocked = () => resolve(null);
-  });
-}
+const openDb = () => openStore(DB_NAME, STORE);
 
 function done(tx: IDBTransaction): Promise<boolean> {
   return new Promise((resolve) => {
@@ -90,15 +81,18 @@ function done(tx: IDBTransaction): Promise<boolean> {
  */
 export const KEPT_EVENT = "ethos:kept";
 
-/** Keep a take, in place of any kept before it: one a day. */
+/** Keep a take, in place of any of theirs kept before it: one a day. Somebody else's stays until its own midnight. */
 export async function keepTake(take: KeptTake): Promise<boolean> {
   const db = await openDb();
   if (!db) return false;
   try {
     const tx = db.transaction(STORE, "readwrite");
     const store = tx.objectStore(STORE);
-    store.clear();
-    store.put(take);
+    const before = store.getAll();
+    before.onsuccess = () => {
+      for (const t of before.result as KeptTake[]) if (t.keptOn !== take.keptOn || (t.rep.owner ?? null) === (take.rep.owner ?? null)) store.delete(t.id);
+      store.put(take);
+    };
     const ok = await done(tx);
     db.close();
     if (ok && typeof window !== "undefined") window.dispatchEvent(new Event(KEPT_EVENT));
@@ -109,7 +103,7 @@ export async function keepTake(take: KeptTake): Promise<boolean> {
   }
 }
 
-/** Every kept take on this phone (one, or none). */
+/** Every kept take on this phone, whoever's (one each, or none). */
 export async function keptTakes(): Promise<KeptTake[]> {
   const db = await openDb();
   if (!db) return [];
@@ -128,14 +122,22 @@ export async function keptTakes(): Promise<KeptTake[]> {
   }
 }
 
-/** Let a kept take go: scored, or past its midnight. */
-export async function dropKept(id?: string): Promise<void> {
+/** A guest's is the account's they have signed in to (lib/bring.ts): one a day all the same, and the newer of the two. */
+export async function giveKept(from: string, to: string): Promise<void> {
+  const all = await keptTakes();
+  for (const t of all.filter((t) => t.rep.owner === from)) {
+    const newer = all.some((o) => o.rep.owner === to && o.keptOn === t.keptOn && o.rep.createdAt > t.rep.createdAt);
+    await (newer ? dropKept(t.id) : keepTake({ ...t, rep: { ...t.rep, owner: to } }));
+  }
+}
+
+/** Let a kept take go: scored, or past its midnight, or they have recorded another. */
+export async function dropKept(id: string): Promise<void> {
   const db = await openDb();
   if (!db) return;
   try {
     const tx = db.transaction(STORE, "readwrite");
-    if (id) tx.objectStore(STORE).delete(id);
-    else tx.objectStore(STORE).clear();
+    tx.objectStore(STORE).delete(id);
     await done(tx);
   } catch {
     // A take not let go is offered again until its midnight, then dropped.

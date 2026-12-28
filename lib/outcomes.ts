@@ -1,12 +1,12 @@
 /**
  * Outcome logging (#540, docs/growth/casinos.md "measure first"): every
- * scored take gets one class, the one its glance led with, and the
+ * scored take gets one class, the one its results led with, and the
  * founder's /active reads how often each class came back the next day.
  * It is the measure behind #532 to #539: whether a close finish, a first
  * or a comeback brings people back more than a plain take under the line,
  * and the extinction curve the plateau line (#538) is meant to lengthen.
  *
- * The classes, in the glance's own order (a best outranks a comeback,
+ * The classes, in the results' own order (a best outranks a comeback,
  * which outranks a first, #535 and #538):
  *   record    a new best Ethos score
  *   comeback  the first take after a day without one
@@ -28,7 +28,7 @@ import { yourLine } from "./your-line";
 
 export type Outcome = "record" | "comeback" | "first" | "over" | "close" | "under";
 
-/** The order the page lists them in: the glance's. */
+/** The order the page lists them in: the results'. */
 export const OUTCOMES: readonly Outcome[] = ["record", "comeback", "first", "over", "close", "under"];
 
 export const OUTCOME_NAMES: Record<Outcome, string> = {

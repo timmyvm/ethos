@@ -7,7 +7,7 @@ import { SPRING, project, rubberband } from "@/lib/spring";
  * the sheet's own drag (down, from anywhere, at any angle, the way an iOS
  * sheet follows a thumb's arc), the content's scroll (up, into content
  * that has more below), or a sideways gesture that belongs to a control
- * that owns sideways moves (the paywall's stair, which says so with
+ * that owns sideways moves (the Premium sheet's price line, which says so with
  * `touch-action: pan-y`).
  *
  * Two questions per move. Overlay's touchmove asks `sheetHoldsTouch`
@@ -16,21 +16,22 @@ import { SPRING, project, rubberband } from "@/lib/spring";
  * its pointermove asks `sheetClaim` at `SHEET_SLOP_PX` before the sheet
  * moves, so a tap stays a tap.
  *
- * A touch that starts in content already scrolled is the hand-off's
- * (handoff, below): its first move says whether the sheet drives the
- * scroll and then itself, or the browser scrolls it as before.
+ * A touch that starts in content already scrolled never moves the sheet:
+ * it goes to the content's top, gives a little there, and stops. Its first
+ * move says whether the sheet drives that scroll (down) or the browser
+ * does (up), below.
  */
 
 /** Ten pixels of intent before the sheet moves (apple-design §10). */
 export const SHEET_SLOP_PX = 10;
 
-export type SheetClaim = "sheet" | "content" | "undecided";
+type SheetClaim = "sheet" | "content" | "undecided";
 
 /**
  * `dx`, `dy`: how far the finger is from where it went down (down is
  * positive). `scrolls`: something under the finger has content to
  * scroll. `slop`: how far it must go before this answers. `sideways`:
- * something under the finger owns sideways moves (the stair's scrub, a
+ * something under the finger owns sideways moves (a slider's scrub, a
  * row that scrolls sideways).
  */
 export function sheetClaim(
@@ -43,7 +44,7 @@ export function sheetClaim(
   const ax = Math.abs(dx);
   const ay = Math.abs(dy);
   if (Math.max(ax, ay) < slop) return "undecided";
-  // Sideways on a control that owns it (the stair's scrub), never the sheet's.
+  // Sideways on a control that owns it (a slider's scrub), never the sheet's.
   if (sideways && ax > ay) return "content";
   // Up into content with more below is a scroll, at any angle.
   if (dy < 0 && scrolls) return "content";
@@ -60,7 +61,7 @@ export function sheetClaim(
  * iOS Safari settles whether a touch scrolls on its first touchmove, and
  * one it lets through stays a scroll (or a rubber band at the top) for
  * the rest of the touch. Holding a move decides nothing else: the
- * pointer still reaches the sheet and the stair, and `sheetClaim` still
+ * pointer still reaches the sheet and a slider, and `sheetClaim` still
  * says whose the finger is at the slop.
  *
  * That first move comes a pixel or three in, and a finger's contact
@@ -68,7 +69,7 @@ export function sheetClaim(
  * says nothing about the swipe (notes1, round 3): a swipe down that
  * read (2, 1) was left to the browser, which panned the page and
  * cancelled the pointer. Only a control that owns sideways moves makes
- * sideways mean something, and it holds its own (the stair).
+ * sideways mean something, and it holds its own (a slider).
  */
 export function sheetHoldsTouch(dx: number, dy: number, scrolls: boolean, sideways = false): boolean {
   const ax = Math.abs(dx);
@@ -124,22 +125,27 @@ export function sheetDismisses({
 }
 
 /*
- * The hand-off (handoff, Timothy: "Yea add that"). A UIKit sheet over a
- * scroll view takes one finger as one gesture: a swipe down on content
- * scrolled part way scrolls it back to its top, and the rest of the same
- * swipe pulls the sheet, with no second swipe and no seam where one
- * becomes the other. The browser cannot hand a touch from its own scroll
- * to the page mid-swipe (once it scrolls, the pointer is cancelled), so
- * the sheet takes such a touch from its first move and drives both.
+ * A finger the sheet drives the content for. The browser cannot hand a
+ * touch from its own scroll to the page mid-swipe (once it scrolls, the
+ * pointer is cancelled), so the sheet takes such a touch from its first
+ * move.
+ *
+ * What it does at the content's top depends on where it began. A pull that
+ * began with nothing scrolled takes the sheet with it, however it wandered
+ * on the way. One that began with the content scrolled down stops there,
+ * with a give of EDGE_GIVE_PX and no more: it was somebody going back up to
+ * their words, and the rest of that same pull used to throw them out ("I got
+ * thrown out every single time", 25 Dec). The next pull, or one on the
+ * sheet's handle, closes it.
  */
 
 /**
- * Whose a touch on content already scrolled is, by a move: the
- * hand-off's ("sheet"), the browser's own scroll ("browser"), the
+ * Whose a touch on content already scrolled is, by a move: ours to
+ * drive ("sheet"), the browser's own scroll ("browser"), the
  * control under it that owns sideways moves, for now ("sideways"), or
  * not yet said ("undecided").
  */
-export type ScrolledTouch = "sheet" | "browser" | "sideways" | "undecided";
+type ScrolledTouch = "sheet" | "browser" | "sideways" | "undecided";
 
 /** A pointer reading closer than this to the press has no direction yet. */
 const HANDOFF_READ_PX = 3;
@@ -154,7 +160,7 @@ const HANDOFF_READ_PX = 3;
  * pixel or three in, so a thumb's swipe down that arcs can read (1, 0)
  * first and a press that settles (0, 0); the hand-off drives the content
  * both ways, so taking a reading with no direction costs nothing. A
- * sideways move on a control that owns sideways moves (the stair) is the
+ * sideways move on a control that owns sideways moves (a slider) is the
  * control's for now, scrolled or not; the slop decides whether it scrubs.
  * A pointermove (`touchmove` false) can come first, closer in: within a
  * few pixels of the press it says nothing, and the touchmove answers.
@@ -179,7 +185,7 @@ export function sheetTakesScrolledTouch(
  * browser's scroll, which at the top only rubber-bands the content, so a
  * swipe down that arcs, read (1, 0) first, never moved the sheet. Taken
  * ("sheet"), the hand-off drives it from scroll 0: up scrolls the
- * content, down pulls the sheet. A first move the stair held (sideways
+ * content, down pulls the sheet. A first move a slider held (sideways
  * on it) has already turned the browser's scroll off for the touch, so
  * it waits on the slop ("sideways"): a scrub, or the hand-off's. Null:
  * down is the sheet's own drag, and up the browser's scroll, as before.
@@ -304,8 +310,10 @@ export function glideStep(
   return { scroll, velocity, done: false };
 }
 
-/** The most speed a bounce takes in, px/s: a hard flick's, about 41px past the edge at the peak. */
-const EDGE_MAX_PX_S = 2000;
+/** How far content gives past its top or its end, at the most: enough to feel that it is the end, and nothing like a sheet on its way out. */
+export const EDGE_GIVE_PX = 12;
+/** The most speed a bounce takes in, px/s: what carries it as far as that at the peak. */
+const EDGE_MAX_PX_S = (EDGE_GIVE_PX * Math.E * 2 * Math.PI) / SPRING.base.response;
 
 /**
  * Content past its top or its end, `ms` after it set off from `offset`
@@ -332,29 +340,29 @@ export function edgeSpring(
 }
 
 /**
- * A finger's run `past` the content's end, as the content shows it: with
- * the rubber band's resistance against the scroller's `dimension`, and
- * the finger's `velocity` (px/s, down positive) as the speed the shown
- * offset was moving further past at, for edgeSpring to carry on.
+ * A finger's run `past` the content's top or its end, as the content shows
+ * it: less and less, and never EDGE_GIVE_PX; and `velocity` (px/s, further
+ * past is positive) as the speed what is shown was going at, for edgeSpring
+ * to carry on.
  */
-export function edgeFromPast(past: number, velocity: number, dimension: number): { offset: number; velocity: number } {
+export function edgeFromPast(past: number, velocity: number): { offset: number; velocity: number } {
   if (past <= 0) return { offset: 0, velocity: 0 };
-  const offset = rubberband(past, dimension);
+  const D = EDGE_GIVE_PX, c = 0.55;
   // The band's give at `past`: d/dx of x·D·c / (D + c·x).
-  const c = 0.55;
-  const give = (c * dimension * dimension) / Math.pow(dimension + c * past, 2);
-  return { offset, velocity: -velocity * give };
+  return { offset: rubberband(past, D), velocity: (velocity * c * D * D) / Math.pow(D + c * past, 2) };
 }
 
 /** The run past the end that shows as `offset` (edgeFromPast's, read back): a finger that catches content on its way back takes it from there. */
-export function pastFromEdge(offset: number, dimension: number): number {
+export function pastFromEdge(offset: number): number {
   if (offset <= 0) return 0;
-  const shown = Math.min(offset, dimension * 0.999);
-  return (shown * dimension) / (0.55 * (dimension - shown));
+  const D = EDGE_GIVE_PX, shown = Math.min(offset, D * 0.999);
+  return (shown * D) / (0.55 * (D - shown));
 }
 
 /**
- * What letting go of a hand-off does. The sheet moved: its own rules
+ * What letting go of a hand-off does. One that began with the content
+ * scrolled (`stays`) never moved the sheet: past the top the content comes
+ * back to it ("back"). The sheet moved: its own rules
  * decide ("close" or "home"), with the travel, the run and the room all
  * counted from the hand-off point, where it started to move: the finger
  * is there plus the sheet's offset, 1:1. Counted from the press, a long
@@ -366,18 +374,21 @@ export function pastFromEdge(offset: number, dimension: number): number {
  */
 export function handOffEnd({
   at,
+  stays = false,
   velocity,
   height,
   screen,
   fingerY,
 }: {
   at: HandOff;
+  /** the content was scrolled when the finger came down */
+  stays?: boolean;
   velocity: number;
   height: number;
   screen: number;
   fingerY: number;
 }): "close" | "home" | "glide" | "back" {
-  if ((at.past ?? 0) > 0) return "back";
+  if ((at.past ?? 0) > 0 || (stays && at.sheet > 0)) return "back";
   if (at.sheet <= 0) return "glide";
   const handedOff = fingerY - at.sheet;
   return sheetDismisses({

@@ -38,10 +38,12 @@
  *     refusal or the server's is an answer.
  */
 import type { NativePurchasesPlugin, PURCHASE_TYPE, Transaction as CapgoTransaction } from "@capgo/native-purchases";
+import { owe } from "./bought";
 import { forgetProfile } from "./held";
 import { PREMIUM_MONTHLY, PREMIUM_PRODUCT_IDS, isPremiumProduct } from "./premium-plans";
 import { withTimeout } from "./load";
 import { isNativeApp, nativePlatform } from "./native";
+import { phoneStore } from "./store";
 import { supabaseBrowser } from "./supabase-browser";
 
 /** Premium, monthly: the plan v1's sheet sells, and `buyPremium`'s default (App Store Connect, the "Premium" group). */
@@ -57,10 +59,10 @@ export const STORE_PLUGIN = "NativePurchases";
 const SUBS = "subs" as PURCHASE_TYPE;
 
 /** No store here: the web, a build without the plugin, or fallback B. */
-export type StoreUnavailable = { status: "unavailable" };
+type StoreUnavailable = { status: "unavailable" };
 
 /** The store answered with an error. `message` is for the log, never shown as it is. */
-export type StoreFailed = { status: "failed"; message: string };
+type StoreFailed = { status: "failed"; message: string };
 
 /**
  * A subscription's introductory offer as StoreKit describes it (paywall v2
@@ -89,7 +91,7 @@ export interface StoreIntroOffer {
  * offer; it belongs to the Apple Account, never the Ethos account, so the
  * server is never asked (plan 4.4).
  */
-export type IntroEligibility = 0 | 1 | 2;
+type IntroEligibility = 0 | 1 | 2;
 
 /** A product as StoreKit describes it. Prices are StoreKit's, never lib/pricing.ts's. */
 export interface StoreProduct {
@@ -152,9 +154,9 @@ export interface TrialFacts {
   environment: "Production" | "Sandbox";
 }
 
-export type ProductsResult = { status: "ok"; products: StoreProduct[] } | StoreFailed | StoreUnavailable;
+type ProductsResult = { status: "ok"; products: StoreProduct[] } | StoreFailed | StoreUnavailable;
 
-export type PurchaseResult =
+type PurchaseResult =
   | { status: "purchased"; transaction: StoreTransaction }
   /** Ask to Buy, or a bank's check: it arrives later through `onTransaction`. */
   | { status: "pending" }
@@ -162,12 +164,12 @@ export type PurchaseResult =
   | StoreFailed
   | StoreUnavailable;
 
-export type FinishResult = { status: "finished" } | StoreFailed | StoreUnavailable;
+type FinishResult = { status: "finished" } | StoreFailed | StoreUnavailable;
 
 /** The Apple Account's current entitlements, verified on the phone (the server verifies again). */
-export type EntitlementsResult = { status: "ok"; transactions: StoreTransaction[] } | StoreFailed | StoreUnavailable;
+type EntitlementsResult = { status: "ok"; transactions: StoreTransaction[] } | StoreFailed | StoreUnavailable;
 
-export type ManageResult = { status: "shown" } | StoreFailed | StoreUnavailable;
+type ManageResult = { status: "shown" } | StoreFailed | StoreUnavailable;
 
 const unavailable = (): StoreUnavailable => ({ status: "unavailable" });
 const failed = (e: unknown): StoreFailed => ({ status: "failed", message: messageOf(e) });
@@ -285,7 +287,7 @@ export function toIntroOffer(raw: unknown): StoreIntroOffer | null {
 }
 
 /** Capgo's `introEligibility` (IntroEligibilityMapper: 0 unknown, 1 ineligible, 2 eligible); anything else is unknown. */
-export function toIntroEligibility(raw: unknown): IntroEligibility {
+function toIntroEligibility(raw: unknown): IntroEligibility {
   return raw === 1 || raw === 2 ? raw : 0;
 }
 
@@ -570,7 +572,7 @@ export function onTransaction(cb: (transaction: StoreTransaction) => void): () =
 /* ---- the server ---------------------------------------------------------- */
 
 /** What /api/billing/apple/verify answered, as the page acts on it. */
-export type VerifyAnswer =
+type VerifyAnswer =
   /** Checked and kept: the account's Premium as the server now has it, and the trial facts the route answered (paywall v2; v1 ignores them). */
   | { status: "ok"; premium: boolean; trial?: TrialFacts }
   /** The plan is on another Ethos account (409); `account` its masked address. */
@@ -757,28 +759,17 @@ export async function restorePlan(): Promise<PlanOutcome> {
 /* ---- the shell's part ------------------------------------------------------ */
 
 /** The device's last daily check, as a local date. A convenience, never state anyone relies on. */
-export const DAILY_KEY = "ethos.store.checked";
+const DAILY_KEY = "ethos.store.checked";
 
 function today(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-function readDaily(): string | null {
-  try {
-    return localStorage.getItem(DAILY_KEY);
-  } catch {
-    return null;
-  }
-}
+const readDaily = (): string | null => phoneStore.getItem(DAILY_KEY);
 
-function writeDaily(v: string): void {
-  try {
-    localStorage.setItem(DAILY_KEY, v);
-  } catch {
-    /* Private mode: the check runs again next start, which costs one request. */
-  }
-}
+/** Where nothing is kept, the check runs again next start, which costs one request. */
+const writeDaily = (v: string): void => phoneStore.setItem(DAILY_KEY, v);
 
 /** Told when the server confirmed a purchase the page didn't start (a renewal, Ask to Buy, last time's). */
 export const STORE_CONFIRMED_EVENT = "ethos:store-confirmed";
@@ -802,9 +793,12 @@ let shellStarted = false;
 export function startStore(): void {
   if (shellStarted || !storeAvailable()) return;
   shellStarted = true;
-  const told = () => {
+  const told = (trial?: TrialFacts) => {
     // The profile's Premium moved: the next read asks the server again.
     forgetProfile();
+    // A trial is a first purchase and never a renewal: it has just begun, and
+    // this phone has not said so (lib/bought.ts).
+    if (trial?.offer === "free_trial") owe({ status: "on", trial });
     try {
       window.dispatchEvent(new Event(STORE_CONFIRMED_EVENT));
     } catch {}
@@ -813,7 +807,7 @@ export function startStore(): void {
     void accountId().then(async (me) => {
       if (!me) return;
       const a = await confirm([tx], new Set([tx.transactionId]));
-      if (a.status === "ok") told();
+      if (a.status === "ok") told(a.premium ? a.trial : undefined);
     });
   });
   void (async () => {
@@ -823,7 +817,7 @@ export function startStore(): void {
     if (open.status === "ok" && open.transactions.length > 0) {
       const ids = new Set(open.transactions.map((t) => t.transactionId));
       const a = await confirm(open.transactions, ids);
-      if (a.status === "ok") told();
+      if (a.status === "ok") told(a.premium ? a.trial : undefined);
     }
     const day = today();
     if (readDaily() === day) return;

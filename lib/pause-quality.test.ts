@@ -96,7 +96,7 @@ describe("a pause is judged by where it lands", () => {
   it("credits a pause taken before the first word", () => {
     const r = report([SENTENCE_A, 1.4, SENTENCE_B], [], { leadIn: 1.5 });
     // The lead-in silence isn't between two words, so it can't be
-    // detected from gaps — this asserts the rep still scores sanely
+    // detected from gaps — this asserts the recording still scores sanely
     // rather than inventing an opening that wasn't measurable.
     expect(r.score).toBeGreaterThan(0);
   });
@@ -220,7 +220,7 @@ describe("gaps the mic heard a sound in", () => {
   function withEnvelope(gapWasVoiced: boolean, micFills: boolean | undefined = true) {
     const { words, durationS } = speech(parts);
     const pauses = detectPauses(words);
-    // Loud speech throughout, with a floor of real silence so the rep
+    // Loud speech throughout, with a floor of real silence so the recording
     // has dynamic range to calibrate against.
     const rate = 20;
     const levels = new Array(Math.ceil(durationS * rate) + 40).fill(0.5);
@@ -262,7 +262,7 @@ describe("gaps the mic heard a sound in", () => {
 
   /**
    * Without an envelope the engine must behave exactly as before rather
-   * than assuming silence — every rep recorded before this shipped, and
+   * than assuming silence — every one made before this shipped, and
    * every browser that can't sample, still has to score the same way.
    */
   it("changes nothing when there is no envelope", () => {

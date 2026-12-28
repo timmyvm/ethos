@@ -3,6 +3,7 @@ import { renderToString } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { LESSONS } from "@/content/lessons";
 import { fitsPool, TOPICS } from "./topics";
+import { curly } from "./typeset";
 
 /*
  * The lesson page as the server draws it (#492 review). Nobody's answers
@@ -24,12 +25,12 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-const { default: LessonPage } = await import("@/app/lessons/[id]/page");
+const { OneLesson } = await import("@/components/lessons/OneLesson");
 
 /* The server escapes an apostrophe; compare against the text as drawn. */
 const html = (id: string) => {
   route.id = id;
-  return renderToString(createElement(LessonPage))
+  return renderToString(createElement(OneLesson, { id }))
     .replace(/&#x27;|&#39;/g, "'")
     .replace(/&quot;/g, '"')
     .replace(/&amp;/g, "&");
@@ -46,7 +47,7 @@ describe("the lesson page the server sends (#492)", () => {
     for (const l of LESSONS) {
       const page = html(l.id);
       expect(page, l.id).toContain(l.title);
-      for (const t of DROPPED) expect(page.includes(t.prompt), `${l.id}: ${t.prompt}`).toBe(false);
+      for (const t of DROPPED) for (const said of [t.prompt, curly(t.prompt)]) expect(page.includes(said), `${l.id}: ${said}`).toBe(false);
     }
   });
 
@@ -56,7 +57,7 @@ describe("the lesson page the server sends (#492)", () => {
       const held = l.practices.filter((p) => DROPPED.some((t) => t.id === p.topicId));
       for (const p of l.practices) {
         if (held.includes(p)) continue;
-        expect(page.includes(p.prompt), `${l.id}: ${p.prompt}`).toBe(true);
+        expect(page.includes(curly(p.prompt)), `${l.id}: ${p.prompt}`).toBe(true);
       }
       /* One held line (the invisible measure under its skeleton) per practice held. */
       expect(page.split('class="invisible">Ag</span>').length - 1, l.id).toBe(held.length);

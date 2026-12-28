@@ -28,9 +28,11 @@
  */
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { sessionStore } from "./left-guest";
+import { APP_SCHEME } from "./native";
+import { tabStore } from "./store";
 
-/** The app's URL scheme (Info.plist CFBundleURLSchemes), its bundle id. */
-export const APP_SCHEME = "com.speakethos.app";
+export { APP_SCHEME };
 /** Where Supabase sends the app back to. Listed in Supabase's Redirect URLs, exactly. */
 export const NATIVE_CALLBACK = `${APP_SCHEME}://auth/callback`;
 /** sessionStorage: the web callback's path and query, for after the sheet. */
@@ -59,7 +61,7 @@ export function webCallbackPath(redirectTo: string): string | null {
   }
 }
 
-export interface NativeReturn {
+interface NativeReturn {
   /** The PKCE code, or null when Supabase sent none (a cancel, an error). */
   code: string | null;
   /** What Supabase said went wrong, to hand to /auth/callback as the web gets it. */
@@ -122,21 +124,15 @@ export function landingHref(ret: NativeReturn, kept: string | null): string {
 /** Keep the web callback for this sign-in; storage that throws keeps nothing. */
 export function keepNativeReturn(redirectTo: string): void {
   const path = webCallbackPath(redirectTo);
-  try {
-    if (path) sessionStorage.setItem(NATIVE_RETURN_KEY, path);
-    else sessionStorage.removeItem(NATIVE_RETURN_KEY);
-  } catch {}
+  if (path) tabStore.setItem(NATIVE_RETURN_KEY, path);
+  else tabStore.removeItem(NATIVE_RETURN_KEY);
 }
 
 /** The kept web callback, once: reading it forgets it. */
 export function takeNativeReturn(): string | null {
-  try {
-    const path = sessionStorage.getItem(NATIVE_RETURN_KEY);
-    sessionStorage.removeItem(NATIVE_RETURN_KEY);
-    return path;
-  } catch {
-    return null;
-  }
+  const path = tabStore.getItem(NATIVE_RETURN_KEY);
+  tabStore.removeItem(NATIVE_RETURN_KEY);
+  return path;
 }
 
 /**
@@ -146,7 +142,7 @@ export function takeNativeReturn(): string | null {
  * its attempt back as it does for any failed call.
  */
 export async function openOAuthSheet(url: string | null | undefined, webRedirect: string): Promise<void> {
-  if (!url) throw new Error("Google didn't open. Try again.");
+  if (!url) throw new Error("Google didn’t open. Try again.");
   keepNativeReturn(webRedirect);
   const { Browser } = await import("@capacitor/browser");
   await Browser.open({ url, presentationStyle: "popover" });
@@ -176,12 +172,12 @@ export function nativeAuthClient(): SupabaseClient | null {
   if (signInClient !== undefined) return signInClient;
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  signInClient = url && key ? createClient(url, key, { auth: { ...NATIVE_AUTH_OPTIONS } }) : null;
+  signInClient = url && key ? createClient(url, key, { auth: { ...NATIVE_AUTH_OPTIONS, storage: sessionStore } }) : null;
   return signInClient;
 }
 
 /** What landing a return needs from the shell, stood in under test. */
-export interface LandingDeps {
+interface LandingDeps {
   /** Close the sign-in sheet. */
   closeSheet: () => void;
   /** Turn the code into this web view's session; an error when the server refuses it. */

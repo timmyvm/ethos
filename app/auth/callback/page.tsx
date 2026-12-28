@@ -1,16 +1,21 @@
 "use client";
 
-import Link from "next/link";
-import { DemosArt } from "@/components/DemosArt";
 import { useEffect, useState } from "react";
-import { GOOGLE_BUTTON, GoogleMark } from "@/components/AuthForm";
-import { AppleButton, useAppleSignIn } from "@/components/AppleButton";
+import { useAppleSignIn } from "@/components/AppleButton";
+import { AuthPage, HIS } from "@/components/auth/AuthPage";
+import { Landed, waysOn } from "@/components/auth/Landed";
+import { Waiting } from "@/components/auth/Waiting";
+import { Signed, useTheirs, type Theirs } from "@/components/auth/Made";
+import { Ways, WaysLine, waysWrong } from "@/components/auth/Ways";
+import { Demos } from "@/components/demos/Demos";
+import { KeyLink } from "@/components/press/Key";
+import { Address } from "@/components/settings/Address";
+import { forgetEmailAsked } from "@/lib/email-asked";
 import { isNativeApp } from "@/lib/native";
-import { ACTION_CLASS } from "@/components/LessonScreen";
-import { carryKeptForLink, carryStashed } from "@/lib/tester-client";
 import { useGoogleSignIn } from "@/lib/use-oauth-return";
 import { authHref, nextFrom, onwardLink } from "@/lib/use-paywall-return";
 import {
+  backToApp,
   callbackCarriesSession,
   callbackProblem,
   callbackScreen,
@@ -18,8 +23,8 @@ import {
   confirmsSignUp,
   forgetOAuthAttempt,
   freshAccount,
-  fromAppLink,
   FROM_APP_COPY,
+  localSessionState,
   readOAuthAttempt,
   resentLink,
   sessionFromLink,
@@ -30,8 +35,13 @@ import {
   type SettingsLanding,
 } from "@/lib/auth";
 import { readAccount } from "@/lib/account-settings";
+import { readUnderAge } from "@/lib/age-gate";
 import { finishedWithin, INTRO_PATH } from "@/lib/auth-landing";
+import { cameWith, endingWords, type Made } from "@/lib/auth-words";
+import { cameWithin } from "@/lib/bring";
 import { SWITCHED_KEY } from "@/lib/google-taken";
+import { tabStore } from "@/lib/store";
+import { curly } from "@/lib/typeset";
 import { supabaseBrowser } from "@/lib/supabase-browser";
 import { dropWalkFromAddress, takeWalkFromLink, takesCarriedWalk } from "@/lib/walk-carry";
 import { firstTouchForAccount, keepsGoogleTouch } from "@/lib/first-touch";
@@ -63,11 +73,18 @@ type State =
       onboard?: boolean;
       /** The account was made by this round trip (lib/auth.ts `freshAccount`). */
       fresh?: boolean;
+      /** whose it is, to know whether it is the guest that left for Google */
+      id?: string;
+      /** what they had recorded as a guest, moved to this account (lib/bring.ts) */
+      came?: Made | null;
     }
   | { at: "google" }
   | { at: "taken" }
   | { at: "stale" }
   | { at: "half" };
+
+/** How long an account that was made just now waits for what came with it before it is told without. */
+const READ_CAP_MS = 1500;
 
 export default function CallbackPage() {
   const [state, setState] = useState<State>({ at: "waiting" });
@@ -85,7 +102,7 @@ export default function CallbackPage() {
    * audit S2): Mail opens it in Safari, so once it confirms, the way on
    * is the app, not this tab.
    */
-  const [outsideApp, setOutsideApp] = useState(false);
+  const [outsideApp, setOutsideApp] = useState<ReturnType<typeof backToApp>>(null);
 
   useEffect(() => {
     let live = true;
@@ -102,10 +119,8 @@ export default function CallbackPage() {
     setAttempt(tried);
     setResent(again);
     setLanding(fromSettings);
-    setOutsideApp(fromAppLink(search) && !isNativeApp());
-    try {
-      setSwitched(sessionStorage.getItem(SWITCHED_KEY) !== null);
-    } catch {}
+    setOutsideApp(backToApp(search));
+    setSwitched(tabStore.getItem(SWITCHED_KEY) !== null);
     // The link or Google's redirect carries it; a redirect that dropped
     // the query still has it in the page the attempt began on.
     setNext(nextFrom(search) ?? nextFrom(tried?.from));
@@ -138,9 +153,7 @@ export default function CallbackPage() {
           });
         } else if (s.signedIn && !s.anonymous) {
           forgetOAuthAttempt();
-          // Testing joined on the session this sign-in replaced: Google's
-          // waits in this tab, a resent link's on this device (lib/auth.ts).
-          void (again ? carryKeptForLink() : carryStashed());
+          forgetEmailAsked();
           /* Whether the account was made just now, first; then whether it
              has done the introduction (#497): the line and the way on are
              drawn once, right. */
@@ -162,9 +175,12 @@ export default function CallbackPage() {
             /* A new Google account keeps where this browser came from,
                as an email sign-up does at signUp (site audit F3). */
             if (keepsGoogleTouch({ fresh, google: tried !== null, resent: again })) void keepFirstTouch();
+            const came = await cameWithin();
             const finished = await finishedWithin();
             if (!live) return;
-            setState({ at: "ok", email: s.email, onboard: finished === false, fresh });
+            /* On a phone that has heard "Under 16" a new account is told that and nothing else (lib/age-stop.ts). */
+            if (finished === false && readUnderAge()) return window.location.replace(INTRO_PATH);
+            setState({ at: "ok", email: s.email, onboard: finished === false, fresh, id: user?.id, came });
           });
         } else {
           // Back from Google with nothing to show for it is a Google
@@ -178,209 +194,110 @@ export default function CallbackPage() {
     };
   }, []);
 
-  /* An email link opened in the tab a Google attempt began in is still
-     an email link. */
+  /* An email link opened in the tab a Google attempt began in is still an email link. */
   const viaGoogle = attempt !== null && !resent;
-  const onward =
-    state.at === "ok" && state.onboard && !landing ? { href: INTRO_PATH, label: "Next" } : onwardLink(next);
+  /** Nothing to sign in to: a dead link is very often one that has done its work, pressed twice by somebody who is in. Asked of this phone, so it takes no time. */
+  const [here, setHere] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (state.at !== "stale") return;
+    let live = true;
+    const answer = (yes: boolean) => { if (live) setHere((was) => was ?? yes); };
+    const late = window.setTimeout(() => answer(false), 800);
+    localSessionState().then((s) => answer(s.signedIn && !s.anonymous), () => answer(false));
+    return () => { live = false; window.clearTimeout(late); };
+  }, [state.at]);
 
+  /* What they made is shown wherever it could be in doubt: to a guest who is still one, to an account made just now out of a guest, and to one that a guest's has just been moved to. */
+  const carried = state.at === "ok" && (state.fresh || !!state.came);
+  const made = useTheirs(state.at === "waiting" ? null : state.at !== "ok" ? "guest" : carried ? "anyone" : null, state.at === "ok" ? READ_CAP_MS : undefined, state.at === "ok" ? state.came : null);
+  const theirs = made ?? null;
+
+  /* It is waited for a moment, so that they are told once. */
+  if (state.at === "waiting" || (state.at === "stale" && here === null) || (carried && made === undefined)) return <Waiting title={viaGoogle ? "Signing you in" : "Confirming your email"} />;
+  if (state.at === "taken" && landing?.kind !== "google") return <Taken attempt={attempt} next={next} theirs={theirs} />;
+
+  if (state.at === "ok") {
+    const email = state.email;
+    const onward = landing ? { href: next ?? SETTINGS_ACCOUNT, label: "Back to your account" } : state.onboard ? { href: INTRO_PATH, label: "Meet Demos" } : onwardLink(next);
+    /* A link the app sent, opened in Safari: what is left to do is in the app, and it is one press away. */
+    if (outsideApp && !landing) return <Landed title={curly(FROM_APP_COPY.title)} line={FROM_APP_COPY.line} pose="speak" {...waysOn(outsideApp, onward)} />;
+    /* The guest that went to Google is this account now, or what they had was moved to it. */
+    const came = state.came ?? (attempt?.guest && attempt.guest === state.id && attempt.recordings ? theirs ?? { recordings: attempt.recordings, score: null } : null);
+    return (
+      <Landed
+        title={landing?.kind === "email" ? "Email changed" : landing?.kind === "google" ? "Google is linked" : "You’re in"}
+        /* what came with them is the one thing they could be in doubt about. On an account that was there before, which one it is as well: it is easy to pick the wrong Google, and what they recorded is on it now. */
+        line={landing?.kind === "email" ? (email ? <><Address strong>{email}</Address> is your email now.</> : "Your new email is set.")
+          : landing?.kind === "google" ? "Sign in with Google or your email from now on."
+          : came && state.fresh && !switched ? cameWith(came)
+          : curly(callbackWelcome({ email, google: viaGoogle ? attempt : null, resent, fresh: state.fresh, switched, came }))}
+        pose="celebrate"
+        theirs={theirs}
+        {...waysOn(landing?.kind === "email" ? outsideApp : null, onward)}
+      />
+    );
+  }
+
+  const words = endingWords(state.at, landing, theirs, here === true);
+  const account = { href: SETTINGS_ACCOUNT, label: "Back to your account" };
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center px-5 text-center">
-      {state.at === "waiting" && (
-        <p className="text-body text-stone-500" aria-live="polite">
-          {viaGoogle ? "Signing you in…" : "Confirming…"}
-        </p>
-      )}
-
-      {state.at === "ok" && outsideApp && !landing && (
-        /* Confirmed in Safari from a link the app sent: say so, and that
-           the app is where to sign in. No tap: the way on is the app. */
-        <>
-          <DemosArt pose="celebrate" size={140} />
-          <h1 className="font-display mt-6 text-title">{FROM_APP_COPY.title}</h1>
-          <p className="mt-3 max-w-[300px] text-body leading-relaxed text-stone-500 text-pretty">{FROM_APP_COPY.line}</p>
-        </>
-      )}
-
-      {state.at === "ok" && !(outsideApp && !landing) && (
-        <>
-          {/* B10, principle 9: DemosArt's celebrate pose, so at 140px
-              his idle clip plays like every other Demos of that size. */}
-          <DemosArt pose="celebrate" size={140} />
-          <h1 className="font-display mt-6 text-title">
-            {landing?.kind === "email" ? "Email changed" : landing?.kind === "google" ? "Google is linked" : <>You&apos;re in</>}
-          </h1>
-          <p className="mt-3 max-w-[300px] text-body leading-relaxed text-stone-500">
-            {landing?.kind === "email"
-              ? state.email
-                ? `${state.email} is your email now.`
-                : "Your new email is set."
-              : landing?.kind === "google"
-                ? "Sign in with Google or your email from now on."
-                : callbackWelcome({ email: state.email, google: viaGoogle ? attempt : null, resent, fresh: state.fresh, switched })}
-          </p>
-          {/* On to the introduction when this account has not done it
-              (#497), else the page that asked for the account (the
-              Premium sheet included), or the floor. */}
-          <Link href={onward.href} className={`${ACTION_CLASS} mt-7 max-w-[320px]`}>
-            {onward.label}
-          </Link>
-        </>
-      )}
-
-      {state.at === "google" && landing?.kind === "google" && (
-        /* Linking from Settings that did not finish (#479 review): this
-           account is still signed in and unchanged, so the way is back. */
-        <>
-          <GoogleTile />
-          <h1 className="font-display mt-5 text-title">Google didn&apos;t link</h1>
-          <p className="mt-3 max-w-[300px] text-body leading-relaxed text-stone-500">Nothing changed on this account.</p>
-          <Link href={SETTINGS_ACCOUNT} className={`${ACTION_CLASS} mt-7 max-w-[320px]`}>
-            Back to Account
-          </Link>
-        </>
-      )}
-      {state.at === "google" && landing?.kind !== "google" && (
-        <>
-          <GoogleTile />
-          <h1 className="font-display mt-5 text-title">
-            Google sign-in didn&apos;t finish
-          </h1>
-          <p className="mt-3 max-w-[300px] text-body leading-relaxed text-stone-500">
-            Nothing changed on this device.
-          </p>
-          <Link
-            href={attempt?.from ?? "/signup"}
-            className={`${ACTION_CLASS} mt-7 max-w-[320px]`}
-          >
-            Try again
-          </Link>
-          <Link
-            href="/"
-            className="text-link press mt-2 inline-flex min-h-11 items-center px-3"
-          >
-            Not now
-          </Link>
-        </>
-      )}
-
-      {state.at === "taken" && landing?.kind === "google" && (
-        /* Linking from Settings (#479): that Google account is another
-           Ethos account. This one stays signed in, so the way is back. */
-        <>
-          <GoogleTile />
-          <h1 className="font-display mt-5 text-title text-balance">That Google account has its own Ethos account</h1>
-          <p className="mt-3 max-w-[300px] text-body leading-relaxed text-stone-500 text-pretty">
-            Nothing changed on this one. Link a different Google account, or keep signing in with your email.
-          </p>
-          <Link href={SETTINGS_ACCOUNT} className={`${ACTION_CLASS} mt-7 max-w-[320px]`}>
-            Back to Account
-          </Link>
-        </>
-      )}
-      {state.at === "taken" && landing?.kind !== "google" && <Taken attempt={attempt} next={next} />}
-
-      {state.at === "half" && (
-        <>
-          <h1 className="font-display text-title">One more link</h1>
-          <p className="mt-3 max-w-[300px] text-body leading-relaxed text-stone-500 text-pretty">
-            That address is confirmed. Open the link sent to the other one, and your email changes.
-          </p>
-          <Link href={SETTINGS_ACCOUNT} className={`${ACTION_CLASS} mt-7 max-w-[320px]`}>
-            Back to Account
-          </Link>
-        </>
-      )}
-
-      {state.at === "stale" && (
-        <>
-          <h1 className="font-display text-title">That link has expired</h1>
-          <p className="mt-3 max-w-[300px] text-body leading-relaxed text-stone-500">
-            Links work once. If you&apos;ve already confirmed, sign in.
-          </p>
-          <Link href="/signin" className={`${ACTION_CLASS} mt-7 max-w-[320px]`}>
-            Sign in
-          </Link>
-        </>
-      )}
-    </main>
+    <Landed
+      title={words.title}
+      line={state.at === "half" ? <Half /> : words.line}
+      /* half way is going well, and what is left of it is another letter */
+      pose={state.at === "half" ? "speak" : undefined}
+      wrong={state.at === "half" ? undefined : state.at === "stale" ? "expired" : "unplugged"}
+      theirs={theirs}
+      action={state.at === "stale" ? (!here ? { href: "/signin", label: "Sign in" } : landing ? account : onwardLink(next)) : state.at === "google" && landing?.kind !== "google" ? { href: attempt?.from ?? "/signup", label: "Try again" } : account}
+      quiet={state.at === "google" && landing?.kind !== "google" ? { href: "/", label: "Not now" } : undefined}
+    />
   );
 }
 
 /**
- * A Google sign-up whose Google account already has Ethos, when
- * GoogleTakenSwitch has let go or already ran for this attempt (#414).
- * It was "That Google account is taken" over a Sign in that went to
- * /signin, where Google had to be found and tapped again: Timothy's
- * "sending me back" (#426). The account is theirs, so the one tap is
- * Google's own sign-in, here, begun where they first tapped Google.
+ * The first of an email change's two links is open, and there is one more. Both addresses are
+ * named, because which of them has still to be opened is all there is to know: the link says
+ * only that it was "the other one", so what is said is that one of the two has. This phone knows
+ * them where the change was asked for on it; opened anywhere else, neither can be named.
  */
-function Taken({ attempt, next }: { attempt: OAuthAttempt | null; next: string | null }) {
-  const google = useGoogleSignIn("signin", next, attempt?.from ?? "/signin");
-  /* Sign in with Apple stands where Google's does (4.8), in the app. Here
-     it stands under Google's: this screen is that Google account's own
-     sign-in, and its line says so. */
-  const apple = useAppleSignIn("signin", next);
-  /* A pre-#410 guest's recordings stay on the guest when it signs in
-     (#414): said here, before the sign-in, as the email path says it
-     before its own (#426, review). GoogleTakenSwitch waits for this. */
-  const held = attempt?.mode === "signup" ? (attempt.recordings ?? 0) : 0;
-  return (
-    <>
-      <GoogleTile />
-      <h1 className="font-display mt-5 text-title text-balance">
-        That Google account already has Ethos
-      </h1>
-      <p className="mt-3 max-w-[300px] text-body leading-relaxed text-stone-500 text-pretty">
-        {held > 0
-          ? `Signing in to it leaves your ${held} recording${held === 1 ? "" : "s"} on this device.`
-          : "Sign in with it."}
-      </p>
-      {/* Google's own button, as on the auth screens (D49): it is the
-          screen's one tap, so there is no filled tap here. Held, never
-          greyed, while the browser leaves (#307). */}
-      <button
-        type="button"
-        onClick={() => {
-          if (!google.pending) void google.start();
-        }}
-        aria-busy={google.pending || undefined}
-        className={`${GOOGLE_BUTTON} mt-7 max-w-[320px]`}
-      >
-        <GoogleMark />
-        {google.pending ? "Opening Google…" : "Continue with Google"}
-      </button>
-      {apple.here && <AppleButton pending={apple.pending} onPress={() => void apple.start()} className="mt-3 max-w-[320px]" />}
-      {[google.error, apple.error].map(
-        (line) =>
-          line && (
-            <p key={line} role="alert" className="mt-3 max-w-[300px] text-caption text-rust">
-              {line}
-            </p>
-          )
-      )}
-      {/* The email form itself, coming back to the same page: where a
-          guest's recordings attach to an email new to Ethos. */}
-      <Link
-        href={authHref("signup", next)}
-        className="text-link press mt-2 inline-flex min-h-11 items-center px-3"
-      >
-        {held > 0 ? "Keep them with an email" : "Use an email instead"}
-      </Link>
-    </>
-  );
+function Half() {
+  const [both, setBoth] = useState<{ now: string; new: string } | null>(null);
+  useEffect(() => {
+    let live = true;
+    void readAccount().then((view) => { if (live && view?.email && view.pendingEmail) setBoth({ now: view.email, new: view.pendingEmail }); }, () => {});
+    return () => { live = false; };
+  }, []);
+  if (!both) return endingWords("half", null, null).line;
+  return <><Address strong>{both.now}</Address> and <Address strong>{both.new}</Address> each have a link, and one of them has said yes. Open the other, and your email changes.</>;
 }
 
-/** Google's four-colour G on a raised tile: says whose door this was
-    before a word is read. */
-function GoogleTile() {
+/**
+ * A Google sign-up whose Google account already has Ethos, when GoogleTakenSwitch
+ * has let go or already ran for this attempt (#414). It was "That Google account is
+ * taken" over a Sign in that went to /signin, where Google had to be found and
+ * tapped again: Timothy's "sending me back" (#426). The account is theirs, so the
+ * one thing to press is Google's own sign-in, here, begun where they first pressed
+ * Google.
+ */
+function Taken({ attempt, next, theirs }: { attempt: OAuthAttempt | null; next: string | null; theirs: Theirs | null }) {
+  const google = useGoogleSignIn("signin", next, attempt?.from ?? "/signin");
+  /* Sign in with Apple stands where Google's does (4.8), in the app. Here it stands under Google's: this screen is that Google account's own sign-in, and its line says so. */
+  const apple = useAppleSignIn("signin", next);
+  const held = attempt?.mode === "signup" ? (attempt.recordings ?? 0) : 0;
+  const made = held > 0 ? { recordings: held, score: theirs?.score ?? null } : null;
+  const words = endingWords("taken", null, made);
   return (
-    <span
-      aria-hidden
-      className="elev-1 flex h-14 w-14 items-center justify-center rounded-card border border-card-edge bg-raised"
-    >
-      <GoogleMark size={26} />
-    </span>
+    <AuthPage
+      title={words.title}
+      line={<WaysLine wrong={waysWrong(google, apple)}>{words.line}</WaysLine>}
+      stands={made && theirs ? <Signed theirs={theirs} /> : <Demos pose="hello" size={HIS} arrive />}
+      foot={<>
+        {/* Google's first, and Apple's under it, where everywhere else Apple is first: this is that Google account's own sign-in, and the line says so */}
+        <Ways apple={apple} google={google} showGoogle first="google" />
+        {/* The email form itself, coming back to the same page. */}
+        <KeyLink tone="quiet" href={authHref("signup", next)}>Use an email instead</KeyLink>
+      </>}
+    />
   );
 }
 

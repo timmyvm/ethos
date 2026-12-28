@@ -13,16 +13,17 @@
 import { useCallback, useEffect, useState } from "react";
 import { missingCueColumn, newerCue, parseCueState, type CueState } from "./carried-cue";
 import { currentSession, supabaseBrowser } from "./supabase-browser";
-import { CUE_KEY, WARMUP_SKIPPED_KEY } from "./cue-keys";
+import { phoneStore } from "./store";
+import { CUE_KEY, WARMUP_SKIPPED_KEY, momentLater } from "./cue-keys";
 
-export { CUE_KEY, WARMUP_SKIPPED_KEY, forgetCarriedCue } from "./cue-keys";
+export { CUE_KEY, WARMUP_SKIPPED_KEY } from "./cue-keys";
 
 /* The column's own answer before 0034 lives with the store's shape, so the reminder's sender reads it too. */
 export { missingCueColumn } from "./carried-cue";
 
 function readLocal(): { uid: string | null; state: CueState | null } | null {
   try {
-    const raw = localStorage.getItem(CUE_KEY);
+    const raw = phoneStore.getItem(CUE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as { uid?: unknown; state?: unknown };
     return { uid: typeof parsed.uid === "string" ? parsed.uid : null, state: parseCueState(parsed.state) };
@@ -31,10 +32,14 @@ function readLocal(): { uid: string | null; state: CueState | null } | null {
   }
 }
 
+/** What is stored has a sentence, or a word, that is never handed back (lib/carried-cue.ts parseCueState). */
+function heldBack(raw: unknown, read: CueState | null): boolean {
+  const was = (raw as { cue?: { line?: unknown } | null } | null)?.cue;
+  return !!was && !!read && (!read.cue || (!!was.line && !read.cue.line));
+}
+
 function writeLocal(uid: string | null, state: CueState | null) {
-  try {
-    localStorage.setItem(CUE_KEY, JSON.stringify({ uid, state }));
-  } catch {}
+  phoneStore.setItem(CUE_KEY, JSON.stringify({ uid, state }));
 }
 
 /** This phone's copy for this account, or for whoever is signed in when the account is not known yet. */
@@ -50,7 +55,7 @@ export function localCue(uid?: string | null): CueState | null {
  * newer of the two. Throws on a failed read (unknown is not "none"),
  * except for the missing column, which is this phone's copy alone.
  */
-export async function fetchCarriedCue(): Promise<CueState | null> {
+async function fetchCarriedCue(): Promise<CueState | null> {
   const db = supabaseBrowser();
   const session = await currentSession();
   if (!db || !session) return localCue(null);
@@ -60,7 +65,15 @@ export async function fetchCarriedCue(): Promise<CueState | null> {
     if (missingCueColumn(error)) return local;
     throw error;
   }
-  const server = parseCueState((data as { carried_cue?: unknown } | null)?.carried_cue ?? null);
+  const raw = (data as { carried_cue?: unknown } | null)?.carried_cue ?? null;
+  const server = parseCueState(raw);
+  if (heldBack(raw, server)) {
+    /* it does not stay kept either, here or on the account */
+    const newer = newerCue(local, server)!;
+    const clean = { ...newer, at: momentLater(newer.at) };
+    void saveCarriedCue(clean).catch(() => {});
+    return clean;
+  }
   const best = newerCue(local, server);
   if (best && best !== local) writeLocal(session.userId, best);
   /* This phone holds a newer copy than the account (a save that failed,
@@ -104,7 +117,7 @@ export function ownCopy(
  * column keeps it on the phone alone; any other failure too, and the
  * next read takes the newer copy. Profiles are made lazily, so it upserts.
  */
-export async function saveCarriedCue(state: CueState): Promise<boolean> {
+async function saveCarriedCue(state: CueState): Promise<boolean> {
   const session = await currentSession();
   writeLocal(session?.userId ?? null, state);
   const db = supabaseBrowser();
@@ -155,15 +168,9 @@ export function useCarriedCue(): { state: CueState | null | undefined; save: (ne
 
 /** Whether the warm-up was skipped today on this phone. */
 export function warmupSkipped(today: string): boolean {
-  try {
-    return localStorage.getItem(WARMUP_SKIPPED_KEY) === today;
-  } catch {
-    return false;
-  }
+  return phoneStore.getItem(WARMUP_SKIPPED_KEY) === today;
 }
 
 export function skipWarmup(today: string) {
-  try {
-    localStorage.setItem(WARMUP_SKIPPED_KEY, today);
-  } catch {}
+  phoneStore.setItem(WARMUP_SKIPPED_KEY, today);
 }

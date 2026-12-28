@@ -167,7 +167,7 @@ describe("detectRepairs", () => {
   /**
    * The reported case: a phrase run again with a different landing.
    * Nothing is literally doubled, so the old doubled-word check saw
-   * clean speech and the rep scored accordingly.
+   * clean speech and the recording scored accordingly.
    */
   it("catches a phrase restarted with a different ending", () => {
     expect(detectRepairs(flow("ease the days rest ease the days problems"))).toBe(1);
@@ -255,7 +255,7 @@ describe("computeMetrics", () => {
   });
 
   it("hand-count parity: the BUILD-PLAN demo transcript", () => {
-    // 60s rep, 8 fillers by hand: um x3, like x2 (bare), basically,
+    // 60s recording, 8 fillers by hand: um x3, like x2 (bare), basically,
     // kind of, you know. "like building" counts (no skip cue);
     // "like a gym" does not.
     const text =
@@ -336,7 +336,7 @@ describe("computeMetrics", () => {
     const m = computeMetrics([], 0);
     expect(m.wpm).toBe(0);
     expect(m.fillerCount).toBe(0);
-    // Silence has a perfect filler rate. It is not a perfect rep, and
+    // Silence has a perfect filler rate. It is not a perfect recording, and
     // since #504 it is not a star either.
     expect(m.stars).toBe(0);
   });
@@ -381,7 +381,7 @@ describe("computeMetrics", () => {
  * The bug this suite exists for: stars were computed from filler rate
  * alone, so saying "I don't know" eight times scored zero fillers, a
  * clean pace and THREE STARS. Reported by Timothy, 10 Aug — and visible
- * in a production test rep before that, which I read past.
+ * in a production test recording before that, which I read past.
  */
 describe("substance gate", () => {
   const say = (text: string, dur = 60) => computeMetrics(flow(text), dur);

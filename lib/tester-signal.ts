@@ -16,12 +16,14 @@
  * does not collect. Anywhere else nothing is held at all.
  */
 
+import { phoneStore } from "./store";
+
 export type RecordSignal = "record_start" | "record_stop";
 
 /** The localStorage key that says this device last saw its account as a tester. */
 export const TESTER_HINT_KEY = "ethos.tester";
 
-export interface TesterSink {
+interface TesterSink {
   record(name: RecordSignal, data?: Record<string, unknown>): void;
   /**
    * An outcome nobody tapped, filed as a tap with the role `reminder`
@@ -54,13 +56,7 @@ const HELD = 5;
 let sink: TesterSink | null = null;
 let early: EarlyError[] = [];
 
-function hinted(): boolean {
-  try {
-    return localStorage.getItem(TESTER_HINT_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
+const hinted = (): boolean => phoneStore.getItem(TESTER_HINT_KEY) === "1";
 
 function here(): string {
   try {

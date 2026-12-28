@@ -91,8 +91,7 @@ export function soundContext(): AudioContext | null {
  * lets a context sound later) and wake it. Returns the
  * context, or null where there is no Web Audio (everything plays on,
  * mute). Cheap to call on every tap: an awake context is left alone.
- * The introduction's blips share it (lib/intro-sound.ts on wt-onboard,
- * `introContext` / `unlockIntroSound`, at merge).
+ * The introduction's blips share it (lib/intro-sound.ts).
  */
 export function unlockSound(): AudioContext | null {
   const c = wakeSound();
@@ -111,6 +110,39 @@ export function unlockSound(): AudioContext | null {
  * phone's audio session; the first sound asks for it as it plays.
  */
 export function wakeSound(): AudioContext | null {
+  const c = makeSound();
+  /* The silent sample and the wake ride on every tap until one takes,
+     not only on the tap that made the context (wt-onboard's #501 review,
+     399ea8f): what WebKit counts as the gesture is the tap's touchend. */
+  if (c && c.state !== "running") {
+    prime(c);
+    waking = c;
+    const up = () => {
+      if (waking === c) waking = null;
+    };
+    void c.resume().then(() => {
+      up();
+      if (c.state === "running") idleSuspended = false;
+    }, up);
+  }
+  if (c) {
+    /* The layer's bytes, fetched once with Sound on, decoded on this
+       context (plan.md 5.4). A failure leaves the recipes without it. */
+    if (readPrefs().sound) void decodeSamples(c);
+    armIdle();
+  }
+  return c;
+}
+
+/**
+ * The context and its whole chain, made and not woken. It is 20 to 80ms of
+ * work on a phone, most of it the room, so it is done while nobody is waiting,
+ * or behind the first press once that has been drawn (components/SoundUnlock.tsx),
+ * and never in front of one: the first key anybody pressed went down that long
+ * after their finger. The chain is made with it because its limiter starts
+ * clamped and takes about half a second to let go.
+ */
+export function makeSound(): AudioContext | null {
   if (!soundContext()) {
     const C = ctor();
     try {
@@ -119,35 +151,21 @@ export function wakeSound(): AudioContext | null {
       ctx = null;
     }
     if (ctx) {
+      const c = ctx;
       listenForTakes();
-      holdForStreams(ctx);
+      holdForStreams(c);
+      /* Awake is when it answers, not when it was asked: later than the tap that woke
+         it, and by itself where no tap is needed (the iPhone app). From then it may sleep. */
+      c.addEventListener?.("statechange", () => {
+        if (c === ctx) armIdle();
+      });
     }
   }
   const c = soundContext();
-  /* The silent sample and the wake ride on every tap until one takes,
-     not only on the tap that made the context (wt-onboard's #501 review,
-     399ea8f): a tap's first event is its pointerdown, which WebKit does
-     not count as the gesture, so an iPhone makes the context there and
-     lets it sound only on the same tap's touchend. */
-  if (c && c.state !== "running") {
-    prime(c);
-    void c.resume().then(
-      () => {
-        if (c.state === "running") idleSuspended = false;
-      },
-      () => {}
-    );
-  }
-  /* The chain now, in the tap: its limiter starts clamped and takes
-     about half a second to let go, long before a take earns anything. */
   if (c) {
     try {
       master(c);
     } catch {}
-    /* The layer's bytes, fetched once with Sound on, decoded on this
-       context (plan.md 5.4). A failure leaves the recipes without it. */
-    if (readPrefs().sound) void decodeSamples(c);
-    armIdle();
   }
   return c;
 }
@@ -172,6 +190,7 @@ function prime(c: AudioContext): void {
 export function closeSound(): void {
   const c = ctx;
   ctx = null;
+  waking = null;
   clearIdle();
   idleSuspended = false;
   if (c && c.state !== "closed") void c.close().catch(() => {});
@@ -196,10 +215,17 @@ function live(force: boolean): AudioContext | null {
   return c;
 }
 
-/** The context, asleep because the kit put it to sleep (`IDLE_S`), not because the phone paused it. */
+/** The one a tap has just asked to run, until it does. */
+let waking: AudioContext | null = null;
+
+/**
+ * The context, asleep because the kit put it to sleep (`IDLE_S`), or not up yet from the
+ * tap that is waking it, and not because the phone paused it. One made before anybody had
+ * touched the page is "interrupted" in Safari and not "suspended", until that tap.
+ */
 function dozing(): AudioContext | null {
   const c = soundContext();
-  return c && idleSuspended && c.state === "suspended" ? c : null;
+  return c && (waking === c ? c.state !== "running" : idleSuspended && c.state === "suspended") ? c : null;
 }
 
 /**
@@ -228,7 +254,7 @@ export function canSound(): boolean {
  * LOUDNESS_TARGET): the huge tier at -9.0 LUFS-M, the big tops at -9.6,
  * the stars at -16.6, -15.6 and -14.1. The top of it is held by the
  * limiter with every true peak at -1.2 dBTP or lower; the bottom cannot
- * go further while the glance still climbs to its top moment (three
+ * go further while the score still climbs to its top moment (three
  * stars in one 400 ms window add about 4 dB, and the top has to clear
  * them by a dB under the same ceiling).
  */
@@ -236,7 +262,7 @@ export const MASTER_OUT = 0.88;
 /** The limiter: everything over -5 dBFS is held there (ratio 20, no knee). */
 export const LIMIT = { threshold: -5, knee: 0, ratio: 20, attack: 0.001, release: 0.12 } as const;
 /** The room: seconds of tail, and how fast it dies. */
-export const ROOM = { seconds: 1.5, decay: 4.6, seed: 505 } as const;
+const ROOM = { seconds: 1.5, decay: 4.6, seed: 505 } as const;
 
 /**
  * The last stage, after the master's level: a ceiling. The limiter is a
@@ -282,7 +308,7 @@ export const SETTLE_S = 0.5;
 const masters = new WeakMap<BaseAudioContext, Master>();
 
 /** The room's impulse: two channels of seeded noise, a soft onset, an exponential tail, darker as it dies. */
-export function roomImpulse(c: BaseAudioContext): AudioBuffer {
+function roomImpulse(c: BaseAudioContext): AudioBuffer {
   const rate = c.sampleRate;
   const length = Math.round(ROOM.seconds * rate);
   const buf = c.createBuffer(2, length, rate);
@@ -346,11 +372,6 @@ export function master(c: BaseAudioContext): Master {
   return m;
 }
 
-/** The master's input on this context: where any of the app's sounds should go. */
-export function soundOut(c: BaseAudioContext): AudioNode {
-  return master(c).input;
-}
-
 function panner(c: BaseAudioContext, pan: number | undefined, into: AudioNode): AudioNode {
   if (!pan || typeof (c as AudioContext).createStereoPanner !== "function") return into;
   const p = c.createStereoPanner();
@@ -359,7 +380,7 @@ function panner(c: BaseAudioContext, pan: number | undefined, into: AudioNode): 
   return p;
 }
 
-/** A partial's level: the upper partials take the glance's balance (`Recipe.bright`). */
+/** A partial's level: the upper partials take the score's balance (`Recipe.bright`). */
 const partialGain = (p: { ratio: number; gain: number }, bright: number) => (p.ratio > 1 ? p.gain * (1 + bright) : p.gain);
 
 function playNote(c: BaseAudioContext, n: Note, t0: number, into: AudioNode, stops: AudioScheduledSourceNode[], bright: number): void {
@@ -393,7 +414,7 @@ function playNote(c: BaseAudioContext, n: Note, t0: number, into: AudioNode, sto
        clock: in Chromium a frequency set with setValueAtTime starts the
        wave at a phase that moves with the note's absolute start time,
        so two notes on one pitch (a ping on a landing's partial) summed
-       louder or quieter each time a glance began (the audition's phase
+       louder or quieter each time a score began (the audition's phase
        gate; with .value the same renders hold to 0.0 dB). Only a glide
        needs the event its ramp starts from. */
     o.frequency.value = f;
@@ -473,7 +494,7 @@ function playHiss(c: BaseAudioContext, h: Hiss, t0: number, noise: AudioBuffer, 
  */
 export type Playing = { stop: () => void; drop: () => void; startsAt: number; endsAt: number };
 
-export type RenderOptions = {
+type RenderOptions = {
   /** Decoded layers by name; the player's own (`decodeSamples`) when left out. A layer not in it is skipped. */
   samples?: ReadonlyMap<SampleId, AudioBuffer>;
 };
@@ -485,7 +506,7 @@ const dbGain = (db: number) => Math.pow(10, db / 20);
  * into its master. Used by `playSound` and by the offline renderer.
  *
  * A layer (`air` on the huge tier) plays through the recipe's level,
- * so the recipe's gain and the glance's variation move it with the
+ * so the recipe's gain and the score's variation move it with the
  * notes, at its `gainDb` under it, with no room send: it carries a dry
  * room of its own. A layer whose buffer is not decoded yet is skipped,
  * never waited for: the recipe's own shimmer is the floor.
@@ -521,7 +542,7 @@ export function renderRecipe(c: BaseAudioContext, r: Recipe, t0: number, opts: R
     const src = c.createBufferSource();
     src.buffer = buf;
     if (l.cents) {
-      /* The glance's transposition, as its notes have it. */
+      /* The score's transposition, as its notes have it. */
       const det = (src as { detune?: AudioParam }).detune;
       if (det) det.value = l.cents;
       else src.playbackRate.value = Math.pow(2, l.cents / 1200);
@@ -583,7 +604,7 @@ function ambient(): void {
   if (session && session.type === "auto") setAudioSession("ambient");
 }
 
-export type PlayOptions = {
+type PlayOptions = {
   /** A tick's step: each one a little higher. */
   step?: number;
   /** The audition page: plays with Sound off (it is a button that says Play). Still needs the tap. */
@@ -591,7 +612,7 @@ export type PlayOptions = {
   /** Seconds from now, on the audio clock: a moment's later cues land on time whatever the page is doing. */
   delayS?: number;
   /**
-   * The glance's variation (plan.md section 4): one transposition and
+   * The score's variation (plan.md section 4): one transposition and
    * one balance for every cue in a moment, a small gain for each sound.
    * A moment's runner passes its own; a sound played alone draws one.
    */
@@ -616,7 +637,8 @@ export function playSound(id: SoundId, opts: PlayOptions = {}): Playing | null {
     const lag = Math.min(0.15, (c.baseLatency || 0) + ((c as { outputLatency?: number }).outputLatency || 0));
     const delay = Math.max(0, (opts.delayS ?? 0) - (opts.delayS ? lag : 0));
     const m = master(c);
-    const t0 = Math.max(c.currentTime + 0.01, m.born + SETTLE_S) + delay;
+    /* A tick is under the limiter whatever state that is in, and half a second after the press it belongs to it is a mistake. */
+    const t0 = Math.max(c.currentTime + 0.01, id === "tick" ? 0 : m.born + SETTLE_S) + delay;
     const p = renderRecipe(c, varyRecipe(recipe(id, opts.step ?? 0), id, vary), t0);
     for (const q of sounding) if (q.endsAt <= c.currentTime) sounding.delete(q);
     sounding.add(p);
@@ -652,9 +674,10 @@ function comeBack(c: BaseAudioContext, m: Master, t0: number): void {
 /**
  * A sound asked for while the kit has the context asleep (`IDLE_S`): the
  * context is woken and the sound laid once it runs, as late as the wake
- * took. A long analysis after Stop does not lose the glance to an idle
- * context (plan.md section 4, battery). If the phone will not wake it
- * outside a tap, nothing plays.
+ * took. A long analysis after Stop does not lose the score to an idle
+ * context (plan.md section 4, battery), and the first press of a visit has
+ * its own sound. If the phone will not wake it outside a tap, nothing
+ * plays: not then, and not at the next tap, when it is about nothing.
  */
 function onWake(c: AudioContext, id: SoundId, opts: PlayOptions): Playing {
   const askedAt = realNow();
@@ -680,6 +703,7 @@ function onWake(c: AudioContext, id: SoundId, opts: PlayOptions): Playing {
       if (off || c.state !== "running") return;
       idleSuspended = false;
       const late = (realNow() - askedAt) / 1000;
+      if (late > (opts.delayS ?? 0) + TOO_LATE_S) return;
       inner = playSound(id, { ...opts, delayS: Math.max(0, (opts.delayS ?? 0) - late) });
     },
     () => {
@@ -691,6 +715,8 @@ function onWake(c: AudioContext, id: SoundId, opts: PlayOptions): Playing {
 
 /* Every sound laid on the live context that may still sound: `silenceAll` reaches each. */
 const sounding = new Set<Playing>();
+/** A sound this far behind what it was for is about nothing any more. */
+const TOO_LATE_S = 1;
 /* Every moment's runner with cues still waiting. */
 const runners = new Set<CueRunner>();
 
@@ -804,7 +830,7 @@ function holdForStreams(c: AudioContext): void {
 
 /**
  * Keep the context awake until the returned release is called: from
- * Stop's press to the glance's last cue (WP5), while a streak moment is
+ * Stop's press to the score's last cue (WP5), while a streak moment is
  * open (WP6). A resume outside a tap is not promised on an iPhone, so a
  * moment that will sound soon holds rather than relies on `onWake`.
  */
@@ -831,7 +857,7 @@ const sampleBytes = new Map<SampleId, Promise<ArrayBuffer | null>>();
 const decoding = new WeakMap<BaseAudioContext, Promise<void>>();
 
 /** Where a layer starts: its first sample over -60 dBFS, less 2 ms, so its hit is where `Layer.at` says. */
-export const ONSET_FLOOR = Math.pow(10, -60 / 20);
+const ONSET_FLOOR = Math.pow(10, -60 / 20);
 export const ONSET_LEAD_S = 0.002;
 
 /**
@@ -942,7 +968,7 @@ function listenForTakes(): void {
  * kit's context and switch. Same shape as its `Blip`, so at merge its
  * `play` becomes this.
  */
-export type Blip = {
+type Blip = {
   type: "sine" | "triangle";
   freq: number;
   endFreq: number;
@@ -951,7 +977,7 @@ export type Blip = {
   decayS: number;
   at: number;
 };
-export const BLIP_LOWPASS_HZ = 2600;
+const BLIP_LOWPASS_HZ = 2600;
 
 export function playBlips(blips: readonly Blip[]): void {
   const c = live(false);
@@ -980,16 +1006,109 @@ export function playBlips(blips: readonly Blip[]): void {
 }
 
 /* ------------------------------------------------------------------ */
+/* A record under a finger                                             */
+/* ------------------------------------------------------------------ */
+
+/**
+ * The scratch: a band of noise that is as high and as loud as the record is fast.
+ * Its middle is at 700 Hz and 1400 more for every turn a second, 3500 at the most, and
+ * a fifth lower on the way back, which is what makes rubbing one to and fro say two
+ * things. As it runs down after it was let go of it wavers a little, as a deck does.
+ */
+export const SCRATCH = {
+  base: 700, perTurn: 1400, top: 3500, back: 0.8, q: 1.7,
+  /** as loud as it gets, and how many turns a second that takes */
+  loudest: 0.52, atTurns: 2.2,
+  /** with nothing said for this long the finger stands still, and `fall` is how fast it goes then: gone inside 40 ms of it */
+  stillMs: 22, fall: 0.0045,
+  under: 1 / 3,
+} as const;
+
+/** Where the band is and how loud, for a record going `turns` a second (signed), with `wow` of the waver in it, -1 to 1. */
+export function scratchAt(turns: number, wow = 0): { hz: number; gain: number } {
+  const fast = Math.abs(turns);
+  const hz = Math.min(SCRATCH.top, SCRATCH.base + SCRATCH.perTurn * fast) * (turns < 0 ? SCRATCH.back : 1) * (1 + 0.07 * wow);
+  return { hz, gain: fast < 0.02 ? 0 : SCRATCH.loudest * Math.min(1, fast / SCRATCH.atTurns) ** 0.75 };
+}
+
+export interface Scratch {
+  /** how fast it goes round now, in turns a second, as often as that is known. It stops by itself when nobody says. */
+  at(turns: number, wow?: number): void;
+  stop(): void;
+}
+
+/**
+ * Starts one, or null where nothing may sound: Sound off, no tap yet, a mic open, a
+ * recording of theirs playing. `under` is for a record that is being played while it is
+ * turned: then it is laid under the voice, at a third.
+ */
+export function startScratch({ under = false }: { under?: boolean } = {}): Scratch | null {
+  if (typeof document !== "undefined" && document.querySelector("[data-live]")) return null;
+  const c = under ? (readPrefs().sound ? soundContext() : null) : live(false);
+  if (!c || c.state !== "running") return null;
+  try {
+    const m = master(c);
+    comeBack(c, m, c.currentTime);
+    if (!under) ambient();
+    const src = c.createBufferSource();
+    src.buffer = m.noise;
+    src.loop = true;
+    const band = c.createBiquadFilter();
+    band.type = "bandpass";
+    band.Q.value = SCRATCH.q;
+    band.frequency.value = SCRATCH.base;
+    const g = c.createGain();
+    g.gain.value = 0;
+    src.connect(band).connect(g).connect(m.input);
+    src.start();
+    const awake = holdAwake();
+    let over = false;
+    const stop = () => {
+      if (over) return;
+      over = true;
+      sounding.delete(handle);
+      const now = c.currentTime;
+      try {
+        g.gain.cancelScheduledValues(now);
+        g.gain.setTargetAtTime(0, now, SCRATCH.fall);
+        src.stop(now + 0.06);
+      } catch {}
+      awake();
+    };
+    /* `silenceAll` reaches it as it does every other sound */
+    const handle: Playing = { startsAt: c.currentTime, endsAt: c.currentTime + 3600, stop, drop: stop };
+    sounding.add(handle);
+    return {
+      at(turns, wow = 0) {
+        if (over) return;
+        const now = c.currentTime;
+        const { hz, gain } = scratchAt(turns, wow);
+        try {
+          band.frequency.cancelScheduledValues(now);
+          band.frequency.setTargetAtTime(hz, now, 0.008);
+          g.gain.cancelScheduledValues(now);
+          g.gain.setTargetAtTime(gain * (under ? SCRATCH.under : 1), now, 0.007);
+          g.gain.setTargetAtTime(0, now + SCRATCH.stillMs / 1000, SCRATCH.fall);
+        } catch {}
+      },
+      stop,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/* ------------------------------------------------------------------ */
 /* Cues on a moment's clock                                            */
 /* ------------------------------------------------------------------ */
 
 type CueLike = { sound: SoundId; atMs: number; slot: string; step?: number };
 /** Lays one cue on its clock, `delayMs` from now, with the moment's variation; returns its cancel. */
-export type Schedule = (c: CueLike, delayMs: number, vary: Variation) => () => void;
+type Schedule = (c: CueLike, delayMs: number, vary: Variation) => () => void;
 
 /*
  * On the audio clock, all at once: a star's ding lands with its star
- * even when the page is busy drawing the glance (a timer would wait for
+ * even when the page is busy drawing the score (a timer would wait for
  * the main thread; the audio thread does not). A cancelled sound that has
  * not started never does.
  */
@@ -1067,7 +1186,7 @@ export class CueRunner {
   /**
    * `silenceAll`: whatever is waiting is called off for good. A later run
    * with the same slots (the stored row landing after a take was played
-   * over the glance) does not bring them back.
+   * over the score) does not bring them back.
    */
   drop(): void {
     this.settle(this.elapsed());

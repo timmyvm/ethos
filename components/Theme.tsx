@@ -42,10 +42,9 @@ export function applyTheme(theme: Theme): void {
 export function applyMotion(reduced: boolean): void {
   if (typeof document === "undefined") return;
   const os = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  // Lite graphics is the reduced-motion app too (#412).
   document.documentElement.setAttribute(
     "data-motion",
-    reduced || os || liteGraphics() ? "reduce" : "full"
+    reduced || os ? "reduce" : "full"
   );
 }
 

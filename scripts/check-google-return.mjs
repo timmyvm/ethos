@@ -8,20 +8,25 @@
  * button still disabled: an installed PWA or iOS shows the same live
  * page when the OAuth sheet is dismissed, and a browser's back button
  * restores it whole from the back/forward cache. On /signup and /signin
- * the email form shared the flag and went dead with it.
+ * the email form shared the flag and went dead with it: the email is still a
+ * way in while Google is open, and the form under it can be sent.
  *
  * The dismissed sheet is simulated exactly: the authorize URL answers
  * 204, which a browser does not navigate to, so the live page stays with
  * whatever state the tap left. Then the return signals a phone actually
  * sends (focus, visibilitychange, a persisted pageshow) and the button
- * is pressed again. A real back navigation is tried too, with Chromium's
- * back/forward cache switched back on; the dev server's HMR socket
- * usually keeps a page out of that cache, and the check says so rather
- * than passing on a fresh load.
+ * is pressed again. A real back navigation is tried too, in the whole
+ * browser with its back/forward cache switched on, so what comes back is
+ * the very page that was left, as it does on a phone. A dev server's HMR
+ * socket keeps a page out of that cache, so there it is a fresh load, and
+ * the check says so.
  *
- * On /welcome a real back that RELOADS the page (no back/forward cache)
- * must reopen the account ask, not the plan, and so must the callback's
- * "Try again" (section 3b).
+ * On "Put your name on it" (app/welcome/name, the account ask after a
+ * first recording) a real back that RELOADS the page (no back/forward
+ * cache) must open the ways in again, with Google's button in sight, and so
+ * must the callback's "Try again" (section 3b). With the auth server silent it
+ * still links Google to the guest there, and what comes back says that their
+ * recordings came with them only to that same person (3a).
  *
  * Then the callback: cancelling AT Google lands on /auth/callback with
  * error=access_denied, which used to read "That link has already been
@@ -31,8 +36,11 @@
  *     node scripts/check-google-return.mjs
  *   SHOTS=before|after   also writes docs/look/feedback/auth/*.png
  */
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright").catch(() => import("/opt/node22/lib/node_modules/playwright/index.mjs"));
 import { mkdirSync } from "node:fs";
+import { byEmail, plain } from "./auth-form.mjs";
+import { reps } from "./look-fixtures.mjs";
+import { patient } from "./phone.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3123";
 const SHOTS = process.env.SHOTS ?? "";
@@ -80,12 +88,14 @@ function host(opts) {
       return route.fulfill(json({ url: "http://supabase.local/auth/v1/authorize?provider=google&link=1" }));
     }
     if (url.pathname === "/auth/v1/user") {
+      if (opts.unheard) return route.abort("connectionfailed");
       if (opts.userDelay) await sleep(opts.userDelay);
       if (opts.who === "none") return route.fulfill(json({ code: 401, msg: "no session" }, 401));
       return route.fulfill(json(userOf(opts.who === "anon")));
     }
     if (url.pathname.startsWith("/auth/v1/")) return route.fulfill(json({}));
     if (url.pathname.startsWith("/rest/v1/rpc/")) return route.fulfill(json(0));
+    if (opts.takes && url.pathname.startsWith("/rest/v1/reps")) return route.fulfill(json(/vnd\.pgrst\.object/.test(req.headers()["accept"] ?? "") ? reps.at(-1) : [reps.at(-1)]));
     return route.fulfill(json([]));
   };
   return { handler, seen };
@@ -94,7 +104,9 @@ function host(opts) {
 const browser = await chromium.launch();
 
 async function open(opts, { theme = "light", bfcache = false } = {}) {
-  const b = bfcache ? await chromium.launch({ ignoreDefaultArgs: ["--disable-back-forward-cache"] }) : browser;
+  /* the headless shell has no such cache at all: the whole browser has */
+  const kept = { ignoreDefaultArgs: ["--disable-back-forward-cache"] };
+  const b = bfcache ? await chromium.launch({ ...kept, channel: "chromium" }).catch(() => chromium.launch(kept)) : browser;
   const context = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: "block", colorScheme: theme });
   const { handler, seen } = host(opts);
   await context.route("http://supabase.local/**", handler);
@@ -111,17 +123,17 @@ async function open(opts, { theme = "light", bfcache = false } = {}) {
     window.__pageshows = [];
     addEventListener("pageshow", (e) => window.__pageshows.push(e.persisted));
   }, { who: opts.who, session: sessionOf(opts.who === "anon"), theme });
-  const page = await context.newPage();
+  const page = patient(await context.newPage());
   return { page, context, seen, close: async () => { await context.close(); if (bfcache) await b.close(); } };
 }
 
 const googleBtn = (page) => page.getByRole("button", { name: /Continue with Google/ }).first();
 const enabled = async (loc) => loc.isEnabled();
-/** The page's title once it has one (the callback resolves after a read). */
+/** The page's title once it knows. While the callback is still reading, its title is a status (components/auth/Waiting.tsx), and that is not the answer. */
 const h1Text = async (page) => {
-  const h = page.locator("main h1").filter({ hasText: /\S/ }).first();
+  const h = page.locator('main h1:not(:has([role="status"]))').first();
   await h.waitFor({ timeout: 8000 }).catch(() => {});
-  return ((await h.textContent().catch(() => "")) ?? "").trim();
+  return plain(await h.textContent().catch(() => ""));
 };
 
 /** Tap Google, wait for the authorize hit, and give the page a beat to
@@ -153,17 +165,22 @@ for (const [path, who] of [["/signup", "none"], ["/signup", "anon"], ["/signin",
   await googleBtn(page).waitFor();
   ok(`${label}: the Google tap reaches Google`, await tapGoogle(page, seen), `authorize hits ${seen.authorize}`);
   if (who === "anon") ok(`${label}: an anonymous session LINKS rather than signing in fresh`, seen.link === 1, `link calls ${seen.link}`);
-  const submit = page.locator('form button[type="submit"]');
-  ok(`${label}: the Google attempt leaves the email form usable`, await enabled(submit));
+  /* one at a time: the one pressed stays down, the others go flat, and all of them come back with the page */
+  const other = page.getByRole("button", { name: "Continue with email", exact: true });
+  ok(`${label}: with Google open, the other way in is down`, !(await enabled(other)));
   for (const [signal, fire] of Object.entries(RETURNS)) {
     await fire(page);
     await sleep(120);
     const back = await enabled(googleBtn(page));
-    ok(`${label}: after the sheet closes (${signal}) Google can be pressed again`, back);
+    ok(`${label}: after the sheet closes (${signal}) Google can be pressed again, and so can the email`, back && (await enabled(other)));
     if (back) {
       ok(`${label}: and pressing it again goes to Google again (${signal})`, await tapGoogle(page, seen), `authorize hits ${seen.authorize}`);
     }
   }
+  /* Google is open again from the last of those: the form can be filled and sent all the same. */
+  await (await byEmail(page)).fill("tim@example.com");
+  if (await page.locator("#password").count()) await page.locator("#password").fill("my red bike");
+  ok(`${label}: and its form can be sent`, await enabled(page.locator('form button[type="submit"]')));
   await close();
 }
 
@@ -178,106 +195,119 @@ for (const [path, who] of [["/signup", "none"], ["/signup", "anon"], ["/signin",
   await close();
 }
 
-// ---- 3. The introduction's account ask ----------------------------------
-{
-  const { page, seen, close } = await open({ who: "none", authorize: "dismiss" });
-  await page.addInitScript(() => {
+// ---- 3. "Put your name on it", the account ask after a first recording ----
+const NAME = "/welcome/name?next=%2F";
+const WALKED = { answers: { name: "Tim", ageBand: "18_24", pains: [] }, step: 14, done: true, start: "easy", synced: false, walk: 4 };
+/** The ask, as a guest with one recording has it, and its ways in, opened. */
+async function nameTab({ theme = "light", authorize = "dismiss", unheard = false } = {}) {
+  const s = await open({ who: "anon", takes: 1, authorize, unheard }, { theme });
+  await s.page.addInitScript((walked) => {
     try {
-      if (!sessionStorage.getItem("seeded")) {
-        localStorage.setItem("ethos.onboarding", JSON.stringify({ answers: { name: "Tim", pains: [] }, step: 99, done: true, synced: false }));
-        sessionStorage.setItem("seeded", "1");
-      }
+      if (sessionStorage.getItem("seeded")) return;
+      sessionStorage.setItem("seeded", "1");
+      localStorage.setItem("ethos.onboarding", JSON.stringify(walked));
     } catch {}
-  });
-  await page.goto(BASE + "/welcome", { waitUntil: "networkidle" });
-  // The plan's one tap hands over to the account ask.
-  const primary = page.locator("main button").filter({ hasNotText: /^(Back|Skip|←)/ }).last();
-  await sleep(600);
-  await primary.click().catch(() => {});
-  const reached = await googleBtn(page).waitFor({ timeout: 5000 }).then(() => true, () => false);
-  ok("/welcome: the plan hands over to the account ask", reached);
-  if (reached) {
-    ok("/welcome: the Google tap reaches Google", await tapGoogle(page, seen));
-    await RETURNS.focus(page);
-    await sleep(120);
-    ok("/welcome: after the sheet closes Google can be pressed again", await enabled(googleBtn(page)));
-    await RETURNS.pageshow(page);
-    await sleep(120);
-    ok("/welcome: and after a restore from the back/forward cache", await enabled(googleBtn(page)));
-    const origin = await page.evaluate(() => sessionStorage.getItem("ethos.oauth"));
-    ok("/welcome: the attempt remembers where it started", /"from":"\/welcome/.test(origin ?? ""), origin ?? "none");
-  }
-  await close();
-}
-
-// ---- 3b. /welcome, a REAL back that reloads the page ---------------------
-// The review's repro: with no back/forward cache the back button reloads
-// /welcome, and a finished walk used to open on its plan ("Take the
-// floor") with no Google button anywhere. Same for the callback's
-// "Try again", which goes back to /welcome.
-async function welcomeTab(theme = "light") {
-  const s = await open({ who: "none", authorize: "page" }, { theme });
-  await s.page.addInitScript(() => {
-    try {
-      if (!sessionStorage.getItem("seeded")) {
-        localStorage.setItem("ethos.onboarding", JSON.stringify({ answers: { name: "Tim", pains: [] }, step: 99, done: true, synced: false }));
-        sessionStorage.setItem("seeded", "1");
-      }
-    } catch {}
-  });
-  await s.page.goto(BASE + "/welcome", { waitUntil: "networkidle" });
-  await sleep(600);
-  await s.page.locator("main button").filter({ hasNotText: /^(Back|Skip|←)/ }).last().click().catch(() => {});
-  await googleBtn(s.page).waitFor({ timeout: 5000 });
-  await sleep(400);
-  await googleBtn(s.page).click();
-  await s.page.waitForURL(/supabase\.local/, { timeout: 5000 }).catch(() => {});
+  }, WALKED);
+  await s.page.goto(BASE + NAME, { waitUntil: "load" });
+  const key = s.page.locator(".flow .shelf .key").first();
+  await key.waitFor({ timeout: 30000 });
+  await sleep(1500);
+  await key.click();
+  await googleBtn(s.page).waitFor({ timeout: 20000 });
+  await sleep(500);
   return s;
 }
 {
-  const s = await welcomeTab();
-  ok("/welcome: a real tap leaves for Google", s.page.url().includes("supabase.local"), s.page.url());
+  const { page, seen, close } = await nameTab();
+  ok("the ask: the Google tap reaches Google, linking to the recording's own session", (await tapGoogle(page, seen)) && seen.link === 1, `link calls ${seen.link}`);
+  await RETURNS.focus(page);
+  await sleep(120);
+  ok("the ask: after the sheet closes Google can be pressed again", await enabled(googleBtn(page)));
+  await RETURNS.pageshow(page);
+  await sleep(120);
+  ok("the ask: and after a restore from the back/forward cache", await enabled(googleBtn(page)));
+  const origin = await page.evaluate(() => sessionStorage.getItem("ethos.oauth"));
+  ok("the ask: the attempt remembers where it started", JSON.parse(origin ?? "{}").from === NAME, origin ?? "none");
+  await close();
+}
+
+// ---- 3a. Who they are, when nobody answers ---------------------------------
+// It is the session on this phone. Asked of the network, one dropped request was
+// "nobody": a new, empty account, written over the only session that could open
+// what they had recorded, and a page saying that it had come with them.
+{
+  const { page, seen, close } = await nameTab({ unheard: true });
+  ok("the ask: with the auth server not answering, Google is linked all the same and never signed in to", (await tapGoogle(page, seen)) && seen.link === 1, `link calls ${seen.link}`);
+  await close();
+}
+for (const [whose, guest, came] of [["the guest who left", "u1", true], ["somebody else", "u2", false]]) {
+  const { page, close } = await open({ who: "real", takes: 1 });
+  await page.addInitScript((guest) => { try { sessionStorage.setItem("ethos.oauth", JSON.stringify({ from: "/signup", mode: "signup", at: Date.now(), recordings: 1, guest })); } catch {} }, guest);
+  await page.goto(BASE + "/auth/callback", { waitUntil: "load" });
+  await h1Text(page);
+  await page.waitForFunction(() => /tim@example\.com/.test(document.querySelector("main")?.innerText ?? ""), null, { timeout: 12000 }).catch(() => {});
+  const says = plain(await page.locator("main").innerText().catch(() => ""));
+  ok(`callback, back from Google as ${whose}: ${came ? "it says that what they recorded came with them" : "it says nothing of anything having come"}`, /^You're in /.test(says) && (came ? /Your recording came with you\./.test(says) : /Account created for tim@example\.com\./.test(says) && !/came with you/.test(says)), says.slice(0, 200));
+  await close();
+}
+
+// ---- 3b. A REAL back that reloads the page --------------------------------
+// With no back/forward cache the back button loads the page again, and the
+// ways in were in a sheet over it. Same for the callback's "Try again".
+async function leftForGoogle(theme) {
+  const s = await nameTab({ theme, authorize: "page" });
+  await googleBtn(s.page).click();
+  await s.page.waitForURL(/supabase\.local/, { timeout: 8000 }).catch(() => {});
+  return s;
+}
+{
+  const s = await leftForGoogle();
+  ok("the ask: a real tap leaves for Google", s.page.url().includes("supabase.local"), s.page.url());
   await s.page.goBack({ waitUntil: "load" });
-  const shown = await googleBtn(s.page).waitFor({ timeout: 6000 }).then(() => true, () => false);
-  ok("/welcome: back from Google (reloaded), the Google button is on screen", shown, ((await s.page.locator("main h1").first().textContent().catch(() => "")) ?? "").trim());
-  if (shown) ok("/welcome: back from Google (reloaded), it can be pressed", await enabled(googleBtn(s.page)));
-  const tapped = s.seen.authorize;
+  const shown = await googleBtn(s.page).waitFor({ timeout: 20000 }).then(() => true, () => false);
+  ok("the ask: back from Google (reloaded), Google's button is on screen", shown, s.page.url());
   if (shown) {
+    ok("the ask: back from Google (reloaded), it can be pressed", await enabled(googleBtn(s.page)));
+    const tapped = s.seen.authorize;
+    await sleep(500);
     await googleBtn(s.page).click();
-    await s.page.waitForURL(/supabase\.local/, { timeout: 5000 }).catch(() => {});
-    ok("/welcome: and pressing it goes to Google again", s.seen.authorize > tapped, `authorize hits ${s.seen.authorize}`);
+    await s.page.waitForURL(/supabase\.local/, { timeout: 8000 }).catch(() => {});
+    ok("the ask: and pressing it goes to Google again", s.seen.authorize > tapped, `authorize hits ${s.seen.authorize}`);
   }
   // Cancelled AT Google this time: the callback's way back.
-  await s.page.goto(BASE + "/auth/callback?" + "error=access_denied&error_code=access_denied", { waitUntil: "networkidle" });
+  await s.page.goto(BASE + "/auth/callback?" + "error=access_denied&error_code=access_denied", { waitUntil: "load" });
   const again = s.page.getByRole("link", { name: /Try again/ });
-  const has = await again.first().waitFor({ timeout: 8000 }).then(() => true, () => false);
+  const has = await again.first().waitFor({ timeout: 20000 }).then(() => true, () => false);
   if (has) await again.first().click();
-  const back = await googleBtn(s.page).waitFor({ timeout: 6000 }).then(() => true, () => false);
-  ok("/welcome: the callback's Try again lands on the Google button", has && back, s.page.url());
+  const back = await googleBtn(s.page).waitFor({ timeout: 20000 }).then(() => true, () => false);
+  ok("the ask: the callback's Try again lands on Google's button", has && back, s.page.url());
+  await s.page.reload({ waitUntil: "load" });
+  await s.page.locator(".flow .shelf .key").first().waitFor({ timeout: 20000 });
+  await sleep(2500);
+  ok("the ask: opened that once, not every time the page is", (await googleBtn(s.page).count()) === 0);
   await s.close();
 }
 {
-  // Once there IS an account, a leftover attempt does not hold the walk
-  // on the account ask: it opens on the plan as a finished walk does.
+  // Once there IS an account, the ask is not for them, whatever was left behind.
   const { page, close } = await open({ who: "real", authorize: "dismiss" });
-  await page.addInitScript(() => {
+  await page.addInitScript((walked) => {
     try {
-      localStorage.setItem("ethos.onboarding", JSON.stringify({ answers: { name: "Tim", pains: [] }, step: 99, done: true, synced: false }));
-      sessionStorage.setItem("ethos.oauth", JSON.stringify({ from: "/welcome", mode: "signup", at: Date.now() }));
+      localStorage.setItem("ethos.onboarding", JSON.stringify(walked));
+      sessionStorage.setItem("ethos.oauth", JSON.stringify({ from: "/welcome/name?next=%2Fhistory", mode: "signup", at: Date.now() }));
     } catch {}
-  });
-  await page.goto(BASE + "/welcome", { waitUntil: "networkidle" });
-  await sleep(1200);
-  ok("/welcome: a signed-in account is not sent back to the account ask", !(await googleBtn(page).isVisible().catch(() => false)));
+  }, WALKED);
+  await page.goto(BASE + "/welcome/name?next=%2Fhistory", { waitUntil: "load" });
+  await page.waitForURL(/\/history/, { timeout: 20000 }).catch(() => {});
+  ok("the ask: a signed-in account goes on to where it was going", /\/history$/.test(page.url()) && !(await googleBtn(page).isVisible().catch(() => false)), page.url());
   await close();
 }
 if (SHOTS) {
   for (const theme of ["light", "dark"]) {
-    const s = await welcomeTab(theme);
+    const s = await leftForGoogle(theme);
     await s.page.goBack({ waitUntil: "load" });
-    await googleBtn(s.page).waitFor({ timeout: 6000 }).catch(() => {});
+    await googleBtn(s.page).waitFor({ timeout: 20000 }).catch(() => {});
     await sleep(1500);
-    await s.page.screenshot({ path: `${OUT}welcome-return-${SHOTS}-${theme}.png` });
+    await s.page.screenshot({ path: `${OUT}name-return-${SHOTS}-${theme}.png` });
     await s.close();
     // The Google account that already has its own Ethos account.
     const t = await open({ who: "anon", authorize: "dismiss" }, { theme });
@@ -296,12 +326,20 @@ if (SHOTS) {
   await googleBtn(page).click();
   await page.waitForURL(/supabase\.local\/auth\/v1\/authorize/, { timeout: 5000 }).catch(() => {});
   ok("a real tap leaves for Google", seen.authorize === 1 && page.url().includes("supabase.local"), page.url());
-  await page.goBack({ waitUntil: "load" });
-  await sleep(400);
-  const shows = await page.evaluate(() => window.__pageshows);
-  const restored = shows.includes(true);
-  console.log(`      back/forward cache ${restored ? "restored the page" : "not used (dev HMR socket); a fresh load was checked"}`);
+  /* by the page's own history: a page that is put back has no load for goBack to wait for */
+  await page.evaluate(() => { setTimeout(() => history.back(), 50); });
+  for (let i = 0; i < 40 && !page.url().endsWith("/signup"); i++) await sleep(200);
+  await sleep(900);
+  const restored = (await page.evaluate(() => window.__pageshows)).includes(true);
+  if (/:3123\b/.test(BASE) && !restored) console.log("      a dev server's page is not kept for Back: a fresh load was checked");
+  else ok("back from Google, it is the same page they left, put back whole", restored);
+  /* a page that had to be loaded again has its keys down until it knows who this is */
+  for (let i = 0; i < 40 && !(await enabled(googleBtn(page))); i++) await sleep(200);
   ok("back from Google, the button can be pressed again", await enabled(googleBtn(page)));
+  const left = seen.authorize;
+  await googleBtn(page).click();
+  for (let i = 0; i < 40 && seen.authorize === left; i++) await sleep(100);
+  ok("and pressing it goes to Google again", seen.authorize > left, `authorize hits ${seen.authorize}`);
   if (SHOTS) {
     // The screen she saw: back on /signup after trying. Shot in the state
     // a dismissed sheet leaves, which is the same page, not a reload.
@@ -361,7 +399,7 @@ if (SHOTS) {
   await page.evaluate(() => sessionStorage.setItem("ethos.oauth", JSON.stringify({ from: "/signup", mode: "signup", at: Date.now() })));
   await page.evaluate(() => localStorage.removeItem("sb-supabase-auth-token"));
   await page.goto(`${BASE}/auth/callback#access_token=${token(false)}&expires_in=86400&expires_at=${exp}&refresh_token=r1&token_type=bearer`, { waitUntil: "load" });
-  const landed = await page.getByText("You're in", { exact: true }).waitFor({ timeout: 8000 }).then(() => true, () => false);
+  const landed = await page.getByText("You’re in", { exact: true }).waitFor({ timeout: 8000 }).then(() => true, () => false);
   const h1 = (await page.locator("main h1").first().textContent().catch(() => "")) ?? "";
   ok("callback, a finished Google return with a slow server: lands as signed in", landed, h1);
   await close();

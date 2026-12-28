@@ -3,9 +3,7 @@ import {
   fraction,
   fromMedian,
   normalCdf,
-  normalQuantile,
   percentile,
-  valueFor,
   type Norm,
 } from "./percentile";
 
@@ -25,19 +23,9 @@ describe("the normal", () => {
     expect(normalCdf(-2.5758)).toBeCloseTo(0.005, 5);
   });
 
-  it("inverts itself", () => {
-    for (const p of [0.001, 0.025, 0.1, 0.25, 0.5, 0.75, 0.9, 0.975, 0.999]) {
-      expect(normalCdf(normalQuantile(p))).toBeCloseTo(p, 6);
-    }
-    expect(normalQuantile(0.975)).toBeCloseTo(1.959964, 5);
-    expect(normalQuantile(0.5)).toBeCloseTo(0, 9);
-  });
-
   it("does not fall over at the edges", () => {
     expect(normalCdf(Infinity)).toBe(1);
     expect(normalCdf(-Infinity)).toBe(0);
-    expect(normalQuantile(0)).toBe(-Infinity);
-    expect(normalQuantile(1)).toBe(Infinity);
   });
 });
 
@@ -118,34 +106,5 @@ describe("banded traits", () => {
       expect([v, p <= last]).toEqual([v, true]);
       last = p;
     }
-  });
-});
-
-describe("what would move me", () => {
-  const lower: Norm = { shape: "normal", mu: 100, sigma: 15, direction: "lower" };
-  const pace: Norm = {
-    shape: "normal", mu: 145, sigma: 30, direction: "band", band: { lo: 130, hi: 160 },
-  };
-
-  it("round-trips: the value it names scores the percentile it was asked for", () => {
-    for (const target of [10, 25, 40, 60, 75, 90]) {
-      expect([target, percentile(valueFor(target, lower)!, lower)]).toEqual([target, target]);
-    }
-  });
-
-  it("round-trips on a banded trait too, on the side you are standing", () => {
-    for (const target of [20, 45, 70, 88]) {
-      const v = valueFor(target, pace, 190)!;
-      expect(v).toBeGreaterThan(145);
-      expect([target, percentile(v, pace)]).toEqual([target, target]);
-      const slow = valueFor(target, pace, 100)!;
-      expect(slow).toBeLessThan(145);
-      expect([target, percentile(slow, pace)]).toEqual([target, target]);
-    }
-  });
-
-  it("has no answer above the top", () => {
-    expect(valueFor(100, lower)).toBeNull();
-    expect(valueFor(0, lower)).toBeNull();
   });
 });

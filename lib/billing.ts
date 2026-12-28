@@ -151,17 +151,17 @@ export class BillingError extends Error {
   }
 }
 
-const NO_PLAN = "There's no plan on this account.";
+const NO_PLAN = "There’s no plan on this account.";
 const ENDED = "This plan has ended. A new one starts at month 1.";
 const ALREADY_ENDING = "This plan is already set to end.";
 const PRICES_WRONG =
-  "Premium's prices aren't set up right on this server, so nothing was charged. Try again later.";
+  "Premium’s prices aren’t set up right on this server, so nothing was charged. Try again later.";
 /**
  * Stripe's checkout asked for from inside the iPhone app. The app buys
  * through the App Store (3.1.1); its paywall never asks (lib/app-money.ts),
  * so only a build that forgot would read this.
  */
-const IN_APP_CHECKOUT = "Checkout isn't open in the app.";
+const IN_APP_CHECKOUT = "Checkout isn’t open in the app.";
 
 export interface BillingDeps {
   stripe: Stripe;
@@ -1602,7 +1602,7 @@ export async function guardBillingRoute(
     () => null
   );
   if (!auth) {
-    return { ok: false, res: jsonError(401, "That session has expired. Sign in and try again.") };
+    return { ok: false, res: jsonError(401, "You’re signed out. Sign in, then try again.") };
   }
 
   const stripe = stripeClient();
@@ -1610,17 +1610,17 @@ export async function guardBillingRoute(
   if (!billingConfigured() || !stripe) {
     return {
       ok: false,
-      res: jsonError(503, opts.offMessage ?? "Billing isn't switched on for this server."),
+      res: jsonError(503, opts.offMessage ?? "Billing isn’t switched on for this server."),
     };
   }
   if (!db) {
-    return { ok: false, res: jsonError(503, "Accounts aren't configured on this server.") };
+    return { ok: false, res: jsonError(503, "Accounts aren’t configured on this server.") };
   }
 
   if (opts.needsAccount && auth.anonymous) {
     return {
       ok: false,
-      res: jsonError(403, "Premium needs an account. Make one and everything you've practised stays.", {
+      res: jsonError(403, "Premium needs an account. Make one and everything you’ve practised stays.", {
         needsAccount: true,
       }),
     };
@@ -1635,7 +1635,7 @@ export async function guardBillingRoute(
       res: jsonError(
         429,
         verdict.window === "day"
-          ? "That's the limit for today. Try again tomorrow."
+          ? "That’s the limit for today. Try again tomorrow."
           : "Too many tries. Give it an hour.",
         { retryAfterS: verdict.retryAfterS }
       ),
@@ -1668,16 +1668,16 @@ export async function guardAccountRoute(
     () => null
   );
   if (!auth) {
-    return { ok: false, res: jsonError(401, "That session has expired. Sign in and try again.") };
+    return { ok: false, res: jsonError(401, "You’re signed out. Sign in, then try again.") };
   }
   const db = supabaseAdmin();
   if (!db) {
-    return { ok: false, res: jsonError(503, "Accounts aren't configured on this server.") };
+    return { ok: false, res: jsonError(503, "Accounts aren’t configured on this server.") };
   }
   if (opts.needsAccount && auth.anonymous) {
     return {
       ok: false,
-      res: jsonError(403, "Premium needs an account. Make one and everything you've practised stays.", {
+      res: jsonError(403, "Premium needs an account. Make one and everything you’ve practised stays.", {
         needsAccount: true,
       }),
     };
@@ -1689,7 +1689,7 @@ export async function guardAccountRoute(
       res: jsonError(
         429,
         verdict.window === "day"
-          ? "That's the limit for today. Try again tomorrow."
+          ? "That’s the limit for today. Try again tomorrow."
           : "Too many tries. Give it an hour.",
         { retryAfterS: verdict.retryAfterS }
       ),

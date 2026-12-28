@@ -1,17 +1,16 @@
-import { IconFlask } from "@/components/Icon";
+import { FlaskIcon } from "@/components/press/icons";
 import { TEST_COPY } from "@/content/tester";
 
 /**
- * The tester's mark (#402): "Tester" with a flask, on mint, the colour of
- * the moment testing switched on (the joined screen's stage). It labels
- * the three places the test shows itself, Today's test tile and the two
- * questions around a recording, and nowhere else. A label, never a
- * control: no hover, no press, no focus, no role, read as its word.
+ * The tester's mark (#402): "Tester" with a flask. It labels the places the
+ * test shows itself, its days on Today and the two questions around a
+ * recording, and nowhere else. A label, never a control: no press, no focus,
+ * no role, read as its word.
  */
-export function TesterChip({ className = "" }: { className?: string }) {
+export function TesterChip() {
   return (
-    <span className={`tester-chip font-display text-caption font-bold leading-none ${className}`}>
-      <IconFlask size={13} />
+    <span className="inline-flex shrink-0 items-center gap-1.5 text-caption font-bold text-ink-2">
+      <FlaskIcon size={16} />
       {TEST_COPY.chip}
     </span>
   );

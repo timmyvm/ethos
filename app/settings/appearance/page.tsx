@@ -1,78 +1,88 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { Demos } from "@/components/demos/Demos";
+import { applyMotion } from "@/components/Theme";
+import { InfoRow, PAGE_CLASS, Toggle } from "@/components/settings/Rows";
+import { Looks, putOn } from "@/components/settings/Themes";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { Segmented } from "@/components/ui/Segmented";
-import { PAGE_CLASS, Section, Toggle } from "@/components/settings/Rows";
-import { applyMotion, applyTheme } from "@/components/Theme";
 import { applyGraphics, liteWhy, type LiteWhy } from "@/lib/graphics";
-import { DEFAULT_PREFS, readPrefs, writePrefs, type Prefs, type Theme } from "@/lib/prefs";
+import { videoOffered } from "@/lib/pose-client";
+import { readPrefs, writePrefs, type Prefs, type Theme } from "@/lib/prefs";
+import { themeWord } from "@/lib/settings-index";
+import { askedText, cameBack, openAgain, type AskedText } from "@/lib/text-size";
 
-/* The three answers (#286, the OS first), spelled as lib/theme.test.ts
-   reads them, then labelled for the Segmented. */
+/* The three answers, the phone's own first (#286). */
 const THEMES = (["system", "light", "dark"] as const satisfies readonly Theme[]).map((t) => ({
   value: t,
-  label: `${t[0].toUpperCase()}${t.slice(1)}`,
+  label: <span className="looks-one" data-theme-of={t}><Looks theme={t} /><span>{themeWord(t)}</span></span>,
 }));
+/** A switch is seen to go over before the page it changes opens again. */
+const SEEN_MS = 180;
 
 /**
- * Appearance (#479): the theme, and Lite graphics for a phone that
- * struggles (#412). What helps someone read and hold the phone is on
- * Accessibility.
+ * Appearance: how Ethos looks, and what makes it easier on the eyes and on a
+ * phone that struggles. A theme is shown and not described. What the phone
+ * already says about its contrast Ethos follows by itself, so it is not asked
+ * for twice; Larger text is here only on a phone whose text is larger, for
+ * somebody who does not want it in Ethos.
+ *
+ * Fewer moving things is one switch for two things nobody could be asked to tell
+ * apart: nothing travels (lib/prefs.ts reducedMotion), and Demos holds still and the
+ * camera is not offered (lib/graphics.ts). It is on by itself after Ethos has
+ * closed on this phone, and says so. What it does is Demos, under it: turn it on and
+ * he stops, and turned off again he waves.
  */
 export default function AppearancePage() {
-  const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
-  /** Why this device went lite by itself (#412), read after mount. */
-  const [why, setWhy] = useState<LiteWhy | null>(null);
-  useEffect(() => {
+  const [prefs, setPrefs] = useState<Prefs | null>(null);
+  const [phone, setPhone] = useState<{ /** why this phone went lite by itself */ why: LiteWhy | null; /** it is ever offered the camera, which goes */ camera: boolean; /** its own switch for less motion is on */ still: boolean; touch: boolean; text: AskedText } | null>(null);
+  const large = useRef<HTMLDivElement>(null);
+  /* Before paint, so no row is drawn and then taken away, and no switch says one thing and then another. */
+  useLayoutEffect(() => {
+    const why = liteWhy(), says = (what: string) => window.matchMedia(what).matches;
     setPrefs(readPrefs());
-    setWhy(liteWhy());
+    /* a small phone is noted as one, and nothing here is different for it (lib/graphics.ts) */
+    setPhone({ why: why === "device" ? null : why, camera: videoOffered(false), still: says("(prefers-reduced-motion: reduce)"), touch: says("(pointer: coarse)"), text: askedText() });
   }, []);
+  /* the page was opened again for its new size: the switch that did it is where it was, under the thumb */
+  useLayoutEffect(() => { if (phone) cameBack(large.current); }, [phone]);
   const update = (patch: Partial<Prefs>) => setPrefs(writePrefs(patch));
 
+  const guessed = !!prefs && prefs.liteGraphics === null && !!phone?.why;
+  const fewer = prefs && phone && (prefs.reducedMotion || (prefs.liteGraphics ?? phone.why !== null));
   return (
-    <main className={PAGE_CLASS}>
+    <main className={`${PAGE_CLASS} fills-page`}>
       <ScreenHeader title="Appearance" back={{ href: "/settings", label: "Settings" }} />
 
-      <Section title="Theme" className="mt-5" footer="System follows your phone's light and dark.">
-        <div className="group-row">
-          {/* One tab stop, the arrows move the choice, 40px segments in a 44px track. */}
-          <Segmented
-            label="Theme"
-            options={THEMES}
-            value={prefs.theme}
-            onChange={(t) => {
-              update({ theme: t });
-              applyTheme(t);
+      <Segmented
+        className="looks mt-4"
+        label="Theme"
+        options={THEMES}
+        value={prefs && prefs.theme}
+        onChange={(theme) => { if (theme !== prefs?.theme) putOn(theme, document.querySelector(`[data-theme-of="${theme}"]`), () => update({ theme })); }}
+      />
+
+      <div className="mt-6" data-rows="">
+        {phone?.text === "grows" ? (
+          <div ref={large}><Toggle label="Larger text" note="Follows your phone’s text size." on={prefs && prefs.followTextSize} onChange={(v) => { update({ followTextSize: v }); window.setTimeout(() => openAgain(large.current), SEEN_MS); }} /></div>
+        ) : phone?.text === "narrow" ? <Toggle label="Larger text" note="This phone is too narrow for bigger words." on={false} disabled onChange={() => {}} /> : null}
+        {phone?.still ? <InfoRow label="Fewer moving things" value={`On, by your ${phone.touch ? "phone" : "computer"}`} /> : (
+          <Toggle
+            label="Fewer moving things"
+            note={guessed ? (phone?.why === "crash" ? "On because Ethos closed by itself here." : "On because the pictures gave out here.") : phone?.camera ? "No video while it’s on." : undefined}
+            on={fewer}
+            onChange={(v) => {
+              /* turned off by hand where the phone had turned it on is an answer, and stays one; anywhere else it is as if nobody had touched it */
+              const lite = v ? true : phone?.why ? false : null;
+              update({ reducedMotion: v, liteGraphics: lite });
+              applyGraphics(v);
+              applyMotion(v);
             }}
           />
-        </div>
-      </Section>
-
-      <Section title="Graphics">
-        {/* #412: the switch shows what the phone draws now, chosen or not;
-            once touched, it is the person's and the device's guesses
-            stand aside. */}
-        <Toggle
-          label="Lite graphics"
-          note={liteNote(prefs.liteGraphics === null ? why : null)}
-          on={prefs.liteGraphics ?? why !== null}
-          onChange={(v) => {
-            update({ liteGraphics: v });
-            applyGraphics(v);
-            applyMotion(prefs.reducedMotion);
-          }}
-        />
-      </Section>
+        )}
+      </div>
+      <div className="stand" aria-hidden="true"><Demos pose="hello" size="100%" idle={fewer === false} /></div>
     </main>
   );
-}
-
-/** What the Lite graphics switch says under it (#412). */
-function liteNote(why: LiteWhy | null): string {
-  const what = "Demos stands still and nothing blurs or loops, for phones that struggle.";
-  if (why === "crash") return `On because Ethos closed on this phone. ${what}`;
-  if (why === "gpu") return `On because this phone's graphics gave out. ${what}`;
-  if (why === "device") return `On for this iPhone. ${what}`;
-  return what;
 }

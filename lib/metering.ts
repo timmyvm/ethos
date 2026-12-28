@@ -4,9 +4,9 @@
  * yo").
  *
  * The split is the one already in the Index spec: the MEASURED tier
- * (fillers, WPM, pause ratio, repetition, transcript, and the live
- * camera ring) is free and unlimited forever, because recordings cost
- * nothing to serve and the free tier still has to build a habit. The
+ * (fillers, WPM, pause ratio, repetition, transcript, and what the camera
+ * sees while they talk) is free and unlimited forever, because recordings
+ * cost nothing to serve and the free tier still has to build a habit. The
  * JUDGED tier — the Ethos score, cited moments, credibility/engagement,
  * the supply-layer upgrade, Demos's actual read — is one Claude call per
  * recording, so that is what is metered.
@@ -44,11 +44,11 @@ export interface MeterState {
 }
 
 export interface MeterDecision {
-  /** Whether the LLM layer runs for this rep. */
+  /** Whether the LLM layer runs for this recording. */
   allowed: boolean;
-  /** Balance after this rep. */
+  /** Balance after this recording. */
   state: MeterState;
-  /** Balance remaining after this rep, for the UI. */
+  /** Balance remaining after this recording, for the UI. */
   remaining: number;
   /** True when the tier is unmetered (premium). */
   unlimited: boolean;
@@ -203,34 +203,4 @@ export async function giveBackRead(p: { spent: MeterState; store: MeterStore }):
     from = now;
   }
   return false;
-}
-
-/**
- * What the UI says about the tier without spending anything. Used before
- * the rep (so the record screen can be honest about what's coming back)
- * and after a metered rep.
- */
-export function meterStatus(params: {
-  state: MeterState;
-  now: Date;
-  premium: boolean;
-}): { available: number; unlimited: boolean; nextGrantInHours: number } {
-  const { state, now, premium } = params;
-  if (premium) {
-    return { available: Infinity, unlimited: true, nextGrantInHours: 0 };
-  }
-  const available = accrue(state, dateKey(now)).balance;
-  const midnight = new Date(
-    now.getFullYear(),
-    now.getMonth(),
-    now.getDate() + 1
-  );
-  return {
-    available,
-    unlimited: false,
-    nextGrantInHours: Math.max(
-      1,
-      Math.ceil((midnight.getTime() - now.getTime()) / 3_600_000)
-    ),
-  };
 }

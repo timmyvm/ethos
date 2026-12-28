@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { anticipation } from "./rewards";
-import type { StreakState } from "./streak";
-import { lineWords, yourLine } from "./your-line";
+import { yourLine } from "./your-line";
 
 const take = (ethos_index: number | null, day: number, mode = "daily") => ({
   ethos_index,
@@ -27,26 +25,5 @@ describe("your line (#532)", () => {
 
   it("leaves out a capped take and the weekly boss", () => {
     expect(yourLine([take(600, 1), take(null, 2), take(900, 3, "boss")])).toBe(600);
-  });
-
-  it("names which side of it a score landed", () => {
-    expect(lineWords(22)).toBe("over your line");
-    expect(lineWords(-9)).toBe("under your line");
-  });
-});
-
-describe("your line under Record (#532)", () => {
-  const streak = (didToday: boolean): StreakState => ({ current: 6, longest: 6, atRisk: !didToday, didToday, frozenInRun: 0 });
-
-  it("says the score to beat once today is kept", () => {
-    expect(anticipation([], streak(true), null, 662)?.headline).toBe("Your line: 662");
-  });
-
-  it("leaves the first take of the day to the streak it keeps", () => {
-    expect(anticipation([], streak(false), null, 662)?.headline).toBe("This one keeps a 6-day streak alive");
-  });
-
-  it("says nothing of a line before a first score", () => {
-    expect(anticipation([], streak(true), null, null)).toBeNull();
   });
 });

@@ -1,6 +1,5 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { bucket } from "@/components/ScoringWave";
+import { repSource } from "./test-stubs/rep-source";
 
 /*
  * One clock for the take (games review, finding 1), held after the
@@ -13,7 +12,7 @@ import { bucket } from "@/components/ScoringWave";
  * app/rep/page.tsx, since the take runs only in a browser.
  */
 describe("the take's clock", () => {
-  const src = readFileSync("app/rep/page.tsx", "utf8");
+  const src = repSource();
   const start = src.indexOf("recorder.start(1000);");
 
   it("starts once, with recorder.start, and no recorder event restarts it", () => {
@@ -33,15 +32,5 @@ describe("the take's clock", () => {
 
   it("sends the envelope marked as sampled on the take's clock", () => {
     expect(src).toMatch(/levels: \[\.\.\.r\.envelope\], rate: ENVELOPE_RATE, clock: true/);
-  });
-});
-
-describe("the wait's wave", () => {
-  it("draws a span the phone never heard at the floor, never as NaN", () => {
-    const levels = [0.5, 0.5, NaN, NaN, NaN, NaN, 0.1, 0.1];
-    const bars = bucket(levels, 4);
-    expect(bars.every((v) => Number.isFinite(v))).toBe(true);
-    expect(bars[1]).toBe(0);
-    expect(bars[0]).toBe(1);
   });
 });

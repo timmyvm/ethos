@@ -36,7 +36,7 @@ describe("safeNextPath", () => {
       expect(safeNextPath(bad)).toBeNull();
     }
     expect(nextFrom("?next=%2F.%2F%2Fevil.com")).toBeNull();
-    expect(onwardLink("/.//evil.com")).toEqual({ href: "/", label: "Back to the floor" });
+    expect(onwardLink("/.//evil.com")).toEqual({ href: "/", label: "On to Today" });
     expect(authHref("signin", "/.//evil.com")).toBe("/signin");
     // A normalised path that stays on the site is still kept.
     expect(safeNextPath("/./games")).toBe("/games");
@@ -84,10 +84,11 @@ describe("the way on from an account page", () => {
     expect(nextFrom(null)).toBeNull();
   });
 
-  it("names the sheet it reopens, and otherwise goes to the floor", () => {
+  it("names the sheet it reopens, and otherwise goes to Today", () => {
     expect(onwardLink("/you?paywall=1")).toEqual({ href: "/you?paywall=1", label: "Back to Premium" });
     expect(onwardLink("/games")).toEqual({ href: "/games", label: "Carry on" });
-    expect(onwardLink(null)).toEqual({ href: "/", label: "Back to the floor" });
-    expect(onwardLink("//evil.com")).toEqual({ href: "/", label: "Back to the floor" });
+    expect(onwardLink(null)).toEqual({ href: "/", label: "On to Today" });
+    expect(onwardLink("/")).toEqual({ href: "/", label: "On to Today" });
+    expect(onwardLink("//evil.com")).toEqual({ href: "/", label: "On to Today" });
   });
 });

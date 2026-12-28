@@ -1,69 +1,36 @@
 /**
- * How much of a lesson is done (DECISIONS #269).
+ * What a recording says it was a practice of (DECISIONS #269).
  *
  * There is no lesson-progress table and no localStorage key for this.
  * The only durable record of "I practised that" is the `lesson_id`
- * stored on a recording, so progress is DERIVED from the log rather
- * than tracked beside it. That is deliberate: a counter that can drift
- * from the recordings is a counter that will, and the recordings are
- * the thing the whole product is made of.
+ * stored on a recording, so what is done of a lesson is DERIVED from
+ * the log (lib/life.ts `lifeOf`) rather than tracked beside it. That is
+ * deliberate: a counter that can drift from the recordings is a counter
+ * that will, and the recordings are the thing the whole product is made of.
  *
  * A lesson's practice N writes `lesson:<id>:<n>`. The namespace matters
  * for a reason found the hard way (#271): `resolveRepConfig` used to
- * fall back to today's rotation for any id it did not recognise, so an
- * unnamespaced lesson id filed its star against a real road lesson and
- * moved unit gates that nobody had earned.
+ * fall back to the day's lesson for any id it did not recognise, so an
+ * unnamespaced one filed its star against a lesson nobody had done.
  */
-
-import { LESSONS, type Lesson } from "@/content/lessons";
-
-/** What a recording started from practice `n` of `lesson` is filed as. */
-export function practiceLessonId(lessonId: string, n: number): string {
-  return `lesson:${lessonId}:${n}`;
-}
-
-/** The lesson and practice a stored id came from, or null. */
-export function parsePracticeId(
-  stored: string | null | undefined
-): { lessonId: string; practice: number } | null {
-  if (!stored?.startsWith("lesson:")) return null;
-  const [, lessonId, n] = stored.split(":");
-  const practice = Number(n);
-  if (!lessonId || !Number.isInteger(practice) || practice < 1) return null;
-  return { lessonId, practice };
-}
 
 /**
- * How many DISTINCT practices of each lesson have a recording.
- *
- * Distinct, so doing practice 1 four times is one of three rather than
- * four of three. Recording it again is worth doing and it is not
- * progress through the lesson.
- *
- * A take too short to score did not do the practice (P3, the
- * premium-states plan's L1-09): a row the server stored as unscorable
- * (`scorable` false, migration 0037) is not counted. A row read without
- * the column (before 0037, or the take on the recorder's screen) counts
- * as it always did.
+ * What a recording started from practice `n` of `lesson` is filed as. A person
+ * who swapped the topic is still doing that practice, so the lesson stays and
+ * the topic they took goes on the end: `lesson:the-cold-open:1:t212`. It is the
+ * only record of what they talked about, and the Log titles it by that.
  */
-export function lessonProgress(
-  rows: readonly { lesson_id: string | null; scorable?: boolean | null }[]
-): Record<string, number> {
-  const seen = new Map<string, Set<number>>();
-  for (const r of rows) {
-    if (r.scorable === false) continue;
-    const hit = parsePracticeId(r.lesson_id);
-    if (!hit) continue;
-    const set = seen.get(hit.lessonId) ?? new Set<number>();
-    set.add(hit.practice);
-    seen.set(hit.lessonId, set);
-  }
-  const out: Record<string, number> = {};
-  for (const l of LESSONS) out[l.id] = seen.get(l.id)?.size ?? 0;
-  return out;
+export function practiceLessonId(lessonId: string, n: number, topicId?: string | null): string {
+  return `lesson:${lessonId}:${n}${topicId ? `:${topicId}` : ""}`;
 }
 
-/** The next practice to offer: the first with no recording, else the last. */
-export function nextPractice(lesson: Lesson, done: number): number {
-  return Math.min(done + 1, lesson.practices.length);
+/** The lesson and practice a stored id came from, and the topic where it was not the practice's own; or null. */
+export function parsePracticeId(
+  stored: string | null | undefined
+): { lessonId: string; practice: number; topicId?: string } | null {
+  if (!stored?.startsWith("lesson:")) return null;
+  const [, lessonId, n, topicId] = stored.split(":");
+  const practice = Number(n);
+  if (!lessonId || !Number.isInteger(practice) || practice < 1) return null;
+  return topicId ? { lessonId, practice, topicId } : { lessonId, practice };
 }

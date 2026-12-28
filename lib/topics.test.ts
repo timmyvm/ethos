@@ -2,15 +2,18 @@ import { describe, expect, it } from "vitest";
 import { PATH, type PathItem } from "@/content/path";
 import { LESSONS } from "@/content/lessons";
 import { TRAITS, type TraitId } from "@/content/traits";
-import { topicsFor } from "./portfolio";
 import { BANNED_PHRASES, HYPE_PHRASES, gymWord } from "./register";
-import { LONG_TOPIC, LONGER_TOPIC, TOPICS, TOPIC_SHAPES, topicById, type Topic } from "./topics";
+import { GOALS } from "@/content/portfolio";
+import { TOPICS as ALL, TOPIC_SHAPES, topicById, type Topic } from "./topics";
 
 /**
  * The topic pool: 365 since #481 ("add 365 please"), one for every day
  * of the year; sixty since #473, when the roulette "kept cycling over
  * the same ones"; twenty before. Each claim the change rests on, held.
  */
+
+/** One for every day of the year. After them come the sixteen that are what somebody came for, which have rules of their own at the foot of this file. */
+const TOPICS = ALL.slice(0, 365);
 
 /* The first sixty as they shipped: stored recordings (`topic:t12`) and
    the fifteen lessons point at them by id, so neither the id nor a word
@@ -87,6 +90,9 @@ const year = TOPICS.filter((t) => num(t) > 60);
 /** The most a new topic may run. A proxy: "Explain how to start a conversation with a stranger" (51) ran four lines at 375 and was cut; the camera (scripts/look-topics.mjs fit) is the real check. */
 const NEW_MAX = 48;
 
+/** What a pitch is asked for with. */
+const SELLS = /^(Pitch|Sell|Make the case for|Talk [^,]+ into) /;
+
 describe("the pool", () => {
   it("is one for every day of the year", () => {
     expect(TOPICS.length).toBe(365);
@@ -133,16 +139,21 @@ describe("the pool", () => {
      and t18. */
   it("leaves every new topic in every pool", () => {
     for (const t of added) expect([t.id, t.not]).toEqual([t.id, undefined]);
-    expect(topicsFor("school").length).toBe(362);
     expect(TOPICS.filter((t) => t.not).map((t) => t.id)).toEqual(["t10", "t11", "t18"]);
   });
 
   it("says each shape the way the shape asks", () => {
     for (const t of TOPICS) {
-      const lead = t.shape === "explain" ? /^Explain / : t.shape === "pitch" ? /^Pitch / : null;
+      const lead = t.shape === "explain" ? /^Explain / : t.shape === "pitch" ? SELLS : null;
       if (lead) expect([t.id, lead.test(t.prompt)]).toEqual([t.id, true]);
-      else expect([t.id, /^(Explain|Pitch) /.test(t.prompt)]).toEqual([t.id, false]);
+      else expect([t.id, /^Explain /.test(t.prompt) || SELLS.test(t.prompt)]).toEqual([t.id, false]);
     }
+  });
+
+  /* A pitch is what a word like it is on a slide. The first sixty keep the words their recordings show; after them it is one in ten at the most. */
+  it("says “Pitch” once in ten, past the first sixty", () => {
+    const later = TOPICS.slice(60);
+    expect(later.filter((t) => t.prompt.startsWith("Pitch ")).length).toBeLessThanOrEqual(later.length / 10);
   });
 });
 
@@ -341,10 +352,29 @@ describe("every trait, covered", () => {
   });
 });
 
-describe("the display steps", () => {
-  it("steps down past 40 characters and again past 60, where only t12 stands", () => {
-    expect(LONG_TOPIC).toBe(40);
-    expect(LONGER_TOPIC).toBe(60);
-    expect(TOPICS.filter((t) => t.prompt.length > LONGER_TOPIC).map((t) => t.id)).toEqual(["t12"]);
+describe("what somebody came for", () => {
+  const theirs = ALL.slice(365);
+  it("is sixteen topics after the year's, four for each answer to what they want to be able to do", () => {
+    expect(theirs.map((t) => t.id)).toEqual(Array.from({ length: 16 }, (_, i) => `t${366 + i}`));
+    for (const g of GOALS) expect(theirs.filter((t) => t.goal === g.id), g.label).toHaveLength(4);
+    /* and nothing that was there before is one of them */
+    expect(ALL.filter((t) => t.goal)).toEqual(theirs);
+  });
+  it("fits everybody, and is said the way every topic is", () => {
+    for (const t of theirs) {
+      expect([t.id, t.not]).toEqual([t.id, undefined]);
+      expect([t.id, /^[A-Z][^.?!—–"]*[^.?!\s]$/.test(t.prompt), t.prompt.length <= 52]).toEqual([t.id, true, true]);
+      expect([t.id, gymWord(t.prompt), BANNED_PHRASES.filter((p) => t.prompt.toLowerCase().includes(p))]).toEqual([t.id, null, []]);
+    }
+    expect(new Set(ALL.map((t) => t.prompt.toLowerCase())).size).toBe(ALL.length);
+  });
+  /* over it stands "Take a minute to" or "Talk for a minute about" (lib/home.ts askLine), and each has to go on from that */
+  it("is something to do, or something to talk about, as the words over it say", () => {
+    const does = /^(Open|End|Ask|Tell|Give|Answer|Defend|Explain|Say|Introduce|Get|Leave) /;
+    for (const t of theirs) expect([t.id, does.test(t.prompt)]).toEqual([t.id, t.shape === "explain" || t.shape === "pitch"]);
+  });
+  it("is on nobody's old path, whose places are what stored recordings mean", () => {
+    const ids = new Set(theirs.map((t) => t.id));
+    expect(PATH.filter((p) => ids.has(p.topicId))).toEqual([]);
   });
 });

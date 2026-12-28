@@ -5,7 +5,7 @@
  * first paint without a round trip.
  */
 
-import { liteGraphics } from "./graphics";
+import { phoneStore } from "./store";
 
 export type Theme = "system" | "light" | "dark";
 
@@ -52,11 +52,8 @@ export interface Prefs {
   followTextSize: boolean;
   /** The sound kit (lib/sound.ts, #505): stars, wins, the streak. Never while a mic is open. */
   sound: boolean;
-  /** Optional 30s think-time before the rep (DECISIONS #35). */
+  /** Optional 30s think-time before the recording (DECISIONS #35). */
   frameStep: boolean;
-  /** Skip a unit's teaching screen on the way in (#232: set by the
-   *  introduction for people who already present often). */
-  skipIntros: boolean;
   /** Honour prefers-reduced-motion overrides for the celebration. */
   reducedMotion: boolean;
   /**
@@ -76,6 +73,20 @@ export interface Prefs {
    * ledger proves you bought it).
    */
   pose: string | null;
+  /** What Demos has on, on this phone, or null where nothing was ever bought for him. */
+  worn: WornHere | null;
+  /** Whether the server has prices for what he can wear, as it last said (lib/shop.ts `ASK_FOR`): the Shop opens on the right number of things. Null until it has been asked. */
+  wearSold: boolean | null;
+}
+
+/** What he has on (components/demos/wear/worn.ts). A picture and no more, so it is kept here and never sent. */
+export interface WornHere {
+  /** a mark of whose it is, and not who: anybody else on this phone has nothing on him until their own ledger is read */
+  of: string;
+  /** what the coin ledger last proved was theirs, by Shop id, first bought first */
+  has: string[];
+  /** what they put on for a place, or null where they took it off. A place that is not here has the last one bought for it. */
+  put: Record<string, string | null>;
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -95,19 +106,19 @@ export const DEFAULT_PREFS: Prefs = {
   followTextSize: true,
   sound: true,
   frameStep: false,
-  skipIntros: false,
   reducedMotion: false,
   liteGraphics: null,
   theme: "system",
   pose: null,
+  worn: null,
+  wearSold: null,
 };
 
 const KEY = "ethos.prefs";
 
 export function readPrefs(): Prefs {
-  if (typeof localStorage === "undefined") return DEFAULT_PREFS;
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = phoneStore.getItem(KEY);
     if (!raw) return DEFAULT_PREFS;
     const stored = JSON.parse(raw) as Partial<Prefs>;
     return { ...DEFAULT_PREFS, ...stored, theme: readTheme(stored.theme) };
@@ -126,9 +137,7 @@ export const PREFS_CHANGED = "ethos:prefs";
 
 export function writePrefs(patch: Partial<Prefs>): Prefs {
   const next = { ...readPrefs(), ...patch };
-  try {
-    localStorage.setItem(KEY, JSON.stringify(next));
-  } catch {}
+  phoneStore.setItem(KEY, JSON.stringify(next));
   try {
     window.dispatchEvent(new Event(PREFS_CHANGED));
   } catch {}
@@ -171,14 +180,9 @@ export function captureModeFor(kind: "daily" | "boss"): CaptureMode {
   return readCaptureMode(kind);
 }
 
-/**
- * True when the user (or the OS) has asked for less movement, or the
- * device draws lite (#412): lite is the reduced-motion app with its glass
- * made solid, so Demos's WebGL clip, the count-ups and the celebration's
- * flourishes all stand down through this one answer.
- */
+/** True when the user (or the OS) has asked for less movement. A small phone has not: lib/graphics.ts. */
 export function prefersReducedMotion(): boolean {
-  if (readPrefs().reducedMotion || liteGraphics()) return true;
+  if (readPrefs().reducedMotion) return true;
   try {
     return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   } catch {

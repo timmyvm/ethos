@@ -12,6 +12,7 @@
 
 import { useEffect, useLayoutEffect, useState } from "react";
 import { CODE_COPY, CONSENT_VERSION, TEST } from "@/content/tester";
+import { phoneStore } from "./store";
 import { currentSession, ensureSession, sessionToken, supabaseBrowser } from "./supabase-browser";
 import {
   isCurrentTester,
@@ -49,12 +50,9 @@ function announce(): void {
 }
 
 function keepHint(on: boolean): void {
-  let was = false;
-  try {
-    was = localStorage.getItem(HINT_KEY) === "1";
-    if (on) localStorage.setItem(HINT_KEY, "1");
-    else localStorage.removeItem(HINT_KEY);
-  } catch {}
+  const was = readTesterHint();
+  if (on) phoneStore.setItem(HINT_KEY, "1");
+  else phoneStore.removeItem(HINT_KEY);
   if (was !== on) announce();
 }
 
@@ -62,20 +60,12 @@ function keepHint(on: boolean): void {
 export function forgetTesterHint(): void {
   keepHint(false);
   writePending({});
-  try {
-    localStorage.removeItem(SENT_KEY);
-    localStorage.removeItem(LIT_KEY);
-    // A guest's testing kept for a link is never someone else's to carry.
-    localStorage.removeItem(LINK_CARRY_KEY);
-  } catch {}
+  phoneStore.removeItem(SENT_KEY);
+  phoneStore.removeItem(LIT_KEY);
 }
 
 export function readTesterHint(): boolean {
-  try {
-    return localStorage.getItem(HINT_KEY) === "1";
-  } catch {
-    return false;
-  }
+  return phoneStore.getItem(HINT_KEY) === "1";
 }
 
 /**
@@ -95,9 +85,9 @@ export async function fetchTester(): Promise<TesterRow | null> {
     .maybeSingle();
   if (error) throw error;
   const found = (data as TesterRow | null) ?? null;
-  /* A tester who stopped (#416) is no tester on this phone: no tile, no
-     questions, Settings' plain code row, and the code page to start
-     again. The row stays on the server, with what they agreed to. */
+  /* A tester who stopped (#416) is no tester on this phone: nothing on
+     Today, no questions, Settings' plain code row, and the code page to
+     start again. The row stays on the server, with what they agreed to. */
   const row = found && !found.stopped_at ? found : null;
   keepHint(row !== null);
   return row;
@@ -107,7 +97,7 @@ let once: Promise<TesterRow | null> | null = null;
 
 /**
  * The account's testers row, read once per page life and shared by the
- * open's layer (components/tester/TesterLayer.tsx) and Today's test tile,
+ * open's layer (components/tester/TesterLayer.tsx) and Today's test,
  * so a tab switch never reads it again. Cleared whenever testing may
  * have changed (`announce`), and after a read with no answer: one that
  * failed, or a null that left the hint standing (no session could be
@@ -133,35 +123,23 @@ export function testerOnce(): Promise<TesterRow | null> {
  * is asked to send it.
  */
 const SENT_KEY = "ethos.tester.sent";
-/** The test day whose slot last landed on Today's road on this device. */
+/** The test day whose bar last grew on this device. */
 const LIT_KEY = "ethos.tester.lit";
 
 export function readSent(number: string): boolean {
-  try {
-    return localStorage.getItem(SENT_KEY) === number.replace(/\s/g, "");
-  } catch {
-    return false;
-  }
+  return phoneStore.getItem(SENT_KEY) === number.replace(/\s/g, "");
 }
 
 export function markSent(number: string): void {
-  try {
-    localStorage.setItem(SENT_KEY, number.replace(/\s/g, ""));
-  } catch {}
+  phoneStore.setItem(SENT_KEY, number.replace(/\s/g, ""));
 }
 
 export function readLit(): string | null {
-  try {
-    return localStorage.getItem(LIT_KEY);
-  } catch {
-    return null;
-  }
+  return phoneStore.getItem(LIT_KEY);
 }
 
 export function markLit(key: string): void {
-  try {
-    localStorage.setItem(LIT_KEY, key);
-  } catch {}
+  phoneStore.setItem(LIT_KEY, key);
 }
 
 /** The tester number of the session on this phone: undefined until known, null with none. No request. */
@@ -192,8 +170,8 @@ export function testZoneHere(): string {
  * Where this device stands in the test (#402): today's day in the zone
  * the report counts the tester's days in, its phase, and whether Today
  * shows the test, which is a device holding the tester hint during the
- * test or the week after it. Read before the first paint, so the eyebrow
- * and the tile's frame are there from the first frame; nobody else's
+ * test or the week after it. Read before the first paint, so its frame
+ * is there from the first one; nobody else's
  * Today reads anything, and the testers row is read (shared, once per
  * page life) only when shown.
  *
@@ -207,7 +185,7 @@ export interface TestPresence {
   today: string;
   day: number;
   phase: TestPhase;
-  /** The zone `today` is in, and the tile counts recordings' days in. */
+  /** The zone `today` is in, and recordings' days are counted in. */
   zone: string;
   tester: "loading" | "failed" | TesterRow;
 }
@@ -230,12 +208,6 @@ export function useTestPresence(): TestPresence {
       const phase = testPhase(day);
       const shown =
         readTesterHint() && (phase === "on" || phase === "after" || (phase === "before" && today >= TEST.shownFrom));
-      /* The head's boot script held the tile's place (lib/tester-boot.ts);
-         from here this keeps that mark in step, so a place held at the
-         window's edge, or for a hint just gone, closes before paint. */
-      try {
-        document.documentElement.toggleAttribute("data-test-tile", shown);
-      } catch {}
       setAt((was) =>
         was.shown === shown && was.today === today && was.zone === zone ? was : { shown, today, day, phase, zone }
       );
@@ -311,7 +283,7 @@ export function useTester(again?: unknown): TesterRow | null | undefined {
   return tester;
 }
 
-export type CodeAnswer =
+type CodeAnswer =
   | { ok: true; tester?: TesterRow }
   | { ok: false; error: string; status: number };
 
@@ -353,7 +325,7 @@ export function checkTesterCode(code: string): Promise<CodeAnswer> {
  * newer consent sends no code (null): the server finds their row.
  */
 export async function joinTesting(code: string | null): Promise<CodeAnswer> {
-  const token = await ensureSession();
+  const token = await ensureSession().catch(() => null);
   const answer = await post(code === null ? { agree: CONSENT_VERSION } : { code, agree: CONSENT_VERSION }, token);
   if (answer.ok) {
     keepHint(true);
@@ -379,99 +351,6 @@ export async function stopTesting(): Promise<CodeAnswer> {
   return answer;
 }
 
-/** sessionStorage: the anonymous session's token, across Google's round trip. */
-const CARRY_KEY = "ethos.tester.carry";
-
-/**
- * Before a sign-in swaps the session: the anonymous session's token,
- * when this phone joined testing on it, so the account signed in to can
- * take that consent with it (app/api/tester `carry`). Null for a phone
- * that never joined, or a session that is already an account.
- */
-export async function testerCarryToken(): Promise<string | null> {
-  if (!readTesterHint()) return null;
-  const db = supabaseBrowser();
-  if (!db) return null;
-  try {
-    const { data } = await db.auth.getSession();
-    const s = data.session;
-    return s?.user?.is_anonymous ? s.access_token : null;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * After the sign-in: the account takes the testing the anonymous session
- * agreed to. Best effort; a sign-in never fails for it.
- */
-export async function carryTesting(token: string | null): Promise<boolean> {
-  if (!token) return false;
-  const answer = await post({ carry: token }, await sessionToken());
-  if (answer.ok) keepHint(true);
-  return answer.ok;
-}
-
-/** Google is about to take the page: the token waits in this tab. */
-export function stashTesterCarry(token: string | null): void {
-  try {
-    if (token) sessionStorage.setItem(CARRY_KEY, token);
-    else sessionStorage.removeItem(CARRY_KEY);
-  } catch {}
-}
-
-/** Back from Google signed in (/auth/callback): carried once, then gone. */
-export async function carryStashed(): Promise<boolean> {
-  let token: string | null = null;
-  try {
-    token = sessionStorage.getItem(CARRY_KEY);
-    sessionStorage.removeItem(CARRY_KEY);
-  } catch {}
-  return carryTesting(token);
-}
-
-/**
- * localStorage: the guest's token for a confirmation link that will make
- * this device an account that already existed and never confirmed
- * (#426, review). The link opens in whatever tab the mail app picks, so
- * this tab's sessionStorage is no place for it.
- */
-export const LINK_CARRY_KEY = "ethos.tester.carry.link";
-/** As long as GoTrue's confirmation link lives. Past it, nothing is carried. */
-export const LINK_CARRY_TTL_MS = 24 * 3600_000;
-
-/** The link went: the guest's token waits for it on this device, or any old one goes. */
-export function keepCarryForLink(token: string | null, now: number = Date.now()): void {
-  try {
-    if (token) localStorage.setItem(LINK_CARRY_KEY, JSON.stringify({ token, at: now }));
-    else localStorage.removeItem(LINK_CARRY_KEY);
-  } catch {}
-}
-
-/**
- * Back from that link signed in (/auth/callback?resent=1): carried once,
- * then gone. Only a token kept inside the link's life; the server takes
- * it only while it is still the guest's valid session.
- */
-export async function carryKeptForLink(now: number = Date.now()): Promise<boolean> {
-  let token: string | null = null;
-  try {
-    const raw = localStorage.getItem(LINK_CARRY_KEY);
-    localStorage.removeItem(LINK_CARRY_KEY);
-    const kept = raw ? (JSON.parse(raw) as { token?: unknown; at?: unknown }) : null;
-    if (
-      kept &&
-      typeof kept.token === "string" &&
-      typeof kept.at === "number" &&
-      now - kept.at <= LINK_CARRY_TTL_MS &&
-      kept.at <= now + 60_000
-    ) {
-      token = kept.token;
-    }
-  } catch {}
-  return carryTesting(token);
-}
-
 /**
  * Answers that have not landed, kept on this phone (lib/tester.ts
  * PendingMatches) with the account they belong to: a save that fails
@@ -484,7 +363,7 @@ type Pending = FeedbackRow & { user_id: string };
 
 function readPending(): Record<string, Pending> {
   try {
-    const raw = localStorage.getItem(PENDING_KEY);
+    const raw = phoneStore.getItem(PENDING_KEY);
     const parsed = raw ? (JSON.parse(raw) as unknown) : null;
     return parsed && typeof parsed === "object" ? (parsed as Record<string, Pending>) : {};
   } catch {
@@ -493,10 +372,8 @@ function readPending(): Record<string, Pending> {
 }
 
 function writePending(map: Record<string, Pending>): void {
-  try {
-    if (Object.keys(map).length) localStorage.setItem(PENDING_KEY, JSON.stringify(map));
-    else localStorage.removeItem(PENDING_KEY);
-  } catch {}
+  if (Object.keys(map).length) phoneStore.setItem(PENDING_KEY, JSON.stringify(map));
+  else phoneStore.removeItem(PENDING_KEY);
 }
 
 /**
@@ -532,7 +409,7 @@ export async function saveMatch(row: FeedbackRow): Promise<boolean> {
 }
 
 /** Every answer still waiting for this account, sent again. */
-export async function flushPendingMatches(): Promise<void> {
+async function flushPendingMatches(): Promise<void> {
   const me = await currentSession();
   if (!me) return;
   for (const row of Object.values(readPending())) {
@@ -548,7 +425,7 @@ export async function flushPendingMatches(): Promise<void> {
  * 0020's, which answered a different question), the note, the numbers
  * it was given about, and how it felt.
  */
-export interface GivenMatch {
+interface GivenMatch {
   answer: MatchAnswer | null;
   note: string | null;
   scores: ScoreSnapshot | null;
@@ -592,15 +469,9 @@ export async function fetchMatch(clientId: string): Promise<GivenMatch | null> {
 const ASKED_KEY = "ethos.tester.asked";
 
 export function readAsked(): number {
-  try {
-    return Number(localStorage.getItem(ASKED_KEY)) || 0;
-  } catch {
-    return 0;
-  }
+  return Number(phoneStore.getItem(ASKED_KEY)) || 0;
 }
 
 export function markAsked(version: number = CONSENT_VERSION): void {
-  try {
-    localStorage.setItem(ASKED_KEY, String(version));
-  } catch {}
+  phoneStore.setItem(ASKED_KEY, String(version));
 }

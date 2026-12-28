@@ -1,819 +1,569 @@
 /**
- * Today, checked in a real browser (S14: D14, D22, D24; #478).
+ * Today under a finger, in a browser (components/home/Today.tsx). How it looks is
+ * scripts/look-today.mjs, what its words are is lib/home.test.ts, and what a press
+ * feels like is scripts/check-press.mjs. This is what the page promises:
  *
- * 1. One card (#500; Timothy, 18 Nov: "I don't fuck with all the cards
- *    on the homepage"). Under the practice card nothing larger than a pip
- *    has a fill, an edge or a cast shadow; there is no switch and no
- *    trait tile; nothing outside the card draws a drop shadow; and the
- *    only pictures are the two games' 3D marks, 72px (56 under 360); at
- *    320, 390 and 430, in both themes.
- * 2. The games (#478, #500). Hostile Q&A over the weekly boss, 24 under
- *    the card, each one link (to /hostile and /boss, both `?from=today`)
- *    ending in the house Disclosure, the marks on one left edge, the
- *    names in their tones, what each is about now and one line (rounds
- *    used on the allowance meter's dots, "1 of 3 rounds used", or when
- *    the next opens, "Next round tomorrow at 4:12 pm"; Read it, explain
- *    it, or Done this week); at 390 and 430 both stand on the first
- *    screen, clear of the nav. The weekly boss's back names Today and
- *    returns there. Each row's name, subject and line hold together,
- *    nearer each other than the row above (#500 review). Nothing moves
- *    when they land (#478 review): the server's paint, which has no
- *    clock, stands the rows, their names, marks and chevrons where they
- *    land, its subject and line still blank, and every claim and every
- *    week's topic fits the two lines held, unclipped, at 320, 349 and 390.
- * 3. The tactic in two lines. At 320 every tactic label the card can
- *    show (lib/tip-labels.ts) holds two lines in the card's words. The
- *    card shows the tactic once the day is spoken ("One more", #431),
- *    so this runs on a day with a recording in it; an open day's card
- *    shows no tactic at all, which is checked too.
- * 3b. Three across, too. At 390 every label holds two lines in a
- *    recording screen tile, the promise TipStrip's recipe makes (#483).
- * 4. Start never waits on a spin. Mid-roll, "Take this one" is live; a
- *    tap lands the reel on the topic it drew, on the snappy spring, and
- *    goes to that topic's recording, once. From both doors: "Another
- *    topic" under Start on a day not yet spoken (#431), the shuffle
- *    glyph on "One more"; an open day's take opens ready to record.
- * 5. The foot against the tab bar (#500). On the first screen of six
- *    iPhones, each with its 34px home inset, on a day not yet spoken and
- *    a day spoken, the games end at 734 (the `--rows-end` the foot's CSS
- *    reads), over the bar from 390 wide, and the foot either clears the
- *    bar or starts under the screen's foot: never under the glass at rest.
- *    Again with each phone's status bar inset (#500 review): the games
- *    end that much lower and the foot still never stands under the glass.
- * 6. The foot says what it is: two figures, today's line and the longest
- *    stretch with no filler, each a number with what it counts and a
- *    line in plain words; a first-day account has no foot and no zero.
- * 7. Both of the card's taps, Start and Another topic, stand clear of
- *    the tab bar at 320x568, 375x667 and 320x692 (#500: Another topic
- *    stood under the bar at 320x568), and at 320x568 and 375x667 under
- *    an installed SE's 20px status bar, each by 4px at least.
- * 7b. Whatever the day's topic is (the final pass of 19 Nov: on a day
- *    whose topic ran three lines, Another topic ended at 500 under a bar
- *    at 490, on production too). At each of 7's phones every topic in
- *    lib/topics.ts, which every lesson's practice and every road's place
- *    draws from, is set in the card as HomeHero sets it (its size steps
- *    at LONG_TOPIC and LONGER_TOPIC, read from the source), and both
- *    taps stand clear of the bar for each, by 7's own 4px. And the
- *    roulette it opens: its way back, in Another topic's place, clear of
- *    the bar by the same 4px, with every topic inside the reel's window.
- * 8. A failed read (the premium-states plan, B05): one line, "Your
- *    numbers didn't load." with Try again and Email us (the line You and
- *    the Log say too, the review round), under the date and
- *    greeting on the first screen at 390x844 and nowhere else; the
- *    streak chip stays with a dash; the greeting keeps the name.
+ *   fits      nothing scrolls and nothing is under the fold on any iPhone there has
+ *             been a build for, with and without its insets, on the first day and after
+ *             a year; the words are never cut, and nothing lies over anything
+ *   still     the record does not move or change size when the topic changes, whatever it
+ *             is, or when something else takes the row. Every topic there is stands whole in
+ *             its three lines, and all of them are one size but the odd long one
+ *   talk      pressing the record opens the next practice of the lesson they are on
+ *   turn      a finger that goes across it turns it, and starts nothing and swipes nowhere
+ *   ring      one that rests on a ring is told whose it is, and goes from ring to ring; lifted,
+ *             nothing was pressed. Where there is no ring under it, it is a slow press
+ *   swap      another topic runs past and stops, keeps the lesson, and is never the one they
+ *             talked about last; pressed while it runs it runs on; Back brings the last one back
+ *   done      once they have spoken there is no orange left on the page or on its tab, and the
+ *             record is a key for one more; part of the way through three minutes it is lit
+ *   cut       one made a moment ago goes round under the needle once, and the label counts it
+ *             and turns over (app/workbench/cut, because Today does it once a recording). While
+ *             it does the record is down and cannot be pressed; a press on anything has it on
+ *   ums       the key beside today's recording plays every um in it, and the row still opens it
+ *   spent     with today's scores had, the row says talk anyway and goes to the microphone
+ *   lit       the first they see of a day the orange goes round it, once, and it can be pressed
+ *   signs     a guest who has had their one: the record says "Sign up", and does it
+ *   lessons   the row opens them; so do /lessons and /path; Escape gives the keyboard back
+ *             what it had
+ *   gold      what is behind the record opens the shelf, and one of them pressed turns over
+ *   first     a fresh open has the whole record on it with nothing read: the dots the server
+ *             drew stand up into what the phone kept
+ *   reads     with nothing of it on the phone it is rings of dots, lit, and can be pressed
+ *   days      the days in a row say whether today is one of them, and open his whole tail;
+ *             the score says that it is their last one, no game or boss moves it, and it opens the Log
+ *   held      a recording that has not been sent says that it is safe, and leads to the Log
+ *   lost      one that nobody was heard in is offered again, on what it was about
+ *   left      one they left part way is a row that scores it
+ *   boss      has the row on the first day they are here in his week, and on no other
  *
- *   NEXT_PUBLIC_SUPABASE_URL=http://supabase.local \
- *   NEXT_PUBLIC_SUPABASE_ANON_KEY=anon npx next dev -p 3123
- *   PLAYWRIGHT_MODULE=/opt/node22/lib/node_modules/playwright/index.mjs \
- *     node scripts/check-today.mjs
+ *   node scripts/check-today.mjs [name...]
  */
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
 import { readFileSync } from "node:fs";
-import { TODAY_REP, extraReps, repsMode, seed, session, supabaseRoute, testerMode } from "./look-fixtures.mjs";
+import { LAUNCH, phone, playwright, sleep } from "./phone.mjs";
+import { analyzeBody, json, lifeRows, repsMode, session } from "./look-fixtures.mjs";
+import { BASE, BUSY, REST, arrive, awake, forgetChunks, kept, never, older, quietly, refuse, seeded, settle, waiting } from "./today-kit.mjs";
 
-const BASE = process.env.LOOK_BASE ?? "http://localhost:3123";
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const findings = [];
-const ok = (name, pass, detail = "") => {
-  findings.push({ name, pass });
-  console.log(`${pass ? "PASS" : "FAIL"}  ${name}${detail ? `  (${detail})` : ""}`);
+const want = process.argv.slice(2);
+const { chromium } = await playwright();
+let browser = await chromium.launch(LAUNCH);
+/* a machine short of memory shuts one down between pages */
+const alive = async () => { if (!browser.isConnected()) browser = await chromium.launch(LAUNCH); return browser; };
+let passed = 0, failed = 0, name = "";
+/* what one phone has said so far: printed once it is through, so a page taken again is not counted twice */
+let heard = [];
+const ok = (what, pass, detail = "") => heard.push([what, !!pass, detail]);
+
+/** every topic there is to talk about, as it is printed */
+const TOPICS = [...readFileSync(new URL("../lib/topics.ts", import.meta.url), "utf8").matchAll(/prompt:\s*"((?:[^"\\]|\\.)*)"/g)].map((m) => JSON.parse(`"${m[1]}"`).replace(/'/g, "’"));
+/** how big a topic is (app/globals.css, .today-ask .head): on a phone, and on one laid out no wider than the smallest */
+const sizeOf = (wide) => (wide <= 350 ? 20 : 23);
+/** what Today has said on this phone, and when (lib/once-a-day.ts). Unless a case is about it, the day has been lit already. */
+const dayKey = (ago = 0) => new Date(Date.now() - ago * 86_400_000).toLocaleDateString("en-CA", { timeZone: "Australia/Melbourne" });
+const told = (day, ...said) => JSON.stringify({ day, said });
+
+const DISC = "button.rc-disc", ROW = "[data-look='today-row']", SWAP = "[aria-label='Another topic']", SHEET = "[data-look=lessons]";
+const talk = (page) => page.getAttribute(".rc-deck", "data-talk");
+const topic = (page) => page.textContent("h1");
+/** the reel has stopped, and what it stopped on is the one topic there is */
+const landed = (page) => page.waitForFunction(() => document.querySelectorAll(".today-topic h1").length === 1 && document.querySelector(".today-topic > h1"), null, { timeout: 9000 });
+const box = (page, sel) => page.locator(sel).first().boundingBox();
+const query = (href) => Object.fromEntries(new URL(href, "http://x").searchParams);
+const asks = (href, for_) => JSON.stringify(Object.entries(query(href)).sort()) === JSON.stringify(Object.entries(for_).sort());
+
+/** One phone on Today, however many times the server needs. `how` says what is on the record, and what comes back. */
+async function on(how, run) {
+  for (let go = 0; ; go++) {
+    heard = [];
+    repsMode.rows = lifeRows(how.life ?? 12, how.spoke);
+    const { context, page, said } = await phone(await alive(), { scale: 1, ...how.phone, set: { "ethos.today.once": told(dayKey(), "lit"), ...how.phone?.set } });
+    let bad = null;
+    try {
+      await settle(context);
+      for (const [glob, answer] of Object.entries(how.routes ?? {})) await context.route(glob, answer);
+      if (how.seed) await seeded(page, how.seed);
+      await arrive(page, how.path ?? "/", said);
+      await awake(page);
+      await sleep(600);
+      await run(page, context, said);
+    } catch (e) { bad = e.message.split("\n")[0]; }
+    await context.close().catch(() => {});
+    const complaints = quietly(said);
+    if (go < 3 && (complaints.some((x) => BUSY.test(x)) || (bad && BUSY.test(bad)))) { forgetChunks(); await sleep(4000); continue; }
+    if (bad) ok("got to the end", false, bad);
+    const threw = complaints.find((x) => /THREW|SAID/.test(x));
+    if (threw) ok("nothing thrown", false, threw);
+    for (const [what, pass, detail] of heard) { if (pass) passed++; else failed++; console.log(`${pass ? "PASS" : "FAIL"}  ${name}: ${what}${detail && !pass ? `  (${String(detail).slice(0, 260)})` : ""}`); }
+    return;
+  }
+}
+
+/** where everything on the page is, and whether any of it is cut or lies over something else */
+const layout = (page) => page.evaluate(() => {
+  const r = (sel) => { const el = document.querySelector(sel); if (!el) return null; const b = el.getBoundingClientRect(); return { x: Math.round(b.x * 2) / 2, y: Math.round(b.y * 2) / 2, w: Math.round(b.width * 2) / 2, b: Math.round(b.bottom * 2) / 2, r: Math.round(b.right * 2) / 2 }; };
+  const nav = [...document.querySelectorAll("nav")].map((n) => n.getBoundingClientRect()).filter((b) => b.height > 30 && b.top > innerHeight / 2).at(-1);
+  const h1 = document.querySelector("h1"), topic = document.querySelector(".today-topic");
+  /* and not the number and the days themselves: what a finger can press of them is wider than they are */
+  const cut = [...document.querySelectorAll(".today h1, .today-number > *, .today-days > b, .today-ask .tip, .up-next b, .up-next small, .rc-label > span > span")].filter((e) => e.getClientRects().length && !e.classList.contains("sr-only") && (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== "inline" || e.getBoundingClientRect().right > innerWidth)).map((e) => e.textContent.slice(0, 40));
+  return {
+    wide: innerWidth, over: { w: document.documentElement.scrollWidth - innerWidth, h: document.documentElement.scrollHeight - innerHeight }, top: r(".today-top"), h1: r("h1"), size: parseFloat(getComputedStyle(h1).fontSize), room: topic.clientHeight, tall: h1.offsetHeight,
+    number: r(".today-number"), days: r(".today-days"), disc: r("button.rc-disc"), him: r(".rc-him"), row: r("[data-look='today-row']"), lines: Math.round(document.querySelector(".up-next small").getBoundingClientRect().height / parseFloat(getComputedStyle(document.querySelector(".up-next small")).lineHeight)), swap: r("[aria-label='Another topic']"), word: parseFloat(getComputedStyle(document.querySelector(".rc-label > span")).fontSize), nav: nav?.top ?? innerHeight, cut,
+  };
+});
+const fitting = (l) => [
+  l.over.w > 0 && `${l.over.w} wide of the phone`, l.over.h > 0 && `scrolls ${l.over.h}`, l.cut.length && `cut: ${l.cut.join(" | ")}`, l.tall > l.room + 1 && "the topic is taller than its room",
+  l.row.b > l.nav + 0.5 && `the row ends at ${l.row.b}, the tabs start at ${l.nav}`, l.disc.b + 11 > l.row.y + 5 && `the record is ${Math.round(l.disc.b + 12 - l.row.y)} into the row`, l.him && l.him.y < l.h1.b - 14 /* the top of his drawing is air, that much of it */ && `he is over the topic by ${Math.round(l.h1.b - l.him.y)}`,
+  l.days && l.number.r > l.days.x - 6 && `the number is ${Math.round(l.days.x - l.number.r)} from the days`,
+  l.lines > 1 && l.wide >= 360 && "the row's line does not fit on one line",
+  l.h1.r > l.swap.x && l.h1.y < l.swap.b && "the topic is under the swap key", l.disc.x < 0 && "the record is off the side", l.size < sizeOf(l.wide) - 6 && `the topic is ${l.size} px`, l.word < 19 && `the word on the label is ${l.word} px, and white on orange needs 19`,
+].filter(Boolean);
+
+/* 320x692 and 349x755 are a 390 iPhone with its text turned up two steps and one (lib/text-size.ts lays it out as a narrower phone) */
+const SIZES = [[320, 568, 0], [320, 692, 2], [349, 755, 2], [360, 640, 0], [375, 667, 1], [375, 812, 2], [390, 844, 2], [393, 852, 2], [402, 874, 2], [430, 932, 2], [440, 956, 2]];
+const CHECKS = {
+  async fits() {
+    /* nineteen is a long lesson's name, and thirteen hundred is years of days beside the number */
+    for (const [w, h, inset] of SIZES) for (const life of w < 380 ? [0, 19, 311, 1300] : [0, 311]) {
+      await on({ life, phone: { w, h, insets: inset === 2 } }, async (page) => {
+        const l = await layout(page);
+        const wrong = fitting(l);
+        ok(`${w}x${h}, ${life} recordings: one screen, and nothing over anything`, !wrong.length, wrong.join("; ") || `record ${l.disc.w}, topic ${l.size}`);
+        ok(`${w}x${h}, ${life} recordings: the record has the room`, l.disc.w >= Math.min(w * 0.68, h * 0.38), `${l.disc.w} of ${w}`);
+      });
+    }
+  },
+  async still() {
+    /* and once with less motion: a size read inside a 1ms transition is the size before it, and the topic fell to its floor */
+    for (const [w, h, reduce] of [[320, 568], [375, 667], [393, 852], [393, 852, true]]) await on({ phone: { w, h, reduce } }, async (page) => {
+      const at = `${w}x${h}${reduce ? ", less motion" : ""}`;
+      const first = await layout(page);
+      const moved = [], wrong = [], seen = new Set();
+      for (let i = 0; i < 12; i++) {
+        await page.click(SWAP); await landed(page); await sleep(40);
+        const l = await layout(page);
+        seen.add(await topic(page));
+        if (JSON.stringify(l.disc) !== JSON.stringify(first.disc)) moved.push(await topic(page));
+        wrong.push(...fitting(l));
+      }
+      ok(`${at}: the record is where it was after a dozen other topics`, !moved.length && seen.size === 12, moved[0] ?? `${seen.size} different ones`);
+      ok(`${at}: every one of them fits`, !wrong.length, wrong[0]);
+      ok(`${at}: the row's line is one line`, first.lines === 1 || w < 360, `${first.lines}`);
+      /* and all of them, not the dozen that came up: put in one after another, and the page sizes each as it does when it changes or its room does */
+      const all = await page.evaluate(async (topics) => {
+        const h1 = document.querySelector(".today-topic > h1"), room = h1.parentElement, got = [];
+        /* less motion makes this nudge a transition of 1ms as well, and the page would be sizing the topic after the one it is asked about */
+        room.style.setProperty("transition", "none", "important");
+        for (const [i, t] of topics.entries()) {
+          h1.textContent = t; room.style.paddingRight = i % 2 ? "0" : "0.05px";
+          await new Promise((r) => requestAnimationFrame(() => setTimeout(r)));
+          got.push({ t, size: parseFloat(getComputedStyle(h1).fontSize), whole: h1.offsetHeight <= room.clientHeight + 1 && h1.scrollWidth <= h1.clientWidth });
+        }
+        return got;
+      }, TOPICS);
+      const cut = all.filter((x) => !x.whole), little = all.filter((x) => x.size !== sizeOf(w));
+      ok(`${at}: every one of the ${all.length} there are is whole`, all.length > 300 && !cut.length, cut.slice(0, 3).map((x) => x.t).join(" | "));
+      ok(`${at}: and all of them ${sizeOf(w)} px, but the longest two`, little.length <= 2 && all.every((x) => x.size >= 15), little.map((x) => `${x.size}: ${x.t}`).join(" | "));
+    });
+    /* whatever has the row, and whether the day is done */
+    const where = [];
+    for (const how of [{}, { spoke: "now" }, { seed: kept }, { phone: { set: { "ethos.today.once": told(dayKey(), "week", "lit") } } }]) await on(how, async (page) => { where.push([await page.getAttribute(ROW, "data-row"), await box(page, DISC)]); });
+    ok("the record is where it is whatever has the row", where.length === 4 && new Set(where.map(([k]) => k)).size === 4 && where.every(([, d]) => JSON.stringify(d) === JSON.stringify(where[0][1])), JSON.stringify(where));
+  },
+  async talk() {
+    await on({}, async (page) => {
+      const href = await talk(page);
+      /* every second day what they talk about is one of the four for what they came for (lib/next-practice.ts), and the lesson is the same */
+      const own = new URL(href, BASE).searchParams.get("topic");
+      ok("the address is the next practice of the lesson they are on", asks(href, { lesson: "inside-or-after", q: "1", ready: "1", back: "/", ...(own ? { topic: own } : null) }), href);
+      ok("the record is named by what pressing it does", [`Talk for a minute about: ${await topic(page)}`, `Talk for a minute: ${await topic(page)}`].includes(await page.getAttribute(DISC, "aria-label")), await page.getAttribute(DISC, "aria-label"));
+      const b = await box(page, DISC);
+      await page.mouse.move(b.x + b.width / 2, b.y + b.height * 0.8);
+      await page.mouse.down();
+      await sleep(80);
+      const down = await box(page, DISC);
+      ok("it goes down under a finger, by its lip", Math.round(down.y - b.y) === 12, `${Math.round(down.y - b.y)}`);
+      await page.mouse.up();
+      await sleep(60);
+      ok("and stays down while the recorder comes", await page.evaluate(() => { const d = document.querySelector("button.rc-disc"); return !d || d.hasAttribute("data-low") || d.getAttribute("aria-busy") === "true"; }));
+      await page.waitForURL((u) => u.pathname === "/rep", { timeout: 60000 });
+      const at = new URL(page.url());
+      ok("it opens the recorder there", at.pathname + at.search === href, at.pathname + at.search);
+    });
+    await on({ life: 12 }, async (page) => {
+      await page.focus(DISC);
+      await page.keyboard.press("Enter");
+      await page.waitForURL((u) => u.pathname === "/rep", { timeout: 60000 });
+      ok("so does Enter on it", true);
+    });
+    /* until they have talked, it is what they picked at the end of the first run (scripts/phone.mjs: the easy one, half a minute) */
+    await on({ life: 0 }, async (page) => {
+      ok("somebody's first ever is the one they picked, for as long as they picked, and says it is their first", asks(await talk(page), { lesson: "the-cold-open", q: "1", topic: "t95", goal: "30", first: "1", back: "/" }), await talk(page));
+      ok("and what stands over it says how long that is", (await page.textContent(".today-ask .tip")) === "Take 30 seconds to", await page.textContent(".today-ask .tip"));
+    });
+    await on({ life: 0, phone: { set: { "ethos.onboarding": "" } } }, async (page) => ok("with nothing picked it is the first practice there is, and says so too", asks(await talk(page), { lesson: "the-cold-open", q: "1", ready: "1", first: "1", back: "/" }), await talk(page)));
+  },
+  async turn() {
+    await on({ life: 38 }, async (page) => {
+      const b = await box(page, DISC);
+      const at = (deg, r = 0.42) => [b.x + b.width / 2 + b.width * r * Math.cos((deg * Math.PI) / 180), b.y + b.height / 2 + b.height * r * Math.sin((deg * Math.PI) / 180)];
+      await page.mouse.move(...at(160));
+      await page.mouse.down();
+      for (let d = 160; d >= 20; d -= 7) { await page.mouse.move(...at(d)); await sleep(12); }
+      const mid = await page.evaluate(() => ({ turning: document.querySelector("button.rc-disc").hasAttribute("data-turning"), deg: document.querySelector(".rc-spin").style.transform, top: document.querySelector("button.rc-disc").getBoundingClientRect().top }));
+      ok("a finger going round it turns it", mid.turning && /rotate\(-?\d/.test(mid.deg), mid.deg);
+      ok("and it has come back up, so letting go starts nothing", Math.abs(mid.top - b.y) < 1);
+      await page.mouse.up();
+      await sleep(900);
+      ok("letting go starts nothing", new URL(page.url()).pathname === "/");
+      await page.mouse.move(b.x + 20, b.y + b.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(b.x + b.width - 20, b.y + b.height / 2, { steps: 14 });
+      await page.mouse.up();
+      await sleep(1200);
+      ok("a finger straight across it goes to no other tab", new URL(page.url()).pathname === "/");
+    });
+  },
+  async ring() {
+    const at = (b, p) => [b.x + b.width * (0.5 - 0.4 * p), b.y + b.width * (0.5 + 0.3 * p)];
+    await on({ life: 38 }, async (page) => {
+      const b = await box(page, DISC), said = () => page.locator(".rc-label").innerText();
+      await page.mouse.move(...at(b, 0.88)); await page.mouse.down(); await sleep(560);
+      const first = (await said()).replace(/\s+/g, " ");
+      ok("a finger that rests on a ring is told whose it is", /^(Today|Yesterday|\w{3} \d+ \w{3}) (Fillers|Pausing|Restarts|Pace|Variety)$/.test(first), first);
+      ok("and it has come back up under it", Math.abs((await box(page, DISC)).y - b.y) < 1);
+      await page.mouse.move(...at(b, 0.6), { steps: 8 }); await sleep(80);
+      ok("it goes from one to the next", (await said()).replace(/\s+/g, " ") !== first && !/Talk/.test(await said()), await said());
+      await page.mouse.up(); await sleep(700);
+      ok("lifted, nothing was pressed, and it says what it did", new URL(page.url()).pathname === "/" && (await said()).trim() === "Talk", `${page.url()} ${await said()}`);
+      await page.mouse.click(...at(b, 0.88)); await page.waitForURL((u) => u.pathname === "/rep", { timeout: 60000 });
+      ok("and a press there is a press", true);
+    });
+    await on({ life: 3 }, async (page) => {
+      const b = await box(page, DISC);
+      await page.mouse.move(...at(b, 0.4)); await page.mouse.down(); await sleep(900);
+      ok("where nobody has cut anything it goes on saying Talk", (await page.locator(".rc-label").innerText()).trim() === "Talk");
+      await page.mouse.up(); await page.waitForURL((u) => u.pathname === "/rep", { timeout: 60000 });
+      ok("and is a press, however slow", true);
+    });
+  },
+  async swap() {
+    await on({}, async (page) => {
+      const own = query(await talk(page)), at0 = await topic(page);
+      const last = repsMode.rows.at(-1).lesson_id;
+      const seen = [];
+      for (let i = 0; i < 14; i++) { await page.click(SWAP); await landed(page); seen.push([await topic(page), query(await talk(page))]); }
+      ok("another topic keeps the lesson and its practice, and says which topic", seen.every(([, q]) => q.lesson === own.lesson && q.q === own.q && /^t\d+$/.test(q.topic)), JSON.stringify(seen[0]?.[1]));
+      ok("fourteen of them are fourteen", new Set(seen.map(([t]) => t)).size === 14, String(new Set(seen.map(([t]) => t)).size));
+      ok("and never the one they talked about last", last === "lesson:the-landing:3" && seen.every(([t]) => !/something you changed your mind/i.test(t)), last);
+      /* the last few are still there, one after another */
+      const back = page.locator(".today-swap .text-link");
+      await back.click(); await landed(page);
+      ok("Back brings the last one back", (await topic(page)) === seen.at(-2)[0], `${await topic(page)} / ${seen.at(-2)[0]}`);
+      await back.click(); await landed(page);
+      ok("and the one before that", (await topic(page)) === seen.at(-3)[0], await topic(page));
+      /* while it runs: it runs on, and the record opens what it is stopping on */
+      await page.click(SWAP); await sleep(120); await page.click(SWAP); await sleep(60);
+      const coming = query(await talk(page)).topic;
+      await landed(page);
+      ok("pressed again on the way it runs on, and what the record opens is what it stops on", query(await talk(page)).topic === coming && (await topic(page)) !== at0, coming);
+      const mine = await topic(page);
+      await page.click("nav a[href='/games']");
+      await page.waitForURL((u) => u.pathname === "/games", { timeout: 60000 });
+      await sleep(400);
+      await page.click("nav a[href='/']");
+      await page.waitForSelector("h1", { timeout: 60000 });
+      await page.waitForFunction((t) => document.querySelector("h1")?.textContent === t, mine, { timeout: 8000 }).catch(() => {});
+      ok("it is still theirs when they come back along the tabs", (await topic(page)) === mine, `${mine} / ${await topic(page)}`);
+    });
+  },
+  async done() {
+    /* every colour that is painted anywhere on the page, but his own fur and what is cut in the vinyl */
+    const orange = (page) => page.evaluate(() => {
+      const go = getComputedStyle(document.documentElement).getPropertyValue("--go").trim(), probe = document.createElement("i"); probe.style.color = go; document.body.append(probe); const want = getComputedStyle(probe).color, lip = (probe.style.color = "var(--go-lip)", getComputedStyle(probe).color); probe.remove();
+      return [...document.querySelectorAll(".today *, .tabs *")].filter((e) => !e.closest(".demos, .rc-cut, .rc-new") && e.getClientRects().length).flatMap((e) => { const c = getComputedStyle(e); return ["color", "backgroundColor", "fill", "stroke", "textDecorationColor"].filter((k) => (c[k] === want || c[k] === lip) && !(k === "color" && !e.textContent.trim()) && !(k === "textDecorationColor" && !c.textDecorationLine.includes("underline"))).map((k) => `${k} of ${e.tagName}.${e.getAttribute("class") ?? ""}`).concat(c.boxShadow.includes(want) || c.boxShadow.includes(lip) ? [`shadow of ${e.tagName}.${e.getAttribute("class") ?? ""}`] : []); });
+    });
+    for (const theme of ["light", "dark"]) {
+      await on({ spoke: "now", phone: { theme } }, async (page) => {
+        const all = await orange(page);
+        ok(`${theme}: there is no orange left on a day that is done`, !all.length, all.slice(0, 5).join(", "));
+      });
+      await on({ phone: { theme } }, async (page) => ok(`${theme}: and there is on one that is not`, (await orange(page)).length > 3));
+    }
+    await on({ spoke: "now" }, async (page) => {
+      const words = await page.locator(".today-ask").innerText();
+      ok("it says so where the topic was, and there is no topic", /^That’s today done\s+Your \d+:\d\d is groove 12 of 45\.$/.test(words) && (await page.locator(SWAP).count()) === 0, words);
+      ok("the row is today's recording", (await page.getAttribute(ROW, "data-row")) === "today" && /^\/rep\/[^?]+\?from=today$/.test(await page.getAttribute(ROW, "href")), await page.locator(ROW).innerText());
+      const b = await box(page, DISC);
+      await page.mouse.move(b.x + b.width / 2, b.y + b.height * 0.8); await page.mouse.down(); await sleep(80);
+      ok("the record goes down by its own lip", Math.round((await box(page, DISC)).y - b.y) === 8, `${Math.round((await box(page, DISC)).y - b.y)}`);
+      const href = await talk(page);
+      await page.mouse.up(); await page.waitForURL((u) => u.pathname === "/rep", { timeout: 60000 });
+      ok("and is still the key, for one more", new URL(page.url()).pathname + new URL(page.url()).search === href, page.url());
+    });
+    await on({ spoke: "today", phone: { set: { "ethos.daily": "3" } } }, async (page) => ok("part of the way through three minutes it is lit, and says how far", (await page.getAttribute(".rc", "data-deck")) === "lit" && /^\d:\d\d of 3:00 so far$/.test(await page.textContent(".today-ask .tip")), await page.textContent(".today-ask .tip")));
+  },
+  async lit() {
+    await on({ phone: { set: { "ethos.today.once": told(dayKey(1), "lit") } } }, async (page) => {
+      /* the phone has it already: the first they see of a day is from another tab, or as the way in lifts */
+      await page.click("nav a[href='/games']"); await page.waitForURL((u) => u.pathname === "/games", { timeout: 60000 }); await sleep(500);
+      const once = () => page.evaluate(() => { window.__acts = []; const look = () => { const a = document.querySelector(".rc")?.dataset.act; if (a && window.__acts.at(-1) !== a) window.__acts.push(a); requestAnimationFrame(look); }; look(); });
+      await page.evaluate((v) => localStorage.setItem("ethos.today.once", v), told(dayKey(1), "lit"));
+      await once(); await page.click("nav a[href='/']"); await page.waitForSelector(DISC); await sleep(2200);
+      ok("the first they see of the day the orange goes round it", (await page.evaluate(() => window.__acts.join())) === "waits,lights", await page.evaluate(() => window.__acts.join()));
+      ok("and then it is a key like any other", await page.evaluate(() => { const d = document.querySelector("button.rc-disc"); return !d.hasAttribute("data-low") && !document.querySelector(".rc").hasAttribute("data-act"); }));
+      await page.click("nav a[href='/games']"); await page.waitForURL((u) => u.pathname === "/games", { timeout: 60000 }); await sleep(500);
+      await page.evaluate(() => { window.__acts = []; }); await page.click("nav a[href='/']"); await page.waitForSelector(DISC); await sleep(1500);
+      ok("once a day", (await page.evaluate(() => window.__acts.length)) === 0);
+      await page.click("nav a[href='/games']"); await page.waitForURL((u) => u.pathname === "/games", { timeout: 60000 }); await sleep(500);
+      await page.evaluate((v) => localStorage.setItem("ethos.today.once", v), told(dayKey(1), "lit"));
+      await page.click("nav a[href='/']"); await page.waitForSelector(".rc[data-act='lights']", { timeout: 20000 });
+      await sleep(300); /* half way round; and nothing that has only just come is pressed by a thumb still on its way (components/press/still.ts) */
+      await page.locator(DISC).click(); await page.waitForURL((u) => u.pathname === "/rep", { timeout: 60000 });
+      ok("nobody has to wait for it: pressed half way round, it is pressed", true);
+    });
+  },
+  async signs() {
+    const LATER = { "ethos.first.scored": "2026-12-01T00:00:00Z", "ethos.first.later": "2026-12-01T00:00:00Z", "ethos.onboarding": JSON.stringify({ answers: { ageBand: "18_24", pains: ["fillers"] }, step: 9, done: true, synced: true }) };
+    const guest = { ...session, user: { ...session.user, is_anonymous: true } };
+    await on({ life: 1, spoke: "today", phone: { set: { ...LATER, "sb-supabase-auth-token": JSON.stringify(guest), "sb-supabase.local-auth-token": JSON.stringify(guest) } }, routes: { "http://supabase.local/auth/v1/user*": refuse(200, guest.user) } }, async (page) => {
+      const said = await page.locator(".today-ask").innerText();
+      ok("the record says what it does", (await page.locator(".rc-label").innerText()).trim() === "Sign up" && /^The next one needs an account\s+It’s free, and it keeps your first one too\./.test(said), said);
+      ok("and nothing else is asked of them", (await page.locator(ROW).count()) === 0 && (await page.locator(SWAP).count()) === 0);
+      await page.locator(DISC).click(); await page.waitForURL((u) => u.pathname === "/welcome/name", { timeout: 60000 });
+      ok("pressing it opens the page that asks for a name, and that one comes back here", new URL(page.url()).searchParams.get("next") === "/", page.url());
+    });
+  },
+  async lessons() {
+    await on({}, async (page) => {
+      const named = await page.locator(ROW).innerText();
+      await page.focus(ROW);
+      await page.keyboard.press("Enter");
+      await page.waitForSelector(SHEET);
+      await sleep(500);
+      const tabs = await page.locator("[role=tab]").evaluateAll((els) => els.map((e) => `${e.getAttribute("aria-label")}${e.getAttribute("aria-selected") === "true" ? "*" : ""}`));
+      ok("the row is the lesson that is next, and opens them on the skill they are on", /^Pause between sentences\s+Your next lesson$/.test(named) && tabs.join() === "Fillers, 9 of 9 done,Pausing, 3 of 9 done*,Restarts, 0 of 9 done,Pace, 0 of 9 done,Variety, 0 of 9 done", tabs.join());
+      const links = await page.locator("a[data-lesson]").evaluateAll((els) => els.map((e) => ({ id: e.dataset.lesson, href: e.getAttribute("href"), up: !e.closest("[inert]"), done: e.hasAttribute("data-done"), skill: e.closest("[role=tabpanel]").id.replace("lessons-", ""), tall: e.offsetHeight })));
+      const head = await page.evaluate((sel) => { const s = document.querySelector(sel), next = s.querySelector("[data-next-lesson]"); return { title: s.querySelector("h2").textContent, cross: !!s.querySelector("[data-look=sheet-done]"), next: next?.innerText.replace(/\s+/g, " ").trim(), href: next?.getAttribute("href"), tall: next?.offsetHeight }; }, SHEET);
+      ok("it has its name and its cross, and the next one is first and the biggest thing on it", head.title === "Lessons" && head.cross && head.next === "Pause between sentences At the end of one, never halfway" && head.href === "/lessons/inside-or-after" && head.tall >= 96, JSON.stringify(head));
+      ok("all fifteen are there and every one opens: its own page, or the two ways first in a skill that is new to them", links.length === 15 && links.every((l) => (["fillers", "pause"].includes(l.skill) ? l.href === `/lessons/${l.id}` : l.href.startsWith(`/practice/${l.skill}?`) && query(l.href).lesson === l.id)), JSON.stringify(links.map((l) => l.href)));
+      ok("three of them are up, and what is done is ticked", links.filter((l) => l.up).length === 3 && links.filter((l) => l.done).map((l) => l.id).join() === "the-cold-open,closed-mouth,the-crutch,the-landing" && links.every((l) => l.tall >= 64), JSON.stringify(links.filter((l) => l.done).map((l) => l.id)));
+      const tall = await box(page, SHEET);
+      await page.click("#skill-fillers");
+      await page.keyboard.press("ArrowRight");
+      await sleep(200);
+      ok("the arrows go from one skill to the next", (await page.getAttribute("#skill-pause", "aria-selected")) === "true");
+      await page.click("#skill-range");
+      await sleep(200);
+      ok("the sheet is as tall for every skill", Math.abs((await box(page, SHEET)).height - tall.height) < 1);
+      ok("and one skill's lessons are up at a time", (await page.locator("[role=tabpanel]:not([inert])").count()) === 1 && (await page.getAttribute("[role=tabpanel]:not([inert])", "id")) === "lessons-range");
+      await page.keyboard.press("Escape");
+      await sleep(700);
+      ok("Escape puts it away and the keyboard is back on the row", (await page.locator(SHEET).count()) === 0 && (await page.evaluate(() => document.activeElement?.getAttribute("data-look"))) === "today-row");
+    });
+    for (const path of ["/lessons", "/path", "/lessons?from=you"]) await on({ path }, async (page) => {
+      await page.waitForSelector(SHEET, { timeout: 30000 });
+      ok(`${path} is Today with the lessons up`, new URL(page.url()).pathname === "/");
+      await page.keyboard.press("Escape");
+      await sleep(900);
+      ok(`${path}: putting them away leaves Today at its own address`, page.url() === `${BASE}/`, page.url());
+      await page.reload();
+      await sleep(1500);
+      ok(`${path}: and they do not come back by themselves`, (await page.locator(SHEET).count()) === 0);
+    });
+  },
+  async gold() {
+    await on({ life: 311 }, async (page) => {
+      const b = await box(page, "button.rc-gold");
+      await page.mouse.click(b.x + b.width * 0.2, b.y + b.height * 0.16);
+      await page.waitForSelector(".today-shelf");
+      await page.waitForFunction(() => !document.querySelector(".today-shelf [data-reading]"), null, { timeout: 20000 });
+      const said = await page.locator(".gold-turns").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+      ok("what is behind the record opens the shelf, one for every forty five", said.length === 6 && said.every((s, i) => s.startsWith(`Record ${i + 1}, `)), said.join(" | "));
+      ok("each has its own grooves", (await page.locator(".gold-turns > span:first-child svg").evaluateAll((els) => new Set(els.map((e) => e.innerHTML.replace(/<text.*$/, ""))).size)) === 6);
+      const third = page.locator(".today-shelf figure").nth(2);
+      await third.locator("button").click(); await sleep(700);
+      const words = (await third.locator("figcaption").innerText()).replace(/\s+/g, " ").trim();
+      ok("pressed, one turns over and says which recordings it is", words === "Recordings 91 to 135 Open them in the Log" && (await third.locator("button").getAttribute("aria-pressed")) === "true", words);
+      ok("and they can be opened", /^\/history\?at=.+/.test(await third.locator("a").getAttribute("href")));
+      await third.locator("button").click(); await sleep(600);
+      ok("pressed again it is gold", (await third.locator("a").count()) === 0 && (await third.locator("button").getAttribute("aria-pressed")) === "false");
+      await page.click("[data-look='shelf'] .key");
+      await sleep(700);
+      ok("Close closes it", (await page.locator(".today-shelf").count()) === 0);
+    });
+  },
+  async first() {
+    await on({ life: 82 }, async (page, context) => {
+      await sleep(900);
+      /* the next open, with nothing coming back from anywhere */
+      await context.route("http://supabase.local/**", never);
+      await page.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
+      await page.waitForSelector(ROW, { timeout: 45000 });
+      await page.waitForFunction(() => !document.querySelector(".rc[data-stands]"), null, { timeout: 5000 });
+      const got = await page.evaluate(() => ({ reading: !!document.querySelector(".rc-unread"), grooves: document.querySelectorAll(".rc-disc g path").length, gold: !!document.querySelector(".rc-gold"), row: document.querySelector("[data-look='today-row'] b").textContent, bars: document.querySelectorAll(".skeleton").length }));
+      ok("an open with nothing read yet has their whole record on it", !got.reading && got.grooves > 60 && got.gold && got.bars === 0 && got.row === "Name it once", JSON.stringify(got));
+      const kept = await page.evaluate(() => localStorage.getItem("ethos.held") ?? "");
+      ok("what the phone keeps of it has no word they said", kept.length > 100 && !/transcript|"(um|uh|like)"/.test(kept), `${kept.length} characters`);
+    });
+  },
+  async reads() {
+    await on({ life: 118, routes: { [`${REST}reps*`]: never }, phone: { set: { "ethos.count": JSON.stringify({ v: 1, uid: "u1", to: new Date(Date.now() - 86_400_000).toISOString(), of: 118, longest: null, slips: null, rate: null, between: 0, held: 0, zone: 0, won: {}, ways: {} }) } }, open: true }, async (page) => {
+      const got = await page.evaluate(() => ({ rings: document.querySelectorAll(".rc-unread circle").length, gold: !!document.querySelector(".rc-gold"), deck: document.querySelector(".rc").dataset.deck, low: document.querySelector("button.rc-disc").hasAttribute("data-low"), box: document.querySelector("button.rc-disc").getBoundingClientRect().toJSON() }));
+      ok("it is a ring of dots for each the phone has counted, with the gold ones behind it", got.rings === 28 && got.gold, JSON.stringify(got));
+      ok("lit, up, and as big as it will be", got.deck === "lit" && !got.low);
+      await page.locator(DISC).click(); await page.waitForURL((u) => u.pathname === "/rep", { timeout: 60000 });
+      ok("and it can be pressed", true);
+    });
+    let down = true;
+    await on({ life: 12, routes: { [`${REST}reps*`]: (r) => (down ? r.fulfill(json({ code: "XX000" }, 500)) : r.fallback()) } }, async (page) => {
+      ok("it did not come: the record is safe, and there is a way to ask again", /^Your record didn’t load\s+It’s safe\. Try again$/.test((await page.locator(ROW).innerText()).trim()), await page.locator(ROW).innerText());
+      down = false;
+      await page.click(".up-next .try-again");
+      await page.waitForFunction(() => document.querySelector("[data-look='today-row']")?.dataset.row === "lessons", null, { timeout: 20000 });
+      ok("asked again, it is all there", (await page.locator(".rc-cut path").count()) > 20 && (await page.locator(".today-number b").innerText()) === "656");
+    });
+  },
+  async days() {
+    const DAYS = "button.today-days";
+    for (const [how, label, today] of [[{}, "11 days in a row, not yet today", false], [{ spoke: "now" }, "11 days in a row", true]]) await on(how, async (page) => {
+      const got = await page.evaluate((sel) => { const a = document.querySelector(sel); const hit = a && getComputedStyle(a, "::after"); return { label: a?.getAttribute("aria-label"), hollow: !!a?.querySelector('path[stroke="var(--ground)"]'), tall: a && a.getBoundingClientRect().height - parseFloat(hit.top) - parseFloat(hit.bottom) }; }, DAYS);
+      ok(`${today ? "spoken" : "not yet"}: it says so`, got.label === label, got.label);
+      ok(`${today ? "spoken" : "not yet"}: and it is seen, in the stripe at the tip`, got.hollow === !today, JSON.stringify(got));
+      ok(`${today ? "spoken" : "not yet"}: 44 to a finger`, got.tall >= 44, `${got.tall}`);
+      if (today) return;
+      await page.click(DAYS);
+      await page.waitForSelector(".tail-sheet", { timeout: 20000 });
+      ok("pressing it opens all of his tail", /^11 days in a row/.test((await page.locator(".tail-sheet h2").innerText()).trim()), await page.locator(".tail-sheet").innerText());
+      await page.keyboard.press("Escape"); await sleep(700);
+      ok("and the keyboard is back on it", await page.evaluate((sel) => document.activeElement === document.querySelector(sel), DAYS));
+      const number = await page.locator("a.today-number").innerText();
+      ok("the score says that it is their last one", /^656\s*last score$/.test(number.trim()), number);
+      await page.click("a.today-number"); await page.waitForURL((u) => u.pathname === "/history", { timeout: 60000 });
+      ok("and pressing it goes to the Log", true);
+    });
+    await on({ spoke: "4" }, async (page) => ok("with none in a row there is no tail and no nought", (await page.locator(".today-top > *").count()) === 1));
+    await on({ spoke: "now", routes: { [`${REST}reps*`]: (r) => r.fulfill(json(lifeRows(12, "now").map((x, i, all) => (i === all.length - 1 ? { ...x, lesson_id: "boss:el-nino", mode: "boss", ethos_index: 401 } : x)).reverse())) } }, async (page) => {
+      const score = (await page.locator(".today-number").innerText()).trim();
+      ok("losing to the boss does not move it", !/^401/.test(score) && /last score$/.test(score), score);
+    });
+  },
+  async held() {
+    const WAITS = "[data-row=waiting]";
+    await on({ seed: waiting, routes: { "**/api/analyze": never } }, async (page) => {
+      await page.waitForSelector(WAITS, { timeout: 20000 });
+      const said = await page.locator(".today-foot").innerText();
+      ok("a recording that has not been sent says that it is one, and safe", /^Your 1:02 recording is safe\s+(I’ll keep trying|Sending it now)$/.test(said.trim()), said.replace(/\n/g, " / "));
+      ok("today is done, and nobody is told that it is on the record", /^That’s today done\s+It goes on the record once it’s sent\.$/.test(await page.locator(".today-ask").innerText()), await page.locator(".today-ask").innerText());
+      ok("nothing on the page deletes it", !/delete/i.test(await page.locator("body").innerText()) && (await page.locator(".today [data-danger]").count()) === 0);
+      await page.click(WAITS);
+      await page.waitForURL((u) => u.pathname === "/history", { timeout: 60000 });
+      const there = await page.waitForSelector("[data-log-waiting]", { timeout: 20000 }).then(() => page.locator("[data-log-waiting]").innerText(), () => "");
+      ok("it leads to the Log, where it is the first thing on the page", /^Your 1:02 is safe/.test(there), there.replace(/\n/g, " / "));
+    });
+    await on({ seed: older, routes: { "**/api/analyze": async (r) => { await sleep(900); await r.fulfill(json({ ...analyzeBody, repId: "rep-live" })); } } }, async (page) => {
+      const STRIP = "[data-strip=landed] .toast";
+      await page.waitForSelector(STRIP, { timeout: 25000 });
+      const strip = await page.locator(STRIP).innerText();
+      /* one that landed with nobody watching has its whole show still to come, in the recorder (lib/late-show.ts) */
+      const to = await page.locator("[data-strip=landed] a").first().getAttribute("href");
+      ok("and once it has sent itself, its score is said, and all of the strip opens its show", /665[^]*Your 1:02 from /.test(strip) && /^\/rep\?(.*&)?late=/.test(to), `${strip} ${to}`);
+      await sleep(700);
+      const dock = await box(page, STRIP), nav = await box(page, "nav.tabs");
+      ok("on a strip as wide as the tabs that stands on them", Math.abs(dock.x - nav.x) < 1 && Math.abs(dock.width - nav.width) < 1 && Math.abs(dock.y + dock.height - nav.y) < 1.5, JSON.stringify([dock, nav]));
+    });
+  },
+  async lost() {
+    await on({ seed: older, routes: { "**/api/analyze": refuse(422, { error: "x", unheard: true }) } }, async (page) => {
+      await page.waitForSelector("[data-row=unheard]", { timeout: 25000 });
+      const said = await page.locator(ROW).innerText();
+      ok("one nobody was heard in is the row, and offers it again", /^I couldn’t hear your 1:02\s+Say it again and it counts$/.test(said.trim()), said);
+      ok("and nothing else on the page says it", (await page.locator(".toast").count()) === 0);
+      ok("on what it was about", asks(await page.getAttribute(ROW, "href"), { lesson: "the-landing", q: "1", ready: "1", back: "/" }), await page.getAttribute(ROW, "href"));
+      await page.click(ROW); await page.waitForURL((u) => u.pathname === "/rep", { timeout: 60000 });
+      ok("pressing it opens the recorder", true);
+    });
+  },
+  async left() {
+    await on({ seed: kept }, async (page) => {
+      await page.waitForSelector("[data-row=kept]", { timeout: 20000 });
+      const said = await page.locator("[data-row=kept]").innerText();
+      ok("one they left has the row, and says until when and what for", /^Your 0:14 recording is still here\s+Score it by midnight and it counts for today$/.test(said.trim()), said.replace(/\n/g, " / "));
+      const href = await page.getAttribute("[data-row=kept]", "href");
+      ok("and the row is where it is scored", /^\/rep\?lesson=the-landing&q=1&back=%2F&kept=\d+/.test(href), href);
+    });
+  },
+  async cut() {
+    /** the record as it is, once `when` is true of it, looked at in the page's own frames: a busy machine comes too late for something that takes a second */
+    const is = (page, when = "true") => page.waitForFunction((when) => {
+      const rc = document.querySelector(".today .rc"), d = rc?.querySelector(".rc-disc");
+      if (!d) return null;
+      const now = { cuts: rc.dataset.cuts ?? null, down: d.hasAttribute("data-low"), says: rc.querySelector(".rc-label").innerText.replace(/\s+/g, " ").trim(), bars: [...rc.querySelectorAll(".rc-new path")].reduce((n, p) => n + ((p.getAttribute("d") ?? "").match(/L/g) ?? []).length, 0) };
+      /* named here and not made of words: a real build runs nothing that was made on the way */
+      return ({ true: () => true, w0: (r) => (r.cuts === 'on' || r.cuts === 'over'), w1: (r) => r.cuts === 'goes' && r.bars > 4 && r.bars < 70, w2: (r) => r.cuts === null && !r.down })[when](now) ? now : null;
+    }, when, { timeout: 8000, polling: "raf" }).then((h) => h.jsonValue(), () => null);
+    for (const [deck, word] of [["done", "One more"], ["lit", "Talk"]]) await on({ path: `/workbench/cut?wait=1&n=14&deck=${deck}` }, async (page) => {
+      const before = await is(page);
+      ok(`${deck}: it is not there until it is cut`, before?.says === word && before.cuts === null, JSON.stringify(before));
+      await page.locator("[data-again]").click();
+      const goes = await is(page, "w1");
+      ok(`${deck}: as it goes round there is some of it, the label says how many there were, and it is down`, goes?.down && /^13/.test(goes.says), JSON.stringify(goes));
+      const on = await is(page, "w0");
+      ok(`${deck}: then all of it is on, and there is one more`, on && /(^|\s)14\s/.test(on.says) && on.bars > 80, JSON.stringify(on));
+      const after = await is(page, "w2");
+      ok(`${deck}: and the label has turned over to what pressing it does, and it is up`, after?.says === word, JSON.stringify(after));
+      await page.locator("[data-again]").click();
+      await sleep(400);
+      const b = await box(page, DISC); await page.mouse.click(b.x + b.width / 2, b.y + b.height * 0.8);
+      const tapped = await is(page);
+      ok(`${deck}: a press has it on at once`, tapped && tapped.cuts !== "goes" && tapped.bars > 80, JSON.stringify(tapped));
+    });
+    await on({ path: "/workbench/cut?wait=1&n=14", phone: { reduce: true } }, async (page) => {
+      await page.locator("[data-again]").click(); await sleep(200);
+      const got = await is(page);
+      ok("with less motion it is simply there", got && got.cuts === null && got.says === "One more" && !got.down && got.bars > 80, JSON.stringify(got));
+    });
+  },
+  async ums() {
+    await on({ spoke: "now" }, async (page) => {
+      const KEY = ".today-foot .ums-key";
+      await page.waitForSelector(KEY, { timeout: 20000 });
+      ok("the key says how many there are, and the row says it too", (await page.locator(KEY).innerText()).trim() === (await page.locator(ROW).innerText()).trim().split(" ")[0], await page.locator(ROW).innerText());
+      const [row, key] = [await box(page, ROW), await box(page, KEY)];
+      ok("and stands past the end of the row, and not on it", key.x >= row.x + row.width, JSON.stringify([row, key]));
+      await page.click(KEY);
+      await page.waitForSelector(`${KEY}[aria-pressed=true]`, { timeout: 4000 }); await sleep(400);
+      ok("pressed, they go by, and he has his headphones on", (await page.locator(".rc-him [data-demos]").getAttribute("data-pose")) === "listen", await page.locator(".rc-him [data-demos]").getAttribute("data-pose"));
+      ok("and nobody has gone anywhere", new URL(page.url()).pathname === "/");
+      await page.click(ROW); await page.waitForURL((u) => /^\/rep\//.test(u.pathname), { timeout: 60000 });
+      ok("the rest of the row opens the recording", true);
+    });
+  },
+  async spent() {
+    await on({ spoke: "now", phone: { set: { "ethos.scored.left": JSON.stringify({ uid: "u1", day: dayKey(), left: 0 }) } } }, async (page) => {
+      ok("it says what talking anyway gets", /^You’ve had today’s 3 scores\s+Talk anyway, it gets stars$/.test((await page.locator(ROW).innerText()).trim()), await page.locator(ROW).innerText());
+      const href = await talk(page);
+      await page.click(ROW); await page.waitForURL((u) => u.pathname === "/rep", { timeout: 60000 });
+      ok("and it goes where the record goes", new URL(page.url()).pathname + new URL(page.url()).search === href, page.url());
+    });
+  },
+  async boss() {
+    /* the last they were here was before this week's Monday, whatever day it is */
+    await on({ spoke: "9", phone: { set: { "ethos.today.once": told(dayKey(9), "lit") } } }, async (page) => {
+      ok("the week's boss has the row the first time they are here in his week", (await page.getAttribute(ROW, "data-row")) === "boss" && /^This week’s boss: /.test(await page.locator(ROW).innerText()), await page.locator(ROW).innerText());
+      ok("and leads to him, and back here", (await page.getAttribute(ROW, "href")) === "/boss?from=today");
+      await page.click("nav a[href='/games']");
+      await page.waitForURL((u) => u.pathname === "/games", { timeout: 60000 });
+      await sleep(400);
+      await page.click("nav a[href='/']");
+      await page.waitForSelector(ROW, { timeout: 60000 });
+      await sleep(600);
+      ok("and has it for the rest of that day", (await page.getAttribute(ROW, "data-row")) === "boss", await page.getAttribute(ROW, "data-row"));
+    });
+    await on({ phone: { set: { "ethos.today.once": told(dayKey(1), "week", "lit") } } }, async (page) => ok("on the next it is the way to the lessons", new Date().getDay() === 1 || (await page.getAttribute(ROW, "data-row")) === "lessons", await page.getAttribute(ROW, "data-row")));
+  },
 };
 
-/* Every label a tactic can wear on the card, read from its source. */
-/* Every topic the card can show (lib/topics.ts; the lessons and the road
-   draw theirs from it), and the lengths where its size steps down. */
-const TOPIC_SRC = readFileSync(new URL("../lib/topics.ts", import.meta.url), "utf8");
-const TOPICS = [...TOPIC_SRC.matchAll(/\{ id: "(t\d+)", prompt: "([^"]+)"/g)].map((m) => ({ id: m[1], prompt: m[2] }));
-const LONG_AT = Number(/export const LONG_TOPIC = (\d+);/.exec(TOPIC_SRC)?.[1]);
-const LONGER_AT = Number(/export const LONGER_TOPIC = (\d+);/.exec(TOPIC_SRC)?.[1]);
-if (TOPICS.length < 300 || !LONG_AT || !LONGER_AT) throw new Error("lib/topics.ts changed shape: the walk cannot read it");
-const labels = [
-  ...readFileSync(new URL("../lib/tip-labels.ts", import.meta.url), "utf8").matchAll(
-    /:\s*\[(?:"([^"]+)"|'([^']+)'),\s*"\w+"\]/g
-  ),
-].map((m) => m[1] ?? m[2]);
-const browser = await chromium.launch({ args: ["--font-render-hinting=none"] });
-async function open(theme, width, landed = "main .home-foot") {
-  const context = await browser.newContext({
-    viewport: { width, height: 844 },
-    deviceScaleFactor: 2,
-    locale: "en-AU",
-    timezoneId: "Australia/Melbourne",
-    colorScheme: theme,
-    serviceWorkers: "block",
-  });
-  await context.route("http://supabase.local/**", supabaseRoute);
-  await context.addInitScript(seed, { theme, session });
-  const page = await context.newPage();
-  await page.goto(`${BASE}/`);
-  await page.waitForSelector(landed, { timeout: 20000 });
-  await page.waitForFunction(() => document.querySelectorAll(".skeleton").length === 0, null, { timeout: 15000 }).catch(() => {});
-  await page.evaluate(() => Promise.all([...document.images].map((i) => i.decode().catch(() => {})))).catch(() => {});
-  await sleep(700);
-  return { context, page };
-}
-
-// 1 and 2: one card, and the games as rows on the ground.
-for (const theme of ["light", "dark"]) {
-  for (const width of [320, 390, 430]) {
-    const { context, page } = await open(theme, width);
-    const under = await page.evaluate(() => {
-      const main = document.querySelector("main");
-      const card = document.querySelector(".home-hero").getBoundingClientRect();
-      /* A box is a fill, an edge or a cast shadow on anything larger than
-         a pip under the card: the card is the one (#500). */
-      const cast = (shadow) =>
-        shadow !== "none" &&
-        shadow.split(/,(?![^(]*\))/).some((s) => {
-          if (/inset/.test(s)) return false;
-          const px = [...s.replace(/rgba?\([^)]*\)/g, "").matchAll(/(-?[\d.]+)px/g)].map((m) => Number(m[1]));
-          return (px[2] ?? 0) > 0;
-        });
-      const filled = (cs) => {
-        const bg = cs.backgroundColor.match(/[\d.]+/g)?.map(Number) ?? [0, 0, 0, 0];
-        return (bg.length === 4 ? bg[3] > 0 : true) && cs.backgroundColor !== "transparent";
-      };
-      const boxes = [...main.querySelectorAll("*")]
-        .filter((el) => !el.closest(".home-hero, .screen-bar, .large-title-row, .large-title-eyebrow, header"))
-        .filter((el) => {
-          const r = el.getBoundingClientRect();
-          return r.top >= card.bottom - 1 && r.width * r.height > 200;
-        })
-        .filter((el) => {
-          const cs = getComputedStyle(el);
-          return filled(cs) || cs.backgroundImage !== "none" || cast(cs.boxShadow) || parseFloat(cs.borderTopWidth) > 0;
-        })
-        .map((el) => el.className.toString().split(" ")[0] || el.tagName);
-      const glowing = [...main.querySelectorAll("*")]
-        .filter((el) => !el.closest(".home-hero") && /drop-shadow/.test(getComputedStyle(el).filter))
-        .map((el) => el.className.toString().split(" ")[0] || el.tagName);
-      /* A picture is a file (img), a flat drawing (svg.fi, named by its
-         kind) or a lesson's glyph (.lesson-glyph, its file in --glyph, #559). */
-      const images = [...main.querySelectorAll("img, svg.fi, .lesson-glyph")]
-        .filter((img) => !img.closest(".home-hero, header, .screen-bar, .large-title-row") && img.getBoundingClientRect().top >= card.bottom - 1)
-        .map((img) => ({
-          src: img.getAttribute("src") ?? (img.style.getPropertyValue("--glyph") || `flat:${img.dataset.kind}`),
-          w: Math.round(img.getBoundingClientRect().width),
-        }));
-      return {
-        boxes,
-        glowing,
-        images,
-        switches: main.querySelectorAll('[role="radiogroup"], .segmented').length,
-        tiles: main.querySelectorAll(".home-tile[data-trait], [data-wide], [data-four]").length,
-      };
-    });
-    const mark = width < 360 ? 56 : 72;
-    ok(
-      `${theme} ${width}: the card is the one box: under it no fill, edge or shadow, no switch, no trait tiles, nothing glowing`,
-      under.boxes.length === 0 && under.glowing.length === 0 && under.switches === 0 && under.tiles === 0,
-      JSON.stringify({ boxes: under.boxes.slice(0, 6), glowing: under.glowing, switches: under.switches, tiles: under.tiles })
-    );
-    ok(
-      `${theme} ${width}: the only pictures under the card are the two games' flat marks, at ${mark}px`,
-      under.images.length === 2 &&
-        under.images[0].src === "flat:hostile" &&
-        under.images[1].src === "flat:boss" &&
-        under.images.every((i) => i.w === mark),
-      JSON.stringify(under.images)
-    );
-
-    const modes = await page.evaluate(() => {
-      const card = document.querySelector(".home-hero").getBoundingClientRect();
-      const nav = document.querySelector('nav[aria-label="Sections"] .nav-glass')?.getBoundingClientRect();
-      return {
-        card: { bottom: card.bottom },
-        nav: nav ? { top: nav.top } : null,
-        rows: [...document.querySelectorAll("main a.home-mode")].map((a) => {
-          const r = a.getBoundingClientRect();
-          const art = a.querySelector(".home-mode-art").getBoundingClientRect();
-          const words = a.querySelector(".home-mode-words").getBoundingClientRect();
-          const name = a.querySelector(".home-mode-name");
-          const probe = document.createElement("span");
-          probe.style.color = "var(--tone-ink)";
-          a.appendChild(probe);
-          const tone = getComputedStyle(probe).color;
-          probe.remove();
-          return {
-            id: a.dataset.mode,
-            href: a.getAttribute("href"),
-            top: r.top,
-            bottom: r.bottom,
-            height: r.height,
-            artLeft: art.left,
-            wordsLeft: words.left,
-            name: name?.textContent.trim() ?? "",
-            toned: name ? getComputedStyle(name).color === tone : false,
-            subject: a.querySelector(".home-mode-subject")?.textContent.trim() ?? "",
-            line: a.querySelector(".home-mode-line")?.textContent.trim() ?? "",
-            /* The words' inner gaps: name to subject, subject to line. */
-            nameEnd: name?.getBoundingClientRect().bottom ?? 0,
-            subjectTop: a.querySelector(".home-mode-subject > span")?.getBoundingClientRect().top ?? 0,
-            subjectEnd: a.querySelector(".home-mode-subject > span")?.getBoundingClientRect().bottom ?? 0,
-            lineTop: a.querySelector(".home-mode-line")?.getBoundingClientRect().top ?? 0,
-            lineEnd: a.querySelector(".home-mode-line")?.getBoundingClientRect().bottom ?? 0,
-            nameTop: name?.getBoundingClientRect().top ?? 0,
-            /* Hostile's rounds on the allowance meter's own dots (components/ui/Allowance.tsx). */
-            pips: a.querySelectorAll(".allowance-dot").length,
-            lit: a.querySelectorAll(".allowance-dot[data-used]").length,
-            /* What the meter's ink means: a used dot is the ink, a free one the ink at 13%. */
-            dotInk: (() => {
-              const used = a.querySelector(".allowance-dot[data-used]");
-              const free = a.querySelector(".allowance-dot:not([data-used])");
-              const ink = getComputedStyle(document.documentElement).getPropertyValue("--color-ink").trim();
-              return { used: used ? getComputedStyle(used).backgroundColor : null, free: free ? getComputedStyle(free).backgroundColor : null, ink };
-            })(),
-            label: a.getAttribute("aria-label") ?? "",
-            links: a.querySelectorAll("a, button").length,
-            disclosure: !!a.querySelector(':scope > svg path[d="m1.5 1.5 5 5.5-5 5.5"]'),
-          };
-        }),
-      };
-    });
-    const [h, b] = modes.rows;
-    const pair =
-      modes.rows.length === 2 &&
-      h.id === "hostile" && h.href === "/hostile?from=today" &&
-      b.id === "boss" && b.href === "/boss?from=today" &&
-      b.top > h.bottom && Math.abs(h.artLeft - b.artLeft) < 1 && Math.abs(h.wordsLeft - b.wordsLeft) < 1 &&
-      Math.abs(h.height - b.height) < 1 && h.height >= 44 &&
-      h.top - modes.card.bottom >= 20 && h.top - modes.card.bottom <= 28 &&
-      h.links === 0 && b.links === 0 && h.disclosure && b.disclosure;
-    ok(
-      `${theme} ${width}: Hostile Q&A over the weekly boss, 24 under the card, one link each, one left edge, each ending in the Disclosure`,
-      pair,
-      JSON.stringify(modes.rows.map((t) => ({ id: t.id, top: Math.round(t.top), h: Math.round(t.height), art: Math.round(t.artLeft), d: t.disclosure }))) +
-        ` card foot ${Math.round(modes.card.bottom)}`
-    );
-    ok(
-      `${theme} ${width}: each names itself in its tone, says what it is about now and one line; Hostile's rounds as pips`,
-      modes.rows.length === 2 &&
-        h.name === "Hostile Q&A" && b.name === "Weekly boss" && h.toned && b.toned &&
-        h.subject.length > 4 && b.subject.length > 4 &&
-        /^(\d of 3 rounds used|Next .+)$/.test(h.line) && h.pips === 3 && (h.lit === (h.line.startsWith("Next ") ? 3 : Number(h.line.match(/^(\d) of 3/)?.[1] ?? -1))) &&
-        /^(Read it, explain it|Done this week)$/.test(b.line) && b.pips === 0 &&
-        h.label.startsWith("Hostile Q&A.") && h.label.includes(h.subject) &&
-        /* The boss's subject reads "Topic: El Niño" and its name "This week's topic: El Niño" (#558): one topic, either case. */
-        b.label.startsWith("Weekly boss.") && b.label.toLowerCase().includes(b.subject.toLowerCase()),
-      `"${h?.name}" "${h?.subject}" / "${h?.line}" ${h?.lit}/${h?.pips} toned ${h?.toned} [${h?.label}]; "${b?.name}" "${b?.subject}" / "${b?.line}" ${b?.pips} toned ${b?.toned} [${b?.label}]`
-    );
-    /* The review of the premium-states round: the recorder's meter counts used in ink, and Hostile's row lit rounds left.
-       One meter: the row's dots are the meter's (.allowance-dot), a used one solid, a free one faint, and the words count used. */
-    ok(
-      `${theme} ${width}: Hostile's dots are the allowance meter's, counting used as the recorder's do, never "free today"`,
-      !!h && !/free today|about \d/.test(h.line) && (h.lit === 0 || (h.dotInk.used !== null && h.dotInk.used !== "rgba(0, 0, 0, 0)")) && (h.lit === 3 || (h.dotInk.free !== null && h.dotInk.free !== h.dotInk.used)),
-      JSON.stringify(h?.dotInk)
-    );
-    /* Proximity (#500 review): a row's name sits on its subject and its
-       line under it, nearer each other than the row above is, whatever
-       the subject's length. A one-line topic centred in two held lines
-       stood the name as far from its topic as from Hostile's line. */
-    const inner = (t) => Math.max(t.subjectTop - t.nameEnd, t.lineTop - t.subjectEnd);
-    ok(
-      `${theme} ${width}: each row's name, subject and line hold together, closer than the row above`,
-      modes.rows.length === 2 && inner(h) <= 4 && inner(b) <= 4 && b.nameTop - h.lineEnd >= inner(h) + 8,
-      `inner ${inner(h).toFixed(1)} / ${inner(b).toFixed(1)}, between rows ${(b.nameTop - h.lineEnd).toFixed(1)}`
-    );
-    if (width >= 390) {
-      ok(
-        `${theme} ${width}: both stand on the first screen, clear of the nav`,
-        modes.nav !== null && h.bottom <= modes.nav.top && b.bottom <= modes.nav.top,
-        `rows end ${Math.round(Math.max(h.bottom, b.bottom))}, nav at ${Math.round(modes.nav?.top ?? 0)}`
-      );
-    }
-    await context.close();
-  }
-}
-
-// The weekly boss's row: one tap away, and its back names Today and returns there.
-{
-  const { context, page } = await open("light", 390);
-  await page.click("main a.home-mode[data-mode='boss']");
-  await page.waitForURL(/\/boss\?from=today/, { timeout: 15000 }).catch(() => {});
-  await page.waitForSelector("main h1", { timeout: 20000 }).catch(() => {});
-  await sleep(600);
-  const back = await page.evaluate(() => {
-    const a = document.querySelector("main .screen-bar-back");
-    return { text: a?.textContent.trim() ?? "", href: a?.getAttribute("href") ?? "" };
-  });
-  await page.click("main .screen-bar-back");
-  await page.waitForURL((u) => new URL(u).pathname === "/", { timeout: 15000 }).catch(() => {});
-  const home = new URL(page.url()).pathname;
-  ok(
-    "390: the weekly boss's row opens /boss, whose back says Today and returns to Today",
-    back.text === "Today" && back.href === "/" && home === "/",
-    JSON.stringify({ back, home })
-  );
-  await context.close();
-}
-
-// 2b: the rows hold their height before the clock is read (#478 review, #500).
-{
-  const subjects = {
-    hostile: [...readFileSync(new URL("../lib/hostile.ts", import.meta.url), "utf8").matchAll(/claim: "([^"]+)"/g)].map((m) => m[1]),
-    boss: [...readFileSync(new URL("../lib/cold-topics.ts", import.meta.url), "utf8").matchAll(/title: "([^"]+)"/g)].map((m) => m[1]),
-  };
-  /* What the server's paint shows: the row, its name, its mark and its
-     chevron, which must stand where they land. Its subject and line are
-     no-break spaces there (no clock), so they find their place unseen. */
-  const measure = () => ({
-    rows: [...document.querySelectorAll("main a.home-mode")].map((a) => {
-      const r = a.getBoundingClientRect();
-      const name = a.querySelector(".home-mode-name").getBoundingClientRect();
-      const art = a.querySelector(".home-mode-art").getBoundingClientRect();
-      const chevron = a.querySelector(":scope > svg:last-child").getBoundingClientRect();
-      return [Math.round(r.top), Math.round(r.height), Math.round(name.top), Math.round(art.top), Math.round(chevron.top)];
-    }),
-    unseen: [...document.querySelectorAll("main a.home-mode")].every(
-      (a) => a.querySelector(".home-mode-subject").textContent.trim() === "" && a.querySelector(".home-mode-line").textContent.trim() === ""
-    ),
-  });
-  for (const width of [320, 349, 390]) {
-    const paint = await browser.newContext({
-      viewport: { width, height: 844 },
-      deviceScaleFactor: 1,
-      locale: "en-AU",
-      timezoneId: "Australia/Melbourne",
-      serviceWorkers: "block",
-      javaScriptEnabled: false,
-    });
-    const first = await paint.newPage();
-    await first.goto(`${BASE}/`);
-    await sleep(400);
-    const before = await first.evaluate(measure);
-    await paint.close();
-    const { context, page } = await open("light", width);
-    const after = await page.evaluate(measure);
-    const fits = await page.evaluate((subjects) => {
-      const out = [];
-      for (const a of document.querySelectorAll("main a.home-mode")) {
-        const el = a.querySelector(".home-mode-subject > span");
-        const held = Math.round(a.getBoundingClientRect().height);
-        const was = el.textContent;
-        for (const t of subjects[a.dataset.mode] ?? []) {
-          el.textContent = t;
-          const h = Math.round(a.getBoundingClientRect().height);
-          if (h !== held || el.scrollHeight > el.clientHeight + 1) out.push(`${a.dataset.mode}: "${t}" ${h}px`);
-        }
-        el.textContent = was;
-      }
-      return out;
-    }, subjects);
-    const same = (x, y) => x.length === y.length && x.every((r, i) => r.every((v, j) => Math.abs(v - y[i][j]) <= 1));
-    ok(
-      `${width}: the rows, their names, marks and chevrons stand at the server's paint as they land, its subject and line unseen until then, and every claim and topic fits two lines`,
-      before.rows.length === 2 && before.unseen && same(before.rows, after.rows) && fits.length === 0,
-      `paint ${JSON.stringify(before.rows)}, landed ${JSON.stringify(after.rows)}${fits.length ? `, broke on ${fits.slice(0, 3).join("; ")}` : ""}`
-    );
-    await context.close();
-  }
-}
-
-// 3: the tactic at 320, on a day already spoken ("One more", #431).
-{
-  const { context: openCtx, page: openPage } = await open("light", 320);
-  const openDay = await openPage.evaluate(() => ({
-    lead: document.querySelector(".home-hero-lead")?.textContent ?? "",
-    tactic: document.querySelector(".home-hero .stage-ink.font-display") !== null,
-  }));
-  ok(
-    "320: a day not yet spoken shows no tactic on the card",
-    /Today's practice/.test(openDay.lead) && !openDay.tactic,
-    JSON.stringify(openDay)
-  );
-  await openCtx.close();
-  testerMode.today = true;
-  const { context, page } = await open("light", 320);
-  const lines = await page.evaluate((labels) => {
-    const span = document.querySelector(".home-hero .stage-ink.font-display");
-    if (!span) return null;
-    const chevron = span.querySelector(".disclosure-mark")?.outerHTML ?? "";
-    const lh = parseFloat(getComputedStyle(span).lineHeight);
-    const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
-    return labels.map((label) => {
-      const cut = label.lastIndexOf(" ");
-      const head = cut < 0 ? "" : label.slice(0, cut + 1);
-      const last = cut < 0 ? label : label.slice(cut + 1);
-      span.innerHTML = `${esc(head)}<span class="whitespace-nowrap">${esc(last)}${chevron}</span>`;
-      return [label, Math.round(span.getBoundingClientRect().height / lh)];
-    });
-  }, labels);
-  const over = (lines ?? []).filter(([, n]) => n > 2);
-  ok(
-    `320: all ${labels.length} tactic labels hold two lines on the card`,
-    lines !== null && labels.length > 40 && over.length === 0,
-    over.length ? JSON.stringify(over) : `${labels.length} labels`
-  );
-  await context.close();
-  testerMode.today = false;
-}
-
-/* 3b: the same labels three across (#483). TipStrip's recipe promises
-   every face two lines in a tile at 390 (components/rep/TipStrip.tsx),
-   and nothing held it: the two-second rewrite's first faces ran 25 of
-   them to three. Read on the recording screen's own strip. */
-{
-  const context = await browser.newContext({
-    viewport: { width: 390, height: 844 },
-    deviceScaleFactor: 2,
-    locale: "en-AU",
-    timezoneId: "Australia/Melbourne",
-    colorScheme: "light",
-    serviceWorkers: "block",
-  });
-  await context.route("http://supabase.local/**", supabaseRoute);
-  await context.addInitScript(seed, { theme: "light", session });
-  const page = await context.newPage();
-  await page.goto(`${BASE}/rep?topic=t41&item=range-1-3&trait=range`, { waitUntil: "networkidle" }).catch(() => {});
-  const strip = await page.waitForSelector(".tip-tile", { timeout: 20000 }).then(() => true, () => false);
-  await sleep(500);
-  const tiles = strip
-    ? await page.evaluate((labels) => {
-        const span = document.querySelector(".tip-tile > span:last-child");
-        const lh = parseFloat(getComputedStyle(span).lineHeight);
-        return labels.map((label) => {
-          /* TipStrip's `unbroken`: a hyphenated word never ends a line. */
-          span.textContent = label.replace(/-/g, "⁠-⁠");
-          return [label, Math.round(span.getBoundingClientRect().height / lh)];
-        });
-      }, labels)
-    : null;
-  const over = (tiles ?? []).filter(([, n]) => n > 2);
-  ok(
-    `390: all ${labels.length} tactic labels hold two lines in a tile three across`,
-    tiles !== null && over.length === 0,
-    over.length ? JSON.stringify(over) : `${labels.length} labels`
-  );
-  await context.close();
-}
-
-// 4: a tap mid-roll, from an open day's link and from One more's glyph.
-for (const [theme, spoken] of [
-  ["light", false],
-  ["dark", false],
-  ["light", true],
-]) {
-  testerMode.today = spoken;
-  const { context, page } = await open(theme, 390);
-  const pushes = [];
-  page.on("framenavigated", (f) => f === page.mainFrame() && pushes.push(f.url()));
-  await page.click(spoken ? 'button[aria-label="Spin a new topic"]' : 'button.home-another:has-text("Another topic")');
-  await sleep(900);
-  await page.click('button[aria-label="Spin again"]');
-  await sleep(600);
-  const take = page.locator('button:has-text("Take this one")');
-  const live = !(await take.isDisabled());
-  await take.click();
-  await take.click({ timeout: 300 }).catch(() => {});
-  /* The chip names the drawn topic's shape as the reel lands on it. */
-  await sleep(120);
-  const landing = await page.evaluate(() => document.querySelector(".home-hero .stage-chip")?.textContent ?? "");
-  await page.waitForURL(/\/rep\?topic=/, { timeout: 15000 }).catch(() => {});
-  await sleep(600);
-  const reps = pushes.filter((u) => u.includes("/rep?topic="));
-  const ready = reps.length === 1 && new URL(reps[0]).searchParams.get("ready") === "1";
-  ok(
-    `${theme} ${spoken ? "One more" : "open day"}: Take this one is live mid-roll and a tap goes to the drawn topic once${spoken ? "" : ", ready"}`,
-    live && reps.length === 1 && landing.length > 0 && ready === !spoken,
-    `live ${live}, ${reps.length} navigation(s) to /rep, chip "${landing}", ready ${ready}`
-  );
-  await context.close();
-}
-testerMode.today = false;
-
-// 5: the foot against the tab bar, on six iPhones' first screens (#500).
-/* Each phone's status bar inset where the page is given one (#500
-   review): the header starts under it, so everything under it ends that
-   much lower, and the foot has to know. 0 is the camera's own view. */
-const NOTCH = { 375: 50, 390: 47, 393: 59, 402: 62, 430: 59, 440: 62 };
-for (const [spoke, notched] of [[false, false], [true, false], [false, true]]) {
-  extraReps.length = 0;
-  if (spoke) extraReps.push({ ...TODAY_REP });
-  const out = [];
-  for (const [width, height] of [[375, 812], [390, 844], [393, 852], [402, 874], [430, 932], [440, 956]]) {
-    const top = notched ? NOTCH[width] : 0;
-    const context = await browser.newContext({
-      viewport: { width, height },
-      deviceScaleFactor: 1,
-      isMobile: true,
-      hasTouch: true,
-      locale: "en-AU",
-      timezoneId: "Australia/Melbourne",
-      serviceWorkers: "block",
-    });
-    await context.route("http://supabase.local/**", supabaseRoute);
-    await context.addInitScript(seed, { theme: "light", session });
-    const page = await context.newPage();
-    const cdp = await context.newCDPSession(page);
-    await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top, bottom: 34, left: 0, right: 0 } });
-    await page.goto(`${BASE}/`);
-    await page.waitForSelector("main .home-foot", { timeout: 20000 });
-    await page.waitForFunction(() => document.querySelectorAll(".skeleton").length === 0, null, { timeout: 15000 }).catch(() => {});
-    await sleep(500);
-    const at = await page.evaluate(() => {
-      const foot = document.querySelector("main .home-foot").getBoundingClientRect();
-      const bar = document.querySelector("nav .nav-glass").getBoundingClientRect();
-      const rows = [...document.querySelectorAll("main a.home-mode")].map((a) => a.getBoundingClientRect().bottom);
-      return { top: foot.top, bottom: foot.bottom, barTop: bar.top, rowsEnd: Math.max(...rows), screen: innerHeight };
-    });
-    const clear = at.bottom <= at.barTop;
-    const below = at.top >= at.screen - 0.5;
-    out.push({ phone: `${width}x${height}`, top, clear, below, rowsEnd: Math.round(at.rowsEnd), rowsClear: at.rowsEnd <= at.barTop, at });
-  }
-  const day = `${spoke ? "spoken" : "open"} day${notched ? ", status bar inset" : ""}`;
-  ok(
-    `${day}: on six iPhones the games end at 734 under the inset and the foot clears the tab bar or starts under the screen's foot, never under the glass`,
-    out.every((o) => (o.clear || o.below) && Math.abs(o.rowsEnd - 734 - o.top) <= 1),
-    out.map((o) => `${o.phone}+${o.top} ${o.clear ? "clear" : o.below ? "below" : "UNDER GLASS"} rows ${o.rowsEnd}`).join(", ")
-  );
-  /* With the status bar's inset the rows end 47 to 62 lower, and from
-     390 to 402 the weekly boss's row then stands under the bar at rest:
-     printed, and open in the #500 review. */
-  if (notched) {
-    console.log(`  (with the inset: ${out.map((o) => `${o.phone} rows ${o.rowsEnd} bar ${Math.round(o.at.barTop)}`).join(", ")})`);
-    continue;
-  }
-  /* From 390 wide the whole job is on the first screen, clear of the
-     bar. 375x812 (the minis) stands its bar at 714, so the weekly boss's
-     last line runs under it like any list: printed, and open in #500. */
-  ok(
-    `${day}: from 390 wide both games end over the tab bar`,
-    out.filter((o) => !o.phone.startsWith("375")).every((o) => o.rowsClear),
-    out.map((o) => `${o.phone} rows ${o.rowsEnd} bar ${Math.round(o.at.barTop)}`).join(", ")
-  );
-}
-extraReps.length = 0;
-
-// 6: the foot's two figures say what they are, and a first-day account has none (#500).
-{
-  const { context, page } = await open("light", 390);
-  const figs = await page.evaluate(() =>
-    [...document.querySelectorAll("main .home-fig")].map((f) => ({
-      value: f.querySelector(".home-fig-value")?.textContent.trim() ?? "",
-      rate: f.querySelector(".home-fig-rate")?.textContent.trim() ?? "",
-      label: f.querySelector(".home-fig-label")?.textContent.trim() ?? "",
-      said: f.querySelector(".sr-only")?.textContent.trim() ?? "",
-    }))
-  );
-  const [line, run] = figs;
-  ok(
-    "390: the foot is two figures, today's line and the longest stretch with no filler, each a number and plain words",
-    figs.length === 2 &&
-      /^[\d.]+( to \d+)?$/.test(line.value) && line.rate.length > 0 && /^Today's line[:,] /.test(line.label) && line.said.endsWith(".") &&
-      /^\d+$/.test(run.value) && run.rate === "s" && /^Longest with no filler/.test(run.label) && /seconds\.$/.test(run.said),
-    JSON.stringify(figs)
-  );
-  await context.close();
-  repsMode.rows = [];
-  const fresh = await open("light", 390, "main a.home-mode");
-  const zero = await fresh.page.evaluate(() => ({
-    foot: document.querySelectorAll("main .home-foot").length,
-    zeros: [...document.querySelectorAll("main .home-fig-value")].filter((v) => /^0(\.0)?$/.test(v.textContent.trim())).length,
-  }));
-  ok("a first-day account has no foot and no zero standing for a number", zero.foot === 0 && zero.zeros === 0, JSON.stringify(zero));
-  await fresh.context.close();
-  repsMode.rows = null;
-}
-
-// 7: on a short screen both of the card's taps stand clear of the tab bar (#500).
-{
-  /* [width, height, bottom inset, top inset]: an SE installed gives the
-     page its 20px status bar (#500 review). */
-  for (const [width, height, inset, top] of [[320, 568, 0, 0], [375, 667, 0, 0], [320, 692, 34, 0], [320, 568, 0, 20], [375, 667, 0, 20]]) {
-    const context = await browser.newContext({
-      viewport: { width, height },
-      deviceScaleFactor: 1,
-      isMobile: true,
-      hasTouch: true,
-      locale: "en-AU",
-      timezoneId: "Australia/Melbourne",
-      serviceWorkers: "block",
-    });
-    await context.route("http://supabase.local/**", supabaseRoute);
-    await context.addInitScript(seed, { theme: "light", session });
-    const page = await context.newPage();
-    const cdp = await context.newCDPSession(page);
-    await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top, bottom: inset, left: 0, right: 0 } });
-    await page.goto(`${BASE}/`);
-    await page.waitForSelector("main .home-another", { timeout: 20000 });
-    await sleep(600);
-    const at = await page.evaluate(() => ({
-      start: document.querySelector("main .home-start").getBoundingClientRect().bottom,
-      another: document.querySelector("main .home-another").getBoundingClientRect().bottom,
-      bar: document.querySelector("nav .nav-glass").getBoundingClientRect().top,
-    }));
-    ok(
-      `${width}x${height}${top ? ` under a ${top}px status bar` : ""}: Start and Another topic both stand clear of the tab bar`,
-      /* 4 clear at least: the card's sum aims at 8, and a tap flush on
-         the glass's edge reads as under it. Under an installed SE's
-         status bar too since the final pass of 19 Nov, which closed
-         #500's review: on a short phone the topic is a step down and the
-         object 100px tall, so the card fits there with every topic (7b). */
-      at.start <= at.bar - 4 && at.another <= at.bar - 4,
-      `Start ends ${Math.round(at.start)}, Another topic ${Math.round(at.another)}, bar ${Math.round(at.bar)}`
-    );
-    // 7b: every topic the card can show, not only today's.
-    await page.waitForSelector(".home-hero:not([data-family='none']) #home-topic", { timeout: 15000 });
-    const walk = await page.evaluate(
-      ({ topics, longAt, longerAt, margin }) => {
-        const h2 = document.querySelector("#home-topic");
-        const span = h2.querySelector("span");
-        const was = { text: span.textContent, long: h2.getAttribute("data-long"), longer: h2.getAttribute("data-longer") };
-        const out = [];
-        for (const t of topics) {
-          span.textContent = t.prompt;
-          if (t.prompt.length > longAt) h2.setAttribute("data-long", "true");
-          else h2.removeAttribute("data-long");
-          if (t.prompt.length > longerAt) h2.setAttribute("data-longer", "true");
-          else h2.removeAttribute("data-longer");
-          const bar = document.querySelector("nav .nav-glass").getBoundingClientRect().top;
-          const start = document.querySelector("main .home-start").getBoundingClientRect().bottom;
-          const another = document.querySelector("main .home-another").getBoundingClientRect().bottom;
-          const lines = Math.round(span.getBoundingClientRect().height / parseFloat(getComputedStyle(h2).lineHeight));
-          out.push({ id: t.id, another: Math.round(another), clear: start <= bar - margin && another <= bar - margin, lines, bar: Math.round(bar) });
-        }
-        span.textContent = was.text;
-        for (const [k, v] of [["data-long", was.long], ["data-longer", was.longer]]) {
-          if (v === null) h2.removeAttribute(k);
-          else h2.setAttribute(k, v);
-        }
-        return out;
-      },
-      { topics: TOPICS, longAt: LONG_AT, longerAt: LONGER_AT, margin: 4 }
-    );
-    const under = walk.filter((w) => !w.clear);
-    const lowest = walk.reduce((a, b) => (b.another > a.another ? b : a));
-    ok(
-      `${width}x${height}${top ? ` under a ${top}px status bar` : ""}: with each of the ${walk.length} topics in the card, Start and Another topic stand clear of the tab bar`,
-      walk.length === TOPICS.length && under.length === 0,
-      under.length
-        ? `${under.length} under it: ${under.slice(0, 6).map((u) => `${u.id} (${u.lines} lines) ends ${u.another}`).join(", ")}; bar ${lowest.bar}`
-        : `the lowest, ${lowest.id} in ${lowest.lines} lines, ends ${lowest.another}; bar ${lowest.bar}`
-    );
-    /* The roulette in the same card: its way back stands where Another
-       topic stood, and the reel's window holds every topic. */
-    await page.click("main .home-another");
-    await page.waitForSelector("main .home-reel span.block", { timeout: 10000 });
-    await sleep(1800);
-    const reel = await page.evaluate((topics) => {
-      const win = document.querySelector("main .home-reel");
-      const cell = win.querySelector("span.block");
-      const was = cell.textContent;
-      const over = topics.filter((t) => {
-        cell.textContent = t.prompt;
-        return cell.getBoundingClientRect().height > win.getBoundingClientRect().height + 1;
-      });
-      cell.textContent = was;
-      return {
-        back: document.querySelector("main .home-another")?.getBoundingClientRect().bottom ?? Infinity,
-        bar: document.querySelector("nav .nav-glass").getBoundingClientRect().top,
-        over: over.map((t) => t.id),
-      };
-    }, TOPICS);
-    ok(
-      `${width}x${height}${top ? ` under a ${top}px status bar` : ""}: the roulette's way back stands clear of the tab bar, and every topic fits the reel`,
-      reel.back <= reel.bar - 4 && reel.over.length === 0,
-      `the way back ends ${Math.round(reel.back)}, bar ${Math.round(reel.bar)}${reel.over.length ? `; over the window: ${reel.over.slice(0, 6).join(", ")}` : ""}`
-    );
-    await context.close();
-  }
-}
-
-// 7c: the same on a day already spoken (One more), whose card stands the
-// trait and the tactic over the topic (the adversarial review of 19 Nov:
-// under an installed SE's status bar t12's four lines stood Start 2 under
-// the bar there, which 7 and 7b, walked on an open day, never saw).
-{
-  testerMode.today = true;
-  for (const [width, height, inset, top] of [[320, 568, 0, 0], [375, 667, 0, 0], [320, 692, 34, 0], [320, 568, 0, 20], [375, 667, 0, 20]]) {
-    const context = await browser.newContext({
-      viewport: { width, height },
-      deviceScaleFactor: 1,
-      isMobile: true,
-      hasTouch: true,
-      locale: "en-AU",
-      timezoneId: "Australia/Melbourne",
-      serviceWorkers: "block",
-    });
-    await context.route("http://supabase.local/**", supabaseRoute);
-    await context.addInitScript(seed, { theme: "light", session });
-    const page = await context.newPage();
-    const cdp = await context.newCDPSession(page);
-    await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top, bottom: inset, left: 0, right: 0 } });
-    await page.goto(`${BASE}/`);
-    await page.waitForSelector(".home-hero:not([data-family='none']) #home-topic", { timeout: 20000 });
-    await page.waitForSelector('main .home-start', { timeout: 20000 });
-    await sleep(600);
-    const name = `${width}x${height}${top ? ` under a ${top}px status bar` : ""}`;
-    const walk = await page.evaluate(
-      ({ topics, longAt, longerAt, margin }) => {
-        const lead = document.querySelector(".home-hero-lead")?.textContent ?? "";
-        const h2 = document.querySelector("#home-topic");
-        const span = h2.querySelector("span");
-        const was = { text: span.textContent, long: h2.getAttribute("data-long"), longer: h2.getAttribute("data-longer") };
-        const out = [];
-        for (const t of topics) {
-          span.textContent = t.prompt;
-          if (t.prompt.length > longAt) h2.setAttribute("data-long", "true");
-          else h2.removeAttribute("data-long");
-          if (t.prompt.length > longerAt) h2.setAttribute("data-longer", "true");
-          else h2.removeAttribute("data-longer");
-          const bar = document.querySelector("nav .nav-glass").getBoundingClientRect().top;
-          /* Start and the spin and difficulty circles beside it. */
-          const low = Math.max(...[...document.querySelectorAll("main .home-hero a, main .home-hero button")].map((e) => e.getBoundingClientRect().bottom));
-          out.push({ id: t.id, low: Math.round(low), clear: low <= bar - margin, bar: Math.round(bar) });
-        }
-        span.textContent = was.text;
-        for (const [k, v] of [["data-long", was.long], ["data-longer", was.longer]]) {
-          if (v === null) h2.removeAttribute(k);
-          else h2.setAttribute(k, v);
-        }
-        return { lead, out };
-      },
-      { topics: TOPICS, longAt: LONG_AT, longerAt: LONGER_AT, margin: 4 }
-    );
-    const under = walk.out.filter((w) => !w.clear);
-    const lowest = walk.out.reduce((a, b) => (b.low > a.low ? b : a));
-    ok(
-      `${name}, a day already spoken: with each of the ${walk.out.length} topics in the card, Start and its circles stand clear of the tab bar`,
-      walk.lead === "One more" && walk.out.length === TOPICS.length && under.length === 0,
-      under.length
-        ? `${under.length} under it: ${under.slice(0, 6).map((u) => `${u.id} ends ${u.low}`).join(", ")}; bar ${lowest.bar}`
-        : `"${walk.lead}"; the lowest, ${lowest.id}, ends ${lowest.low}; bar ${lowest.bar}`
-    );
-    /* Its roulette opens from the spin circle, in the same card. */
-    await page.click('main button[aria-label="Spin a new topic"]');
-    await page.waitForSelector("main .home-reel span.block", { timeout: 10000 });
-    await sleep(1800);
-    const reel = await page.evaluate(() => ({
-      low: Math.max(...[...document.querySelectorAll("main .home-hero a, main .home-hero button")].map((e) => e.getBoundingClientRect().bottom)),
-      bar: document.querySelector("nav .nav-glass").getBoundingClientRect().top,
-    }));
-    ok(
-      `${name}, a day already spoken: the roulette's taps stand clear of the tab bar`,
-      reel.low <= reel.bar - 4,
-      `the lowest ends ${Math.round(reel.low)}, bar ${Math.round(reel.bar)}`
-    );
-    await context.close();
-  }
-  testerMode.today = false;
-}
-
-// 8: a failed read, said where the numbers are read from (the premium-states plan, B05).
-for (const theme of ["light", "dark"]) {
-  const context = await browser.newContext({
-    viewport: { width: 390, height: 844 },
-    deviceScaleFactor: 2,
-    locale: "en-AU",
-    timezoneId: "Australia/Melbourne",
-    colorScheme: theme,
-    serviceWorkers: "block",
-  });
-  /* Every read of the account's rows refused; the session and the name
-     the introduction typed are this phone's own. */
-  await context.route("http://supabase.local/**", (route) =>
-    route.request().url().includes("/rest/v1/")
-      ? route.fulfill({ status: 500, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" }, body: '{"code":"XX000"}' })
-      : supabaseRoute(route)
-  );
-  await context.addInitScript(seed, { theme, session });
-  await context.addInitScript(() => {
-    const raw = JSON.parse(localStorage.getItem("ethos.onboarding") ?? "{}");
-    raw.answers = { ...(raw.answers ?? {}), name: "Timothy" };
-    localStorage.setItem("ethos.onboarding", JSON.stringify(raw));
-  });
-  const page = await context.newPage();
-  await page.goto(`${BASE}/`);
-  await page.waitForSelector('main [role="alert"]', { timeout: 25000 }).catch(() => {});
-  await sleep(700);
-  const f = await page.evaluate(() => {
-    const alerts = [...document.querySelectorAll('main [role="alert"]')];
-    const line = alerts[0];
-    const h1 = document.querySelector("main h1");
-    const card = document.querySelector(".home-hero");
-    const r = line?.getBoundingClientRect();
-    return {
-      text: line?.textContent?.replace(/\s+/g, " ").trim() ?? null,
-      alerts: alerts.length,
-      cards: document.querySelectorAll('main .card[role="alert"]').length,
-      between: !!r && r.top >= h1.getBoundingClientRect().bottom - 1 && r.bottom <= card.getBoundingClientRect().top + 1,
-      bottom: r ? Math.round(r.bottom) : null,
-      retry: !!line?.querySelector("button"),
-      chip: document.querySelector("[data-streak-unknown] .sr-only")?.textContent ?? null,
-      name: h1?.textContent ?? null,
-    };
-  });
-  ok(
-    `${theme}, a failed read: one line under the greeting, over the card, on the first screen, with Try again and Email us`,
-    f.text === "Your numbers didn't load. Try again Email us" && f.alerts === 1 && f.cards === 0 && f.between && f.retry && f.bottom < 744,
-    JSON.stringify(f)
-  );
-  ok(`${theme}, a failed read: the streak chip stays, a dash named "Streak didn't load"`, f.chip === "Streak didn't load", String(f.chip));
-  ok(`${theme}, a failed read: the greeting keeps the name`, f.name === "Hi, Timothy", String(f.name));
-  await context.close();
-}
-
+for (name of want.length ? want : Object.keys(CHECKS)) await CHECKS[name]();
 await browser.close();
-const failed = findings.filter((f) => !f.pass).length;
-console.log(`\n${findings.length - failed}/${findings.length} passed`);
+console.log(`\n${passed}/${passed + failed} passed`);
 process.exit(failed ? 1 : 0);

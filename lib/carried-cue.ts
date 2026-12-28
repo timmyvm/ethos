@@ -10,11 +10,11 @@
  * then retires it when it held or carries it when it did not, for up to
  * three answers, then rests it.
  *
- * The cue is the glance's cue (#427), not a second one: on a take that
- * carries it (Today's practice, a topic of your own; not a lesson's
- * practice, a game or the boss, whose cues point at the next practice,
- * the ladder and next week), Demos's line is the cue's evidence or its
- * answer, and the cue slot says what to do tomorrow.
+ * There is one cue, not two: on a recording that carries it (Today's
+ * practice, a topic of your own; not a lesson's practice, a game or the
+ * boss, which say their own next thing) it is what he asks for tomorrow, at
+ * the foot of what he heard, and the answer to it is the line at the top
+ * (lib/heard.ts, components/result/Heard.tsx).
  *
  * Every number here is a field of a take (a filler's count, a pause's
  * verdict, the words a minute) or a time in it, so every sentence traces
@@ -22,30 +22,33 @@
  */
 
 import type { TraitId } from "@/content/traits";
-import {
-  FILLER_LEAD_S,
-  FILLER_TAIL_S,
-  PACE_ZONE,
-  plain,
-  windowAt,
-  withMoment,
-  type GlanceLine,
-  type GlanceMoment,
-  type GlancePart,
-} from "./glance";
+import { PACE_ZONE } from "./glance";
 import type { FillerHit, Pause, RepMetrics, Word } from "./metrics";
-import { landedPause } from "./pause-mark";
-import { filledMoments, MOMENT_LEAD_S, MOMENT_TAIL_S, type PauseVerdict } from "./pause-quality";
+import { landedPause, pauseWhy } from "./pause-mark";
+import { restartsFrom } from "./restarts";
+import type { PauseVerdict } from "./pause-quality";
+import { isExact } from "./result-words";
+import { needsSupport } from "./support-line";
 import { stem, transcriptPieces, type TranscriptUnit } from "./transcript-words";
-import { cueTitle, plural, q, times } from "./cue-words";
+import { cueTitle } from "./cue-words";
 
 /* The warm-up's two lines live in lib/cue-words.ts, so the reminder says them without this engine. */
 export { cueTitle, warmupLead } from "./cue-words";
 
 /** What a cue is about: one measured thing, each in one trait's unit. */
+/**
+ * The restarts he can point at, of the ones somebody would hear as one (lib/restarts.ts). One word
+ * said twice in a row is a stumble where it is one of the small ones, "the the" or "I, I". Any other
+ * is as often meant, and said once it says something else: "If you want to start, start tonight."
+ */
+export function stumbles(units: readonly Pick<TranscriptUnit, "key" | "start" | "sentence" | "small">[]): { from: number; again: number }[] {
+  const said = units.filter((u) => u.start !== null && u.key);
+  return restartsFrom(units).filter((r) => { const i = said.findIndex((u) => u.start === r.from); return said[i + 1]?.start !== r.again || said[i].small; });
+}
+
 export type CueKind = "filler" | "searching" | "filled" | "unheld" | "restarts" | "fast" | "slow" | "repeat";
 
-export const CUE_TRAIT: Record<CueKind, TraitId> = {
+const CUE_TRAIT: Record<CueKind, TraitId> = {
   filler: "fillers",
   searching: "pause",
   filled: "pause",
@@ -71,7 +74,7 @@ export const ASIDE_DAYS = 7;
 export const ASIDE_MAX = 8;
 /** The longest word and warm-up sentence the store keeps; a take never writes what it cannot read back. */
 export const WORD_MAX = 40;
-export const LINE_MAX = 240;
+const LINE_MAX = 240;
 
 /** The cue being carried. */
 export interface Cue {
@@ -93,7 +96,7 @@ export interface Cue {
 }
 
 /** A cue set aside (held or rested), not chosen again before `until`. */
-export interface Aside {
+interface Aside {
   key: string;
   until: string;
 }
@@ -149,7 +152,6 @@ interface Found {
   n: number;
 }
 
-const secsOf = (take: CueTake) => Math.round(take.metrics.durationS);
 const sortedFillers = (take: CueTake) => [...(take.metrics.fillers ?? [])].sort((a, b) => a.t - b.t);
 
 /** How many times a filler was said: from its times, else the stored counts. */
@@ -163,19 +165,16 @@ interface PauseRead {
   filled: number;
   searching: (Pause & { verdict?: PauseVerdict })[];
   landed: (Pause & { verdict?: PauseVerdict })[];
-  firstFilled: GlanceMoment | null;
 }
 
 function readPauses(take: CueTake): PauseRead {
   const pauses = take.metrics.pauses ?? [];
-  const filled = filledMoments(pauses);
   const held = pauses.filter((p) => p.kind !== "beat");
-  const first = filled?.moments[0] ?? null;
   return {
-    filled: filled?.moments.length ?? 0,
-    searching: held.filter((p) => !landedPause(p) && p.verdict !== "filled").sort((a, b) => a.t - b.t),
+    filled: pauses.filter((p) => p.verdict === "filled").length,
+    /* in the middle of a sentence, as the words for it say: one after a very short sentence, or one that ran on, did not count, and is not this */
+    searching: held.filter((p) => pauseWhy(p) === "mid").sort((a, b) => a.t - b.t),
     landed: held.filter(landedPause).sort((a, b) => a.t - b.t),
-    firstFilled: first ? { t: first.t, clock: first.clock, from: first.from, until: first.until, label: first.label } : null,
   };
 }
 
@@ -246,14 +245,15 @@ function candidates(take: CueTake): Found[] {
   else if (p.landed.length === 0) out.push({ kind: "unheld", word: null, n: 0 });
 
   const r = take.metrics.repairCount ?? 0;
-  if (r > 0) out.push({ kind: "restarts", word: null, n: r });
+  /* the count is the score's; that there is one to be told about is not, because it takes in plenty nobody would call one (lib/restarts.ts) */
+  if (r > 0 && (!take.words?.length || stumbles(units(take)).length)) out.push({ kind: "restarts", word: null, n: r });
 
   const wpm = Math.round(take.metrics.wpm);
   if (wpm > PACE_ZONE[1]) out.push({ kind: "fast", word: null, n: wpm });
   else if (wpm > 0 && wpm < PACE_ZONE[0]) out.push({ kind: "slow", word: null, n: wpm });
 
-  /* A word the store could not read back (over WORD_MAX) is never carried (the #477 review). */
-  const repeats = units(take).filter((u) => u.mark === "repeat" && u.key.length > 0 && u.key.length <= WORD_MAX);
+  /* A word the store could not read back (over WORD_MAX) is never carried (the #477 review), nor one there is no other word for. */
+  const repeats = units(take).filter((u) => u.mark === "repeat" && !isExact(u) && u.key.length > 0 && u.key.length <= WORD_MAX);
   if (repeats.length > 0) {
     const most = repeats.reduce((a, b) => ((b.times ?? 0) > (a.times ?? 0) ? b : a));
     out.push({ kind: "repeat", word: most.key, n: most.times ?? 3 });
@@ -262,9 +262,12 @@ function candidates(take: CueTake): Found[] {
 }
 
 /**
- * The take's weakest measurable thing (#477): of the things it has a
- * number for, the one whose trait scored lowest out of 100; a tie goes to
- * the practice's own trait, then fillers, pauses, restarts, pace and
+ * What to carry out of a take (#477). What they were practising comes first, where
+ * there is something to say about it: somebody who has just been taught to pause and
+ * is told about their ums has been forgotten the moment they pressed Talk. Where that
+ * went well, or it was for nothing in particular, it is the weakest measurable thing:
+ * of the things it has a number for, the one whose trait scored lowest out of 100; a
+ * tie goes to the practice's own trait, then fillers, pauses, restarts, pace and
  * variety. Every cue set aside is skipped until its day.
  */
 export function chooseCue(
@@ -276,7 +279,8 @@ export function chooseCue(
   if (found.length === 0) return null;
   const score = (f: Found) => take.tier1[CUE_TRAIT[f.kind]] ?? 100;
   const own = (f: Found) => (CUE_TRAIT[f.kind] === opts.practice ? 0 : 1);
-  found.sort((a, b) => score(a) - score(b) || own(a) - own(b) || ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
+  const first = (f: Found) => (cueIsFor(f, opts.practice, take) ? 0 : 1);
+  found.sort((a, b) => first(a) - first(b) || score(a) - score(b) || own(a) - own(b) || ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
   const f = found[0];
   return {
     kind: f.kind,
@@ -290,6 +294,11 @@ export function chooseCue(
   };
 }
 
+/** From here up, out of 100, it went so well that what is left of it is not the thing to say. */
+const WELL_AT = 85;
+/** It is about what they were practising, and that is not already going well. */
+export const cueIsFor = (cue: Pick<Cue, "kind">, practice: TraitId | null | undefined, take: Pick<CueTake, "tier1">): boolean => CUE_TRAIT[cue.kind] === practice && (take.tier1[CUE_TRAIT[cue.kind]] ?? 100) < WELL_AT;
+
 /* ---- carrying it -------------------------------------------------------- */
 
 /** What the next day's take did with the cue it was carrying. */
@@ -301,8 +310,6 @@ export interface CueAnswer {
   /** The number it is read against: the cue's newest. */
   before: number;
   held: boolean;
-  /** Answered CARRY_DAYS times without holding: it rests. */
-  rested: boolean;
 }
 
 export interface CueStep {
@@ -316,12 +323,12 @@ export interface CueStep {
 }
 
 /** The cues still set aside today, oldest first: the rest are back. */
-export function stillAside(list: readonly Aside[], today: string): Aside[] {
+function stillAside(list: readonly Aside[], today: string): Aside[] {
   return list.filter((a) => today < a.until);
 }
 
 /** Whether a take today answers this cue: set on an earlier day, not answered today. */
-export function answerable(cue: Cue, today: string): boolean {
+function answerable(cue: Cue, today: string): boolean {
   return cue.givenOn < today && (cue.answeredOn === null || cue.answeredOn < today);
 }
 
@@ -331,6 +338,10 @@ export function answerable(cue: Cue, today: string): boolean {
  * not held, it is carried with the new number, until its third answer,
  * when it rests and the take sets a new one. Any other take keeps the
  * cue as it is, and with none carried, sets one.
+ *
+ * Nothing is carried out of one the support line came up for (lib/support-line.ts):
+ * the next day's recorder would ask them to say it again, twice, out loud. What they
+ * were carrying before it stays as it was.
  */
 export function carryCue(p: {
   before: CueState | null;
@@ -341,13 +352,14 @@ export function carryCue(p: {
 }): CueStep {
   const at = (p.at ?? new Date()).toISOString();
   const was = p.before?.cue ?? null;
+  if (needsSupport(p.take.transcript)) return { answer: null, cue: was, fresh: false, next: null };
   const aside = stillAside(p.before?.aside ?? [], p.today);
   if (was && answerable(was, p.today)) {
     const now = measure(was, p.take);
     const held = holds(was, now);
     const tries = held ? was.tries : was.tries + 1;
     const rested = !held && tries >= CARRY_DAYS;
-    const answer: CueAnswer = { kind: was.kind, word: was.word, now, before: was.last, held, rested };
+    const answer: CueAnswer = { kind: was.kind, word: was.word, now, before: was.last, held };
     if (held || rested) {
       const key = cueKey(was);
       const away = [...aside.filter((a) => a.key !== key), { key, until: addDays(p.today, ASIDE_DAYS) }].slice(-ASIDE_MAX);
@@ -364,205 +376,17 @@ export function carryCue(p: {
 
 /* ---- the words ---------------------------------------------------------- */
 
-const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
-
-/**
- * The glance's own words for a cue, where they are shorter than the
- * title's: the glance holds 25 words (#427), and "Tomorrow:" is the
- * last thing it should have to give up.
- */
-const SAID: Partial<Record<CueKind, string>> = {
-  filled: "keep pauses silent",
-  unheld: "finish, then pause",
-  restarts: "pause, then finish",
-  fast: "pause at full stops",
-  slow: "keep sentences moving",
-};
-
-/**
- * The glance's cue: "Tomorrow: pause where “like” was." It says the word
- * even where Demos's line has just named it (#493, the morning tour):
- * "Tomorrow: a pause instead." was vaguer than its own short form, and
- * "instead" made the reader go back a line to find what it replaced.
- */
-export function cueSentence(cue: Pick<Cue, "kind" | "word">): string {
-  const say = SAID[cue.kind] || lowerFirst(cueTitle(cue));
-  return `Tomorrow: ${say}.`;
-}
-
-/** The cue with no "Tomorrow:", for a glance with no room: "Pause where “like” was." */
-export function cueShortSentence(cue: Pick<Cue, "kind" | "word">): string {
-  const say = SAID[cue.kind] ?? cueTitle(cue);
-  return `${say.charAt(0).toUpperCase()}${say.slice(1)}.`;
-}
-
-type Said = Pick<GlanceLine, "parts" | "sentence" | "moment">;
-
-/** The moment a cue's thing first happens in a take, for the chip. */
-function firstMoment(cue: Pick<Cue, "kind" | "word">, take: CueTake): GlanceMoment | null {
-  switch (cue.kind) {
-    case "filler": {
-      const hit = sortedFillers(take).find((f) => f.word === cue.word);
-      if (!hit) return null;
-      const one = fillerTimes(take, cue.word ?? "") === 1;
-      return windowAt(hit.t, FILLER_LEAD_S, hit.t + FILLER_TAIL_S, one ? `Play %, ${q(cue.word)}` : `Play %, the first ${q(cue.word)}`);
-    }
-    case "searching": {
-      const s = readPauses(take).searching[0];
-      return s ? windowAt(s.t, MOMENT_LEAD_S, s.t + s.len + MOMENT_TAIL_S, "Play %, a misplaced pause") : null;
-    }
-    case "filled":
-      return readPauses(take).firstFilled;
-    case "unheld": {
-      const l = readPauses(take).landed[0];
-      return l ? windowAt(l.t, MOMENT_LEAD_S, l.t + l.len + MOMENT_TAIL_S, "Play %, a pause between sentences") : null;
-    }
-    case "repeat": {
-      const s = stem(cue.word ?? "");
-      const u = units(take).find((x) => stem(x.key) === s && x.start !== null);
-      return u && u.start !== null ? windowAt(u.start, FILLER_LEAD_S, u.start + FILLER_TAIL_S, `Play %, ${q(cue.word)}`) : null;
-    }
-    default:
-      return null;
-  }
-}
-
-/**
- * Demos's line on a take that sets or carries the cue: what the take did
- * in the cue's unit, with the moment that plays it ("“um” 2 times, first
- * ▶0:02"), and a shorter form with the number and no chip, for a glance
- * with no room for both.
- */
-export function cueEvidence(cue: Pick<Cue, "kind" | "word">, take: CueTake): { line: Said; short: Said } {
-  const n = measure(cue, take);
-  const secs = secsOf(take);
-  const m = firstMoment(cue, take);
-  const both = (s: string) => ({ line: plain(s), short: plain(s) });
-  const chip = (one: string, many: string, short: string) =>
-    m ? { line: n === 1 ? withMoment(one, m, "") : withMoment(many, m, ""), short: plain(short) } : both(short);
-  switch (cue.kind) {
-    case "filler":
-    case "repeat":
-      if (n === 0) return { line: plain(`No ${q(cue.word)} in ${secs}s.`), short: plain(`No ${q(cue.word)}.`) };
-      return chip(`${q(cue.word)} once, at `, `${q(cue.word)} ${n} times, first `, `${q(cue.word)} ${times(n)}.`);
-    case "searching":
-      if (n === 0) return { line: plain(`No misplaced pauses in ${secs}s.`), short: plain("No misplaced pauses.") };
-      return chip("1 misplaced pause, at ", `${n} misplaced pauses, first `, `${n} ${plural(n, "misplaced pause", "misplaced pauses")}.`);
-    case "filled":
-      if (n === 0) return both("Every pause was silent.");
-      return chip("1 pause had an um, at ", `${n} pauses had an um, first `, `${n} ${plural(n, "pause", "pauses")} had an um.`);
-    case "unheld":
-      if (n === 0) return { line: plain(`No pauses between sentences in ${secs}s.`), short: plain("No pauses between sentences.") };
-      return chip("1 pause between sentences, at ", `${n} pauses between sentences, first `, `${n} ${plural(n, "pause", "pauses")} between sentences.`);
-    case "restarts":
-      if (n === 0) return { line: plain(`No sentence restarts in ${secs}s.`), short: plain("No sentence restarts.") };
-      return {
-        line: plain(`${n} ${plural(n, "sentence restart", "sentence restarts")} in ${secs}s.`),
-        short: plain(`${n} ${plural(n, "sentence restart", "sentence restarts")}.`),
-      };
-    case "fast":
-    case "slow":
-      return both(`${n} words a minute.`);
-  }
-}
-
-/** The answer's head: the count in the cue's unit ("“like” 3 times"), long and short. */
-function answerHead(a: CueAnswer): { long: string; short: string } {
-  const n = a.now;
-  switch (a.kind) {
-    case "filler":
-    case "repeat": {
-      if (n === 0) return { long: `No ${q(a.word)}`, short: `No ${q(a.word)}` };
-      return { long: `${q(a.word)} ${times(n)}`, short: n === 1 ? `${q(a.word)} once` : `${q(a.word)} ${n}` };
-    }
-    case "searching": {
-      /* No short form (the #477 review): "1 searching, down from 3." is
-         not a sentence, so a glance short of room gives up "Tomorrow:". */
-      const head = n === 0 ? "No misplaced pauses" : `${n} ${plural(n, "misplaced pause", "misplaced pauses")}`;
-      return { long: head, short: head };
-    }
-    case "filled":
-      /* The short form is the glance's when the cue needs the room (25
-         words): "Pauses silent, down from 3." left "3" without a unit
-         (the review of #490), so it counts the ums, five words at most. */
-      return n === 0
-        ? { long: "No pause had an um", short: "No ums" }
-        : { long: `${n} ${plural(n, "pause", "pauses")} had an um`, short: `${n} ${plural(n, "um", "ums")}` };
-    case "unheld":
-      return n === 0
-        ? { long: "No pauses between sentences", short: "No pauses between sentences" }
-        : { long: `${n} ${plural(n, "pause", "pauses")} between sentences`, short: `${n} ${plural(n, "pause", "pauses")} between sentences` };
-    case "restarts":
-      return n === 0
-        ? { long: "No sentence restarts", short: "No sentence restarts" }
-        : { long: `${n} ${plural(n, "sentence restart", "sentence restarts")}`, short: `${n} ${plural(n, "sentence restart", "sentence restarts")}` };
-    case "fast":
-    case "slow":
-      return { long: `${n} words a minute`, short: `Pace ${n}` };
-  }
-}
-
-/**
- * The next day's answer, first on the glance (#477): the cue's count on
- * this take against the one before it, "“like” 3 times, down from 9.",
- * or "“like” 9 times again.". Held, the count is the earned part, drawn in
- * sage. A shorter form drops the unit's words ("“like” 3, down from 9.").
- */
-export function answerLine(a: CueAnswer): { line: Said; short: Said } {
-  const head = answerHead(a);
-  const was = a.before === 0 ? "none" : String(a.before);
-  const tail = a.now === a.before ? " again." : `, ${a.now < a.before ? "down" : "up"} from ${was}.`;
-  const make = (h: string): Said => {
-    const parts: GlancePart[] = [{ kind: "text", text: h, ...(a.held ? { earned: true } : {}) }, { kind: "text", text: tail }];
-    return { parts, sentence: `${h}${tail}`, moment: null };
-  };
-  return { line: make(head.long), short: make(head.short) };
-}
-
-/** What the glance says on a take that carries the cue: its line, its cue and their short forms. */
-export interface CueGlance {
-  line: Said;
-  lineShort: Said;
-  cue: string | null;
-  cueShort: string | null;
-  held: boolean;
-}
-
-/**
- * The glance's line and cue on a take that carries one (#477): the answer
- * to yesterday's cue first, then the cue to carry, whole, the word said
- * ("Tomorrow: pause where “um” was.", #493); or, on any other carrying
- * take, the cue's evidence and the cue. Null where there is nothing to
- * carry or answer, and the glance keeps its own line about the
- * practice's trait.
- */
-export function cueGlance(step: CueStep, take: CueTake): CueGlance | null {
-  if (step.answer) {
-    const a = answerLine(step.answer);
-    return {
-      line: a.line,
-      lineShort: a.short,
-      cue: step.cue ? cueSentence(step.cue) : null,
-      cueShort: step.cue ? cueShortSentence(step.cue) : null,
-      held: step.answer.held,
-    };
-  }
-  if (!step.cue) return null;
-  const e = cueEvidence(step.cue, take);
-  return { line: e.line, lineShort: e.short, cue: cueSentence(step.cue), cueShort: cueShortSentence(step.cue), held: false };
-}
-
 /* ---- the warm-up -------------------------------------------------------- */
 
 /** A sentence to say with the cue applied, where the take gave none of its own. */
 const FIXED_LINE: Record<CueKind, string> = {
   filler: `The best part ${PAUSE_MARK} was the people.`,
-  searching: `I'd take the bus. ${PAUSE_MARK} I can think on the way.`,
+  searching: `I’d take the bus. ${PAUSE_MARK} I can think on the way.`,
   filled: `Here is my point. ${PAUSE_MARK} It saves an hour.`,
-  unheld: `That's my answer. ${PAUSE_MARK} Here's why.`,
-  restarts: `What I'd change ${PAUSE_MARK} is the first ten minutes.`,
+  unheld: `That’s my answer. ${PAUSE_MARK} Here’s why.`,
+  restarts: `What I’d change ${PAUSE_MARK} is the first ten minutes.`,
   fast: `One point. ${PAUSE_MARK} Then the next one.`,
-  slow: `I'd pick the bus because I can read on the way. ${PAUSE_MARK}`,
+  slow: `I’d pick the bus because I can read on the way. ${PAUSE_MARK}`,
   repeat: `That part was ${PAUSE_MARK} the hardest.`,
 };
 
@@ -646,6 +470,10 @@ const count = (n: unknown) => typeof n === "number" && Number.isFinite(n) && n >
 /**
  * A stored state, read defensively: the column is the account's own to
  * write, so anything that is not exactly this shape reads as nothing.
+ * A sentence the support line would come up for is never handed back,
+ * whoever stored it and whenever, and nor is a cue about a word from one
+ * ("Find another word for “die”"): this is the one way in for the
+ * recorder, the results and the reminder's sender.
  */
 export function parseCueState(raw: unknown): CueState | null {
   if (!raw || typeof raw !== "object") return null;
@@ -688,8 +516,9 @@ export function parseCueState(raw: unknown): CueState | null {
           givenOn: c.givenOn as string,
           answeredOn: (c.answeredOn as string | null) ?? null,
           tries: c.tries as number,
-          line: line ? { text: line.text, at: line.at ?? null } : null,
+          line: line && !needsSupport(line.text) ? { text: line.text, at: line.at ?? null } : null,
         };
+        if (needsSupport(`want to ${cue.word ?? ""} myself`)) cue = null;
       }
     }
   }

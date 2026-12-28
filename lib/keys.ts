@@ -10,11 +10,6 @@ export function isAppleKeyboard(nav: { platform?: string; userAgent?: string } |
   return /mac|iphone|ipad|ipod/i.test(`${nav.platform ?? ""} ${nav.userAgent ?? ""}`);
 }
 
-/** The modifier's label: "⌘" on a Mac, "Ctrl" elsewhere. */
-export function modLabel(apple: boolean): string {
-  return apple ? "⌘" : "Ctrl";
-}
-
 /** A shortcut as it is printed: "⌘K" on a Mac, "Ctrl K" elsewhere. */
 export function shortcutLabel(key: string, apple: boolean): string {
   return apple ? `⌘${key}` : `Ctrl ${key}`;

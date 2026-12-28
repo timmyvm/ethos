@@ -19,7 +19,8 @@ describe("a sheet's rise never replays after a finger has held it", () => {
   });
 
   it("marks the panel held when a drag takes hold, and never unmarks it", () => {
-    expect(overlay).toMatch(/data-held=\{held \|\| undefined\}/);
+    /* or one that has taken another's place: it is up already */
+    expect(overlay).toMatch(/data-held=\{held \|\| took \|\| undefined\}/);
     expect(overlay).toMatch(/setHeld\(true\)/);
     expect(overlay).not.toMatch(/setHeld\(false\)/);
   });

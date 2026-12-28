@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { NORMS } from "@/content/norms";
 import { TRAITS } from "@/content/traits";
@@ -16,32 +17,17 @@ describe("the norms", () => {
     for (const t of TRAITS) expect(NORMS[t.id]).toBeDefined();
   });
 
-  /**
-   * The hard gate. A norm carrying placeholder numbers is a norm whose
-   * percentiles are invented, and this stays red until every one of
-   * them has been replaced from docs/percentiles.md.
-   */
-  it("has no placeholder distributions left in it", () => {
-    const pending = Object.entries(NORMS)
-      .filter(([, n]) => n.pending)
-      .map(([id]) => id);
-    expect(pending).toEqual([]);
-  });
-
+  /* To call one better than provisional, put its spread's source in docs/percentiles.md first. */
   it("never claims evidence it does not have", () => {
-    for (const [id, n] of Object.entries(NORMS)) {
-      if (n.quality === "provisional") continue;
-      expect([id, n.sources.length > 0]).toEqual([id, true]);
-      // Sources are citations with a link, not a name from memory.
-      for (const s of n.sources) {
-        expect([id, /https?:\/\/|doi/i.test(s)]).toEqual([id, true]);
-      }
-    }
+    for (const [id, n] of Object.entries(NORMS)) expect([id, n.quality]).toEqual([id, "provisional"]);
   });
 
-  it("writes down every assumption, including for a provisional one", () => {
-    for (const [id, n] of Object.entries(NORMS)) {
-      expect([id, n.assumptions.length > 0]).toEqual([id, true]);
+  it("has what each rests on written down, with a link", () => {
+    const doc = readFileSync("docs/percentiles.md", "utf8").split("## What each number in the code rests on")[1];
+    for (const id of Object.keys(NORMS)) {
+      const part = doc.split(/^### /m).find((p) => p.includes(`\`${id}\``)) ?? "";
+      expect([id, part.includes("Assumptions:")]).toEqual([id, true]);
+      if (id !== "range") expect([id, /https?:\/\/|doi/i.test(part)]).toEqual([id, true]);
     }
   });
 

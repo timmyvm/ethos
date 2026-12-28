@@ -1,7 +1,7 @@
 /**
  * CLAUDE.md's one banned thing, as a pattern: Ethos is not a gym, a
  * workout, a drill, a rep or training, as a noun or a verb. The words are
- * practice, lesson, recording, session, the road, the floor.
+ * practice, lesson, recording, session.
  *
  * One list for every place that checks it: the word sheet's options
  * (lib/words.ts), Demos's "Say this instead" (lib/upgrade.ts), Demos's

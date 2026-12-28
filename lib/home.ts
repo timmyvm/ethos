@@ -1,331 +1,230 @@
 /**
- * Today, "the object" (#393, direction B). The pure half of the home:
- * which glass object stands on the practice card, what today's line and
- * the clean run say at the foot (#500), the greeting's name, and the
- * card's face on a day spoken or not. The screen (app/page.tsx,
- * components/home/) only draws what these return, so every state is a
- * number a test can hold.
- */
-
-import { lessonById } from "@/content/lessons";
-import { NORMS } from "@/content/norms";
-import type { Pool } from "@/content/portfolio";
-import { TRAIT, type TraitId } from "@/content/traits";
-import { cleanName } from "./answers";
-import { practiceRow, type Challenge } from "./challenge";
-import { longestCleanRun } from "./clean-run";
-import type { RepRow } from "./client-data";
-import type { SubstanceRow } from "./rep-substance";
-import { choosePractice, type Chosen } from "./next-practice";
-import { repHref } from "./rep-config";
-import { measured, readTraitsFromRow } from "./trait-readings";
-
-/* ------------------------------------------------------------------ */
-/* The objects. */
-
-/**
- * The tactic a practice leads with is one of its trait's three `howTo`
- * lines (content/path.ts, `tipsFor`), and the card's object is the
- * object of the lesson that teaches that tactic, paired by what the two
- * say, not by their place in a list: the hourglass beside "Pause, count
- * to two", the pause marks and full stop beside "Finish, then pause",
- * the zip beside 'Mouth shut, no "um"'. Indexed like `howTo`.
+ * Today, worked out (app/page.tsx draws it, components/home/ is its parts).
  *
- * Two tactics have no lesson of their own in their trait. Fillers'
- * "Quiet instead of um" is a shut mouth holding a silence, so it takes
- * the zip (the magnifier it had is Fillers' overused-word lesson, which
- * says nothing about a gap). Variety's "Skip "really" and "very"" is
- * the repeated word, which is the second pass's subject ("Coming back
- * to an idea? Say it in new words."), so it keeps the boomerang.
+ * The whole of the page is one thing to do, so nearly all of this file is words
+ * and one order: whether there is anything left to do today, what stands where the
+ * topic is, and which one thing takes the row under the record. No reads and no
+ * React: every state is something a test can hold (lib/home.test.ts).
  */
-export const TACTIC_OBJECT: Record<TraitId, readonly [string, string, string]> = {
-  pause: ["inside-or-after", "the-long-one", "the-landing"],
-  fillers: ["closed-mouth", "the-cold-open", "closed-mouth"],
-  repairs: ["finish-it", "or-rather", "know-the-landing"],
-  pace: ["one-gear-down", "change-gear", "room-to-land"],
-  range: ["name-it-once", "second-pass", "short-and-concrete"],
-};
+
+import { LESSONS } from "@/content/lessons";
+import type { Pool } from "@/content/portfolio";
+import type { TraitId } from "@/content/traits";
+import { dayKey } from "./days";
+import type { WaitingState } from "./home-modes";
+import { DAILY_GRANT } from "./metering";
+import { isHum, isOnRecord, isWhole, lifeOf, markWord, skillFor, skillOf, type Filed, type Life, type Said } from "./life";
+import { cameFor, lastTopicOf, talkHref, talkOf, type Talk } from "./next-practice";
+import { PER_RECORD } from "./record";
+import type { Goal, TopicShape } from "./topics";
+
+/* ----------------------------------------------------------- the top of it */
 
 /**
- * Each trait's own objects, first choice first: the first is the
- * trait's emblem (`TRAIT_OBJECT`), on its tile and on a practice whose
- * first tip is not one of the trait's three (a shape's tip). Pausing is
- * the hourglass, the piece the set was rendered from.
+ * What is made on Today: a lesson's practice, or a topic for no lesson. A game, the boss and Hostile
+ * Q&A are not, and neither is a file brought from elsewhere: what those came to is in the Log.
  */
-export const TRAIT_OBJECTS: Record<TraitId, readonly [string, string, string]> = {
-  pause: ["the-long-one", "the-landing", "inside-or-after"],
-  fillers: ["the-cold-open", "closed-mouth", "the-crutch"],
-  repairs: ["finish-it", "know-the-landing", "or-rather"],
-  pace: ["room-to-land", "one-gear-down", "change-gear"],
-  range: ["name-it-once", "short-and-concrete", "second-pass"],
-};
+export const isDaily = (r: { lesson_id?: string | null; mode?: string | null }): boolean => r.mode !== "boss" && !/^(game:|boss:|hostile-take$|upload$)/.test(r.lesson_id ?? "");
 
-export const TRAIT_OBJECT = Object.fromEntries(
-  Object.entries(TRAIT_OBJECTS).map(([id, ids]) => [id, ids[0]])
-) as Record<TraitId, string>;
-
-/** No trait to picture (day one, a failed read): the house's hourglass. */
-export const HOUSE_OBJECT = TRAIT_OBJECT.pause;
-
-/** The object on the practice card. */
-export function heroObject(trait: TraitId | null, tip?: string | null): string {
-  if (!trait) return HOUSE_OBJECT;
-  const i = tip ? TRAIT[trait].howTo.indexOf(tip) : -1;
-  return i >= 0 ? TACTIC_OBJECT[trait][i] : TRAIT_OBJECT[trait];
+/** Their last score: what the newest of those came to. Somebody who plays on into the evening does not watch a good morning turn into a bad one. */
+export function lastScore(rows: readonly { created_at: string; ethos_index: number | null; lesson_id?: string | null; mode?: string | null }[]): number | null {
+  let last: { at: string; n: number } | null = null;
+  for (const r of rows) if (r.ethos_index !== null && isDaily(r) && (!last || r.created_at >= last.at)) last = { at: r.created_at, n: r.ethos_index };
+  return last?.n ?? null;
 }
 
-/*
- * The trait tiles stood each trait's emblem (`TRAIT_OBJECT`, D22) until
- * #478 took every glass object off them, and #500 took the tiles off
- * Today: only the card stands a lesson's object now.
- */
+const many = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 /**
- * The file: the lesson's glyph (`public/lessons/<id>.svg`,
- * scripts/draw-lesson-glyphs.mjs), one vector sharp at every size,
- * painted as a mask in its ground's ink (components/lessons/LessonGlyph).
- * An id that is no lesson's draws the house's object.
+ * The days in a row beside his tail, for somebody who cannot see it: the stripe at its
+ * tip is empty until today is spoken, and this says so. `held` when today's only
+ * recording is the one that has not been sent: it counts from when it was made.
  */
-export function objectSrc(id: string): string {
-  const lesson = lessonById(id);
-  return `/lessons/${lesson ? lesson.id : HOUSE_OBJECT}.svg`;
+export const daysWords = (run: number, today: boolean, held = false): string => `${many(run, "day")} in a row${today ? "" : held ? ". Today counts once it’s sent" : ", not yet today"}`;
+
+/** "0:31" */
+export const clock = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s)) % 60).padStart(2, "0")}`;
+
+/** Seconds spoken so far on this day, on the person's own calendar. Each as long as its own page says it is: cut to the second, and never rounded up. */
+export function spokenOn(rows: readonly { created_at: string; duration_s: number; scorable?: boolean | null }[], now: Date): number {
+  const today = dayKey(now);
+  return rows.filter((r) => isOnRecord(r) && dayKey(new Date(r.created_at)) === today).reduce((n, r) => n + Math.floor(r.duration_s || 0), 0);
 }
 
-/* ------------------------------------------------------------------ */
-/* The foot: the two numbers only Today holds (#500). */
-
-/*
- * Since #500 (Timothy, 18 Nov: "I don't fuck with all the cards on the
- * homepage") Today stands one box, the practice card. The five trait
- * tiles and the This week side left: each trait's latest reading is on
- * Lessons (`TraitNumber` under each trait's head), on You's trait sheet
- * (its reading and where it places you, in words) and in every
- * recording's Every number; the Index and the week's recordings are the
- * Log's. Two numbers have no other home, so they stay, as two figures
- * on the page's ground under the games: today's line (#281) and the
- * longest stretch with no filler (#254, #267). Each is one number and
- * one line in plain words (#483's two seconds): what it counts beside
- * it, what to do with it under it.
- */
+/* ---------------------------------------------------- what is left of today */
 
 /**
- * What a line counts, split where the figure stands: the noun for the
- * line under it, the rate beside the number. Joined, they are the
- * trait's own unit (content/traits.ts, held by lib/home.test.ts), so the
- * foot says what Lessons and the results say.
+ * What there is left to do today, which is what the record is lit for.
+ *
+ *   lit   there is something: a topic, and Talk on an orange label
+ *   done  there is not. The deck goes white, the label turns over to its paper side, and
+ *         no orange is left on the page. It is still a key, for one more
+ *   sign  a guest who has had the one recording that needs no account (lib/account-gate.ts):
+ *         what the record says is what it does, and it opens "Put your name on it"
  */
-export const LINE_WORDS: Record<TraitId, { noun: string; rate: string }> = {
-  pause: { noun: "pauses between sentences", rate: "a minute" },
-  fillers: { noun: "um or uh", rate: "in 100 words" },
-  repairs: { noun: "sentence restarts", rate: "in 100 words" },
-  pace: { noun: "words", rate: "a minute" },
-  range: { noun: "different words", rate: "in every 100" },
-};
+export type Left = "lit" | "done" | "sign";
 
+/** Two seconds short of a minute is a minute: that is a thumb, and not somebody who stopped early. */
+const NEAR_S = 2;
 /**
- * Today's line as the foot prints it (E24): whole from 10 up and one
- * decimal under it, keeping the decimal, so a line of 1.0 a minute reads
- * "1.0" and never "1". Never `fmtRaw`.
+ * One recording is a minute a day, however long it came to. Two or three are counted in
+ * what they came to (lib/daily-goal.ts). `saves` is a run that one more today would keep
+ * (lib/streak.ts repairState): as long as it would, the day is not done.
  */
-export function fmtLine(n: number): string {
-  if (!Number.isFinite(n)) return "0.0";
-  return n >= 10 ? String(Math.round(n)) : n.toFixed(1);
+export function leftToday({ signs = false, spoken, minutes = 1, saves = 0 }: { signs?: boolean; spoken: number; minutes?: number; saves?: number }): Left {
+  if (signs) return "sign";
+  return spoken > 0 && !saves && (minutes === 1 || spoken >= minutes * 60 - NEAR_S) ? "done" : "lit";
 }
 
-/** One of the foot's two figures: a number, what it counts, and one plain line. */
-export interface FootFigure {
-  /** Open or short: the line still to clear (the flag). Closed: cleared today (the check). None: nothing to show yet (a dash). */
-  state: "open" | "closed" | "none";
-  /** The number at its precision, Pace's zone as "130 to 160", or null for a dash. */
-  figure: string | null;
-  /** Beside the number, on its baseline: "a minute", "s". */
-  rate: string;
-  /** Under it, what to do with it or what it is, in words. */
-  label: string;
-  /** The figure as one sentence, for a screen reader. */
-  said: string;
-}
-
-/** The line's name, the head of its label. */
-export const LINE_NAME = "Today's line";
+/** "Explain what makes a good friend" is something to do, and "The best thing you own" is something to talk about. */
+const isTask = (shape: TopicShape) => shape === "explain" || shape === "pitch";
 
 /**
- * Today's line (#281) as a figure (#500): the number to beat over what
- * to do about it. "1.0 a minute" over "Today's line: more pauses
- * between sentences". It was a sentence in the wide tile ("Over 1.0
- * clears it.") beside the trait's own number, and a tile's worth of
- * context is gone with the tile, so the label names the measure. A
- * closed line shows the number that cleared it. Pace's line is a
- * distance from its zone, so it prints the zone and names the line
- * (never "Over 104", lib/challenge.ts). None under three readings.
+ * What stands over the topic. Before they have spoken it asks. Part of the way through two
+ * or three minutes it says how far, and somebody back after a gap is met, and never told how
+ * long it was. `seconds` is how long the first one they picked is, where that is not a minute
+ * (lib/welcome-steps.ts).
  */
-export function lineFigure(c: Challenge | null): FootFigure {
-  if (!c) {
-    const label = `${LINE_NAME}: 3 recordings set it`;
-    return { state: "none", figure: null, rate: "", label, said: `${label}.` };
-  }
-  const w = LINE_WORDS[c.trait];
-  if (c.today !== null && c.closed) {
-    const figure = fmtLine(c.today);
-    return {
-      state: "closed",
-      figure,
-      rate: w.rate,
-      label: `${LINE_NAME}, cleared`,
-      said: `${LINE_NAME}, cleared with ${figure} ${w.noun} ${w.rate}.`,
-    };
-  }
-  if (c.direction === "band") {
-    const band = NORMS[c.trait].band;
-    const zone = band ? `${band.lo} to ${band.hi}` : fmtLine(c.line);
-    const inside = band ? c.line >= band.lo && c.line <= band.hi : false;
-    /* "nearer it than 104" read cold as a riddle (#500 review): the zone
-       stands over the words, so "closer" needs no "it". */
-    const label = inside ? `${LINE_NAME}: stay inside it` : `${LINE_NAME}: closer than ${fmtLine(c.line)}`;
-    return {
-      state: "open",
-      figure: zone,
-      rate: `${w.noun} ${w.rate}`,
-      label,
-      said: inside
-        ? `${LINE_NAME}: stay inside ${zone} ${w.noun} ${w.rate}.`
-        : `${LINE_NAME}: nearer ${zone} ${w.noun} ${w.rate} than ${fmtLine(c.line)}.`,
-    };
-  }
-  const more = c.direction === "higher";
-  const figure = fmtLine(c.line);
+export function askLine({ shape, spoken = 0, minutes = 1, back = false, seconds = 60, saves = 0 }: { shape: TopicShape; spoken?: number; minutes?: number; back?: boolean; seconds?: number; saves?: number }): string {
+  if (saves > 0) return `One more keeps your ${many(saves, "day")}`;
+  if (spoken > 0) return `${clock(spoken)} of ${minutes}:00 so far`;
+  if (back) return isTask(shape) ? "There you are. A minute to" : "There you are. A minute about";
+  return isTask(shape) ? `Take ${asLong(seconds)} to` : `Talk for ${asLong(seconds)} about`;
+}
+const asLong = (seconds: number) => (seconds < 60 ? `${seconds} seconds` : "a minute");
+
+/**
+ * Where the topic was, once today is done: which groove of their record the newest one is, by its
+ * length. `null` is one that is made and not sent yet, so it is not on the record and nobody is told
+ * that it is. `quiet`: the support line has just come up for what they said, and nothing is counted
+ * at them.
+ */
+export const doneWords = (on: { seconds: number; groove: number } | null, { quiet = false } = {}): { title: string; line: string | null } => ({
+  title: "That’s today done",
+  line: quiet ? null : !on ? "It goes on the record once it’s sent." : `Your ${clock(on.seconds)} is groove ${on.groove} of ${PER_RECORD}.${on.groove === PER_RECORD ? " It’s gold now." : ""}`,
+});
+/** For whoever said Later. "Put your name on it" is the page behind this one (app/welcome/name) and is said there and nowhere else: a good line once, and by the fourth time a sales line. So this is the fact, and what it costs, which is nothing. */
+export const signWords = (): { title: string; line: string | null } => ({ title: "The next one needs an account", line: "It’s free, and it keeps your first one too." });
+
+/** What pressing the record does, for somebody who cannot see it. */
+export const talkLabel = (prompt: string, shape: TopicShape, seconds = 60) => (isTask(shape) ? `Talk for ${asLong(seconds)}: ${prompt}` : `Talk for ${asLong(seconds)} about: ${prompt}`);
+export const againLabel = (prompt: string, shape: TopicShape) => (isTask(shape) ? `One more, a minute: ${prompt}` : `One more, a minute about: ${prompt}`);
+export const signLabel = () => "Sign up: put your name on your record";
+
+/* ------------------------------------------------------ the row under the record */
+
+/**
+ * One thing at a time takes the row under the record, and this is the order.
+ *
+ *  unheard  one they made that nobody could be heard in, so today is still to do
+ *  waiting  a recording that has not been sent: it is only here until it is
+ *  kept     one they left part way, and it goes at midnight
+ *  failed   their record did not load, so nothing under this can be known
+ *  frozen   a day off covered a day (said by the load that spent it, once)
+ *  spent    they have had today's scores: they can talk anyway, and that is where it goes
+ *  offline  no network: the same
+ *  boss     the week's boss, on the first day they open Ethos in his week
+ *  today    what they said today, with a key that plays the ums in it
+ *  lessons  the lesson that is next, and the way to all of them
+ *
+ * `frozen` is only news, so it is read and not pressed: a chevron stands only where pressing
+ * goes to what the row says.
+ */
+export const ROW_ORDER = ["unheard", "waiting", "kept", "failed", "frozen", "spent", "offline", "boss", "today", "lessons"] as const;
+export type RowKind = (typeof ROW_ORDER)[number];
+export const rowOf = (on: Partial<Record<RowKind, boolean>>): RowKind => ROW_ORDER.find((k) => on[k]) ?? "lessons";
+
+export interface RowWords { title: string; line: string }
+
+/** The lesson the record opens next, by its name. How many there are is behind the row, and how far they are is on the record. */
+export function lessonWords(life: Pick<Life, "recordings" | "round" | "skills" | "next">): RowWords {
+  if (life.recordings && isWhole(life)) return { title: `All ${LESSONS.length} lessons done`, line: "The next one starts them again" };
+  return { title: life.next.lesson.title, line: life.recordings ? "Your next lesson" : "Your first lesson" };
+}
+
+/**
+ * On the day of a recording, how many ums are in it. The key beside it plays them, and the row itself
+ * opens the recording: what was in it, or, where there are truly fewer than in their very first, a
+ * minute as well as in all, how many there were in that. Nobody is told that there are more. `alone`
+ * when it is the only one today: with two, "today" would be both.
+ */
+export function todayWords(newest: Said, first: Said | null, alone: boolean): RowWords {
+  const n = newest.fillers?.length ?? 0, then = first && first.id !== newest.id ? (first.fillers?.length ?? 0) : 0;
+  const fewer = !!first && n < then && n / Math.max(1, newest.duration_s) < then / Math.max(1, first.duration_s);
+  return { title: `${n || "Not one"} ${markWord([newest], n || 1)} ${alone ? "today" : "last time"}`, line: fewer ? `${then} on day 1` : `Your ${clock(newest.duration_s)}, word for word` };
+}
+
+/** A day off was used: which day it was matters less than that the run held. */
+export const frozenWords = (days: number, run: number): RowWords => ({
+  title: days === 1 ? "You had a day off" : `You had ${days} days off`,
+  line: run > 1 ? `Still ${run} days` : "It’s covered",
+});
+
+/** The row goes to the microphone, because it says that they can. */
+export const spentWords = (): RowWords => ({ title: `You’ve had today’s ${DAILY_GRANT} scores`, line: "Talk anyway, it gets stars" });
+/** What a recording does with no network (scripts/check-offline.mjs holds that it is so), and the row opens the microphone. It only `sends` itself for somebody who has said yes to the two services (lib/ai-consent.ts `saidYes`). */
+export const offlineWords = (sends: boolean): RowWords => ({ title: "You’re offline, but talk anyway", line: sends ? "It sends itself when you’re online" : "It’s kept safe here" });
+/** The line has the way to ask again after it, but for somebody with no network: then it asks by itself once there is one. */
+export const failedWords = (online: boolean): RowWords => ({ title: "Your record didn’t load", line: online ? "It’s safe." : "It’s safe. It loads when you’re online." });
+/** One they left: that it is a recording, whose, and until when. */
+export const keptWords = (seconds: number): RowWords => ({ title: `Your ${clock(seconds)} recording is still here`, line: "Score it by midnight and it counts for today" });
+/** One that has not been sent: that it is safe, and what is so. Its key is in the Log, where this goes. */
+export function waitingWords(seconds: number | null, state: WaitingState): RowWords {
+  const line = { offline: "It sends itself when you’re online", send: "I’ll keep trying", sending: "Sending it now", failed: "It didn’t go through", consent: "It needs your yes before it can go" }[state];
+  return { title: `Your ${seconds === null ? "" : `${clock(seconds)} `}recording is safe`, line };
+}
+/** One the server heard nobody in. It is gone, and what it was about is still to say. */
+export const unheardWords = (seconds: number | null): RowWords => ({ title: seconds ? `I couldn’t hear your ${clock(seconds)}` : "I couldn’t hear that one", line: "Say it again and it counts" });
+/** The week's boss, on the first day they open Ethos in his week. What he is about is one name: a short one is never broken in two at the end of a line. */
+export const bossWords = (topic: string): RowWords => ({ title: `This week’s boss: ${topic.length > 18 ? topic : topic.replace(/ /g, "\u00a0")}`, line: "Read it, then beat him" });
+
+/* ------------------------------------------------------------- the shelf */
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** When a record was made, from its first recording to its last: "Aug", "Jan and Feb", "Nov to Feb", and the year once it is not this one. */
+export function whenOf(from: string, to: string, now: Date): string {
+  const [a, b] = [new Date(from), new Date(to)];
+  const span = (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth();
+  const year = b.getFullYear() === now.getFullYear() ? "" : ` ${b.getFullYear()}`;
+  return `${span ? `${MONTHS[a.getMonth()]} ${span === 1 ? "and" : "to"} ` : ""}${MONTHS[b.getMonth()]}${year}`;
+}
+
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+/** Whose a ring of the record is, for a finger that rests on it: the day it was made, and the skill it was for. One that was for none says what it was. */
+export function whoseWords(r: Pick<Filed, "created_at" | "lesson_id">, now: Date): { when: string; what: string } {
+  const d = new Date(r.created_at), on = (x: Date) => Date.UTC(x.getFullYear(), x.getMonth(), x.getDate());
+  const ago = Math.round((on(now) - on(d)) / 86_400_000), date = `${d.getDate()}\u00a0${MONTHS[d.getMonth()]}`;
+  const skill = skillFor(r.lesson_id);
   return {
-    state: "open",
-    figure,
-    rate: w.rate,
-    label: `${LINE_NAME}: ${more ? "more" : "fewer"} ${w.noun}`,
-    said: `${LINE_NAME}: ${more ? "over" : "under"} ${figure} ${w.noun} ${w.rate}.`,
+    when: ago === 0 ? "Today" : ago === 1 ? "Yesterday" : d.getFullYear() === now.getFullYear() ? `${DAYS[d.getDay()]} ${date}` : `${date} ${d.getFullYear()}`,
+    what: skill ? skillOf(skill).name : r.lesson_id?.startsWith("boss:") ? "The boss" : r.lesson_id?.startsWith("game:") ? "A game" : r.lesson_id === "hostile-take" ? "Hostile Q&A" : "A topic",
   };
 }
 
-/**
- * The clean run's name on Today (#495, #500): what it is, in words.
- * "Clean run" is also a badge on You that counts something else, and
- * "No-filler run" still asked what a run was.
- */
-export const RUN_NAME = "Longest with no filler";
-
-/**
- * The clean run (#254, #267) as a figure: the newest scored recording's
- * longest stretch with no filler, in whole seconds, over what it is. A
- * new best says so; the best itself left with the tile (#500). A take
- * too short to score is not a clean run: one word in 8s read "8s, of
- * 8s". None until a recording scores: the foot stands only once there
- * is a recording, so "none" is takes too short to score, and the label
- * asks for a longer one rather than a first.
- */
-export function runFigure(reps: (Pick<RepRow, "fillers" | "duration_s"> & SubstanceRow)[]): FootFigure {
-  const kept = reps.filter(measured);
-  if (kept.length === 0) {
-    const label = `${RUN_NAME}: a longer recording sets it`;
-    return { state: "none", figure: null, rate: "", label, said: `${label}.` };
-  }
-  const runs = kept.map((r) => longestCleanRun(r.fillers ?? [], r.duration_s).seconds);
-  const now = runs[runs.length - 1];
-  const earlier = runs.slice(0, -1);
-  const newBest = earlier.length > 0 && now >= Math.max(...earlier);
-  const s = Math.round(now);
-  const label = newBest ? `${RUN_NAME}, a new best` : `${RUN_NAME}, in your last recording`;
-  return { state: "open", figure: String(s), rate: "s", label, said: `${label}: ${s} seconds.` };
-}
-
-/* ------------------------------------------------------------------ */
-/* The greeting. */
-
-/** The name to greet: the first word of the profile's display name. */
-export function greetingName(raw: string | null | undefined): string | null {
-  const clean = cleanName(raw);
-  if (!clean) return null;
-  return clean.split(/\s+/)[0] ?? null;
-}
-
-/** The avatar coin's letter, or null for the neutral glyph. */
+/** The letter on somebody's picture, or null for the neutral one. */
 export function initialOf(name: string | null): string | null {
   if (!name) return null;
   const first = Array.from(name.trim())[0];
   return first ? first.toLocaleUpperCase() : null;
 }
 
-/* ------------------------------------------------------------------ */
-/* This week. */
+/* ------------------------------------------------------------- the day */
 
-const dayKey = (d: Date) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+/** The device's local day of an instant, "YYYY-MM-DD". */
+export const localDay = (at: Date): string => dayKey(at);
 
 /**
  * Whether Today's read was made on an earlier local day than `now`. A
  * phone locked on Today at 23:50 and woken at 08:00 resumes the page
  * without a reload, and it kept yesterday's date, its lit streak and
- * "One more" while the card moved to the new day under them.
+ * "One more" while the topic moved to the new day under them.
  */
 export function dayTurned(loadedAt: Date | null, now: Date): boolean {
   return loadedAt !== null && dayKey(loadedAt) !== dayKey(now);
 }
 
-/* ------------------------------------------------------------------ */
-/* Open straight into speaking (#431). */
-
-/**
- * No practice could be chosen (a failed read, a history with nothing
- * measured): a topic anyone can take, and the one Start opens, so the
- * card promises what the tap keeps.
- */
-export const FALLBACK_TOPIC_ID = "t2";
-
-/**
- * The columns a practice is chosen from: what `readTraitsFromRow` and
- * `measured` read. Its substance is 0037's three columns, or the
- * transcript on a row without them (#511, lib/rep-substance.ts).
- */
-export type PracticeRow = Pick<
-  RepRow,
-  "created_at" | "duration_s" | "wpm" | "filler_count" | "fillers" | "pauses" | "dimensions"
-> &
-  SubstanceRow;
-
-/**
- * Today's practice: the one selector (#268) on the newest measured
- * recording before today, so the card, today's line, the wide tile and
- * now the reminder name one topic. The pool is the person's (#489):
- * this phone's answers on Today and in the command menu, the account's
- * in the reminder, the same answers once synced.
- */
-export function todaysPractice(history: PracticeRow[], now: Date, pool: Pool): Chosen | null {
-  const row = practiceRow(history, now);
-  return row ? choosePractice(readTraitsFromRow(row), now, pool) : null;
-}
-
-/**
- * Where a practice opens: the topic and tactic the card printed (E52)
- * in the colour it wore (D50), with no practice the fallback topic in
- * the house's blue. `ready` on a day not yet spoken: the recording
- * screen opens on the topic, one tactic and Record.
- */
-export function practiceHref(
-  chosen: Chosen | null,
-  opts: { mods?: string[]; ready?: boolean } = {}
-): string {
-  return repHref({
-    topic: chosen?.item.topicId ?? FALLBACK_TOPIC_ID,
-    item: chosen?.item.id,
-    mods: opts.mods,
-    trait: chosen?.trait ?? "pause",
-    ready: opts.ready,
-  });
-}
-
-/** The device's local day of an instant, "YYYY-MM-DD". */
-export function localDay(at: Date): string {
-  return dayKey(at);
-}
-
 /** The local day of the newest recording, or null with none. */
-export function lastSpokeOn(rows: { created_at: string }[]): string | null {
+export function lastSpokeOn(rows: readonly { created_at: string }[]): string | null {
   let newest = -Infinity;
   for (const r of rows) newest = Math.max(newest, Date.parse(r.created_at));
   return Number.isFinite(newest) ? dayKey(new Date(newest)) : null;
@@ -340,10 +239,10 @@ function daysFrom(a: string, b: string): number {
 /**
  * The day, from the local day of the newest recording: spoken today,
  * open, or open after a break. A break is a last recording two or more
- * days before today, so one missed day (the day the flame falls to 0)
- * counts, and so does four days away: that is when a welcome is needed
- * most (fresh start, Dai, Milkman and Riis 2014). The gap is never put
- * into words; this says only whether to welcome.
+ * days before today, so one missed day (the day the run ends) counts, and
+ * so does four days away: that is when a welcome is needed most (fresh
+ * start, Dai, Milkman and Riis 2014). The gap is never put into words;
+ * this says only whether to welcome.
  */
 export function dayOf(lastDay: string | null, now: Date = new Date()): "none" | "spoken" | "open" | "back" {
   if (!lastDay) return "none";
@@ -352,25 +251,39 @@ export function dayOf(lastDay: string | null, now: Date = new Date()): "none" | 
   return gap >= 2 ? "back" : "open";
 }
 
+/* ------------------------------------------------------------- where Talk goes */
+
+/** What the next recording is worked out from, besides the recordings: this phone's answers on Today and in the command menu, the account's in a reminder. The same answers, once synced. */
+export interface Who {
+  pool: Pool;
+  /** the skill they said they notice first */
+  focus: TraitId | null;
+  /** what they said they want to be able to do */
+  goal?: Goal | null;
+  /** the skills from the one that needs most, off their newest measured recording */
+  weakest?: readonly TraitId[];
+}
+
+/** A recording that could be made now: what it asks, and where it opens. The record on Today, a lesson in its sheet, the command menu and the reminders all get theirs here. */
+export function talkNow(next: Life["next"], rows: readonly Filed[], now: Date, { pool, swap, goal }: { pool: Pool; swap?: string | null; goal?: Goal | null }): { talk: Talk; href: string } {
+  const talk = talkOf(next, { pool, last: lastTopicOf(rows, pool), swap, asks: cameFor(goal, rows, now, pool) });
+  return { talk, href: talkHref(talk, { ready: dayOf(lastSpokeOn(rows), now) !== "spoken", first: rows.length === 0 }) };
+}
+
 /**
- * The address a reminder opens (#431): Today's own practice, the one
- * Today's Start opens, ready to record. It used to be bare /rep, the
- * demoted road's rotation, so every reminder opened a different topic
- * from Today's and filed the take against the road's. With no
- * recording yet it is Today, which knows day one's lesson.
+ * The address the record opens on Today, and so the one a reminder and the command
+ * menu open. With no recording yet it is Today itself, where the first one starts.
  */
-export function todayHref(history: PracticeRow[], now: Date, pool: Pool): string {
-  if (history.length === 0) return "/";
-  const spoken = dayOf(lastSpokeOn(history), now) === "spoken";
-  return practiceHref(todaysPractice(history, now, pool), { ready: !spoken });
+export function todayHref(rows: readonly Filed[], now: Date, { pool, focus, weakest, goal }: Who): string {
+  return rows.length === 0 ? "/" : talkNow(lifeOf(rows, { focus, weakest }).next, rows, now, { pool, goal }).href;
 }
 
 /**
  * An instant as it reads on a wall clock `tzOffset` minutes behind UTC
  * (`Date.getTimezoneOffset`'s sign, as push_subscriptions stores it):
  * a Date whose LOCAL fields are that wall clock's, wherever this runs.
- * The selector reads local days (the person's own calendar, #77), so the
- * server hands it the subscriber's.
+ * The day is the person's own calendar's (#77), so the server hands it
+ * the subscriber's.
  */
 export function onWall(at: Date, tzOffset: number): Date {
   const s = new Date(at.getTime() - tzOffset * 60_000);
@@ -385,94 +298,8 @@ export function onWall(at: Date, tzOffset: number): Date {
   );
 }
 
-/** `todayHref` on a subscriber's calendar and in their pool, for the server's reminder. */
-export function todayHrefOn(history: PracticeRow[], now: Date, tzOffset: number, pool: Pool): string {
-  const wall = history.map((r) => ({
-    ...r,
-    created_at: onWall(new Date(r.created_at), tzOffset).toISOString(),
-  }));
-  return todayHref(wall, onWall(now, tzOffset), pool);
-}
-
-/**
- * What the card shows (#431). Someone who opens Today and has not
- * spoken stays about seven seconds and leaves without tapping Start
- * (the test, 8 Nov: a median of 6.7s), so on an open day the card is
- * one decision: the topic, what it costs, one full-width Start, and a
- * way to another topic as a link under it. The trait chip, the tactic
- * and the difficulty glyph are a second take's tools, and stay on "One
- * more"; the tactic moves to the recording screen as its one line. The
- * difficulty glyph stays for someone who turned one up this week, whose
- * first take uses it.
- */
-export interface CardFace {
-  /** "Welcome back" in "Today's practice"'s place after a break (#430 review). */
-  lead: "Your first recording" | "Today's practice" | "Welcome back" | "One more";
-  /** The trait chip and the tactic beside the object. */
-  tactic: boolean;
-  /** "About 60 seconds" beside the object. */
-  cost: boolean;
-  /** Spin as the glyph beside Start, or as "Another topic" under a full-width Start. */
-  spin: "glyph" | "link";
-  /** The difficulty glyph beside Start. */
-  mods: boolean;
-  /** Start opens the recording screen ready to record. */
-  ready: boolean;
-}
-
-export function cardFace(day: { dayOne: boolean; spokeToday: boolean; usedMods: boolean; back?: boolean }): CardFace {
-  if (day.dayOne) {
-    return { lead: "Your first recording", tactic: false, cost: false, spin: "glyph", mods: true, ready: false };
-  }
-  if (day.spokeToday) {
-    return { lead: "One more", tactic: true, cost: false, spin: "glyph", mods: true, ready: false };
-  }
-  return {
-    lead: day.back ? "Welcome back" : "Today's practice",
-    tactic: false,
-    cost: true,
-    spin: "link",
-    mods: day.usedMods,
-    ready: true,
-  };
-}
-
-/** A take with difficulty turned up in the last seven days. */
-export function usedModsLately(reps: Pick<RepRow, "created_at" | "mods">[], now: Date = new Date()): boolean {
-  const since = now.getTime() - 7 * 86_400_000;
-  return reps.some((r) => (r.mods?.length ?? 0) > 0 && Date.parse(r.created_at) >= since);
-}
-
-/**
- * What the day's take costs, from the person's own takes: the median
- * length of their last seven measured practice recordings, to the
- * nearest ten seconds, 30 to 90 (the daily cap). Under three, 60: the
- * daily take's middle. A number from their own recordings, not a promise.
- */
-export function aboutSeconds(reps: (Pick<RepRow, "duration_s" | "lesson_id" | "mode"> & SubstanceRow)[]): number {
-  const takes = reps
-    .filter((r) => r.mode === "daily" && !(r.lesson_id ?? "").startsWith("game:") && measured(r))
-    .slice(-7)
-    .map((r) => r.duration_s)
-    .sort((a, b) => a - b);
-  if (takes.length < 3) return 60;
-  const mid = takes.length / 2;
-  const median = takes.length % 2 ? takes[Math.floor(mid)] : (takes[mid - 1] + takes[mid]) / 2;
-  return Math.min(90, Math.max(30, Math.round(median / 10) * 10));
-}
-
-export function costLine(seconds: number): string {
-  return `About ${seconds} seconds`;
-}
-
-/**
- * The greeting (#393): "Hi, Timothy", every day. `short` is what the
- * title shows when the whole line cannot hold one line at 26px: the name
- * alone. With no name the tab's own "Today". A return after a break is
- * welcomed on the card's lead instead (`cardFace`, #430 review): in the
- * title "Welcome back, Timothy" set smaller than "Hi, Timothy" and never
- * kept the name, and a tester's eyebrow must stay the test's day.
- */
-export function greeting(name: string | null): { full: string; short: string | null } {
-  return name ? { full: `Hi, ${name}`, short: name } : { full: "Today", short: null };
+/** `todayHref` on a subscriber's calendar, for the server's reminder. */
+export function todayHrefOn(rows: readonly Filed[], now: Date, tzOffset: number, who: Who): string {
+  const wall = rows.map((r) => ({ ...r, created_at: onWall(new Date(r.created_at), tzOffset).toISOString() }));
+  return todayHref(wall, onWall(now, tzOffset), who);
 }

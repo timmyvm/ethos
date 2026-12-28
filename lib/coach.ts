@@ -44,7 +44,7 @@ const DimensionsSchema = z.object({
  * as before. It is null when the coach said none or the upgrade was
  * dropped (DECISIONS #429).
  */
-export const CoachOutputSchema = z.object({
+const CoachOutputSchema = z.object({
   focus: z.string().min(4).max(160),
   strength: z.string().min(4).max(160),
   supply: z
@@ -66,7 +66,7 @@ export type CoachOutput = z.infer<typeof CoachOutputSchema>;
  * upgrade is never a schema retry, because it is the one field the take
  * can do without.
  */
-export const CoachReplySchema = CoachOutputSchema.extend({ supply: z.unknown().optional() });
+const CoachReplySchema = CoachOutputSchema.extend({ supply: z.unknown().optional() });
 
 const DIMENSION_JSON = {
   type: "object",

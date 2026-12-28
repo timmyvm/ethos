@@ -210,11 +210,11 @@ describe("what is booked", () => {
     expect(plan.map((p) => p.day)).toContain("2026-10-05");
   });
 
-  it("says the server's words: the day's title naming the hour, and the last take's number", () => {
+  it("says the server's words: the day's title, and the last take's number", () => {
     const last = { fillers: 4, seconds: 62 };
     const plan = planReminders({ hour: 12, ...QUIET, now: now(), spokeOn: null, last });
     for (const p of plan) {
-      expect(p.title).toBe(titleFor(12, p.day));
+      expect(p.title).toBe(titleFor(p.day));
       expect(p.body).toBe(takeLine(last));
       expect(`${p.title} ${p.body}`).not.toMatch(/—|–|streak|don't lose|tonight/i);
     }
@@ -314,7 +314,7 @@ describe("the phone's booking", () => {
     ];
     await reschedule({ now: new Date(2026, 11, 15, 10, 0) });
     const n = booked()[0] as unknown as { body: string };
-    expect(n.body).toBe("Last time: 4 fillers in 62 seconds. Fancy 3?");
+    expect(n.body).toBe("Last time: 4 ums and likes in 62 seconds. Fancy 3?");
   });
 
   it("falls back to the phone's hint when the read fails", async () => {
@@ -449,7 +449,7 @@ describe("the trial reminder's date and words", () => {
     const n = trialNotification({ end: END(), cancelBy: CANCEL_BY(), now: BOUGHT() });
     expect(n).not.toBeNull();
     expect(n?.id).toBe(TRIAL_ID);
-    expect(n?.title).toBe("Demos checked the calendar");
+    expect(n?.title).toBe("I checked the calendar");
     expect(n?.body).toBe("Your free trial of Ethos Premium ends Sat 26 Dec.");
     expect(n?.schedule.at).toEqual(new Date(2026, 11, 24, 9, 0));
     expect(n?.sound).toBeTruthy();

@@ -4,7 +4,6 @@ import type { LadderRow } from "./ladder";
 import type { GameRound } from "./round";
 import {
   bestLine,
-  bestParts,
   chainAt,
   cutInDue,
   firedCutIns,
@@ -13,7 +12,6 @@ import {
   nextCutIn,
   pickLine,
   planCutIns,
-  xpLabel,
   type CutInPlan,
 } from "./round-live";
 
@@ -172,52 +170,27 @@ describe("the best before Record (M4)", () => {
 
   it("says each game's best in its own unit", () => {
     expect(bestLine({ game: "qa", level: 2, best: 31.4, chain: 0 })).toBe(
-      "Your best at level 2: 31s clean after the cut-in."
+      "Your best: 31\u00a0seconds without an um after I cut in."
     );
     expect(bestLine({ game: "qa", level: 1, best: 4.24, chain: 0 })).toBe(
-      "Your best at level 1: 4.2s clean after the cut-in."
+      "Your best: 4.2\u00a0seconds without an um after I cut in."
     );
     expect(bestLine({ game: "rush", level: 2, best: 4, chain: 2 })).toBe(
-      "Your best at level 2: 4 landed in a row. You're on 2."
+      "Your best: 4 in a row. You’re on 2."
     );
     expect(bestLine({ game: "rush", level: 3, best: 4, chain: 0 })).toBe(
-      "Your best at level 3: 4 landed in a row."
+      "Your best: 4 in a row."
     );
     expect(bestLine({ game: "interview", level: 2, best: 712, chain: 0 })).toBe(
-      "Your best at level 2: 712."
+      "Your best score: 712."
     );
-  });
-
-  it("splits the best for the plaque, the number on its own", () => {
-    expect(bestParts({ game: "qa", level: 2, best: 31.4, chain: 0 })).toEqual({
-      head: "Your best at level 2",
-      value: "31s",
-      rest: "clean after the cut-in",
-      note: null,
-    });
-    expect(bestParts({ game: "qa", level: 1, best: 4.24, chain: 0 })?.value).toBe("4.2s");
-    expect(bestParts({ game: "rush", level: 2, best: 4, chain: 2 })).toEqual({
-      head: "Your best at level 2",
-      value: "4",
-      rest: "landed in a row",
-      note: "You're on 2.",
-    });
-    expect(bestParts({ game: "rush", level: 3, best: 4, chain: 0 })?.note).toBeNull();
-    expect(bestParts({ game: "interview", level: 2, best: 712, chain: 0 })).toEqual({
-      head: "Your best at level 2",
-      value: "712",
-      rest: "Ethos",
-      note: null,
-    });
-    expect(bestParts({ game: "qa", level: 2, best: null, chain: 0 })).toBeNull();
-    expect(bestParts(null)).toBeNull();
   });
 
   it("says nothing until a best exists at this level", () => {
     const rows = [qaRow(1, 1, 22), qaRow(2, 1, null)];
     expect(bestLine(gameBestSnapshot(rows, "qa", 2))).toBeNull();
     expect(bestLine(gameBestSnapshot(rows, "qa", 1))).toBe(
-      "Your best at level 1: 22s clean after the cut-in."
+      "Your best: 22\u00a0seconds without an um after I cut in."
     );
     expect(bestLine(null)).toBeNull();
   });
@@ -240,11 +213,5 @@ describe("the level control", () => {
     expect(levelChoices(1)).toEqual([1]);
     expect(levelChoices(2)).toEqual([1, 2]);
     expect(levelChoices(3)).toEqual([1, 2, 3]);
-  });
-
-  it("names the XP a level pays, and nothing at x1", () => {
-    expect(xpLabel(2.5)).toBe("×2.5 XP");
-    expect(xpLabel(1.88)).toBe("×1.88 XP");
-    expect(xpLabel(1)).toBeNull();
   });
 });

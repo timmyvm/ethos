@@ -93,7 +93,7 @@ describe("deleting every recording", () => {
     db.state.fail.push({ table: "reps", op: "select", error: { code: "XX000", message: "down" } });
     const res = await del("tok_owner");
     expect(res.status).toBe(502);
-    expect((await res.json()).error).toMatch(/Nothing was deleted/);
+    expect((await res.json()).error).toBe("Your recordings didn’t load, so nothing was deleted. Try again in a minute.");
     expect(repsOf(OWNER).length).toBe(3);
     expect(db.state.removedAudio).toEqual([]);
   });

@@ -9,7 +9,7 @@
  *
  * Every premium gate in the app reads `isUnlocked()` or `limit()`.
  */
-export const EVERYTHING_FREE = false;
+const EVERYTHING_FREE = false;
 
 /**
  * Is this account entitled to premium surfaces? The stored flag

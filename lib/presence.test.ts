@@ -134,7 +134,7 @@ describe("a composed speaker", () => {
 
 describe("looking down", () => {
   /**
-   * The one that matters: scoring the eye line against the rep's own
+   * The one that matters: scoring the eye line against the recording's own
    * median would hand someone who stared at their desk for ninety
    * seconds a perfect 100%. The floor is absolute for that reason.
    */

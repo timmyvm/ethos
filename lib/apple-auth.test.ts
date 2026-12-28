@@ -12,6 +12,8 @@ type Err = { message: string; code?: string; status?: number };
 
 const fake = vi.hoisted(() => ({
   session: null as null | { access_token: string; user: Record<string, unknown> },
+  /** the session is here and could not be read: its token had run out, and nobody answered */
+  unread: null as null | { name: string; message: string; status: number },
   signInError: null as null | Err,
   linkError: null as null | Err,
   profileName: null as null | string,
@@ -30,7 +32,7 @@ vi.mock("./supabase-browser", () => {
     user_metadata: {},
   });
   const auth = {
-    getSession: async () => ({ data: { session: fake.session } }),
+    getSession: async () => ({ data: { session: fake.unread ? null : fake.session }, error: fake.unread }),
     signInWithIdToken: async (args: unknown) => {
       fake.calls.push({ call: "signInWithIdToken", args });
       if (fake.signInError) return { data: { user: null, session: null }, error: fake.signInError };
@@ -70,15 +72,9 @@ vi.mock("./client-data", () => ({
   },
 }));
 
-vi.mock("./tester-client", () => ({
-  testerCarryToken: async () => null,
-  carryTesting: async () => false,
-}));
-
 import {
   APPLE_PLUGIN,
   appSocialSignIn,
-  appleNameOf,
   appleNames,
   appleSignInAvailable,
   appleSignInHere,
@@ -89,7 +85,6 @@ import {
   setApplePluginLoaderForTests,
   sha256Hex,
   signInWithApple,
-  storedAppleName,
   type AppleAnswer,
 } from "./apple-auth";
 import { APPLE_LINES, humanise } from "./auth";
@@ -271,6 +266,16 @@ describe("which door the token goes through", () => {
     expect(fake.calls.map((c) => c.call)).toContain("signInWithIdToken");
   });
 
+  it("no door at all where the session cannot be read: a sign-in would be written over a guest and what they recorded", async () => {
+    inApp();
+    vi.stubGlobal("navigator", { userAgent: "x", onLine: false });
+    fake.session = { access_token: "guest-token", user: { id: "u-guest", is_anonymous: true } };
+    fake.unread = { name: "AuthRetryableFetchError", message: "Load failed", status: 0 };
+    for (const mode of ["signup", "signin"] as const) expect(await signInWithApple(mode)).toEqual({ status: "failed", error: "You’re offline. Connect, then try again." });
+    fake.unread = null;
+    expect(fake.calls).toEqual([]);
+  });
+
   it("sends the code to the token route with the new session, right after", async () => {
     inApp();
     await signInWithApple("signin");
@@ -293,7 +298,7 @@ describe("the name Apple gives on the first authorization", () => {
   it("is saved on the account, as the display name when there is none, and as the introduction's answer", async () => {
     const store = inApp();
     const r = await signInWithApple("signin");
-    expect(r).toMatchObject({ status: "signedIn", named: true });
+    expect(r).toMatchObject({ status: "signedIn" });
     expect(fake.calls.find((c) => c.call === "updateUser")?.args).toEqual({ data: { full_name: "Sam Rivera", given_name: "Sam" } });
     expect(fake.calls.filter((c) => c.call === "updateDisplayName").map((c) => c.args)).toEqual(["Sam"]);
     expect(JSON.parse(store.get("ethos.onboarding") ?? "{}").answers.name).toBe("Sam");
@@ -312,25 +317,12 @@ describe("the name Apple gives on the first authorization", () => {
     inApp();
     pluginAnswer = async () => ({ identityToken: "eyJ.token.sig", authorizationCode: "c0de", user: "001.apple" });
     const r = await signInWithApple("signin");
-    expect(r).toMatchObject({ status: "signedIn", named: false });
+    expect(r).toMatchObject({ status: "signedIn" });
     expect(fake.calls.some((c) => c.call === "updateUser" || c.call === "updateDisplayName")).toBe(false);
   });
 
-  it("is read back off the account for the introduction, Apple accounts only", () => {
-    const apple = { is_anonymous: false, identities: [{ provider: "apple" }], user_metadata: { given_name: "Sam", full_name: "Sam Rivera" } };
-    expect(appleNameOf(apple)).toBe("Sam");
-    expect(appleNameOf({ ...apple, user_metadata: { full_name: "Sam Rivera" } })).toBe("Sam");
-    expect(appleNameOf({ ...apple, user_metadata: {} })).toBeNull();
-    expect(appleNameOf({ ...apple, identities: [{ provider: "google" }] })).toBeNull();
-    expect(appleNameOf({ ...apple, is_anonymous: true })).toBeNull();
+  it("is a given name alone where that is all there is", () => {
     expect(appleNames({ givenName: "Sam", familyName: null })).toEqual({ given: "Sam", full: "Sam" });
-  });
-
-  it("is read from the session this browser holds, with no call", () => {
-    const store = inApp();
-    expect(storedAppleName()).toBeNull();
-    store.set("sb-ref-auth-token", JSON.stringify({ access_token: "t", user: { is_anonymous: false, identities: [{ provider: "apple" }], user_metadata: { given_name: "Sam" } } }));
-    expect(storedAppleName()).toBe("Sam");
   });
 });
 
@@ -350,16 +342,25 @@ describe("the other answers, as lines", () => {
     const r = await signInWithApple("signin");
     expect(r.status).toBe("failed");
     expect(r.status === "failed" && r.error).toMatch(/Apple Account in Settings/);
-    expect(pluginLine("apple_not_interactive")).toBe("Sign in with Apple didn't open. Try again.");
+    expect(pluginLine("apple_not_interactive")).toBe("Sign in with Apple didn’t open. Try again.");
     expect(pluginLine("apple_failed")).toBe(APPLE_LINES.failed);
     expect(pluginLine("apple_busy")).toBeNull();
   });
 
-  it("an Apple Account that is another Ethos account's: the line says so, and marks it taken", async () => {
+  it("an Apple Account that has Ethos already is signed in to, with the token it has just given and no second sheet", async () => {
     inApp();
     fake.session = { access_token: "guest-token", user: { id: "u-guest", is_anonymous: true } };
     fake.linkError = { message: "Identity is already linked to another user", code: "identity_already_exists", status: 422 };
-    expect(await signInWithApple("signup")).toEqual({ status: "failed", error: APPLE_LINES.taken, taken: true });
+    expect(await signInWithApple("signup")).toMatchObject({ status: "signedIn", linked: false });
+    const [link, sign] = [fake.calls.find((c) => c.call === "linkIdentity"), fake.calls.find((c) => c.call === "signInWithIdToken")];
+    expect(sign!.args).toEqual(link!.args);
+  });
+  it("and one that could not be linked for any other reason is not signed in to: that would make a new account", async () => {
+    inApp();
+    fake.session = { access_token: "guest-token", user: { id: "u-guest", is_anonymous: true } };
+    fake.linkError = { message: "Manual linking is disabled", status: 422 };
+    expect(await signInWithApple("signup")).toEqual({ status: "failed", error: APPLE_LINES.manualLinking });
+    expect(fake.calls.some((c) => c.call === "signInWithIdToken")).toBe(false);
   });
 
   it("humanise's Apple lines, and Google's left as they were", () => {

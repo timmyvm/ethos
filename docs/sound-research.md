@@ -1,5 +1,7 @@
 # Celebration sound — the research pass
 
+> Written for the look before 23 December 2026. DESIGN.md is the one to follow. The research still holds; what it became is `lib/sound-recipes.ts`, played by `lib/sound.ts` (`lib/sfx.ts` below is gone).
+
 Done 12 Aug 2026, one focused pass per the CLAUDE.md protocol, after
 DECISIONS #138 locked the placement (one chime, at the streak
 celebration, never while the mic is hot). This pass calibrated the

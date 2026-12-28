@@ -89,7 +89,7 @@ describe("every recorder whose take leaves the phone records speech", () => {
 
   it("the daily take and Hostile are made by speechRecorder", () => {
     expect(src("app/rep/page.tsx")).toMatch(/const recorder = speechRecorder\(audioOnly\);/);
-    expect(src("app/hostile/page.tsx")).toMatch(/const recorder = speechRecorder\(stream\);/);
+    expect(src("components/hostile/use-take.ts")).toMatch(/const recorder = speechRecorder\(stream\);/);
   });
 
   it("the only other recorder is the take's local video, which never leaves the phone", () => {

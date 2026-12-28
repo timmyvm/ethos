@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { GOING_EVENT } from "./going";
 
 /**
  * How long a read stands before a return to the app asks again. Coming
@@ -29,8 +30,10 @@ export function revalidateDue(input: {
 /**
  * The other half of stale-while-revalidate (lib/held.ts, #433): a screen
  * left open reads again, behind what it shows, when the app is looked at
- * again after a while and when the network comes back. `read` is the
- * screen's own quiet read: it never puts a skeleton over what is drawn.
+ * again after a while and when the network comes back, and when a
+ * recording they deleted has gone, or is back because the server would not
+ * (lib/going.ts). `read` is the screen's own quiet read: it never puts a
+ * skeleton over what is drawn.
  */
 export function useRevalidate(read: () => void, gapMs: number = REVALIDATE_GAP_MS): void {
   const fn = useRef(read);
@@ -48,13 +51,16 @@ export function useRevalidate(read: () => void, gapMs: number = REVALIDATE_GAP_M
     };
     const onShown = () => ask(false);
     const onOnline = () => ask(true);
+    const onGoing = () => { lastAt = Date.now(); fn.current(); };
     document.addEventListener("visibilitychange", onShown);
     window.addEventListener("focus", onShown);
     window.addEventListener("online", onOnline);
+    window.addEventListener(GOING_EVENT, onGoing);
     return () => {
       document.removeEventListener("visibilitychange", onShown);
       window.removeEventListener("focus", onShown);
       window.removeEventListener("online", onOnline);
+      window.removeEventListener(GOING_EVENT, onGoing);
     };
   }, [gapMs]);
 }

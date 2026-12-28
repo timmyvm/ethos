@@ -9,7 +9,7 @@
  * may only export its handlers and Next's segment config: any other export
  * fails `next build` (`lib/route-exports.test.ts` holds that).
  */
-export const RECORDED_AT_SLACK_MS = 72 * 3_600_000;
+const RECORDED_AT_SLACK_MS = 72 * 3_600_000;
 
 export function spokenAt(v: FormDataEntryValue | null, nowMs = Date.now()): Date | null {
   const n = Number(v);

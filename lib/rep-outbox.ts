@@ -7,7 +7,7 @@
  * on the recording screen) survives a failed request but not a closed
  * tab, so the blob goes into IndexedDB the moment recording stops,
  * BEFORE the first upload attempt, and leaves only when /api/analyze
- * answers with a stored rep id. Anything still here on the next visit
+ * answers with a stored recording id. Anything still here on the next visit
  * is re-sent quietly in the background (components/OutboxRetry.tsx).
  *
  * Native IndexedDB only, no wrapper library. Every call degrades to a
@@ -15,10 +15,14 @@
  * product's floor is the old behavior, never a crash.
  */
 
-import { aiConsentHere, askAiConsent, deviceConsentHeaders, isAiConsentRefusal } from "./ai-consent";
+import { markScored } from "./account-gate";
+import { AI_CONSENT_STATUS, aiConsentHere, askAiConsent, deviceConsentHeaders, isAiConsentRefusal, waitsForYes } from "./ai-consent";
 import { STREAM_TYPE, readAnalyze, type AnalyzeEvent } from "./analyze-stream";
 import { parseEnvelope } from "./envelope";
 import { forgetRecordings } from "./held";
+import { phoneToken, phoneUser } from "./phone-session";
+import { openStore } from "./store";
+import { supabaseBrowser } from "./supabase-browser";
 
 export interface OutboxRep {
   /** Client-generated: `<timestamp>-<lessonId>-<random>`. */
@@ -83,18 +87,20 @@ export const SILENT_SEND_MS = 90_000;
 // ---- The ladder the wait reads (the premium-states plan, S4) -------------
 
 /** Where a watched send is on its ladder: what the scoring wait says. */
-export interface Ladder {
+interface Ladder {
   /** The try on now, or the last one made, from 0. */
   attempt: number;
   /** How many tries this send has in all. */
   tries: number;
   /** When the next try goes, while the ladder waits for it; null otherwise. */
   nextAt: number | null;
+  /** What the last try came to: the server's own answer, or 0 where nobody answered, which may as well have been their signal. */
+  status: number;
   /** A request is out now. */
   sending: boolean;
 }
 
-const LADDER_IDLE: Ladder = { attempt: 0, tries: RETRY_DELAYS_MS.length + 1, nextAt: null, sending: false };
+const LADDER_IDLE: Ladder = { attempt: 0, tries: RETRY_DELAYS_MS.length + 1, nextAt: null, status: 0, sending: false };
 let ladderNow: Ladder = LADDER_IDLE;
 const ladderHeard = new Set<() => void>();
 /** Ends the wait for the next try, while one runs. */
@@ -111,8 +117,8 @@ function setLadder(next: Partial<Ladder>): void {
  * The recorder's ladder, as a store a screen can read
  * (`useSyncExternalStore(ladder.subscribe, ladder.get)`): the try on
  * now, how many there are, when the next goes, and whether one is out.
- * Only a watched send (one that reads the stages, the recorder's) moves
- * it: the background flush, an upload and a Hostile round leave it be.
+ * Only a watched send (one that reads the stages: the recorder's and an
+ * upload's) moves it: the background flush and a Hostile round leave it be.
  * `skip` is Send now: the wait ends and the next try goes at once.
  */
 export const ladder = {
@@ -166,16 +172,22 @@ export const LANDED_EVENT = "ethos:outbox-landed";
 /** Said when a held take is let go for good (the server will never take it). */
 export const DROPPED_EVENT = "ethos:outbox-dropped";
 
-/** A held take that landed, or was let go, as the toast says it. */
+/** A held take that landed, or was let go, as the strip says it (lib/landed.ts). */
 export interface Landing {
   /** The outbox id (the take's key). */
   id: string | null;
   /** The stored recording; null for a take let go. */
   repId: string | null;
+  /** What it was filed as (lib/lesson-progress.ts), which is what it was about. */
+  lessonId?: string | null;
   /** The take's length from its envelope (samples over rate); null when it carried none. */
   seconds: number | null;
+  /** When it was spoken (ms), or null for one that never said. */
+  recordedAt: number | null;
   /** Its Ethos score; null when it has none (too short, capped, or let go). */
   ethosIndex: number | null;
+  /** How many words were heard in it, which is why a short one has no score; null where the answer does not say. */
+  words: number | null;
   /** Let go: the route will never take it. */
   dropped?: boolean;
   /** Let go because no speech was heard in it. */
@@ -187,11 +199,21 @@ export interface Landing {
 const LANDING_KEEP_MS = 10 * 60_000;
 let landings: Landing[] = [];
 
-/** The take's length, from the envelope it was sent with: samples over rate, whole seconds. */
+/**
+ * The take's length, from the envelope it was sent with: samples over rate, whole seconds, as the
+ * recorder's clock had them when it stopped (0:10 until it is 0:11, so one recording is as long on
+ * every screen). Two samples may still have been on their way, and a full minute is a minute.
+ */
 export function envelopeSeconds(raw: string | null | undefined): number | null {
   const env = parseEnvelope(raw ?? null);
   if (!env || env.rate <= 0) return null;
-  return Math.round(env.levels.length / env.rate);
+  return Math.floor((env.levels.length + 2) / env.rate);
+}
+
+/** When it was spoken: its own `recordedAt`, which every send carries (`replayForm`). */
+function spokenAt(form: FormData): number | null {
+  const at = Number(form.get("recordedAt"));
+  return Number.isFinite(at) && at > 0 ? at : null;
 }
 
 function announce(name: string, landing: Landing): void {
@@ -207,12 +229,16 @@ function announce(name: string, landing: Landing): void {
 
 /** A held take landed: the toast says so once, on the screen the person is on or the next Today or Log. */
 export function reportLanded(form: FormData, data: unknown): void {
-  const body = (data ?? {}) as { repId?: unknown; ethosIndex?: unknown };
+  const body = (data ?? {}) as { repId?: unknown; ethosIndex?: unknown; metrics?: { wordCount?: unknown } | null };
+  const words = body.metrics?.wordCount;
   announce(LANDED_EVENT, {
     id: typeof form.get("clientId") === "string" ? (form.get("clientId") as string) : null,
     repId: typeof body.repId === "string" ? body.repId : null,
+    lessonId: form.get("lessonId") as string | null,
     seconds: envelopeSeconds(form.get("envelope") as string | null),
+    recordedAt: spokenAt(form),
     ethosIndex: typeof body.ethosIndex === "number" ? body.ethosIndex : null,
+    words: typeof words === "number" ? words : null,
     at: Date.now(),
   });
 }
@@ -222,39 +248,15 @@ export function reportDropped(form: FormData, data: unknown): void {
   announce(DROPPED_EVENT, {
     id: typeof form.get("clientId") === "string" ? (form.get("clientId") as string) : null,
     repId: null,
+    lessonId: form.get("lessonId") as string | null,
     seconds: envelopeSeconds(form.get("envelope") as string | null),
+    recordedAt: spokenAt(form),
     ethosIndex: null,
+    words: null,
     dropped: true,
     unheard: (data as { unheard?: unknown } | null)?.unheard === true,
     at: Date.now(),
   });
-}
-
-/** "0:34": a take's length as the recording clock writes it. */
-function takeClock(seconds: number): string {
-  const s = Math.max(0, Math.round(seconds));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-}
-
-/**
- * The toast's one line when held takes land (S4): the length, the score
- * when it has one, and where it is now. Several at once are counted; a
- * take the server would never take says so, and why where it knows.
- * Here, beside the landings, so the toast (mounted with the outbox's
- * flush in every page's code) carries no lesson or topic list.
- */
-export function landedLine(landings: readonly Landing[]): string | null {
-  if (landings.length === 0) return null;
-  const landed = landings.filter((l) => !l.dropped);
-  if (landed.length > 1) return `Your ${landed.length} recordings are in your Log.`;
-  const l = landed[0] ?? landings[landings.length - 1];
-  const yours = l.seconds !== null ? `Your ${takeClock(l.seconds)} recording` : "Your recording";
-  if (l.dropped) {
-    return l.unheard
-      ? `Ethos heard no speech in ${yours.charAt(0).toLowerCase()}${yours.slice(1)}, so it wasn't kept.`
-      : `${yours} couldn't be read, so it wasn't kept.`;
-  }
-  return l.ethosIndex !== null ? `${yours} scored ${l.ethosIndex}. It's in your Log.` : `${yours} is in your Log.`;
 }
 
 /** Every landing not yet said (the newest last), taken: each is said once. */
@@ -275,26 +277,7 @@ export function newOutboxId(lessonId: string): string {
   return `${Date.now()}-${lessonId.replace(/[^\w-]/g, "_")}-${rand}`;
 }
 
-function openDb(): Promise<IDBDatabase | null> {
-  if (typeof indexedDB === "undefined") return Promise.resolve(null);
-  return new Promise((resolve) => {
-    let req: IDBOpenDBRequest;
-    try {
-      req = indexedDB.open(DB_NAME, 1);
-    } catch {
-      resolve(null);
-      return;
-    }
-    req.onupgradeneeded = () => {
-      if (!req.result.objectStoreNames.contains(STORE)) {
-        req.result.createObjectStore(STORE, { keyPath: "id" });
-      }
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => resolve(null);
-    req.onblocked = () => resolve(null);
-  });
-}
+const openDb = () => openStore(DB_NAME, STORE);
 
 function done(tx: IDBTransaction): Promise<boolean> {
   return new Promise((resolve) => {
@@ -337,6 +320,38 @@ export async function outboxAll(): Promise<OutboxRep[]> {
   }
 }
 
+/** One of them as it is now, or null where it has gone: sent, or deleted. */
+export async function outboxOne(id: string): Promise<OutboxRep | null> {
+  const db = await openDb();
+  if (!db) return null;
+  try {
+    const req = db.transaction(STORE, "readonly").objectStore(STORE).get(id);
+    const row = await new Promise<OutboxRep | null>((resolve) => {
+      req.onsuccess = () => resolve((req.result as OutboxRep | undefined) ?? null);
+      req.onerror = () => resolve(null);
+    });
+    db.close();
+    return row;
+  } catch {
+    db.close();
+    return null;
+  }
+}
+
+/** A try that came to nothing, written on one that is still here, in one go: one somebody deleted while it was on its way is never put back by it. */
+export async function outboxNote(id: string, note: Pick<OutboxRep, "attempts" | "lastTriedAt">): Promise<void> {
+  const db = await openDb();
+  if (!db) return;
+  try {
+    const tx = db.transaction(STORE, "readwrite"), store = tx.objectStore(STORE), req = store.get(id);
+    req.onsuccess = () => { if (req.result) store.put({ ...(req.result as OutboxRep), ...note }); };
+    await done(tx);
+  } catch {
+    // Not noted: it is tried again a little sooner.
+  }
+  db.close();
+}
+
 export async function outboxDelete(id: string): Promise<void> {
   const db = await openDb();
   if (!db) return;
@@ -371,7 +386,7 @@ export function replayForm(rep: OutboxRep): FormData {
 
 /**
  * Ids currently being uploaded in this tab, so the background flush
- * and the recording screen never send the same rep twice at once.
+ * and the recording screen never send the same recording twice at once.
  */
 const inFlight = new Set<string>();
 
@@ -395,8 +410,52 @@ export function isInFlight(id: string): boolean {
 }
 
 /**
+ * The ones a page is standing on: the recorder with its own on the screen, which it tries
+ * again itself, so that when it goes it has its words, its count and its stars. Behind it
+ * nothing is sent (lib/outbox-flush.ts), or the page went on saying that it had not gone.
+ */
+const onScreen = new Set<string>();
+export function holdOnScreen(id: string): () => void {
+  onScreen.add(id);
+  return () => { onScreen.delete(id); };
+}
+export const isOnScreen = (id: string): boolean => onScreen.has(id);
+
+/** What became of one that is on its way already, once nobody is sending it any more: where it landed, or null where it did not. */
+export function whatCame(id: string): Promise<Landing | null> {
+  return new Promise((resolve) => {
+    let came: Landing | null = null, off = () => {};
+    const hear = (e: Event) => { const l = (e as CustomEvent<Landing>).detail; if (l?.id === id) came = l; };
+    const look = () => {
+      if (inFlight.has(id)) return;
+      window.removeEventListener(LANDED_EVENT, hear);
+      off();
+      resolve(came);
+    };
+    window.addEventListener(LANDED_EVENT, hear);
+    off = ladder.subscribe(look);
+    look();
+  });
+}
+
+let stills = 0;
+/** All of theirs is about to be deleted: nothing more sets off, and this is there once nothing is on its way, or after `most`. One that landed after the delete would be back. Call what it answers with when the delete is over. */
+export async function stillTheOutbox(most = 20_000): Promise<() => void> {
+  stills++;
+  if (inFlight.size) await new Promise<void>((resolve) => {
+    let off = () => {};
+    const over = () => { off(); clearTimeout(t); resolve(); };
+    const t = setTimeout(over, most);
+    off = ladder.subscribe(() => { if (!inFlight.size) over(); });
+  });
+  let on = true;
+  return () => { if (on) stills--; on = false; };
+}
+export const isOutboxStill = (): boolean => stills > 0;
+
+/**
  * One send, read to its answer. A caller that watches the stages
- * (`onEvent`, the recorder) asks for the answer in parts (#472) and is
+ * (`onEvent`: the recorder, an upload) asks for the answer in parts (#472) and is
  * handed each as it lands; the status and body are the answer's either
  * way (lib/analyze-stream.ts `readAnalyze`).
  */
@@ -437,12 +496,12 @@ async function post(
   }
 }
 
-export interface SendOutcome {
+interface SendOutcome {
   /** The request round-tripped and the body parsed. */
   ok: boolean;
   status: number;
-  /** True when the server confirmed a stored rep (or nothing was ever
-   *  going to store it: local mode with no session to attribute to). */
+  /** True when the server confirmed a stored recording (or there are no
+   *  accounts here at all, so nothing was ever going to store it). */
   settled: boolean;
   data: unknown;
 }
@@ -452,7 +511,7 @@ export interface SendOutcome {
  * ladder that runs for minutes never sends one that lapsed meanwhile.
  * `force` asks for a refreshed one, after the server said it lapsed.
  */
-export type TokenSource = (force?: boolean) => Promise<string | null>;
+type TokenSource = (force?: boolean) => Promise<string | null>;
 
 /**
  * One upload attempt with the retry ladder. Retries only what waiting
@@ -462,11 +521,17 @@ export type TokenSource = (force?: boolean) => Promise<string | null>;
  * missing yes to the AI services (lib/ai-consent.ts), answered once:
  *  - the page already holds the yes (agreed on another screen, a token
  *    from before Agree): a refreshed token, and the take goes again;
- *  - the recorder (the one caller that watches the stages, `onEvent`):
- *    the gate asks, after Stop. Agree sends it again; Not now leaves the
+ *  - whoever watches the stages (`onEvent`: the recorder after Stop, an
+ *    upload): the gate asks. Agree sends it again; Not now leaves the
  *    428 as the answer, which keeps the take in the outbox, never final;
- *  - anyone else (the background flush, a round's banking, an upload):
- *    no sheet of their own; the 428 is the answer, and the take waits.
+ *  - anyone else (the background flush, a round's banking): no sheet of
+ *    their own; the 428 is the answer, and the take waits.
+ *
+ * With no session to keep it under, nothing is sent. The server would score it
+ * and store nothing, and the copy here was then let go of: somebody whose guest's
+ * session could not be made (thirty an hour is the auth server's own limit for one
+ * address) saw their first number and had no recording behind it. So that is a try
+ * with no answer, and it waits here for the next.
  */
 export async function sendWithRetry(
   form: FormData,
@@ -475,14 +540,14 @@ export async function sendWithRetry(
   /** How many sends at most. The background flush sends once: the next
    *  app open or return to the network is its retry. */
   tries: number = RETRY_DELAYS_MS.length + 1,
-  /** Each stage the route reaches, as it reaches it (#472): the recorder's wait. */
+  /** Each stage the route reaches, as it reaches it (#472): what the wait says he is doing. */
   onEvent?: (event: AnalyzeEvent) => void
 ): Promise<SendOutcome> {
   const attempts = Math.max(1, tries);
   const source: TokenSource =
     typeof token === "function" ? token : async () => token;
-  /* The recorder's send (the one that watches the stages) is the ladder
-     the wait reads; nobody else's moves it. */
+  /* A send whose stages are watched is the ladder the wait on the screen
+     reads; nobody else's moves it. */
   const watched = onEvent !== undefined;
   const step = (next: Partial<Ladder>) => {
     if (watched) setLadder(next);
@@ -501,11 +566,20 @@ export async function sendWithRetry(
     let refreshed = false;
     let consentAsked = false;
     let last: SendOutcome = { ok: false, status: 0, settled: false, data: null };
+    /* "Nothing goes until you agree." So it is asked before the first byte, and not once the whole recording has been up to be turned away: on a poor signal that was a minute of waiting for a question. Behind their back nothing is asked and nothing is sent (lib/outbox-flush.ts), and the server refuses one that comes without. */
+    step({ attempt: 0, sending: true, nextAt: null });
+    if (watched && !(typeof navigator !== "undefined" && navigator.onLine === false) && (await waitsForYes())) {
+      consentAsked = true;
+      if (!(await askAiConsent("recorder"))) return { ok: false, status: AI_CONSENT_STATUS, settled: false, data: { aiConsent: true } };
+    }
     for (let i = 0; i < attempts; i++) {
       onAttempt?.(i);
       step({ attempt: i, sending: true, nextAt: null });
       try {
+        /* With no signal and a token that has run out: the auth client tries for half a minute to renew it, and the wait said Sending all that time. One that is still good is sent with, whatever the browser says of the network. */
+        if (typeof navigator !== "undefined" && navigator.onLine === false && !phoneToken()) throw new Error("offline");
         let sent = await source();
+        if (!sent && supabaseBrowser()) throw new Error("no session");
         let res = await post(form, sent, onEvent);
         // The sign-in lapsed between the token and the server (a long
         // ladder, a queue of flushes): refresh once and send again.
@@ -536,8 +610,10 @@ export async function sendWithRetry(
         if (res.ok && data) {
           // A recording landed: no tab opens on the numbers from before it.
           forgetRecordings();
-          const repId = (data as { repId?: string | null }).repId ?? null;
+          const { repId = null, scorable } = data as { repId?: string | null; scorable?: boolean };
           const settled = repId !== null || !sent;
+          /* A guest's first with a score: the next one needs an account, and the gate knows it from here on without asking. */
+          if (repId !== null && scorable && phoneUser()?.is_anonymous) markScored();
           /* The recorder's take landing after its screen was left (Back to
              Today mid-ladder): said where the person is now. */
           if (watched && ladderWatchers === 0 && repId !== null) reportLanded(form, data);
@@ -556,7 +632,7 @@ export async function sendWithRetry(
         return last;
       }
       if (i < attempts - 1 && i < RETRY_DELAYS_MS.length) {
-        step({ sending: false, nextAt: Date.now() + RETRY_DELAYS_MS[i] });
+        step({ sending: false, nextAt: Date.now() + RETRY_DELAYS_MS[i], status: last.status });
         await waitForNext(RETRY_DELAYS_MS[i], watched);
       }
     }

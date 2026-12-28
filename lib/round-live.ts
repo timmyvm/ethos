@@ -104,7 +104,7 @@ export function firedCutIns(plans: readonly CutInPlan[]): { at: number; line: st
 export interface GameBestSnapshot {
   game: string;
   level: LevelN;
-  /** `bestFor` at this level: seconds clean (Q&A), landed in a row (Speed rush), the Ethos score (Interview). */
+  /** `bestFor` at this level: seconds clean (Q&A), landed in a row (Speed rush), the Ethos number (Interview). */
   best: number | null;
   /** Speed rush: counted rounds in a row at this level right now. 0 for the others. */
   chain: number;
@@ -146,7 +146,7 @@ export function gameBestSnapshot(
 
 /**
  * Seconds as a best is said, wherever it is drawn (the plaque here,
- * Practice's tile): whole from 10, one decimal under.
+ * Games' key): whole from 10, one decimal under.
  */
 export function secondsLabel(s: number): string {
   return s >= 10 ? `${Math.round(s)}s` : `${Math.round(s * 10) / 10}s`;
@@ -155,66 +155,26 @@ export function secondsLabel(s: number): string {
 /**
  * The one line under the direction before Record, once a best exists at
  * this level (M4). Null with no best.
- *   Q&A        "Your best at level 2: 31s clean after the cut-in."
- *   Speed rush "Your best at level 2: 4 landed in a row. You're on 2."
- *   Interview  "Your best at level 2: 712."
+ *   Interrupted "Your best: 31 seconds without an um after I cut in."
+ *   Speed rush  "Your best: 4 in a row. You’re on 2."
+ *   Interview   "Your best score: 712."
+ * Which level it is at stands on the key at the top, and this changes with it.
  */
 export function bestLine(snap: GameBestSnapshot | null): string | null {
   if (!snap || snap.best === null || !Number.isFinite(snap.best)) return null;
-  const head = `Your best at level ${snap.level}:`;
-  if (snap.game === "qa") return `${head} ${secondsLabel(snap.best)} clean after the cut-in.`;
+  const head = "Your best:";
+  if (snap.game === "qa") return `${head} ${secondsLabel(snap.best).replace("s", "\u00a0seconds")} without an um after I cut in.`;
   if (snap.game === "rush") {
-    const on = snap.chain > 0 ? ` You're on ${snap.chain}.` : "";
-    return `${head} ${Math.round(snap.best)} landed in a row.${on}`;
+    const on = snap.chain > 0 ? ` You’re on ${snap.chain}.` : "";
+    return `${head} ${Math.round(snap.best)} in a row.${on}`;
   }
-  if (snap.game === "interview") return `${head} ${Math.round(snap.best)}.`;
-  return null;
-}
-
-/**
- * The same best, split for the plaque the idle screen draws it on
- * (Timothy, 6 Nov: "make your best stand out more, it is an important
- * milestone"): a head, the number on its own so it can be set large,
- * the rest of the sentence, and Speed rush's current run as a note.
- * `bestLine` stays the sentence a screen reader hears.
- *   Q&A        "Your best at level 2" / "31s" / "clean after the cut-in"
- *   Speed rush "Your best at level 2" / "4" / "landed in a row" / "You're on 2."
- *   Interview  "Your best at level 2" / "712" / "Ethos"
- * (the Interview's number by the score's one name, as Practice's tile says
- * it: P3, L2-15; it read "Index").
- */
-export interface BestParts {
-  head: string;
-  value: string;
-  rest: string;
-  note: string | null;
-}
-
-export function bestParts(snap: GameBestSnapshot | null): BestParts | null {
-  if (!snap || snap.best === null || !Number.isFinite(snap.best)) return null;
-  const head = `Your best at level ${snap.level}`;
-  if (snap.game === "qa") {
-    return { head, value: secondsLabel(snap.best), rest: "clean after the cut-in", note: null };
-  }
-  if (snap.game === "rush") {
-    const note = snap.chain > 0 ? `You're on ${snap.chain}.` : null;
-    return { head, value: String(Math.round(snap.best)), rest: "landed in a row", note };
-  }
-  if (snap.game === "interview") {
-    return { head, value: String(Math.round(snap.best)), rest: "Ethos", note: null };
-  }
+  if (snap.game === "interview") return `Your best score: ${Math.round(snap.best)}.`;
   return null;
 }
 
 /** The levels the idle screen draws: the opened ones only, never a locked one. */
 export function levelChoices(open: LevelN): LevelN[] {
   return ([1, 2, 3] as const).filter((n) => n <= open);
-}
-
-/** The XP a level pays when its staging runs, as the chip says it; null at ×1. */
-export function xpLabel(multiplier: number): string | null {
-  if (!Number.isFinite(multiplier) || multiplier <= 1) return null;
-  return `×${Math.round(multiplier * 100) / 100} XP`;
 }
 
 function clamp01(n: number): number {

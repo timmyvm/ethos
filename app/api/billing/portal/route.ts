@@ -39,6 +39,6 @@ export async function POST(req: NextRequest) {
     });
     return NextResponse.json({ url });
   } catch (e) {
-    return billingFailure(e, "Your plan's page didn't open. Try again in a minute.");
+    return billingFailure(e, "Your plan’s page didn’t open. Try again in a minute.");
   }
 }

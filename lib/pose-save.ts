@@ -20,6 +20,7 @@
  */
 
 import { readPrefs, writePrefs } from "./prefs";
+import { phoneStore } from "./store";
 
 export const PENDING_KEY = "ethos.pose.pending";
 /** How long a pending save holds the account's answer off. */
@@ -28,30 +29,18 @@ export const PENDING_MS = 30_000;
 const TRY_MS = 12_000;
 const RETRY_MS = 1_500;
 
-export interface PendingPose {
+interface PendingPose {
   pose: string | null;
   at: number;
 }
 
-function storage(): Storage | null {
-  try {
-    return typeof localStorage === "undefined" ? null : localStorage;
-  } catch {
-    return null;
-  }
-}
-
-function forget(): void {
-  try {
-    storage()?.removeItem(PENDING_KEY);
-  } catch {}
-}
+const forget = (): void => phoneStore.removeItem(PENDING_KEY);
 
 /** This device's save still in flight, or null when none is (or its mark ran out). */
 export function readPendingPose(now = Date.now()): PendingPose | null {
   let mark: unknown;
   try {
-    const raw = storage()?.getItem(PENDING_KEY);
+    const raw = phoneStore.getItem(PENDING_KEY);
     if (!raw) return null;
     mark = JSON.parse(raw);
   } catch {
@@ -69,9 +58,7 @@ export function readPendingPose(now = Date.now()): PendingPose | null {
 
 /** Clears the mark only if it is still this save's: a later pose has its own. */
 function settle(mark: PendingPose): void {
-  try {
-    if (storage()?.getItem(PENDING_KEY) === JSON.stringify(mark)) forget();
-  } catch {}
+  if (phoneStore.getItem(PENDING_KEY) === JSON.stringify(mark)) forget();
 }
 
 /**
@@ -115,9 +102,7 @@ export function wearPose(
 ): Promise<boolean> {
   writePrefs({ pose });
   const mark: PendingPose = { pose, at: now() };
-  try {
-    storage()?.setItem(PENDING_KEY, JSON.stringify(mark));
-  } catch {}
+  phoneStore.setItem(PENDING_KEY, JSON.stringify(mark));
   const run = queue.then(async () => {
     for (let tries = 0; tries < 2; tries++) {
       if (tries > 0) await new Promise((r) => setTimeout(r, retryMs));

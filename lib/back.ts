@@ -26,13 +26,18 @@ const pathOf = (url: string, base = "http://x"): string | null => {
   }
 };
 
-/** The path of the history entry under the current one, or null where the browser cannot say or there is none. */
+/**
+ * The path of the history entry under the current one, or null where the browser cannot say or there is none.
+ * The same page again is not under it: that is where a sheet was opened over it (lib/back-closes.ts), and a back goes past.
+ */
 export function pathUnder(nav: Nav | null | undefined = (globalThis as { navigation?: Nav }).navigation): string | null {
   try {
-    const at = nav?.currentEntry?.index;
+    let at = nav?.currentEntry?.index;
     if (typeof at !== "number" || at < 1) return null;
-    const under = nav?.entries?.()[at - 1];
-    return under?.url ? pathOf(under.url) : null;
+    const entries = nav?.entries?.() ?? [], here = nav?.currentEntry?.url;
+    while (at > 1 && here && entries[at - 1]?.url === here) at--;
+    const under = entries[at - 1];
+    return under?.url && under.url !== here ? pathOf(under.url) : null;
   } catch {
     return null;
   }
@@ -52,14 +57,27 @@ export function backRetraces(href: string, under: string | null = pathUnder()): 
  * (components/PageTransition.tsx asks `takeOwnBack`).
  */
 let ownBack = false;
+/*
+ * A double tap is one back. The browser takes a moment over the first, and a
+ * second asked for meanwhile went past the page they were on their way to, and
+ * from Today out of Ethos. One that never comes back holds nothing for long.
+ */
+const SAME_BACK_MS = 600;
+let askedAt = -Infinity;
 
 export function goBack(): void {
+  const now = performance.now();
+  if (ownBack && now - askedAt < SAME_BACK_MS) return;
+  askedAt = now;
   ownBack = true;
   history.back();
 }
 
+/** The app has asked to go back and is not there yet. What is open over the page has an entry of its own on the way, and is gone past (lib/back-closes.ts). */
+export const goingBack = (): boolean => ownBack && performance.now() - askedAt < 1500;
+
 /** True once for a back the app itself started. */
-export function takeOwnBack(): boolean {
+function takeOwnBack(): boolean {
   const was = ownBack;
   ownBack = false;
   return was;

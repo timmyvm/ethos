@@ -4,7 +4,6 @@ import {
   clampLevel,
   DAY_ROTATION,
   dailyQuestion,
-  draw,
   drawFresh,
   GAME_CAP_S,
   GAMES,
@@ -14,7 +13,6 @@ import {
   gameLevel,
   gameMods,
   gameModIds,
-  gameMultiplier,
   gameOfLessonId,
   gameOfTheDay,
   gameOpen,
@@ -52,14 +50,6 @@ describe("the games library", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it("draws from the pool and never repeats the excluded question", () => {
-    const qa = gameById("qa")!;
-    for (let i = 0; i < 20; i++) {
-      const q = draw(qa, "qa1", () => i / 20);
-      expect(q.id).not.toBe("qa1");
-    }
-  });
-
   it("rotates the daily fallback by day, inside the pool", () => {
     const qa = gameById("qa")!;
     const today = dailyQuestion(qa, NOW);
@@ -77,7 +67,6 @@ describe("a game rep through the resolver", () => {
     expect(c.interrupt).toBe(true);
     expect(c.xpMultiplier).toBe(2);
     expect(c.title).toBe("Does talent matter more than effort?");
-    expect(c.unit).toBe("Games · Q&A");
     expect(c.tips).toEqual(gameById("qa")!.tips);
   });
 
@@ -110,7 +99,7 @@ describe("a game rep through the resolver", () => {
 
   /*
    * The label never outruns the conditions: a game whose staged mods
-   * the account can't run resolves as an ordinary rep, not as the game
+   * the account can't run resolves as an ordinary recording, not as the game
    * with its defining condition quietly missing.
    */
   it("a game's conditions come WITH it, whatever the entitlement (#194)", () => {
@@ -151,9 +140,9 @@ describe("a game rep through the resolver", () => {
 
 describe("the menu's claims", () => {
   it("computes the advertised multiplier from the staged mods", () => {
-    expect(gameMultiplier(gameById("qa")!)).toBe(2);
-    expect(gameMultiplier(gameById("rush")!)).toBe(1.5);
-    expect(gameMultiplier(gameById("interview")!)).toBe(1);
+    expect(gameXpMultiplier(gameById("qa")!, 1, true)).toBe(2);
+    expect(gameXpMultiplier(gameById("rush")!, 1, true)).toBe(1.5);
+    expect(gameXpMultiplier(gameById("interview")!, 1, true)).toBe(1);
   });
 
   it("marks the games behind the Premium wall", () => {
@@ -168,6 +157,11 @@ describe("the menu's claims", () => {
     expect(questionById(g, "qa1")).toBeNull();
     expect(questionById(g, null)).toBeNull();
   });
+});
+
+/* Q&A and Hostile Q&A stood one over the other, and nobody knew which was which until they had played both. */
+it("calls no two of them nearly the same, and keeps the id each was stored under", () => {
+  expect(GAMES.map((g) => [g.id, g.name])).toEqual([["qa", "Interrupted"], ["rush", "Speed rush"], ["interview", "Interview"]]);
 });
 
 describe("levels (the games plan, item 2)", () => {
@@ -190,17 +184,17 @@ describe("levels (the games plan, item 2)", () => {
     for (const g of GAMES) expect(g.direction).toBe(g.levels[0].direction);
   });
 
-  it("stages Q&A's cut-ins: one at 12 to 20, one early, then two", () => {
+  it("stages Interrupted's cut-ins: one at 12 to 20, one early, then two", () => {
     const qa = gameById("qa")!;
     expect(qa.levels.map((l) => l.cutIns)).toEqual([[[12, 20]], [[6, 10]], [[6, 10], [30, 40]]]);
     expect(qa.levels.map((l) => l.direction)).toEqual([
-      "Take a side. When Demos cuts in, hold a second before you answer.",
-      "Take a side. Demos cuts in early. Hold a second before you answer.",
-      "Take a side. Demos cuts in twice. Hold a second each time.",
+      "When I cut in, hold a second.",
+      "I cut in early. Hold a second.",
+      "I cut in twice. Hold a second each time.",
     ]);
     expect(qa.levels.slice(1).map((l) => l.condition)).toEqual([
-      "Demos cuts in early.",
-      "Demos cuts in twice.",
+      "I cut in early.",
+      "I cut in twice.",
     ]);
     expect(qa.cutInLines).toEqual([
       "So what?",
@@ -214,11 +208,8 @@ describe("levels (the games plan, item 2)", () => {
   it("runs Speed rush at 45, 30 and 20 seconds", () => {
     const rush = gameById("rush")!;
     expect(rush.levels.map((l) => l.capS)).toEqual([45, 30, 20]);
-    expect(rush.levels.map((l) => l.direction)).toEqual([
-      "45 seconds. Land the ending before the clock does.",
-      "30 seconds. Land the ending before the clock does.",
-      "20 seconds. Land the ending before the clock does.",
-    ]);
+    /* how long that is, the sand says */
+    expect(new Set(rush.levels.map((l) => l.direction))).toEqual(new Set(["Finish before I’m buried."]));
     expect(rush.levels.slice(1).map((l) => l.condition)).toEqual(["30 seconds.", "20 seconds."]);
     expect(rush.levels.every((l) => l.cutIns.length === 0)).toBe(true);
   });
@@ -228,13 +219,13 @@ describe("levels (the games plan, item 2)", () => {
     expect(iv.levels.map((l) => l.reveal)).toEqual(["before", "record", "record"]);
     expect(iv.levels.map((l) => l.cutIns)).toEqual([[], [], [[35, 45]]]);
     expect(iv.levels.map((l) => l.direction)).toEqual([
-      "Answer like they asked you in the room. Finish between 1:00 and 1:30.",
-      "Finish between 1:00 and 1:30.",
-      "Demos asks one follow-up. Finish between 1:00 and 1:30.",
+      "Finish while the clock is green.",
+      "Finish while the clock is green.",
+      "I ask one more. Finish on green.",
     ]);
     expect(iv.levels.slice(1).map((l) => l.condition)).toEqual([
-      "The question shows when you press Record.",
-      "Demos asks one follow-up.",
+      "The question shows when you press Talk.",
+      "I ask one follow-up.",
     ]);
     expect(iv.cutInLines).toHaveLength(5);
     expect(gameModIds(iv, 3)).toEqual(["interrupt"]);
@@ -262,9 +253,9 @@ describe("levels (the games plan, item 2)", () => {
     ]);
   });
 
-  it("makes Q&A's first tip the one the round measures (F2)", () => {
+  it("makes Interrupted's first tip the one the round measures (F2)", () => {
     expect(gameById("qa")!.tips[0]).toBe(
-      "When Demos cuts in, stop. Wait a second, then answer. That pause is timed."
+      "When I cut in, stop. Wait a second, then answer. That pause is timed."
     );
   });
 });
@@ -343,10 +334,6 @@ describe("game XP: shown is paid (the games plan, item 10)", () => {
       "no-notes",
     ]);
   });
-
-  it("keeps the menu's claim at level 1 with the cut-in made", () => {
-    for (const g of GAMES) expect(gameMultiplier(g)).toBe(gameXpMultiplier(g, 1, true));
-  });
 });
 
 describe("pools and question memory (proposal-mastery 7)", () => {
@@ -361,7 +348,6 @@ describe("pools and question memory (proposal-mastery 7)", () => {
   it("keeps every new string inside the copy rules", () => {
     for (const g of GAMES) {
       const strings = [
-        g.blurb,
         g.countsWhen,
         ...g.cutInLines,
         ...g.tips,
@@ -453,7 +439,7 @@ describe("game of the day (the games plan, item 12)", () => {
     expect(gameOfTheDay("2026-12-31")).not.toBe(gameOfTheDay("2027-01-01"));
   });
 
-  it("opens Q&A always, a Premium game for Premium, and today's free game for one round", () => {
+  it("opens Interrupted always, a Premium game for Premium, and today's free game for one round", () => {
     const qa = gameById("qa")!;
     const today = "2026-11-06";
     const free = gameById(gameOfTheDay(today))!;
@@ -499,7 +485,7 @@ describe("the server's own check of a round (games review, finding 3)", () => {
     expect(roundEntitled(other, { premium: false, dayKey: today, storedToday: 0 })).toBe(false);
   });
 
-  it("opens every round on Premium, Q&A on any plan, and a plan it could not read", () => {
+  it("opens every round on Premium, Interrupted on any plan, and a plan it could not read", () => {
     expect(roundEntitled(other, { premium: true, dayKey: today, storedToday: 9 })).toBe(true);
     expect(roundEntitled(qa, { premium: false, dayKey: today, storedToday: 9 })).toBe(true);
     expect(roundEntitled(other, { premium: null, dayKey: today, storedToday: 0 })).toBe(true);

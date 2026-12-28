@@ -24,11 +24,10 @@
  *            (the same screen opened again with the worker installed)
  *   sw       the service worker's install (bytes, time) and an open offline
  *   tabs     Today, Log, You, Lessons, Practice and back, tap to painted
- *   doors    Today's Start to the recorder, Today to Hostile Q&A (its row
- *            under the card since #500, which took the trait tiles), Lessons
- *            to a lesson, the Log to a recording
+ *   doors    the record on Today to the recorder, Games to Hostile Q&A, a
+ *            lesson in the sheet under the record, the Log to a recording
  *   open     Today as the installed app opens it: the splash, then Today
- *   room     /welcome on a first open, and "/" (start_url) to the room
+ *   landing  /welcome on a first open, and "/" (start_url) to it
  *   upload   what a 60 s take weighs as Chromium records it, and the
  *            send's time on the uplink
  *   stop     the wait after Stop, stage by stage, against a server started
@@ -340,7 +339,7 @@ function pageProbe() {
     [/^\/rep$/, () => hydrated() && h1().length > 3 && [...document.querySelectorAll("main button")].some((b) => /^Record/.test((b.getAttribute("aria-label") || b.textContent || "").trim()) && inView(b))],
     [/^\/rep\/[^/]+$/, () => !skel() && /\/\s?1000/.test(text())],
     [/^\/you$/, () => !skel() && /Level \d/.test(text())],
-    [/^\/welcome$/, () => /Hold to step in/.test(text())],
+    [/^\/welcome$/, () => /Get started/.test(text())],
     [/^\/(signin|signup)$/, () => hydrated() && !!document.querySelector('main input[type="email"]')],
     [/.*/, () => hydrated() && !skelAnywhere() && h1().length > 1 && text().length > 80],
   ];
@@ -367,13 +366,15 @@ function pageProbe() {
   /** A tap on the tab bar (or on any link a selector finds), timed from the tap to the destination's ready frame. */
   window.__speedTap = (href, selector) => {
     const a = document.querySelector(selector ?? `nav[aria-label="Sections"] a[href="${href}"]`);
-    if (!a) return null;
+    /* the record on Today is a button, and says beside itself where it goes */
+    const to = a?.getAttribute("href") ?? a?.closest("[data-talk]")?.getAttribute("data-talk");
+    if (!to) return null;
     S.ready = null;
-    S.target = new URL(a.getAttribute("href"), location.href).pathname;
+    S.target = new URL(to, location.href).pathname;
     S.tapAt = performance.now();
     a.click();
     requestAnimationFrame(tick);
-    return a.getAttribute("href");
+    return to;
   };
 }
 
@@ -588,7 +589,7 @@ const ROUTES = [
   ["log-games", "/history?view=games"],
   ["you", "/you"],
   ["lessons", "/lessons"],
-  ["practice", "/games"],
+  ["games", "/games"],
   ["boss", "/boss"],
   ["hostile", "/hostile"],
   ["settings", "/settings"],
@@ -734,8 +735,8 @@ if (want("sw")) {
 }
 
 if (want("tabs")) {
-  const ORDER = ["/history", "/you", "/lessons", "/games", "/lessons", "/you", "/history", "/"];
-  const NAMES = { "/": "Today", "/history": "Log", "/you": "You", "/lessons": "Lessons", "/games": "Practice" };
+  const ORDER = ["/history", "/you", "/games", "/you", "/history", "/games", "/"];
+  const NAMES = { "/": "Today", "/history": "Log", "/you": "You", "/games": "Games" };
   const runs = [];
   for (let i = 0; i < RUNS; i++) {
     const context = await newContext();
@@ -780,14 +781,12 @@ if (want("tabs")) {
 }
 
 if (want("doors")) {
-  // The doors off the tabs a day goes through: a game from Today, a lesson
-  // from Lessons, a recording from the Log. Warm, as the tabs are. Today's
-  // trait tiles went with #500 and "Today > trait" timed nothing (its href
-  // came back null): a door no longer on the screen now stops the run.
+  // The doors a day goes through: the record, a lesson, a recording from the
+  // Log. Warm, as the tabs are. A door no longer on the screen stops the run.
   const DOORS = [
-    ["Today > Start", "/", "main a.home-start"],
-    ["Today > Hostile Q&A", "/", 'main a[href^="/hostile"]'],
-    ["Lessons > lesson", "/lessons", 'main a[href^="/lessons/"]'],
+    ["Today > Talk", "/", "main button.rc-disc"],
+    ["Games > Hostile Q&A", "/games", 'main a[href^="/hostile"]'],
+    ["Lessons > a lesson", "/lessons", "a[data-lesson]"],
     ["Log > recording", "/history", 'main a[href^="/rep/"]'],
   ];
   const runs = [];
@@ -853,14 +852,14 @@ if (want("open")) {
   writeOut();
 }
 
-if (want("room")) {
+if (want("landing")) {
   const out = {};
   for (const [name, url] of [["welcome", "/welcome"], ["start-url", "/"]]) {
     const cold = [], warm = [];
     for (let i = 0; i < RUNS; i++) {
       const context = await newContext({ returning: false });
       const { page } = await newPage(context);
-      const c = await visit(page, url, `room:${name}:cold:${i}`);
+      const c = await visit(page, url, `landing:${name}:cold:${i}`);
       // From `/`, a first run is now sent on by a head script (#508 fix 14):
       // a new document, whose clock starts at the redirect. Time it from
       // the first navigation, as a person tapping the icon waits.
@@ -871,10 +870,10 @@ if (want("room")) {
       }
       cold.push(c);
       await swReady(page);
-      warm.push(await visit(page, url, `room:${name}:warm:${i}`));
+      warm.push(await visit(page, url, `landing:${name}:warm:${i}`));
       await context.close();
       link.log.length = 0;
-      process.stdout.write(`room ${name} run ${i + 1}: cold ready ${round(c.ready)} (${c.readyPath})\n`);
+      process.stdout.write(`landing ${name} run ${i + 1}: cold ready ${round(c.ready)} (${c.readyPath})\n`);
     }
     const order = [...cold].sort((a, b) => (a.ready ?? 1e9) - (b.ready ?? 1e9));
     const mid = order[order.length >> 1];
@@ -890,7 +889,7 @@ if (want("room")) {
       media: mid.media,
     };
   }
-  results.room = out;
+  results.landing = out;
   writeOut();
 }
 

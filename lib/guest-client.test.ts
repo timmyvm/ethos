@@ -55,7 +55,7 @@ vi.mock("./supabase-browser", () => ({
   }),
 }));
 
-import { createAccount, GUEST_SIGN_OUT_LINE, sendReset, signIn, signInExisting, signOutGuest } from "./auth";
+import { createAccount, sendReset, signIn, signInExisting, signOutGuest } from "./auth";
 import { changeEmail } from "./account-settings";
 import { AUTH_NOTE, noteFor } from "./auth-landing";
 import { RESERVED_LINE, guestAddressFor } from "./guest-address";
@@ -136,7 +136,7 @@ describe("signing in with the guest login", () => {
   it("lands with the guest note", () => {
     expect(noteFor("signin", "guest")).toBe("guest");
     expect(noteFor("signup", "guest")).toBe("guest");
-    expect(AUTH_NOTE.guest).toBe("Signed in to a new guest account.");
+    expect(AUTH_NOTE.guest).toEqual({ title: "You’re signed in", line: "This is a new guest account" });
   });
 
   it("from a guest account: sends that session so the server deletes it, then empties the phone", async () => {
@@ -183,10 +183,10 @@ describe("signing in with the guest login", () => {
   });
 
   it("says the server's line on a refusal, and sets nothing", async () => {
-    answers["/api/guest"] = { status: 401, body: { error: "That email and password don't match. Try again." } };
+    answers["/api/guest"] = { status: 401, body: { error: "That email and password don’t match. Try again." } };
     expect(await signIn("guest@speakethos.com", "nope")).toEqual({
       ok: false,
-      error: "That email and password don't match. Try again.",
+      error: "That email and password don’t match. Try again.",
       field: "password",
     });
     answers["/api/guest"] = { status: 429, body: { error: "Too many tries in a row. Try again in about 40 minutes." } };
@@ -212,7 +212,8 @@ describe("nobody signs up with a reserved address", () => {
   });
 
   it("a guest's email-only save asks for the guest login's password, and that signs in with it", async () => {
-    fake.anonymous = true;
+    /* who it is comes from the session this phone holds (lib/auth.ts createAccount) */
+    fake.session = { access_token: "at-guest", user: { id: "u", is_anonymous: true } };
     expect(await createAccount("guest@speakethos.com", "")).toEqual({ ok: false, existing: true, field: "password" });
     expect(fake.calls).not.toContain("updateUser");
     expect(await signInExisting("guest@speakethos.com", "the phrase")).toEqual({ ok: true, account: "guest" });
@@ -252,11 +253,6 @@ describe("nobody signs up with a reserved address", () => {
 });
 
 describe("signing out of a guest account", () => {
-  it("is said first, in one line", () => {
-    expect(GUEST_SIGN_OUT_LINE).toBe("Signing out deletes this guest account and its recordings.");
-    expect(GUEST_SIGN_OUT_LINE).not.toMatch(/—/);
-  });
-
   it("asks the guest-only route to delete the session's account, then empties the phone", async () => {
     fake.session = guestSession();
     await signOutGuest();
@@ -279,7 +275,7 @@ describe("signing out of a guest account", () => {
 
   it("only signs out when the server says the account is not a guest (409), the phone kept", async () => {
     fake.session = guestSession();
-    answers["/api/guest"] = { status: 409, body: { error: "That isn't a guest account, so nothing was deleted." } };
+    answers["/api/guest"] = { status: 409, body: { error: "That isn’t a guest account, so nothing was deleted." } };
     await signOutGuest();
     expect(sent.map((r) => `${r.method} ${r.url}`)).toEqual(["DELETE /api/guest"]);
     expect(fake.calls).toContain("signOut");
@@ -289,7 +285,7 @@ describe("signing out of a guest account", () => {
 
   it("still signs out when the delete does not go through, leaving the account to the sweep", async () => {
     fake.session = guestSession();
-    answers["/api/guest"] = { status: 502, body: { error: "That didn't go through. Try again." } };
+    answers["/api/guest"] = { status: 502, body: { error: "That didn’t go through. Try again." } };
     await signOutGuest();
     expect(fake.calls).toContain("signOut");
     expect([...store.keys()]).toEqual(["sb-supabase-auth-token"]);

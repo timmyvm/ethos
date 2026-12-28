@@ -14,6 +14,8 @@
  *   503                  Stripe isn't configured on this server
  *   403                  asked from the iPhone app, which buys only through
  *                        the App Store (3.1.1); Stripe is never asked
+ *   403                  NEXT_PUBLIC_CHECKOUT_OPEN is not "1": the web is
+ *                        not selling, so Checkout stays shut on the server too
  *   403 { needsAccount } an anonymous-first session: a paid plan needs an
  *                        account it can follow to another device
  *   429                  too many tries
@@ -40,10 +42,13 @@ import {
 export const runtime = "nodejs";
 
 export async function POST(req: NextRequest) {
+  if (process.env.NEXT_PUBLIC_CHECKOUT_OPEN !== "1") {
+    return NextResponse.json({ error: "Checkout isn’t switched on for this server." }, { status: 403 });
+  }
   const gate = await guardBillingRoute(req, {
     rate: "checkout",
     needsAccount: true,
-    offMessage: "Checkout isn't switched on for this server.",
+    offMessage: "Checkout isn’t switched on for this server.",
   });
   if (!gate.ok) return gate.res;
 
@@ -66,7 +71,7 @@ export async function POST(req: NextRequest) {
   } catch (e) {
     return billingFailure(
       e,
-      "Checkout didn't open, and nothing was charged. Try again in a minute."
+      "Checkout didn’t open, and nothing was charged. Try again in a minute."
     );
   }
 }

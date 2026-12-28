@@ -59,7 +59,7 @@ export const NATIVE_HAPTIC_OFFSET_MS = -5;
  */
 export const NATIVE_LOOKAHEAD_MS = 150;
 
-/** The plugin's own limits, mirrored here so the page never sends what it would refuse (plan 2D). */
+/** The plugin's own limits, as it holds them. scripts/haptics/onsets.mts hands them to the generator, so no pattern is written that the phone would refuse. */
 export const PLUGIN_LIMITS = { patternMs: 2600, events: 64, continuousMs: 1200 } as const;
 
 /** A pattern's name from its file: "star-land-1.ahap" plays as "star-land-1". */
@@ -159,7 +159,7 @@ export function preloadPatterns(names: readonly string[]): void {
   } catch {}
 }
 
-/** Start the engine without building anything: Stop's press, before the glance. */
+/** Start the engine without building anything: Stop's press, before the score. */
 export function warmPatterns(): void {
   if (!nativeHapticsReady() || !plugin) return;
   try {

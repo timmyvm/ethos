@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { countWords, GLANCE_WORDS_RULES, rulesBudget } from "./glance";
 import {
   markRulesNoteTold,
   PAUSE_RULES,
@@ -13,6 +12,8 @@ import {
   rulesNoteTold,
   type RulesRow,
 } from "./pause-rules";
+import { RESTART_RULES } from "./restarts";
+import { countWords } from "./test-stubs/words";
 
 /*
  * #491: the first take scored under #476's pause rules sets its Index
@@ -44,10 +45,10 @@ describe("the first take under #476 (#491)", () => {
     expect(rulesNote({ now: now(673, 73), previousIndex: 602, prior })).toEqual({ kind: "delta", text: DELTA });
   });
 
-  it("reads plain: no internal words, no em dash, the two numbers in it, and under the glance's allowance", () => {
+  it("reads plain: no internal words, no em dash, the two numbers in it, and short enough for the place under a number", () => {
     expect(DELTA).not.toMatch(/—|#476|rule|dimension|Index|tier/i);
     expect(DELTA).toMatch(/26 to 73/);
-    expect(countWords(DELTA)).toBeLessThanOrEqual(GLANCE_WORDS_RULES);
+    expect(countWords(DELTA)).toBeLessThanOrEqual(16);
   });
 
   it("is never on a later take: once a stored take carries the mark, it is done, on every phone", () => {
@@ -105,7 +106,7 @@ describe("the first take under #476 (#491)", () => {
     expect(rulesNote({ now: now(673, 73), previousIndex: 602, prior: [old(602, 26), unscored] })?.kind).toBe("delta");
   });
 
-  it("draws a best's note only where the glance says Best yet, and nothing on an unscored take", () => {
+  it("says a best's note only beside a best, and nothing on one that was not scored", () => {
     const delta = { kind: "delta" as const, text: DELTA };
     const best = { kind: "best" as const, text: "Part of passing your 640 comes from new pause scoring: Pausing went 30 to 73." };
     expect(rulesNoteShown(delta, { scorable: true, earned: null })).toBe(DELTA);
@@ -123,12 +124,6 @@ describe("the first take under #476 (#491)", () => {
     expect(pauseRulesOf({ pauseRules: "476" })).toBe(0);
     expect(pauseRulesOf({ pauseRules: PAUSE_RULES })).toBe(476);
   });
-
-  it("rides on the glance's ceiling by its own words, up to its allowance", () => {
-    expect(rulesBudget(25, null)).toBe(25);
-    expect(rulesBudget(25, DELTA)).toBe(25 + countWords(DELTA));
-    expect(rulesBudget(25, "word ".repeat(40))).toBe(25 + GLANCE_WORDS_RULES);
-  });
 });
 
 describe("this phone's memory of the note", () => {
@@ -142,10 +137,11 @@ describe("this phone's memory of the note", () => {
       getItem: (k: string) => store.get(k) ?? null,
       setItem: (k: string, v: string) => void store.set(k, v),
     });
-    expect(rulesNoteTold()).toBe(false);
+    expect(rulesNoteTold()).toBe(0);
     markRulesNoteTold();
-    expect(store.get(RULES_NOTE_KEY)).toBe(String(PAUSE_RULES));
-    expect(rulesNoteTold()).toBe(true);
+    /* whichever was said, everything up to today has been explained */
+    expect(store.get(RULES_NOTE_KEY)).toBe(String(RESTART_RULES));
+    expect(rulesNoteTold()).toBeGreaterThan(PAUSE_RULES);
     vi.stubGlobal("localStorage", {
       getItem: () => {
         throw new Error("refused");
@@ -154,8 +150,26 @@ describe("this phone's memory of the note", () => {
         throw new Error("refused");
       },
     });
-    expect(rulesNoteTold()).toBe(false);
+    expect(rulesNoteTold()).toBe(0);
     expect(() => markRulesNoteTold()).not.toThrow();
+  });
+});
+
+/* 25 December: a restart is counted where somebody would hear one (lib/restarts.ts). It moves a score a third as much as #476 did, and it is said the same way: once, with the two scores. */
+describe("the first recording whose restarts are counted the new way", () => {
+  const before = (index: number, repairs: number, more: object = {}): RulesRow => ({ ethos_index: index, dimensions: { tier1: { pause: 70, repairs }, anchors: {}, tier2: null, pauseRules: PAUSE_RULES, ...more }, mode: "daily" });
+  const answer = { pauseRules: PAUSE_RULES, restartRules: RESTART_RULES, ethosIndex: 673, previousIndex: 640, tier1: { pause: 70, repairs: 90 }, mode: "daily" };
+  it("says so where that is part of the jump", () => {
+    expect(rulesNoteForAnswer(answer, [before(640, 34)], PAUSE_RULES)).toEqual({ kind: "delta", text: "Part of this jump comes from counting restarts more fairly: Restarts went 34 to 90." });
+  });
+  it("and not where it moved too little to be, nor a second time, on this phone or any other", () => {
+    expect(rulesNoteForAnswer(answer, [before(640, 80)], 0)).toBeNull();
+    expect(rulesNoteForAnswer(answer, [before(640, 34)], RESTART_RULES)).toBeNull();
+    expect(rulesNoteForAnswer(answer, [before(620, 90, { restartRules: RESTART_RULES }), before(640, 34)], 0)).toBeNull();
+    expect(rulesNoteForAnswer({ ...answer, restartRules: undefined }, [before(640, 34)], 0)).toBeNull();
+  });
+  it("one note at a time: somebody away since before #476 is told of the pauses", () => {
+    expect(rulesNoteForAnswer({ ...answer, tier1: { pause: 73, repairs: 90 } }, [old(640, 26)], 0)?.text).toMatch(/new pause scoring/);
   });
 });
 
@@ -191,8 +205,11 @@ describe("the note read off an answer that just landed (#491 review)", () => {
   });
 
   it("is the one call on both screens that show a new take's delta, and each remembers it was told", () => {
-    for (const file of ["app/rep/page.tsx", "app/upload/page.tsx"]) {
-      const src = readFileSync(file, "utf8");
+    /* the recorder reads it off the answer, and its results (components/result/ResultFlow.tsx) say it */
+    const recorder = ["app/rep/page.tsx", "components/result/ResultFlow.tsx"].map((f) => readFileSync(f, "utf8")).join("\n");
+    /* "this jump" is only said where one is: over their usual or their last boss, or a best */
+    expect(recorder).toMatch(/const rulesText = jumped \? rulesNoteShown\(p\.rulesNote, \{ scorable, earned: best \? "Best yet" : null \}\) : null;/);
+    for (const [file, src] of [["the recorder", recorder], ["Upload", readFileSync("app/upload/page.tsx", "utf8")]] as const) {
       expect(src, file).toContain("rulesNoteForAnswer(");
       expect(src, file).toContain("rulesNoteTold()");
       expect(src, file).toContain("markRulesNoteTold()");
@@ -201,7 +218,8 @@ describe("the note read off an answer that just landed (#491 review)", () => {
     expect(upload).toContain("rulesNote={rulesText}");
     /* No "Best yet" stands on Upload, so its best note never shows there. */
     expect(upload).toMatch(/earned: null/);
+    /* one place says it on a page to read, inside the row it is about (lib/numbers.ts foldedRows) */
     const result = readFileSync("components/RepResult.tsx", "utf8");
-    expect(result.match(/data-rules-note/g)?.length).toBe(2);
+    expect(result.match(/rules: heavy \? null : rulesNote/g)?.length).toBe(1);
   });
 });

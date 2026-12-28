@@ -28,7 +28,7 @@ export function statusBarStyleFor(theme: string | null | undefined): "DARK" | "L
  *   "system"  mailto:, tel: and the rest: the shell hands it to iOS
  *   null      nothing to act on (no href, a fragment, javascript:)
  */
-export type LinkAction = "app" | "sheet" | "system" | null;
+type LinkAction = "app" | "sheet" | "system" | null;
 
 export function linkAction(href: string | null | undefined, origin: string): LinkAction {
   if (!href) return null;

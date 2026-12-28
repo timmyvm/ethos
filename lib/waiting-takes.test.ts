@@ -1,7 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { recordingName } from "./log";
-import { landedLine, type OutboxRep } from "./rep-outbox";
-import { waitingFrom } from "./waiting-takes";
+import type { OutboxRep } from "./rep-outbox";
+import { waitingFrom, waitingTakes, waitsSay, type WaitingTake } from "./waiting-takes";
+import type { WaitingState } from "./home-modes";
+
+const phone = vi.hoisted(() => ({ kept: [] as unknown[], answer: null as Promise<boolean> | null, said: true }));
+vi.mock("./rep-outbox", async (real) => ({ ...(await real<typeof import("./rep-outbox")>()), outboxAll: async () => phone.kept }));
+vi.mock("./ai-consent", async (real) => ({ ...(await real<typeof import("./ai-consent")>()), saidYes: () => phone.said, waitsForYes: () => phone.answer }));
 
 /*
  * The takes waiting to send (the premium-states plan, S4): the outbox's
@@ -33,7 +38,7 @@ describe("waitingFrom", () => {
 
   it("names it as a kept take is named, and titles it by its topic", () => {
     const [today] = waitingFrom([held("a", "u1", { lessonId: "topic:t1", mode: "daily" })], "u1");
-    expect(today.name).toBe("Today's practice");
+    expect(today.name).toBe("Today’s practice");
     expect(today.name).toBe(recordingName({ lesson_id: "topic:t1", mode: "daily" }));
     expect(today.topic).toBe("The most overrated piece of advice you've been given");
     const [boss] = waitingFrom([held("b", "u1", { lessonId: "boss:great-vowel-shift", mode: "boss" })], "u1");
@@ -65,40 +70,80 @@ describe("waitingFrom", () => {
   });
 });
 
-describe("landedLine: the toast when a held take lands", () => {
-  const at = 0;
-  it("says the length, the score and where it is", () => {
-    expect(landedLine([{ id: "a", repId: "r", seconds: 34, ethosIndex: 665, at }])).toBe("Your 0:34 recording scored 665. It's in your Log.");
-    expect(landedLine([{ id: "a", repId: "r", seconds: 34, ethosIndex: null, at }])).toBe("Your 0:34 recording is in your Log.");
-    expect(landedLine([{ id: "a", repId: "r", seconds: null, ethosIndex: 612, at }])).toBe("Your recording scored 612. It's in your Log.");
+/* On the kind of signal that has a recording waiting, the server's answer about the yes can be a long time coming, or never come. */
+describe("waitingTakes: what the phone knows is said at once", () => {
+  const told = () => { const all: WaitingTake[][] = []; return { all, say: (t: WaitingTake[]) => void all.push(t) }; };
+  /* "It sends itself when you're back" was said to somebody who had not said yes, so it never did. First, because what a server last answered is held after this. */
+  it("says from the first that one is waiting for them, where this phone knows of no yes", async () => {
+    phone.kept = [held("mine", "u1", { lessonId: "topic:t1" })];
+    phone.said = false;
+    phone.answer = new Promise(() => {});
+    const { all, say } = told();
+    void waitingTakes("u1", undefined, say);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(all.map((t) => t[0].consent)).toEqual([true]);
+    phone.said = true;
   });
-
-  it("counts several", () => {
-    const two = [
-      { id: "a", repId: "r1", seconds: 34, ethosIndex: 665, at },
-      { id: "b", repId: "r2", seconds: 20, ethosIndex: null, at },
-    ];
-    expect(landedLine(two)).toBe("Your 2 recordings are in your Log.");
+  it("says one is waiting before the server has said a word", async () => {
+    phone.kept = [held("mine", "u1", { lessonId: "topic:t1" })];
+    phone.answer = new Promise(() => {});
+    const { all, say } = told();
+    void waitingTakes("u1", undefined, say);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(all.map((t) => t.map((x) => [x.id, x.consent]))).toEqual([[["mine", false]]]);
   });
-
-  it("says a take let go, and why where it knows", () => {
-    expect(landedLine([{ id: "a", repId: null, seconds: 6, ethosIndex: null, dropped: true, unheard: true, at }])).toBe(
-      "Ethos heard no speech in your 0:06 recording, so it wasn't kept."
-    );
-    expect(landedLine([{ id: "a", repId: null, seconds: null, ethosIndex: null, dropped: true, at }])).toBe(
-      "Your recording couldn't be read, so it wasn't kept."
-    );
+  it("says it again only when it is waiting on something else than it said", async () => {
+    phone.kept = [held("mine", "u1", { lessonId: "topic:t1" })];
+    phone.answer = Promise.resolve(false);
+    const same = told();
+    await waitingTakes("u1", undefined, same.say);
+    expect(same.all).toHaveLength(1);
+    phone.answer = Promise.resolve(true);
+    const asks = told();
+    await waitingTakes("u1", undefined, asks.say);
+    expect(asks.all.map((t) => t[0].consent)).toEqual([false, true]);
+    /* and the next time it is said right the first time */
+    const again = told();
+    await waitingTakes("u1", undefined, again.say);
+    expect(again.all.map((t) => t[0].consent)).toEqual([true]);
+    phone.answer = Promise.resolve(false);
+    await waitingTakes("u1", undefined, told().say);
   });
+  it("is said to the read that stands, when an older one has already learnt it", async () => {
+    phone.kept = [held("mine", "u1", { lessonId: "topic:t1" })];
+    phone.answer = Promise.resolve(true);
+    const older = told(), newer = told();
+    await Promise.all([waitingTakes("u1", undefined, older.say), waitingTakes("u1", undefined, newer.say)]);
+    expect(newer.all.map((t) => t[0].consent)).toEqual([false, true]);
+    phone.answer = Promise.resolve(false);
+    await waitingTakes("u1", undefined, told().say);
+  });
+  it("says there are none, and asks nobody anything", async () => {
+    phone.kept = [held("theirs", "u2", { lessonId: "topic:t1" })];
+    phone.answer = Promise.reject(new Error("asked"));
+    phone.answer.catch(() => {});
+    const { all, say } = told();
+    await waitingTakes("u1", undefined, say);
+    expect(all).toEqual([[]]);
+  });
+});
 
-  it("says nothing of nothing, and every line plainly", () => {
-    expect(landedLine([])).toBeNull();
-    const lines = [
-      landedLine([{ id: "a", repId: "r", seconds: 34, ethosIndex: 665, at }]),
-      landedLine([{ id: "a", repId: null, seconds: 6, ethosIndex: null, dropped: true, unheard: true, at }]),
-    ];
-    for (const l of lines) {
-      expect(l).not.toMatch(/—|–/);
-      expect(l).not.toMatch(/\b(gym|workout|drill|reps?|training|confidence|phone)\b/i);
+describe("waitsSay: what the Log's box says of one", () => {
+  const ALL: WaitingState[] = ["send", "offline", "consent", "sending", "failed"];
+  it("has a key only where something would come of pressing it", () => {
+    expect(ALL.filter((s) => waitsSay(s).key === null)).toEqual(["offline", "sending"]);
+    expect(waitsSay("offline").line).toBe("It sends itself when you’re online.");
+    /* the key opens the question, and does not answer it. Nobody is told that it is on its way while it is waiting for them. */
+    expect(waitsSay("consent")).toEqual({ title: "It needs your yes", line: "It goes once you agree.", key: "Read and agree" });
+    for (const s of ALL) if (s !== "sending") expect(waitsSay(s).title).not.toMatch(/on its way/);
+  });
+  it("says what will happen to it in one sentence or two, and never blames anybody", () => {
+    for (const s of ALL) {
+      const { title, line } = waitsSay(s);
+      expect(title).not.toMatch(/[.!]$|number/);
+      expect(line).toMatch(/\.$/);
+      expect(line).not.toMatch(/\u2014|server|error|sorry|\btake\b|'/i);
+      expect(line.length).toBeLessThanOrEqual(40);
     }
   });
 });

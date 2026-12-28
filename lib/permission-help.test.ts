@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { browserFamily, permissionSteps } from "./permission-help";
+import { browserFamily, micBar, permissionSteps, type BrowserFamily } from "./permission-help";
+
+/** All of what one of them is told, first and last. */
+const told = (family: BrowserFamily, video: boolean, phone = false): string => { const { steps, more } = permissionSteps(family, video, phone); return [...steps, ...more].join(" "); };
 
 const UA = {
   iphone:
@@ -24,6 +27,45 @@ describe("browserFamily", () => {
   });
 });
 
+describe("another browser on an iPhone", () => {
+  it("has a bar of its own, so nobody is sent to press one of Safari's", () => {
+    for (const name of ["CriOS/126.0.0.0", "FxiOS/127.0", "EdgiOS/126.0", "DuckDuckGo/7"]) {
+      const family = browserFamily(UA.iphone.replace("Version/17.5", name));
+      expect(family, name).toBe("ios-other");
+      expect(micBar(family)).toBeNull();
+      expect(told(family, false)).toMatch(/Apps, then the browser you’re in/);
+    }
+    expect(browserFamily(UA.iphone.replace("Version/17.5", "CriOS/126.0.0.0"), true)).toBe("ios-installed");
+  });
+});
+
+/* "You told me to press it. The proper steps are there, and good, but only after you have failed twice." (somebody with a small old iPhone, 25 Dec) */
+describe("the steps, from the start", () => {
+  const all: BrowserFamily[] = ["ios-safari", "ios-other", "ios-installed", "ios-app", "safari", "firefox", "chromium", "unknown"];
+  it("has the first of them drawn where that browser has a bar, and a phone's own where it is on one", () => {
+    expect(all.filter((f) => micBar(f))).toEqual(["ios-safari", "safari", "firefox", "chromium"]);
+    expect(micBar("chromium", true)).toBe("chrome-phone");
+  });
+  it("is two or three that do it, and what else it can be waits until it is still blocked", () => {
+    for (const f of all) for (const phone of [false, true]) {
+      const { steps, more } = permissionSteps(f, false, phone);
+      expect(steps.length, f).toBeGreaterThanOrEqual(2);
+      expect(steps.length, f).toBeLessThanOrEqual(3);
+      for (const step of steps) expect(step.length, step).toBeLessThan(70);
+      expect(steps.join(" "), f).not.toMatch(/\bIf it\b|Still blocked/);
+      for (const step of more) expect(step, f).toMatch(/^(If it|Still blocked)/);
+      expect(more.length > 0, f).toBe(f !== "ios-app");
+    }
+  });
+  it("never says to press what is only drawn here, nor what the key under it says", () => {
+    for (const f of all) for (const phone of [false, true]) expect(told(f, false, phone)).not.toMatch(/\b[Pp]ress\b|check again|Come back/);
+  });
+  it("speaks of a tap on a phone and a click on a computer", () => {
+    expect(told("chromium", false, true)).toMatch(/^Tap the icon/);
+    expect(told("chromium", false)).toMatch(/^Click the icon/);
+  });
+});
+
 describe("an iPhone running Ethos from its Home Screen (#440)", () => {
   it("is its own family: there is no address bar to send anyone to", () => {
     expect(browserFamily(UA.iphone, true)).toBe("ios-installed");
@@ -33,19 +75,22 @@ describe("an iPhone running Ethos from its Home Screen (#440)", () => {
   });
 
   it("is told to open the app again, never to find a button in a bar it does not have", () => {
-    const steps = permissionSteps("ios-installed", false);
-    const all = steps.join(" ");
+    const { steps } = permissionSteps("ios-installed", false);
+    const all = told("ios-installed", false);
     expect(all).not.toMatch(/address bar|aA|Website Settings|puzzle/);
     expect(steps[0]).toMatch(/Close Ethos/);
     expect(all).toMatch(/Open Ethos again/);
     expect(all).toMatch(/Tap Allow/);
     expect(all).toMatch(/Settings app → Apps → Safari → Microphone/);
-    expect(permissionSteps("ios-installed", true).join(" ")).toMatch(/Camera/);
+    /* and by the name the key has */
+    expect(all).toMatch(/tap Talk/);
+    expect(told("ios-installed", true)).toMatch(/Camera/);
   });
 
   it("keeps the copy rules", () => {
     for (const video of [false, true]) {
-      for (const step of permissionSteps("ios-installed", video)) {
+      const { steps, more } = permissionSteps("ios-installed", video);
+      for (const step of [...steps, ...more]) {
         expect(step).not.toMatch(/—|–/);
         expect(step.length).toBeLessThan(110);
       }
@@ -62,14 +107,12 @@ describe("permissionSteps", () => {
       "chromium",
       "unknown",
     ] as const) {
-      const steps = permissionSteps(f, false);
-      expect(steps.length).toBeGreaterThanOrEqual(3);
-      expect(steps.join(" ")).toContain("Microphone");
+      expect(told(f, false)).toContain("Microphone");
     }
   });
 
   it("names the camera too when video mode asked for it", () => {
-    expect(permissionSteps("chromium", true).join(" ")).toContain("Camera");
+    expect(told("chromium", true)).toContain("Camera");
   });
 });
 
@@ -83,10 +126,10 @@ describe("the iPhone app (#570)", () => {
   });
 
   it("is sent to the phone's Settings under Ethos, never to Safari's", () => {
-    const voice = permissionSteps("ios-app", false);
-    expect(voice.join(" ")).toMatch(/Settings app/);
-    expect(voice.join(" ")).toMatch(/Apps, then Ethos/);
-    expect(voice.join(" ")).not.toMatch(/Safari|address bar|aA/);
-    expect(permissionSteps("ios-app", true).join(" ")).toMatch(/Microphone and Camera/);
+    const voice = told("ios-app", false);
+    expect(voice).toMatch(/Settings app/);
+    expect(voice).toMatch(/Apps, then Ethos/);
+    expect(voice).not.toMatch(/Safari|address bar|aA/);
+    expect(told("ios-app", true)).toMatch(/Microphone and Camera/);
   });
 });

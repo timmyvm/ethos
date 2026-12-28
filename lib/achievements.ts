@@ -1,217 +1,218 @@
 /**
- * Achievements, earned from measured facts only, same rule as stars
- * (DECISIONS #10). Every badge names the number that unlocked it, so
- * none of them are participation trophies.
+ * What there is to earn, from measured facts only (DECISIONS #10). Every one names
+ * the number it was earned on, so none of them is for turning up.
  *
- * Three things make the list feel like a shelf rather than a grid of
- * boxes (DECISIONS #153):
+ * What is earned stays earned, and each knows the recording that did it. So it is
+ * worked out over every recording there has been and never the newest ninety:
+ * `tallyOf` goes through them, the oldest first, and what they came to is kept on the
+ * phone (lib/kept-count.ts), so they are read once and the next ones are added. The
+ * best of each thing is in it too: "Your longest is 48" is said of all of them.
  *
- * 1. **Order is difficulty, easiest first.** No tier labels, no "hard"
- *    chips: the position IS the claim, so the list reads as a ladder
- *    and the last one is the summit. Difficulty is a sort key and never
- *    reaches the screen.
- * 2. **Each one names where you earn it.** A locked badge that only
- *    describes itself is a taunt; this one is a door, and `href` opens
- *    the exact lesson that produces the number.
- * 3. **Each one has a mark**, from the app's own icon set, keyed by
- *    what it measures rather than by badge: the flame is streaks
- *    wherever it appears.
+ * The order is difficulty, the easiest first, and nothing ever says so: on You the
+ * newest three they have stand side by side, and under them is the one that is nearest,
+ * with what it takes and how near it is (lib/you.ts). All fourteen are behind the
+ * heading, for somebody who asks: what they have not done is never put in front of
+ * them (DECISIONS #153).
+ *
+ * The pictures are components/you/pictures.tsx, by the same ids.
  */
 
-import type { RepRow } from "./client-data";
-import { computeStreak } from "./streak";
-import { measured } from "./trait-readings";
+import type { TraitId } from "@/content/traits";
+import type { RepNumbers, RepRow } from "./client-data";
+import { dayKey } from "./days";
+import { isOnRecord } from "./life";
+import { computeStreak, dayReached } from "./streak";
+import { fmtRaw, measured } from "./trait-readings";
 
-/** Which drawn mark sits beside it. Keyed by the thing measured. */
-export type AchievementIcon =
-  | "mic"
-  | "flame"
-  | "wave"
-  | "pause"
-  | "gauge"
-  | "trend";
+/** The recording one was won on, when that was, and the number it was won on. It outlives the recording. */
+export interface Won {
+  rep: string;
+  at: string;
+  n: number;
+}
 
 export interface Achievement {
   id: string;
+  /** Short enough to stand on one line under a picture, but for the one that has to say what it counted. */
   name: string;
-  /** What it took: always a number the user can verify. Kept short. */
+  /** What it takes, whole: always a number they can check. */
   requirement: string;
+  /** The same on one line of a list. */
+  rule: string;
   earned: boolean;
-  /** Progress toward it, 0 to 1, for the not-yet-earned ones. */
+  /** How near, 0 to 1. */
   progress: number;
-  /** Where to go to earn it: the lesson that produces the number. */
-  href: string;
-  icon: AchievementIcon;
+  /** How near in words, where there is anything to say: "Your best is 690". */
+  sofar: string | null;
+  /** And as a count, where it is one: "5 of 8". */
+  far: string | null;
+  /** The skill that earns it, whose next practice is the way to it; null where any recording is. */
+  skill: TraitId | null;
+  won: Won | null;
 }
 
-function heldPauses(r: RepRow): number {
-  return (r.pauses ?? []).filter((p) => p.kind !== "beat").length;
+/* ------------------------------------------------------- every recording, counted */
+
+/** As much as is read of every one of them, every time (lib/client-data.ts `fetchRepSpine`). */
+type Filed = Pick<RepRow, "id" | "created_at" | "scorable"> & { ethos_index?: number | null };
+
+/** What the phone keeps: what is won, and the best there has been of each thing that wins one. */
+export interface Earned {
+  /** the newest recording in it, and how many there were up to that one */
+  to: string;
+  of: number;
+  /** the most seconds, the fewest slips and the fewest fillers a minute, or null where no recording could say */
+  longest: number | null;
+  slips: number | null;
+  rate: number | null;
+  /** the most pauses between sentences in one, the most that were held in one, and how many recordings were at 130 to 160 words a minute */
+  between: number;
+  held: number;
+  zone: number;
+  won: Readonly<Record<string, Won>>;
+}
+/** With what is worked out afresh every time: how many are on the record, the most days in a row there have been, and the best score. */
+export interface Tally extends Earned {
+  recordings: number;
+  run: number;
+  score: number;
 }
 
-function composed(r: RepRow): number {
-  return (r.pauses ?? []).filter((p) => p.kind === "pre").length;
+const upTo = (all: readonly Filed[], to: string) => all.reduce((n, r) => n + (r.created_at <= to ? 1 : 0), 0);
+
+/**
+ * Whether `rows`, the newest of `all`, and what the phone has counted already are
+ * every recording there is. If not, the ones before `rows` have to be read. How many
+ * there were is asked as well as up to when: one that was sent late is dated the day
+ * it was spoken, and one that was deleted is not there.
+ */
+export function isWhole(rows: readonly Filed[], all: readonly Filed[], was: Earned | null): boolean {
+  return rows.length >= all.length || (was !== null && all.length - was.of <= rows.length && upTo(all, was.to) === was.of);
+}
+/** What the phone had, where `rows` goes on from it, and null where `rows` is gone through from the start. */
+export const goesOn = <T extends Earned>(rows: readonly Filed[], all: readonly Filed[], was: T | null): T | null => (rows.length < all.length && isWhole(rows, all, was) ? was : null);
+
+/**
+ * What it all comes to, or null before there is a recording. `rows` is the oldest
+ * first, and either every one of them or the newest of `all`, which then goes on from
+ * where the phone had got to. What was won is won: where there are two answers for
+ * when, it is the earlier one.
+ */
+export function tallyOf(rows: readonly RepNumbers[], { all = rows, bridged = [], was = null }: {
+  all?: readonly Filed[];
+  /** days nobody spoke that carry a run: a day off, or one that was kept (lib/freeze-sync.ts) */
+  bridged?: Date[];
+  was?: Earned | null;
+} = {}): Tally | null {
+  const newest = rows.at(-1);
+  if (!newest) return null;
+  const on = goesOn(rows, all, was);
+  const best = { longest: on?.longest ?? null, slips: on?.slips ?? null, rate: on?.rate ?? null, between: on?.between ?? 0, held: on?.held ?? 0, zone: on?.zone ?? 0 };
+  const won: Record<string, Won> = { ...was?.won };
+  const win = (id: string, r: Filed, n: number) => { if (!won[id] || r.created_at < won[id].at) won[id] = { rep: r.id, at: r.created_at, n }; };
+
+  if (!on) win("first", rows[0], rows[0].duration_s);
+  for (const r of rows) {
+    /* One that names a number is only won on a recording that measured one: a two-word one at 0 fillers a minute earned the cleanest of them. */
+    if ((on && r.created_at <= on.to) || !measured(r)) continue;
+    const seconds = r.duration_s;
+    const rate = seconds > 0 ? r.filler_count / (seconds / 60) : 0;
+    /* A row that stored no count of restarts cannot claim to have had few of them: unknown is never zero (#538). */
+    const restarts = r.dimensions?.anchors?.restartCount;
+    const slips = restarts == null ? null : r.filler_count + restarts;
+    const between = (r.pauses ?? []).filter((p) => p.kind === "pre");
+    const held = (r.pauses ?? []).filter((p) => p.kind !== "beat").length;
+    best.longest = Math.max(best.longest ?? 0, seconds);
+    best.rate = Math.min(best.rate ?? Infinity, rate);
+    if (slips !== null) best.slips = Math.min(best.slips ?? Infinity, slips);
+    best.between = Math.max(best.between, between.length);
+    best.held = Math.max(best.held, held);
+    if (seconds >= 60) win("minute", r, seconds);
+    if (!(r.fillers ?? []).some((f) => f.word.toLowerCase() === "like")) win("nolike", r, seconds);
+    if (between.length) win("between", r, between[0].len);
+    if (slips !== null && slips < 3) win("under3", r, slips);
+    if (rate < 3) win("clean", r, rate);
+    if (between.length >= 5) win("silence", r, between.length);
+    if (held >= 8) win("held", r, held);
+    if (r.wpm >= 130 && r.wpm <= 160 && ++best.zone >= 5) win("zone", r, r.wpm);
+  }
+
+  /* What the days, the count and the score say, `all` has. */
+  const days = all.map((r) => new Date(r.created_at));
+  if (all.length >= 30) win("thirty", all[29], 30);
+  for (const [id, n] of [["seven", 700], ["eight", 800]] as const) {
+    const r = all.find((x) => (x.ethos_index ?? 0) >= n);
+    if (r) win(id, r, r.ethos_index!);
+  }
+  for (const [id, n] of [["week", 7], ["fortnight", 14]] as const) {
+    const day = dayReached(n, days, bridged);
+    if (day) win(id, all[days.findIndex((d) => dayKey(d) === dayKey(day))], n);
+  }
+  return {
+    to: newest.created_at,
+    of: upTo(all, newest.created_at),
+    ...best,
+    won,
+    recordings: all.filter(isOnRecord).length,
+    run: computeStreak(days, undefined, bridged).longest,
+    score: all.reduce((a, r) => Math.max(a, r.ethos_index ?? 0), 0),
+  };
 }
 
-function fpm(r: RepRow): number {
-  return r.duration_s > 0 ? r.filler_count / (r.duration_s / 60) : 0;
-}
+/* ------------------------------------------------------------------ what You says */
 
-export function achievements(reps: RepRow[]): Achievement[] {
-  const streak = computeStreak(reps.map((r) => new Date(r.created_at)));
-  /* Recording counts and the streak count every take; a badge that names
-     a number reads only takes that measured one. A two-word take at 0
-     fillers a minute earned Clean run.
-
-     Each requirement passes the two-second test (#483): it is also the
-     line under Record when its badge is the closest milestone
-     (lib/progress.ts), so "composed pauses", "held pauses" and
-     "fillers" are said as what somebody hears. */
-  const kept = reps.filter(measured);
-  const best = (fn: (r: RepRow) => number) =>
-    kept.length ? Math.max(...kept.map(fn)) : 0;
-  const cleanest = kept.length ? Math.min(...kept.map(fpm)) : Infinity;
-  const inZone = kept.filter((r) => r.wpm >= 130 && r.wpm <= 160).length;
-  const bestIndex = kept.reduce((a, r) => Math.max(a, r.ethos_index ?? 0), 0);
-  /* The week-one firsts (#538, lib/firsts.ts), read from what each
-     recording stored. A row that stored no restart count cannot claim
-     under 3 slips: unknown is never zero. */
-  const longest = best((r) => r.duration_s);
-  const underThree = kept.some((r) => r.dimensions?.anchors != null && r.filler_count + r.dimensions.anchors.restartCount < 3);
-  const between = kept.some((r) => (r.pauses ?? []).some((p) => p.kind === "pre"));
-  const noLike = kept.some((r) => !(r.fillers ?? []).some((f) => f.word.toLowerCase() === "like"));
-
-  /*
-   * Ordered, hardest last. One recording can win the first four; the last
-   * three take weeks, and the fortnight is the north star the whole
-   * economy is built around (#28), so it closes the shelf.
-   */
+/** All fourteen, the easiest first. One recording can win the first four; the last three take weeks, and the fortnight is what the whole economy is built around (#28), so it closes the shelf. */
+export function achievements(t: Tally | null): Achievement[] {
+  const { longest = null, slips = null, rate = null, between = 0, held = 0, zone = 0, recordings = 0, run = 0, score = 0 } = t ?? {};
+  const most = (n: number) => (n ? `Your most is ${n}` : null);
+  /** one that is a count of so many: how far along it is, both ways of saying so */
+  const count = (n: number, of: number, sofar: string | null) => ({ progress: Math.min(1, n / of), far: n ? `${Math.min(n, of)} of ${of}` : null, sofar });
+  const bestRun = run ? `Your best run is ${run}` : null;
+  const bestScore = score ? `Your best is ${score}` : null;
+  const talked = Math.floor(longest ?? 0);
+  const one = (id: string, name: string, requirement: string, skill: TraitId | null, near: { progress: number; sofar?: string | null; far?: string | null; rule?: string } = { progress: 0 }): Achievement => {
+    const won = t?.won[id] ?? null;
+    return { id, name, requirement, rule: near.rule ?? requirement, earned: won !== null, progress: won ? 1 : near.progress, sofar: near.sofar ?? null, far: near.far ?? null, skill, won };
+  };
   return [
-    {
-      id: "first",
-      name: "First words",
-      requirement: "Record once",
-      earned: reps.length >= 1,
-      progress: Math.min(1, reps.length),
-      href: "/rep",
-      icon: "mic",
-    },
-    {
-      id: "minute",
-      name: "Full minute",
-      requirement: "Record for 60 seconds",
-      earned: longest >= 60,
-      progress: Math.min(1, longest / 60),
-      href: "/rep",
-      icon: "mic",
-    },
-    {
-      id: "nolike",
-      name: "No “like”",
-      requirement: "A recording without “like”",
-      earned: noLike,
-      progress: noLike ? 1 : 0,
-      href: "/rep?lesson=f4",
-      icon: "wave",
-    },
-    {
-      id: "between",
-      name: "Full stop",
-      requirement: "Pause between two sentences",
-      earned: between,
-      progress: between ? 1 : 0,
-      href: "/rep?lesson=h1",
-      icon: "pause",
-    },
-    {
-      id: "under3",
-      name: "Under 3 slips",
-      requirement: "Say “um” or start over under 3 times in one recording",
-      earned: underThree,
-      progress: underThree ? 1 : 0,
-      href: "/rep?lesson=f4",
-      icon: "wave",
-    },
-    {
-      id: "clean",
-      name: "Clean run",
-      requirement: "Say “um” or “like” under 3 times a minute",
-      earned: cleanest < 3,
-      progress:
-        cleanest === Infinity ? 0 : Math.min(1, 3 / Math.max(cleanest, 0.01)),
-      href: "/rep?lesson=f4",
-      icon: "wave",
-    },
-    {
-      id: "silence",
-      name: "Comfortable silence",
-      requirement: "5 pauses between sentences in one recording",
-      earned: best(composed) >= 5,
-      progress: Math.min(1, best(composed) / 5),
-      href: "/rep?lesson=h1",
-      icon: "pause",
-    },
-    {
-      id: "seven",
-      name: "Ethos 700",
-      requirement: "Score 700 or higher",
-      earned: bestIndex >= 700,
-      progress: Math.min(1, bestIndex / 700),
-      href: "/rep",
-      icon: "trend",
-    },
-    {
-      id: "zone",
-      name: "In the zone",
-      requirement: "5 recordings at 130 to 160 words a minute",
-      earned: inZone >= 5,
-      progress: Math.min(1, inZone / 5),
-      href: "/rep?lesson=p1",
-      icon: "gauge",
-    },
-    {
-      id: "held",
-      name: "Held the room",
-      requirement: "8 one-second pauses in one recording",
-      earned: best(heldPauses) >= 8,
-      progress: Math.min(1, best(heldPauses) / 8),
-      href: "/rep?lesson=h4",
-      icon: "pause",
-    },
-    {
-      id: "week",
-      name: "Seven straight",
-      requirement: "7-day streak",
-      earned: streak.longest >= 7,
-      progress: Math.min(1, streak.longest / 7),
-      href: "/rep",
-      icon: "flame",
-    },
-    {
-      id: "eight",
-      name: "Ethos 800",
-      requirement: "Score 800 or higher",
-      earned: bestIndex >= 800,
-      progress: Math.min(1, bestIndex / 800),
-      href: "/rep",
-      icon: "trend",
-    },
-    {
-      id: "thirty",
-      name: "Thirty recordings",
-      requirement: "30 recordings logged",
-      earned: reps.length >= 30,
-      progress: Math.min(1, reps.length / 30),
-      href: "/rep",
-      icon: "mic",
-    },
-    {
-      id: "fortnight",
-      name: "Fourteen straight",
-      requirement: "14-day streak",
-      earned: streak.longest >= 14,
-      progress: Math.min(1, streak.longest / 14),
-      href: "/rep",
-      icon: "flame",
-    },
+    one("first", "First words", "Talk once", null),
+    one("minute", "Full minute", "Talk for 60 seconds", null, count(talked, 60, talked ? `Your longest is ${talked}` : null)),
+    one("nolike", "No “like”", "A recording without “like”", "fillers"),
+    one("between", "Full stop", "Pause between two sentences", "pause"),
+    one("under3", "Barely an um", "Under 3 ums, likes and restarts in one recording", "fillers", { rule: "Under 3 ums, likes and restarts", progress: slips === null ? 0 : 2 / Math.max(slips, 2), sofar: slips === null ? null : `Your fewest is ${slips}` }),
+    one("clean", "Squeaky clean", "Under 3 ums and likes a minute", "fillers", { progress: rate === null ? 0 : Math.min(1, 3 / Math.max(rate, 0.01)), sofar: rate === null ? null : `Your fewest is ${fmtRaw(rate)}` }),
+    one("silence", "Comfy silence", "5 pauses between sentences in one recording", "pause", { ...count(between, 5, most(between)), rule: "5 pauses between sentences" }),
+    one("seven", "Seven hundred", "Score 700 or higher", null, count(score, 700, bestScore)),
+    one("zone", "In the zone", "5 recordings at 130 to 160 words a minute", "pace", { ...count(zone, 5, zone ? `${zone} so far` : null), rule: "5 at 130 to 160 words a minute" }),
+    one("held", "Held the room", "8 one-second pauses in one recording", "pause", { ...count(held, 8, most(held)), rule: "8 one-second pauses" }),
+    one("week", "A full week", "Talk 7 days in a row", null, count(run, 7, bestRun)),
+    one("eight", "Eight hundred", "Score 800 or higher", null, count(score, 800, bestScore)),
+    one("thirty", "Thirty up", "Make 30 recordings", null, count(recordings, 30, recordings ? `${recordings} so far` : null)),
+    one("fortnight", "A fortnight", "Talk 14 days in a row", null, count(run, 14, bestRun)),
   ];
+}
+
+const seconds = (n: number) => `${Math.floor(n)} second${Math.floor(n) === 1 ? "" : "s"}`;
+/** How it was won, off the recording that won it. */
+const HOW: Record<string, (n: number) => string> = {
+  first: (n) => `with your first ${seconds(n)}`,
+  minute: (n) => `with ${seconds(n)} of talking`,
+  nolike: (n) => `with ${seconds(n)} and not one “like”`,
+  between: (n) => `with a pause of ${fmtRaw(n)} seconds after a full sentence`,
+  under3: (n) => (n ? `with ${n} in all` : "with none at all"),
+  clean: (n) => (n ? `at ${fmtRaw(n)} ums and likes a minute` : "without one um"),
+  silence: (n) => `with ${n} pauses between sentences`,
+  seven: (n) => `with a score of ${n}`,
+  zone: (n) => `your 5th, at ${Math.round(n)} words a minute`,
+  held: (n) => `with ${n} pauses, each held for a second or so`,
+  week: () => "your 7th day in a row",
+  eight: (n) => `with a score of ${n}`,
+  thirty: () => "your 30th recording",
+  fortnight: () => "your 14th day in a row",
+};
+
+/** "Earned on 14 December, at 148 words a minute": the day in the phone's own words, its year where that is not this one, and the number that did it. */
+export function earnedLine(id: string, { at, n }: Won, now: Date = new Date()): string {
+  const d = new Date(at);
+  return `Earned on ${d.toLocaleDateString(undefined, { day: "numeric", month: "long", ...(d.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) })}, ${HOW[id](n)}`;
 }

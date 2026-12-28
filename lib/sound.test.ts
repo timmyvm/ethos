@@ -14,6 +14,7 @@ import {
   closeSound,
   decodeSamples,
   holdAwake,
+  makeSound,
   playBlips,
   playSound,
   renderRecipe,
@@ -29,7 +30,6 @@ import * as Kit from "./sound";
 import { resetAudioSessionForTests, setAudioSession } from "./audio-session";
 import { NO_VARIATION, RECIPES, VARIATION_LIMITS, VOICES, recipe, type Cue, type Variation } from "./sound-recipes";
 import { SAMPLES } from "./sound-samples";
-import { claimXpTicks } from "./use-sound-cues";
 import { installSoundUnlock, loadKit, resetSoundUnlockForTests } from "../components/SoundUnlock";
 
 /**
@@ -57,6 +57,11 @@ class Param {
   cancelScheduledValues(t: number) {
     this.calls.push(["cancel", 0, t]);
   }
+  setTargetAtTime(v: number, t: number, k: number) {
+    this.calls.push(["to", v, t]);
+    this.k = k;
+  }
+  k = 0;
 }
 class Node {
   outs: Node[] = [];
@@ -95,6 +100,10 @@ class FakeContext {
     FakeContext.made++;
   }
   suspends = 0;
+  hears: Record<string, () => void> = {};
+  addEventListener(kind: string, fn: () => void) {
+    this.hears[kind] = fn;
+  }
   resume() {
     this.resumes++;
     if (this.wakes) this.state = "running";
@@ -273,8 +282,10 @@ describe("the switch (Settings, Sound)", () => {
     expect(playSound("three", { force: true })).not.toBeNull();
   });
 
-  it("plays nothing through a context the phone paused, and asks it to wake", () => {
+  it("plays nothing through a context the phone paused, and asks it to wake", async () => {
     unlockSound();
+    /* it woke, and then the phone paused it */
+    await Promise.resolve();
     ctx().state = "suspended";
     const resumes = ctx().resumes;
     expect(playSound("star-2")).toBeNull();
@@ -539,32 +550,6 @@ describe("silenceAll: everything off at Record's press (plan 5.1)", () => {
     expect(() => silenceAll()).not.toThrow();
     unlockSound();
     expect(() => silenceAll()).not.toThrow();
-  });
-});
-
-describe("XP today's ticks on You", () => {
-  it("are owed once per rise this phone has heard, and only when a sound could play", () => {
-    store.set("ethos.xp.heard", JSON.stringify({ day: "2026-11-18", xp: 10 }));
-    expect(claimXpTicks(30, "2026-11-18")).toBe(false); // no tap yet: still owed
-    unlockSound();
-    expect(claimXpTicks(30, "2026-11-18")).toBe(true);
-    expect(claimXpTicks(30, "2026-11-18")).toBe(false);
-    expect(claimXpTicks(40, "2026-11-18")).toBe(true);
-    soundOff();
-    expect(claimXpTicks(50, "2026-11-18")).toBe(false);
-  });
-
-  /* Plan.md section 4: an empty store seeds silently (the first visit
-     after deploy, cleared storage, the app's first launch). */
-  it("say nothing on an empty store, and seed it with today's number", () => {
-    unlockSound();
-    expect(claimXpTicks(30, "2026-11-18")).toBe(false);
-    expect(JSON.parse(store.get("ethos.xp.heard")!)).toEqual({ day: "2026-11-18", xp: 30 });
-    expect(claimXpTicks(30, "2026-11-18")).toBe(false);
-    expect(claimXpTicks(35, "2026-11-18")).toBe(true);
-    store.set("ethos.xp.heard", "not json");
-    expect(claimXpTicks(50, "2026-11-18")).toBe(false);
-    expect(JSON.parse(store.get("ethos.xp.heard")!)).toEqual({ day: "2026-11-18", xp: 50 });
   });
 });
 
@@ -856,7 +841,7 @@ describe("silenceAll calls off what waits for good, and the level comes back wit
     const out = (c.of("gain") as unknown as { gain: Param; outs: unknown[] }[]).find((g) => g.outs[0] === shaper)!;
     silenceAll();
     const late = playSound("star-3", { delayS: 1.2 })!;
-    const early = playSound("line", { delayS: 0.4 })!;
+    const early = playSound("star-1", { delayS: 0.4 })!;
     expect(early.startsAt).toBeLessThan(late.startsAt);
     const backs = out.gain.calls.filter((k) => k[0] === "set" && k[1] === MASTER_OUT);
     expect(backs.at(-1)![2]).toBeCloseTo(early.startsAt, 9);
@@ -879,6 +864,49 @@ describe("battery: an idle context sleeps, and wakes for the next tap or sound",
     wakeSound();
     expect(c.resumes).toBe(resumes + 1);
     expect(c.state).toBe("running");
+  });
+
+  it("one that wakes later than it was asked, or by itself with no tap (the iPhone app), sleeps too", () => {
+    vi.useFakeTimers();
+    const c = makeSound() as unknown as FakeContext;
+    expect(c.state).toBe("suspended");
+    c.state = "running";
+    c.hears.statechange();
+    vi.advanceTimersByTime(IDLE_S * 1000 + 100);
+    expect(c.suspends).toBe(1);
+  });
+
+  /* The first press of a visit: made while nobody was waiting, it is asleep until this tap, and the tap has a sound. */
+  const asleep = () => {
+    const c = makeSound() as unknown as FakeContext;
+    const ups: (() => void)[] = [];
+    c.resume = () => new Promise<void>((done) => { ups.push(done); });
+    return { c, up: async () => { c.state = "running"; ups.splice(0).forEach((f) => f()); await Promise.resolve(); await Promise.resolve(); } };
+  };
+  it("the tap that wakes it keeps its own sound, as late as the wake took and no later", async () => {
+    const { c, up } = asleep();
+    /* what Safari calls one that was made before anybody had touched the page */
+    (c as { state: string }).state = "interrupted";
+    wakeSound();
+    const before = c.of("osc").length;
+    expect(playSound("tick")).not.toBeNull();
+    expect(c.of("osc")).toHaveLength(before);
+    await up();
+    const laid = c.of("osc").slice(before) as Source[];
+    expect(laid.length).toBeGreaterThan(0);
+    /* not half a second on, with the limiter */
+    expect(laid[0].started!).toBeLessThan(c.currentTime + 0.05);
+  });
+
+  it("and one it would not wake for is not played at the next tap", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date", "performance"] });
+    const { c, up } = asleep();
+    wakeSound();
+    const before = c.of("osc").length;
+    playSound("tick");
+    vi.advanceTimersByTime(4000);
+    await up();
+    expect(c.of("osc")).toHaveLength(before);
   });
 
   it("waits for a sound still ringing or waiting on the clock", () => {
@@ -962,6 +990,60 @@ describe("battery: an idle context sleeps, and wakes for the next tap or sound",
   });
 });
 
+describe("a record under a finger", () => {
+  const { SCRATCH, scratchAt, startScratch } = Kit;
+  type Gained = Node & { gain: Param };
+  /** the scratch's own level: what the last source that was started runs into, past its filter */
+  const level = (c: FakeContext) => ((c.of("buffer").at(-1)!.outs[0] as Node).outs[0] as Gained).gain;
+
+  it("is as high as it is fast, up to a top, and lower on the way back", () => {
+    expect(scratchAt(1).hz).toBe(2100);
+    expect(scratchAt(0.5).hz).toBe(1400);
+    expect(scratchAt(9).hz).toBe(3500);
+    expect(scratchAt(-1).hz).toBeCloseTo(2100 * SCRATCH.back);
+    expect(scratchAt(0).gain).toBe(0);
+    expect(scratchAt(2).gain).toBeGreaterThan(scratchAt(0.5).gain);
+    expect(scratchAt(9).gain).toBe(SCRATCH.loudest);
+  });
+  it("is gone within 40 ms of the finger standing still, though nobody says that it does", () => {
+    const c = unlockSound() as unknown as FakeContext;
+    startScratch()!.at(1.5);
+    const [, up, down] = level(c).calls;
+    expect(up[0]).toBe("to");
+    expect(up[1]).toBeGreaterThan(0.1);
+    expect(down.slice(0, 2)).toEqual(["to", 0]);
+    /* the time it starts to fall, and four times its constant: under 2% of what it was */
+    expect((down[2]! - c.currentTime) * 1000 + level(c).k * 4 * 1000).toBeLessThanOrEqual(40.001);
+  });
+  it("makes none with Sound off, before a tap, with a mic open or over a voice, and lies at a third under one that is being turned", () => {
+    expect(startScratch()).toBeNull();
+    const c = unlockSound() as unknown as FakeContext;
+    soundOff();
+    expect(startScratch()).toBeNull();
+    expect(startScratch({ under: true })).toBeNull();
+    store.clear();
+    vi.stubGlobal("document", { querySelector: (q: string) => (q === "[data-live]" ? {} : null), querySelectorAll: () => [], addEventListener: () => {} });
+    expect(startScratch()).toBeNull();
+    vi.stubGlobal("document", { querySelector: () => null, querySelectorAll: () => [{ paused: false, ended: false, muted: false, volume: 1 }], addEventListener: () => {} });
+    expect(startScratch()).toBeNull();
+    startScratch({ under: true })!.at(9);
+    expect(level(c).calls.find(([k]) => k === "to")![1]).toBeCloseTo(SCRATCH.loudest / 3);
+    vi.unstubAllGlobals();
+  });
+  it("stops with everything else, and lets the context sleep again", () => {
+    const c = unlockSound() as unknown as FakeContext;
+    const it = startScratch()!;
+    it.at(1);
+    const src = c.of("buffer").at(-1) as Source;
+    expect(src.stopped).toBeNull();
+    silenceAll();
+    expect(src.stopped).not.toBeNull();
+    const calls = level(c).calls.length;
+    it.at(3);
+    expect(level(c).calls).toHaveLength(calls);
+  });
+});
+
 describe("the app-wide first tap (components/SoundUnlock.tsx)", () => {
   function fakeWin() {
     const on = new Map<string, ((e?: unknown) => void)[]>();
@@ -969,7 +1051,7 @@ describe("the app-wide first tap (components/SoundUnlock.tsx)", () => {
     const rem = (k: string, fn: (e?: unknown) => void) => on.set(k, (on.get(k) ?? []).filter((f) => f !== fn));
     return {
       on,
-      fire: (k: string) => (on.get(k) ?? []).forEach((f) => f()),
+      fire: (k: string) => (on.get(k) ?? []).forEach((f) => f({ type: k })),
       win: { addEventListener: add, removeEventListener: rem } as unknown as Window,
       doc: { addEventListener: add, removeEventListener: rem, visibilityState: "visible" as DocumentVisibilityState } as unknown as Document & { visibilityState: DocumentVisibilityState },
     };
@@ -980,9 +1062,17 @@ describe("the app-wide first tap (components/SoundUnlock.tsx)", () => {
     await loadKit(() => Promise.resolve(Kit));
     const off = installSoundUnlock(w.win, w.doc);
     expect(soundContext()).toBeNull();
+    /* A finger going down is answered first (24 Dec: the first key anybody pressed went down 35 to 82ms after it). */
     w.fire("pointerdown");
-    expect(soundContext()).not.toBeNull();
-    expect((soundContext() as unknown as FakeContext).state).toBe("running");
+    expect(soundContext()).toBeNull();
+    await new Promise((r) => setTimeout(r, 10));
+    const made = soundContext() as unknown as FakeContext;
+    expect(made).not.toBeNull();
+    expect(made.of("compressor")).toHaveLength(1);
+    expect(made.resumes).toBe(0);
+    w.fire("touchend");
+    expect(made.state).toBe("running");
+    expect(FakeContext.made).toBe(1);
     expect(session?.type).toBe("auto");
     off();
     expect([...w.on.values()].every((l) => l.length === 0)).toBe(true);
@@ -1018,7 +1108,7 @@ describe("the app-wide first tap (components/SoundUnlock.tsx)", () => {
     const w = fakeWin();
     await loadKit(() => Promise.resolve(Kit));
     installSoundUnlock(w.win, w.doc);
-    w.fire("pointerdown");
+    w.fire("click");
     const c = soundContext() as unknown as FakeContext;
     c.currentTime = 30;
     const before = c.of("osc").length;

@@ -80,6 +80,9 @@ export function backAt(at: Date, now: Date, clock: (d: Date) => string = clockTi
   return `on ${new Intl.DateTimeFormat(locale, { day: "numeric", month: "long" }).format(at)}`;
 }
 
+/** The same for the key under the sentence that has said the day: "Sends at 12:27 am" is one line on the smallest phone, and "Sends tomorrow at 12:27 am" is not. */
+export const onKey = (when: string): string => when.replace(/^tomorrow /, "");
+
 /**
  * The reminder's window from its hour (#529): "5 to 7 pm", the hours the
  * push may come in (lib/send-time.ts), less quiet hours.

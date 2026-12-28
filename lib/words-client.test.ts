@@ -136,7 +136,7 @@ describe("answerFor", () => {
   });
 
   it("treats a failed, old-version or malformed reply as a failure, never a list", async () => {
-    reply({ error: "The alternatives didn't load." }, 502);
+    reply({ error: "The alternatives didn’t load." }, 502);
     expect(((await answerFor(things()).catch((e: unknown) => e)) as WordsUnavailable).status).toBe(502);
     // An instance mid-deploy still answering v1.
     reply({ alternatives: ["points", "ideas", "parts"], source: "model" });

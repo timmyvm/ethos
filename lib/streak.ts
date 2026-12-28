@@ -1,7 +1,7 @@
 /**
- * Streak math — pure, computed from rep dates (one source of truth: the
+ * Streak math — pure, computed from recording dates (one source of truth: the
  * reps table) plus any days a freeze rescued. A day counts once; today
- * keeps the streak alive even before today's rep (it shows as "at risk",
+ * keeps the streak alive even before today's recording (it shows as "at risk",
  * not broken, until midnight).
  *
  * A freeze BRIDGES a gap, it never adds to the count (DECISIONS #14: no
@@ -18,7 +18,7 @@ export const MAX_EQUIPPED_FREEZES = 3;
 export interface StreakState {
   current: number;
   longest: number;
-  /** True when today's rep hasn't happened yet and the streak is alive. */
+  /** True when today's recording hasn't happened yet and the streak is alive. */
   atRisk: boolean;
   didToday: boolean;
   /** Days inside the current run that a freeze carried. */
@@ -44,7 +44,7 @@ interface CoveredDay {
   rep: boolean;
 }
 
-/** Unique local days covered by a rep or a freeze, ascending. */
+/** Unique local days covered by a recording or a freeze, ascending. */
 function coveredDays(repDates: Date[], frozenDays: Date[]): CoveredDay[] {
   const map = new Map<string, CoveredDay>();
   for (const d of frozenDays) {
@@ -54,6 +54,18 @@ function coveredDays(repDates: Date[], frozenDays: Date[]): CoveredDay[] {
     map.set(dayKey(d), { date: startOfDay(d), rep: true });
   }
   return [...map.values()].sort((a, b) => a.date.getTime() - b.date.getTime());
+}
+
+/** How long the run is on each covered day, in days spoken only. */
+function runsOn(days: CoveredDay[]): number[] {
+  let run = 0;
+  return days.map((day, i) => (run = (i > 0 && daysBetween(days[i - 1].date, day.date) === 1 ? run : 0) + (day.rep ? 1 : 0)));
+}
+
+/** The day a run first came to `n` days, as `longest` counts them, or null where none has. */
+export function dayReached(n: number, repDates: Date[], bridged: Date[] = []): Date | null {
+  const days = coveredDays(repDates, bridged);
+  return days[runsOn(days).findIndex((run) => run >= n)]?.date ?? null;
 }
 
 export function computeStreak(
@@ -72,17 +84,8 @@ export function computeStreak(
     };
   }
 
-  // Longest run of consecutive covered days, counted in REP days only.
-  let longest = days[0].rep ? 1 : 0;
-  let run = longest;
-  for (let i = 1; i < days.length; i++) {
-    if (daysBetween(days[i - 1].date, days[i].date) === 1) {
-      run += days[i].rep ? 1 : 0;
-    } else {
-      run = days[i].rep ? 1 : 0;
-    }
-    if (run > longest) longest = run;
-  }
+  // Longest run of consecutive covered days, counted in days spoken only.
+  const longest = runsOn(days).reduce((most, run) => Math.max(most, run), 0);
 
   const last = days[days.length - 1];
   const gap = daysBetween(last.date, now);
@@ -151,11 +154,11 @@ export function rescuableDays(
 export const REPAIR_FROM = "2026-11-28";
 
 /** Recordings of 20+ words the day after the miss asks for. */
-export const REPAIR_TAKES = 2;
+const REPAIR_TAKES = 2;
 /** The runs it keeps: 2 to 6 spoken days. From 7 a run earns freezes (#174). */
-export const REPAIR_RUN = { min: 2, max: 6 } as const;
+const REPAIR_RUN = { min: 2, max: 6 } as const;
 /** Kept at most once in this many days. */
-export const REPAIR_SPACING_DAYS = 7;
+const REPAIR_SPACING_DAYS = 7;
 
 /**
  * A recording as the repair reads it: its time, and whether its words
@@ -300,7 +303,7 @@ export function repairState(
 }
 
 /**
- * The repair as the glance draws it the moment a take lands, before the
+ * The repair as the results draw it the moment a take lands, before the
  * stored rows are read back (DESIGN principle 8: the tap is live and
  * final from the first frame). The take counts when it is stored and
  * scorable, as the server stores it; the read that follows is the truth
@@ -314,15 +317,6 @@ export function repairAfterTake(
   if (!before || daysBetween(before.missed, take.at) !== 1) return null;
   if (!take.scorable || !take.stored) return before;
   return before.counted === 0 ? { ...before, counted: 1 } : null;
-}
-
-/**
- * Freezes are EARNED, not bought (non-negotiable: money never buys
- * streaks). One per completed week of the longest streak, capped at the
- * two you're allowed to equip.
- */
-export function freezesEarned(longestStreak: number): number {
-  return Math.min(MAX_EQUIPPED_FREEZES, Math.floor(longestStreak / 7));
 }
 
 /**

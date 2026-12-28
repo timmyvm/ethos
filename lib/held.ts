@@ -27,8 +27,10 @@
  *    the spine (each recording's date, lesson, stars and Index), the
  *    profile row (the name, the plan, the picture) and the freezes are
  *    also written to the phone, so the next open draws them in its first
- *    frame instead of after the reads. Never a transcript, never audio,
- *    never a balance: only the keys that register a codec
+ *    frame instead of after the reads. So is what the record on Today is
+ *    drawn from: when they went quiet, when an um fell and how loud it
+ *    was, as numbers (lib/kept-grooves.ts). Never a
+ *    transcript, never audio, never a balance: only the keys that register a codec
  *    (`keepBetweenOpens`) are written, and only through it. The record
  *    names the account it belongs to and is versioned; it is cleared by
  *    every drop above (an account change, a sign-out, a write), and
@@ -38,7 +40,11 @@
  *    reads always run.
  */
 
+import { phoneAccount, phoneToken } from "./phone-session";
+import { phoneStore } from "./store";
 import { supabaseBrowser } from "./supabase-browser";
+
+export { phoneAccount, phoneToken };
 
 const store = new Map<string, unknown>();
 /** When each held answer was kept. */
@@ -177,6 +183,8 @@ export const COINS_KEY = "coins";
 export const FREEZES_KEY = "freezes";
 /** Whether the session is a guest's (You's "keep them" line), from the session this phone holds. */
 export const GUEST_KEY = "guest";
+/** What the record on Today is drawn from, for its first frame (lib/kept-grooves.ts). */
+export const GROOVES_KEY = "grooves";
 /** The poses the coin ledger proves (lib/picture-client.ts), which a picture is checked against (#488). */
 export const POSES_KEY = "poses";
 
@@ -198,18 +206,18 @@ export function forgetBalance(): void {
 /* ---- Kept between opens (rule 4, #508) ---------------------------------- */
 
 /** How a kept key goes to the phone and comes back: numbers only, or null to drop it. */
-export interface KeptCodec<T> {
+interface KeptCodec<T> {
   save(value: T): unknown;
   load(raw: unknown): T | null;
 }
 
 /** The keys that may be kept, in the order they are restored (the freezes read the spine). */
-export const KEPT_KEYS = [SPINE_KEY, PROFILE_KEY, FREEZES_KEY] as const;
-export type KeptKey = (typeof KEPT_KEYS)[number];
+const KEPT_KEYS = [SPINE_KEY, PROFILE_KEY, FREEZES_KEY, GROOVES_KEY] as const;
+type KeptKey = (typeof KEPT_KEYS)[number];
 
-/** Where the record lives on the phone, and its shape's version: a new shape is a new number (2: the spine's `scorable`). */
+/** Where the record lives on the phone, and its shape's version: a new shape is a new number (2: the spine's `scorable`; 3: its `coverage`). */
 export const KEPT_STORE = "ethos.held";
-export const KEPT_VERSION = 2;
+export const KEPT_VERSION = 3;
 
 interface KeptRecord {
   v: typeof KEPT_VERSION;
@@ -227,21 +235,13 @@ export function keepBetweenOpens<T>(key: KeptKey, codec: KeptCodec<T>): void {
   codecs.set(key, codec as KeptCodec<unknown>);
 }
 
-function phone(): Storage | null {
-  try {
-    return typeof localStorage === "undefined" ? null : localStorage;
-  } catch {
-    return null;
-  }
-}
-
 function readKept(): KeptRecord | null {
   try {
-    const raw = phone()?.getItem(KEPT_STORE);
+    const raw = phoneStore.getItem(KEPT_STORE);
     if (!raw) return null;
     const rec = JSON.parse(raw) as Partial<KeptRecord> | null;
     if (!rec || rec.v !== KEPT_VERSION || typeof rec.owner !== "string" || typeof rec.items !== "object" || !rec.items) {
-      phone()?.removeItem(KEPT_STORE);
+      phoneStore.removeItem(KEPT_STORE);
       return null;
     }
     return rec as KeptRecord;
@@ -251,12 +251,8 @@ function readKept(): KeptRecord | null {
 }
 
 function writeKept(rec: KeptRecord | null): void {
-  try {
-    if (rec) phone()?.setItem(KEPT_STORE, JSON.stringify(rec));
-    else phone()?.removeItem(KEPT_STORE);
-  } catch {
-    /* A full or blocked store: the next open reads, as it always did. */
-  }
+  if (rec) phoneStore.setItem(KEPT_STORE, JSON.stringify(rec));
+  else phoneStore.removeItem(KEPT_STORE);
 }
 
 /** Write what was held under kept keys, once the account it belongs to is known. */
@@ -275,24 +271,6 @@ function flushKept(): void {
   }
   unsaved.clear();
   writeKept({ v: KEPT_VERSION, owner, items });
-}
-
-/**
- * The account this phone's session names, read straight from the auth
- * client's own storage (no network, no wait): the key supabase-js keeps
- * the session under for this project. Null without one.
- */
-export function phoneAccount(url: string | undefined = process.env.NEXT_PUBLIC_SUPABASE_URL): string | null {
-  if (!url) return null;
-  try {
-    const key = `sb-${new URL(url).hostname.split(".")[0]}-auth-token`;
-    const raw = phone()?.getItem(key);
-    if (!raw) return null;
-    const id = (JSON.parse(raw) as { user?: { id?: unknown } } | null)?.user?.id;
-    return typeof id === "string" && id.length > 0 ? id : null;
-  } catch {
-    return null;
-  }
 }
 
 /**

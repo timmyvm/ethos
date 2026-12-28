@@ -28,8 +28,8 @@ import { TAB_HREFS } from "./tabs";
 const W = 390;
 
 describe("which screens swipe", () => {
-  it("is the five tabs, in the bar's order", () => {
-    expect(TAB_HREFS.map(swipeTabIndex)).toEqual([0, 1, 2, 3, 4]);
+  it("is the four tabs, in the bar's order", () => {
+    expect(TAB_HREFS.map(swipeTabIndex)).toEqual([0, 1, 2, 3]);
   });
 
   it("is nothing a step in from a tab", () => {
@@ -204,7 +204,9 @@ describe("the swipe and what it stands beside", () => {
     // #443: a tab change has no travel, however it was made, so the page
     // transition does not need to know a swipe brought this tab in.
     expect(pt).toContain('if (a !== -1 && b !== -1) return "swap";');
-    expect(pt).toMatch(/const still = cold \|\| direction === "swap" \|\|/);
+    // Decided once, as the screen arrives, so drawing it again never slides it in again.
+    expect(pt).toMatch(/arrived\.current\?\.path !== path\) arrived\.current = \{ path, still: cold \|\| next === "swap" \|\|/);
+    expect(pt).toContain("const still = arrived.current.still;");
     expect(pt).toMatch(/\$\{still \? "" : direction === "right" \? "push-right" : "push-left"\}/);
     expect(pt).not.toContain("arrivedBySwipe");
   });
@@ -222,26 +224,44 @@ describe("the swipe and what it stands beside", () => {
     expect(nav).toContain("scroll={false}");
   });
 
-  it("holds a picture until the page under it has loaded, and stands in for its entrance only when it was whole", () => {
-    // #434: a page's placeholders draw nothing for 300ms, so a picture
-    // of placeholders let go at once fell to a bare page.
+  it("holds a picture until the page under it has loaded, which then takes its place in one frame", () => {
+    // #434: let go at once, a full page fell to a bare one before the words came.
     expect(hook).toContain('const waits = el.dataset.kind !== "blank";');
-    expect(hook).toContain('const whole = el.dataset.settled === "1";');
-    expect(hook).toContain("if (waits && !loaded && performance.now() - since < HANDOFF_MAX_MS) {");
-    expect(hook).toContain("if (whole && loaded) finishEntrances(fresh);");
+    /* and until it has got to where it is going, or everything on it is there twice for a moment (24 Dec) */
+    expect(hook).toContain('const riding = el.getAnimations().some((a) => a.playState === "running");');
+    expect(hook).toContain("if (riding || (waits && !loaded && performance.now() - since < HANDOFF_MAX_MS)) {");
+    /* a fade shows two of every line that lies a hair differently in the two (25 Dec): only bare ground fades */
+    expect(hook).toMatch(/if \(waits\) \{\s*if \(loaded\) finishEntrances\(fresh\);\s*dropPane\(\);\s*return;\s*\}\s*el\.setAttribute\("data-leaving", ""\);/);
   });
 
-  it("does not send the bar's well a second time", () => {
-    expect(nav).toContain("if (arrivedBySwipe(path)) return;");
+  it("does not send the bar's mark a second time", () => {
+    expect(nav).toContain("const carried = arrivedBySwipe(path);");
+    expect(nav).toContain('transition: carried && pressed === null ? "none" : undefined');
+  });
+
+  it("keeps the mark under the finger: the bar's own slide is off while one has it, and given back at rest", () => {
+    /* `.tabs > i` slides by itself when a tab is tapped. Left on under a finger
+       it was always a few frames behind it. */
+    expect(css).toMatch(/\.tabs > i \{[^}]*transition: transform/);
+    const grabbed = hook.slice(hook.indexOf("s.locked = true;"), hook.indexOf("e.currentTarget.style.userSelect = \"none\";"));
+    expect(grabbed).toContain('s.well.style.transition = "none";');
+    const rest = hook.slice(hook.indexOf("const rest = ("), hook.indexOf("/** The landing:"));
+    expect(rest).toContain("free(well, `translateX(${current * 100}%)`)");
+    expect(hook).toMatch(/function free\([\s\S]*?void well\.offsetWidth;\s*well\.style\.transition = "";/);
   });
 
   it("lights the tab a swipe is let go toward, and still names the page the app is on", () => {
     expect(nav).toContain("useSyncExternalStore(onSwipeHeading, swipeHeading, () => null)");
-    expect(nav).toContain("const active = i === (heading ?? current);");
+    expect(nav).toContain('data-lit={i === lit ? "" : undefined}');
+    // A press lights it as soon as a lift does, whatever its page is doing.
+    expect(nav).toContain("const lit = heading ?? pressed ?? current;");
     expect(nav).toContain('aria-current={i === current ? "page" : undefined}');
-    // The well's resting place is the route's, never the heading's: React
-    // must not write the well's transform while a swipe is moving it.
-    expect(nav).toContain("style={{ transform: `translateX(${current * 100}%)` }}");
+    // The mark's resting place is the route's, or a press's, never the
+    // heading's: React must not write its transform while a swipe is moving it.
+    expect(nav).toContain("transform: `translateX(${(pressed ?? current) * 100}%)`");
+    // One light at a time: the page the app is still on does not keep its own.
+    expect(css).toMatch(/\.tab\[data-lit\] small \{ color: var\(--ink\); \}/);
+    expect(css).not.toMatch(/\.tab[^{]*aria-current[^{]*\{ color/);
     // Set at the lift; cleared on a catch, on a landing that came home
     // or was taken, on arrival and when the move never comes.
     expect(hook).toContain("setSwipeHeading(to);");
@@ -259,7 +279,7 @@ describe("the swipe and what it stands beside", () => {
     const z = (block: RegExp) => Number(css.match(block)?.[1]);
     const pane = z(/\.swipe-clip \{[^}]*z-index: (\d+);/);
     const bar = z(/\.screen-bar \{[^}]*z-index: (\d+);/);
-    const dock = Number(nav.match(/nav-dock fixed bottom-0 left-1\/2 z-(\d+)/)?.[1]);
+    const dock = Number(nav.match(/tabs fixed bottom-0 z-(\d+)/)?.[1]);
     const sheet = Number(
       readFileSync("components/ui/Overlay.tsx", "utf8").match(/fixed inset-0 z-(\d+)/)?.[1]
     );
@@ -298,12 +318,35 @@ describe("the swipe and what it stands beside", () => {
     expect(hook).toMatch(/className="swipe-pane" inert/);
     expect(css).toMatch(/\.swipe-clip \{[^}]*pointer-events: none;/);
     const standIn = readFileSync("lib/tab-stand-in.ts", "utf8");
-    expect(standIn).toContain('"script, video, audio, iframe, [role=\'dialog\'], .sheet-scrim"');
+    expect(standIn).toContain('"script, video, audio, iframe, [role=\'dialog\'], .sheet-scrim, .toast-dock"');
   });
 
-  it("asks for a tab's first paint in a deployed build only", () => {
-    const standIn = readFileSync("lib/tab-stand-in.ts", "utf8");
-    expect(standIn).toContain('if (process.env.NODE_ENV !== "production") return;');
+  it("draws a tab nobody has opened with its own code, from what the phone knows, and runs none of it", () => {
+    const pictures = readFileSync("components/TabPictures.tsx", "utf8");
+    // Drawn hidden, so not one of its effects runs, and into a box that is never on the page.
+    expect(pictures).toContain('Symbol.for("react.activity")');
+    expect(pictures).toContain('mode: "hidden"');
+    expect(pictures).toContain('document.createElement("div")');
+    expect(pictures).not.toMatch(/\.append|appendChild|innerHTML/);
+    // Every tab has one, and a server is asked for nothing.
+    for (const href of TAB_HREFS) expect(pictures).toMatch(new RegExp(`"${href}": lazy\\(`));
+    expect(pictures + readFileSync("lib/tab-stand-in.ts", "utf8")).not.toContain("fetch(");
+    // It waits for this screen and an idle phone, costs a phone that saves data nothing, and one that fails is the picture's own trouble.
+    expect(pictures).toContain("afterFirstScreen(next");
+    expect(pictures).toContain("saveData");
+    expect(pictures).toContain("getDerivedStateFromError");
+    // Not under `next dev`: there it would put every tab into every page's compile.
+    expect(pictures).toContain('process.env.NODE_ENV === "production"');
+  });
+
+  it("is felt once where letting go will do it, and not again until it is brought well back", () => {
+    expect(hook).toContain('if (goes && !s.goes) haptic("detent");');
+    const goes = (dx: number, was: boolean) => swipeCommits({ dx: dx * (was ? 1.5 : 1), velocity: 0, width: 393 });
+    expect(goes(55, false)).toBe(false);
+    expect(goes(62, false)).toBe(true);
+    // a thumb that trembles on the line has passed it once
+    expect(goes(55, true)).toBe(true);
+    expect(goes(35, true)).toBe(false);
   });
 
   it("leaves a mouse, a field, a slider and an open sheet alone", () => {

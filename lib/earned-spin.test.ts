@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { earnedSpin, spinReason } from "./earned-spin";
+import { earnedSpin } from "./earned-spin";
 
 /* Wednesday 9 Dec 2026; its week runs Monday 7 to Sunday 13. */
 const now = new Date(2026, 11, 9, 19);
@@ -18,10 +18,5 @@ describe("earned spin (#539)", () => {
   it("is earned by a comeback day this week", () => {
     expect(earnedSpin([at(3), at(8)], now)).toBe("comeback");
     expect(earnedSpin([at(7), at(8)], now)).toBeNull();
-  });
-
-  it("says its reason in a few words", () => {
-    expect(spinReason("stars")).toBe("one for three stars");
-    expect(spinReason("comeback")).toBe("one for coming back");
   });
 });

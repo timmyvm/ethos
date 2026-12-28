@@ -66,6 +66,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { CODE_COPY, CONSENT_VERSION, JOINED_COPY } from "@/content/tester";
 import { resolveAuthHeader, supabaseAdmin } from "@/lib/db";
 import { clientIp, consumeRateLimit, refundRateLimit } from "@/lib/rate-limit";
+import { carryTester } from "@/lib/tester-carry";
 
 export const runtime = "nodejs";
 
@@ -82,7 +83,7 @@ export async function POST(req: NextRequest) {
   // A token sent and refused is a lapsed session, never a stranger: say so.
   if (resolved.kind === "rejected" || resolved.kind === "unavailable") {
     return NextResponse.json(
-      { error: "That session has expired. Sign in and try again." },
+      { error: "You’re signed out. Sign in, then try again." },
       { status: 401 }
     );
   }
@@ -118,10 +119,10 @@ export async function POST(req: NextRequest) {
   if (body && (body as { stop?: unknown }).stop === true) {
     await giveBack();
     if (!user) {
-      return NextResponse.json({ error: "That session has expired. Sign in and try again." }, { status: 401 });
+      return NextResponse.json({ error: "You’re signed out. Sign in, then try again." }, { status: 401 });
     }
     const db = supabaseAdmin();
-    if (!db) return NextResponse.json({ error: "Accounts aren't configured on this server." }, { status: 503 });
+    if (!db) return NextResponse.json({ error: "Accounts aren’t configured on this server." }, { status: 503 });
     const { error } = await db
       .from("testers")
       .update({ stopped_at: new Date().toISOString() })
@@ -164,7 +165,7 @@ export async function POST(req: NextRequest) {
   }
   if (!user) {
     return NextResponse.json(
-      { error: "That session has expired. Sign in and try again." },
+      { error: "You’re signed out. Sign in, then try again." },
       { status: 401 }
     );
   }
@@ -172,7 +173,7 @@ export async function POST(req: NextRequest) {
   const db = supabaseAdmin();
   if (!db) {
     return NextResponse.json(
-      { error: "Accounts aren't configured on this server." },
+      { error: "Accounts aren’t configured on this server." },
       { status: 503 }
     );
   }
@@ -252,9 +253,8 @@ async function testerRow(
 
 /**
  * The testing a person agreed to on an anonymous session, moved to the
- * account they then signed in to. Only from an anonymous session: a
- * real account's consent is that account's own. The account keeps its
- * own row when that one is at least as new.
+ * account they then signed in to (lib/tester-carry.ts). Only from an
+ * anonymous session: a real account's consent is that account's own.
  */
 async function carry(
   user: { id: string } | null,
@@ -262,7 +262,7 @@ async function carry(
 ): Promise<NextResponse> {
   if (!user) {
     return NextResponse.json(
-      { error: "That session has expired. Sign in and try again." },
+      { error: "You’re signed out. Sign in, then try again." },
       { status: 401 }
     );
   }
@@ -276,135 +276,20 @@ async function carry(
   const db = supabaseAdmin();
   if (!db) {
     return NextResponse.json(
-      { error: "Accounts aren't configured on this server." },
+      { error: "Accounts aren’t configured on this server." },
       { status: 503 }
     );
   }
-  /* Read whole ("*"): `carried_from` is 0022's, and the code ships
-     before the migration does. */
-  type Row = {
-    consent_version: number;
-    consented_at: string;
-    created_at?: string | null;
-    carried_from?: string[] | null;
-    stopped_at?: string | null;
-  };
-  const read = async (id: string) => {
-    const { data, error } = await db.from("testers").select("*").eq("user_id", id).maybeSingle();
-    if (error) throw error;
-    return (data as Row | null) ?? null;
-  };
   try {
-    const given = await read(from.user.id);
     if (from.user.id === user.id) {
-      return given
-        ? NextResponse.json({
-            ok: true,
-            tester: { consent_version: given.consent_version, consented_at: given.consented_at },
-          })
-        : NextResponse.json({ error: "Nothing to carry." }, { status: 404 });
+      const own = await testerRow(user.id);
+      if (own === "unavailable") throw new Error("testers row not read");
+      return own ? NextResponse.json({ ok: true, tester: own }) : NextResponse.json({ error: "Nothing to carry." }, { status: 404 });
     }
-    if (!given) return NextResponse.json({ error: "Nothing to carry." }, { status: 404 });
-    const own = await read(user.id);
-    const tester = own && own.consent_version >= given.consent_version ? own : given;
-    // The day they first joined, whichever session that was on: days
-    // spoken count from it (tester_admin.testers), and so does paying.
-    const joined = [own?.created_at, given.created_at]
-      .filter((d): d is string => typeof d === "string" && !!d)
-      .sort()[0];
-    {
-      const { error } = await db.from("testers").upsert(
-        {
-          user_id: user.id,
-          consent_version: tester.consent_version,
-          consented_at: tester.consented_at,
-          ...(joined ? { created_at: joined } : {}),
-          // Either session's stop holds (#416): signing in never restarts it.
-          stopped_at: given.stopped_at ?? own?.stopped_at ?? null,
-        },
-        { onConflict: "user_id" }
-      );
-      if (error) throw error;
-    }
-    // The session it came from, and any that one came from: the report
-    // reads their recordings as this tester's, and a deletion reaches them.
-    const carried = [...new Set([...(own?.carried_from ?? []), ...(given.carried_from ?? []), from.user.id])];
-    {
-      const { error } = await db.from("testers").update({ carried_from: carried }).eq("user_id", user.id);
-      if (error) console.error("tester: carried session not remembered", error.message);
-    }
-    // Answers, notes and how it felt about the anonymous session's
-    // recordings are the same person's: they move first, so the
-    // report reads one tester and a deletion by their number finds them.
-    await carryAnswers(db, from.user.id, user.id);
-    // What the phone sent while it was the anonymous session moves too.
-    const moved = await db
-      .from("tester_events")
-      .update({ user_id: user.id })
-      .eq("user_id", from.user.id);
-    if (moved.error) console.error("tester: carried events left behind", moved.error.message);
-    // The anonymous account is left behind on this phone; its row would
-    // read as a second tester in the report.
-    const { error } = await db.from("testers").delete().eq("user_id", from.user.id);
-    if (error) console.error("tester: carried row left behind", error.message);
-    return NextResponse.json({
-      ok: true,
-      tester: { consent_version: tester.consent_version, consented_at: tester.consented_at },
-    });
+    const tester = await carryTester(db, from.user.id, user.id, { remember: true });
+    return tester ? NextResponse.json({ ok: true, tester }) : NextResponse.json({ error: "Nothing to carry." }, { status: 404 });
   } catch (e) {
     console.error("tester: carry failed", (e as { message?: string }).message);
     return NextResponse.json({ error: JOINED_COPY.saveFailed }, { status: 502 });
   }
-}
-
-type Answer = {
-  client_id: string;
-  rep_id: string | null;
-  answer: string | null;
-  note: string | null;
-  scores: Record<string, unknown> | null;
-  felt: string | null;
-  updated_at: string;
-};
-
-/**
- * The anonymous session's answers, moved to the account. Two answers
- * about one recording (the phone saved under both) become one, the
- * newer's over the older's, as the phone merges its own waiting saves
- * (lib/tester.ts withPending): an answer keeps its note and numbers,
- * and how it felt survives a later answer that did not say.
- */
-async function carryAnswers(db: NonNullable<ReturnType<typeof supabaseAdmin>>, from: string, to: string): Promise<void> {
-  const theirs = await db.from("tester_feedback").select("*").eq("user_id", from);
-  if (theirs.error) {
-    console.error("tester: carried answers left behind", theirs.error.message);
-    return;
-  }
-  const rows = (theirs.data ?? []) as Answer[];
-  if (rows.length === 0) return;
-  const mine = await db.from("tester_feedback").select("*").eq("user_id", to);
-  const had = new Map(((mine.data ?? []) as Answer[]).map((r) => [r.client_id, r]));
-  for (const row of rows) {
-    const clash = had.get(row.client_id);
-    if (!clash) continue;
-    const [older, newer] = row.updated_at > clash.updated_at ? [clash, row] : [row, clash];
-    const said = newer.answer !== null ? newer : older;
-    const merged = {
-      answer: said.answer,
-      note: said.note,
-      scores: said.scores,
-      felt: newer.felt ?? older.felt,
-      rep_id: newer.rep_id ?? older.rep_id,
-      updated_at: newer.updated_at,
-    };
-    const kept = await db.from("tester_feedback").update(merged).eq("user_id", to).eq("client_id", row.client_id);
-    if (kept.error) {
-      console.error("tester: carried answer not merged", kept.error.message);
-      continue;
-    }
-    const gone = await db.from("tester_feedback").delete().eq("user_id", from).eq("client_id", row.client_id);
-    if (gone.error) console.error("tester: merged answer left behind", gone.error.message);
-  }
-  const moved = await db.from("tester_feedback").update({ user_id: to }).eq("user_id", from);
-  if (moved.error) console.error("tester: carried answers left behind", moved.error.message);
 }

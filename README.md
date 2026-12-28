@@ -7,46 +7,48 @@ pressure is a trait, not a performance.
 
 ```
 npm install
-cp .env.example .env.local   # add keys — see below
+cp .env.example .env.local   # add keys, see below
 npm run dev                  # http://localhost:3000
-npm test                     # metrics engine unit tests
+npm test                     # every unit test
 ```
 
-- `OPENAI_API_KEY` — required. Whisper transcription is the engine's input.
-- `ANTHROPIC_API_KEY` — optional. Powers focus/supply/coach; without it a
-  recording still returns real numbers with a deterministic coach line.
-- Supabase vars — optional. Run `supabase/migrations/0001_schema_v1.sql`
-  against a project to store recordings; without them nothing persists.
-- `PREMIUM_UNLOCK_CODE` — the invite code `/api/redeem` accepts while
-  there's no payment processor. Unset = codes are off.
-- VAPID + `CRON_SECRET` vars — real (server-sent) reminders. Generate the
-  keypair with `npx web-push generate-vapid-keys`, set all three in
-  Vercel, and add `CRON_SECRET` as a GitHub repo secret so
-  `.github/workflows/push-cron.yml` can tick `/api/push/cron` hourly.
+No keys to hand? `STATE.md`, "Checking your work", has the line that runs the app
+with none, and the script that photographs any screen of it with somebody's
+stand-in recordings.
 
-Phone testing needs HTTPS for mic access — deploy to Vercel (set the same
-env vars there) or tunnel localhost. Once deployed, "Add to Home Screen"
-installs it as a PWA. Note: the Claude↔Vercel integration currently lacks
-project-create permission, so the first deploy is manual (`npx vercel` in
-this folder) or grant the integration access in Vercel settings.
+- `OPENAI_API_KEY`: required. The engine counts from the words and their times.
+- `ANTHROPIC_API_KEY`: optional. The coach. Without it a recording still comes
+  back with everything that is counted, and no Ethos number.
+- Supabase vars: optional. Apply every file in `supabase/migrations/`, in
+  order, to a project to store recordings; without them nothing is kept.
+- `PREMIUM_UNLOCK_CODE`: the invite code `/api/redeem` accepts. Unset, codes
+  are off.
+- VAPID + `CRON_SECRET` vars: reminders on the web. The database's own clock
+  sends them, and GitHub's is the spare: `docs/reminders-ops.md`.
+- Everything else that changes behaviour is in the table in `STATE.md`.
+
+A phone needs HTTPS for the mic. Every push to a branch gets its own private
+preview from Vercel, and a push to `main` is a release: the website and the
+iPhone app, which loads it. The app itself is `docs/native/ios.md`.
 
 ## Start a build session (Cowork / Claude Code)
 
 Drop this folder in as the project root and say:
 "Read CLAUDE.md, then STATE.md, then DESIGN.md."
-Step 1 (engine: record → Whisper → deterministic metrics → coach) is built;
-next is dogfood on a real phone, then step 2+ per docs/vision.md.
+What to do next is `future.md`, from the top.
 
 ## Map
 
-- CLAUDE.md            — session rules + the not-average-but-best protocol
-- DECISIONS.md         — 14 locked decisions + the open queue
-- STATE.md             — the current system on one page (start here)
-- DESIGN.md            — how the app should look and feel, and the look loop
-- docs/archive/        — BUILD-PLAN, BUILT and DESIGN-RULES, kept for history
-- docs/vision.md       — what this is, hard constraints
-- docs/brand.md        — name, palette, type, Demos, voice
-- docs/mechanics.md    — path, stars, economy, pricing, competitor intel
-- design/*.html        — brand board + design direction (open in browser)
-- prototype/ethos-mvp.jsx — clickable flow reference (React artifact)
-- assets/demos-side-profile.png — approved Demos art (Higgsfield ref: demos-red-panda)
+- CLAUDE.md            : how to work here
+- STATE.md             : the whole system on one page (start here)
+- DESIGN.md            : how the app looks and feels, and the look loop
+- COPY-RULES.md        : the words
+- future.md            : what is next, and what waits on Timothy
+- DECISIONS.md         : every decision and why, by number; search it
+- docs/duo/plan.md     : the look of December 2026, and its reasons
+- docs/vision.md       : what this is, hard constraints
+- docs/native/         : the iPhone app and App Review
+- docs/archive/        : what STATE.md, the build plan and the design rules used to say
+
+History, from before that look: docs/brand.md, docs/mechanics.md, docs/look/,
+design/ and prototype/.

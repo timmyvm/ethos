@@ -18,10 +18,16 @@ let repAnswer: ((row: Record<string, unknown>) => typeof repInsert) | null = nul
 let existing: { id: string } | null = null;
 /** What GoTrue answers for a token. */
 let getUser: () => Promise<unknown> = async () => ({ data: { user: null }, error: null });
+/** How many times the account has been asked for. A test can make a later ask find nobody. */
+let askedUser = 0;
+let userGoneAfter = Infinity;
 
 function fakeClient() {
   return {
-    auth: { getUser: () => getUser() },
+    auth: { getUser: () => getUser(), admin: { getUserById: async (id: string) => {
+      askedUser += 1;
+      return askedUser > userGoneAfter ? { data: { user: null }, error: null } : { data: { user: { id } }, error: null };
+    } } },
     storage: {
       from: () => ({
         upload: async () => ({ error: null }),
@@ -92,6 +98,8 @@ beforeEach(() => {
   repInsert = { data: { id: "rep-1" }, error: null };
   repAnswer = null;
   existing = null;
+  askedUser = 0;
+  userGoneAfter = Infinity;
 });
 
 /*
@@ -128,6 +136,13 @@ describe("saveRep, a take of no stars", () => {
 });
 
 describe("saveRep", () => {
+  it("takes the audio back when the account goes after the row is written", async () => {
+    userGoneAfter = 1;
+    const saved = await saveRep(params({ audioPath: "reps/late.webm" }));
+    expect(saved).toBeNull();
+    expect(removed).toContain("reps/late.webm");
+  });
+
   it("dates the recording and its XP at the time it was spoken", async () => {
     const at = "2026-10-20T12:50:00.000Z";
     await saveRep(params({ createdAt: at }));
@@ -138,11 +153,11 @@ describe("saveRep", () => {
   });
 
   /*
-   * #485, Timothy 16 Nov: "daily shld give xp". It does: Today's practice
+   * #485, Timothy 16 Nov: "daily shld give xp". It does: Today’s practice
    * is a stored recording like a lesson's, and every stored recording
    * pays lib/xp.ts's figure, which is the one You's card promises.
    */
-  it("pays Today's practice the XP a lesson's recording pays, the card's own figure", async () => {
+  it("pays Today’s practice the XP a lesson's recording pays, the card's own figure", async () => {
     const { XP_PER_RECORDING } = await import("./xp");
     await saveRep(params({ mode: "daily" }));
     const daily = inserts.find((i) => i.table === "xp_events")!.row;
@@ -180,7 +195,7 @@ describe("saveRep", () => {
 describe("saveRep, the XP of a take of no stars (#510)", () => {
   const zero = { ...(metrics as object), stars: 0 } as unknown as Parameters<typeof saveRep>[0]["metrics"];
   const paths: [string, Partial<Parameters<typeof saveRep>[0]>][] = [
-    ["Today's practice", { mode: "daily", lessonId: "topic:t12:pause" }],
+    ["Today’s practice", { mode: "daily", lessonId: "topic:t12:pause" }],
     ["a lesson", { mode: "daily", lessonId: "lesson:the-landing:1" }],
     ["the weekly boss", { mode: "boss", lessonId: "boss:crispr", xpMultiplier: 1, bossTopicId: "crispr" }],
     ["a game round", { mode: "daily", lessonId: "game:qa:qa3", mods: ["interrupt"], xpMultiplier: 2 }],
@@ -231,11 +246,13 @@ describe("saveRep, the XP of a take of no stars (#510)", () => {
    */
   it("keeps the pause rules that scored the take beside its scores", async () => {
     const { PAUSE_RULES, pauseRulesOf } = await import("./pause-rules");
-    await saveRep(params({ pauseRules: PAUSE_RULES }));
+    const { RESTART_RULES, restartRulesOf } = await import("./restarts");
+    await saveRep(params({ pauseRules: PAUSE_RULES, restartRules: RESTART_RULES }));
     const dims = inserts.find((i) => i.table === "reps")!.row.dimensions as Record<string, unknown>;
     expect(dims.pauseRules).toBe(476);
     expect(pauseRulesOf(dims)).toBe(PAUSE_RULES);
-    expect(Object.keys(dims)).toEqual(["tier1", "anchors", "tier2", "pauseRules"]);
+    expect(restartRulesOf(dims)).toBe(RESTART_RULES);
+    expect(Object.keys(dims)).toEqual(["tier1", "anchors", "tier2", "pauseRules", "restartRules"]);
     inserts = [];
     await saveRep(params());
     const bare = inserts.find((i) => i.table === "reps")!.row.dimensions as Record<string, unknown>;
@@ -524,5 +541,39 @@ describe("saveRep and a game round (0026)", () => {
     const saved = await saveRep(params({ round, clientId: "k1" }));
     expect(saved).toEqual({ id: "rep-0", audioPath: null, duplicate: true });
     expect(inserts.filter((i) => i.table === "reps")).toHaveLength(1);
+  });
+});
+
+/*
+ * How loud it was (0044), which is put in place by hand some time after the server
+ * that writes it. Losing it is better than losing the recording.
+ */
+describe("saveRep and how loud it was (0044)", () => {
+  const VOICE = Array.from({ length: 48 }, (_, i) => i * 2);
+  const reps = () => inserts.filter((i) => i.table === "reps").map((i) => i.row);
+
+  it("stores the forty eight numbers, and no column at all where there were none", async () => {
+    await saveRep(params({ voice: VOICE }));
+    expect(reps()[0].voice).toEqual(VOICE);
+    inserts = [];
+    for (const none of [null, undefined]) await saveRep(params({ voice: none }));
+    for (const row of reps()) expect(row).not.toHaveProperty("voice");
+  });
+  it("stores the recording without them, in one more insert, on a table that has no such column", async () => {
+    for (const code of ["PGRST204", "42703"]) {
+      inserts = [];
+      repAnswer = (row) => ("voice" in row ? { data: null, error: { code, message: code === "42703" ? 'column "voice" of relation "reps" does not exist' : "Could not find the 'voice' column of 'reps' in the schema cache" } } : { data: { id: "rep-2" }, error: null });
+      expect((await saveRep(params({ voice: VOICE })))?.id).toBe("rep-2");
+      expect(reps().map((r) => "voice" in r)).toEqual([true, false]);
+      /* and nothing else went with it: "voice" is also what a recording with no camera is called */
+      const { voice: _, ...rest } = reps()[0];
+      expect(reps()[1]).toEqual(rest);
+      expect(rest.capture_mode).toBe("voice");
+    }
+  });
+  it("stores the recording without them if the table will not have them for any reason", async () => {
+    repAnswer = (row) => ("voice" in row ? { data: null, error: { code: "23514", message: 'new row for relation "reps" violates check constraint "reps_voice_shape"' } } : { data: { id: "rep-3" }, error: null });
+    expect((await saveRep(params({ voice: VOICE })))?.id).toBe("rep-3");
+    expect(reps()).toHaveLength(2);
   });
 });

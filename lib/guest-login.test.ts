@@ -177,12 +177,12 @@ describe("what the server says", () => {
 
   it("reads like the app's other limit lines", () => {
     expect(guestRefusal("guesses", hour)).toBe("Too many tries in a row. Try again in about 40 minutes.");
-    expect(guestRefusal("address", day)).toBe("That's 50 guest accounts today on this network. It resets in about 9 hours.");
+    expect(guestRefusal("address", day)).toBe("That’s 50 guest accounts today on this network. It resets in about 9 hours.");
     expect(guestRefusal("full", day)).toBe("The guest login is full for today. It resets in about 9 hours.");
   });
 
   it("names the room of the network bucket that refused: an address's or an IPv6 /48's", () => {
-    expect(guestRefusal("address", day, 10)).toBe("That's 10 guest accounts today on this network. It resets in about 9 hours.");
+    expect(guestRefusal("address", day, 10)).toBe("That’s 10 guest accounts today on this network. It resets in about 9 hours.");
   });
 
   it("keeps COPY-RULES: no em dash, no banned word", () => {

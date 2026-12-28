@@ -19,9 +19,11 @@
  * The test is spaced: 1, 3, 7, then every 14 days; a miss comes back
  * tomorrow; at most three a day.
  *
- * Pure: no network, no storage. The page, You's card, the walk, the
- * glance and the tests share it.
+ * Pure: no network, no storage. The page, You's row, the walk and the
+ * results share it.
  */
+
+import { needsSupport } from "./support-line";
 
 /** m:ss, as every timestamp in the app reads (lib/glance.ts clock). */
 export function clock(t: number): string {
@@ -30,12 +32,12 @@ export function clock(t: number): string {
 }
 
 /** The gaps between tests, in days: the first is from the day it was saved. */
-export const SPACING_DAYS = [1, 3, 7, 14] as const;
-export const LAST_STEP = SPACING_DAYS.length - 1;
+const SPACING_DAYS = [1, 3, 7, 14] as const;
+const LAST_STEP = SPACING_DAYS.length - 1;
 /** At most this many are tested on one day. */
 export const DUE_A_DAY = 3;
 
-export type SwapSource = "coach" | "word";
+type SwapSource = "coach" | "word";
 
 /** One swap: what you said and the better way to say it. */
 export interface Swap {
@@ -69,7 +71,7 @@ export interface Swap {
 export const partsOf = (s: Swap): Swap[] => s.rows ?? [s];
 
 /** Every recording the swap came from: never a later use of it. */
-export const sourcesOf = (s: Swap): string[] => partsOf(s).flatMap((p) => (p.repId ? [p.repId] : []));
+const sourcesOf = (s: Swap): string[] => partsOf(s).flatMap((p) => (p.repId ? [p.repId] : []));
 
 export type TestResult = "said" | "missed" | "shown";
 
@@ -83,7 +85,7 @@ export interface SwapState {
   last: TestResult | null;
   /** The day it was last tested. */
   testedOn: string | null;
-  /** When a real recording was first seen to use it (the glance's proof line says it once). */
+  /** When a real recording was first seen to use it (the results' proof line says it once). */
   heardAt: string | null;
   /** Taken off the list (a coach pair stays in its table; #435's Undo puts it back). */
   hidden: boolean;
@@ -153,6 +155,20 @@ export function mergeSwaps(...lists: readonly Swap[][]): Swap[] {
   return out.sort((a, b) => (a.savedAt < b.savedAt ? 1 : a.savedAt > b.savedAt ? -1 : 0));
 }
 
+/**
+ * The ones a screen may show and ask for again. Words the support line would come up for
+ * (lib/support-line.ts) are never among them, whenever they were kept: not a phrase, and
+ * not the sentence it was in. A word somebody saved stands without its sentence; the
+ * coach's own pick out of one goes with it.
+ */
+export function sayable(swaps: readonly Swap[]): Swap[] {
+  return swaps.flatMap((s) => {
+    if (needsSupport(s.said)) return [];
+    if (!needsSupport(s.sentence)) return [s];
+    return s.source === "coach" ? [] : [{ ...s, sentence: null }];
+  });
+}
+
 /* ---- days -------------------------------------------------------------- */
 
 /** A day on the phone's calendar, YYYY-MM-DD. */
@@ -168,7 +184,7 @@ export function addDays(day: string, n: number): string {
 }
 
 /** Whole days from `from` to `to` (both YYYY-MM-DD). */
-export function daysBetween(from: string, to: string): number {
+function daysBetween(from: string, to: string): number {
   const at = (s: string) => {
     const [y, m, d] = s.split("-").map(Number);
     return Date.UTC(y, m - 1, d);
@@ -236,7 +252,7 @@ export interface SwapView {
 
 /**
  * Said on your own in a later recording: one the page read, or one seen
- * before and marked heard (the glance's proof, or an earlier read), which
+ * before and marked heard (the results' proof, or an earlier read), which
  * keeps it counted once that recording is past the newest the page reads.
  */
 export const nowSays = (v: SwapView) => v.uses.length > 0 || !!v.state.heardAt;
@@ -245,7 +261,7 @@ export const nowSays = (v: SwapView) => v.uses.length > 0 || !!v.state.heardAt;
 const lastHeard = (v: SwapView) => v.uses[0]?.createdAt ?? v.state.heardAt ?? "";
 
 /** How many of today's three are already spent: a swap answered today, however it went. */
-export function testedToday(views: readonly SwapView[], today: string): number {
+function testedToday(views: readonly SwapView[], today: string): number {
   return views.filter((v) => v.state.testedOn === today).length;
 }
 
@@ -287,16 +303,6 @@ export interface SayLists<V extends SwapView = SwapView> {
   m: number;
 }
 
-/**
- * The day a swap is next tested: today for one of today's three; one due
- * but past the three waits a day; else the day it comes back. Say it
- * better's sheet says it under "In your recordings" until the swap is said.
- */
-export function nextTestOn<V extends SwapView>(views: readonly V[], v: V, today: string): string {
-  const due = dueToday(views.filter((x) => !x.state.hidden), today);
-  return due.some((d) => d.swap.key === v.swap.key) ? today : v.state.due > today ? v.state.due : addDays(today, 1);
-}
-
 export function sayLists<V extends SwapView>(views: readonly V[], today: string): SayLists<V> {
   const shown = views.filter((v) => !v.state.hidden);
   const due = dueToday(shown, today);
@@ -319,7 +325,7 @@ function fold(s: string): string {
 /** A word: letters and digits with inner apostrophes ("don't"). Hyphens split ("well-known" is two). */
 const WORD = /[\p{L}\p{N}]+(?:'[\p{L}\p{N}]+)*/gu;
 /** A phrase's words, folded, apostrophes dropped, so "dont" finds "don't". */
-export function phraseWords(s: string): string[] {
+function phraseWords(s: string): string[] {
   return [...fold(s).matchAll(WORD)].map((m) => m[0].replace(/'/g, ""));
 }
 
@@ -480,8 +486,8 @@ export interface TakeText {
   created_at: string;
   transcript: string | null;
   /**
-   * Its Ethos number, and then it is no use when null (#507 review, as
-   * the glance's token, #509): a take with no star was not scored (#504,
+   * Its score, and then it is no use when null (#507 review, as
+   * the results' token, #509): a take with no star was not scored (#504,
    * #510), and a scored take whose judged read did not run (a free
    * account's read spent for the day, a coach that failed or ran out of
    * time) has its stars and no number either (lib/index-score.ts
@@ -491,16 +497,18 @@ export interface TakeText {
   /**
    * A free account's take past the day's scored recordings (#514,
    * `dimensions.capped`, lib/db.ts): measured in full, its words timed,
-   * and stored with no Ethos number because of the meter alone. Undefined
+   * and stored with no score because of the meter alone. Undefined
    * when not read, and on a row stored before the mark was written.
    */
   capped?: boolean | null;
   /** Whisper's timed words, when read; undefined when not read. */
   words?: readonly TimedWord[] | null;
+  /** Whether its sound was kept, when read. */
+  sound?: boolean;
 }
 
 /** A later recording that used the better phrase. */
-export interface SwapUse {
+interface SwapUse {
   repId: string;
   createdAt: string;
   /** How many times in that recording. */
@@ -512,10 +520,9 @@ export interface SwapUse {
 /**
  * The real recordings that used a swap's better phrase, newest first:
  * stored after the swap was saved, never a recording it came from (any
- * row merged into it included), and only one with an Ethos number (#507
- * review) or one the day's meter alone left without it (a capped take,
- * the reel's extra A, 26 Nov): exactly the takes whose glance can show
- * the token (#509). A take with no star was no real answer and won
+ * row merged into it included), and only one with a score (#507
+ * review) or one the day's meter alone left without it (a capped take):
+ * exactly the takes whose results can say so (#509). A take with no star was no real answer and won
  * nothing (#510), and a take whose coach failed or ran out of time is
  * not counted either, so neither marks the swap heard ahead of the take
  * that earns the token. A capped take is a real answer, measured in full
@@ -549,10 +556,10 @@ export function usesOf(swap: Swap, takes: readonly TakeText[]): SwapUse[] {
 /** Every time across the later recordings: "6 times". */
 export const timesUsed = (uses: readonly SwapUse[]) => uses.reduce((n, u) => n + u.times, 0);
 
-/* ---- the glance's proof token (#509) ------------------------------------- */
+/* ---- the results' proof token (#509) ------------------------------------- */
 
 /** A saved swap this take used: the moment the count moves. */
-export interface Proof {
+interface Proof {
   key: string;
   said: string;
   better: string;
@@ -561,8 +568,8 @@ export interface Proof {
   end: number;
 }
 
-/** The take the glance is on, as much of it as the proof line reads. */
-export interface ProofTake {
+/** The take the results are on, as much of it as the proof line reads. */
+interface ProofTake {
   /** The stored recording; null when it was not stored, and then nothing is proof. */
   id: string | null | undefined;
   /** Whisper's text: the count reads it, so the proof must agree with it. */
@@ -598,7 +605,7 @@ export function proofIn(swaps: readonly Swap[], states: SwapStates, take: ProofT
   return best;
 }
 
-/** A swap the glance has shown as proof, heard: its place in the test kept, only when it was heard moves. */
+/** A swap the results have shown as proof, heard: its place in the test kept, only when it was heard moves. */
 export function heardState(swap: Swap, states: SwapStates, at: Date = new Date()): SwapState {
   const iso = at.toISOString();
   return { ...stateOf(swap, states), heardAt: iso, at: iso };
@@ -618,29 +625,6 @@ export function heardIn(states: SwapStates, swap: Swap, at: Date = new Date()): 
   return out;
 }
 
-/**
- * The swap's sheet as the take that proved it can draw it (#509), before
- * or without Say it better's own read: heard, this take its one use, its
- * day the day it was saved. The token's door opens on it at once, and the
- * page's read takes its place when it lands (the #509 review: the door
- * waited on that whole read, and a tap on mobile data did nothing for as
- * long as it took).
- */
-export function provedView(
-  swap: Swap,
-  states: SwapStates,
-  take: { id: string; transcript: string | null | undefined },
-  at: Date = new Date()
-): SwapView & { saidOn: string } {
-  const iso = at.toISOString();
-  return {
-    swap,
-    state: { ...stateOf(swap, states), heardAt: iso },
-    uses: usesOf(swap, [{ id: take.id, created_at: iso, transcript: take.transcript ?? null }]),
-    saidOn: swap.savedAt,
-  };
-}
-
 /* ---- the words on the screens ------------------------------------------ */
 
 const WEEKDAY = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
@@ -651,25 +635,17 @@ const dateOfDay = (day: string) => {
   return new Date(y, m - 1, d);
 };
 
-/** "6 times", "1 time". */
-export function timesLine(n: number): string {
-  return `${n} time${n === 1 ? "" : "s"}`;
-}
-
-/** When a swap is next tested: "Back tomorrow", "Back Fri", "Back 2 Dec". */
-export function backLine(due: string, today: string): string {
+/** A day to come, in a sentence: "today", "tomorrow", "Friday", "2 Dec". */
+export function dayAhead(due: string, today: string): string {
   const n = daysBetween(today, due);
-  if (n <= 0) return "Today";
-  if (n === 1) return "Back tomorrow";
+  if (n <= 0) return "today";
+  if (n === 1) return "tomorrow";
   const d = dateOfDay(due);
-  if (n < 7) return `Back ${WEEKDAY[d.getDay()].slice(0, 3)}`;
-  return `Back ${d.getDate()} ${MONTH[d.getMonth()]}`;
+  return n < 7 ? WEEKDAY[d.getDay()] : `${d.getDate()} ${MONTH[d.getMonth()]}`;
 }
 
-/** When the next test is, on a day with none due: "Next test tomorrow", "Next test Fri". */
-export function nextTestLine(due: string, today: string): string {
-  return daysBetween(today, due) <= 0 ? "Next test today" : backLine(due, today).replace(/^Back /, "Next test ");
-}
+/** When there is next one to try, on a day with none: "The next one’s tomorrow", "The next one’s on Friday". */
+export const nextTestLine = (due: string, today: string): string => { const day = dayAhead(due, today); return `The next one’s ${/^to/.test(day) ? "" : "on "}${day}`; };
 
 /** The day a recording was made, as the walk says it: "today", "yesterday", "Monday", "12 Nov". */
 export function saidOn(at: string, now: Date = new Date()): string {
@@ -681,47 +657,16 @@ export function saidOn(at: string, now: Date = new Date()): string {
   return `${d.getDate()} ${MONTH[d.getMonth()]}`;
 }
 
-/** A recording's chip: "Mon 0:33", or "12 Nov 0:33" past a week. */
-export function chipDay(at: string, now: Date = new Date()): string {
-  const n = daysBetween(dayOf(at), dayOf(now));
-  const d = new Date(at);
-  if (n <= 0) return "Today";
-  if (n < 7) return WEEKDAY[d.getDay()].slice(0, 3);
-  return `${d.getDate()} ${MONTH[d.getMonth()]}`;
-}
-
-/**
- * The empty page's one line (and You's card): a new account's first, or,
- * once every one was taken off, the next. Never "first" to someone who
- * had a list.
- */
-export function emptyLine(hadAny: boolean): string {
-  return hadAny ? "Your next one comes from today's recording." : "Your first one comes from today's recording.";
-}
-
-/** The test's one tap: "Test 3". */
-export function testLabel(n: number): string {
-  return `Test ${n}`;
-}
-
-/** The end of the test, in Demos's words. */
-export function endLine(said: number, of: number): string {
-  if (of > 0 && said === of) return of === 1 ? "You said it out loud." : of === 2 ? "You said both out loud." : "You said all three out loud.";
-  if (said === 0) return "They're back tomorrow.";
-  return `You said ${said} of ${of} out loud.`;
-}
-
-
 /* ---- the test's one line (/api/say) --------------------------------------- */
 
 /** What the test says when its room is spent (/api/say's 429): when to come back, never "try again" at once. */
-export const SAY_LIMITED = "That's a lot of lines for now. Try again later.";
+export const SAY_LIMITED = "That’s a lot of lines for now. Try again later.";
 
 /** The longest phrase the check takes: the coach's said side (lib/upgrade.ts UPGRADE_LIMITS). */
 /* 120: production holds a coach pair from before #429's 40-character rule
    whose better phrase is 71 characters (aggregate check, 18 Nov); at 60 its
    test failed every time. */
-export const SAY_PHRASE_CHARS = 120;
+const SAY_PHRASE_CHARS = 120;
 /** A line said in under fifteen seconds is a few dozen kilobytes; a megabyte is generous. */
 export const SAY_AUDIO_BYTES = 1_000_000;
 

@@ -3,11 +3,10 @@
  * add"): what a finger's travel means, as numbers, with no DOM in it.
  * components/TabSwipe.tsx is the hand that uses them.
  *
- * The five tabs are peers along the bar, so a sideways drag on one pulls
- * its neighbour in beside it and the bar's well goes with the finger.
- * The rules are the ones the lesson walk's swipe already keeps
- * (components/LessonScreen.tsx `useSwipe`; the apple-design skill §6,
- * §10), so a swipe means the same thing wherever the app has one.
+ * The tabs are peers along the bar, so a sideways drag on one pulls its
+ * neighbour in beside it and the mark under them goes with the finger.
+ * The rules are Apple's (the apple-design skill §6, §10), so a swipe
+ * means what it means everywhere else on the phone.
  */
 import { project } from "./spring";
 import { TAB_HREFS } from "./tabs";
@@ -24,7 +23,7 @@ export const SWIPE_SLOP_PX = 10;
 export const SWIPE_EDGE_PX = 24;
 
 /**
- * The tab a path IS, or -1. Only the five tab screens swipe. Settings
+ * The tab a path IS, or -1. Only the tab screens swipe. Settings
  * and the Shop light You's tab (lib/tabs.ts) but are a step in from it:
  * their way out is their back link, and one lesson's is too.
  */
@@ -32,7 +31,7 @@ export function swipeTabIndex(path: string): number {
   return (TAB_HREFS as readonly string[]).indexOf(path);
 }
 
-export type SwipeAxis = "x" | "y" | null;
+type SwipeAxis = "x" | "y" | null;
 
 /**
  * Whose the finger is, once it has gone the slop: sideways is the
@@ -59,9 +58,9 @@ export function swipeNeighbour(current: number, dx: number): number | null {
 }
 
 /** A throw that would come to rest past this share of the width goes (#465, #466). */
-export const SWIPE_COMMIT_SHARE = 0.15;
+const SWIPE_COMMIT_SHARE = 0.15;
 /** A flick at least this fast is decided by its direction alone, px/s (#465, #466). */
-export const SWIPE_FLICK_PX_S = 300;
+const SWIPE_FLICK_PX_S = 300;
 
 /**
  * Does a released drag go to the neighbour? Decided once, at the lift,
@@ -121,7 +120,7 @@ export const swipeArrival: { path: string | null; landed: boolean } = {
  * The tab a let-go swipe is on its way to, or null. It is known the
  * moment the finger lifts, a third of a second before the app moves, and
  * the bar lights that tab at once: its own slide does (a thumb let go on
- * a tab lights it there and then), and a well that has reached Lessons
+ * a tab lights it there and then), and a mark that has reached Games
  * under a still-lit Today reads as the bar being late. Null again when a
  * finger catches the page mid-flight, and when the app has moved.
  */

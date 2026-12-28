@@ -50,10 +50,11 @@ describe("the card's address and the crawl files (site audit F6, F8, review R2-2
   /** sha256 of public/og.png for each `v` it has been published under. */
   const DRAWINGS: Record<string, string> = {
     "2": "cae74c9969e0cc021edfd9dd6389f168d6f62d01c57d23e51d8da1343913cb77",
+    "3": "ad7c84f35cb0c47d281c8f4cd0541538a6e1e5444e6ea122a75331b688bde48c",
   };
 
-  it("names the drawing it is: /og.png?v=2 is this file, and a new file needs a new v", () => {
-    expect(OG_IMAGE.url).toBe("/og.png?v=2");
+  it("names the drawing it is: /og.png?v=3 is this file, and a new file needs a new v", () => {
+    expect(OG_IMAGE.url).toBe("/og.png?v=3");
     const v = /^\/og\.png\?v=(\d+)$/.exec(OG_IMAGE.url)?.[1] ?? "";
     const sha = createHash("sha256").update(readFileSync(path.join(root, "public/og.png"))).digest("hex");
     expect(DRAWINGS[v], `public/og.png changed: draw it with scripts/og-card.mjs, raise v in lib/og.ts and add its sha here`).toBe(sha);
@@ -84,36 +85,11 @@ describe("the card's address and the crawl files (site audit F6, F8, review R2-2
   });
 });
 
-/*
- * Review R2-2: the door's wordmark is the web's alone. The shell is marked
- * before paint by its agent (lib/walk-boot.ts `data-ua-shell`) and by its
- * bridge after mount (lib/native-shell.ts `data-shell="app"`); this rule
- * is what hides it on either mark, and nothing else held it.
- */
-describe("the door's wordmark stays out of the iPhone app (site audit F4)", () => {
-  const css = readFileSync(path.join(root, "app/globals.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-  const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({
-    selectors: m[1].split(",").map((s) => s.trim().replace(/\s+/g, " ")),
-    body: m[2],
-  }));
-
-  it("is hidden under either of the shell's marks", () => {
-    for (const mark of [":root[data-ua-shell] .room-wordmark", ':root[data-shell="app"] .room-wordmark']) {
-      const hiding = rules.filter((r) => r.selectors.includes(mark) && /display:\s*none/.test(r.body));
-      expect(hiding.length, mark).toBe(1);
-    }
-  });
-
-  it("is drawn by the room, and no other rule hides it on the web", () => {
-    expect(readFileSync(path.join(root, "components/room/Room.tsx"), "utf8")).toMatch(/className="room-wordmark"/);
-    const base = rules.filter((r) => r.selectors.includes(".room-wordmark"));
-    expect(base).toHaveLength(1);
-    expect(base[0].body).not.toMatch(/display:\s*none|visibility:\s*hidden/);
-    const all = rules.filter((r) => r.selectors.some((s) => s.includes(".room-wordmark")) && /display:\s*none/.test(r.body));
-    for (const r of all) {
-      for (const s of r.selectors.filter((s) => s.includes(".room-wordmark"))) {
-        expect(s, "a rule hiding the wordmark outside the shell").toMatch(/^:root\[data-(ua-shell|shell="app")\]/);
-      }
-    }
+/* A card opens onto the way in, and the way in says whose it is (#819). */
+describe("the page a link opens", () => {
+  it("names Ethos first, before it says what it does", () => {
+    const landing = readFileSync(path.join(root, "app/welcome/Landing.tsx"), "utf8");
+    expect(landing.indexOf("<Wordmark")).toBeGreaterThan(-1);
+    expect(landing.indexOf("<Wordmark")).toBeLessThan(landing.indexOf("<Opening"));
   });
 });

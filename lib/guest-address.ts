@@ -82,4 +82,4 @@ export function withoutGuestAccounts<T extends { user_id: string | null }>(
  * (lib/guest-accounts.ts `guestAccountIds` null): its testers and north
  * star may then hold guest accounts.
  */
-export const GUESTS_UNREAD_LINE = "Guest accounts didn't load, so these counts may include them.";
+export const GUESTS_UNREAD_LINE = "Guest accounts didn’t load, so these counts may include them.";

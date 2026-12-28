@@ -1,20 +1,22 @@
 "use client";
 
-import { Fragment, useEffect, useState } from "react";
-import { IconMic } from "@/components/Icon";
-import { UNDO_MS } from "@/components/ui/Toast";
-import { DURATION } from "@/lib/motion";
-import { comingOfAge, flushOutbox as flush } from "@/lib/outbox-flush";
-import { DROPPED_EVENT, LANDED_EVENT, landedLine, outboxAll, takeLandings } from "@/lib/rep-outbox";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { still } from "@/components/press/still";
+import { Strip } from "@/components/ui/Strip";
+import { settleYes } from "@/lib/ai-consent";
+import { newsNow, noNews, onNews, said, sayingOf } from "@/lib/landed";
+import { comingOfAge, flushOutbox as flush, keepTrying } from "@/lib/outbox-flush";
+import { outboxAll, type Landing } from "@/lib/rep-outbox";
+import { watchSignal } from "@/lib/signal-watch";
 
 /**
- * Mounts the quiet half of the outbox (lib/outbox-flush.ts): on app load
- * and on every return to the network, re-send any recording the server
- * never confirmed.
+ * Mounts the quiet half of the outbox (lib/outbox-flush.ts): on app load,
+ * on every return to the network, and each time Ethos is looked at again,
+ * re-send any recording the server never confirmed.
  */
 
 /** One tab flushes at a time; the others simply skip their turn. */
-function flushLocked(): void {
+function flushLocked(again = false): void {
   const locks = (
     navigator as Navigator & {
       locks?: {
@@ -29,11 +31,11 @@ function flushLocked(): void {
   if (locks) {
     void locks
       .request("ethos-outbox-flush", { ifAvailable: true }, async (lock) => {
-        if (lock) await flush();
+        if (lock) await flush(again);
       })
       .catch(() => {});
   } else {
-    void flush().catch(() => {});
+    void flush(again).catch(() => {});
   }
 }
 
@@ -47,8 +49,10 @@ export function OutboxRetry() {
      */
     const later = new Set<ReturnType<typeof setTimeout>>();
     let gone = false;
-    const run = () => {
-      flushLocked();
+    const run = (again = false) => {
+      /* a yes to the two services said with no signal, too: it may have been said in Settings, with nothing waiting for it */
+      void settleYes().catch(() => {});
+      flushLocked(again);
       void outboxAll()
         .then((takes) => {
           if (gone) return;
@@ -65,87 +69,101 @@ export function OutboxRetry() {
     // Let the page settle first; an unsent recording has already waited
     // hours, three more seconds cost nothing.
     const t = setTimeout(run, 3_000);
-    window.addEventListener("online", run);
+    const back = () => run();
+    window.addEventListener("online", back);
+    /* and somebody tells it so where the phone does not (lib/signal-watch.ts) */
+    const unwatch = watchSignal();
+    const enough = keepTrying(() => run(true));
     return () => {
       gone = true;
+      unwatch();
+      enough();
       clearTimeout(t);
       for (const l of later) clearTimeout(l);
-      window.removeEventListener("online", run);
+      window.removeEventListener("online", back);
     };
   }, []);
   return null;
 }
 
+/** How long the number takes to get there, from nothing: it is the score they waited for, and they see it land. */
+const COUNT_MS = 620;
+/** Before it starts: the strip is up. */
+const UP_MS = 220;
+function Lands({ n }: { n: number }) {
+  const [at, setAt] = useState(0);
+  useEffect(() => {
+    if (still()) return setAt(n);
+    const from = performance.now() + UP_MS;
+    let frame = requestAnimationFrame(function step(now) {
+      const t = Math.min(1, Math.max(0, now - from) / COUNT_MS);
+      setAt(Math.round(n * (1 - (1 - t) ** 3)));
+      if (t < 1) frame = requestAnimationFrame(step);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [n]);
+  /* as wide as it will be from the first, and said once */
+  return <span className="lands"><span className="sr-only">{n} out of 1000.</span><span aria-hidden="true">{n}</span><span aria-hidden="true">{at}</span></span>;
+}
+
+/** What has been said on the strip, or answered in Today's row, is done with; all the rest waits for the next page that can say it. */
+const useNews = (): Landing[] => useSyncExternalStore(onNews, newsNow, noNews);
+
+/** The Log has read the list again by now, and the recording is in it. */
+const LISTED_MS = 1100;
+/** Whether one of these can be seen on the page as it is: between the bar that has the page's name and the tabs. */
+const BAR = 110;
+const inSight = (of: Landing[]): boolean => of.some(({ repId }) => {
+  const r = repId ? document.querySelector(`main a[data-rep="${CSS.escape(repId)}"], main a[href^="/rep/${CSS.escape(repId)}"]`)?.getBoundingClientRect() : null;
+  return !!r && r.top > BAR && r.bottom < window.innerHeight - (document.querySelector("nav.tabs")?.clientHeight ?? 0);
+});
+
 /**
- * The line a held take's landing earns (the premium-states plan, S4):
- * "Your 0:34 recording scored 665. It's in your Log." Shown once, on
- * Today or the Log, as the undo toast floats (components/ui/Toast.tsx,
- * AiConsentKeptToast's recipe: one capsule over the tab bar, the mic
- * marking it a note about the take, a status that takes no focus, gone
- * by itself), whether it landed while the screen was up or before it
- * opened (lib/rep-outbox.ts `takeLandings`, said once). A take the
- * server would never take is said the same way, so nothing the wait
- * called saved leaves the screen without a word.
+ * A recording that went on without them (lib/landed.ts). It is the score they waited for,
+ * so it is said as one: the number, and which one it was, and pressing it opens it. It does
+ * not go by itself: it stands on Today until it is pressed or they leave, whether it landed
+ * while the screen was up or before it opened.
+ *
+ * `passing` is the Log, where the recording itself has just come in at the top of the
+ * list, with its number over it. The strip says it only to somebody who cannot see that
+ * (they are further down, or on the games), and on its way by; what was lost still stands.
  */
-export function OutboxLandedToast() {
-  const [line, setLine] = useState<string | null>(null);
-  const [shown, setShown] = useState(0);
-  const [leaving, setLeaving] = useState(false);
+export function OutboxLandedToast({ again, passing = false }: { again: (lessonId: string | null) => string; passing?: boolean }) {
+  const news = useNews();
+  const [say] = sayingOf(news, { again, now: new Date(), page: passing ? "log" : "today" });
+  /* what has been up when they leave has been said, but for one nobody could be heard in: that is Today's row until they answer it */
+  const up = useRef<Landing[]>([]);
+  useEffect(() => () => { said(up.current.filter((l) => !l.unheard)); up.current = []; }, []);
+  const key = say?.of.map((l) => l.id ?? l.at).join() ?? null;
+  const [unseen, setUnseen] = useState<string | null>(null);
+  const waits = passing && !!say && !say.again && unseen !== key;
   useEffect(() => {
-    const say = () => {
-      const next = landedLine(takeLandings());
-      if (!next) return;
-      setLine(next);
-      setLeaving(false);
-      setShown((n) => n + 1);
-    };
-    say();
-    window.addEventListener(LANDED_EVENT, say);
-    window.addEventListener(DROPPED_EVENT, say);
-    return () => {
-      window.removeEventListener(LANDED_EVENT, say);
-      window.removeEventListener(DROPPED_EVENT, say);
-    };
-  }, []);
-  useEffect(() => {
-    if (shown === 0) return;
-    const go = window.setTimeout(() => setLeaving(true), UNDO_MS);
-    const gone = window.setTimeout(() => setLine(null), UNDO_MS + DURATION.base);
-    return () => {
-      window.clearTimeout(go);
-      window.clearTimeout(gone);
-    };
-  }, [shown]);
-  if (!line) return null;
+    if (!waits) return;
+    const id = window.setTimeout(() => (inSight(say.of) ? said(say.of) : setUnseen(key)), LISTED_MS);
+    return () => window.clearTimeout(id);
+    // the news it is about is what `key` is
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [waits, key]);
+  if (!say || waits) return null;
   return (
-    <div className="toast-dock">
-      {/* Its padding and its wrap are set here: `.toast` (unlayered,
-          globals.css) outranks a utility, and its text is cut to one line
-          for an Undo beside it; this line has no action, and two lines of
-          it at 320 beat an ellipsis through the score. */}
-      <div
-        key={shown}
-        role="status"
-        data-outbox-landed
-        className="toast"
-        style={{ gap: 8, padding: "8px 18px 8px 14px" }}
-        data-leaving={leaving || undefined}
-      >
-        <span aria-hidden className="flex shrink-0 opacity-70">
-          <IconMic size={18} />
-        </span>
-        <span className="toast-text" style={{ whiteSpace: "normal" }}>
-          {/* A sentence to a line where two will not fit as one: the score
-              stays with "scored" ("Your 0:12 recording scored 665." / "It's
-              in your Log."), never broken from it. */}
-          {line.split(/(?<=\.) (?=[A-Z])/).map((part, i) => (
-            <Fragment key={i}>
-              {i > 0 ? " " : null}
-              <span className="inline-block">{part}</span>
-            </Fragment>
-          ))}
-        </span>
-      </div>
-    </div>
+    <Strip
+      key={key}
+      look={say.again ? "lost" : "landed"}
+      number={say.number === null ? undefined : <Lands n={say.number} />}
+      title={say.title}
+      line={say.line}
+      href={say.href ?? undefined}
+      act={say.again ? { says: "Say it again", href: say.again } : undefined}
+      stays={!passing || say.again !== null}
+      onUp={() => { up.current = say.of; }}
+      onGone={() => { up.current = []; said(say.of); }}
+    />
   );
+}
+
+/** The newest one nobody could be heard in, for the row on Today that offers it again, and how the row says it has been answered. */
+export function useUnheard(): { landing: Landing | null; done: () => void } {
+  const landing = useNews().findLast((l) => l.unheard) ?? null;
+  const done = useCallback(() => said(newsNow().filter((l) => l.unheard)), []);
+  return { landing, done };
 }

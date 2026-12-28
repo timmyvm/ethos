@@ -15,7 +15,7 @@ vi.mock("@/lib/hostile-server", async (importOriginal) => ({
   hostileVerdict: vi.fn(async () => ({ overall: 60 })),
 }));
 vi.mock("@/lib/db", () => {
-  // The free week's count: reps of the hostile take since the week began.
+  // The free week's count: recordings of the hostile take since the week began.
   const chain = {
     select: () => chain,
     eq: () => chain,
@@ -206,7 +206,7 @@ describe("Hostile's allowance", () => {
     expect(res.status).toBe(429);
     const body = await res.json();
     expect(body.guestFull).toBe(true);
-    expect(body.error).toBe("Recording without an account is full for now. Create an account to keep going.");
+    expect(body.error).toBe("Ethos is full of guests right now. Create an account to keep going.");
     expect(transcribe).not.toHaveBeenCalled();
     expect(refundRateLimit).toHaveBeenCalledWith("hostile:u:anon-1");
     expect(vi.mocked(refundRateLimit).mock.calls.some(([s]) => /^guest:ip:/.test(s))).toBe(true);
@@ -558,6 +558,15 @@ describe("Hostile's support line", () => {
       expect(body.support).toBe(true);
       expect(body.question).toBeUndefined();
     }
+    expect(hostileQuestion).not.toHaveBeenCalled();
+  });
+
+  it("nor when there is an um inside the words", async () => {
+    const { hostileQuestion } = await import("@/lib/hostile-server");
+    vi.mocked(hostileQuestion).mockClear();
+    const said = "Honestly I do not care about remote work at all because some days I just want to, um, kill, like, myself and nobody notices";
+    vi.mocked(transcribe).mockResolvedValue({ ...HEARD, text: said, words: said.split(" ").map((word, i) => ({ word: ` ${word}`, start: i * 0.5, end: i * 0.5 + 0.4 })) });
+    for (const send of [() => take(), () => answer()]) expect((await (await send()).json()).support).toBe(true);
     expect(hostileQuestion).not.toHaveBeenCalled();
   });
 

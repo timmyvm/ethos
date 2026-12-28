@@ -1,21 +1,20 @@
 /**
- * The roulette pool — topics to speak on cold.
+ * The pool: topics to speak on cold.
  *
- * Competitor note (Wellspoken): a spinning wheel of random topics before
- * the recording. The mechanic is good for a real reason: it removes the
- * "what do I even talk about" stall, and it makes the recording a
- * genuine cold open rather than something you quietly rehearsed while
- * deciding.
+ * A topic given takes away "what do I even talk about", and makes the recording a cold
+ * open rather than something rehearsed while deciding. Each is answerable by anyone:
+ * opinions and experiences, not knowledge. The weekly boss is where not knowing is the
+ * point (lib/cold-topics.ts).
  *
- * These are deliberately answerable by anyone: opinions and experiences,
- * not knowledge. The Cold Topic boss is where not-knowing is the point
- * (lib/cold-topics.ts); here, not-knowing would just waste the recording.
+ * The last sixteen are what somebody came for: four for each answer to "What do you want to be
+ * able to do?" (content/portfolio.ts GOALS). They come first for whoever gave that answer
+ * (lib/next-practice.ts `cameFor`), and to anybody else they are topics like any other.
  *
- * Structure tips are per-shape, not per-topic, so the advice is honest:
- * we know what shape of answer the prompt asks for, and nothing more.
+ * The tips are by shape and not by topic, so the advice is honest: what shape of answer
+ * a prompt asks for is known, and nothing more.
  */
 
-import type { Pool } from "@/content/portfolio";
+import type { GOALS, Pool } from "@/content/portfolio";
 
 export type TopicShape = "opinion" | "story" | "explain" | "pitch";
 
@@ -27,7 +26,10 @@ export interface Topic {
    *  pool drops the job prompts, because a prompt you can't answer
    *  wastes the recording. */
   not?: Pool[];
+  /** what they want to be able to do that this one is */
+  goal?: Goal;
 }
+export type Goal = (typeof GOALS)[number]["id"];
 
 export const TOPIC_SHAPES: Record<
   TopicShape,
@@ -36,7 +38,8 @@ export const TOPIC_SHAPES: Record<
   opinion: {
     label: "Take a side",
     tips: [
-      "Say which side you're on in your first sentence.",
+      /* not "which side": a third of these have no two sides ("The best decade for music") */
+      "Say what you think in your first sentence.",
       "One reason, one example, then stop.",
       "Say the best point against you, then answer it in one sentence.",
     ],
@@ -52,7 +55,7 @@ export const TOPIC_SHAPES: Record<
   explain: {
     label: "Make it land",
     tips: [
-      "Open with what it IS in one sentence.",
+      "Start by saying what it is, in one sentence.",
       "Compare it to one thing they already know.",
       "Finish with why it matters to them.",
     ],
@@ -89,20 +92,14 @@ export const TOPICS: Topic[] = [
   { id: "t19", prompt: "Pitch a change your workplace or school should make", shape: "pitch" },
   { id: "t20", prompt: "Pitch the last thing you spent real money on", shape: "pitch" },
   /*
-   * The second forty (#473). The test's roulette cycled: "it kept
-   * cycling over the same ones", "I always get the same few when
-   * rerolling", "it needed more prompts". Written for someone 16 to 28
-   * who wants more, and held to the rule above: answerable cold in 60
-   * to 90 seconds, by anyone, with nothing to look up, no money to have
-   * spent and no job to have held, so none of them leaves a pool. The
-   * shapes take turns, opinion, story, explain, pitch, so the path's
-   * slice of each tier (content/path.ts) gets both of that tier's
-   * shapes, whichever trait it is cut for. The longest is 48
-   * characters, and each was measured holding Today's card in three
-   * lines at 375 and 390 and the reel's four-line window at 320
-   * (scripts/look-topics.mjs `fit`, its numbers in
-   * docs/look/topics/after/fit.json): characters are only a proxy, so a
-   * new topic is measured, not counted.
+   * The rule for a new one (#473): answerable cold in 60 to 90 seconds, by
+   * anyone, with nothing to look up, no money to have spent and no job to
+   * have held. The shapes take turns, opinion, story, explain, pitch, so
+   * the old order's slice of each tier (content/path.ts) gets both of that
+   * tier's shapes. The longest is 48 characters: on Today a topic has the
+   * room of two lines, and is as big as it goes in them
+   * (components/home/Today.tsx; scripts/check-today.mjs `still` measures
+   * them).
    */
   { id: "t21", prompt: "Whether phones belong in classrooms", shape: "opinion" },
   { id: "t22", prompt: "A time you stood up for someone", shape: "story" },
@@ -145,46 +142,28 @@ export const TOPICS: Topic[] = [
   { id: "t59", prompt: "Explain what makes a good teacher", shape: "explain" },
   { id: "t60", prompt: "Pitch a song everyone should hear once", shape: "pitch" },
   /*
-   * The rest of the year (#481): Timothy asked for 365, one a day, so
-   * t61 to t365 are 305 more, held to the same rule as the forty above
-   * and taking the same turns (opinion, story, explain, pitch; the extra
-   * opinion is t365). Written in five themes (ambition, choices, ideas,
-   * people, the world) and judged whole: near-duplicates of each other
-   * and of the sixty cut, anything needing a job, money, a partner or a
-   * flaw to answer cut. A story prompt with an obvious experience offers
-   * a way in without it ("or one you've known well", "of any kind").
-   * None carries `not`, so the school pool is 362. Each was measured on
-   * the card and in the reel at 320, 375 and 390, as the forty were
-   * (docs/look/topics/365/fit.json), and the eight that ran Today's card
-   * to four lines at 375 or 390 were reworded to the idea in fewer or
-   * shorter words: a 38-character topic with "community" in it breaks
-   * where a 44-character one of short words does not. The review read
-   * all 305 and replaced 21 in place, each with its id and shape: school
-   * essay titles (zoos, museums, school in 2050), sermons ("starting
-   * before you feel ready", "celebrating small wins", fair and equal, a
-   * want from a need), near-twins of another topic (a big decision and
-   * gut or list, turning down plans and leaving a conversation, a habit
-   * and a phrase picked up from someone), and ones too thin or vague to
-   * fill a minute. Their replacements ask for something everyone has
-   * done or can picture: a shoelace, a text, a blanket fort, the front
-   * seat.
+   * The rest of the year (#481), held to the same rule. Left out: near
+   * twins of another, school essay titles, sermons ("starting before you
+   * feel ready"), anything needing a job, money, a partner or a flaw to
+   * answer. A story prompt with an obvious experience offers a way in
+   * without it ("or one you've known well", "of any kind").
    */
   { id: "t61", prompt: "The longest you can leave a text unanswered", shape: "opinion" },
   { id: "t62", prompt: "Someone who taught you by accident", shape: "story" },
   { id: "t63", prompt: "Explain why your feed seems to agree with you", shape: "explain" },
-  { id: "t64", prompt: "Pitch a food to someone who swears they hate it", shape: "pitch" },
+  { id: "t64", prompt: "Talk somebody into a food they swear they hate", shape: "pitch" },
   { id: "t65", prompt: "Whether everyone should go to university", shape: "opinion" },
   { id: "t66", prompt: "The first game, of any kind, you got hooked on", shape: "story" },
   { id: "t67", prompt: "Explain how to keep a houseplant alive", shape: "explain" },
-  { id: "t68", prompt: "Pitch a law you'd pass tomorrow", shape: "pitch" },
+  { id: "t68", prompt: "Make the case for a law you'd pass tomorrow", shape: "pitch" },
   { id: "t69", prompt: "Whether AI makes people lazier or smarter", shape: "opinion" },
   { id: "t70", prompt: "The first thing you learnt to cook, even toast", shape: "story" },
   { id: "t71", prompt: "Explain how to tie a shoelace using only words", shape: "explain" },
-  { id: "t72", prompt: "Pitch a street party to your neighbours", shape: "pitch" },
+  { id: "t72", prompt: "Talk your neighbours into a street party", shape: "pitch" },
   { id: "t73", prompt: "Whether to live in a city or the countryside", shape: "opinion" },
   { id: "t74", prompt: "The first big decision you made on your own", shape: "story" },
   { id: "t75", prompt: "Explain a tradition your family or friends keep", shape: "explain" },
-  { id: "t76", prompt: "Pitch a language everyone should learn", shape: "pitch" },
+  { id: "t76", prompt: "Make the case for a language to learn", shape: "pitch" },
   { id: "t77", prompt: "Whether you'd rather be respected or liked", shape: "opinion" },
   { id: "t78", prompt: "A meal you remember for who was at the table", shape: "story" },
   { id: "t79", prompt: "Explain how to revise for an exam in a week", shape: "explain" },
@@ -196,11 +175,11 @@ export const TOPICS: Topic[] = [
   { id: "t85", prompt: "Whether grades measure anything that matters", shape: "opinion" },
   { id: "t86", prompt: "A song that takes you straight back somewhere", shape: "story" },
   { id: "t87", prompt: "Explain why people love a sport you don't get", shape: "explain" },
-  { id: "t88", prompt: "Pitch a rule change for any sport or game", shape: "pitch" },
+  { id: "t88", prompt: "Make the case for one rule change in a sport", shape: "pitch" },
   { id: "t89", prompt: "Whether the book is always better than the film", shape: "opinion" },
   { id: "t90", prompt: "A place from childhood you can still picture", shape: "story" },
   { id: "t91", prompt: "Explain the point of a rule you used to hate", shape: "explain" },
-  { id: "t92", prompt: "Pitch a new rule for your group chat", shape: "pitch" },
+  { id: "t92", prompt: "Make the case for a new rule in your group chat", shape: "pitch" },
   { id: "t93", prompt: "Whether breakfast is the best meal of the day", shape: "opinion" },
   { id: "t94", prompt: "A time you told the truth when a lie was easier", shape: "story" },
   { id: "t95", prompt: "Explain your morning routine, step by step", shape: "explain" },
@@ -220,31 +199,31 @@ export const TOPICS: Topic[] = [
   { id: "t109", prompt: "Whether you can separate the art from the artist", shape: "opinion" },
   { id: "t110", prompt: "The hottest or coldest you've ever been", shape: "story" },
   { id: "t111", prompt: "Explain what you'd do with one extra hour a day", shape: "explain" },
-  { id: "t112", prompt: "Pitch a phone-free dinner to your friends", shape: "pitch" },
+  { id: "t112", prompt: "Talk your friends into a phone-free dinner", shape: "pitch" },
   { id: "t113", prompt: "Whether esports count as sport", shape: "opinion" },
   { id: "t114", prompt: "A time you said what everyone was thinking", shape: "story" },
   { id: "t115", prompt: "Explain how to be a good guest in someone's home", shape: "explain" },
-  { id: "t116", prompt: "Pitch a skill you could teach in ten minutes", shape: "pitch" },
+  { id: "t116", prompt: "Talk somebody into a skill you could teach", shape: "pitch" },
   { id: "t117", prompt: "Whether you'd see your future if you could", shape: "opinion" },
   { id: "t118", prompt: "The neighbour you remember most", shape: "story" },
   { id: "t119", prompt: "Explain how to write a text no one can misread", shape: "explain" },
-  { id: "t120", prompt: "Pitch a channel or creator you never miss", shape: "pitch" },
+  { id: "t120", prompt: "Make the case for a channel you never miss", shape: "pitch" },
   { id: "t121", prompt: "Whether to tell a friend a hard truth", shape: "opinion" },
   { id: "t122", prompt: "A time you asked for help and it worked", shape: "story" },
   { id: "t123", prompt: "Explain blue to someone who's never seen colour", shape: "explain" },
-  { id: "t124", prompt: "Pitch a holiday somewhere no one thinks to go", shape: "pitch" },
+  { id: "t124", prompt: "Talk somebody into a holiday nobody thinks of", shape: "pitch" },
   { id: "t125", prompt: "Whether you should tell people your goals", shape: "opinion" },
   { id: "t126", prompt: "The first tech that felt like magic to you", shape: "story" },
   { id: "t127", prompt: "Explain how people end up supporting a team", shape: "explain" },
-  { id: "t128", prompt: "Pitch a fairer way to queue", shape: "pitch" },
+  { id: "t128", prompt: "Make the case for a fairer way to queue", shape: "pitch" },
   { id: "t129", prompt: "An invention the world would be better without", shape: "opinion" },
   { id: "t130", prompt: "A pet you've had or one you've known well", shape: "story" },
   { id: "t131", prompt: "Explain how a toy you loved as a kid worked", shape: "explain" },
-  { id: "t132", prompt: "Pitch the dish someone you know makes best", shape: "pitch" },
+  { id: "t132", prompt: "Sell the dish someone you know makes best", shape: "pitch" },
   { id: "t133", prompt: "Whether to binge a series or wait each week", shape: "opinion" },
   { id: "t134", prompt: "A day you'd happily live again", shape: "story" },
   { id: "t135", prompt: "Explain an inside joke to an outsider", shape: "explain" },
-  { id: "t136", prompt: "Pitch a thirty-day challenge to a friend", shape: "pitch" },
+  { id: "t136", prompt: "Talk a friend into a thirty-day challenge", shape: "pitch" },
   { id: "t137", prompt: "Whether you'd want to live forever", shape: "opinion" },
   { id: "t138", prompt: "A chat with a stranger that stuck with you", shape: "story" },
   { id: "t139", prompt: "Explain how to choose what to study", shape: "explain" },
@@ -252,19 +231,19 @@ export const TOPICS: Topic[] = [
   { id: "t141", prompt: "Whether going to the cinema alone is underrated", shape: "opinion" },
   { id: "t142", prompt: "The day something you were learning clicked", shape: "story" },
   { id: "t143", prompt: "Explain why a song gets stuck in your head", shape: "explain" },
-  { id: "t144", prompt: "Pitch a fictional world you'd live in", shape: "pitch" },
+  { id: "t144", prompt: "Make the case for a fictional world to live in", shape: "pitch" },
   { id: "t145", prompt: "Whether to follow your gut or make a list", shape: "opinion" },
   { id: "t146", prompt: "A time you went down an internet rabbit hole", shape: "story" },
   { id: "t147", prompt: "Explain how to explore a new town in a day", shape: "explain" },
-  { id: "t148", prompt: "Pitch a week of saying yes to everything", shape: "pitch" },
+  { id: "t148", prompt: "Talk somebody into a week of saying yes", shape: "pitch" },
   { id: "t149", prompt: "Whether you'd trust a self-driving car", shape: "opinion" },
   { id: "t150", prompt: "The loudest you've ever cheered for anything", shape: "story" },
   { id: "t151", prompt: "Explain how being kind differs from being nice", shape: "explain" },
-  { id: "t152", prompt: "Pitch a shared garden for your street", shape: "pitch" },
+  { id: "t152", prompt: "Talk your street into a shared garden", shape: "pitch" },
   { id: "t153", prompt: "The one dish everyone should know how to cook", shape: "opinion" },
   { id: "t154", prompt: "A decision you still think was unfair", shape: "story" },
   { id: "t155", prompt: "Explain how to cheer up a friend on a bad day", shape: "explain" },
-  { id: "t156", prompt: "Pitch a gap year to someone who's against it", shape: "pitch" },
+  { id: "t156", prompt: "Talk somebody into a gap year they're against", shape: "pitch" },
   { id: "t157", prompt: "The first thing you'd change about the internet", shape: "opinion" },
   { id: "t158", prompt: "The last time you made someone's day", shape: "story" },
   { id: "t159", prompt: "Explain how to remember what you read", shape: "explain" },
@@ -272,15 +251,15 @@ export const TOPICS: Topic[] = [
   { id: "t161", prompt: "Whether small talk is a waste of time", shape: "opinion" },
   { id: "t162", prompt: "The night before a big day", shape: "story" },
   { id: "t163", prompt: "Explain why people love being scared by films", shape: "explain" },
-  { id: "t164", prompt: "Pitch a craft that deserves a comeback", shape: "pitch" },
+  { id: "t164", prompt: "Make the case for a craft we've forgotten", shape: "pitch" },
   { id: "t165", prompt: "Whether you learn more from teachers or videos", shape: "opinion" },
   { id: "t166", prompt: "A time you helped someone older with their phone", shape: "story" },
   { id: "t167", prompt: "Explain how to look after a pet for a weekend", shape: "explain" },
-  { id: "t168", prompt: "Pitch writing a letter to your future self", shape: "pitch" },
+  { id: "t168", prompt: "Talk somebody into writing to their future self", shape: "pitch" },
   { id: "t169", prompt: "Whether everyone should learn to code", shape: "opinion" },
   { id: "t170", prompt: "A trip, however short, you still think about", shape: "story" },
   { id: "t171", prompt: "Explain how to plan a scavenger hunt", shape: "explain" },
-  { id: "t172", prompt: "Pitch a quiet night in over a night out", shape: "pitch" },
+  { id: "t172", prompt: "Make the case for a quiet night in", shape: "pitch" },
   { id: "t173", prompt: "Whether to travel alone or with friends", shape: "opinion" },
   { id: "t174", prompt: "A time you put someone else first", shape: "story" },
   { id: "t175", prompt: "Explain how to stay close to a friend far away", shape: "explain" },
@@ -292,19 +271,19 @@ export const TOPICS: Topic[] = [
   { id: "t181", prompt: "Whether online friends are real friends", shape: "opinion" },
   { id: "t182", prompt: "A time you chose the harder option", shape: "story" },
   { id: "t183", prompt: "Explain what makes a joke funny", shape: "explain" },
-  { id: "t184", prompt: "Pitch a night of camping to a city friend", shape: "pitch" },
+  { id: "t184", prompt: "Talk a city friend into a night of camping", shape: "pitch" },
   { id: "t185", prompt: "Whether every team needs a leader", shape: "opinion" },
   { id: "t186", prompt: "A word or phrase you picked up from someone", shape: "story" },
   { id: "t187", prompt: "Explain why food tastes better outside", shape: "explain" },
-  { id: "t188", prompt: "Pitch keeping a one-line diary", shape: "pitch" },
+  { id: "t188", prompt: "Make the case for a one-line diary", shape: "pitch" },
   { id: "t189", prompt: "Whether slang makes language better or worse", shape: "opinion" },
   { id: "t190", prompt: "Something you noticed on a walk recently", shape: "story" },
   { id: "t191", prompt: "Explain how to find something you've lost", shape: "explain" },
-  { id: "t192", prompt: "Pitch a birthday with no presents", shape: "pitch" },
+  { id: "t192", prompt: "Make the case for a birthday with no presents", shape: "pitch" },
   { id: "t193", prompt: "The best place to think", shape: "opinion" },
   { id: "t194", prompt: "A promise someone kept to you", shape: "story" },
   { id: "t195", prompt: "Explain how to remember people's names", shape: "explain" },
-  { id: "t196", prompt: "Pitch school starting an hour later", shape: "pitch" },
+  { id: "t196", prompt: "Make the case for school starting an hour later", shape: "pitch" },
   { id: "t197", prompt: "The one thing you'd save in a fire", shape: "opinion" },
   { id: "t198", prompt: "The first friend you can remember", shape: "story" },
   { id: "t199", prompt: "Explain how to build a good blanket fort", shape: "explain" },
@@ -316,55 +295,55 @@ export const TOPICS: Topic[] = [
   { id: "t205", prompt: "Whether competition makes us better", shape: "opinion" },
   { id: "t206", prompt: "A plot twist that got you completely", shape: "story" },
   { id: "t207", prompt: "Explain how to build the perfect sandwich", shape: "explain" },
-  { id: "t208", prompt: "Pitch taking the long way home", shape: "pitch" },
+  { id: "t208", prompt: "Make the case for the long way home", shape: "pitch" },
   { id: "t209", prompt: "Whether a film should ever be over two hours", shape: "opinion" },
   { id: "t210", prompt: "A food you hated as a kid and love now", shape: "story" },
   { id: "t211", prompt: "Explain a world where nobody can lie", shape: "explain" },
-  { id: "t212", prompt: "Pitch a walk as the best way to catch up", shape: "pitch" },
+  { id: "t212", prompt: "Make the case for a walk instead of a call", shape: "pitch" },
   { id: "t213", prompt: "Whether you need to be good at a hobby", shape: "opinion" },
   { id: "t214", prompt: "A time you gave someone a second chance", shape: "story" },
   { id: "t215", prompt: "Explain how to pick a gift that means something", shape: "explain" },
-  { id: "t216", prompt: "Pitch your goal for this year to a sceptic", shape: "pitch" },
+  { id: "t216", prompt: "Sell your goal for this year to a sceptic", shape: "pitch" },
   { id: "t217", prompt: "Whether you'd take a year of being famous", shape: "opinion" },
   { id: "t218", prompt: "A story your friends or family always retell", shape: "story" },
   { id: "t219", prompt: "Explain how to pick a name for a band", shape: "explain" },
-  { id: "t220", prompt: "Pitch a kind of music most people skip", shape: "pitch" },
+  { id: "t220", prompt: "Make the case for music most people skip", shape: "pitch" },
   { id: "t221", prompt: "Whether a phone call beats a text", shape: "opinion" },
   { id: "t222", prompt: "The first time you led something", shape: "story" },
   { id: "t223", prompt: "Explain how to take a good photo on your phone", shape: "explain" },
-  { id: "t224", prompt: "Pitch the best-kept secret where you live", shape: "pitch" },
+  { id: "t224", prompt: "Sell the best-kept secret where you live", shape: "pitch" },
   { id: "t225", prompt: "Whether all-nighters are ever worth it", shape: "opinion" },
   { id: "t226", prompt: "A piece of art that made you stop and look", shape: "story" },
   { id: "t227", prompt: "Explain a view you love so someone can see it", shape: "explain" },
-  { id: "t228", prompt: "Pitch a better superpower than flying", shape: "pitch" },
+  { id: "t228", prompt: "Make the case for a better power than flying", shape: "pitch" },
   { id: "t229", prompt: "Whether AI art is really art", shape: "opinion" },
   { id: "t230", prompt: "Your first journey without an adult", shape: "story" },
   { id: "t231", prompt: "Explain how to apologise properly", shape: "explain" },
-  { id: "t232", prompt: "Pitch a reunion for an old class or team", shape: "pitch" },
+  { id: "t232", prompt: "Talk an old class or team into a reunion", shape: "pitch" },
   { id: "t233", prompt: "The most underrated animal", shape: "opinion" },
   { id: "t234", prompt: "A time saying no was the right call", shape: "story" },
   { id: "t235", prompt: "Explain how to exit a conversation politely", shape: "explain" },
-  { id: "t236", prompt: "Pitch a study group to people you barely know", shape: "pitch" },
+  { id: "t236", prompt: "Talk people you barely know into a study group", shape: "pitch" },
   { id: "t237", prompt: "The best age to be", shape: "opinion" },
   { id: "t238", prompt: "A time you said yes to a last-minute plan", shape: "story" },
   { id: "t239", prompt: "Explain how to tidy a room in ten minutes", shape: "explain" },
-  { id: "t240", prompt: "Pitch a chore you'd hand over to AI", shape: "pitch" },
+  { id: "t240", prompt: "Make the case for handing one chore to AI", shape: "pitch" },
   { id: "t241", prompt: "Whether you can leave a party without saying bye", shape: "opinion" },
   { id: "t242", prompt: "The last time you competed at anything", shape: "story" },
   { id: "t243", prompt: "Explain how something goes viral", shape: "explain" },
-  { id: "t244", prompt: "Pitch the perfect pet for a small flat", shape: "pitch" },
+  { id: "t244", prompt: "Make the case for the perfect small-flat pet", shape: "pitch" },
   { id: "t245", prompt: "Whether to do what you love for a living", shape: "opinion" },
   { id: "t246", prompt: "A time technology failed at the worst moment", shape: "story" },
   { id: "t247", prompt: "Explain how to find your way without a phone", shape: "explain" },
-  { id: "t248", prompt: "Pitch being bored on purpose", shape: "pitch" },
+  { id: "t248", prompt: "Make the case for being bored on purpose", shape: "pitch" },
   { id: "t249", prompt: "Whether audiobooks count as reading", shape: "opinion" },
   { id: "t250", prompt: "A day you spent outside from morning to night", shape: "story" },
   { id: "t251", prompt: "Explain your plan for a day of being invisible", shape: "explain" },
-  { id: "t252", prompt: "Pitch a sunrise to someone who loves sleep", shape: "pitch" },
+  { id: "t252", prompt: "Talk someone who loves sleep into a sunrise", shape: "pitch" },
   { id: "t253", prompt: "A sport that deserves more fans", shape: "opinion" },
   { id: "t254", prompt: "The fairest person you know", shape: "story" },
   { id: "t255", prompt: "Explain how to make a playlist for a party", shape: "explain" },
-  { id: "t256", prompt: "Pitch a library to someone who's never been", shape: "pitch" },
+  { id: "t256", prompt: "Sell a library to someone who's never been", shape: "pitch" },
   { id: "t257", prompt: "Whether you should keep score in friendships", shape: "opinion" },
   { id: "t258", prompt: "The strangest thing you've seen in public", shape: "story" },
   { id: "t259", prompt: "Explain how to get a group to agree", shape: "explain" },
@@ -372,15 +351,15 @@ export const TOPICS: Topic[] = [
   { id: "t261", prompt: "A small courtesy that's dying out", shape: "opinion" },
   { id: "t262", prompt: "A deadline you only just made", shape: "story" },
   { id: "t263", prompt: "Explain how a good trailer hooks you", shape: "explain" },
-  { id: "t264", prompt: "Pitch living somewhere it always rains", shape: "pitch" },
+  { id: "t264", prompt: "Make the case for living where it always rains", shape: "pitch" },
   { id: "t265", prompt: "A skill that's easier to learn than people think", shape: "opinion" },
   { id: "t266", prompt: "A show you made someone else watch", shape: "story" },
   { id: "t267", prompt: "Explain how your town changes with the seasons", shape: "explain" },
-  { id: "t268", prompt: "Pitch planting a tree you'll never sit under", shape: "pitch" },
+  { id: "t268", prompt: "Make the case for a tree you'll never sit under", shape: "pitch" },
   { id: "t269", prompt: "Whether you'd take a one-way ticket to Mars", shape: "opinion" },
   { id: "t270", prompt: "Something you collected as a kid", shape: "story" },
   { id: "t271", prompt: "Explain how to settle who sits in the front seat", shape: "explain" },
-  { id: "t272", prompt: "Pitch a picnic over a restaurant", shape: "pitch" },
+  { id: "t272", prompt: "Make the case for a picnic over a restaurant", shape: "pitch" },
   { id: "t273", prompt: "Whether spicy food is worth the pain", shape: "opinion" },
   { id: "t274", prompt: "A time you kept a secret for a good reason", shape: "story" },
   { id: "t275", prompt: "Explain the unwritten rules of your home", shape: "explain" },
@@ -392,11 +371,11 @@ export const TOPICS: Topic[] = [
   { id: "t281", prompt: "The one thing friends have to agree on", shape: "opinion" },
   { id: "t282", prompt: "Someone who made you want to work harder", shape: "story" },
   { id: "t283", prompt: "Explain how you'd build a city on the moon", shape: "explain" },
-  { id: "t284", prompt: "Pitch an animal as your town's mascot", shape: "pitch" },
+  { id: "t284", prompt: "Make the case for your town's mascot, an animal", shape: "pitch" },
   { id: "t285", prompt: "The most useful thing school taught you", shape: "opinion" },
   { id: "t286", prompt: "A night the wifi or power went out", shape: "story" },
   { id: "t287", prompt: "Explain how to make a long journey go faster", shape: "explain" },
-  { id: "t288", prompt: "Pitch giving a Saturday to a good cause", shape: "pitch" },
+  { id: "t288", prompt: "Talk somebody into a Saturday for a good cause", shape: "pitch" },
   { id: "t289", prompt: "Whether the internet should forget old posts", shape: "opinion" },
   { id: "t290", prompt: "A casual game that got far too serious", shape: "story" },
   { id: "t291", prompt: "Explain the three things a good day needs", shape: "explain" },
@@ -412,31 +391,31 @@ export const TOPICS: Topic[] = [
   { id: "t301", prompt: "The perfect size for a friend group", shape: "opinion" },
   { id: "t302", prompt: "The best class you've ever taken", shape: "story" },
   { id: "t303", prompt: "Explain where dreams might come from", shape: "explain" },
-  { id: "t304", prompt: "Pitch making something instead of buying it", shape: "pitch" },
+  { id: "t304", prompt: "Make the case for making it, not buying it", shape: "pitch" },
   { id: "t305", prompt: "The best thing about being a beginner", shape: "opinion" },
   { id: "t306", prompt: "A time AI genuinely surprised you", shape: "story" },
   { id: "t307", prompt: "Explain how to fold a paper plane that flies", shape: "explain" },
-  { id: "t308", prompt: "Pitch picking up an instrument at any age", shape: "pitch" },
+  { id: "t308", prompt: "Talk somebody into an instrument at any age", shape: "pitch" },
   { id: "t309", prompt: "Whether we should bring back extinct animals", shape: "opinion" },
   { id: "t310", prompt: "The best sky you've ever seen", shape: "story" },
   { id: "t311", prompt: "Explain what makes a place feel like home", shape: "explain" },
-  { id: "t312", prompt: "Pitch inviting the new person along", shape: "pitch" },
+  { id: "t312", prompt: "Make the case for inviting the new person", shape: "pitch" },
   { id: "t313", prompt: "The month you'd skip if you could", shape: "opinion" },
   { id: "t314", prompt: "The best swap you've ever made", shape: "story" },
   { id: "t315", prompt: "Explain how to write a good birthday message", shape: "explain" },
-  { id: "t316", prompt: "Pitch learning something useless", shape: "pitch" },
+  { id: "t316", prompt: "Make the case for learning something useless", shape: "pitch" },
   { id: "t317", prompt: "Whether a promise made as a kid still counts", shape: "opinion" },
   { id: "t318", prompt: "The best compliment you've ever had", shape: "story" },
   { id: "t319", prompt: "Explain how to keep a little kid busy all day", shape: "explain" },
-  { id: "t320", prompt: "Pitch a day in history worth travelling back to", shape: "pitch" },
+  { id: "t320", prompt: "Make the case for one day in history to visit", shape: "pitch" },
   { id: "t321", prompt: "Whether you become who you spend time with", shape: "opinion" },
   { id: "t322", prompt: "Something you're glad you quit", shape: "story" },
   { id: "t323", prompt: "Explain the best idea you've heard this year", shape: "explain" },
-  { id: "t324", prompt: "Pitch a day trip you could do by bike", shape: "pitch" },
+  { id: "t324", prompt: "Talk somebody into a day trip by bike", shape: "pitch" },
   { id: "t325", prompt: "The fairest way to pick a team", shape: "opinion" },
   { id: "t326", prompt: "Something you tried because you saw it online", shape: "story" },
   { id: "t327", prompt: "Explain how to win at rock, paper, scissors", shape: "explain" },
-  { id: "t328", prompt: "Pitch a dinner where everyone brings one dish", shape: "pitch" },
+  { id: "t328", prompt: "Talk your friends into a bring-a-dish dinner", shape: "pitch" },
   { id: "t329", prompt: "Whether being an influencer counts as work", shape: "opinion" },
   { id: "t330", prompt: "The cleverest thing you've seen an animal do", shape: "story" },
   { id: "t331", prompt: "Explain what phones will do that they can't yet", shape: "explain" },
@@ -448,15 +427,15 @@ export const TOPICS: Topic[] = [
   { id: "t337", prompt: "Whether you should let a kid win at games", shape: "opinion" },
   { id: "t338", prompt: "A time you were proud of someone else", shape: "story" },
   { id: "t339", prompt: "Explain how to stay focused for an hour", shape: "explain" },
-  { id: "t340", prompt: "Pitch swimming outdoors, whatever the weather", shape: "pitch" },
+  { id: "t340", prompt: "Talk somebody into swimming outdoors", shape: "pitch" },
   { id: "t341", prompt: "The most overrated celebration of the year", shape: "opinion" },
   { id: "t342", prompt: "Your proudest moment at school", shape: "story" },
   { id: "t343", prompt: "Explain a saying you grew up hearing", shape: "explain" },
-  { id: "t344", prompt: "Pitch an evening routine to a night owl", shape: "pitch" },
+  { id: "t344", prompt: "Sell an evening routine to a night owl", shape: "pitch" },
   { id: "t345", prompt: "Advice for someone new to high school", shape: "opinion" },
   { id: "t346", prompt: "A line from a film or show you still quote", shape: "story" },
   { id: "t347", prompt: "Explain how you know who to trust", shape: "explain" },
-  { id: "t348", prompt: "Pitch a cartoon you grew up with to a kid today", shape: "pitch" },
+  { id: "t348", prompt: "Sell a kid today the cartoon you grew up with", shape: "pitch" },
   { id: "t349", prompt: "The best decade for music", shape: "opinion" },
   { id: "t350", prompt: "A meal you ate somewhere unusual", shape: "story" },
   { id: "t351", prompt: "Explain how your phone's home screen is laid out", shape: "explain" },
@@ -464,55 +443,40 @@ export const TOPICS: Topic[] = [
   { id: "t353", prompt: "Whether to stay in your hometown or leave", shape: "opinion" },
   { id: "t354", prompt: "A rule you made up that people actually followed", shape: "story" },
   { id: "t355", prompt: "Explain how to split work fairly in a group", shape: "explain" },
-  { id: "t356", prompt: "Pitch a better greeting than a handshake", shape: "pitch" },
+  { id: "t356", prompt: "Make the case for a better greeting than a wave", shape: "pitch" },
   { id: "t357", prompt: "Whether sixteen-year-olds should vote", shape: "opinion" },
   { id: "t358", prompt: "A stranger you see so often they feel familiar", shape: "story" },
   { id: "t359", prompt: "Explain what you'd put in a time capsule", shape: "explain" },
-  { id: "t360", prompt: "Pitch a pencil like it's the latest phone", shape: "pitch" },
+  { id: "t360", prompt: "Sell a pencil like it's the latest phone", shape: "pitch" },
   { id: "t361", prompt: "Whether spoilers really ruin a story", shape: "opinion" },
   { id: "t362", prompt: "The highest place you've ever stood", shape: "story" },
   { id: "t363", prompt: "Explain your music taste in three songs", shape: "explain" },
-  { id: "t364", prompt: "Pitch who your town should put up a statue of", shape: "pitch" },
+  { id: "t364", prompt: "Make the case for your town's next statue", shape: "pitch" },
   { id: "t365", prompt: "The person you'd swap lives with for a day", shape: "opinion" },
+  { id: "t366", prompt: "Open the next talk you have to give", shape: "pitch", goal: "present" },
+  { id: "t367", prompt: "Why they should give you an hour of their time", shape: "opinion", goal: "present" },
+  { id: "t368", prompt: "The one slide you'd keep if you could only show one", shape: "opinion", goal: "present" },
+  { id: "t369", prompt: "End a talk so that somebody does something", shape: "pitch", goal: "present" },
+  { id: "t370", prompt: "Ask for something your whole team needs", shape: "pitch", goal: "sharper" },
+  { id: "t371", prompt: "Tell a teacher or a boss that they're wrong", shape: "pitch", goal: "sharper" },
+  { id: "t372", prompt: "Tell somebody in a lift what you do", shape: "explain", goal: "sharper" },
+  { id: "t373", prompt: "Give bad news about a deadline", shape: "explain", goal: "sharper" },
+  { id: "t374", prompt: "Answer a question you don't know the answer to", shape: "explain", goal: "feet" },
+  { id: "t375", prompt: "Defend a decision you didn't make", shape: "pitch", goal: "feet" },
+  { id: "t376", prompt: "Explain why you're late, with everybody looking", shape: "explain", goal: "feet" },
+  { id: "t377", prompt: "Say no to something you've half agreed to", shape: "explain", goal: "feet" },
+  { id: "t378", prompt: "Introduce yourself to a table of strangers", shape: "explain", goal: "anyone" },
+  { id: "t379", prompt: "Get a quiet person talking", shape: "explain", goal: "anyone" },
+  { id: "t380", prompt: "Leave a conversation without inventing an excuse", shape: "explain", goal: "anyone" },
+  { id: "t381", prompt: "Your week, so that they ask what happened next", shape: "story", goal: "anyone" },
 ];
-
-/**
- * Pick a topic at random, never repeating the one on screen.
- *
- * `rand` is injected so the spin is testable — Math.random() in a
- * component is untestable by construction.
- */
-export function spin(
-  exclude: string | null = null,
-  rand: () => number = Math.random,
-  /** The pool to draw from; the profile narrows it (lib/profile.ts). */
-  from: Topic[] = TOPICS
-): Topic {
-  const pool = exclude ? from.filter((t) => t.id !== exclude) : from;
-  return pool[Math.floor(rand() * pool.length) % pool.length];
-}
 
 export function topicById(id: string | null | undefined): Topic | null {
   if (!id) return null;
   return TOPICS.find((t) => t.id === id) ?? null;
 }
 
-/** A topic fits a pool unless it names that pool in `not` (the roulette's
- *  `topicsFor`, Today's card and the reminder all ask this, #489). */
+/** A topic fits a pool unless it names that pool in `not` (#489). */
 export function fitsPool(topic: Topic, pool: Pool): boolean {
   return !topic.not?.includes(pool);
 }
-
-export function tipsFor(shape: TopicShape): string[] {
-  return TOPIC_SHAPES[shape].tips;
-}
-
-/**
- * Where a topic in display type (Today's card, the recorder's ready
- * card, `.home-display`) steps down a size: past 40 characters to 34px,
- * and past 60 to 28, the reel's own size (#473). At 34px t12, the one
- * prompt over 60, ran five lines and stretched Today's card 58px past
- * its 376 at 390 (docs/look/topics/before/card-longest-390-light.png).
- */
-export const LONG_TOPIC = 40;
-export const LONGER_TOPIC = 60;

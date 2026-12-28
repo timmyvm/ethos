@@ -9,7 +9,7 @@
  * pretending you're somewhere.
  *
  * Headphones matter — through speakers this bleeds into the mic and
- * corrupts the transcript the rep is scored on. The UI says so.
+ * corrupts the transcript the recording is scored on. The UI says so.
  */
 
 export interface CrowdNoise {

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
-import { BackLink, ScreenHeader } from "@/components/ui/ScreenHeader";
+import { BackBar, ScreenHeader } from "@/components/ui/ScreenHeader";
 import { authHref, useNextPath } from "@/lib/use-paywall-return";
 
 /**
@@ -18,9 +18,9 @@ import { authHref, useNextPath } from "@/lib/use-paywall-return";
  * pages read.
  *
  * The two account asks link to Privacy and Terms too (#446,
- * lib/legal-href.ts). Their back is the ask that was left
- * (`from=signup`, with the `next` it was carrying, and `from=welcome`,
- * where the walk resumes on its account step).
+ * lib/legal-href.ts). Their back is the ask that was left, with the
+ * `next` it was carrying: `from=signup`, and `from=welcome`, which is
+ * "Put your name on it" (app/welcome/name).
  *
  * Read here, in a client component under Suspense, so the pages stay
  * statically rendered: an async `searchParams` in the page would make
@@ -38,7 +38,7 @@ type Origin = (typeof ORIGINS)[number];
  * keeps, About from Help. Back
  * retraces (#442), so the parent is the page left, not Settings' index.
  */
-export const SETTINGS_ORIGINS = {
+const SETTINGS_ORIGINS = {
   settings: { href: "/settings", label: "Settings" },
   "settings-data": { href: "/settings/data", label: "Privacy and data" },
   "settings-stored": { href: "/settings/data/stored", label: "What Ethos keeps" },
@@ -58,19 +58,14 @@ function useFromSettings(): SettingsOrigin | null {
 }
 
 /**
- * About's top row. From Settings: the back, on the leading edge where
- * every back in the app sits (BackLink's own geometry), and nothing
- * else. Otherwise: the stranger's row the page hands in (the wordmark
- * and Sign in).
+ * About's top row. From Settings: the bar every page of Settings has, which
+ * stays as the page goes up under it. Otherwise: the stranger's row the page
+ * hands in (the wordmark and Sign in).
  */
 export function MarketingBack({ stranger }: { stranger: ReactNode }) {
   const from = useFromSettings();
   if (!from) return stranger;
-  return (
-    <div className="flex min-h-11 items-center">
-      <BackLink href={SETTINGS_ORIGINS[from].href} label={SETTINGS_ORIGINS[from].label} />
-    </div>
-  );
+  return <BackBar back={SETTINGS_ORIGINS[from]} title="What Ethos is" />;
 }
 
 /**
@@ -91,9 +86,9 @@ function WhenStranger({ children }: { children: ReactNode }) {
   return useFromSettings() ? null : <>{children}</>;
 }
 
-/** The legal pages' header: back to Settings from inside the app,
-    back to the landing page for everyone else. */
-export function MarketingHeader({ title }: { title: string }) {
+/** The legal pages' header: back to Settings from inside the app, to the ask
+    that was left, or to `back` (the landing page) for everyone else. */
+export function MarketingHeader({ title, back }: { title: string; back: { href: string; label: string } }) {
   const origin = useOrigin();
   const settings = useFromSettings();
   const next = useNextPath();
@@ -106,8 +101,8 @@ export function MarketingHeader({ title }: { title: string }) {
           : origin === "signup"
             ? { href: authHref("signup", next), label: "Back" }
             : origin === "welcome"
-              ? { href: "/welcome", label: "Back" }
-              : { href: "/about", label: "Ethos" }
+              ? { href: authHref("signup", next).replace(/^\/signup/, "/welcome/name"), label: "Back" }
+              : back
       }
     />
   );

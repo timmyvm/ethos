@@ -1,221 +1,148 @@
 /**
- * The traits (DECISIONS #257). The set Ethos measures, what each one
- * is, why it matters, and the one concrete thing that moves it.
+ * The five skills (DECISIONS #257): why each matters, three ways to do it, and the same
+ * line said two ways. What Talk opens next is lib/next-practice.ts, and what a number is
+ * placed against is content/norms.ts.
  *
- * This replaces the road. There is no fixed order any more: the next
- * lesson is whichever trait is lowest, and a lesson exists because a
- * number said so. That means every trait here has to be able to stand
- * as the reason, so each one carries its own teaching copy rather than
- * inheriting it from a unit it happens to sit in.
- *
- * The DISTRIBUTIONS are not here. They live in `content/norms.ts` with
- * their sources, because a number that claims to place somebody against
- * the population needs a citation beside it and copy does not.
- *
- * Copy rules apply to every string (COPY-RULES.md), and the tests hold
- * them to it.
+ * Copy rules apply to every string (COPY-RULES.md), and the tests hold them to it.
  */
 
 export type TraitId = "pause" | "fillers" | "repairs" | "pace" | "range";
 
+/** One of the two ways: what is different about it, and the line. */
+interface Way { name: string; line: string }
+
 export interface TraitDef {
   id: TraitId;
-  /** What the card calls it. A behaviour, not a metric name. */
+  /** Its one name, wherever the five are named (COPY-RULES, Vocabulary; lib/life.ts SKILLS). */
   name: string;
-  /**
-   * What it is called where its number is a SCORE out of 100, higher
-   * better (#471): the results' and the Log's dimension rows, You's
-   * trait levels and sheet. "Fillers 88" read as 88 fillers to the
-   * testers (FT: "did it mean i was good in it or bad in it"), so a trait
-   * named for the fault is named for the skill there. Where the number
-   * is a count of the thing itself (Today's tile, a lesson's "Your
-   * number", "4 fillers" on the glance) the name stays the fault's,
-   * which reads right. The same as `name` where that is already a skill,
-   * and for Sentence restarts, which keeps one name everywhere (#502).
-   */
-  skill: string;
-  /** The raw unit, for the number under the ring. */
-  unit: string;
-  /** The same unit at one. "1 sentence restarts in 100 words" is a tell. */
-  unitOne: string;
-  /** One sentence: what this measures. */
-  what: string;
-  /** One sentence: why a listener cares. Never "you should". */
+  /** What it is and why a listener cares, for somebody who has only read its name. Never "you should", and never what the two ways after it are there to be asked. */
   why: string;
-  /**
-   * The distinction the lesson turns on. Every trait has one thing
-   * people get wrong about it, and naming that is what makes a lesson
-   * a lesson rather than a tip.
-   */
-  distinction: string;
   /** Two or three tactics. The technique, not encouragement. */
   howTo: string[];
   /**
-   * The walk-through: the SAME line said two ways, so the distinction
-   * stops being an assertion and becomes something you can hear.
+   * The SAME thing said two ways, so that what a skill is stops being an
+   * assertion and becomes something they see and hear (app/practice/[trait]).
+   * How a line is written, and what the marks in it are, is lib/telling.ts.
    *
-   * Optional, and only `pause` has approved copy today. A trait without
-   * one skips that step rather than showing a screen somebody would
-   * have had to write on the spot (the pattern #248 set for the unit
-   * marks).
+   * Every one is a sentence anybody could have said, never somebody's own: a
+   * recording of theirs is only ever shown back to them as it was.
    */
-  walkthrough?: {
+  walkthrough: {
+    /** What he asks, over the two of them, and the second is always the answer. He leans over them beside it, so it is short. */
+    ask: string;
     /** What most people do. */
-    before: string;
+    before: Way;
     /** The same words, moved. */
-    after: string;
-    /** One line naming what changed. Never "see the difference?". */
+    after: Way;
+    /** What he says to whoever picked the first: what to listen for in the second, which is played to them there and then. */
+    other: string;
+    /** How long each quiet in them is, in seconds. */
+    quiet?: number;
+    /** How many times longer the point takes, the second time. */
+    slow?: number;
+    /** What changed, and what it does, once they have said which it was. It names what it is about, so that it can be read with the two of them covered. */
     note: string;
   };
-  /**
-   * The one concrete move, in this trait's own units, built from the
-   * distance the raw number has to travel. This is the answer to "how
-   * do I raise this", and it is a number rather than advice: a
-   * percentile nobody can act on is a horoscope with a number in it.
-   *
-   * `n` arrives already rounded and positive; `up` says which way.
-   */
-  move: (n: number, up: boolean) => string;
 }
-
-/** "1 filler" and "2 fillers", without a plural helper at every site. */
-const s = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 
 export const TRAITS: TraitDef[] = [
   {
     id: "pause",
     name: "Pausing",
-    skill: "Pausing",
-    /* What the number counts, in the house's words (#490): pauses of a
-       second or more before a sentence ("held" was the app's word). */
-    unit: "pauses between sentences a minute",
-    unitOne: "pause between sentences a minute",
-    what: "Pauses of a second or more, and where you put them.",
     why: "A pause after a sentence is the clearest sign you meant it.",
-    /*
-     * The worked example Timothy named. It is the whole lesson: the
-     * same length of silence reads as command or as searching depending
-     * only on whether it lands between ideas or inside one.
-     */
-    distinction:
-      "A pause to think and a pause for effect sound the same. Where it falls is the only difference.",
     howTo: [
       "Pause when a sentence ends, never halfway through it.",
       "Pause long enough to count to two in your head.",
       "Don't say \"um\" right before or after a pause.",
     ],
+    /*
+     * The same words and the same 1.4 seconds of silence, in two places.
+     * This is the whole lesson: everything is identical, and only where
+     * the silence falls decides whether it reads as command or as
+     * somebody looking for the next word. Named for where it falls
+     * (#484, #490).
+     */
     walkthrough: {
-      /*
-       * The same sentence, the same 1.4 seconds of silence, in two
-       * places. This is the whole lesson: the silence is identical and
-       * only its position decides whether it reads as command or as
-       * somebody looking for the next word.
-       */
-      before: "The thing about habits is  \u2026  they compound, and you do the small version every day.",
-      after: "The thing about habits is that they compound.  \u2026  You do the small version every day.",
-      note: "Same 1.4 seconds of silence. In the first it falls mid-sentence, so it sounds like you lost your place.",
+      ask: "Same pause, two places. Which one sounds sure?",
+      before: { name: "Mid-sentence", line: "I moved here for the … weather. I stayed for the food." },
+      after: { name: "Between sentences", line: "I moved here for the weather. … I stayed for the food." },
+      other: "Listen to the gap in the second one.",
+      quiet: 1.4,
+      note: "It's the same 1.4 seconds. Halfway through a sentence you sound lost. After one, you sound sure.",
     },
-    move: (n, up) =>
-      up
-        ? `${s(n, "more pause", "more pauses")} between sentences a minute.`
-        : `${s(n, "fewer pause", "fewer pauses")} between sentences a minute.`,
   },
   {
     id: "fillers",
     name: "Fillers",
-    skill: "Filler control",
-    /*
-     * Per hundred WORDS, and um and uh only. The unit is not a
-     * presentation choice: per minute moves when you change pace, and
-     * every population figure this could be placed against counts
-     * filled pauses and nothing else (docs/percentiles.md, Fillers).
-     * Like and you know are still counted and still timestamped on the
-     * results screen. They are just not what the ring is drawn from.
-     */
-    /* In words, as every unit is (#495): "per hundred words" here and
-       "/100 words" on Today were two spellings of one measure. */
-    unit: "um or uh in 100 words",
-    unitOne: "um or uh in 100 words",
-    what: "Um and uh, counted with a timestamp each, against the words around them.",
-    why: "Every one is a gap you filled with sound instead of silence.",
-    distinction:
-      "An um is the sound of a thought arriving late. Your mouth was ready before your idea was.",
+    why: "Um, like, you know. Each one is a gap you filled with sound.",
     howTo: [
       "Close your mouth between sentences. You can't say \"um\" with it shut.",
       "Take a breath before each sentence. That's where \"um\" sneaks in.",
       "Need a second to think? Stay quiet instead of saying \"um\".",
     ],
-    move: (n, up) => `${n} ${up ? "more" : "fewer"} in 100 words.`,
+    walkthrough: {
+      ask: "Same trip, two ways. Which is easier to follow?",
+      before: { name: "With the ums", line: "Um, the best trip I ever took was, uh, to Lisbon. Um, it rained all week." },
+      after: { name: "With a pause", line: "The best trip I ever took was to Lisbon. … It rained all week." },
+      other: "Count the ums in the second one.",
+      quiet: 0.9,
+      note: "The ums are gone. One became a pause, and you didn't miss a word.",
+    },
   },
   {
     id: "repairs",
-    /* One name everywhere since #502 (Timothy, 18 Nov: "I don't really
-       understand restarts either"). Three readers read eight labels cold
-       on a tile; "Restarted sentences" and "Sentence restarts" were the
-       only ones all three got in two seconds, because "sentence" says it
-       is your speech and not the recording. "Restarts", "Start-overs"
-       and "Do-overs" read as restarting the recording, "Self-corrections"
-       as grammar fixes. Its score row wears the same name: the band word
-       and the bar say which way is good, and a second name for one count
-       ("Restart control", #490) was the confusion. */
-    name: "Sentence restarts",
-    skill: "Sentence restarts",
-    /* Per hundred words, like fillers and for the same reason: the
-       published rate (Bortfeld's 1.94) is reported that way, and a
-       per-minute count drops when somebody simply speeds up. */
-    unit: "sentence restarts in 100 words",
-    unitOne: "sentence restart in 100 words",
-    what: "Sentences you abandoned and began again a different way.",
-    why: "A listener hears a sentence restart the way they hear an um, and it costs more.",
-    /* "A sentence restart is not an error to fix mid-flight" read, with
-       the new name in it, as "restarts are not errors" (the review of
-       #502): it names the moment instead, the wrong word. */
-    distinction:
-      "A wrong word is no reason to restart the sentence. Finishing the weaker sentence beats abandoning it.",
+    /* The word alone is only ever the skill's name, beside the other four. A count
+       always says of what, "3 sentence restarts": three readers took "Restarts" cold
+       for restarting the recording (#502). */
+    name: "Restarts",
+    why: "Starting a sentence again sounds as unsure as an um.",
     howTo: [
       "Finish the sentence you started, even if a better one comes to mind.",
       "Said it wrong? Finish the sentence, then say the right version as a new one.",
       "Know how a sentence ends before you start saying it.",
     ],
-    move: (n, up) => `${n} ${up ? "more" : "fewer"} in 100 words.`,
+    walkthrough: {
+      ask: "Same point, two goes. Which gets there sooner?",
+      before: { name: "Started three times", line: "~I think we should,~ ~what I mean is, we need,~ I think we need to start earlier." },
+      after: { name: "Finished once", line: "I think we should start earlier." },
+      other: "Listen to how soon the second one is done.",
+      note: "The first needs three goes to say one thing. The second says it once, in under half the time.",
+    },
   },
   {
     id: "pace",
     name: "Pace",
-    skill: "Pace",
-    unit: "words a minute",
-    unitOne: "word a minute",
-    what: "How fast you talk, and how much that speed moves.",
-    why: "Too fast and people miss the point; too slow and they stop listening.",
-    distinction:
-      "Good pace changes speed. Any one speed, kept the whole way, sounds memorised.",
+    why: "Too fast and people miss the point. Too slow and they stop listening.",
     howTo: [
       "Say your most important sentence slower than the rest.",
       "Slow down for your last sentence.",
       "Catch yourself rushing? Pause for a second, then keep going.",
     ],
-    move: (n, up) => `${s(n, "word")} a minute ${up ? "faster" : "slower"}.`,
+    walkthrough: {
+      ask: "Same words, two speeds. Which makes its point?",
+      before: { name: "All one speed", line: "We tried it for a month, nobody noticed, and *it saved ten thousand dollars.*" },
+      after: { name: "Slower for the point", line: "We tried it for a month, nobody noticed, and *it saved ten thousand dollars.*" },
+      other: "Listen to the end of the second one.",
+      slow: 2,
+      note: "The words are the same. The second slows down for the last five, so you know they matter.",
+    },
   },
   {
     id: "range",
     name: "Variety",
-    skill: "Variety",
-    /* "distinct words per hundred" (#490): the same count in the words
-       the Variety row already says ("62 different words in every 100
-       you said"). */
-    unit: "different words in every 100",
-    unitOne: "different word in every 100",
-    what: "How much of your vocabulary you actually reach for.",
-    why: "Say the same phrase three times in a minute and that's what people remember.",
-    distinction:
-      "You already know enough words. Variety is reaching past the one you just used.",
+    why: "Use the same words again and again and people stop hearing them.",
     howTo: [
       "Name a thing in full once, like \"my new phone\". Then just say \"it\".",
       "Skip \"really\" and \"very\". Say the exact word instead.",
       "Say exactly what it is: \"exams\", not \"stuff\".",
     ],
-    move: (n, up) =>
-      `${s(n, up ? "more different word" : "fewer different word", up ? "more different words" : "fewer different words")} in every 100.`,
+    walkthrough: {
+      ask: "Same phone, two ways. Which one moves along?",
+      before: { name: "Said three times", line: "I love *my new phone.* *My new phone* takes great photos, and *my new phone* was half price." },
+      after: { name: "Said once", line: "I love *my new phone.* It takes great photos, and it was half price." },
+      other: "Listen for the \"it\" in the second one.",
+      note: "The second says \"my new phone\" once. After that \"it\" will do, and the story moves on.",
+    },
   },
 ];
 

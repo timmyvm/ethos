@@ -29,7 +29,7 @@
  */
 
 /** Weekday, weekend share at home, by local hour (§2 of the research). */
-export const AT_HOME: Readonly<Record<number, readonly [number, number]>> = {
+const AT_HOME: Readonly<Record<number, readonly [number, number]>> = {
   16: [58, 68],
   17: [65, 74],
   18: [73, 78],
@@ -39,9 +39,9 @@ export const AT_HOME: Readonly<Record<number, readonly [number, number]>> = {
 };
 
 /** The chosen hour and this many after it. */
-export const WINDOW_HOURS = 2;
+const WINDOW_HOURS = 2;
 /** The push comes this long before they usually start. */
-export const LEAD_MIN = 20;
+const LEAD_MIN = 20;
 export const HISTORY_DAYS = 28;
 const HALF_LIFE_DAYS = 7;
 const FULL_TRUST_DAYS = 4;

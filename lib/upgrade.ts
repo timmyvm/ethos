@@ -21,13 +21,13 @@ import { BANNED_PHRASES, GYM_REGISTER, HYPE_PHRASES } from "./register";
 import { FILLERS, VAGUE_WORDS } from "./words";
 
 /** The upgrade as the app keeps and shows it (reps.supply, lexicon). */
-export interface Supply {
+interface Supply {
   original: string;
   upgrade: string;
   note: string;
 }
 
-export type UpgradeWhy = "precise" | "vivid" | "shorter";
+type UpgradeWhy = "precise" | "vivid" | "shorter";
 
 /** The note under the pair: one of three fixed lines, Ethos's own copy (#428 did the same for keep). */
 export const UPGRADE_NOTES: Record<UpgradeWhy, string> = {
@@ -40,7 +40,7 @@ export const UPGRADE_NOTES: Record<UpgradeWhy, string> = {
 export const UPGRADE_LIMITS = { fromWords: 8, fromChars: 60, toWords: 6, toChars: 40 } as const;
 
 /** Why an upgrade was dropped: a reason only, never the speaker's words. */
-export type DropReason =
+type DropReason =
   | "shape"
   | "long"
   | "not-said"
@@ -81,10 +81,11 @@ const tokensAt = (s: string): Token[] =>
  */
 function sentences(text: string): string[] {
   const out: string[] = [];
-  const re = /(?<!\d)[.!?…]+(?!\d)|(?<=\d)[.!?]+(?=\s|$)/g;
   let from = 0;
-  for (const m of text.matchAll(re)) {
+  for (const m of text.matchAll(/[.!?…]+/g)) {
     const end = (m.index ?? 0) + m[0].length;
+    const [before, after] = [text[(m.index ?? 0) - 1] ?? "", text[end] ?? ""];
+    if (/\d/.test(before) ? /\S/.test(after) || m[0].includes("…") : /\d/.test(after)) continue;
     out.push(text.slice(from, end));
     from = end;
   }

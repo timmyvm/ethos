@@ -95,7 +95,7 @@ describe("startCheckout", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it("passes the server's own sentence on 429, 502 and 503, with the wait", async () => {
+  it("passes the server's own sentence on a 429, with the wait, and never what a server says about itself", async () => {
     answer(429, { error: "Too many tries. Give it an hour.", retryAfterS: 1200 });
     expect(await startCheckout()).toEqual({
       ok: false,
@@ -103,8 +103,8 @@ describe("startCheckout", () => {
       error: "Too many tries. Give it an hour.",
       retryAfterS: 1200,
     });
-    answer(503, { error: "Checkout isn't switched on for this server." });
-    expect(await startCheckout()).toMatchObject({ status: 503, error: "Checkout isn't switched on for this server." });
+    answer(503, { error: "Checkout isn’t switched on for this server." });
+    expect(await startCheckout()).toMatchObject({ status: 503, error: "It didn’t open. Nothing was charged." });
   });
 
   it("refuses an answer it cannot send anyone to", async () => {
@@ -115,7 +115,7 @@ describe("startCheckout", () => {
     answer(200, "<html>proxy page</html>");
     expect(await startCheckout()).toMatchObject({
       ok: false,
-      error: "Checkout didn't open, and nothing was charged. Try again in a minute.",
+      error: "It didn’t open. Nothing was charged.",
     });
   });
 
@@ -126,6 +126,16 @@ describe("startCheckout", () => {
     expect(await startCheckout()).toEqual({ ok: false, status: 0, error: OFFLINE });
     h.throws = true;
     expect(await startCheckout()).toMatchObject({ ok: false, needsAccount: true });
+  });
+
+  it("says every one of its own on one line over a key, 320 wide", async () => {
+    const lines = [OFFLINE, APPLE_MANAGED];
+    answer(500, {});
+    const failed = await startCheckout();
+    lines.push(failed.ok ? "" : failed.error);
+    /* 288 px of Lexend 600 at 15 px holds 39 characters */
+    for (const line of lines) expect(line.length, line).toBeLessThanOrEqual(39);
+    for (const line of lines) expect(line).not.toMatch(/server/i);
   });
 
   it("gives up on a request that hangs", async () => {
@@ -145,8 +155,8 @@ describe("openPortal", () => {
     answer(200, { url: "https://billing.stripe.com/p/session/x" });
     expect(await openPortal({ returnTo: "/settings" })).toEqual({ ok: true, url: "https://billing.stripe.com/p/session/x" });
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ returnTo: "/settings" });
-    answer(404, { error: "There's no plan on this account." });
-    expect(await openPortal()).toEqual({ ok: false, status: 404, error: "There's no plan on this account." });
+    answer(404, { error: "There’s no plan on this account." });
+    expect(await openPortal()).toEqual({ ok: false, status: 404, error: "There’s no plan on this account." });
   });
 
   it("says the session expired without asking the server", async () => {
@@ -182,12 +192,12 @@ describe("sync, cancel and resume", () => {
       error: "This plan has ended. A new one starts at month 1.",
     });
     answer(409, {});
-    expect(await cancelPlan()).toEqual({ ok: false, status: 409, error: "Your plan didn't cancel. Try again in a minute." });
+    expect(await cancelPlan()).toEqual({ ok: false, status: 409, error: "It didn’t cancel. Try again in a minute." });
   });
 
   it("refuse a 200 that is not a plan", async () => {
     answer(200, { billing: "yes" , premium: true });
-    expect(await syncPlan()).toMatchObject({ ok: false, error: "Your plan didn't load. Try again in a minute." });
+    expect(await syncPlan()).toMatchObject({ ok: false, error: "Your plan didn’t load. Try again in a minute." });
     answer(200, { premium: true });
     expect(await syncPlan()).toMatchObject({ ok: false });
   });

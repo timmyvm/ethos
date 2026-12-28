@@ -1,45 +1,55 @@
 /**
  * What the recorder says after Stop when a take did not come back scored
- * (the premium-states plan, S2; Tim Gabe's "The Psychology of Premium
- * Apps": the user always knows what just happened, what is safe and
- * what to do next). Undertone's mic test was told it was "too short to
- * count, with nothing really to show for it", and our recorder said
- * "That recording didn't score" over every cause there is, with "Score it
- * again" under it whether or not scoring again could work.
+ * (the premium-states plan, S2: somebody always knows what just happened,
+ * what is safe and what to do next). A mic test was once told it was "too
+ * short to count", and "That recording didn't score" stood over every cause
+ * there is, with "Score it again" under it whether or not that could work.
  *
- * Every outcome is the take itself on screen (components/rep/TakeAtRest,
- * the wait's warm panel at rest), then a title that names the state or
- * the cause, one line on what happened and what is safe, one tap that can
- * work now (or the time it will), and the doors that are left. Every
- * word is here, in the ledger's register (COPY-RULES): no em dash, no
- * full stop on a title, one negation at most, "this device" since the web
- * app runs on laptops, and never "didn't score" about a take nobody
- * scored.
+ * Every outcome is a title that names the state or the cause, one line on what
+ * happened and what is safe, one tap that can work now (or the time it will),
+ * and the doors that are left. Every word is here, in the ledger's register
+ * (COPY-RULES): no em dash, no full stop on a title, one negation at most,
+ * "this device" since the web app runs on laptops, and never "didn't score"
+ * about a take nobody scored.
  *
  * Two families:
  *   kept      the take sends again: offline, the server failing through
  *             the ladder, scoring down, a limit, signed out, no yes to
- *             the AI services, a guest's file over 4 MB. Title "Saved on
- *             this device" when the outbox (lib/rep-outbox.ts) holds it.
+ *             the AI services, a guest's file over 4 MB. Title "Your 0:41
+ *             is safe" when the outbox (lib/rep-outbox.ts) holds it.
  *             When it does not (`held` false: a private window, a full
  *             disk, Lockdown Mode refusing IndexedDB), the take is only
- *             in this screen's memory, and the title says so: "Only on
- *             this screen", with no clause that needs the outbox ("next
- *             time Ethos opens", "lands in your Log").
+ *             in this screen's memory: the title says so, "Your 0:41 isn't
+ *             sent yet", and the line what that means, with no clause that
+ *             needs the outbox ("sends itself", "lands in your Log"). It is
+ *             the recording itself on the screen, and it plays
+ *             (components/rep/Kept.tsx).
  *   rejected  the server will never take it (400, an account's 413,
  *             422), so the outbox let it go; the audio is still in
- *             memory to play.
+ *             memory to play. There is nothing to look after, so it is the
+ *             recorder again, and these words are where the clock is:
+ *             trying again is pressing Record.
  *
- * A kept take can be taken back (the video's second test): "Delete this
- * take" lets it go behind the undo toast, and "Record a new one", which
- * leaves a held take to send itself, says so under Record.
+ * Whose fault it was is said once and in two words, "My end": somebody who was only told
+ * that it was tried again wondered whether it was theirs. How often it was tried is nothing
+ * they can use, and "server" is a word of ours.
+ *
+ * Nothing says that it sends itself until it can. With no yes to the two AI services it waits
+ * for them and not for a signal, so that is what it says, with a signal or without, and its key
+ * is the way to it. `then` is what it is once they have said it and there is still no signal.
+ *
+ * Writing to somebody about a held one and deleting it are on its sheet in the
+ * Log, and not on a page that is there to say it is safe. "Record a new one"
+ * leaves a held take to send itself, and says so under Record; one only this
+ * screen has goes for it, so there it is asked about first.
  */
 import { problemMailto } from "@/content/settings-help";
-import { clockTime, backAt } from "./time-label";
+import { backAt, clockTime, onKey } from "./time-label";
 import { withEmail } from "./auth";
+import { saidYes } from "./ai-consent";
 import { ACCOUNT_WAY, GUEST_TOO_BIG_COPY } from "./account-way";
 
-export type TakeCause =
+type TakeCause =
   | "offline"
   | "server"
   | "down"
@@ -58,16 +68,16 @@ export interface TakeTap {
   /** send: resend the held take; record: a new take; agree: the AI yes, then resend; go: a link. */
   kind: "send" | "record" | "agree" | "go";
   label: string;
-  /** Cannot work yet: drawn as DISABLED_CLASS, aria-disabled, never pressed. */
+  /** There is nothing to press, only something to wait for, and these are the words for it: news, never drawn as a key. */
   disabled: boolean;
   /** The name a screen reader says when it differs from the words (a disabled tap says why). */
   ariaLabel?: string;
   href?: string;
 }
 
-/** A door under the tap, as a `.text-link`. */
+/** What is under the tap, in quiet words, and there is never more than one of them. */
 export interface TakeLink {
-  /** delete: the take is let go, behind the undo toast ("Take deleted. Undo"). */
+  /** delete: this one is let go for it (only where nothing but this screen holds it), and is asked about first. */
   kind: "record" | "email" | "leave" | "delete";
   label: string;
   href?: string;
@@ -83,32 +93,39 @@ export interface TakeOutcome {
   body: string;
   tap: TakeTap;
   links: TakeLink[];
-  /** The panel's Play: the take, or "what the mic caught" when it could not be scored. */
+  /** What its own key says, for as long as the audio is on this screen. */
   play: string;
   /** When a limit lets it send (the timer's moment); null otherwise. */
   sendsAt: Date | null;
+  /** It waits for their yes, and this is what it is once it has it. */
+  then?: TakeOutcome;
 }
 
-export const KEPT_TITLE = "Saved on this device";
-/** A kept take the outbox refused (IndexedDB blocked or full): it lives only as long as this screen. */
-export const ONLY_HERE_TITLE = "Only on this screen";
-/** Its line offline, and the stalled wait's (components/rep/ScoringStage.tsx), where "saved on this device" would be false. */
-export const ONLY_HERE_OFFLINE = "Keep this screen open. It sends when you're back online.";
-export const ONLY_HERE_WAIT = "Keep this screen open until it sends.";
-/** The kept take's way to take it back. */
-export const DELETE_TAKE = "Delete this take";
+/** "Your 0:41 is safe": the title of one the phone holds, and of one it does not (IndexedDB blocked or full), which lives only as long as this screen. */
+export const keptTitle = (seconds: number | undefined, held: boolean): string => `${seconds && seconds >= 1 ? `Your ${takeClock(seconds)}` : "Your recording"} ${held ? "is safe" : "isn’t sent yet"}`;
+/** What there is to lose, and how not to. What gets it there comes after. */
+export const ONLY_HERE = "It’s only on this screen, so keep it open";
+/** Asked before one that only this screen has is let go. */
+export const LET_IT_GO = { title: "Leave without this one?", line: "It’s only on this screen, so it goes.", action: "Let it go", keep: "Keep it" } as const;
 /** The undo toast's line once it is deleted (components/ui/Toast.tsx UndoToast). */
-export const TAKE_DELETED = "Take deleted.";
-/** Under Record once "Record a new one" leaves a held take to send itself (the recorder's line under Record). */
-export const FIRST_STILL_SENDS = "Your first take still sends. It waits on Today until then.";
+export const TAKE_DELETED = "Recording deleted";
+/** On the recorder once "Record a new one" leaves a held one behind, whatever it is that one waits for. */
+export const FIRST_STILL_SENDS = { title: "Your last one is safe", line: "It’s on Today until it’s sent." } as const;
 export const SEND_AGAIN = "Send it again";
+const SEND_NOW = "Send it now";
 export const RECORD_NEW = "Record a new one";
-export const EMAIL_US = "Email us";
-export const PLAY_TAKE = "Play";
-export const PLAY_CAUGHT = "Play what the mic caught";
-export const WAITING_FOR_NETWORK = "Waiting for a connection";
+export const EMAIL_US = "Write to me";
+const PLAY_TAKE = "Play it";
+export const WAITING_FOR_NETWORK = "Waiting for a signal";
+/** Whose trouble it is, on the wait while it is tried again (components/rep/Reading.tsx) and here once it has been. */
+export const MY_END = "My end is having trouble.";
+/** An answer that never came may have been their signal as well as my end, so it is nobody's fault. */
+export const NOT_THROUGH = "That didn’t go through.";
+/** What it waits for where nobody has said yes to the two services, and the key that opens the question (components/AiConsentGate.tsx). */
+const NEEDS_YES = "It needs your yes before it can go.";
+const READ_AND_AGREE: TakeTap = { kind: "agree", label: "Read and agree", disabled: false };
 /** Where the support mail says it came from (content/settings-help.ts problemMailto). */
-export const MAIL_WHERE = { failed: "the recorder, scoring failed", unreadable: "the recorder, a recording that could not be read" } as const;
+const MAIL_WHERE = { unreadable: "the recorder, a recording that could not be read" } as const;
 
 /** "0:06": a take's length, as the panel and the titles say it. */
 export function takeClock(seconds: number): string {
@@ -116,9 +133,10 @@ export function takeClock(seconds: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-/** "4 times", "once": how many sends the ladder made. */
-function times(n: number): string {
-  return n === 1 ? "once" : `${n} times`;
+/** "6 seconds", and "1:12" once it is a minute: how long nobody was heard for. */
+function lengthOf(seconds: number): string {
+  const s = Math.max(1, Math.round(seconds));
+  return s < 60 ? `${s} second${s === 1 ? "" : "s"}` : takeClock(s);
 }
 
 /** A 429's window: the body's own when it says, else its words (lib/rate-limit.ts limitMessage). */
@@ -144,50 +162,45 @@ export function takeOutcome(p: {
   data: unknown;
   /** navigator.onLine at the moment it failed. */
   online: boolean;
-  /** How many sends the ladder made. */
-  tries: number;
+  /** How many sends the ladder made. Nobody is told. */
+  tries?: number;
   /** A 429's `retryAfterS` (read from the body). */
   retryAfterS?: number | null;
   now: Date;
-  /** The take's length on this device, for "No speech heard in 0:06". */
+  /** The take's length on this device, for "6 seconds of nothing". */
   seconds?: number;
-  /** Where the page leaves for ("Today"), and its address. */
-  leave?: { href: string; label: string };
   /** The address the session held, for Sign in's `?email=`. */
   email?: string | null;
   /** Says a time ("3:40 pm"; the padded form before mount). */
   clock?: (d: Date) => string;
   /** The outbox holds the take (outboxPut answered yes); false when only this screen's memory does. True by default. */
   held?: boolean;
+  /** They have said yes to the two services. Asked of the phone where nobody says. */
+  yes?: boolean;
 }): TakeOutcome {
   const held = p.held !== false;
-  const leave = p.leave ?? { href: "/", label: "Today" };
   const clock = p.clock ?? ((d: Date) => clockTime(d));
   const data = (p.data ?? null) as { unheard?: unknown; guestFull?: unknown; tooBig?: unknown; error?: unknown; retryAfterS?: unknown } | null;
-  const send = (disabled = false, ariaLabel?: string): TakeTap => ({ kind: "send", label: SEND_AGAIN, disabled, ...(ariaLabel ? { ariaLabel } : {}) });
-  const recordNew: TakeLink = { kind: "record", label: RECORD_NEW };
+  const send = (disabled = false, ariaLabel?: string): TakeTap => ({ kind: "send", label: SEND_NOW, disabled, ...(ariaLabel ? { ariaLabel } : {}) });
+  /* one only this screen holds goes for a new one, and that is a thing to ask about */
+  const recordNew: TakeLink = { kind: held ? "record" : "delete", label: RECORD_NEW };
   const email = (where: string): TakeLink => ({ kind: "email", label: EMAIL_US, href: problemMailto(where) });
-  const back: TakeLink = { kind: "leave", label: `Back to ${leave.label}`, href: leave.href };
-  const del: TakeLink = { kind: "delete", label: DELETE_TAKE };
-  /*
-   * A kept take, held or not. Every one can be deleted (with Undo). Not
-   * held, "Record a new one" would let it go without a word, so it goes:
-   * Delete this take is that door, said.
-   */
   const kept = (cause: TakeCause, body: string, tap: TakeTap, links: TakeLink[], sendsAt: Date | null = null): TakeOutcome => ({
     cause,
     kept: true,
     held,
-    title: held ? KEPT_TITLE : ONLY_HERE_TITLE,
+    title: keptTitle(p.seconds, held),
     body,
     tap,
-    links: [...(held ? links : links.filter((l) => l.kind !== "record")), del],
+    links,
     play: PLAY_TAKE,
     sendsAt,
   });
-  const record: TakeTap = { kind: "record", label: "Record", disabled: false };
+  /** Nothing of it goes without their yes, whatever else is in its way. */
+  const onceAgreed = (o: TakeOutcome): TakeOutcome => ((p.yes ?? (typeof window === "undefined" || saidYes())) ? o : { ...kept("consent", held ? NEEDS_YES : `${ONLY_HERE}. ${NEEDS_YES}`, READ_AND_AGREE, []), then: o });
+  const record: TakeTap = { kind: "record", label: "Talk again", disabled: false };
   /* Not held, a line ends on what this screen does with it, never on what a later open will. */
-  const stay = "Keep this screen open and send it again.";
+  const stay = `${ONLY_HERE} and send it again.`;
   const server = typeof data?.error === "string" ? data.error : null;
 
   /* Let go for good (lib/rep-outbox.ts isFinalReject): the audio is in memory only. */
@@ -196,11 +209,11 @@ export function takeOutcome(p: {
       cause: "unheard",
       kept: false,
       held: false,
-      title: `No speech heard in ${takeClock(p.seconds ?? 0)}`,
-      body: "Play it back. If it's silent here too, the mic may be muted or in use by another app.",
+      title: `${lengthOf(p.seconds ?? 0)} of nothing`,
+      body: "Is something covering the mic?",
       tap: record,
       links: [],
-      play: PLAY_CAUGHT,
+      play: PLAY_TAKE,
       sendsAt: null,
     };
   }
@@ -212,7 +225,7 @@ export function takeOutcome(p: {
    */
   if (p.status === 413 && data?.tooBig === true) {
     return {
-      ...kept("too-long", server ?? GUEST_TOO_BIG_COPY, { kind: "go", label: "Create an account", disabled: false, href: "/signup" }, [recordNew]),
+      ...kept("too-long", held ? "It’s safe here, and it goes once you have one." : (server ?? GUEST_TOO_BIG_COPY), { kind: "go", label: "Create an account", disabled: false, href: "/signup" }, [recordNew]),
       title: "Too long to send without an account",
     };
   }
@@ -221,8 +234,8 @@ export function takeOutcome(p: {
       cause: "too-long",
       kept: false,
       held: false,
-      title: "Over 25 MB, more than one score takes",
-      body: "Play it back, then record a shorter take.",
+      title: "Too long to score",
+      body: "It’s over 25 MB.",
       tap: { kind: "record", label: "Record a shorter one", disabled: false },
       links: [],
       play: PLAY_TAKE,
@@ -234,90 +247,67 @@ export function takeOutcome(p: {
       cause: "unreadable",
       kept: false,
       held: false,
-      title: "This one can't be scored",
-      body: "The file arrived empty or unreadable. Record it again.",
+      title: "This one can’t be scored",
+      body: "It came through empty, or broken.",
       tap: record,
       links: [email(MAIL_WHERE.unreadable)],
-      play: PLAY_CAUGHT,
+      play: PLAY_TAKE,
       sendsAt: null,
     };
   }
 
   if (!p.online) {
-    return kept(
+    return onceAgreed(kept(
       "offline",
-      held ? "You're offline. It sends itself when you're back, then lands in your Log." : ONLY_HERE_OFFLINE,
-      /* Its words are what it waits for, and its name starts with them
-         (DESIGN.md rule 10), as Hostile's offline tap says it (lib/hostile.ts). */
+      held ? "You’re offline. It sends itself when you’re online." : `${ONLY_HERE}. It sends when you’re online.`,
       { kind: "send", label: WAITING_FOR_NETWORK, disabled: true },
       [recordNew]
-    );
+    ));
   }
   if (p.status === 401) {
     /* Sign in leaves this screen: a take only it holds goes with it. */
-    return kept("signed-out", held ? "You're signed out. This recording sends once you sign in again." : "You're signed out. Sign in, then record it again.", {
+    return kept("signed-out", held ? "You’re signed out. This recording sends once you sign in again." : "You’re signed out. Sign in, then record it again.", {
       kind: "go",
       label: "Sign in",
       disabled: false,
       href: withEmail("/signin", p.email),
     }, []);
   }
-  if (p.status === 428) {
-    return kept(
-      "consent",
-      held
-        ? "Ethos sends recordings to its AI services only with your yes. This one sends once you agree."
-        : "Ethos sends recordings to its AI services only with your yes. Agree, and it sends from this screen.",
-      { kind: "agree", label: "Agree", disabled: false },
-      []
-    );
-  }
+  if (p.status === 428) return kept("consent", held ? NEEDS_YES : `${ONLY_HERE}. ${NEEDS_YES}`, READ_AND_AGREE, []);
   if (p.status === 429) {
     if (data?.guestFull === true) {
-      const line = typeof data.error === "string" && data.error ? data.error : "Recording without an account is full for now.";
-      return kept("guest-full", line, { kind: "go", label: "Create an account", disabled: false, href: "/signup" }, [back]);
+      const line = typeof data.error === "string" && data.error ? data.error : "Ethos is full of guests right now.";
+      return kept("guest-full", line, { kind: "go", label: "Create an account", disabled: false, href: "/signup" }, []);
     }
     const s = typeof p.retryAfterS === "number" ? p.retryAfterS : typeof data?.retryAfterS === "number" ? data.retryAfterS : null;
     const at = reopensAt(s, p.now);
     const day = limitWindow(data) === "day";
-    const lead = day ? "That's today's practice limit." : "That's a lot of practice in one hour.";
+    const lead = day ? "That’s today’s limit." : "That’s a lot of talking in one hour.";
     const when = at ? backAt(at, p.now, clock) : null;
     /* Every guest on one address used theirs (lib/rate-limit.ts addressLimitMessage): an account counts on its own. */
     const account = !!server && server.endsWith(ACCOUNT_WAY);
     const body = when
       ? held
-        ? `${lead} Scoring opens again ${when}.`
-        : `${lead} Keep this screen open and it sends ${when}.`
+        ? account ? `${lead} I can score again ${when}.` : lead
+        : `${lead} ${ONLY_HERE}. It sends ${when}.`
       : held
-        ? `${lead} It sends itself next time Ethos opens.`
-        : `${lead} Keep this screen open and send it again later.`;
-    /* A new take cannot score either, so there is no Record here: Back to Today. */
+        ? `${lead} I’ll keep trying.`
+        : `${lead} ${ONLY_HERE} and send it again later.`;
+    /* A new take cannot score either, so there is no Record here, and the way out is the cross. */
     return kept(
       day ? "limit-day" : "limit-hour",
       account ? `${body} ${ACCOUNT_WAY}` : body,
       account
         ? { kind: "go", label: "Create an account", disabled: false, href: "/signup" }
         : when
-          ? { kind: "send", label: `Sends ${when}`, disabled: true }
+          /* when is said once: on the news, which is the line they look at */
+          ? { kind: "send", label: held ? `It sends itself ${when}` : `Sends ${onKey(when)}`, disabled: true }
           : send(held),
-      [back],
+      [],
       at
     );
   }
-  if (p.status === 503) {
-    return kept(
-      "down",
-      held ? "Scoring is down right now. Send it again, or it sends itself next time Ethos opens." : `Scoring is down right now. ${stay}`,
-      send(),
-      [recordNew, email(MAIL_WHERE.failed)]
-    );
-  }
-  /* A 5xx through the ladder, an empty body, no answer while online, or any other refusal. */
-  const n = Math.max(1, p.tries);
-  const then = held ? "Send it again now, or it sends itself next time Ethos opens." : stay;
-  const body =
-    p.status === 0
-      ? `Ethos couldn't reach the scoring server in ${n} ${n === 1 ? "try" : "tries"}. ${then}`
-      : `The scoring server failed ${times(n)}. ${then}`;
-  return kept("server", body, send(), [recordNew, email(MAIL_WHERE.failed)]);
+  /* a 503 is scoring switched off, which to them is the same as a 5xx through the whole of the ladder */
+  const why = p.status >= 500 ? MY_END : NOT_THROUGH;
+  return onceAgreed(kept(p.status === 503 ? "down" : "server", held ? `${why} I’ll keep trying.` : `${why} ${stay}`, send(), [recordNew]));
 }

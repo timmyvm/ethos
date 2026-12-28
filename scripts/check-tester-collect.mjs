@@ -8,7 +8,7 @@
  *   PLAYWRIGHT_MODULE=/opt/node22/lib/node_modules/playwright/index.mjs \
  *     node scripts/check-tester-collect.mjs        # BASE or LOOK_BASE for another server
  *
- * Five phones, against the mocked Supabase of scripts/look-fixtures.mjs:
+ * Eight phones, against the mocked Supabase of scripts/look-fixtures.mjs:
  *   1. a non-tester: the open reads no testers row and sends nothing;
  *   2. a device that once held a tester but whose account is not one:
  *      one read, the hint goes, nothing sent;
@@ -69,7 +69,7 @@ const wire = [];
    page that is unloading (a full navigation, Phone 4's goto) never reaches
    Playwright's route or its request event, though it does leave the phone:
    a logging proxy in front of the server received the one Phone 4 sends
-   from /lessons, with both screens and the Lessons tap in it. Read back
+   from its second tab, with both screens and the tap on the bar in it. Read back
    with `drain` while the tab is still open. */
 const mirrored = [];
 const drain = async (page) => {
@@ -132,7 +132,7 @@ async function phone({ tester = false, version = 3, hint = false, clock = null, 
       testerMode.consentVersion = body.agree;
       return route.fulfill(json({ ok: true, tester: { consent_version: body.agree, consented_at: new Date().toISOString() } }));
     }
-    return route.fulfill(json({ error: "That code doesn't match. Check it and try again." }, 403));
+    return route.fulfill(json({ error: "That code doesn’t match. Check it and try again." }, 403));
   });
   /* The fixture's session lasts a day from when the gate runs; a scene on
      a later clock gets one that lasts a day from its own clock, or the
@@ -186,11 +186,9 @@ const sentCount = () => Math.max(testerMode.collected.length, wire.length, mirro
   await page.waitForSelector("main h1", { timeout: 30000 });
   await sleep(1500);
   check("a non-tester's open reads no testers row", reads.length === 0, `${reads.length} reads`);
-  // During the test (#402): their Today is the one they always had.
-  await page.waitForSelector("main a.home-mode", { timeout: 20000 }).catch(() => {});
-  const eyebrow = (await page.locator(".large-title-eyebrow").first().textContent())?.trim() ?? "";
-  check("a non-tester's Today has no test tile and no Tester mark", (await page.locator("[data-test], .tester-chip").count()) === 0);
-  check("…and its eyebrow is the date", eyebrow.length > 0 && !/^Test day/.test(eyebrow), eyebrow);
+  // During the test (#402): their Today is the one everybody has.
+  await page.waitForSelector('main [data-look="today-row"]', { timeout: 20000 }).catch(() => {});
+  check("a non-tester's Today says nothing about the test", (await page.locator('[data-row="test"], [data-test]').count()) === 0 && !/test day/i.test(await page.locator("main").innerText()));
   await page.getByRole("link", { name: "You", exact: true }).first().click().catch(() => {});
   await page.waitForURL(/\/you$/, { timeout: 15000 }).catch(() => {});
   await sleep(1500);
@@ -261,8 +259,8 @@ const sentCount = () => Math.max(testerMode.collected.length, wire.length, mirro
   await page.goto(`${BASE}/`);
   await page.waitForSelector("main h1", { timeout: 30000 });
   await sleep(2500);
-  await page.getByRole("link", { name: "Lessons" }).first().click();
-  await page.waitForURL(/\/lessons$/, { timeout: 15000 });
+  await page.getByRole("link", { name: "Games", exact: true }).first().click();
+  await page.waitForURL(/\/games$/, { timeout: 15000 });
   await sleep(1500);
   // A typed note: the field is the tester's, never collected.
   await page.goto(`${BASE}/rep/rep-3?from=check`);
@@ -292,10 +290,10 @@ const sentCount = () => Math.max(testerMode.collected.length, wire.length, mirro
   const device = all.find((e) => e.kind === "device");
   check("a device snapshot on the open", !!device && typeof device.data?.ua === "string" && device.data?.screen_w > 0 && typeof device.data?.tz === "string" && typeof device.data?.home_screen === "boolean", JSON.stringify(device?.data ?? {}).slice(0, 160));
   const screens = all.filter((e) => e.name === "screen");
-  check("time on each screen, by path", screens.some((e) => e.screen === "/" && e.ms > 1000) && screens.some((e) => e.screen === "/lessons" && e.ms > 500), screens.map((e) => `${e.screen}:${e.ms}`).join(" "));
+  check("time on each screen, by path", screens.some((e) => e.screen === "/" && e.ms > 1000) && screens.some((e) => e.screen === "/games" && e.ms > 500), screens.map((e) => `${e.screen}:${e.ms}`).join(" "));
   check("no screen keeps its query", all.every((e) => !e.screen || !e.screen.includes("?")));
   const taps = all.filter((e) => e.name === "tap");
-  check("taps by the control's name", taps.some((t) => t.label === "Lessons") && taps.some((t) => t.label === "Too high"), taps.map((t) => t.label).join(" | "));
+  check("taps by the control's name", taps.some((t) => t.label === "Games") && taps.some((t) => t.label === "Too high"), taps.map((t) => t.label).join(" | "));
   check("shown and hidden", all.some((e) => e.name === "hidden") && all.some((e) => e.name === "shown"));
   const err = all.find((e) => e.kind === "error");
   check("an error with its screen and what was on screen", !!err && /probe/.test(err.data?.message ?? "") && err.screen?.startsWith("/rep/") && (err.data?.before ?? []).some((b) => b.label === "Too high"), JSON.stringify(err ?? {}).slice(0, 200));
@@ -335,9 +333,9 @@ const sentCount = () => Math.max(testerMode.collected.length, wire.length, mirro
     await route.fulfill({ response: res, body });
   });
   await page.goto(`${BASE}/games`);
-  await page.getByText("That screen didn").first().waitFor({ timeout: 20000 }).catch(() => {});
-  if (!patched || !(await page.getByText("That screen didn").count())) {
-    console.log(`skip a crash on the first screen (needs a production build: BASE pointing at next start; ${patched} wrappers patched, boundary ${await page.getByText("That screen didn").count()})`);
+  await page.getByText("That one’s on me").first().waitFor({ timeout: 20000 }).catch(() => {});
+  if (!patched || !(await page.getByText("That one’s on me").count())) {
+    console.log(`skip a crash on the first screen (needs a production build: BASE pointing at next start; ${patched} wrappers patched, boundary ${await page.getByText("That one’s on me").count()})`);
   } else {
     await sleep(3000);
     await hide(page);
@@ -356,27 +354,40 @@ const sentCount = () => Math.max(testerMode.collected.length, wire.length, mirro
   const { ctx, page, reads } = await phone({ tester: true, version: 3, hint: true, clock: TEST_DAY_2, share: true });
   await page.goto(`${BASE}/`);
   await page.waitForSelector("main h1", { timeout: 30000 });
-  const eyebrow = (await page.locator(".large-title-eyebrow").first().textContent())?.trim() ?? "";
-  check("a tester's Today says the test's day", eyebrow === "Test day 2 of 14", eyebrow);
+  /* The test is Today's one row, and its days are the sheet that opens. */
+  const testRow = page.locator('[data-row="test"]');
+  const openTest = async () => {
+    await testRow.waitFor({ timeout: 30000 });
+    await sleep(700);
+    await testRow.click();
+    await page.waitForSelector("[role='dialog'] [data-test]", { timeout: 15000 });
+  };
+  await testRow.waitFor({ timeout: 30000 }).catch(() => {});
+  const says = (await testRow.innerText().catch(() => "")).replace(/\s+/g, " ").trim();
+  check("a tester's Today says the test's day", /^Test day 2 of 14/.test(says), says);
+  await openTest();
   const send = page.getByRole("button", { name: "Send your tester number to Timothy" });
   await send.waitFor({ timeout: 20000 }).catch(() => {});
-  check("…with the test tile, its Tester mark and Send", (await page.locator("[data-test] .tester-chip").count()) === 1 && (await send.count()) === 1);
+  check("…and it opens on the Tester mark and Send", (await page.locator("[data-test]").getByText("Tester", { exact: true }).count()) === 1 && (await send.count()) === 1);
+  await page.keyboard.press("Escape");
+  await page.waitForSelector("[role='dialog']", { state: "detached", timeout: 8000 });
   await page.getByRole("link", { name: "You", exact: true }).first().click();
   await page.waitForURL(/\/you$/, { timeout: 15000 });
   await sleep(1200);
   await page.getByRole("link", { name: "Today", exact: true }).first().click();
   await page.waitForURL((u) => new URL(u).pathname === "/", { timeout: 15000 });
+  await openTest();
   await send.waitFor({ timeout: 20000 }).catch(() => {});
   await sleep(1200);
   check("the testers row is read once across Today, You and Today", reads.length === 1, `${reads.length} reads`);
-  // From the keyboard: when the next ask replaces the key, focus stays in the tile (it fell to <body>).
+  // From the keyboard: when the next ask replaces the key, focus stays on the test (it fell to <body>).
   await send.focus();
   await page.keyboard.press("Enter");
   await page.getByRole("status").filter({ hasText: "Sent" }).first().waitFor({ timeout: 5000 }).catch(() => {});
   const sentKey = await page.evaluate(() => localStorage.getItem("ethos.tester.sent"));
   check("Send remembers the number went", sentKey === "0B5E7A21", String(sentKey));
   await page.getByText("Speak today, then answer both questions.").waitFor({ timeout: 6000 }).catch(() => {});
-  check("…and the tile moves on to the day's ask", (await page.getByText("Speak today, then answer both questions.").count()) === 1);
+  check("…and the sheet moves on to the day's ask", (await page.getByText("Speak today, then answer both questions.").count()) === 1);
   await sleep(300);
   const focus = await page.evaluate(() => {
     const a = document.activeElement;
@@ -398,8 +409,17 @@ const sentCount = () => Math.max(testerMode.collected.length, wire.length, mirro
   await ctx.addInitScript((n) => localStorage.setItem("ethos.tester.sent", n), ID.replace(/-/g, "").slice(0, 8).toUpperCase());
   await page.goto(`${BASE}/`);
   await page.waitForSelector("main h1", { timeout: 30000 });
-  await page.getByText("The test is over, and Timothy will message you about the chat.").waitFor({ timeout: 20000 }).catch(() => {});
-  check("after the test, Today says it is over", (await page.getByText("The test is over, and Timothy will message you about the chat.").count()) === 1);
+  const row = page.locator('[data-row="test"]');
+  await row.waitFor({ timeout: 20000 }).catch(() => {});
+  const said = (await row.innerText().catch(() => "")).replace(/\s+/g, " ").trim();
+  check("after the test, Today says it is over", said === "The test is over See your 14 days", said);
+  await sleep(700);
+  await row.click();
+  const end = page.locator("[role='dialog'] [data-test]").getByText("The test is over, and Timothy will message you about the chat.");
+  await end.waitFor({ timeout: 15000 }).catch(() => {});
+  check("…and opens on what comes next", (await end.count()) === 1);
+  await page.keyboard.press("Escape");
+  await page.waitForSelector("[role='dialog']", { state: "detached", timeout: 8000 });
   await page.getByRole("link", { name: "You", exact: true }).first().click();
   await page.waitForURL(/\/you$/, { timeout: 15000 });
   await sleep(1500);

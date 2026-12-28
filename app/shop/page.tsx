@@ -1,406 +1,256 @@
 "use client";
 
-import { TapTick } from "@/components/ui/TapTick";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { WEAR, isWear, putOn, useWorn } from "@/components/demos/wear";
+import { Key } from "@/components/press/Key";
+import { Mirror, TURN_MS, lookOf } from "@/components/shop/Mirror";
+import { COIN_MS, Purse } from "@/components/shop/Purse";
+import { Tiles } from "@/components/shop/Tiles";
+import { still } from "@/components/press/still";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { CountUp } from "@/components/CountUp";
-import { IconCheck, IconCoin } from "@/components/Icon";
-import { ItemArt } from "@/components/shop/ItemArt";
-import { Skeleton, SkeletonRegion } from "@/components/ui/Skeleton";
-import { ErrorState } from "@/components/ui/ErrorState";
-import { HeaderCount } from "@/components/ui/HeaderCount";
-import { readable, readFailure } from "@/lib/load";
-import {
-  fetchWholeLedger,
-  fetchProfile,
-  fetchRepSpine,
-  fetchReps,
-  spendCoins,
-  updateEquippedPose,
-  type RepRow,
-} from "@/lib/client-data";
-import { balance, type CoinRow } from "@/lib/coins";
+import { AVATAR_COPY } from "@/lib/avatar";
+import { fetchProfile, fetchRepSpine, fetchReps, fetchWholeLedger, spendCoins, updateEquippedPose } from "@/lib/client-data";
 import { syncCoins } from "@/lib/coin-sync";
+import { balance, type CoinRow } from "@/lib/coins";
 import { syncFreezes } from "@/lib/freeze-sync";
-import {
-  canBuy,
-  ownedFrom,
-  reasonFor,
-  SHOP,
-  SHOP_PICTURE,
-  type ShopItem,
-} from "@/lib/shop";
-import { DURATION } from "@/lib/motion";
-import { MAX_EQUIPPED_FREEZES } from "@/lib/streak";
-import { adoptAccountPose, wearPose } from "@/lib/pose-save";
 import { haptic } from "@/lib/haptics";
-import { PICTURE_COPY } from "@/lib/picture";
+import { readFailure, readable } from "@/lib/load";
+import { phoneUser } from "@/lib/phone-session";
 import { deviceChoice } from "@/lib/picture-client";
-import { DISABLED_CLASS } from "@/lib/ui";
+import { adoptAccountPose, wearPose } from "@/lib/pose-save";
+import { readPrefs, writePrefs } from "@/lib/prefs";
+import { playSound } from "@/lib/sound";
+import { ALL_OF_IT, HAD_IT, ASK_FOR, buyFailed, cameFrom, firstUp, gotWords, inShop, itemById, keyNow, lineOf, newsOf, ownedFrom, reasonFor, sellsFrom, stands, theirs, timesBought, type ShopItem } from "@/lib/shop";
+import { useOnline } from "@/lib/use-online";
 
-/** The note when a freeze is bought: what landed, then what it does for you. */
-const FREEZE_BOUGHT = "Streak freeze bought. It'll wait for a day off.";
+/** Two of them on one line where there is room, and never broken in the middle of the first. */
+const sentences = (words: string) => (words.match(/[^.]+\.?/g) ?? []).map((s) => s.trim());
+
+/** a key that has just got them something stays down this long before it offers them another */
+const REST_MS = 1100;
+
+/** The server is asked once a visit whether it has prices for the things to wear, and never by a guest, who has nothing to pay with (lib/shop.ts `ASK_FOR`). The page does not wait for an answer longer than this. */
+const ANSWER_MS = 4000;
+let asking = true;
+async function askWhatSells(): Promise<boolean | null> {
+  const who = phoneUser();
+  if (!asking || !who || who.is_anonymous) return null;
+  asking = false;
+  const answer = spendCoins(ASK_FOR.reason, ASK_FOR.amount).then((r) => r.detail, () => "");
+  const said = sellsFrom(await Promise.race([answer, new Promise<string>((late) => setTimeout(() => late(""), ANSWER_MS))]));
+  asking = said === null;
+  return said;
+}
 
 /**
- * The shop. Coins are earned by speaking, one per day, and this is the
- * first thing they do.
+ * The Shop, and it is a mirror: him, with whatever is pressed under it on. Trying one on
+ * costs nothing, so pressing is the point of the page, and the one key under it says the
+ * deed and the price, so nothing asks them again. Coins are earned by speaking, one a day,
+ * and this is what they are for. What is bought to wear he then has on wherever he is
+ * himself (components/demos/wear), and the same key takes it off again.
  *
- * Nothing here buys a number (lib/shop.test.ts holds it). Freezes buy
- * convenience, since a frozen day still doesn't count toward the
- * streak, and poses buy nothing at all.
+ * Nothing here buys a number (lib/shop.test.ts holds it): a day off protects a day and
+ * never counts as one, and a hat is a hat. Money buys none of it.
  *
- * Every card is one grammar (you-3, you-22, you-24): a 56px art slot,
- * the name and its price in gold coins, the blurb, then the one footer
- * its state allows: Buy (sage, #131 and #165), the equip button for a
- * pose you own, a trough filling toward the price while the coins are
- * short, or nothing at all once the freezes are full.
+ * A balance is the one number in the app that must never be guessed, because the key is
+ * priced against it. Until it is read he is in the mirror as he came in, the things are under
+ * it with nothing said of what they cost, and the key is down; and where it did not come,
+ * everything can still be tried on, the line says so, and the key asks for it again.
  */
 export default function ShopPage() {
   const [ledger, setLedger] = useState<CoinRow[] | null>(null);
-  const [equipped, setEquipped] = useState(0);
+  const [held, setHeld] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [note, setNote] = useState<string | null>(null);
-  const [pose, setPose] = useState<string | null>(null);
-  /** Which tap of the equip button is the latest, so an older save's failure stays quiet. */
-  const wearing = useRef(0);
-  /*
-   * The item bought in this visit (#242). A purchase swaps the card's
-   * button for a different one in the same slot ("Buy" becomes "On
-   * You", or the last freeze turns the door into a state line),
-   * and a swap in place is the one thing that has to come from
-   * somewhere. The new button arrives from 6px below, out of the tap
-   * that produced it; a card whose button was already in that state
-   * when the screen opened stays still.
-   */
-  const [bought, setBought] = useState<string | null>(null);
+  const [worn, setWorn] = useState<string | null>(null);
+  /** the one they have pressed, and the one he has come up in: the words under him are the second one's */
+  const [on, setOn] = useState<ShopItem | null>(null);
+  const [seen, setSeen] = useState<ShopItem | null>(null);
+  /** what went wrong with the one that is on, said where its line is */
+  const [wrong, setWrong] = useState<{ says: string; again: () => void } | null>(null);
+  const [busy, setBusy] = useState(false);
+  /** one that is theirs and is still being paid for, a coin at a time: nothing says so until the mirror goes over */
+  const [paying, setPaying] = useState<string | null>(null);
+  /** the last one they got: the mirror goes over for it, and its key rests */
+  const [got, setGot] = useState<{ id: string; n: number; resting: boolean } | null>(null);
+  const [told, setTold] = useState(false);
+  /** what he has on, on this phone, and whether they have only now taken off the one that is chosen */
+  const wearing = useWorn();
+  const [bare, setBare] = useState(false);
+  /** whether what he can wear is sold yet: null until somebody has said */
+  const [sells, setSells] = useState<boolean | null>(null);
+  /** what is said of a thing that has just become theirs, in place of its own line */
+  const [news, setNews] = useState<string | null>(null);
+  const online = useOnline();
 
-  /*
-   * A balance is the one number in the app that must never be guessed:
-   * every button on this screen is priced against it, and an unread
-   * ledger used to fall back to zero, which sold "not enough coins" to
-   * someone holding thirty.
-   */
-  const refresh = useCallback(async () => {
-    setFailed(false);
+  /** Which read is the latest: one that was asked for before they got something would put back what it cost. */
+  const asked = useRef(0);
+  /** `quiet`: over a page that is already drawn, where a read that fails leaves it alone. */
+  const load = useCallback(async (quiet = false) => {
+    const mine = ++asked.current;
+    const fail = () => { if (!quiet) { setLedger(null); setFailed(true); } };
     const reps = await readable(fetchReps);
-    if (!reps.ok) {
-      setLedger(null);
-      setFailed(true);
-      return;
-    }
-    const dates = reps.data.map((r: RepRow) => new Date(r.created_at));
-    // Pay out anything owed before showing a balance to spend.
-    await readable(() => syncCoins(dates));
-    // The whole ledger: the balance and what was bought are counted over
-    // every row, as spend_coins counts them.
+    if (!reps.ok) return fail();
+    /* Pay out anything owed before showing a balance to spend. */
+    await readable(() => syncCoins(reps.data.map((r) => new Date(r.created_at))));
+    /* The whole ledger: the balance and what was bought are counted over every row, as spend_coins counts them. */
     const rows = await readable(fetchWholeLedger);
-    if (!rows.ok) {
-      setLedger(null);
-      setFailed(true);
-      return;
-    }
+    if (!rows.ok) return fail();
+    /* The days off they hold are earned from the longest run, which only every recording's date can give. */
+    const freezes = await readable(async () => syncFreezes(await fetchRepSpine()));
+    if (mine !== asked.current) return;
+    if (freezes.ok) setHeld(freezes.data.equipped);
     setLedger(rows.data);
-    // The freezes held are earned from the longest run, which only every
-    // recording's date can give; the newest 90 lost the early ones.
-    const f = await readable(async () =>
-      syncFreezes(await fetchRepSpine())
-    );
-    if (f.ok) setEquipped(f.data.equipped);
+    setFailed(false);
   }, []);
-
   useEffect(() => {
-    // The picture's choice (#488, lib/picture.ts), where the worn pose
-    // always lived: the local copy paints first; the account's answer
-    // wins when it lands, because the account is what follows you to a
-    // new device, unless a choice made here is still on its way there
-    // (lib/pose-save).
-    setPose(deviceChoice());
-    fetchProfile()
-      .then((p) => {
-        if (p) setPose(adoptAccountPose(p.equipped_pose));
-      })
-      .catch(() => {});
-    void refresh();
-  }, [refresh]);
+    /* The picture they wear: this phone's copy first, then the account's, unless a choice made here is still on its way there (lib/pose-save.ts). */
+    setWorn(deviceChoice());
+    fetchProfile().then((p) => { if (p) setWorn(adoptAccountPose(p.equipped_pose)); }).catch(() => {});
+    void load();
+    /* It opens on what the server said last time, and a yes is for good: a price is never taken out. Nobody to ask, or no answer, is what the Shop has always had. */
+    const before = readPrefs().wearSold;
+    setSells(before);
+    if (before) return;
+    void askWhatSells().then((said) => { if (said !== null && said !== before) writePrefs({ wearSold: said }); setSells(said ?? before ?? false); });
+  }, [load]);
 
-  /**
-   * Wearing is free and reversible: the coins bought the option. A pose
-   * worn here is the person's picture (#488); taken off, the picture goes
-   * back to no choice (the photo if one is kept, else the initial). The
-   * device has it at once and the account in the background; a save that
-   * fails twice puts the account's choice back on the button and says so.
-   */
-  function equip(id: string | null) {
-    setPose(id);
-    haptic("toggle");
-    const turn = ++wearing.current;
+  const coins = ledger && balance(ledger);
+  const has = ledger && { coins: balance(ledger), owned: ownedFrom(ledger), held, worn, on: wearing };
+  /* somebody who has one has been sold one, whoever did not answer */
+  const some = wearing.length > 0 || (!!has && [...has.owned.ids].some(isWear));
+  const things = useMemo(() => (sells === null && !failed && !some ? null : inShop(!!sells || some)), [sells, failed, some]);
+  /* What is on as it opens, once there is something to choose by: the one that was pressed on the way here (components/picture/PictureChoices.tsx), or what their coins are for. */
+  const known = !!things && (!!has || failed);
+  useEffect(() => {
+    if (!known || on || !things) return;
+    const asked = new URLSearchParams(window.location.search).get("try");
+    setOn(has ? firstUp(has, asked, things) : (things.find((i) => i.id === asked) ?? itemById(worn ?? "") ?? things[0]));
+    if (has && things.every((i) => i.kind === "utility" || theirs(i, has))) setNews(ALL_OF_IT);
+  });
+  const look = useMemo(() => lookOf(on, wearing, bare), [on, wearing, bare]);
+
+  const tryOn = (item: ShopItem) => {
+    if (busy || (item === on && !bare)) return;
+    setWrong(null);
+    setNews(null);
+    setBare(false);
+    setOn(item);
+  };
+  /** Putting a thing on him and taking it off costs nothing, and is on this phone at once: there is nobody to tell. */
+  const dress = (item: ShopItem, off: boolean) => {
+    if (!isWear(item.id)) return;
+    putOn(WEAR[item.id].place, off ? null : item.id);
+    setNews(null);
+    setBare(off);
+  };
+
+  /** Which choice is the latest, so an older save's failure stays quiet. */
+  const turn = useRef(0);
+  /** Wearing is free, and it is on this phone at once. A save that fails twice puts the account's picture back and says so. */
+  function wear(id: string) {
+    setWorn(id);
+    setWrong(null);
+    const mine = ++turn.current;
     void wearPose(id, updateEquippedPose).then((saved) => {
-      if (saved || turn !== wearing.current) return;
-      setNote(PICTURE_COPY.failed);
-      fetchProfile()
-        .then((p) => {
-          if (p && turn === wearing.current) setPose(adoptAccountPose(p.equipped_pose));
-        })
-        .catch(() => {});
+      if (saved || mine !== turn.current) return;
+      setWrong({ says: AVATAR_COPY.notWorn, again: () => wear(id) });
+      fetchProfile().then((p) => { if (p && mine === turn.current) setWorn(adoptAccountPose(p.equipped_pose)); }).catch(() => {});
     });
   }
 
-  const rows = ledger ?? [];
-  const coins = balance(rows);
-  const owned = ownedFrom(rows);
-
-  async function buy(item: ShopItem) {
-    setBusy(item.id);
-    setNote(null);
-    const res = await spendCoins(reasonFor(item), item.price);
-    if (res.ok) {
-      haptic("purchaseDone");
-      setBought(item.id);
-      // A cosmetic that changes nothing until you find a second switch
-      // is a cosmetic that reads as broken. Buying wears it as your
-      // picture (#488), the latest choice, which You, Today and Settings
-      // all draw; a photo you kept stays one tap away in the picture's
-      // list, never deleted. The note names where it went and leaves the
-      // pose's name to its card: the names carry a comma, and "Demos,
-      // mid-practice bought" read as an order given to Demos. The freeze's
-      // note is the screen's one warm line (COPY-RULES, two registers): a
-      // missed day is a day off, never a jab.
-      if (item.kind === "cosmetic") equip(item.id);
-      setNote(
-        item.kind === "cosmetic"
-          ? SHOP_PICTURE.bought
-          : item.id === "streak_freeze"
-            ? FREEZE_BOUGHT
-            : `${item.name} bought.`,
-      );
-      await refresh();
-    } else {
-      haptic("error");
-      // The server's own words used to land here verbatim ("PGRST301",
-      // "JWT expired"), which is a stack trace with better manners.
-      setNote(
-        res.detail === "not enough coins"
-          ? "Not enough coins yet."
-          : "That didn't go through. Your coins are untouched.",
-      );
+  /**
+   * Null when it is theirs, else what the line says. What the server has written down is read before a coin
+   * is spent, because all it checks is the price and the coins: with the Shop open on a phone and on a
+   * laptop the same hat could be paid for twice. `had` is one they got on the other. `since`: a first try's
+   * answer was lost, and this is how many of it they had before that: it may have gone through, and then
+   * nothing is spent again. If nobody can say, nothing is spent either.
+   */
+  async function spend(item: ShopItem, since: number | null): Promise<"had" | { says: string; since: number | null } | null> {
+    const first = await readable(fetchWholeLedger);
+    if (!first.ok) return { says: buyFailed("", since === null), since };
+    if (since !== null && timesBought(first.data, item) > since) return null;
+    if (since === null && item.kind !== "utility" && ownedFrom(first.data).ids.has(item.id)) { setLedger(first.data); return "had"; }
+    const before = since ?? timesBought(first.data, item);
+    const res = await spendCoins(reasonFor(item), item.price).catch(() => ({ ok: false, detail: "" }));
+    if (res.ok) return null;
+    if (res.detail === "already owned") { setLedger(first.data); return "had"; }
+    const short = res.detail === "not enough coins";
+    /* The answer can be lost after the server has done it, so what it has written down is read before anybody is told their coins are untouched. */
+    const rows = short ? null : await readable(fetchWholeLedger);
+    if (rows?.ok && timesBought(rows.data, item) > before) return null;
+    if (short) void load(true);
+    const sure = short || !!rows?.ok;
+    return { says: buyFailed(res.detail, sure), since: sure ? null : before };
+  }
+  async function buy(item: ShopItem, since: number | null = null) {
+    setBusy(true);
+    setWrong(null);
+    const answer = await spend(item, since);
+    if (answer === "had") {
+      if (item.kind === "wear") dress(item, false);
+      else wear(item.id);
+      setBusy(false);
+      return setNews(HAD_IT);
     }
-    setBusy(null);
+    if (answer !== null) {
+      haptic("error");
+      setBusy(false);
+      return setWrong({ says: answer.says, again: () => void buy(item, answer.since) });
+    }
+    /* The coins go down one at a time and the mirror goes over as the last of them do. What the server has made of it is read once it has: read before, a day off was in its place before it was paid for, and then there were two. */
+    const wait = still() ? 0 : Math.max(0, item.price * COIN_MS - TURN_MS);
+    const said = has && newsOf(item, has);
+    asked.current++;
+    setPaying(item.id);
+    setLedger((rows) => [...(rows ?? []), { id: `here-${Date.now()}`, kind: "spent", amount: item.price, reason: reasonFor(item), earned_on: null, created_at: new Date().toISOString() }]);
+    window.setTimeout(() => {
+      setPaying(null);
+      setGot((g) => ({ id: item.id, n: (g?.n ?? 0) + 1, resting: true }));
+      /* A thing you have to go and put on reads as one that did not work, so it goes on. A day off waits until it is needed. */
+      if (item.kind === "wear") dress(item, false);
+      else if (item.kind === "cosmetic") wear(item.id);
+      else setHeld((n) => (n === null ? null : n + 1));
+      window.setTimeout(() => { haptic("purchaseDone"); playSound("ding"); setNews(said); setBusy(false); void load(true); }, still() ? 0 : TURN_MS);
+      window.setTimeout(() => setGot((g) => g && { ...g, resting: false }), TURN_MS + REST_MS);
+    }, wait);
   }
 
+  /* the one key: what it does to the one he is wearing */
+  const at = has && seen ? stands(seen, has) : null;
+  const again = failed ? () => { setBusy(true); void load().finally(() => setBusy(false)); } : wrong?.again;
+  const resting = !!got?.resting && got.id === seen?.id;
+  const { says, down } = keyNow({ at, online, busy, again: !!again, resting, pair: seen?.pair });
+  const mine = (item: ShopItem) => !!has && item.id !== paying && theirs(item, has);
+  const press = () => {
+    if (again) return again();
+    if (!seen || !at || resting) return;
+    if (at.does === "buy") void buy(seen);
+    else if (seen.kind === "wear") dress(seen, at.does === "off");
+    else if (at.does === "wear") wear(seen.id);
+  };
+  /* While they are going down it still says where these came from, and not that they are spent. */
+  const from = useRef("");
+  if (ledger && !busy) from.current = cameFrom(ledger);
+  const line = failed ? `${readFailure("Your coins").title}. They’re safe.` : wrong?.says;
+  const under = line ?? news ?? (seen ? lineOf(seen, held) : "");
+  const purse = (small: boolean) => <Purse small={small} coins={coins} failed={failed} open={told} onPress={() => setTold((t) => !t)} />;
   return (
-    <main className="px-5 pb-[var(--nav-clear)] pt-7">
-      <ScreenHeader
-        title="Shop"
-        back={{ href: "/you", label: "You" }}
-        trailing={
-          /* The balance is a picture of the thing counted: the gold coin
-             and the number, bare (you-23, duolingo-path s6). The
-             terracotta ring it replaces wore the tap colour on a number
-             nobody taps. */
-          <HeaderCount
-            variant="bare"
-            glyph={<IconCoin />}
-            label={
-              ledger !== null
-                ? `${coins} ${coins === 1 ? "coin" : "coins"}`
-                : failed
-                  ? "Coin balance didn't load"
-                  : "Loading your coins"
-            }
-            value={
-              ledger === null ? (
-                failed ? (
-                  /* Not a zero. A balance nobody could read is unknown,
-                     and unknown is a dash. */
-                  <span className="text-num-m text-stone-400">–</span>
-                ) : (
-                  <Skeleton className="h-6 w-10" />
-                )
-              ) : (
-                <span className="text-num-m">
-                  {/* The balance LANDS: the ledger read replaces a
-                      skeleton here, and every price below is an argument
-                      against this number, so it counts up into place.
-                      It re-counts after a purchase, which is where the
-                      coins went. */}
-                  <CountUp value={coins} durationMs={DURATION.max} />
-                </span>
-              )
-            }
-          />
-        }
-      />
-      {/* The earning rule moved here from under the balance on /you: a
-          day you spoke pays once however many recordings you made, which
-          is the fact that makes the prices below mean something. */}
-      <p className="mt-1.5 text-caption text-stone-500">
-        One coin for each day you speak.
-      </p>
-
-      {/* Always mounted, so a screen reader hears the purchase land
-          (you-25); the note itself still arrives as a card. */}
-      <div role="status" aria-live="polite">
-        {note && (
-          <p key={note} className="arrive card mt-7 p-4 font-display text-row">
-            {note}
-          </p>
-        )}
-      </div>
-
-      {failed ? (
-        <ErrorState
-          className="arrive mt-7"
-          {...readFailure("Your coins")}
-          onRetry={() => void refresh()}
-        />
-      ) : ledger === null ? (
-        /* One skeleton card per item, each the card's own shape: the
-           56px art slot, the name and blurb, and an h-8 footer between a
-           button's 44px and a trough's line, so whichever state lands
-           moves the page by a few pixels at most (#234, you-24). */
-        <SkeletonRegion
-          label="Loading the shop"
-          className="mt-7 flex flex-col gap-3"
-        >
-          {SHOP.map((item) => (
-            <div key={item.id} className="card p-4">
-              <div className="flex gap-3.5">
-                <Skeleton className="h-14 w-14 shrink-0" />
-                <div className="min-w-0 flex-1 pt-0.5">
-                  <Skeleton className="h-4 w-32" />
-                  <Skeleton className="mt-2.5 h-3 w-full" />
-                  <Skeleton className="mt-1.5 h-3 w-2/3" />
-                </div>
-              </div>
-              <Skeleton className="mt-3 h-8 w-full" />
-            </div>
-          ))}
-        </SkeletonRegion>
-      ) : (
-        /* The four cards replace the skeleton on one read, so they
-           assemble rather than appear whole (#242): 40ms apart, top
-           down, the order they are priced in. */
-        <div className="stagger mt-7 flex flex-col gap-3">
-          {SHOP.map((item) => {
-            const state = canBuy(
-              item,
-              coins,
-              owned,
-              equipped,
-              MAX_EQUIPPED_FREEZES,
-            );
-            const isOwned = item.kind === "cosmetic" && owned.ids.has(item.id);
-            /* Full freezes are a state, not a door: the count goes under
-               the blurb and the card offers no footer at all (you-24). */
-            const full =
-              !state.ok && !isOwned && item.id === "streak_freeze" &&
-              equipped >= MAX_EQUIPPED_FREEZES;
-            const short = !state.ok && !isOwned && !full;
-            /* The tap this button came out of, if it was one. The key
-               goes with it so the element mounts fresh and the arrival
-               plays; without it React keeps the old node and the label
-               simply changes under the finger. */
-            const justBought = bought === item.id;
-            return (
-              <div key={item.id} className="card p-4">
-                <div className="flex gap-3.5">
-                  <ItemArt id={item.id} />
-                  <div className={`min-w-0 flex-1${isOwned ? " self-center" : ""}`}>
-                    {/* Owned leaves the price's slot empty (E38): the
-                        price has done its job, and the wear button under
-                        it says the state, so a second word doubled it. */}
-                    <div className="flex items-baseline justify-between gap-3">
-                      <span className="font-display text-detail">
-                        {item.name}
-                      </span>
-                      {isOwned ? null : (
-                        <span className="flex shrink-0 items-baseline gap-1.5">
-                          <span aria-hidden className="self-center leading-none">
-                            <IconCoin size={12} />
-                          </span>
-                          <span className="font-display text-num-s tabular-nums">
-                            {item.price}
-                            <span className="sr-only"> coins</span>
-                          </span>
-                        </span>
-                      )}
-                    </div>
-                    {/* Owned, the blurb goes the way the price went
-                        (E38): "Wear it as your picture." over a button
-                        that says "Wear it as your picture" said it twice
-                        (#488 review). The button carries the words. */}
-                    {isOwned ? null : (
-                      <p className="mt-1 text-caption text-pretty text-stone-500">
-                        {item.blurb}
-                      </p>
-                    )}
-                    {full && (
-                      <p className="mt-1.5 text-caption font-semibold tabular-nums text-ink">
-                        {state.reason}
-                      </p>
-                    )}
-                  </div>
-                </div>
-                {isOwned ? (
-                  /* Owned cosmetics stop offering a sale and offer the
-                     only thing left to decide: whether it's your picture
-                     (#488). Worn, the label is the state with a check;
-                     a tap takes it off. Its label is its state, so it
-                     carries no aria-pressed (you-25). */
-                  <button
-                    key={justBought ? "equip-bought" : "equip"}
-                    onClick={() => equip(pose === item.id ? null : item.id)}
-                    className={`press font-display mt-3 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-tap border border-sage-300 px-5 py-2.5 text-row text-sage-700 transition-colors ${
-                      justBought ? "arrive " : ""
-                    }${pose === item.id ? "bg-sage-100" : "bg-surface"}`}
-                  >
-                    {pose === item.id && <IconCheck size={16} />}
-                    {pose === item.id ? SHOP_PICTURE.worn : SHOP_PICTURE.wear}
-                    <TapTick moment="toggle" />
-                  </button>
-                ) : state.ok ? (
-                  /*
-                   * Sage, never terracotta, though it is the card's
-                   * action (#131, #165): a shop has four of them, and
-                   * painting "Buy" in the attention colour is the nudge a
-                   * store that refuses to sell you a score shouldn't make.
-                   * A purchase in flight shuts every other door, and a
-                   * shut door wears the one disabled value.
-                   */
-                  <button
-                    key={justBought ? "buy-bought" : "buy"}
-                    onClick={() => void buy(item)}
-                    disabled={busy !== null}
-                    className={`press font-display mt-3 min-h-11 w-full rounded-tap border border-transparent bg-sage-700 px-5 py-2.5 text-row text-sage-ink transition-colors ${
-                      justBought ? "arrive " : ""
-                    }${DISABLED_CLASS}`}
-                  >
-                    {busy === item.id ? "Buying…" : "Buy"}
-                    {busy === null && <TapTick moment="primary" />}
-                  </button>
-                ) : short ? (
-                  /* Short of the price: how far along, as a measurement
-                     rather than a button with its fill missing (you-24). */
-                  <div className="mt-3">
-                    <div aria-hidden className="h-1.5 overflow-hidden bg-sand">
-                      <div
-                        className="fill h-full bg-sage-600"
-                        style={{
-                          width: `${Math.min(100, (coins / item.price) * 100)}%`,
-                        }}
-                      />
-                    </div>
-                    <p className="mt-1.5 text-caption tabular-nums text-stone-500">
-                      {coins} of {item.price} coins
-                    </p>
-                  </div>
-                ) : null}
-              </div>
-            );
-          })}
+    <main className="shop" data-few={things && things.length <= 4 ? "" : undefined}>
+      <ScreenHeader title="Shop" back={{ href: "/you", label: "You" }} trailing={purse(false)} barTrailing={purse(true)} subtitle={told && ledger ? from.current : "One coin for each day you speak."} />
+      <p role="status" className="sr-only">{got ? gotWords(itemById(got.id)!, held) : ""}</p>
+      {/* The mirror, what is in it and the key stay where they are, and the things go by between them where there is not room for all of it. */}
+      <div className="shop-try">
+        <div className="mirror-room">
+          <Mirror look={look} mine={mine} held={held} turns={got?.n ?? 0} onSwap={setSeen} />
+          <h2 className="mirror-name">{seen?.name ?? "\u00a0"}</h2>
+          <p className="mirror-line" role={line ? "alert" : undefined} data-wrong={line ? "" : undefined} data-news={!line && news ? "" : undefined}>{sentences(under).map((said, i) => <Fragment key={i}>{i ? " " : ""}<span className="inline-block">{said}</span></Fragment>)}</p>
         </div>
-      )}
+        {things ? <Tiles things={things} on={known ? on : null} mine={mine} just={got?.id ?? null} onTry={tryOn} /> : null}
+        <div className="shop-key">
+          {/* What it has just done is said on it in green, and it is down until it can do something else. */}
+          <Key tone={resting && !busy ? "good" : at?.does === "off" && !busy ? "plain" : "go"} data-held={resting && !busy ? "" : undefined} busy={busy} disabled={down && !busy && !resting} wants={says} onClick={press} felt={at?.does === "wear" || at?.does === "off" ? "toggle" : undefined}>{says}</Key>
+        </div>
+      </div>
     </main>
   );
 }

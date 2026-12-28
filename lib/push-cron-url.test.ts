@@ -5,18 +5,19 @@ import { substance } from "./metrics";
 import { substanceColumns } from "./rep-substance";
 
 /*
- * The reminder opens Today's own practice, ready to record (#431). It
- * used to send bare /rep, the demoted road's rotation: every reminder
- * opened a different topic from Today's and filed the take against it.
+ * The reminder opens the recording the record on Today would start, ready to go
+ * (#431): the next practice of the skill they are on. It used to send bare /rep, a
+ * rotation of its own, so every reminder opened something else and filed it there.
  */
 
 const words = (distinct: number) =>
   Array.from({ length: 150 }, (_, i) => `word${i % distinct}`).join(" ");
 
 let nextId = 0;
-/** A stored recording, as the cron's read returns it (newest first): 0037's columns filled from its words. */
-const stored = (at: Date): Partial<RepRow> => ({
+/** A stored recording: 0037's columns filled from its words, and filed under a lesson's practice. */
+const stored = (at: Date, lesson_id: string | null = "lesson:the-landing:1"): Partial<RepRow> => ({
   id: `r${++nextId}`,
+  lesson_id,
   ...substanceColumns(substance(words(90)))!,
   created_at: at.toISOString(),
   duration_s: 60,
@@ -33,10 +34,15 @@ const stored = (at: Date): Partial<RepRow> => ({
 
 let history: Partial<RepRow>[] = [];
 let historyError: { message: string } | null = null;
+/** Which read fails: every one, or only the one of what the newest recordings measured. */
+let historyFails: "all" | "measured" = "all";
 /** The table has 0037's columns; false answers a select naming one with 42703, as production before it. */
 let has0037 = true;
-/** Every select the practice read made, in order. */
+/** Every select the read of what the newest recordings measured made, in order; and the read of every one of them. */
 let practiceSelects: string[] = [];
+let filedSelects: string[] = [];
+/** The server's own max_rows: a page is never longer than this. */
+let maxRows = 1000;
 /** The ids a transcript read asked for. */
 let transcriptReads: string[][] = [];
 const payloads: { url: string; body: string }[] = [];
@@ -90,6 +96,8 @@ const pick = (r: Partial<RepRow>, cols: string) =>
 function repsQuery() {
   let head = false;
   let cols = "";
+  let ascending = true;
+  const late = () => !has0037 && /\b(scorable|word_count|distinct_words)\b/.test(cols);
   const q = {
     select: (c: string, opts?: { head?: boolean }) => {
       head = !!opts?.head;
@@ -98,12 +106,23 @@ function repsQuery() {
     },
     eq: () => q,
     gte: () => q,
-    order: () => q,
-    /* The practice read (#431): it names the dimensions; the last take's read does not. */
+    order: (_c: string, o: { ascending: boolean }) => {
+      ascending = o.ascending;
+      return q;
+    },
+    /* Every recording, a page at a time (lib/life.ts reads them all). */
+    range: (from: number, to: number) => {
+      filedSelects.push(cols);
+      if (late()) return Promise.resolve({ data: null, error: { code: "42703", message: "column reps.scorable does not exist" } });
+      if (historyError && historyFails === "all") return Promise.resolve({ data: null, error: historyError });
+      const rows = ascending ? history : [...history].reverse();
+      return Promise.resolve({ data: rows.slice(from, Math.min(to + 1, from + maxRows)).map((r) => pick(r, cols)), error: null });
+    },
+    /* What the newest ones measured (#431): it names the dimensions; the last take's read does not. */
     limit: () => {
       if (!cols.includes("dimensions")) return Promise.resolve({ data: history.map((r) => ({ created_at: r.created_at })), error: null });
       practiceSelects.push(cols);
-      if (!has0037 && /\b(scorable|word_count|distinct_words)\b/.test(cols)) {
+      if (late()) {
         return Promise.resolve({ data: null, error: { code: "42703", message: "column reps.scorable does not exist" } });
       }
       if (historyError) return Promise.resolve({ data: null, error: historyError });
@@ -120,8 +139,8 @@ function repsQuery() {
   return q;
 }
 
-/* The account's introduction row (#489): what the reminder reads the pool from. */
-let answers: { data: { age_band: string | null; context: string | null } | null; error: { message: string } | null } = {
+/* The account's introduction row (#489): what the reminder reads the pool and the first skill from. */
+let answers: { data: { age_band: string | null; context: string | null; pains?: unknown } | null; error: { message: string } | null } = {
   data: { age_band: "18_24", context: null },
   error: null,
 };
@@ -179,113 +198,140 @@ process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY = "pub";
 process.env.VAPID_PRIVATE_KEY = "priv";
 
 const { GET } = await import("@/app/api/push/cron/route");
-const { todayHrefOn } = await import("@/lib/home");
+const { todayHref, todayHrefOn } = await import("@/lib/home");
+const { weakestOf } = await import("@/lib/kept-grooves");
+const { focusOf } = await import("@/lib/next-practice");
+const { poolFor } = await import("@/lib/pool");
+const { resolveRepConfig } = await import("@/lib/rep-config");
+const { topicById } = await import("@/lib/topics");
+const { EMPTY_ANSWERS } = await import("@/lib/answers");
 
 function tick() {
   const req = new Request("http://test.local/api/push/cron", { headers: { authorization: `Bearer ${SECRET}` } });
   return GET(req as unknown as NextRequest);
 }
 
-const { todayHref } = await import("@/lib/home");
-const { poolFor } = await import("@/lib/pool");
-const { EMPTY_ANSWERS } = await import("@/lib/answers");
-
 const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000);
+const params = (url: string) => new URL(url, "http://ethos.local").searchParams;
+/** What the record on this person's phone would open, from the same rows and the same answers. */
+const phone = (given: Partial<typeof EMPTY_ANSWERS> = {}) => {
+  const a = { ...EMPTY_ANSWERS, ...given };
+  return todayHref(history as RepRow[], new Date(), { pool: poolFor(a), focus: focusOf(a.pains), weakest: weakestOf(history as RepRow[]) });
+};
 
 beforeEach(() => {
   history = [];
   historyError = null;
+  historyFails = "all";
   has0037 = true;
   practiceSelects = [];
+  filedSelects = [];
   transcriptReads = [];
+  maxRows = 1000;
   payloads.length = 0;
   answers = { data: { age_band: "18_24", context: null }, error: null };
 });
 
 /*
- * The reminder in the person's pool (#489). It chose in the "all" pool for
- * everyone, so on the few days a walk held a prompt about a job it sent an
- * under-18 to one. The tick below lands on such a day: the newest takes
- * are three days before it, and the day is the first from 20 Nov 2026
- * whose "all" practice is a job prompt.
+ * The reminder in the person's pool (#489). The third practice of The closed mouth
+ * asks about the worst job you've ever done, which is no question for somebody who
+ * may be under 18: they are asked for a time they were wrong instead (#492).
  */
 describe("the reminder's pool", () => {
-  const JOB = ["t10", "t11", "t18"];
-  const DAY = 86_400_000;
-  const topicOf = (url: string) => new URL(url, "http://ethos.local").searchParams.get("topic");
-  const takesBefore = (at: number) => [stored(new Date(at - 3 * DAY)), stored(new Date(at - 2 * DAY)), stored(new Date(at - DAY))];
-  let jobDay = 0;
-  for (let d = 0; d < 400 && jobDay === 0; d++) {
-    const at = Date.UTC(2026, 10, 20 + d, 12);
-    if (JOB.includes(topicOf(todayHrefOn(takesBefore(at) as RepRow[], new Date(at), 0, "all"))!)) jobDay = at;
-  }
+  const JOB = ["t10", "t11", "t18"].map((id) => topicById(id)!.prompt);
+  /** Everything up to a lesson that asks about a job, and the next one is it. */
+  const upToTheJob = () => [stored(daysAgo(3), "lesson:the-cold-open:1"), stored(daysAgo(2), "lesson:closed-mouth:1"), stored(daysAgo(1), "lesson:closed-mouth:2")];
+  const asks = (url: string, pool: "all" | "school") => {
+    const q = params(url);
+    return resolveRepConfig({ lesson: q.get("lesson"), q: q.get("q"), topic: q.get("topic"), pool }).prompt;
+  };
 
-  beforeEach(() => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(jobDay);
-    history = takesBefore(jobDay);
-  });
-  afterEach(() => vi.useRealTimers());
-
-  it("finds a day whose practice was a job prompt", () => {
-    expect(jobDay).toBeGreaterThan(0);
-  });
-
-  it("never sends an under-18 to a job prompt, and opens the topic their card shows", async () => {
+  it("never asks somebody under 18 about a job, and opens what their own phone would", async () => {
+    history = [...upToTheJob(), stored(daysAgo(0.5), "lesson:closed-mouth:2")];
     answers = { data: { age_band: "u18", context: null }, error: null };
     await tick();
-    const url = payloads[0].url;
-    expect(JOB).not.toContain(topicOf(url));
-    expect(new URL(url, "http://ethos.local").searchParams.get("item")).toMatch(/-school$/);
-    expect(url).toBe(todayHrefOn(history as RepRow[], new Date(jobDay), 0, "school"));
-    // Today's card on their phone, reading the same answers through the same rule.
-    const phone = todayHref(history as RepRow[], new Date(jobDay), poolFor({ ...EMPTY_ANSWERS, ageBand: "u18" }));
-    expect(url).toBe(phone);
-  });
-
-  it("reads Class as school too", async () => {
-    answers = { data: { age_band: "25_34", context: "class" }, error: null };
+    expect([params(payloads[0].url).get("lesson"), params(payloads[0].url).get("q")]).toEqual(["the-cold-open", "2"]);
+    history = [stored(daysAgo(3), "lesson:closed-mouth:1"), stored(daysAgo(1), "lesson:closed-mouth:2")];
+    payloads.length = 0;
     await tick();
-    expect(JOB).not.toContain(topicOf(payloads[0].url));
+    expect([params(payloads[0].url).get("lesson"), params(payloads[0].url).get("q")]).toEqual(["closed-mouth", "3"]);
+    expect(JOB).not.toContain(asks(payloads[0].url, "school"));
+    /* which is what it would have asked a grown-up */
+    expect(JOB).toContain(asks(payloads[0].url, "all"));
+    expect(payloads[0].url).toBe(phone({ ageBand: "u18" }));
   });
 
-  it("sends a grown-up what it always sent", async () => {
-    await tick();
-    expect(JOB).toContain(topicOf(payloads[0].url));
-    expect(payloads[0].url).toBe(todayHrefOn(history as RepRow[], new Date(jobDay), 0, "all"));
-  });
-
-  it("treats no answers, and a read that failed, as an age never given: school", async () => {
-    for (const a of [
-      { data: null, error: null },
-      { data: { age_band: null, context: null }, error: null },
-      { data: null, error: { message: "boom" } },
-    ]) {
+  it("treats no answers, and a read of them that failed, as an age never given: the school pool, on the server and on the phone", async () => {
+    /* the last thing they said was the school pool's own topic for that practice, so what is next must not be it */
+    history = [stored(daysAgo(3), "lesson:closed-mouth:1"), stored(daysAgo(2), "lesson:closed-mouth:2"), stored(daysAgo(1), "topic:t262")];
+    for (const a of [{ data: null, error: null }, { data: { age_band: null, context: null }, error: null }, { data: null, error: { message: "boom" } }]) {
       payloads.length = 0;
       answers = a;
       await tick();
-      expect(payloads[0].url).toBe(todayHrefOn(history as RepRow[], new Date(jobDay), 0, "school"));
-      // The phone with no answers agrees.
-      expect(payloads[0].url).toBe(todayHref(history as RepRow[], new Date(jobDay), poolFor(EMPTY_ANSWERS)));
+      expect(payloads[0].url).toBe(phone());
+      /* asked something else, because in the school pool that practice is what they have just talked about */
+      expect(params(payloads[0].url).get("topic")).toBeTruthy();
+      expect(JOB).not.toContain(asks(payloads[0].url, "school"));
     }
+    payloads.length = 0;
+    answers = { data: { age_band: "25_34", context: null }, error: null };
+    await tick();
+    expect(params(payloads[0].url).get("topic")).toBeNull();
+    expect(payloads[0].url).toBe(phone({ ageBand: "25_34" }));
   });
 });
 
 describe("the reminder's address", () => {
-  it("is Today's practice, ready to record, never bare /rep", async () => {
-    history = [stored(daysAgo(3)), stored(daysAgo(2)), stored(daysAgo(1))];
+  it("is what the record on Today would start, ready to go, never bare /rep", async () => {
+    history = [stored(daysAgo(3), "lesson:the-landing:1"), stored(daysAgo(2), "lesson:the-landing:2"), stored(daysAgo(1), "topic:t40")];
     await tick();
     expect(payloads).toHaveLength(1);
-    const url = new URL(payloads[0].url, "http://ethos.local");
-    expect(url.pathname).toBe("/rep");
-    expect(url.searchParams.get("topic")).toBeTruthy();
-    expect(url.searchParams.get("item")).toBeTruthy();
-    expect(url.searchParams.get("ready")).toBe("1");
-    // The same function Today's Start reads, on the subscriber's calendar.
-    expect(payloads[0].url).toBe(todayHrefOn(history as RepRow[], new Date(), 0, "all"));
+    expect(Object.fromEntries(params(payloads[0].url))).toEqual({ lesson: "the-landing", q: "3", ready: "1", back: "/" });
+    expect(payloads[0].url).toBe(phone({ ageBand: "18_24" }));
   });
 
-  it("opens Today for someone with no recording yet, and when the read fails", async () => {
+  it("starts somebody who has only spoken freely on the skill they said they notice first", async () => {
+    history = [stored(daysAgo(1), "topic:t40")];
+    for (const pain of ["rushing", "freezing"]) {
+      payloads.length = 0;
+      answers = { data: { age_band: "18_24", context: null, pains: [pain, "fillers"] }, error: null };
+      await tick();
+      expect(payloads[0].url).toBe(phone({ ageBand: "18_24", pains: [pain, "fillers"] as never }));
+    }
+    /* a column that holds anything else is no answer */
+    for (const pains of [null, "rushing", [7], {}]) {
+      payloads.length = 0;
+      answers = { data: { age_band: "18_24", context: null, pains }, error: null };
+      await tick();
+      expect(params(payloads[0].url).get("lesson")).toBe(params(phone({ ageBand: "18_24" })).get("lesson"));
+    }
+  });
+
+  it("goes on, after a skill is finished, to the one their newest recording says needs most, as the phone does", async () => {
+    const nine = ["the-landing", "inside-or-after", "the-long-one"].flatMap((l) => [1, 2, 3].map((q) => `lesson:${l}:${q}`));
+    history = nine.map((id, i) => stored(daysAgo(12 - i), id));
+    await tick();
+    const next = params(payloads[0].url).get("lesson");
+    expect(next).not.toBe("the-landing");
+    expect(payloads[0].url).toBe(phone({ ageBand: "18_24" }));
+    /* one that was part done before counts for nothing against it: the server has to ask, whatever is part done */
+    history = [stored(daysAgo(20), "lesson:the-cold-open:1"), ...history];
+    payloads.length = 0;
+    await tick();
+    expect(payloads[0].url).toBe(phone({ ageBand: "18_24" }));
+  });
+
+  it("reads every recording there is, however many pages of them", async () => {
+    maxRows = 1000;
+    history = Array.from({ length: 2300 }, (_, i) => stored(daysAgo(2300 - i), i % 2 ? "topic:t40" : null));
+    history.push(stored(daysAgo(0.6), "lesson:the-landing:1"));
+    await tick();
+    expect(filedSelects).toHaveLength(3);
+    expect(params(payloads[0].url).get("lesson")).toBe("the-landing");
+    expect(params(payloads[0].url).get("q")).toBe("2");
+  });
+
+  it("opens Today for someone with no recording yet, and when their recordings cannot be read", async () => {
     await tick();
     expect(payloads[0].url).toBe("/");
     payloads.length = 0;
@@ -293,6 +339,11 @@ describe("the reminder's address", () => {
     historyError = { message: "boom" };
     await tick();
     expect(payloads[0].url).toBe("/");
+    /* not knowing what they measured is not knowing nothing: they stay on what they are on */
+    payloads.length = 0;
+    historyFails = "measured";
+    await tick();
+    expect(params(payloads[0].url).get("lesson")).toBe("the-landing");
   });
 
   it("still rings, opening Today, when the address cannot be worked out", async () => {
@@ -312,27 +363,34 @@ describe("the reminder's address", () => {
  * always read; a row 0037 has not filled has its transcript read alone.
  */
 describe("the reminder's address and migration 0037", () => {
-  const three = () => [stored(daysAgo(3)), stored(daysAgo(2)), stored(daysAgo(1))];
+  const three = () => [stored(daysAgo(3)), stored(daysAgo(2)), stored(daysAgo(1), "lesson:the-landing:2")];
 
   it("names the three columns and never the transcript", async () => {
     history = three();
     await tick();
     expect(practiceSelects).toHaveLength(1);
     expect(practiceSelects[0]).toMatch(/\bscorable, word_count, distinct_words\b/);
-    expect(practiceSelects[0]).not.toMatch(/\btranscript\b/);
+    expect(filedSelects).toEqual(["id, created_at, lesson_id, scorable"]);
+    for (const read of [...practiceSelects, ...filedSelects]) expect(read).not.toMatch(/\btranscript\b/);
     expect(transcriptReads).toEqual([]);
-    expect(payloads[0].url).toBe(todayHrefOn(history as RepRow[], new Date(), 0, "all"));
+    expect(payloads[0].url).toBe(phone({ ageBand: "18_24" }));
   });
 
-  it("before 0037, goes back to the read it always made, and opens the same practice", async () => {
+  it("before 0037, goes back to the reads it always made, and opens the same practice", async () => {
     history = three();
+    await tick();
+    const after = payloads[0].url;
+    payloads.length = 0;
+    practiceSelects = [];
+    filedSelects = [];
     has0037 = false;
     await tick();
     expect(practiceSelects).toHaveLength(2);
     expect(practiceSelects[1]).toMatch(/\btranscript\b/);
     expect(practiceSelects[1]).not.toMatch(/\bscorable\b/);
-    expect(payloads[0].url).toBe(todayHrefOn(history as RepRow[], new Date(), 0, "all"));
-    expect(new URL(payloads[0].url, "http://ethos.local").searchParams.get("ready")).toBe("1");
+    expect(filedSelects[1]).toBe("id, created_at, lesson_id");
+    expect(payloads[0].url).toBe(after);
+    expect(params(payloads[0].url).get("ready")).toBe("1");
   });
 
   it("reads the transcript of a row 0037 has not filled, and only that row's", async () => {
@@ -340,6 +398,20 @@ describe("the reminder's address and migration 0037", () => {
     history[1] = { ...history[1], scorable: null, word_count: null, distinct_words: null };
     await tick();
     expect(transcriptReads).toEqual([[history[1].id]]);
-    expect(payloads[0].url).toBe(todayHrefOn(history as RepRow[], new Date(), 0, "all"));
+    expect(payloads[0].url).toBe(phone({ ageBand: "18_24" }));
+  });
+});
+
+/* The address is worked out on the subscriber's calendar, not the server's (lib/home-open.test.ts holds the wall clock itself). */
+describe("the reminder's day", () => {
+  afterEach(() => vi.useRealTimers());
+  it("is ready to go only where nobody has spoken yet that day", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-20T09:00:00Z"));
+    history = [stored(new Date("2026-11-19T21:00:00Z"))];
+    await tick();
+    /* tz_offset 0: they spoke yesterday evening */
+    expect(params(payloads[0].url).get("ready")).toBe("1");
+    expect(params(todayHrefOn(history as RepRow[], new Date(), -660, { pool: "all", focus: null })).get("ready")).toBeNull();
   });
 });

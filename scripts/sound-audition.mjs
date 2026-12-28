@@ -19,23 +19,18 @@
  *            target (LOUDNESS_TARGET) within 0.5 dB; true peak at or under
  *            -1 dBTP
  *   phone    the phone column (two 2nd-order high-passes at 750 Hz) loses
- *            3.0 dB or less; the line sits 0.5 dB or more under star 1 in
- *            both columns
+ *            3.0 dB or less
  *   climb    every big or huge top moment lands 1.0 dB or more over the
  *            star cluster
  *   gap      between `three` and the top's land, no stretch over 200 ms
  *            more than 6 dB under the cluster
  *   glance   every glance's M max at or under -12.0, true peak -1 dBTP
- *   pact     the pact under every earned big or huge sound but the third
- *            star (which only arrives in a cluster), and under the
- *            three-star cluster
  *   air      on every huge landing the 5 to 12 kHz band over its first
  *            300 ms is -17 dB or more of the full band, and where the
  *            moment alone is under -17 the layer adds 3 dB or more
  *   phase    each layered sound started at 8 offsets spreads 0.3 dB or less
  *   corners  under the worst variation corners, each star's quietest play
- *            is louder than the star before it at its loudest, and the line
- *            stays 0.5 dB under star 1
+ *            is louder than the star before it at its loudest
  *   ceiling  every sound three times at once stays under -0.3 dBFS
  *
  * What waits for the player. A layer (`air`) and best's reversed swell are
@@ -85,7 +80,9 @@ const OFF_MS = 20;
 const entry = `
 import * as S from "./lib/sound";
 import * as K from "./lib/sound-recipes";
-window.E = { S, K };
+import { SHOW } from "./lib/score-show";
+import { SHOW } from "./lib/score-show.ts";
+window.E = { S, K, SHOW };
 `;
 const bundle = await build({
   stdin: { contents: entry, resolveDir: root, loader: "ts" },
@@ -344,26 +341,20 @@ const LABEL = {
   "star-1": "First star",
   "star-2": "Second star",
   "star-3": "Third star",
-  line: "Past your line",
   three: "Three stars",
   round: "A round won",
-  record: "A record",
   best: "A new best",
   lesson: "A lesson done",
   level: "A level reached",
   boss: "The boss beaten",
-  mastered: "Mastered, or a unit done",
-  coin: "A coin credited",
-  comeback: "Three coins for coming back",
-  ding: "A ding: a ring rising, a badge, a better line said",
-  close: "A ring closing",
-  pact: "The promise",
+  mastered: "A game mastered, or a record gone gold",
+  ding: "A ding: a groove landing, something earned, a better line said",
   streak: "The streak",
   "streak-best": "The streak, longest run yet",
   "streak-milestone": "The streak at 7, 14 or 30 days",
   "streak-century": "The streak at 50, 100 or 200 days",
   "streak-year": "The streak at a year",
-  tick: "One XP tick",
+  tick: "Another topic",
 };
 
 /* --tune: move each sound's recipe gain onto its target (three passes, sounds the player can play whole only),
@@ -414,9 +405,6 @@ for (const id of K.ids) {
   );
 }
 const solo = Object.fromEntries(solos.map((r) => [r.id, r]));
-for (const col of ["M", "Mphone"]) {
-  if (solo.line[col] > solo["star-1"][col] - 0.5) fail(`line ${col} ${solo.line[col]} is not 0.5 dB under star 1 (${solo["star-1"][col]})`);
-}
 
 /* The huge tier without its layer: what `air` adds, and the workbench's "air off". */
 const noAir = {};
@@ -429,41 +417,17 @@ for (const id of K.layered) {
 /* The glances                                                         */
 /* ------------------------------------------------------------------ */
 
-/* The glance's clock (plan.md section 3): the count lands at 900, a star every 120 ms,
-   300 ms each, the count crossing your line (600) at 429 on the way to 700. */
-const CLOCK = { landAfter: 900, starStep: 120, starMs: 300, reduced: false };
-const CROSS = 429;
+/* On the results' own clock (lib/score-show.ts). */
 const GLANCES = [
-  ["glance-1-under", "One star, under your line", { stars: 1 }, null],
-  ["glance-1-over", "One star, over your line", { stars: 1 }, CROSS],
-  ["glance-1-coin", "One star and the day's coin", { stars: 1 }, null, 1],
-  ["glance-2", "Two stars", { stars: 2 }, CROSS],
-  ["glance-2-comeback", "Two stars and a comeback", { stars: 2, comeback: true }, CROSS],
-  ["glance-2-best", "Two stars and a new best", { stars: 2, best: true }, CROSS],
-  ["glance-2-level-late", "Two stars, a level reached late", { stars: 2 }, CROSS, 0, { sound: "level", atMs: 1900, slot: "top" }],
-  ["glance-3", "Three stars", { stars: 3 }, CROSS],
-  ["glance-3-round", "Three stars and a round won", { stars: 3, roundWon: true }, CROSS],
-  ["glance-3-best", "Three stars and a new best", { stars: 3, best: true }, CROSS],
-  ["glance-3-lesson", "Three stars and a lesson done", { stars: 3, lessonDone: true }, CROSS],
-  ["glance-3-level", "Three stars and a level reached", { stars: 3, level: true }, CROSS],
-  ["glance-3-boss", "Three stars and the boss beaten", { stars: 3, boss: true }, CROSS],
-  ["glance-3-mastered", "Three stars and mastered", { stars: 3, mastered: true }, CROSS],
-  ["glance-3-lesson-coin", "Three stars, a lesson done and the day's coin", { stars: 3, lessonDone: true }, CROSS, 1],
+  ["glance-1", "One star", { stars: 1 }],
+  ["glance-2", "Two stars", { stars: 2 }],
+  ["glance-2-best", "Two stars and a new best", { stars: 2, best: true }],
+  ["glance-3", "Three stars", { stars: 3 }],
+  ["glance-3-round", "Three stars and a round won", { stars: 3, roundWon: true }],
+  ["glance-3-best", "Three stars and a new best", { stars: 3, best: true }],
+  ["glance-3-boss", "Three stars and the boss beaten", { stars: 3, boss: true }],
 ];
-
-async function glanceCuesFor(win, crossAt, coins = 0, late = null) {
-  return page.evaluate(
-    ([win, clock, coins, late]) => {
-      const K = window.E.K;
-      let cues = K.glanceCues(win, clock);
-      if (late) cues = [...cues.filter((c) => c.slot !== late.slot), late];
-      /* The day's coin, as the results lay it: 300 ms after the glance's last land. */
-      if (coins) cues = [...cues, ...K.coinCues(coins, K.lastLandMs(cues) + 300)];
-      return cues;
-    },
-    [win, { ...CLOCK, crossAt }, coins, late]
-  );
-}
+const glanceCuesFor = (win) => page.evaluate((w) => window.E.K.glanceCues(w, window.E.SHOW), win);
 
 const BIG = new Set(K.ids.filter((id) => K.tier[id] === "big" || K.tier[id] === "huge"));
 /* The loudest a glance may get (LUFS-M): the huge tier's line plus its layer, under the -1 dBTP ceiling.
@@ -472,8 +436,8 @@ const BIG = new Set(K.ids.filter((id) => K.tier[id] === "big" || K.tier[id] === 
 const GLANCE_MAX = -8.5;
 const glances = [];
 console.log("\nGLANCE                   M max  cluster  three   top          climb  gap   TP     status");
-for (const [id, label, win, crossAt, coins = 0, late = null] of GLANCES) {
-  const cues = await glanceCuesFor(win, crossAt, coins, late);
+for (const [id, label, win] of GLANCES) {
+  const cues = await glanceCuesFor(win);
   const r = await take(id, cues);
   const c = curve(r.file);
   const row = { id, label, Mmax: mmax(c.points), TP: c.tp, I: c.I, peak: r.peak, seconds: r.seconds, bytes: r.bytes, cues: cues.map((q) => `${q.sound}@${q.atMs}`).join(" "), wait: waitsFor(cues.map((q) => q.sound)) };
@@ -512,25 +476,6 @@ for (const [id, label, win, crossAt, coins = 0, late = null] of GLANCES) {
   glances.push(row);
   const f = (v) => String(v ?? "").padStart(6);
   console.log(`${id.padEnd(22)} ${f(row.Mmax)} ${f(row.cluster)} ${f(row.three)}   ${String(row.top ?? "").padEnd(9)} ${f(row.topM)} ${f(row.climb)} ${f(row.gapMs)} ${f(row.TP)}   ${row.wait.length ? "WAIT" : "ok"}`);
-}
-
-/* XP today counting up, on its ticks. */
-{
-  const cues = await page.evaluate(() => window.E.K.countTicks(25.4, 31, 300));
-  const r = await take("ticks-xp", cues);
-  const c = curve(r.file);
-  glances.push({ id: "ticks-xp", label: "XP today counting up", Mmax: mmax(c.points), TP: c.tp, I: c.I, peak: r.peak, seconds: r.seconds, bytes: r.bytes, cues: cues.map((q) => `tick#${q.step}@${q.atMs}`).join(" "), wait: [] });
-}
-
-/* The pact is a promise: under every earned big or huge sound but the third star, and under the three-star cluster. */
-{
-  const pact = solo.pact.M;
-  for (const r of solos) {
-    if (!BIG.has(r.id) || r.id === "star-3" || r.wait.length) continue;
-    if (!(pact < r.M)) fail(`pact ${pact} is not under ${r.id} ${r.M}`);
-  }
-  const cluster = glances.find((g) => g.id === "glance-3").cluster;
-  if (!(pact < cluster)) fail(`pact ${pact} is not under the three-star cluster ${cluster}`);
 }
 
 /* ------------------------------------------------------------------ */
@@ -578,7 +523,7 @@ if (!WAIT.layers) {
 const LOUD = { cents: K.limits.cents, bright: K.limits.bright, db: K.limits.db };
 const QUIET = { cents: -K.limits.cents, bright: -K.limits.bright, db: -K.limits.db };
 const corners = {};
-for (const id of ["line", "star-1", "star-2", "star-3"]) {
+for (const id of ["star-1", "star-2", "star-3"]) {
   const row = {};
   for (const [name, vary] of [["loud", LOUD], ["quiet", QUIET]]) {
     const r = await take(`corner-${id}-${name}`, [{ sound: id, atMs: 0, slot: id, vary }], { mp3: false });
@@ -586,7 +531,7 @@ for (const id of ["line", "star-1", "star-2", "star-3"]) {
   }
   corners[id] = row;
 }
-for (const [lower, upper] of [["line", "star-1"], ["star-1", "star-2"], ["star-2", "star-3"]]) {
+for (const [lower, upper] of [["star-1", "star-2"], ["star-2", "star-3"]]) {
   const margin = Math.round((corners[upper].quiet.M - corners[lower].loud.M) * 10) / 10;
   corners[upper].over = { [lower]: margin };
   if (!(margin > 0)) fail(`corners: ${upper} at its quietest (${corners[upper].quiet.M}) is not over ${lower} at its loudest (${corners[lower].loud.M})`);
@@ -594,8 +539,8 @@ for (const [lower, upper] of [["line", "star-1"], ["star-1", "star-2"], ["star-2
 /* The climb at its worst: one glance's shared transposition and balance at each corner, the stars and `three` up
    by the gain's limit, the top down by it. Reported, not gated: the climb gate is the plan's, at no variation. */
 const climbCorners = {};
-for (const [id, win] of [["glance-3-level", { stars: 3, level: true }], ["glance-3-lesson", { stars: 3, lessonDone: true }]]) {
-  const cues = await glanceCuesFor(win, CROSS);
+for (const [id, win] of [["glance-3-best", { stars: 3, best: true }], ["glance-3-boss", { stars: 3, boss: true }]]) {
+  const cues = await glanceCuesFor(win);
   const top = cues.find((q) => q.slot === "top");
   const worst = [];
   for (const c of [-1, 1]) for (const b of [-1, 1]) {
@@ -607,9 +552,6 @@ for (const [id, win] of [["glance-3-level", { stars: 3, level: true }], ["glance
     worst.push(Math.round((mmax(pts, top.atMs + OFF_MS + 1, top.atMs + OFF_MS + 1400) - cluster) * 10) / 10);
   }
   climbCorners[id] = Math.min(...worst);
-}
-for (const col of ["M", "Mphone"]) {
-  if (corners.line.loud[col] > corners["star-1"].quiet[col] - 0.5) fail(`corners: the line at its loudest (${col} ${corners.line.loud[col]}) is not 0.5 dB under star 1 at its quietest (${corners["star-1"].quiet[col]})`);
 }
 
 /* ------------------------------------------------------------------ */

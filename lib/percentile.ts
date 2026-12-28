@@ -51,41 +51,16 @@ export function normalCdf(z: number): number {
 }
 
 /**
- * The inverse, via Acklam's rational approximation (relative error
- * below 1.15e-9). Needed for the other direction: "what would I have to
- * hit to move up five points" is a quantile question, and answering it
- * by searching the CDF would be slower and less exact for no reason.
- */
-export function normalQuantile(p: number): number {
-  if (!(p > 0 && p < 1)) return p <= 0 ? -Infinity : Infinity;
-  const a = [-3.969683028665376e1, 2.209460984245205e2, -2.759285104469687e2, 1.38357751867269e2, -3.066479806614716e1, 2.506628277459239];
-  const b = [-5.447609879822406e1, 1.615858368580409e2, -1.556989798598866e2, 6.680131188771972e1, -1.328068155288572e1];
-  const c = [-7.784894002430293e-3, -3.223964580411365e-1, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783];
-  const d = [7.784695709041462e-3, 3.224671290700398e-1, 2.445134137142996, 3.754408661907416];
-  const plow = 0.02425;
-  if (p < plow) {
-    const q = Math.sqrt(-2 * Math.log(p));
-    return (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) /
-      ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1);
-  }
-  if (p > 1 - plow) return -normalQuantile(1 - p);
-  const q = p - 0.5;
-  const r = q * q;
-  return ((((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q) /
-    (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1);
-}
-
-/**
  * How a trait's raw scale relates to its health scale.
  *
  *   lower   fewer is better (fillers a minute, sentence restarts)
  *   higher  more is better (lexical variety)
  *   band    there is a middle, and both sides of it are worse (pace)
  */
-export type Direction = "lower" | "higher" | "band";
+type Direction = "lower" | "higher" | "band";
 
 /** The shape of the population's raw values. */
-export type Shape = "normal" | "lognormal";
+type Shape = "normal" | "lognormal";
 
 export interface Norm {
   shape: Shape;
@@ -123,12 +98,6 @@ function cdf(x: number, n: Norm): number {
   return normalCdf((x - n.mu) / n.sigma);
 }
 
-/** The value at probability p under the norm's own shape. */
-function quantile(p: number, n: Norm): number {
-  const z = normalQuantile(p);
-  return n.shape === "lognormal" ? Math.exp(n.mu + n.sigma * z) : n.mu + n.sigma * z;
-}
-
 /**
  * Where one measurement sits, 0 to 100, as "the percentage of the
  * population you are doing BETTER than on this trait".
@@ -141,7 +110,7 @@ export function percentile(value: number, n: Norm): number {
   return Math.round(100 * fraction(value, n));
 }
 
-/** The same, unrounded, for the ring: 0 to 1. */
+/** The same, unrounded: 0 to 1. */
 export function fraction(value: number, n: Norm): number {
   if (!Number.isFinite(value)) return 0;
 
@@ -183,52 +152,4 @@ function cdfT(t: number, n: Norm): number {
 }
 function clamp(x: number): number {
   return Math.max(0, Math.min(1, x));
-}
-
-/**
- * What would you have to hit to be `points` higher? The whole reason
- * the model exists: a percentile nobody can act on is a horoscope with
- * a number in it.
- *
- * Returns null when the target is already past 100, or when the trait
- * is banded and the answer would be two different numbers depending on
- * which side of the middle you are standing. (It is not: the answer is
- * always "closer to the middle", so a banded trait returns the value
- * that distance from the centre, on the side you are already on.)
- */
-export function valueFor(
-  target: number,
-  n: Norm,
-  currentValue?: number
-): number | null {
-  const p = target / 100;
-  if (!(p > 0 && p < 1)) return null;
-
-  if (n.direction === "band") {
-    const band = n.band;
-    if (!band) throw new Error("a banded norm needs a band");
-    const centre = centreOf(band, n);
-    /*
-     * Solve for the distance d where below(d) + above(d) = p. Both
-     * terms fall monotonically in d, so a bisection converges fast and
-     * cannot be tripped by the asymmetry an off-centre population
-     * introduces.
-     */
-    const at = (d: number) =>
-      cdfT(centre - d, n) + (1 - cdfT(centre + d, n));
-    let lo = 0;
-    let hi = 10 * n.sigma;
-    for (let i = 0; i < 60; i++) {
-      const mid = (lo + hi) / 2;
-      if (at(mid) > p) lo = mid;
-      else hi = mid;
-    }
-    const d = (lo + hi) / 2;
-    const side =
-      currentValue !== undefined && transform(currentValue, n) < centre ? -1 : 1;
-    const t = centre + side * d;
-    return n.shape === "lognormal" ? Math.exp(t) : t;
-  }
-
-  return quantile(n.direction === "lower" ? 1 - p : p, n);
 }

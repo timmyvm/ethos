@@ -10,158 +10,20 @@
  *    device that predates the flag must not be bounced into an intro it
  *    has outgrown.
  *
- *  - Has the save-progress soft wall fired? It shows exactly twice per
- *    browser: after the first recording, and once more when the streak reaches 3,
- *    and the flags are what make that "exactly" true across remounts.
+ *  - Has the ask for a name been made? It shows exactly twice per browser:
+ *    after the first recording, and once more when the streak reaches 3, and
+ *    the flags are what make that "exactly" true across remounts. What the
+ *    first run itself says and does is lib/welcome-steps.ts.
  */
+
+import { phoneStore } from "./store";
 
 export const WELCOMED_KEY = "ethos.welcomed";
-
-/*
- * The three introduction screens (docs/voice.md Part 3, #209: "Hey. I
- * know why you're here.", "Sixty seconds a day.", "That's the whole
- * ask.") went with #475. They were the pitch, said; the room
- * (lib/room-script.ts, components/room/Room.tsx) is the pitch, felt, in
- * their place. The walk now opens on the room for a first run and on
- * the name for everyone else.
- */
-
-export type QuestionId =
-  | "name"
-  | "ageBand"
-  | "goal"
-  | "pains"
-  | "level"
-  | "context"
-  | "time";
-
-/**
- * The questions after the room (DECISIONS #232, #249, #288, #501), one
- * per screen, said by Demos from his bubble. Same template, same budget
- * (lib/copy.test.ts reads these). The answers and what they do live in
- * lib/answers.ts and content/portfolio.ts.
- *
- * Five since #501 (Timothy, 18 Nov, with Jonathan, a tester: "we don't
- * even know what we're doing here. We just want to do it, and we just
- * want to get better at it"). Three screens went because they did not
- * help that person reach their first recording:
- *
- *  - the goal ("What do you want this for?"): Jonathan's own words are
- *    its answer. It named the plan's headline and its boss; it stays in
- *    Settings, Profile, Goal, for anyone who wants one.
- *  - the place ("Where does it matter most?"): once the age is known it
- *    only ever moved the topic pool for an adult who said Class, three
- *    prompts of 365 (lib/pool.ts).
- *  - the beat before the hour: no question, one more Next. Its line is
- *    now the hour's own second line, where the time is chosen.
- *
- * `QuestionId` keeps all seven: the answers still hold the goal and the
- * place, Settings still sets the goal, and a deep link to a question that
- * went (`?step=goal`) opens where the walk stands instead.
- *
- * The second line is the guide (#501): Demos saying, in plain words,
- * what happens next or what to tap, where the rows do not already say
- * it. The name says the shape of the whole walk; what you notice says
- * that not knowing is an answer too (Skip), so nobody is asked to
- * diagnose themselves; the hour says what the minute is. The age and how
- * much you have practised need nothing: the rows are the answer.
- *
- * Next waits for an answer on every one and Skip is the way past
- * (#288). The NAME goes first, the only typed answer, spent on every
- * screen after it; the TIME goes last and asks for no permission
- * (content/portfolio.ts, TIMES).
- */
-export const QUESTIONS: readonly {
-  id: QuestionId;
-  title: string;
-  line?: string;
-}[] = [
-  { id: "name", title: "What do I call you?", line: "I'm Demos. A few quick questions, then you speak." },
-  { id: "ageBand", title: "How old are you?" },
-  { id: "pains", title: "What do you notice when you talk?", line: "Pick up to three, or Skip if you're not sure." },
-  { id: "level", title: "How much have you practised?" },
-  /* The hour went from here (#552, Timothy, 4 Dec: "remove that. Make
-     it so that after the first lesson, ask when. straight away"): the
-     first recording's glance asks it (#430), the moment there is a
-     minute to want again. */
-];
-
-/**
- * The plan being made (#552): between the last question and the plan,
- * "like all the other apps after they ask u questions" (Timothy, 4 Dec).
- * Each line is a step the plan really takes with the answers
- * (lib/portfolio.ts buildPortfolio), ticked off in turn; nothing is
- * claimed that was not done.
- */
-export const CRAFTING = {
-  title: "Hand-crafting your lessons",
-  steps: ["Reading your answers", "Choosing what to measure first", "Setting your first month"],
-  /** How long each line takes to tick, ms; the screen moves on after the last. */
-  stepMs: 900,
-} as const;
-
-/** The name field's own furniture: it is the one answer you type. */
-export const NAME_FIELD = {
-  placeholder: "First name",
-  label: "Your name",
-} as const;
-
-/**
- * The plan's own words. `action` is the tap that goes to the floor, so
- * it says Start (#317); `toAccount` is the same button when it opens the
- * account ask instead, which is a step in the walk and not a start
- * (intro-b-10), so it says what every other step's button says.
- */
-export const PLAN_COPY = {
-  label: "Your first month",
-  action: "Start",
-  toAccount: "Next",
-  done: "Done",
-  /**
-   * The plan's guide (#501): what Next does and what comes after it.
-   * Said under his line to them while the walk is being walked; editing
-   * from You has nowhere next to name. It says "Save it", never "Save it
-   * next": the pact (#528) stands between the plan and the save.
-   */
-  next: "Save it, then you speak for 60 seconds.",
-  /** The same guide where there is nothing to save: an account is in. */
-  start: "Tap Start, then speak for 60 seconds.",
-} as const;
-
-/** The pact after the plan (#528): shake, and the promise is made. */
-export const PACT_COPY = {
-  title: "Shake to promise",
-  line: "Five minutes of speaking, every day.",
-  /** Timothy, 4 Dec: whose promise it is. Its own line, under the promise. */
-  why: "Not for me, for you.",
-  how: "Shake your phone, or press and hold.",
-  done: "You promised",
-  next: "Next",
-  skip: "Not now",
-} as const;
-
-/**
- * The account ask's line (#501 review): the guide, like every step
- * before it, says what the taps here do and what comes after them. It
- * was "Your plan and every number you're about to make, on any phone you
- * open.", which said why and left a stranger at the walk's one wall not
- * knowing the recording was next.
- */
-export const ACCOUNT_LINE = "Save your plan, then you speak for 60 seconds.";
-
-/**
- * /you's way into an unfinished walk opens on the age (`ROAD_INVITE_STEP`),
- * so it counts the questions from there: three since #552 took the hour
- * out (four since #501, "Five" over six before). lib/onboarding.test.ts
- * holds the count.
- */
-export const ROAD_INVITE_STEP: QuestionId = "ageBand";
-export const ROAD_INVITE = "Three questions, then a first month.";
 
 /** Supabase-js persists its session under `sb-<project-ref>-auth-token`. */
 const SB_SESSION = /^sb-.+-auth-token$/;
 
-export type GateMoment = "rep1" | "streak";
+type GateMoment = "rep1" | "streak";
 
 const GATE_KEYS: Record<GateMoment, string> = {
   rep1: "ethos.gate.rep1",
@@ -182,66 +44,36 @@ export function isFirstRun(keys: string[]): boolean {
   return !keys.some((k) => SB_SESSION.test(k));
 }
 
-/** Every key this browser holds, or none where storage cannot be read. */
-export function storageKeys(): string[] {
-  if (typeof localStorage === "undefined") return [];
-  try {
-    const keys: string[] = [];
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (k !== null) keys.push(k);
-    }
-    return keys;
-  } catch {
-    return [];
-  }
-}
-
-export function firstRun(): boolean {
-  if (typeof localStorage === "undefined") return false;
-  try {
-    const keys: string[] = [];
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (k !== null) keys.push(k);
-    }
-    return isFirstRun(keys);
-  } catch {
-    return false;
-  }
-}
+/** One that will not remember is a first visit each time it is opened, until this page has been through the first run. */
+export const firstRun = (): boolean => isFirstRun(phoneStore.keys());
 
 /**
- * Whether the walk opens on the room (#475, #497): for anyone whose
- * introduction is not finished, and nobody else. Not a deep link into
- * the walk (`?step=`, You's plan row), not a walk already finished or
- * already past the room (a refresh on the name lands on the name).
+ * Whether the first run opens on its landing: for a walk that has not begun, and
+ * nothing else. Not one already finished or already past it (a refresh lands
+ * where it was left), and not on a phone that has said it is under 16, whose
+ * first run is over (lib/age-gate.ts).
  *
- * A session no longer rules it out (#497, Timothy: "if u sign into an
- * account that somehow hasnt done the onboarding make them onboard"):
- * `done` is this device's walk, which every sign-in has already merged
- * with the account's onboarding row before it lands here
- * (lib/auth-landing.ts `landAfterAuth`, lib/answers-sync.ts
- * `introFinished`), so an account that finished elsewhere arrives done.
+ * `done` is this device's walk, which every sign-in has already merged with the
+ * account's onboarding row before it lands here (lib/auth-landing.ts
+ * `landAfterAuth`, lib/answers-sync.ts `introFinished`), so an account that
+ * finished elsewhere arrives done.
  */
-export function roomDue(a: {
-  /** The `?step=` the walk was opened with, or null. */
-  asked: string | null;
-  /** The introduction finished, for this device and the account it holds. */
+export function landingDue(a: {
+  /** Finished, for this device and the account it holds. */
   done: boolean;
-  /** The stored step; the room is step 0. */
+  /** The stored step; the landing is step 0. */
   step: number;
+  /** This device has answered "Under 16". */
+  young: boolean;
 }): boolean {
-  if (a.asked !== null) return false;
-  if (a.done) return false;
-  return a.step === 0;
+  return !a.done && !a.young && a.step === 0;
 }
 
 /**
  * Whether this browser holds an account's session, not a guest's and not
- * none (#497): the room's door offers Sign in and Tester code only to
- * someone without one. Read from the stored session itself, before
- * paint, so the door never draws a link and then takes it away.
+ * none (#497): the landing offers Sign in only to somebody who is not. Read from
+ * the stored session itself, before paint, so it is never drawn and then taken
+ * away.
  */
 export function accountIn(entries: readonly (readonly [string, string | null])[]): boolean {
   return entries.some(([k, v]) => {
@@ -255,20 +87,9 @@ export function accountIn(entries: readonly (readonly [string, string | null])[]
   });
 }
 
-export function storedAccount(): boolean {
-  if (typeof localStorage === "undefined") return false;
-  try {
-    return accountIn(storageKeys().map((k) => [k, localStorage.getItem(k)] as const));
-  } catch {
-    return false;
-  }
-}
+export const storedAccount = (): boolean => accountIn(phoneStore.keys().map((k) => [k, phoneStore.getItem(k)] as const));
 
-export function markWelcomed(): void {
-  try {
-    localStorage.setItem(WELCOMED_KEY, new Date().toISOString());
-  } catch {}
-}
+export const markWelcomed = (): void => phoneStore.setItem(WELCOMED_KEY, new Date().toISOString());
 
 /**
  * Which showing of the save-progress wall this moment has earned, if
@@ -293,20 +114,9 @@ export function gateMoment(args: {
   return null;
 }
 
-export function gatesShown(): Record<GateMoment, boolean> {
-  if (typeof localStorage === "undefined") return { rep1: true, streak: true };
-  try {
-    return {
-      rep1: localStorage.getItem(GATE_KEYS.rep1) !== null,
-      streak: localStorage.getItem(GATE_KEYS.streak) !== null,
-    };
-  } catch {
-    return { rep1: true, streak: true };
-  }
-}
+export const gatesShown = (): Record<GateMoment, boolean> => ({
+  rep1: phoneStore.getItem(GATE_KEYS.rep1) !== null,
+  streak: phoneStore.getItem(GATE_KEYS.streak) !== null,
+});
 
-export function markGateShown(moment: GateMoment): void {
-  try {
-    localStorage.setItem(GATE_KEYS[moment], new Date().toISOString());
-  } catch {}
-}
+export const markGateShown = (moment: GateMoment): void => phoneStore.setItem(GATE_KEYS[moment], new Date().toISOString());

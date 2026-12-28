@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { SHELL_AGENT, inEthosShell, isNativeApp, nativePlatform, shellVersion, versionAtLeast } from "./native";
+import capacitorConfig from "../capacitor.config";
+import { inEthosShell, isNativeApp, nativePlatform } from "./native";
 import { linkAction, statusBarStyleFor } from "./native-rules";
 import { restoreOffered } from "./settings-index";
 
@@ -49,60 +50,12 @@ describe("inEthosShell", () => {
   const ua = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148";
 
   it("reads the app's own name off its user agent, as Restore purchases does", () => {
-    expect(inEthosShell(`${ua} ${SHELL_AGENT}`)).toBe(true);
-    expect(restoreOffered(`${ua} ${SHELL_AGENT}`)).toBe(true);
+    const app = `${ua} ${capacitorConfig.ios?.appendUserAgent}`;
+    expect(inEthosShell(app)).toBe(true);
+    expect(restoreOffered(app)).toBe(true);
     expect(inEthosShell(ua)).toBe(false);
     expect(inEthosShell(null)).toBe(false);
     expect(inEthosShell("NotEthosApp/1.0")).toBe(false);
-  });
-
-  it("is the user agent capacitor.config.ts appends", () => {
-    const config = readFileSync("capacitor.config.ts", "utf8");
-    expect(config).toContain(`appendUserAgent: "${SHELL_AGENT}"`);
-  });
-});
-
-describe("shellVersion", () => {
-  const ua = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148";
-
-  it("reads the version the shell names: today's 1.0, and 1.0.1's", () => {
-    expect(shellVersion(`${ua} ${SHELL_AGENT}`)).toBe("1.0");
-    expect(shellVersion(`${ua} EthosApp/1.0.1`)).toBe("1.0.1");
-    expect(shellVersion(`${ua} EthosApp/12.3.45`)).toBe("12.3.45");
-  });
-
-  it("is null outside the shell, and in a shell that names no version", () => {
-    expect(shellVersion(ua)).toBeNull();
-    expect(shellVersion(null)).toBeNull();
-    expect(shellVersion(undefined)).toBeNull();
-    expect(shellVersion("")).toBeNull();
-    expect(shellVersion(`${ua} EthosApp/`)).toBeNull();
-    expect(shellVersion(`${ua} EthosApp/beta`)).toBeNull();
-    expect(shellVersion(`${ua} NotEthosApp/1.0.1`)).toBeNull();
-  });
-
-  it("agrees with inEthosShell wherever it names a version", () => {
-    for (const agent of [`${ua} ${SHELL_AGENT}`, `${ua} EthosApp/1.0.1`, ua]) {
-      if (shellVersion(agent) !== null) expect(inEthosShell(agent)).toBe(true);
-    }
-  });
-});
-
-describe("versionAtLeast", () => {
-  it("compares part by part as numbers, a missing part counting as 0", () => {
-    expect(versionAtLeast("1.0", "1.0.1")).toBe(false);
-    expect(versionAtLeast("1.0.0", "1.0.1")).toBe(false);
-    expect(versionAtLeast("1.0.1", "1.0.1")).toBe(true);
-    expect(versionAtLeast("1.0.10", "1.0.2")).toBe(true);
-    expect(versionAtLeast("1.1", "1.0.1")).toBe(true);
-    expect(versionAtLeast("2", "1.0.1")).toBe(true);
-    expect(versionAtLeast("0.9.9", "1.0.1")).toBe(false);
-    expect(versionAtLeast("1.0", "1")).toBe(true);
-  });
-
-  it("never lets a missing version through", () => {
-    expect(versionAtLeast(null, "1.0.1")).toBe(false);
-    expect(versionAtLeast(null, "0")).toBe(false);
   });
 });
 

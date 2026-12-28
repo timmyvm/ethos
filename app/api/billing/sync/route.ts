@@ -21,6 +21,6 @@ export async function POST(req: NextRequest) {
   try {
     return NextResponse.json(await syncUser(gate.deps, gate.auth.id));
   } catch (e) {
-    return billingFailure(e, "Your plan didn't load. Try again in a minute.");
+    return billingFailure(e, "Your plan didn’t load. Try again in a minute.");
   }
 }

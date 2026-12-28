@@ -8,22 +8,6 @@
  },
  "patterns": [
   {
-   "name": "line-cross",
-   "file": "line-cross.ahap",
-   "bytes": 736,
-   "sha256": "bcf4b638f9d5944e674e1eb68bbbef17e68247b057a6cf0f6e8261c05f9c5f78",
-   "moment": "lineCross",
-   "rank": 1,
-   "guardSpanMs": 0,
-   "durationMs": 7,
-   "events": 1,
-   "sync": [
-    "   7 ms  transient  0.50/0.50  <- B5 glass (hit at 0 ms, +7)  the landing"
-   ],
-   "sound": "line",
-   "size": "medium"
-  },
-  {
    "name": "star-land-1",
    "file": "star-land-1.ahap",
    "bytes": 764,
@@ -92,40 +76,6 @@
    "size": "big"
   },
   {
-   "name": "coins-credited",
-   "file": "coins-credited.ahap",
-   "bytes": 749,
-   "sha256": "1f027267f0882879a6e2cbf2772c84957f12a345cda7ce8f66ad0a4bb54306fd",
-   "moment": "coinsCredited",
-   "rank": 1,
-   "guardSpanMs": 0,
-   "durationMs": 48,
-   "events": 1,
-   "sync": [
-    "  48 ms  transient  0.55/0.80  <- D7 coin (hit at 42 ms, +6)  the landing"
-   ],
-   "sound": "coin",
-   "size": "small"
-  },
-  {
-   "name": "comeback",
-   "file": "comeback.ahap",
-   "bytes": 1303,
-   "sha256": "1f01a70cc6577cd3d2ebcfdb13b13a0b86bc5d3540ca6c53b1590739deb85b75",
-   "moment": "comeback",
-   "rank": 2,
-   "guardSpanMs": 240,
-   "durationMs": 288,
-   "events": 3,
-   "sync": [
-    "  48 ms  transient  0.60/0.80  <- D7 coin (hit at 42 ms, +6)",
-    " 168 ms  transient  0.60/0.80  <- D7 coin (hit at 162 ms, +6)",
-    " 288 ms  transient  0.70/0.80  <- D7 coin (hit at 282 ms, +6)  the landing"
-   ],
-   "sound": "comeback",
-   "size": "medium"
-  },
-  {
    "name": "ding",
    "file": "ding.ahap",
    "bytes": 720,
@@ -140,22 +90,6 @@
    ],
    "sound": "ding",
    "size": "medium"
-  },
-  {
-   "name": "ring-close",
-   "file": "ring-close.ahap",
-   "bytes": 738,
-   "sha256": "a4348d95f1e6fd4a666094466e02e857658dfc70666058f95f5caa935fa4f12b",
-   "moment": "ringClose",
-   "rank": 1,
-   "guardSpanMs": 0,
-   "durationMs": 66,
-   "events": 1,
-   "sync": [
-    "  66 ms  transient  0.60/0.60  <- D6 glass (hit at 60 ms, +6)  the landing"
-   ],
-   "sound": "close",
-   "size": "small"
   },
   {
    "name": "freeze-earned",
@@ -174,22 +108,6 @@
    "size": "medium"
   },
   {
-   "name": "pact-kept",
-   "file": "pact-kept.ahap",
-   "bytes": 734,
-   "sha256": "4f08d23d6999165af9ea616dc7154425c46bd03c323b82647a1c1323b8c9e2b6",
-   "moment": "pactKept",
-   "rank": 2,
-   "guardSpanMs": 0,
-   "durationMs": 7,
-   "events": 1,
-   "sync": [
-    "   7 ms  transient  0.75/0.45  <- D5 mallet, D6 glass (hit at 0 ms, +7)  the landing"
-   ],
-   "sound": "pact",
-   "size": "small"
-  },
-  {
    "name": "round-won",
    "file": "round-won.ahap",
    "bytes": 1019,
@@ -204,23 +122,6 @@
     " 106 ms  transient  0.90/0.70  <- D6 glass (hit at 100 ms, +6)  the landing"
    ],
    "sound": "round",
-   "size": "medium"
-  },
-  {
-   "name": "record-set",
-   "file": "record-set.ahap",
-   "bytes": 1021,
-   "sha256": "766aa6672a9fdb26ced167c9d9aed2b6393c0df770d2c93aa4c126d3f11ec5ff",
-   "moment": "recordSet",
-   "rank": 2,
-   "guardSpanMs": 80,
-   "durationMs": 86,
-   "events": 2,
-   "sync": [
-    "   6 ms  transient  0.90/0.60  <- D6 glass (hit at 0 ms, +6)  the landing",
-    "  86 ms  transient  0.50/0.70  <- F#6 bell (hit at 80 ms, +6)"
-   ],
-   "sound": "record",
    "size": "medium"
   },
   {

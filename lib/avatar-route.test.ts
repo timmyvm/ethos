@@ -152,9 +152,15 @@ describe("the photo's bytes", () => {
     // A file refused is never sent again: the door picks another.
     expect(avatarRetry(AVATAR_COPY.notPhoto)).toEqual({ label: "Choose another", does: "choose" });
     expect(avatarRetry(AVATAR_COPY.failed)).toEqual({ label: "Try again", does: "again" });
-    expect(avatarRetry(AVATAR_COPY.removeFailed)).toEqual({ label: "Try again", does: "remove" });
-    // Where a tap now cannot help, no door: the line says what to do.
-    for (const e of [AVATAR_COPY.notYet, AVATAR_COPY.tooMany, AVATAR_COPY.expired]) expect(avatarRetry(e)).toBeNull();
+    // A choice that did not reach the account is made again, and a session that ended has the way back in.
+    expect(avatarRetry(AVATAR_COPY.notWorn)).toEqual({ label: "Try again", does: "wear" });
+    expect(avatarRetry(AVATAR_COPY.expired)).toEqual({ label: "Sign in", does: "signin" });
+    // Where a press now cannot help, no door: the line says what to do.
+    for (const e of [AVATAR_COPY.notYet, AVATAR_COPY.tooMany]) expect(avatarRetry(e)).toBeNull();
+    // One that was not removed says so on the question it was asked on (components/ui/Confirm.tsx), which has its own key.
+    expect(avatarRetry(AVATAR_COPY.removeFailed)).toBeNull();
+    // They stand where one line of small words was, with the door after them.
+    for (const status of [400, 401, 429, 500, 503]) expect(avatarError(status).length, avatarError(status)).toBeLessThanOrEqual(35);
     // A line and its door never say "try again" twice.
     for (const e of Object.values(AVATAR_COPY)) {
       const door = avatarRetry(e);

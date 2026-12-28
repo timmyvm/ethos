@@ -39,15 +39,15 @@
 import type { Segment, Word } from "./metrics";
 
 /** A segment's first word may start this long before the segment does. */
-export const ALIGN_SLACK_S = 1.0;
+const ALIGN_SLACK_S = 1.0;
 
 /** Letters and digits, lowercased: what the text and the words are matched on. */
-export function alignLetters(s: string): string {
+function alignLetters(s: string): string {
   return s.toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
 /** Today's rule for a word that carries its own punctuation. */
-export function endsWithStop(raw: string): boolean {
+function endsWithStop(raw: string): boolean {
   return /[.?!]["')\]]*\s*$/.test(raw);
 }
 
@@ -75,7 +75,7 @@ function stopOffsets(text: string): Set<number> {
   return out;
 }
 
-export interface SentenceEnds {
+interface SentenceEnds {
   /**
    * Per word: a . ? or ! follows it in the segment text (true or false),
    * or null when no aligned segment covers it.

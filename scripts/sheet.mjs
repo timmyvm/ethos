@@ -7,11 +7,11 @@
  *
  *   node scripts/sheet.mjs <out.jpg> <columns> <cell width> <max height> <a.png> <b.png> ...
  *
- *   LOOK_OUT=/tmp/shots node scripts/look.mjs after today lessons you
+ *   LOOK_OUT=/tmp/shots node scripts/look-testers.mjs after code consent
  *   node scripts/sheet.mjs docs/look/x/after.jpg 3 300 700 /tmp/shots/*-after-light.png
  *
  * Each shot is scaled to the cell's width under its file's name (less
- * the `-before-light` tail `scripts/look.mjs` gives it) and cut off at
+ * the `-before-light` tail that camera gives it) and cut off at
  * the max height, so a long page shows its first screen or so. A name
  * of the form `label=path` sets the label. SHEET_GROUND=dark draws the
  * sheet on a dark ground for dark shots.

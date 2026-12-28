@@ -6,7 +6,7 @@
  *
  * The bucket is made by its migration (`*_avatars.sql`), applied by hand
  * like every migration here. Until it is, storage answers "Bucket not
- * found": a read is "no photo" (the card draws the initial), a save says
+ * found": a read is "no photo" (their initial is drawn), a save says
  * photos are not on yet, and an account's removal has nothing to take.
  */
 
@@ -24,20 +24,20 @@ import {
 type StorageError = { message?: string; statusCode?: string | number; status?: number } | null | undefined;
 
 /** Storage's answer for a bucket that does not exist (the migration not applied). */
-export function bucketMissing(error: StorageError): boolean {
+function bucketMissing(error: StorageError): boolean {
   return !!error && /bucket not found/i.test(error.message ?? "");
 }
 
 type Listed = { names: string[] } | { missing: true } | { failed: string };
 
 /** The names in one account's folder. */
-export async function listAvatars(db: SupabaseClient, userId: string): Promise<Listed> {
+async function listAvatars(db: SupabaseClient, userId: string): Promise<Listed> {
   const { data, error } = await db.storage.from(AVATAR_BUCKET).list(avatarFolder(userId), { limit: 100 });
   if (error) return bucketMissing(error) ? { missing: true } : { failed: error.message };
   return { names: (data ?? []).map((o) => o.name).filter(Boolean) };
 }
 
-export type SignedAvatar = { url: string } | { none: true } | { failed: string };
+type SignedAvatar = { url: string } | { none: true } | { failed: string };
 
 /** A short-lived link to the account's newest photo, or none. */
 export async function signedAvatar(db: SupabaseClient, userId: string): Promise<SignedAvatar> {
@@ -53,7 +53,23 @@ export async function signedAvatar(db: SupabaseClient, userId: string): Promise<
   return { url: data.signedUrl };
 }
 
-export type PutAvatar = { path: string } | { missing: true } | { failed: string };
+/**
+ * A guest's photo, moved to the account they have signed in to, where that has none
+ * (lib/bring-guest.ts): the one thing kept under somebody's own name and not found by a
+ * row. `back` undoes it. Null where there was nothing to move.
+ */
+export async function bringAvatar(db: SupabaseClient, from: string, to: string): Promise<{ back: () => PromiseLike<unknown> } | { failed: string } | null> {
+  const [theirs, mine] = [await listAvatars(db, from), await listAvatars(db, to)];
+  if ("failed" in theirs) return theirs;
+  if ("failed" in mine) return mine;
+  const name = "names" in theirs ? newestAvatar(theirs.names) : null;
+  if (!name || !("names" in mine) || mine.names.length) return null;
+  const [was, now] = [from, to].map((id) => `${avatarFolder(id)}/${name}`);
+  const { error } = await db.storage.from(AVATAR_BUCKET).move(was, now);
+  return error ? { failed: error.message } : { back: () => db.storage.from(AVATAR_BUCKET).move(now, was) };
+}
+
+type PutAvatar = { path: string } | { missing: true } | { failed: string };
 
 /**
  * A new photo in, then every older one in the folder out, so the folder

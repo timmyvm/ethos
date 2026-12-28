@@ -24,7 +24,7 @@ describe("the disfluency prompt", () => {
    * for watching." onto six seconds of near-silence, where this one
    * returned nothing. More priming gives Whisper more to fall back on
    * when there is no signal, and an invented sentence would pass the
-   * substance gate as a real rep.
+   * substance gate as a real recording.
    */
   it("stays short enough not to hallucinate over silence", () => {
     expect(DISFLUENCY_PROMPT.length).toBeLessThan(120);

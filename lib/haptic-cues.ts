@@ -1,53 +1,41 @@
 /**
- * The glance's haptics, worked out from its sounds (#505, #571, the YAY
- * wave): each sound the glance plays has the moment it is felt as, at
- * the same ms, so a star is felt as its ding plays and its star stamps.
- * The moment's own score then puts each pulse on that sound's hit
- * (lib/haptics.ts). Pure, so the table and the budget are tested without
- * a phone.
+ * What a sound is felt as (#505, #571, the YAY wave): each sound of the score
+ * (lib/score-show.ts) has the moment it is felt as, at the same ms, so a star is
+ * felt as its ding plays and it lands. The moment's own score then puts each pulse
+ * on that sound's hit (lib/haptics.ts). Pure, so the table and the budget are
+ * tested without a phone.
  *
- *   the count passes your line ("line")      lineCross
  *   each star ("star-1" to "-3")             starLand, steps 0 to 2
  *   three stars ("three")                    threeStars
- *   the take's top moment                    bossBeaten, mastered, levelUp, lessonDone,
- *                                            newBest, recordSet, roundWon, comeback
- *   a credited coin ("coin")                 coinsCredited, one per coin
+ *   the number ("ding")                      ding
+ *   the recording's top moment               bossBeaten, newBest, roundWon
+ *   its groove landing                       ding, roundWon, lessonDone, levelUp, mastered
  *
- * Nothing on a loss, in any channel (plan section 4): no near miss, no
- * settle on a take with no star; a take with no star has no sound, so it
- * has no haptic. One top moment, the one the sound picked (`topMoment`).
- * Reduced motion stills the picture only: the haptics keep their sounds'
- * times (the stars at 110, 230 and 350, `glanceCues`), so the stars are
- * still counted in the hand.
+ * Nothing on a loss, in any channel (plan section 4): a recording with no star has
+ * no sound, so it has no haptic. One top moment, the one the sound picked
+ * (`topMoment`).
  */
 
 import { HAPTIC_BUDGET, renderingFor, type Moment } from "./haptics";
-import { coinCues, glanceCues, type GlanceClock, type GlanceWin } from "./sound-recipes";
 
 export type HapticCue = { moment: Moment; atMs: number; slot: string; step?: number };
 
 /** A sound cue as any version of the kit writes it. */
 type SoundCue = { sound: string; atMs: number; slot: string };
 
-/** The moment each sound is felt as. A sound not named here is not felt (a count's ticks). */
+/** The moment each sound is felt as. A sound not named here is not felt (a tick). */
 export const SOUND_HAPTIC: Readonly<Record<string, { moment: Moment; step?: number }>> = {
-  line: { moment: "lineCross" },
   "star-1": { moment: "starLand", step: 0 },
   "star-2": { moment: "starLand", step: 1 },
   "star-3": { moment: "starLand", step: 2 },
   three: { moment: "threeStars" },
   round: { moment: "roundWon" },
-  record: { moment: "recordSet" },
   best: { moment: "newBest" },
   lesson: { moment: "lessonDone" },
   level: { moment: "levelUp" },
   boss: { moment: "bossBeaten" },
   mastered: { moment: "mastered" },
-  coin: { moment: "coinsCredited" },
-  comeback: { moment: "comeback" },
   ding: { moment: "ding" },
-  close: { moment: "ringClose" },
-  pact: { moment: "pactKept" },
   streak: { moment: "streakDay" },
   "streak-best": { moment: "streakBest" },
   "streak-milestone": { moment: "streakMilestone" },
@@ -65,47 +53,11 @@ export function hapticsForCues(cues: readonly SoundCue[]): HapticCue[] {
   return out;
 }
 
-export type GlanceFacts = {
-  /**
-   * The coins the ledger credited on this glance that its sounds do not
-   * already carry (a comeback in the top slot is a sound of its own), and
-   * when the header's "+N" pops: the glance's last land + 300, or the
-   * sync's answer if later (RepResult). Silent on a glance with no star.
-   */
-  coins?: { n: number; atMs: number } | null;
-  /** Read before the plan, now ignored: a near miss, a starless settle and the comeback's own guess are gone (the comeback is the sound's top moment). */
-  score?: number | null;
-  line?: number | null;
-  comeback?: boolean;
-};
-
-/** The transients one cue is felt as, on the glance's clock, through the plugin's score (the old app's calls where a moment has none). */
+/** The transients one cue is felt as, on the score's clock, through the plugin's score (the old app's calls where a moment has none). */
 export function transientsOf(c: HapticCue): { at: number; i: number; s: number; land: boolean }[] {
   const r = renderingFor(c.moment, c.step);
   if (r.score) return r.score.transients.map((t) => ({ at: c.atMs + t.at, i: t.i, s: t.s, land: !!t.land }));
   return r.native.map((s) => ({ at: c.atMs + s.at, i: 0.5, s: 0.5, land: false }));
-}
-
-const countTransients = (cues: readonly HapticCue[]) => cues.reduce((n, c) => n + transientsOf(c).length, 0);
-
-/**
- * Everything the glance is felt as, on its clock: its sounds' moments,
- * then the credited coins. A glance past the budget's 12 taps (three
- * stars, a huge top and a comeback's three coins) feels its trailing
- * coins as one tap on the first ping; the sound still counts each.
- */
-export function glanceHaptics(win: GlanceWin, clock: GlanceClock, facts: GlanceFacts = {}): HapticCue[] {
-  const stars = Math.max(0, Math.min(3, Math.round(win.stars)));
-  if (stars === 0) return [];
-  const out = hapticsForCues(glanceCues(win, clock));
-  const coins = facts.coins;
-  if (coins && coins.n > 0) {
-    const felt = hapticsForCues(coinCues(coins.n, coins.atMs));
-    if (felt.length && countTransients(out) + countTransients(felt) > HAPTIC_BUDGET.perGlance) {
-      out.push({ moment: "coinsCredited", atMs: felt[0].atMs, slot: "coin-1" });
-    } else out.push(...felt);
-  }
-  return out.sort((a, b) => a.atMs - b.atMs);
 }
 
 /**

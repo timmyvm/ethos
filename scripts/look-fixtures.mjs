@@ -4,9 +4,9 @@
  * that makes a browser look like a returning user, and a scored
  * recording for the results screen.
  *
- * Extracted so `scripts/look.mjs` (the camera) and `scripts/strip.mjs`
- * (the frame strips) photograph the SAME app. Two copies of a fixture
- * set is two apps, and the second one drifts.
+ * Extracted so every camera (`scripts/peek.mjs`, and each area's own) and
+ * every gate looks at the SAME app. Two copies of a fixture set is two
+ * apps, and the second one drifts.
  */
 
 // ---- Fixtures: three weeks of practice ------------------------------------
@@ -187,7 +187,7 @@ const xp_events = reps.map((r, i) => ({ amount: 40 + (i % 3) * 15, created_at: r
  * off (no choice: the initial); another shop pose id is bought instead, at
  * its catalog price, and worn.
  *
- *   LOOK_POSE=none node scripts/look.mjs after-bare you
+ *   LOOK_POSE=none node scripts/peek.mjs /you
  */
 export const POSE = process.env.LOOK_POSE ?? "pose_speaking";
 const POSE_PRICE = { pose_speaking: 8, pose_workout: 8, pose_celebrate: 12 };
@@ -234,12 +234,12 @@ const profile = { display_name: "Timothy", premium: false, premium_until: null, 
  *   lapsed              a plan Stripe ended an hour ago whose Premium
  *                       clear has not landed: premium on to the backstop
  *   month1              month 1, as the checkout return lands
- *   drop4               month 4 starting today (the price drop; seed
- *                       LOOK_SEEN=3 so this device last saw month 3)
+ *   drop4               month 4 starting today (the price drop; "3" in
+ *                       ethos.ladder.seen is a device that last saw month 3)
  *
  * The billing API's cancel and resume move the row (billingApiRoute), so
  * a camera walking the manage sheet sees the next state; `resetPlan()`
- * puts it back, and look.mjs calls it for each theme.
+ * puts it back, and every phone begins with it (scripts/phone.mjs).
  */
 export const PLAN_NAME = process.env.LOOK_PLAN ?? "free";
 /* Period ends are Melbourne's calendar (MY, MM, MD, at the top), at
@@ -293,8 +293,6 @@ export function resetPlan(name = PLAN_NAME) {
   profile.premium_until = plan.premium && plan.billing ? until : null;
 }
 resetPlan();
-/** LOOK_SEEN, the last ladder month this device celebrated (ethos.ladder.seen), or null. */
-export const SEEN = process.env.LOOK_SEEN ?? null;
 const streaks = { freezes_equipped: 1 };
 const streak_freezes = [{ used_on: dateOnly(11) }];
 
@@ -302,7 +300,7 @@ const streak_freezes = [{ used_on: dateOnly(11) }];
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
 const exp = Math.floor(Date.now() / 1000) + 3600 * 24;
 const jwt = `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: "u1", aud: "authenticated", role: "authenticated", exp, is_anonymous: false, session_id: "s1" })}.sig`;
-const user = { id: "u1", aud: "authenticated", role: "authenticated", email: "tim@example.com", is_anonymous: false, app_metadata: {}, user_metadata: {}, created_at: iso(30), updated_at: iso(0) };
+const user = { id: "u1", aud: "authenticated", role: "authenticated", email: "tim@example.com", is_anonymous: false, app_metadata: {}, user_metadata: { ai_consent: { v: 1, at: iso(29) } }, created_at: iso(30), updated_at: iso(0) };
 /*
  * LOOK_GUEST=1: the account is one the guest login made
  * (docs/guest-login.md): its own address on the guest domain and the
@@ -313,7 +311,11 @@ if (GUEST) {
   user.email = `guest-${user.id}@guest.speakethos.com`;
   user.app_metadata = { provider: "email", providers: ["email"], guest_login: true };
 }
+/* they have said yes to the two services, as everybody whose recordings are scored has: with no signal it is this that says whether one sends itself (lib/ai-consent.ts `saidYes`) */
 const session = { access_token: jwt, token_type: "bearer", expires_in: 3600 * 24, expires_at: exp, refresh_token: "r1", user };
+/** The same person before they were asked, for a scene that is about being asked: what `phone` or a scene's `set` takes. */
+const unaskedToken = JSON.stringify({ ...session, user: { ...user, user_metadata: {} } });
+export const UNASKED = { "sb-supabase-auth-token": unaskedToken, "sb-supabase.local-auth-token": unaskedToken };
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "GET,POST,PATCH,PUT,DELETE,OPTIONS", "Access-Control-Expose-Headers": "*" };
 const json = (body, status = 200) => ({ status, headers: { ...cors, "Content-Type": "application/json" }, body: JSON.stringify(body) });
 /*
@@ -322,7 +324,7 @@ const json = (body, status = 200) => ({ status, headers: { ...cors, "Content-Typ
  * in. No recordings, no XP, no coins, no lexicon, no freezes; the
  * profile (the name typed in the introduction) and the plan stay.
  *
- *   LOOK_FRESH=1 node scripts/look.mjs before-fresh today lessons
+ *   LOOK_FRESH=1 node scripts/peek.mjs / /games
  */
 export const FRESH = process.env.LOOK_FRESH === "1";
 const TABLES = FRESH
@@ -416,6 +418,7 @@ const sayRep = (n, ago, transcript) => ({
   lesson_id: "h4",
   transcript,
   words: timedWords(transcript),
+  audio_path: `reps/look-say-${n}.webm`,
 });
 export const SAY_REPS = [
   sayRep(1, 2, "I want to talk about habits. Most people think it comes down to motivation. So the thing is, habits compound when nobody's watching. Five minutes a day is enough."),
@@ -465,18 +468,58 @@ export function sayStateRows() {
 }
 
 /**
- * Rows a camera adds to the reps reads (scripts/look-glance.mjs's lesson3:
+ * Rows a camera adds to the reps reads (scripts/look-results.mjs's lesson:
  * the lesson's first two practices, taken earlier today). Empty by
  * default, so every other shot keeps the three weeks it always had.
  */
 export const extraReps = [];
 
 /**
- * Rows a camera puts in the reps table's place (scripts/look-levels.mjs:
+ * Rows a camera puts in the reps table's place (scripts/look-you.mjs:
  * a mix of trait levels and progress the three weeks never reach). Null,
  * the default, keeps the three weeks.
  */
 export const repsMode = { rows: null };
+
+/*
+ * LOOK_LIFE=<n>: somebody who has only ever pressed Talk, `n` recordings in, one or
+ * two a day up to yesterday: the lessons in the order the app gives them, fewer ums
+ * as they go, and the last few with how loud they were (migration 0044). It is the
+ * person Today's record is about (components/home/Today.tsx).
+ *
+ *   LOOK_LIFE=12 node scripts/peek.mjs /
+ *   LOOK_LIFE=12 LOOK_SPOKE=today     one of them earlier today, 31 seconds of it
+ *   LOOK_LIFE=12 LOOK_SPOKE=now       the last one a moment ago
+ *   LOOK_LIFE=12 LOOK_SPOKE=4         nothing for four days
+ */
+const LIFE_ORDER = [
+  ["the-cold-open", "closed-mouth", "the-crutch"], ["the-landing", "inside-or-after", "the-long-one"], ["finish-it", "know-the-landing", "or-rather"],
+  ["room-to-land", "one-gear-down", "change-gear"], ["name-it-once", "short-and-concrete", "second-pass"],
+];
+export function lifeRows(n, spoke = process.env.LOOK_SPOKE ?? "yesterday", now = Date.now()) {
+  /* a camera with a clock of its own is so many whole days from today */
+  const off = Math.round((Date.now() - now) / 86_400_000);
+  let s = 7;
+  const r = () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; };
+  /* two on every seventh day, as people do */
+  const agos = []; let ago = /^\d+$/.test(spoke) ? Number(spoke) : spoke === "yesterday" ? 1 : 0;
+  while (agos.length < n) { agos.push(ago); if (agos.length % 7 === 6 && agos.length < n) agos.push(ago); ago++; }
+  return agos.reverse().map((ago, i) => {
+    /* a skill's nine at a time; every time round after the first in another order */
+    const round = Math.floor(i / 45); const at = i % 45; const skill = LIFE_ORDER[(Math.floor(at / 9) * (round % 2 ? 2 : 1) + round) % 5];
+    const secs = i === n - 1 && spoke === "today" ? 31 : Math.round(44 + r() * 36);
+    const ums = Math.max(0, Math.round(8 * Math.exp(-i / 16) + (r() - 0.6) * 2.6));
+    const quiet = []; for (let t = 5 + r() * 6; t < secs - 4; t += 8 + r() * 12) quiet.push({ t: Math.round(t * 10) / 10, len: Math.round((0.9 + r() * 1.7) * 10) / 10, kind: "pre", verdict: "landing" });
+    const when = spoke === "now" && ago === 0 ? new Date(now - 20_000).toISOString() : dayIso(ago + off, 7);
+    const index = Math.round(612 + 240 * (1 - Math.exp(-i / 60)) + (r() - 0.5) * 14);
+    return {
+      ...reps[i % reps.length], id: `life-${i + 1}`, client_id: `look-life-${i + 1}`, lesson_id: `lesson:${skill[Math.floor((at % 9) / 3)]}:${(at % 3) + 1}`, created_at: when, duration_s: secs,
+      filler_count: ums, fillers: Array.from({ length: ums }, () => ({ word: r() < 0.8 ? "um" : "uh", t: Math.round(r() ** 1.4 * secs * 10) / 10 })).sort((a, b) => a.t - b.t), pauses: quiet, ethos_index: i === 0 ? 612 : index,
+      voice: n - i <= 5 ? Array.from({ length: 48 }, (_, k) => { const t = ((k + 0.5) / 48) * secs; return quiet.some((q) => t > q.t && t < q.t + q.len) ? Math.round(r() * 6) : Math.round(38 + 60 * Math.abs(Math.sin(k * 0.9 + i)) * (0.5 + r() * 0.5)); }) : null,
+    };
+  });
+}
+if (process.env.LOOK_LIFE) repsMode.rows = lifeRows(Number(process.env.LOOK_LIFE));
 
 /*
  * Migration 0037 (#511): every reps row answers with `scorable`,
@@ -580,7 +623,7 @@ export const TODAY_REP = {
  * in lib/games.ts) at 09:12 today, so the free tile reads as spent;
  * gamesMode.hostileUsed files this week's Hostile Q&A take.
  *
- *   LOOK_GAMES=1 node scripts/look.mjs after practice
+ *   LOOK_GAMES=1 node scripts/peek.mjs /games
  */
 export const gamesMode = { on: process.env.LOOK_GAMES === "1", playedToday: false, hostileUsed: false };
 
@@ -653,12 +696,12 @@ function gameRows() {
       round: {
         v: 1, game: "hostile", claimId: "zoos",
         verdict: {
-          held: { score: 72, citedMoment: "kept the claim", improve: "Name the cost." },
-          answered: { score: 64, citedMoment: "answered it", improve: "Shorter." },
-          composed: { score: 70, citedMoment: "steady", improve: "Slow down." },
-          coachLine: "You held it.",
+          held: { score: 72, citedMoment: "“they are the only place a child sees an elephant” stood all the way to the end.", improve: "Say it once more as your last line." },
+          answered: { score: 64, citedMoment: "I asked about the elephant, and you went to “most of them are rescued”.", improve: "Answer for the elephant first. Then the rescued ones." },
+          composed: { score: 70, citedMoment: "“That is fair” bought you a second and a half.", improve: "Take that second without the words in it." },
+          coachLine: "You held the claim. The first answer was about other animals.",
         },
-        questions: [],
+        questions: [{ question: "What does the elephant get out of a child seeing it?", quoted: "a child sees an elephant" }, { question: "Rescued from what, and to where?", quoted: "most of them are rescued" }],
       },
     }
   );
@@ -780,6 +823,12 @@ async function supabase(route) {
       rows = rows.filter((r) => (r.lesson_id ?? "").startsWith("game:"));
     }
   }
+  /* between two dates, both ends in: one gold record's recordings (lib/client-data.ts fetchSaidBetween) */
+  const [since, until] = ["gte.", "lte."].map((op) => url.searchParams.getAll("created_at").find((v) => v.startsWith(op))?.slice(4));
+  if (table === "reps" && since && until) rows = rows.filter((r) => Date.parse(r.created_at) >= Date.parse(since) && Date.parse(r.created_at) <= Date.parse(until));
+  /* and all of them from before one: what came before the newest ninety (fetchRepsBefore) */
+  const before = url.searchParams.get("created_at")?.match(/^lt\.(.+)$/)?.[1];
+  if (table === "reps" && before) rows = rows.filter((r) => Date.parse(r.created_at) < Date.parse(before));
   // PostgREST's order and limit, honoured, so a read for the newest N
   // gets the newest N (fetchReps asks descending and reverses).
   const order = url.searchParams.get("order");
@@ -789,7 +838,9 @@ async function supabase(route) {
     rows = [...rows].sort((a, b) => (a[col] < b[col] ? -sign : a[col] > b[col] ? sign : 0));
   }
   const limit = Number(url.searchParams.get("limit"));
-  if (limit > 0) rows = rows.slice(0, limit);
+  /* and its offset: a read of everything goes a thousand at a time (lib/client-data.ts readAll) */
+  const from = Number(url.searchParams.get("offset")) || 0;
+  if (limit > 0) rows = rows.slice(from, from + limit);
   if (table === "reps") rows = rows.map(schema0037.applied ? withSubstance : withoutSubstance);
   const id = url.searchParams.get("id");
   /* PostgREST's in.(…) on ids (Say it better reads a few recordings' timed words). */
@@ -826,21 +877,21 @@ export async function billingApiRoute(route) {
     const mode = billingMode.checkout;
     if (mode === "slow") {
       await new Promise((r) => setTimeout(r, 15000));
-      return answer({ error: "Checkout didn't open, and nothing was charged. Try again in a minute." }, 502).catch(() => {});
+      return answer({ error: "Checkout didn’t open, and nothing was charged. Try again in a minute." }, 502).catch(() => {});
     }
-    if (mode === "account") return answer({ error: "Premium needs an account. Make one and everything you've practised stays.", needsAccount: true }, 403);
-    if (mode === "error") return answer({ error: "Checkout didn't open, and nothing was charged. Try again in a minute." }, 502);
+    if (mode === "account") return answer({ error: "Premium needs an account. Make one and everything you’ve practised stays.", needsAccount: true }, 403);
+    if (mode === "error") return answer({ error: "Checkout didn’t open, and nothing was charged. Try again in a minute." }, 502);
     if (mode === "manage") return answer({ manage: true });
     return answer({ url: "https://checkout.stripe.test/c/pay/cs_look" });
   }
   if (name === "portal") return answer({ url: "https://billing.stripe.test/p/session/look" });
   if (name === "sync") {
-    if (billingMode.sync === "fail") return answer({ error: "Your plan didn't load. Try again in a minute." }, 502);
+    if (billingMode.sync === "fail") return answer({ error: "Your plan didn’t load. Try again in a minute." }, 502);
     return answer({ billing: plan.billing, premium: plan.premium });
   }
   if (name === "cancel" || name === "resume") {
     const row = plan.billing;
-    if (!row) return answer({ error: "There's no plan on this account." }, 404);
+    if (!row) return answer({ error: "There’s no plan on this account." }, 404);
     const ending = name === "cancel";
     // As lib/billing.ts cancelPlan: a declined plan ends now, Premium with it.
     if (ending && (row.status === "past_due" || row.status === "unpaid")) {
@@ -872,7 +923,7 @@ export async function billingApiRoute(route) {
  * pose (D52, lib/rewards `celebrates`) has a shot. Without it the
  * recording is two stars, three over the last, under the best, and
  * Demos speaks.
- *   LOOK_BEST=1 node scripts/look.mjs best rep-results
+ *   LOOK_BEST=1 node scripts/look-testers.mjs best results-plain
  */
 export const BEST = process.env.LOOK_BEST === "1";
 /*

@@ -78,6 +78,7 @@ vi.mock("./supabase-browser", () => ({
 }));
 vi.mock("./held", () => ({ forgetProfile: () => {} }));
 
+import { bought, told } from "./bought";
 import {
   PREMIUM_PRODUCT_ID,
   INTRO_READ_TIMEOUT_MS,
@@ -688,6 +689,28 @@ describe("the shell's part (startStore)", () => {
     for (let i = 0; i < 10; i++) await flush();
     expect(posted.at(-1)?.body.transactions).toEqual(["jws.2000000011"]);
     expect(finished()).toContain("2000000011");
+  });
+
+  /* The app closed, or the phone offline, before our server heard of it: the trial has begun all the same, and turns into money. */
+  it("owes a trial it confirms to whoever has the app open (lib/bought.ts), and never a renewal, a paid plan or one that is not on", async () => {
+    const owedBy = async (how: "left from last time" | "handed over", body: Record<string, unknown>) => {
+      told();
+      store.clear();
+      resetStoreForTests();
+      answers = [{ status: 200, body }];
+      h.state.unfinished = how === "left from last time" ? [h.tx("2000000009")] : [];
+      startStore();
+      for (let i = 0; i < 10; i++) await flush();
+      if (how === "handed over") h.state.listener?.(h.tx("2000000011"));
+      for (let i = 0; i < 10; i++) await flush();
+      return bought()?.out ?? null;
+    };
+    for (const how of ["left from last time", "handed over"] as const) {
+      expect(await owedBy(how, { premium: true, trial: FREE_TRIAL }), how).toEqual({ status: "on", trial: FREE_TRIAL });
+      expect(await owedBy(how, { premium: true, trial: { ...FREE_TRIAL, offer: "none" } }), how).toBeNull();
+      expect(await owedBy(how, { premium: true }), how).toBeNull();
+      expect(await owedBy(how, { premium: false, trial: FREE_TRIAL }), how).toBeNull();
+    }
   });
 
   it("checks once a day, and starts once", async () => {

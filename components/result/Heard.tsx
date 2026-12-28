@@ -1,0 +1,130 @@
+"use client";
+
+/**
+ * What he heard, one thing of it. What to do next time is the title, as tomorrow's recorder will say
+ * it, and under it they can hear why: themselves, and then the same few seconds without the um. The two
+ * of them can be sent to a friend, where the phone has a sheet for that (./use-without.ts). He
+ * stands on the key and listens too. Nothing plays by itself.
+ *
+ * Where there was nothing to do about it that is the page, and he is as tall as it is. And where they
+ * said a phrase they had saved, nothing else is on it.
+ *
+ * What it is about is lib/heard.ts, the second sound is lib/result-cut.ts, and the two of them are
+ * the app's own `Player` (components/press/Player.tsx).
+ */
+
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Demos, type DemosHandle } from "@/components/demos/Demos";
+import { Foot, Go } from "@/components/press/Flow";
+import { Key } from "@/components/press/Key";
+import { Player, useRecording, useTakeSound } from "@/components/press/Player";
+import type { TakeAudio } from "@/components/TakeAudio";
+import { hapticAt } from "@/lib/haptics";
+import { youAt, type Heard as Says, type HeardPart } from "@/lib/heard";
+import { partOf, type PlayedWord } from "@/lib/player-line";
+import { QUIET_S, type Stretch } from "@/lib/result-cut";
+import type { SaidPiece } from "@/lib/said";
+import { playSound } from "@/lib/sound";
+import { curly } from "@/lib/typeset";
+import { sendFile } from "./send-it";
+import { sendsSound, type Without } from "./use-without";
+
+/** When their better words are up: he is, too. */
+const PROOF_MS = 320;
+
+interface Played { seconds: number; words: PlayedWord[]; ums: number[]; quiets: { at: number; len: number }[] }
+
+/** A piece out of the middle of a longer sentence says so at the end it was cut from: it is their words, and they did not stop there. */
+function cutOut(words: readonly PlayedWord[]): PlayedWord[] {
+  const said = (w: PlayedWord) => w.kind !== "um" && w.kind !== "quiet";
+  const last = words.length - 1;
+  return words.map((w, i) => {
+    if (!said(w)) return w;
+    const from = i === 0 && /^\p{Ll}/u.test(w.text) ? "…" : "", to = i === last && !/[.!?…]["”’)]*$/.test(w.text) ? "…" : "";
+    return from || to ? { ...w, text: `${from}${to ? w.text.replace(/[,;:]+$/, "") : w.text}${to}` } : w;
+  });
+}
+
+/** Shorter than this is no pause: the sentence runs on. */
+const SEEN_S = 0.3;
+/** The same few seconds, with the quiet where the um was: every word after it is said that much sooner or later. `cut` is the um, and `out` what was left out with it. Where it is a pause that goes, the words close up over it; where one comes, it is there with its seconds in it. */
+function quietThere(all: Played, cut: Stretch, out: Stretch, quiet: number): Played {
+  const by = quiet - (out.until - out.from), gone = (t: number) => t >= cut.from - 0.08 && t < cut.until - 0.02;
+  const move = (t: number) => (t >= cut.until - 0.05 ? t + by : t);
+  const words = all.words.filter((w) => !gone(w.at)).map((w) => ({ ...w, at: move(w.at) }));
+  const seen = quiet >= SEEN_S ? [{ at: out.from, len: quiet }] : [];
+  const i = words.findIndex((w) => w.at > cut.from);
+  if (seen.length) words.splice(i < 0 ? words.length : i, 0, { text: "", ...seen[0], kind: "quiet" });
+  return { seconds: all.seconds + by, words, ums: all.ums.filter((t) => !gone(t)).map(move), quiets: [...all.quiets.filter((q) => !gone(q.at)).map((q) => ({ ...q, at: move(q.at) })), ...seen] };
+}
+
+export function Heard({ heard, take, pieces, fillers, pauses, without, onSeen, busy = false, go, under = null }: {
+  heard: Says;
+  take: TakeAudio;
+  /** all of what they said, with its times (lib/said.ts): each sound has the words of it under it */
+  pieces: readonly SaidPiece[];
+  fillers: readonly { t: number }[];
+  pauses: readonly { t: number; len: number }[];
+  /** the same without the um, made already or on its way (./use-without.ts) */
+  without: Without;
+  /** the screen is up: what it proves is spent now, and not before */
+  onSeen?: () => void;
+  /** the next screen is on its way */
+  busy?: boolean;
+  go: { label: string; onClick: () => void };
+  under?: ReactNode;
+}) {
+  const { kind, title, better, struck, part, other } = heard;
+  const head = useRef<HTMLHeadingElement>(null);
+  const him = useRef<DemosHandle>(null);
+  useEffect(() => {
+    head.current?.focus({ preventScroll: true });
+    onSeen?.();
+    if (kind !== "said") return;
+    /* the hand won, on the frame it is up */
+    const ring = playSound("round", { delayS: PROOF_MS / 1000 });
+    const off = hapticAt("roundWon", PROOF_MS);
+    return () => { ring?.drop(); off(); };
+    // Once, as it opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const plays = part !== null && take.playable;
+  const alone = !plays && kind === "well";
+  return (
+    <>
+      <div data-heard={kind} data-alone={alone ? "" : undefined} className="heard">
+        <div className="heard-words">
+          <h1 ref={head} tabIndex={-1} className={`${kind === "word" ? "heard-word" : "heard-title"} outline-none!`}>{curly(title)}</h1>
+          {better ? <p className="heard-better rise">{curly(better)}</p> : null}
+          {struck ? <p className="heard-struck"><s>{curly(struck)}</s></p> : null}
+          {heard.under ? <p className="heard-under">{curly(heard.under)}</p> : null}
+          {plays ? <Sounds part={part} other={without.off ? null : other} take={take} pieces={pieces} fillers={fillers} pauses={pauses} without={without} onHeard={() => him.current?.beat("nod")} /> : null}
+        </div>
+        <div className="heard-room"><span className="heard-him"><Demos ref={him} pose={kind === "said" ? "celebrate" : kind === "well" ? "pleased" : "listen"} size="100%" /></span></div>
+      </div>
+      <Foot>{busy ? <Key busy>{go.label}</Key> : <Go onClick={go.onClick}>{go.label}</Go>}{under}</Foot>
+    </>
+  );
+}
+
+function Sounds({ part, other, take, pieces, fillers, pauses, without, onHeard }: { part: HeardPart; other: string | null; take: TakeAudio; pieces: readonly SaidPiece[]; fillers: readonly { t: number }[]; pauses: readonly { t: number; len: number }[]; without: Without; /** they have heard the second of them to its end */ onHeard: () => void }) {
+  /* a pause that is still going as it stops is not between two of the words they can read */
+  const first = useMemo(() => { const whole = (p: { t: number; len: number }) => p.t + p.len < part.until; const all = partOf({ from: part.from, until: part.until, pieces, fillers, pauses: pauses.filter(whole), chips: whole }); return { ...all, words: cutOut(all.words) }; }, [part, pieces, fillers, pauses]);
+  const { cut } = part, out = without.cut ?? cut;
+  const second = useMemo(() => { const here = (s: Stretch) => ({ from: s.from - part.from, until: s.until - part.from }); return cut && out ? quietThere(first, here(cut), here(out), part.quiet ?? QUIET_S) : null; }, [first, cut, out, part]);
+  const mine = useTakeSound(take, first.seconds, { from: part.from, until: part.until });
+  const then = useRecording(second ? without.link : null, second?.seconds ?? 0);
+  /* stopped by itself, at the end of it */
+  const was = useRef(false);
+  useEffect(() => { if (was.current && !then.on && !then.failed && then.at() < 0.01) onHeard(); was.current = then.on; }, [then, onHeard]);
+  const long = Math.max(first.seconds, second?.seconds ?? 0);
+  /* it has its place from the start, and waits there with its three dots if the file is still being made */
+  const [sends] = useState(sendsSound);
+  return (
+    <div className="heard-sounds">
+      <Player sound={mine} title={youAt(part)} words={first.words} ums={first.ums} quiets={first.quiets} over={long} />
+      {other && second ? <Player sound={then} title={other} words={second.words} ums={second.ums} quiets={second.quiets} over={long} /> : null}
+      {sends && other && second ? <Key tone="plain" size="s" className="heard-send" busy={!without.both} data-send-both="" onClick={() => { if (without.both) sendFile(without.both); }}>Send both</Key> : null}
+    </div>
+  );
+}

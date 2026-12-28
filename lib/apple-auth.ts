@@ -16,6 +16,9 @@
  *     into the identity token, and the raw one to Supabase
  *     (`signInWithIdToken`, or `linkIdentity` for a guest on sign-up, as
  *     Google's link does in lib/auth.ts, so its recordings stay its own).
+ *     An Apple Account that has Ethos already is signed in to there and
+ *     then, with the token it has just given: it is what they meant (#414),
+ *     and what they recorded goes with them (lib/bring.ts).
  *   - The authorization code goes to /api/auth/apple/token right after,
  *     so the account can be revoked at Apple when it is deleted. It is
  *     single use and lasts five minutes. Without the server's Sign in
@@ -24,7 +27,7 @@
  *   - The name Apple gives on the first authorization is saved to the
  *     account (`full_name`, `given_name`), to `profiles.display_name`
  *     when that is empty, and to the introduction's answer when it has
- *     none, so the introduction never asks for it (4.8; `storedAppleName`).
+ *     none, so nothing here asks for it again (4.8).
  *   - Nothing here throws: a cancel gives the button back, and every
  *     other failure is a line for the person (lib/auth.ts `APPLE_LINES`).
  *
@@ -39,7 +42,6 @@ import { cleanName, readOnboarding, writeOnboarding } from "./answers";
 import { updateDisplayName } from "./client-data";
 import { isNativeApp } from "./native";
 import { supabaseBrowser } from "./supabase-browser";
-import { carryTesting, testerCarryToken } from "./tester-client";
 
 /** Ethos's plugin on the bridge: the Swift class's `jsName` (EthosNativePlugin.swift). */
 export const APPLE_PLUGIN = "EthosNative";
@@ -47,22 +49,17 @@ export const APPLE_PLUGIN = "EthosNative";
 /** The same two doors Google has (lib/auth.ts `signInWithGoogle`). */
 export type AppleMode = "signup" | "signin";
 
-export type AppleSignInResult =
+type AppleSignInResult =
   /**
    * In: a session on this page. `linked` when a guest's account took the
-   * Apple identity; `named` when the account has a name from Apple;
-   * `fresh` when the account was made by this sign-in (lib/auth.ts
-   * `freshAccount`), which is what the landing says.
+   * Apple identity; `fresh` when the account was made by this sign-in
+   * (lib/auth.ts `freshAccount`), which is what the landing says.
    */
-  | { status: "signedIn"; linked: boolean; named: boolean; fresh: boolean }
+  | { status: "signedIn"; linked: boolean; fresh: boolean }
   /** The person closed Apple's sheet: the button comes back, nothing is said. */
   | { status: "cancelled" }
-  /**
-   * Shown to the person as it is (plain, never blaming). `taken`: the
-   * Apple Account is another Ethos account's way in, so the next tap
-   * signs in to it rather than linking again.
-   */
-  | { status: "failed"; error: string; taken?: boolean }
+  /** Shown to the person as it is (plain, never blaming). */
+  | { status: "failed"; error: string }
   /** No Sign in with Apple here: the web, an older build, or fallback A. */
   | { status: "unavailable" };
 
@@ -202,7 +199,7 @@ export async function sha256Hex(s: string): Promise<string> {
 /* ------------------------------------------------------------------ */
 
 /** What Apple's sheet gave, with the raw nonce its token was made for. */
-export interface AppleCredential {
+interface AppleCredential {
   identityToken: string;
   authorizationCode: string | null;
   /** The raw nonce: Supabase hashes it and checks it against the token. */
@@ -211,7 +208,7 @@ export interface AppleCredential {
   familyName: string | null;
 }
 
-export type CredentialResult =
+type CredentialResult =
   | { status: "ok"; credential: AppleCredential }
   | { status: "cancelled" }
   | { status: "failed"; error: string }
@@ -223,11 +220,11 @@ export function pluginLine(code: unknown): string | null {
     case "apple_unknown":
       /* 1000: a phone signed out of its Apple Account, or (on TestFlight)
          the entitlement lost in signing (design.md B4). */
-      return "Apple didn't sign you in. Check this iPhone is signed in to an Apple Account in Settings, then try again.";
+      return "Apple didn’t sign you in. Check this iPhone is signed in to an Apple Account in Settings, then try again.";
     case "apple_not_interactive":
     case "apple_no_window":
       /* Settings' Link Google says "Google didn't open. Try again." (#570). */
-      return "Sign in with Apple didn't open. Try again.";
+      return "Sign in with Apple didn’t open. Try again.";
     case "apple_busy":
       /* A second tap while the sheet is up: the first one is still going. */
       return null;
@@ -237,7 +234,7 @@ export function pluginLine(code: unknown): string | null {
 }
 
 /** Apple's sheet, once: the hashed nonce in, the token and the name out. */
-export async function appleCredential(): Promise<CredentialResult> {
+async function appleCredential(): Promise<CredentialResult> {
   if (!(await appleSignInAvailable())) return { status: "unavailable" };
   const nonce = rawNonce();
   let answer: AppleAnswer;
@@ -271,10 +268,10 @@ export async function appleCredential(): Promise<CredentialResult> {
 /* ------------------------------------------------------------------ */
 
 /** How long the page waits on each of the two writes after signing in before it goes on. */
-export const AFTER_APPLE_CAP_MS = 3000;
+const AFTER_APPLE_CAP_MS = 3000;
 
 /** The authorization code, to the server that keeps it for the revoke at deletion (design.md B7). */
-export async function postAppleCode(code: string | null, accessToken: string | null | undefined): Promise<boolean> {
+async function postAppleCode(code: string | null, accessToken: string | null | undefined): Promise<boolean> {
   if (!code || !accessToken) return false;
   try {
     const res = await fetch("/api/auth/apple/token", {
@@ -303,7 +300,7 @@ export function appleNames(c: Pick<AppleCredential, "givenName" | "familyName">)
  * and as the introduction's answer when it has none. Nothing given,
  * nothing written. Each write is the account's own (RLS).
  */
-export async function saveAppleName(c: Pick<AppleCredential, "givenName" | "familyName">): Promise<boolean> {
+async function saveAppleName(c: Pick<AppleCredential, "givenName" | "familyName">): Promise<boolean> {
   const { given, full } = appleNames(c);
   if (!given && !full) return false;
   const db = supabaseBrowser();
@@ -323,7 +320,8 @@ export async function saveAppleName(c: Pick<AppleCredential, "givenName" | "fami
     const held = cleanName((data as { display_name?: unknown } | null)?.display_name);
     if (!held) await updateDisplayName(given).catch(() => false);
     const local = readOnboarding();
-    if (!local.answers.name) writeOnboarding({ answers: { ...local.answers, name: given } });
+    /* A copy, and never owed: the account has a name, its own or this one. */
+    if (!local.answers.name) writeOnboarding({ answers: { ...local.answers, name: held ?? given }, synced: local.synced });
   }
   return true;
 }
@@ -346,98 +344,34 @@ async function afterApple(c: AppleCredential, accessToken: string | null | undef
 type AuthErr = { message?: string; code?: string; status?: number } | null | undefined;
 
 /** The line for an auth server error on Apple's token, and whether the Apple Account is taken. */
-export function appleAuthError(error: AuthErr): { error: string; taken: boolean } {
+function appleAuthError(error: AuthErr): { error: string; taken: boolean } {
   const text = `${error?.code ?? ""} ${error?.message ?? ""}`;
   const line = humanise(text, "apple");
   return { error: line, taken: line === APPLE_LINES.taken };
 }
 
-/** The parts of an auth user the name check reads (Supabase's `User`). */
-export interface AppleUser {
-  is_anonymous?: boolean | null;
-  identities?: { provider?: string | null }[] | null;
-  app_metadata?: { provider?: string | null; providers?: unknown } | null;
-  user_metadata?: Record<string, unknown> | null;
-}
-
-/** Apple is one of this account's ways in. */
-export function hasApple(user: AppleUser | null | undefined): boolean {
-  if (!user) return false;
-  if ((user.identities ?? []).some((i) => i?.provider === "apple")) return true;
-  const listed = user.app_metadata?.providers;
-  return user.app_metadata?.provider === "apple" || (Array.isArray(listed) && listed.includes("apple"));
-}
-
-/**
- * The name Apple gave this account, or null: an account that signs in
- * with Apple, with a given name (or a full name's first word) on it.
- * The introduction skips its name question for it (4.8, [SIWA-NAME]).
- */
-export function appleNameOf(user: AppleUser | null | undefined): string | null {
-  if (!user || user.is_anonymous || !hasApple(user)) return null;
-  const meta = user.user_metadata ?? {};
-  const given = cleanName(meta.given_name);
-  if (given) return given;
-  const full = typeof meta.full_name === "string" ? meta.full_name.trim().split(/\s+/)[0] : null;
-  return cleanName(full);
-}
-
-/** Supabase-js keeps its session under `sb-<project-ref>-auth-token`. */
-const SB_SESSION = /^sb-.+-auth-token$/;
-
-/**
- * `appleNameOf` for the session this browser holds, read from storage
- * before paint, with no call (lib/onboarding.ts `storedAccount` reads it
- * the same way).
- */
-export function storedAppleName(): string | null {
-  if (typeof localStorage === "undefined") return null;
-  try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (!k || !SB_SESSION.test(k)) continue;
-      const raw = localStorage.getItem(k);
-      if (!raw) continue;
-      const s = JSON.parse(raw) as { user?: AppleUser | null };
-      const name = appleNameOf(s?.user);
-      if (name) return name;
-    }
-  } catch {}
-  return null;
-}
-
 /** Sign in, or sign up, with Apple. The caller then lands where Google's return lands (`landAfterAuth`). */
-export async function signInWithApple(mode: AppleMode, next?: string | null): Promise<AppleSignInResult> {
-  void next;
+export async function signInWithApple(mode: AppleMode): Promise<AppleSignInResult> {
   try {
     const db = supabaseBrowser();
-    if (!db) return { status: "failed", error: "Accounts aren't configured yet." };
+    if (!db) return { status: "failed", error: "Accounts aren’t configured yet." };
     if (!(await appleSignInAvailable())) return { status: "unavailable" };
     /* A guest's sign-up keeps its user, as Google's does: decided before
-       the sheet, from the session this page holds. */
-    const { data: held } = await db.auth.getSession().catch(() => ({ data: { session: null } }));
+       the sheet, from the session this page holds. One that cannot be read is
+       not nobody, and a plain sign-in would be written over it. */
+    const { data: held, error: unread } = await db.auth.getSession();
+    if (unread) return { status: "failed", error: humanise(unread) };
     const link = mode === "signup" && held.session?.user?.is_anonymous === true;
     const sheet = await appleCredential();
     if (sheet.status !== "ok") return sheet;
     const c = sheet.credential;
 
-    let signed: { user: AppleUser & { created_at?: string; identities?: { created_at?: string; provider?: string | null }[] | null } | null; access: string | null };
-    if (link) {
-      const { data, error } = await db.auth.linkIdentity({ provider: "apple", token: c.identityToken, nonce: c.nonce });
-      if (error) return { status: "failed", ...appleAuthError(error) };
-      signed = { user: data.user, access: data.session?.access_token ?? null };
-    } else {
-      /* A phone that joined testing on its guest session takes that
-         testing into the account (lib/auth.ts `passwordSignIn`). */
-      const carry = await testerCarryToken();
-      const { data, error } = await db.auth.signInWithIdToken({ provider: "apple", token: c.identityToken, nonce: c.nonce });
-      if (error) return { status: "failed", ...appleAuthError(error) };
-      signed = { user: data.user, access: data.session?.access_token ?? null };
-      await carryTesting(carry).catch(() => false);
-    }
-    await afterApple(c, signed.access);
-    const named = !!appleNames(c).given || !!appleNameOf(signed.user);
-    return { status: "signedIn", linked: link, named, fresh: freshAccount(signed.user) };
+    const linked = link ? await db.auth.linkIdentity({ provider: "apple", token: c.identityToken, nonce: c.nonce }) : null;
+    const taken = !!linked?.error && appleAuthError(linked.error).taken;
+    const { data, error } = linked && !taken ? linked : await db.auth.signInWithIdToken({ provider: "apple", token: c.identityToken, nonce: c.nonce });
+    if (error) return { status: "failed", error: appleAuthError(error).error };
+    await afterApple(c, data.session?.access_token);
+    return { status: "signedIn", linked: link && !taken, fresh: freshAccount(data.user) };
   } catch {
     return { status: "failed", error: APPLE_LINES.failed };
   }
@@ -453,8 +387,9 @@ export async function linkAppleToAccount(): Promise<
 > {
   try {
     const db = supabaseBrowser();
-    if (!db) return { status: "failed", error: "Accounts aren't configured yet." };
-    const { data: held } = await db.auth.getSession().catch(() => ({ data: { session: null } }));
+    if (!db) return { status: "failed", error: "Accounts aren’t configured yet." };
+    const { data: held, error: unread } = await db.auth.getSession();
+    if (unread) return { status: "failed", error: humanise(unread) };
     if (!held.session || held.session.user.is_anonymous) return { status: "failed", error: "Sign in first." };
     const sheet = await appleCredential();
     if (sheet.status !== "ok") return sheet;
@@ -463,7 +398,7 @@ export async function linkAppleToAccount(): Promise<
     if (error) {
       const { error: line, taken } = appleAuthError(error);
       if (taken) return { status: "failed", error: "That Apple Account has its own Ethos account. Nothing changed on this one." };
-      if (line === APPLE_LINES.manualLinking) return { status: "failed", error: "Ethos can't link Apple yet." };
+      if (line === APPLE_LINES.manualLinking) return { status: "failed", error: "Ethos can’t link Apple yet." };
       return { status: "failed", error: line };
     }
     await afterApple(c, data.session?.access_token ?? held.session.access_token);

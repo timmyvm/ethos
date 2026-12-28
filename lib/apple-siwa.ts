@@ -97,7 +97,7 @@ export function clientSecret(config: SiwaConfig, now: Date = new Date()): string
   return `${input}.${b64url(signature)}`;
 }
 
-export interface SiwaDeps {
+interface SiwaDeps {
   fetch?: typeof fetch;
   now?: () => Date;
 }
@@ -239,7 +239,7 @@ export async function storeAppleToken(
   if (error) throw new Error(`apple token write failed: ${error.message}`);
 }
 
-export type RevokeOutcome = "revoked" | "none" | "failed" | "unconfigured";
+type RevokeOutcome = "revoked" | "none" | "failed" | "unconfigured";
 
 /**
  * Account deletion's Apple step, before the account goes (design.md B7

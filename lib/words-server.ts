@@ -64,7 +64,7 @@ export function forgetWordsForTests() {
  * before it decides. Structured outputs take `enum` but not item counts
  * or lengths, so lib/words.ts cleanAnswer holds those.
  */
-export const WORDS_SCHEMA = {
+const WORDS_SCHEMA = {
   type: "object" as const,
   properties: {
     replaces: {
@@ -202,7 +202,7 @@ Sentence: "I've been running for ⟦three⟧ years now."
  * stands: any ⟦ or ⟧ already in the transcript becomes a bracket first,
  * one character for one, so the place does not move.
  */
-export function markWord(ask: WordAsk): string {
+function markWord(ask: WordAsk): string {
   const sentence = (ask.sentence || ask.word).replace(/⟦/g, "(").replace(/⟧/g, ")");
   const at = ask.sentence ? ask.at : 0;
   const end = at + ask.word.length;

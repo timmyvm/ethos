@@ -1,5 +1,7 @@
 # Premium sheet v2 (app only): the plan
 
+> Written for the look before 23 December 2026. DESIGN.md is the one to follow. The sheet it planned was drawn again: components/premium/, and STATE.md, section 7.
+
 Written 15 Dec 2026 from three read-only reports (the code map, the Apple rules report, the copy and design draft), then revised the same day after a review of 26 findings (where it departs from them: Review notes, at the end). No code was changed to write it. Every code claim cites file:line as of branch `claude/compassionate-ptolemy-xp1v8x`; every Apple claim cites a URL. "Unknown" means nobody could find it.
 
 ## 0. Summary

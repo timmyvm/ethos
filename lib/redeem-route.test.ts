@@ -66,7 +66,7 @@ describe("POST /api/redeem from the app", () => {
   it("refuses the shell's agent first: no session read, no guess spent, nothing written", async () => {
     const out = await call(SHELL);
     expect(out.status).toBe(403);
-    expect(out.body.error).toBe("Codes can't be used in the app.");
+    expect(out.body.error).toBe("Codes can’t be used in the app.");
     expect(getUserFromAuthHeader).not.toHaveBeenCalled();
     expect(h.limits).toEqual([]);
     expect(h.writes).toEqual([]);

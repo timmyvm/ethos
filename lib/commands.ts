@@ -1,9 +1,9 @@
 /**
  * The command menu's list (#438): every page and action a keyboard can
  * reach by name. ⌘K (Ctrl K off a Mac) opens it; a few letters find a
- * lesson, a trait, a setting; Enter goes. The five tabs also answer to
- * the digits 1 to 5, in the bar's own order, from any screen that shows
- * the bar.
+ * lesson, a trait, a setting; Enter goes. The tabs also answer to the
+ * digits 1 to 4, in the bar's own order, from any screen that shows the
+ * bar.
  *
  * Pure data and pure functions, so the list, its search and its rules
  * are tested without a browser (lib/commands.test.ts). The sheet is
@@ -13,9 +13,10 @@
 import { LESSONS } from "@/content/lessons";
 import { TRAIT, TRAITS, type TraitId } from "@/content/traits";
 import type { Theme } from "./prefs";
+import { MENU, UPLOAD_ROW } from "./games-menu";
 import { TAB_HREFS } from "./tabs";
 
-export type CommandGroup = "Start" | "Go to" | "Lessons" | "Traits" | "Practice" | "Appearance" | "About Ethos";
+type CommandGroup = "Start" | "Go to" | "Lessons" | "Skills" | "Games" | "Appearance" | "About Ethos";
 
 export interface Command {
   id: string;
@@ -25,26 +26,20 @@ export interface Command {
   href?: string;
   /** What it does instead of going somewhere. */
   theme?: Theme;
-  /** Today's own practice, from the log this visit holds (lib/home.ts `todayHref`). */
+  /** What the record on Today would start, from what this phone holds (lib/today-here.ts). */
   today?: true;
   /** The key that does it from any screen with the tab bar, never over a field. */
   key?: string;
-  /** The trait a lesson or a trait row wears. */
-  trait?: TraitId;
   /** Words it also answers to, never shown. */
   also?: string;
 }
 
 /** The tabs, in the bar's order, as the bar names them (components/Nav.tsx; a test holds the two together). */
-export const TAB_LABELS = ["Today", "Lessons", "Practice", "Log", "You"] as const;
+export const TAB_LABELS = ["Today", "Games", "Log", "You"] as const;
 
-/**
- * The words a trait answered to before its one name, still found, never
- * shown (#502: Sentence restarts was Restarts on its card, Restart
- * control on its score and Self-corrections on its level).
- */
-export const TRAIT_ALSO: Partial<Record<TraitId, string>> = {
-  repairs: "restarts restart control self corrections false starts start over",
+/** The words a skill has answered to before, and the ones people would type for it: found, never shown. */
+const TRAIT_ALSO: Partial<Record<TraitId, string>> = {
+  repairs: "sentence restart control self corrections false starts start over",
 };
 
 const tabs: Command[] = TAB_HREFS.map((href, i) => ({
@@ -53,17 +48,23 @@ const tabs: Command[] = TAB_HREFS.map((href, i) => ({
   group: "Go to",
   href,
   key: String(i + 1),
-  also: ["home", "", "games", "history recordings", "profile account me"][i],
+  also: ["home the record talk", "practice", "history recordings", "profile account me"][i],
 }));
 
+/** The four places, which are always there to go to: what stands under a search that found nothing. */
+export const TAB_COMMANDS: readonly Command[] = tabs;
+
 export const COMMANDS: readonly Command[] = [
-  { id: "today", title: "Start today's practice", group: "Start", today: true, also: "record speak" },
+  { id: "today", title: "Talk for a minute", group: "Start", today: true, also: "record speak" },
   ...tabs,
-  { id: "go:settings", title: "Settings", group: "Go to", href: "/settings", also: "preferences privacy data help" },
+  /* All fifteen, in the sheet under the record. */
+  { id: "go:lessons", title: "Lessons", group: "Go to", href: "/lessons", also: "skills" },
+  { id: "go:settings", title: "Settings", group: "Go to", href: "/settings", also: "preferences sound buzz vibrate think time privacy data help" },
   /* Settings' two most-wanted pages, each its own door since #479. */
-  { id: "go:notifications", title: "Notifications", group: "Go to", href: "/settings/notifications", also: "reminder quiet hours" },
-  { id: "go:account", title: "Account", group: "Go to", href: "/settings/account", also: "email password google sign out" },
-  { id: "go:shop", title: "Shop", group: "Go to", href: "/shop", also: "coins poses freeze" },
+  { id: "go:notifications", title: "Reminder", group: "Go to", href: "/settings/notifications", also: "notifications quiet hours knock" },
+  { id: "go:account", title: "Your account", group: "Go to", href: "/settings/account", also: "profile name picture photo email password apple google sign out delete" },
+  { id: "go:plan", title: "Plan", group: "Go to", href: "/settings/plan", also: "premium price cancel subscription" },
+  { id: "go:shop", title: "Shop", group: "Go to", href: "/shop", also: "coins poses day off freeze" },
   { id: "go:say", title: "Say it better", group: "Go to", href: "/say", also: "your words saved swaps better phrases test" },
   ...LESSONS.map(
     (l): Command => ({
@@ -71,7 +72,6 @@ export const COMMANDS: readonly Command[] = [
       title: l.title,
       group: "Lessons",
       href: `/lessons/${l.id}`,
-      trait: l.trait,
       also: [TRAIT[l.trait].name, TRAIT_ALSO[l.trait]].filter(Boolean).join(" "),
     })
   ),
@@ -79,15 +79,19 @@ export const COMMANDS: readonly Command[] = [
     (t): Command => ({
       id: `trait:${t.id}`,
       title: t.name,
-      group: "Traits",
+      group: "Skills",
       href: `/practice/${t.id}`,
-      trait: t.id,
       ...(TRAIT_ALSO[t.id] ? { also: TRAIT_ALSO[t.id] } : {}),
     })
   ),
-  { id: "practice:boss", title: "Weekly boss", group: "Practice", href: "/boss", also: "cold topic read explain" },
-  { id: "practice:hostile", title: "Hostile Q&A", group: "Practice", href: "/hostile", also: "questions claim interrogation" },
-  { id: "practice:upload", title: "Upload a recording", group: "Practice", href: "/upload", also: "file meeting" },
+  { id: "practice:boss", title: "Weekly boss", group: "Games", href: "/boss", also: "cold topic read explain" },
+  /* By the names Games gives them. That page knows their level, which is free today and what Premium opens, so it is where they go. */
+  { id: "game:qa", title: MENU.qa.name, group: "Games", href: "/games", also: "questions pause" },
+  { id: "practice:hostile", title: MENU.hostile.name, group: "Games", href: "/hostile", also: "questions claim interrogation" },
+  { id: "practice:pen", title: MENU.room.name, group: "Games", href: "/interview", also: "practice interview job" },
+  { id: "game:interview", title: MENU.interview.name, group: "Games", href: "/games", also: "job questions" },
+  { id: "game:rush", title: MENU.rush.name, group: "Games", href: "/games", also: "clock countdown fast" },
+  { id: "practice:upload", title: UPLOAD_ROW, group: "Games", href: "/upload", also: "upload file meeting" },
   { id: "theme:system", title: "Theme: System", group: "Appearance", theme: "system", also: "appearance auto" },
   { id: "theme:light", title: "Theme: Light", group: "Appearance", theme: "light", also: "appearance" },
   { id: "theme:dark", title: "Theme: Dark", group: "Appearance", theme: "dark", also: "appearance night" },

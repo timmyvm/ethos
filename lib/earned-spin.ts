@@ -6,7 +6,8 @@
  * number. One a week, however many it is earned by.
  */
 
-import { comebackDays, dayKey } from "./coins";
+import { comebackDays } from "./coins";
+import { dayKey } from "./days";
 import { weekStart } from "./level";
 
 export type SpinEarned = "stars" | "comeback";
@@ -24,9 +25,4 @@ export function earnedSpin(
   const sunday = dayKey(new Date(to - 1));
   if (comebackDays(reps.map((r) => new Date(r.created_at))).some((d) => d >= monday && d <= sunday)) return "comeback";
   return null;
-}
-
-/** The counter's reason while the earned spin is unspent: "one for three stars". */
-export function spinReason(earned: SpinEarned): string {
-  return earned === "stars" ? "one for three stars" : "one for coming back";
 }

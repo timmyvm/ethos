@@ -27,6 +27,6 @@ export async function POST(req: NextRequest) {
   try {
     return NextResponse.json(await cancelPlan(gate.deps, gate.auth.id));
   } catch (e) {
-    return billingFailure(e, "Your plan didn't cancel. Try again in a minute.");
+    return billingFailure(e, "Your plan didn’t cancel. Try again in a minute.");
   }
 }

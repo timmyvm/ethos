@@ -12,10 +12,10 @@ import { DURATION } from "@/lib/motion";
 import { finishEntrances } from "@/lib/entrances";
 import { haptic } from "@/lib/haptics";
 import { prefersReducedMotion } from "@/lib/prefs";
-import { SPRING, animateSpring, releaseVelocity, rubberband } from "@/lib/spring";
+import { SPRING, animateSpring, releaseVelocity, rubberband, secondsTo } from "@/lib/spring";
 import { tabPlace } from "@/lib/tab-places";
-import { keepPage, standInFor, wantFirstPaint } from "@/lib/tab-stand-in";
-import { afterFirstScreen } from "@/lib/first-draw";
+import { TabPictures } from "@/components/TabPictures";
+import { keepPage, standInFor } from "@/lib/tab-stand-in";
 import {
   SWIPE_EDGE_PX,
   SWIPE_SLOP_PX,
@@ -33,9 +33,9 @@ import { TAB_HREFS } from "@/lib/tabs";
  * The swipe between the tabs (Timothy, 11 Nov: "swipe between screens
  * add"; DECISIONS #457).
  *
- * Put a finger on Today, Lessons, Practice, Log or You and pull
- * sideways: the page comes with it 1:1, its neighbour along the bar
- * comes in beside it, and the bar's well slides under the same thumb.
+ * Put a finger on Today, Games, Log or You and pull sideways: the page
+ * comes with it 1:1, its neighbour along the bar comes in beside it, and
+ * the mark under the tabs (`.nav-well`) goes with the same thumb.
  * Let go and the three land together at the speed they were going, on
  * the neighbour if the throw would carry that far and back home if not;
  * past either end of the bar the page gives a little and returns (the
@@ -49,17 +49,16 @@ import { TAB_HREFS } from "@/lib/tabs";
  * changed nothing.
  *
  * The neighbour is a picture until then (lib/tab-stand-in.ts): the tab
- * as it was last left, at the place it was left (#443), or its first
- * paint. Its own code runs only once the app has moved, under the
- * picture, which fades when the page under it has what it was waiting
- * for.
+ * as it was last left, at the place it was left (#443), or as it would
+ * open, drawn from what this phone last read (components/TabPictures.tsx).
+ * Its own code runs only once the app has moved, under the picture,
+ * which goes when the page under it has what it was waiting for.
  *
  * A tap on the bar is the other way between tabs, and it swaps in place
  * with no travel (#443, Apple's tab bar). The two do not disagree: here
  * the page moves because a finger is moving it.
  *
- * And it is the lesson walk's swipe (LessonScreen `useSwipe`), not a
- * second idea of one: pointer events on a page that keeps
+ * It is pointer events on a page that keeps
  * `touch-action: pan-y`, ten pixels to decide the axis, a vertical start
  * left to the scroll, the same rule for go or stay (lib/tab-swipe.ts).
  * Everything moves by transform written straight to the element, never
@@ -95,6 +94,8 @@ type Drag = {
   well: HTMLElement | null;
   /** One tab's width on the bar, px: the well's travel per page. */
   step: number;
+  /** Let go of here, standing still, it would go: felt once as it gets there. */
+  goes: boolean;
 };
 
 /** An element's live sideways offset, px: where it IS, mid-spring or not (§3). */
@@ -103,16 +104,26 @@ function liveX(el: HTMLElement): number {
 }
 
 /** Stop whatever is moving `el` and leave it exactly where it is. */
-function hold(el: HTMLElement | null, keepTransitions = false): number {
+function hold(el: HTMLElement | null): number {
   if (!el) return 0;
   const x = liveX(el);
   el.style.transform = `translateX(${x}px)`;
-  el.getAnimations().forEach((a) => {
-    // The well's press swell is a CSS transition and stays its own.
-    if (keepTransitions && typeof CSSTransition !== "undefined" && a instanceof CSSTransition) return;
-    a.cancel();
-  });
+  el.getAnimations().forEach((a) => a.cancel());
   return x;
+}
+
+/**
+ * The mark under the tabs is the bar's own, and slides by itself when a tab is
+ * tapped (a transition on `.tabs > i`). Under a finger it has to be where the
+ * finger is and not on its way there, so the slide is off while one has it, and
+ * is given back once it is at rest: the style is read in between, or the browser
+ * would slide it to where it already is.
+ */
+function free(well: HTMLElement | null, at?: string) {
+  if (!well) return;
+  if (at !== undefined) well.style.transform = at;
+  void well.offsetWidth;
+  well.style.transition = "";
 }
 
 /** The finger travel that draws a banded page at `shown`: rubberband, read backwards. */
@@ -134,7 +145,7 @@ function scrollsSideways(from: Element, root: Element): boolean {
 /**
  * Eats the one click a drag can end in, and nothing after it: the guard
  * disarms on the next pointerdown, so a swipe that ended in no click
- * never swallows the real tap that follows (LessonScreen's, unchanged).
+ * never swallows the real tap that follows.
  */
 function swallowClick() {
   const disarm = () => {
@@ -200,8 +211,6 @@ export function useTabSwipe(path: string, page: RefObject<HTMLDivElement | null>
     el.removeAttribute("data-leaving");
     el.replaceChildren(...(standIn ? [standIn.el] : []));
     el.dataset.kind = standIn?.kind ?? "blank";
-    // The picture is the tab, whole: a page left mid-load is a picture of placeholders.
-    el.dataset.settled = standIn?.kind === "seen" && !standIn.el.querySelector(".skeleton") ? "1" : "";
     shownTab.current = to;
     if (el.parentElement) el.parentElement.hidden = false;
     /* A tab comes back where it was left (#443, lib/tab-places.ts), so
@@ -235,7 +244,7 @@ export function useTabSwipe(path: string, page: RefObject<HTMLDivElement | null>
       el.style.willChange = "";
     }
     dropPane();
-    if (well && current >= 0) well.style.transform = `translateX(${current * 100}%)`;
+    if (current >= 0) free(well, `translateX(${current * 100}%)`);
   };
 
   /** The landing: the page, the picture and the well, on one spring, at the finger's speed (§5). */
@@ -276,7 +285,12 @@ export function useTabSwipe(path: string, page: RefObject<HTMLDivElement | null>
         spring,
       });
     }
-    void Promise.all([pageRun, paneRun, wellRun]).then(([pageLanded, paneLanded, wellLanded]) => {
+    /* As good as there is there: the last few px are a third of the spring, and the page they land on answered nobody until it was over. */
+    let taken = false;
+    if (wellRun !== true) void wellRun.then((landed) => { taken = !landed; });
+    const whole = Promise.all([pageRun, paneRun, wellRun]);
+    const near = to === null ? whole : new Promise<[boolean, boolean, boolean]>((done) => { setTimeout(() => done([true, true, !taken]), secondsTo({ from: s.shown, to: pageTo, velocity: v, spring }, pageTo - Math.sign(pageTo - s.shown) * 4) * 1000); });
+    void Promise.race([whole, near]).then(([pageLanded, paneLanded, wellLanded]) => {
       // Caught again mid-flight: the finger owns it now.
       if (flight.current !== f) return;
       flight.current = null;
@@ -348,22 +362,6 @@ export function useTabSwipe(path: string, page: RefObject<HTMLDivElement | null>
     return () => keepPage(path, el);
   }, [path, page]);
 
-  /* The neighbours a swipe could reach from here, asked for their first
-     paint once this screen's own numbers are drawn and the phone is idle
-     (#508: they shared the link with Today's reads), unless it is saving
-     data. A tab opened before needs none: it has its own picture. */
-  useEffect(() => {
-    if (current < 0) return;
-    const saving = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
-    if (saving) return;
-    const ask = () => {
-      for (const i of [current - 1, current + 1]) {
-        if (i >= 0 && i < TAB_HREFS.length) wantFirstPaint(TAB_HREFS[i]);
-      }
-    };
-    return afterFirstScreen(ask, 2500);
-  }, [current]);
-
   /* The route moved. If a swipe carried the app here, its picture is
      still on top: let the page under it come up, then let the picture
      go. Anything else that moved the app clears what a swipe left. */
@@ -372,6 +370,8 @@ export function useTabSwipe(path: string, page: RefObject<HTMLDivElement | null>
     flight.current = null;
     // Wherever the app is now, the bar says so itself.
     setSwipeHeading(null);
+    /* A swipe the app moved out from under leaves the mark the bar's again. One that carried the app here has put it where it is. */
+    if (swipeArrival.path !== path) free(document.querySelector<HTMLElement>(".nav-well"));
     if (swipeArrival.path === null) {
       if (shownTab.current !== null) dropPane();
       return;
@@ -391,30 +391,30 @@ export function useTabSwipe(path: string, page: RefObject<HTMLDivElement | null>
     const el = pane.current;
     if (!el || shownTab.current === null) return;
     /* A picture waits for the page under it to finish loading, so a
-       full screen never fades to placeholders and back. A first paint
-       waits too since #434: the page's own placeholders hold their
-       height and draw nothing for their first 300ms, so a picture of
-       placeholders let go at once fell to a bare page before the words
-       came. Bare ground has nothing to wait behind. */
+       full screen never fades to dots and back. Bare ground has
+       nothing to wait behind. */
     const waits = el.dataset.kind !== "blank";
-    /** The picture was this tab, whole, not a picture of its placeholders. */
-    const whole = el.dataset.settled === "1";
     const since = performance.now();
     const t = timers.current;
     const tick = () => {
       t.frame = undefined;
       const fresh = page.current;
       const loaded = fresh !== null && !fresh.querySelector(".skeleton");
-      if (waits && !loaded && performance.now() - since < HANDOFF_MAX_MS) {
+      /* The page answers from here, and its picture has a few px to go: let go of on the way, everything on it was there twice. */
+      const riding = el.getAnimations().some((a) => a.playState === "running");
+      if (riding || (waits && !loaded && performance.now() - since < HANDOFF_MAX_MS)) {
         t.frame = requestAnimationFrame(tick);
         return;
       }
-      /* The picture was this tab, whole, so the tab has arrived already:
-         the page under it plays no entrance of its own. Left to play,
-         its rows would still be fading in while the picture fades out,
-         and for a moment the screen is half of each (the look loop
-         caught it: a washed frame 240ms after the lift). */
-      if (whole && loaded) finishEntrances(fresh);
+      /* The picture was this tab, so the tab has arrived already: the page
+         under it plays no entrance of its own, and takes the picture's
+         place in one frame. Faded, a line that lay a hair differently in
+         the two was there twice for as long as the fade took. */
+      if (waits) {
+        if (loaded) finishEntrances(fresh);
+        dropPane();
+        return;
+      }
       el.setAttribute("data-leaving", "");
       t.fade = setTimeout(dropPane, DURATION.base + 40);
     };
@@ -508,6 +508,7 @@ export function useTabSwipe(path: string, page: RefObject<HTMLDivElement | null>
         reduced: prefersReducedMotion(),
         well,
         step: well ? parseFloat(getComputedStyle(well).width) || 0 : 0,
+        goes: false,
       };
     },
     onPointerMove: (e: ReactPointerEvent<HTMLElement>) => {
@@ -522,6 +523,7 @@ export function useTabSwipe(path: string, page: RefObject<HTMLDivElement | null>
           return;
         }
         s.locked = true;
+        if (s.well && !s.reduced) s.well.style.transition = "none";
         // The page starts under the finger, not ten pixels behind it.
         s.x0 += Math.sign(e.clientX - s.x0) * SWIPE_SLOP_PX;
         const f = flight.current;
@@ -534,7 +536,7 @@ export function useTabSwipe(path: string, page: RefObject<HTMLDivElement | null>
           setSwipeHeading(null);
           const at = hold(page.current);
           hold(pane.current);
-          hold(s.well, true);
+          hold(s.well);
           s.x0 -= f.banded ? unband(at, s.w * BAND) : at;
         }
         e.currentTarget.style.userSelect = "none";
@@ -553,8 +555,12 @@ export function useTabSwipe(path: string, page: RefObject<HTMLDivElement | null>
       s.dx = Math.max(-s.w, Math.min(s.w, e.clientX - s.x0));
       s.samples.push({ t: e.timeStamp, y: s.dx });
       if (s.samples.length > 8) s.samples.shift();
-      if (s.reduced) return;
       const toward = swipeNeighbour(current, s.dx);
+      /* The notch: from here on letting go does it, and a hand knows it without looking. It has to be brought well back before it can be passed again, or a thumb resting on it would buzz. */
+      const goes = toward !== null && swipeCommits({ dx: s.dx * (s.goes ? 1.5 : 1), velocity: 0, width: s.w });
+      if (goes && !s.goes) haptic("detent");
+      s.goes = goes;
+      if (s.reduced) return;
       showStandIn(toward);
       // Past either end of the bar there is no neighbour: the page gives
       // a little and no more (§9), so a refused swipe was still heard.
@@ -571,9 +577,12 @@ export function useTabSwipe(path: string, page: RefObject<HTMLDivElement | null>
        column, under the bar. Put away (`hidden`) whenever nothing is in
        it, so at rest it is not on the page at all. */
     pane: (
-      <div className="swipe-clip" hidden aria-hidden>
-        <div ref={pane} className="swipe-pane" inert />
-      </div>
+      <>
+        <div className="swipe-clip" hidden aria-hidden>
+          <div ref={pane} className="swipe-pane" inert />
+        </div>
+        <TabPictures current={current} />
+      </>
     ),
   };
 }

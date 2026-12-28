@@ -1,5 +1,7 @@
 # The price ladder: the final design
 
+> Written for the look before 23 December 2026. DESIGN.md is the one to follow. The prices are the same (lib/pricing.ts); the sheet is components/premium/WebPages.tsx.
+
 The spec the ladder's surfaces are built and reviewed against. The design comes from two
 directions shot on the workbench and judged side by side. The research behind it is the
 Apple Design Award pass: Flighty, Duolingo, Any Distance, Gentler Streak, (Not Boring)

@@ -1,0 +1,2 @@
+/** Play, or, while it sounds, stop: the one mark for a piece of a recording that can be heard. */
+export const PlayMark = ({ on = false, size = 10 }: { on?: boolean; size?: number }) => <svg width={size} height={size * 1.2} viewBox="0 0 18 20" aria-hidden="true" style={{ flex: "none", marginRight: -4 }}>{on ? <path d="M4 2v16M14 2v16" stroke="currentColor" strokeWidth="5.6" strokeLinecap="round" /> : <path d="M2 2.6v14.8a1.4 1.4 0 0 0 2.1 1.2l12.3-7.4a1.4 1.4 0 0 0 0-2.4L4.1 1.4A1.4 1.4 0 0 0 2 2.6z" fill="currentColor" />}</svg>;

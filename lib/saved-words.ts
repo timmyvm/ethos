@@ -11,6 +11,7 @@
 
 import { currentSession, supabaseBrowser } from "./supabase-browser";
 import { own } from "./own-rows";
+import { needsSupport } from "./support-line";
 
 export interface SavedWord {
   id: string;
@@ -21,17 +22,17 @@ export interface SavedWord {
   created_at: string;
 }
 
-export const SAVED_LIMITS = { word: 40, instead: 40, sentence: 300 } as const;
+const SAVED_LIMITS = { word: 40, instead: 40, sentence: 300 } as const;
 
 const COLUMNS = "id, word, instead, sentence, rep_id, created_at";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** How a pair is known on the phone: the word as said and its swap, lowercased. */
-export function pairKey(word: string, instead: string): string {
+function pairKey(word: string, instead: string): string {
   return `${word.trim().toLowerCase()}|${instead.trim().toLowerCase()}`;
 }
 
-export class SaveFailed extends Error {
+class SaveFailed extends Error {
   constructor(message = "save failed") {
     super(message);
     this.name = "SaveFailed";
@@ -67,7 +68,8 @@ export async function saveWord(input: {
     user_id: me.userId,
     word: input.word.trim().toLowerCase().slice(0, SAVED_LIMITS.word),
     instead: input.instead.trim().slice(0, SAVED_LIMITS.instead),
-    sentence: input.sentence?.trim().slice(0, SAVED_LIMITS.sentence) || null,
+    /* never one the support line would come up for: it would be shown to them again */
+    sentence: (!needsSupport(input.sentence) && input.sentence?.trim().slice(0, SAVED_LIMITS.sentence)) || null,
     rep_id: input.repId && UUID.test(input.repId) ? input.repId : null,
   };
   const { data, error } = await db.from("saved_words").insert(row).select(COLUMNS).single();
@@ -119,12 +121,6 @@ export async function restoreSavedWord(row: SavedWord): Promise<SavedWord> {
   if (!error && data) return data as SavedWord;
   if ((error as { code?: string } | null)?.code === "23505") return row;
   throw new SaveFailed(error?.message);
-}
-
-/** A row in its place in the list: newest first, as the read orders it. */
-export function withRow(rows: SavedWord[], row: SavedWord): SavedWord[] {
-  if (rows.some((r) => r.id === row.id)) return rows;
-  return [...rows, row].sort((a, b) => (a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : 0));
 }
 
 /*

@@ -1,5 +1,7 @@
 # Job 5: the first thirty seconds
 
+> Written for the look before 23 December 2026. DESIGN.md is the one to follow. The first run is app/welcome/ and lib/welcome-steps.ts.
+
 Phase A was the plan; Timothy approved it and **Phase B is built** (DECISIONS
 #250, #251). This file is kept as the record of what was decided and why, with
 a closing section on what the build changed about it.

@@ -5,7 +5,7 @@
  * level-up inside week one, then a steady grind. Tune in beta.
  */
 
-export interface LevelState {
+interface LevelState {
   level: number;
   intoLevel: number;
   forNext: number;

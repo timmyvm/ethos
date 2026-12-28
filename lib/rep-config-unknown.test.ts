@@ -5,7 +5,7 @@ import { DRILLS } from "@/lib/drills";
 describe("an unknown lesson id", () => {
   /*
    * /practice/[trait] has sent ?lesson=trait-pause since #258. It
-   * matches no drill, and the resolver used to fall back to today's
+   * matches no lesson, and the resolver used to fall back to today's
    * rotation SILENTLY: the wrong prompt on screen, and the star filed
    * against whichever road lesson the rotation was on. Stars move unit
    * gates, so a lesson nobody did was opening doors.

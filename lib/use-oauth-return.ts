@@ -5,8 +5,8 @@ import { GOOGLE_PENDING_MS, signInWithGoogle } from "@/lib/auth";
 import { onBackWithoutFinishing } from "@/lib/google-taken";
 
 /**
- * The Google button's state, shared by /signup, /signin and the
- * introduction's account ask so there is one copy of it.
+ * The Google button's state, shared by everywhere it stands, so there is one
+ * copy of it.
  *
  * A tap holds the button (no double tap mid-redirect), and ANY sign that
  * the person is back on this page without having finished gives it
@@ -15,12 +15,11 @@ import { onBackWithoutFinishing } from "@/lib/google-taken";
  * window refocused after an OAuth sheet is dismissed (`focus`), the
  * app's sign-in sheet closed (`ethos:sheet-closed`), or, if none of
  * those ever fires, a bounded timeout (lib/google-taken.ts
- * `onBackWithoutFinishing`, the one copy of those signs). Before this, only an
- * error returned from the call released it, and a person who backed out
- * of Google came back to a dead button (Timothy's partner, 25 Sep).
+ * `onBackWithoutFinishing`, the one copy of those signs). Without them a
+ * person who backs out of Google comes back to a dead button.
  *
  * `pending` is the Google button's alone. It must never disable the
- * email form beside it: that was the second half of the same bug.
+ * email form beside it.
  */
 export function useGoogleSignIn(
   mode: "signup" | "signin",
@@ -50,7 +49,7 @@ export function useGoogleSignIn(
     // lands back here with something to say.
     if (!result.ok) {
       setPending(false);
-      setError(result.error ?? "Google didn't answer. Try again.");
+      setError(result.error ?? "Google didn’t answer. Try again.");
     }
   }, [mode, next, from, recordings]);
 

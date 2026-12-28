@@ -26,7 +26,7 @@ export interface LabeledTake {
   metrics: DeliveryMetrics;
 }
 
-export interface ProposedConstants {
+interface ProposedConstants {
   gestureZone: [number, number];
   postureGood: number;
   postureBad: number;

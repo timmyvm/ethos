@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nextFireTime, noNotificationsNote, reminderBody, reminderLine, reminderTierNote } from "./reminders";
+import { nextFireTime, reminderBody } from "./reminders";
 import { DEFAULT_PREFS, insideQuietHours } from "./prefs";
 
 const at = (day: number, hour: number) => new Date(2026, 7, day, hour, 30);
@@ -40,7 +40,7 @@ describe("nextFireTime", () => {
     expect(nextFireTime(23, at(9, 12), DEFAULT_PREFS)).toBeNull();
   });
 
-  // A reminder for a day whose rep is already done is wrong however it
+  // A reminder for a day whose recording is already done is wrong however it
   // fires — the OS tier can't check at fire time, so the day is chosen
   // here. Repping at 9am with an 8pm hour must arm tomorrow's 8pm.
   it("arms tomorrow's hour when today's rep is already done", () => {
@@ -59,9 +59,9 @@ describe("reminderBody", () => {
   // #430 changed this expectation (the change is the point): the body
   // quotes the last take's numbers and never the streak to keep.
   it("quotes the last take, never the streak", () => {
-    expect(reminderBody({ streak: 6, didToday: false })).toBe("About a minute. Demos does the counting.");
+    expect(reminderBody({ streak: 6, didToday: false })).toBe("About a minute. I’ll do the counting.");
     expect(reminderBody({ streak: 6, didToday: false, last: { fillers: 4, seconds: 62 } })).toBe(
-      "Last time: 4 fillers in 62 seconds. Fancy 3?"
+      "Last time: 4 ums and likes in 62 seconds. Fancy 3?"
     );
   });
 
@@ -70,36 +70,5 @@ describe("reminderBody", () => {
     for (const streak of [0, 1, 2, 30]) {
       expect(reminderBody({ streak, didToday: false })).not.toMatch(guilt);
     }
-  });
-});
-
-describe("reminderTierNote", () => {
-  it("admits when the browser can only fire with a tab open", () => {
-    expect(reminderTierNote("open-tab")).toMatch(/only.*while Ethos is open/i);
-  });
-
-  it("admits when it cannot fire at all", () => {
-    expect(reminderTierNote("unsupported")).toMatch(/can't show notifications/i);
-  });
-});
-
-/*
- * An iPhone's Safari tab and an app's own browser have no Notification
- * API, so "Allow notifications" could do nothing there, on every tap,
- * and the hour picked on the debrief never rang.
- */
-describe("the line under a reminder's hours", () => {
-  it("names the way to notifications instead of asking where there are none", () => {
-    expect(reminderLine("default", false)).toBe("unsupported");
-    expect(reminderLine("denied", false)).toBe("unsupported");
-    expect(noNotificationsNote(null)).toBe(reminderTierNote("unsupported"));
-    expect(noNotificationsNote(null)).toMatch(/home screen/i);
-    expect(noNotificationsNote("Instagram")).toBe("Notifications don't work inside Instagram. Open Ethos in your browser.");
-  });
-
-  it("asks, says the block, or says when it rings where notifications exist", () => {
-    expect(reminderLine("default", true)).toBe("ask");
-    expect(reminderLine("denied", true)).toBe("blocked");
-    expect(reminderLine("granted", true)).toBe("armed");
   });
 });

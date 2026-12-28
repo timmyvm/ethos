@@ -4,7 +4,7 @@
  *
  * Anything that moves for its own sake asks whether a layer sits over it
  * and rests while one does. Demos's idle clip behind the paywall was a
- * video decoding and a WebGL texture uploading every frame for nobody,
+ * things drawing every frame for nobody,
  * and those frames came out of the sheet's own drag: the pull stuttered
  * and read slower than the finger, so a long pull sprang back (#242).
  */

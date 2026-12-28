@@ -24,10 +24,12 @@
  *   - `<html data-shell="app">`, for the few styles that differ inside the
  *     app (the paragraph links' callout, app/globals.css, plan 3.4);
  *   - the daily reminder is booked on the phone again, at launch and on
- *     each return, and a tap on it opens Today (lib/native-reminders.ts).
+ *     each return, and a tap on it opens Today (lib/native-reminders.ts);
+ *   - the page is told when the app comes forward out of the background
+ *     (`APP_FORWARD_EVENT`, lib/seen-again.ts).
  */
 
-import { SHEET_CLOSED_EVENT } from "./native";
+import { APP_FORWARD_EVENT, SHEET_CLOSED_EVENT } from "./native";
 import { linkAction, statusBarStyleFor } from "./native-rules";
 import { landNativeReturn, nativeAuthClient, takeNativeReturn } from "./native-oauth";
 import { startNativeReminders } from "./native-reminders";
@@ -56,20 +58,20 @@ function markShell(): void {
   }
 }
 
-/** The status bar's text, dark on the light ground and light on the dark one. */
+/** The status bar's text, dark on the light ground and light on the dark one. A game's room has a dark wall right up behind it in both themes, and says so (`data-wall`, components/rep/Room.tsx). */
 async function followTheme(): Promise<void> {
   try {
     const { StatusBar, Style } = await import("@capacitor/status-bar");
     const root = document.documentElement;
     let last: string | null = null;
     const apply = () => {
-      const style = statusBarStyleFor(root.getAttribute("data-theme"));
+      const style = statusBarStyleFor(root.getAttribute("data-wall") ?? root.getAttribute("data-theme"));
       if (style === last) return;
       last = style;
       void StatusBar.setStyle({ style: style === "DARK" ? Style.Dark : Style.Light }).catch(() => {});
     };
     apply();
-    new MutationObserver(apply).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+    new MutationObserver(apply).observe(root, { attributes: true, attributeFilter: ["data-theme", "data-wall"] });
   } catch {
     /* No plugin in this build: the status bar keeps the system's style. */
   }
@@ -104,6 +106,7 @@ async function listenForReturns(): Promise<void> {
   try {
     const { App } = await import("@capacitor/app");
     await App.addListener("appUrlOpen", ({ url }) => void land(url));
+    await App.addListener("resume", () => void window.dispatchEvent(new Event(APP_FORWARD_EVENT)));
   } catch {}
   try {
     const { Browser } = await import("@capacitor/browser");
@@ -141,7 +144,8 @@ function catchLinks(): void {
     (e) => {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
-      if (!a || a.hasAttribute("download")) return;
+      /* `data-outside`: it has to open where they are signed in, and the browser sheet over the app is signed in to nothing. Left alone, it goes to iOS, which opens its own app or Safari. */
+      if (!a || a.hasAttribute("download") || a.hasAttribute("data-outside")) return;
       if (linkAction(a.getAttribute("href"), window.location.origin) !== "sheet") return;
       e.preventDefault();
       void import("@capacitor/browser")

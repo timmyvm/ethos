@@ -8,9 +8,9 @@
  * link, the name and the token route can all be read back.
  *
  * What it holds:
- *   - Apple's button above Google's on the welcome's account ask, the
- *     sign-up and sign-in cards and Settings, Account, the same height,
- *     on the first screen at 320x568; on the callback's taken screen it
+ *   - Apple's button above Google's on the ways in after a first recording
+ *     ("Put your name on it"), at sign-up, at sign-in and in Settings,
+ *     Account, the same height, on the first screen at 320x568; on the callback's taken screen it
  *     stands under Google's at the same height (that screen is that
  *     Google account's own sign-in);
  *   - a browser, and a build whose plugin has no signInWithApple, show
@@ -20,14 +20,13 @@
  *   - the SHA-256 of the raw nonce goes to Apple and the raw one to
  *     Supabase; a guest's sign-up links (`link_identity`), every other
  *     door signs in; the authorization code goes to /api/auth/apple/token;
- *   - a new Apple account with a name goes from sign-in to the
- *     introduction with no name step, its name saved; one without a name
- *     sees the step with Skip;
- *   - Settings, Account: Link Apple links, then reads "Linked"; the
- *     Delete account row opens the confirm's page;
- *   - a guest login's account with an App Store plan says under both
- *     Sign out rows that the plan keeps billing, offers Manage
- *     subscription, and asks once before it deletes;
+ *   - a new Apple account goes from sign-in to the first run, its name
+ *     saved where Apple gave one, and nothing there asks for a name;
+ *   - Settings, Your account: Link Apple links, then reads "Linked"; Delete
+ *     your account is its last row, and asks before anything goes;
+ *   - a guest login's account with an App Store plan has one way out, on that
+ *     page, which says that the plan keeps billing, asks once before it
+ *     deletes, and offers Manage subscription as it does;
  *   - Safari, opening a confirmation link sent from the app, says to open
  *     the app and sign in there.
  *
@@ -36,9 +35,12 @@
  *   SHOTS=<dir>       also writes the look loop's pictures there
  *   SHOTS_ONLY=1      pictures only (a build from before Sign in with Apple)
  */
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright").catch(() => import("/opt/node22/lib/node_modules/playwright/index.mjs"));
 import { createHash } from "node:crypto";
 import { mkdirSync } from "node:fs";
+import { plain } from "./auth-form.mjs";
+import { reps } from "./look-fixtures.mjs";
+import { patient } from "./phone.mjs";
 
 const BASE = process.env.BASE ?? process.env.LOOK_BASE ?? "http://localhost:3123";
 const SHOTS = process.env.SHOTS ?? "";
@@ -89,7 +91,7 @@ function appleUser() {
  * introduction elsewhere; `appleRows`: its App Store plans.
  */
 function host(opts) {
-  const seen = { idToken: [], updates: [], profiles: [], tokenRoute: [], deletes: 0 };
+  const seen = { idToken: [], updates: [], profiles: [], tokenRoute: [], bring: [], deletes: 0 };
   let user = userFor(opts.who);
   let displayName = opts.displayName ?? null;
   const handler = async (route) => {
@@ -106,8 +108,10 @@ function host(opts) {
     if (url.pathname === "/auth/v1/token" && url.searchParams.get("grant_type") === "id_token") {
       seen.idToken.push({ body, auth: req.headers()["authorization"] ?? null });
       if (opts.idTokenDelay) await sleep(opts.idTokenDelay);
-      if (opts.idToken === "taken") return route.fulfill(json({ code: 422, error_code: "identity_already_exists", msg: "Identity is already linked to another user" }, 422));
-      if (body?.link_identity && user) {
+      /* It can be signed in to, and not linked to anybody else. */
+      if (opts.idToken === "taken" && body?.link_identity) return route.fulfill(json({ code: 422, error_code: "identity_already_exists", msg: "Identity is already linked to another user" }, 422));
+      if (opts.idToken === "taken") user = { ...appleUser(), id: "u-theirs", created_at: old, identities: [{ provider: "apple", created_at: old, identity_data: { email: "x7@privaterelay.appleid.com" } }] };
+      else if (body?.link_identity && user) {
         user = { ...user, is_anonymous: false, email: user.email ?? "x7@privaterelay.appleid.com", identities: [...(user.identities ?? []), { provider: "apple", created_at: now() }], app_metadata: { ...user.app_metadata, providers: [...(user.app_metadata?.providers ?? []), "apple"] } };
       } else user = appleUser();
       return route.fulfill(json(sessionFor(user)));
@@ -142,6 +146,7 @@ function host(opts) {
     }
     if (url.pathname.startsWith("/rest/v1/apple_subscriptions")) return route.fulfill(json(opts.appleRows ?? []));
     if (url.pathname.startsWith("/rest/v1/rpc/")) return route.fulfill(json(0));
+    if (opts.takes && url.pathname.startsWith("/rest/v1/reps")) return route.fulfill(json(/vnd\.pgrst\.object/.test(req.headers()["accept"] ?? "") ? reps.at(-1) : [reps.at(-1)]));
     return route.fulfill(json([]));
   };
   return { handler, seen, user: () => user };
@@ -170,6 +175,10 @@ async function open({ native = true, theme = "light", size = [390, 844], apple =
     h.seen.tokenRoute.push({ body: JSON.parse(route.request().postData() ?? "null"), auth: route.request().headers()["authorization"] ?? null });
     return route.fulfill(json({ stored: false }));
   });
+  await context.route("**/api/bring", async (route) => {
+    h.seen.bring.push({ body: JSON.parse(route.request().postData() ?? "null"), auth: route.request().headers()["authorization"] ?? null });
+    return route.fulfill(json({ recordings: 1, score: 612, emptied: true }));
+  });
   await context.route("**/api/guest", async (route) => {
     h.seen.deletes++;
     return route.fulfill(json({ ok: true }));
@@ -184,7 +193,7 @@ async function open({ native = true, theme = "light", size = [390, 844], apple =
       document.addEventListener("DOMContentLoaded", () => document.head.appendChild(css));
       localStorage.setItem("ethos.welcomed", new Date().toISOString());
       localStorage.setItem("ethos.prefs", JSON.stringify({ theme, reducedMotion: true, skipIntros: true, haptics: false }));
-      if (seed.onboarding) localStorage.setItem("ethos.onboarding", JSON.stringify({ walk: 3, synced: false, syncedTo: [], ...seed.onboarding }));
+      if (seed.onboarding) localStorage.setItem("ethos.onboarding", JSON.stringify({ walk: 4, synced: false, syncedTo: [], ...seed.onboarding }));
       if (session) {
         localStorage.setItem("sb-supabase-auth-token", JSON.stringify(session));
       }
@@ -236,7 +245,7 @@ async function open({ native = true, theme = "light", size = [390, 844], apple =
       PLUGIN(apple, methods)
     );
   }
-  const page = await context.newPage();
+  const page = patient(await context.newPage());
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message.slice(0, 160)));
   return { context, page, seen: h.seen, user: h.user, errors };
@@ -258,11 +267,27 @@ const shot = async (page, name) => {
 
 /** The four screens, and how to reach each. */
 const SCREENS = [
-  { name: "welcome", path: "/welcome", who: "none", seed: { onboarding: { answers: { name: "Sam", ageBand: "19-22", goal: null, pains: [], level: "some", context: null, time: null }, step: 7, done: true } } },
+  { name: "name", path: "/welcome/name?next=%2F", who: "anon", takes: 1, seed: { onboarding: { answers: { name: "Sam", ageBand: "18_24", goal: null, pains: [], level: "some" }, step: 14, done: true, start: "easy" } } },
   { name: "signup", path: "/signup", who: "none" },
   { name: "signin", path: "/signin", who: "none" },
   { name: "account", path: "/settings/account", who: "email" },
 ];
+
+/** What opens these screens: a guest who has recorded once, on the ask, with its ways in up. */
+const phoneFor = (s) => ({ who: s.who, seed: s.seed, takes: s.takes });
+async function reach(page, s) {
+  await page.goto(`${BASE}${s.path}`, { waitUntil: "load" });
+  await settle(page);
+  if (s.name !== "name") return;
+  const key = page.locator(".flow .shelf .key").first();
+  await key.waitFor({ timeout: 20000 });
+  await sleep(900);
+  /* with nothing to choose between, the key goes straight to the email */
+  if (await key.evaluate((k) => k.matches("a"))) return;
+  await key.click();
+  await page.locator('[data-look="keep-it"]').waitFor({ timeout: 20000 });
+  await sleep(600);
+}
 
 /** Both buttons' boxes on this page, or null for a missing one (Settings, Account's rows with `rows`). */
 async function boxes(page, rows = false) {
@@ -278,9 +303,8 @@ if (SHOTS) {
   for (const theme of ["light", "dark"]) {
     for (const size of [[390, 844], [320, 568], [430, 932]]) {
       for (const s of SCREENS) {
-        const { context, page } = await open({ theme, size, who: s.who, seed: s.seed });
-        await page.goto(`${BASE}${s.path}`, { waitUntil: "load" });
-        await settle(page);
+        const { context, page } = await open({ theme, size, ...phoneFor(s) });
+        await reach(page, s);
         await shot(page, `${s.name}-${size[0]}-${theme}`);
         await context.close();
       }
@@ -328,16 +352,17 @@ if (ONLY) {
 // ---- 2. Where the button stands --------------------------------------------
 for (const size of [[390, 844], [320, 568]]) {
   for (const s of SCREENS) {
-    const { context, page, errors } = await open({ size, who: s.who, seed: s.seed });
-    await page.goto(`${BASE}${s.path}`, { waitUntil: "load" });
-    await settle(page);
+    const { context, page, errors } = await open({ size, ...phoneFor(s) });
+    await reach(page, s);
     const rows = s.name === "account";
     const { a, g } = await boxes(page, rows);
     ok(`${s.name} ${size[0]}: Apple's ${rows ? "Link Apple row" : "button"} is drawn in the app`, !!a);
     if (a && g) {
       ok(`${s.name} ${size[0]}: Apple stands above Google`, a.y + a.height <= g.y, `apple ${Math.round(a.y)}, google ${Math.round(g.y)}`);
       ok(`${s.name} ${size[0]}: the same height and width as Google's`, Math.abs(a.height - g.height) < 1 && Math.abs(a.width - g.width) < 1, `${a.width}x${a.height} vs ${g.width}x${g.height}`);
-      ok(`${s.name} ${size[0]}: at least 44 tall`, a.height >= 44, `${a.height}`);
+      /* a small key in a row is reached past its own edge */
+      const reach = await (rows ? appleRow(page) : appleBtn(page)).evaluate((el) => { const more = parseFloat(getComputedStyle(el, "::after").height); return Math.max(el.getBoundingClientRect().height, Number.isFinite(more) ? more : 0); });
+      ok(`${s.name} ${size[0]}: at least 44 tall under a finger`, reach >= 44, `${reach}`);
     }
     if (a && !rows) ok(`${s.name} ${size[0]}: on the first screen, no scroll`, a.y + a.height <= size[1], `bottom ${Math.round(a.y + a.height)}`);
     if (a && !rows) {
@@ -348,12 +373,15 @@ for (const size of [[390, 844], [320, 568]]) {
         const fill = svg ? getComputedStyle(svg.querySelector("path")).fill : null;
         return { bg: cs.backgroundColor, color: cs.color, fill, label: el.textContent.trim(), font: parseFloat(cs.fontSize), svgH: svg?.getBoundingClientRect().height ?? 0, h: el.getBoundingClientRect().height };
       });
-      ok(`${s.name} ${size[0]}: black, its title and logo white, in light`, look.bg === "rgb(0, 0, 0)" && look.color === "rgb(255, 255, 255)" && look.fill === "rgb(255, 255, 255)", JSON.stringify(look));
-      ok(`${s.name} ${size[0]}: "Continue with Apple", the logo at the button's full height`, look.label === "Continue with Apple" && Math.abs(look.svgH - look.h) <= 2.5, `${look.label}, ${look.svgH} in ${look.h}`);
+      /* one of a set (components/auth/Way.tsx): the paper every second key is on, which Apple allows (a button's background may go with the app's own), and only the mark is Apple's, in black, which it may not be anything but */
+      const beside = await googleBtn(page).evaluate((el) => { const cs = getComputedStyle(el), m = el.querySelector(".way-mark").getBoundingClientRect(), r = el.getBoundingClientRect(); return { bg: cs.backgroundColor, color: cs.color, font: parseFloat(cs.fontSize), h: r.height, mark: Math.round((m.left + m.right) / 2 - r.left) }; }).catch(() => null);
+      const mark = await appleBtn(page).evaluate((el) => { const m = el.querySelector(".way-mark").getBoundingClientRect(); return Math.round((m.left + m.right) / 2 - el.getBoundingClientRect().left); });
+      ok(`${s.name} ${size[0]}: its logo black, on the same paper as the others, in light`, look.bg === beside.bg && look.bg === "rgb(248, 240, 229)" && look.fill === "rgb(0, 0, 0)", JSON.stringify(look));
+      ok(`${s.name} ${size[0]}: "Continue with Apple", and Google's beside it is the same key: its face, its words, its height, and its mark in the same place`, look.label === "Continue with Apple" && !!beside && beside.bg === look.bg && beside.color === look.color && beside.font === look.font && beside.h === look.h && beside.mark === mark, JSON.stringify({ look, beside, mark }));
       const room = await appleBtn(page).evaluate((el) => {
         const r = el.getBoundingClientRect();
         const range = document.createRange();
-        range.selectNodeContents(el.querySelector("span"));
+        range.selectNodeContents([...el.childNodes].find((n) => /Continue/.test(n.textContent)));
         const t = range.getBoundingClientRect();
         return { right: r.right - t.right, lines: Math.round(t.height / parseFloat(getComputedStyle(el).lineHeight || "28")) };
       });
@@ -368,7 +396,7 @@ for (const size of [[390, 844], [320, 568]]) {
   await page.goto(`${BASE}/signin`, { waitUntil: "load" });
   await settle(page);
   const look = await appleBtn(page).evaluate((el) => ({ bg: getComputedStyle(el).backgroundColor, color: getComputedStyle(el).color, fill: getComputedStyle([...el.querySelectorAll("svg")].find((s) => s.getBoundingClientRect().height > 0).querySelector("path")).fill }));
-  ok("dark: white, its title and logo black", look.bg === "rgb(255, 255, 255)" && look.color === "rgb(0, 0, 0)" && look.fill === "rgb(0, 0, 0)", JSON.stringify(look));
+  ok("dark: its logo white, on the page's own dark", look.fill === "rgb(255, 255, 255)" && look.bg !== "rgb(255, 255, 255)", JSON.stringify(look));
   await context.close();
 }
 {
@@ -386,9 +414,8 @@ for (const size of [[390, 844], [320, 568]]) {
 for (const [label, opts, google] of [["a browser", { native: false }, 1], ["a ping-only build", { methods: ["ping"] }, 0]]) {
   const kept = google ? "Google kept" : "no Google either (4.8)";
   for (const s of SCREENS) {
-    const { context, page } = await open({ ...opts, who: s.who, seed: s.seed });
-    await page.goto(`${BASE}${s.path}`, { waitUntil: "load" });
-    await settle(page);
+    const { context, page } = await open({ ...opts, ...phoneFor(s) });
+    await reach(page, s);
     if (s.name === "account") ok(`${label}, account: no Link Apple, ${kept}`, (await appleRow(page).count()) === 0 && (await googleRow(page).count()) === google);
     else ok(`${label}, ${s.name}: no Apple button, ${kept}`, (await appleBtn(page).count()) === 0 && (await googleBtn(page).count()) === google);
     await context.close();
@@ -417,23 +444,23 @@ for (const [label, opts, google] of [["a browser", { native: false }, 1], ["a pi
   await context.close();
 }
 {
-  // On the welcome's account ask the line stands over Apple's pill, 12 above it, and the pill comes back.
+  // On the ways in after a first recording: what went wrong is said under the button it is about, and the button comes back.
   const s = SCREENS[0];
-  const { context, page } = await open({ who: "none", apple: "unknown", seed: s.seed });
-  await page.goto(`${BASE}${s.path}`, { waitUntil: "load" });
-  await settle(page);
+  const { context, page } = await open({ ...phoneFor(s), apple: "unknown" });
+  await reach(page, s);
+  const was = [await appleBtn(page).boundingBox(), await googleBtn(page).boundingBox()].map((b) => b?.y);
   await appleBtn(page).click();
-  await sleep(500);
-  const line = page.locator('[role="alert"]').filter({ hasText: /Apple/ }).first();
-  const lb = (await line.count()) ? await line.boundingBox() : null;
+  const line = page.locator('[data-look="keep-it"] [role="alert"]').filter({ hasText: /Apple/ }).first();
+  const lb = await line.waitFor({ timeout: 8000 }).then(() => sleep(400)).then(() => line.boundingBox(), () => null);
   const ab = await appleBtn(page).boundingBox();
-  ok("welcome refusal: the line over Apple's pill, 12 between, the pill back", !!lb && !!ab && Math.abs(ab.y - (lb.y + lb.height) - 12) <= 1 && (await appleBtn(page).isEnabled()), `${lb?.y} ${lb?.height} ${ab?.y}`);
-  await shot(page, "welcome-refused-390-light");
+  const gb = await googleBtn(page).boundingBox();
+  ok("the ask, refusal: one red line over all of them, none of them has moved, and the button is back", !!lb && !!ab && !!gb && lb.y + lb.height <= ab.y && ab.y === was[0] && gb.y === was[1] && (await appleBtn(page).isEnabled()), `${lb?.y} ${ab?.y} ${gb?.y}, before ${was}`);
+  await shot(page, "name-refused-390-light");
   await context.close();
 }
 {
   // A new account, with the name Apple gives on the first authorization, from the sign-in card.
-  const { context, page, seen } = await open({ who: "none", apple: "named", seed: { onboarding: { answers: {}, step: 1, done: false } } });
+  const { context, page, seen } = await open({ who: "none", apple: "named", seed: { onboarding: { answers: {}, step: 0, done: false } } });
   await page.goto(`${BASE}/signin`, { waitUntil: "load" });
   await settle(page);
   await appleBtn(page).click();
@@ -447,29 +474,21 @@ for (const [label, opts, google] of [["a browser", { native: false }, 1], ["a pi
   ok("named: the authorization code went to /api/auth/apple/token with the new session", seen.tokenRoute.length === 1 && seen.tokenRoute[0].body?.code === "c0de.apple-test" && /^Bearer /.test(seen.tokenRoute[0].auth ?? ""));
   ok("named: the name saved on the account (full_name) and as the display name", seen.updates.some((u) => u?.data?.full_name === "Sam Rivera") && seen.profiles.some((p) => (Array.isArray(p) ? p[0] : p)?.display_name === "Sam"), JSON.stringify(seen.updates));
   ok("named: on to the introduction", new URL(page.url()).pathname === "/welcome", page.url());
-  const body = await page.locator("main").innerText();
-  ok("named: no name step, the age question first", !/What do I call you\?/.test(body) && /How old are you\?/.test(body), body.slice(0, 80).replace(/\s+/g, " "));
+  /* somebody who is in is not offered Sign in, and nothing here asks for a name */
+  ok("named: the first run opens, with one key", (await page.locator(".landing .shelf .key:visible").allInnerTexts()).join("|") === "Get started" && (await page.locator("main input").count()) === 0, (await page.locator(".shelf .key:visible").allInnerTexts()).join("|"));
   const local = await page.evaluate(() => JSON.parse(localStorage.getItem("ethos.onboarding") ?? "{}").answers?.name ?? null);
   ok("named: the introduction holds Apple's given name", local === "Sam", String(local));
   await shot(page, "intro-named-apple-390-light");
-  // Back from the age question never lands on a name step this walk skipped.
-  const back = page.getByRole("button", { name: /^Back$/ }).first();
-  if (await back.count()) {
-    await back.click();
-    await sleep(700);
-    ok("named: Back from the age question does not ask the name", !/What do I call you\?/.test(await page.locator("main").innerText()));
-  } else ok("named: the age question is the walk's first screen, so it has no Back", true);
   await context.close();
 }
 {
-  const { context, page, seen } = await open({ who: "none", apple: "unnamed", seed: { onboarding: { answers: {}, step: 1, done: false } } });
+  const { context, page, seen } = await open({ who: "none", apple: "unnamed", seed: { onboarding: { answers: {}, step: 0, done: false } } });
   await page.goto(`${BASE}/signup`, { waitUntil: "load" });
   await settle(page);
   await appleBtn(page).click();
   await page.waitForURL(/\/welcome/, { timeout: 10000 }).catch(() => {});
   await settle(page);
-  const body = await page.locator("main").innerText();
-  ok("unnamed: the name step, with Skip", /What do I call you\?/.test(body) && (await page.getByRole("button", { name: "Skip" }).count()) === 1, body.slice(0, 80).replace(/\s+/g, " "));
+  ok("unnamed: the first run opens the same, and does not ask for one", (await page.locator(".landing .shelf .key:visible").allInnerTexts()).join("|") === "Get started" && (await page.locator("main input").count()) === 0);
   ok("unnamed: no name written", !seen.updates.some((u) => u?.data?.full_name) && !seen.profiles.some((p) => (Array.isArray(p) ? p[0] : p)?.display_name));
   await shot(page, "intro-unnamed-apple-390-light");
   await context.close();
@@ -486,11 +505,10 @@ for (const [label, opts, google] of [["a browser", { native: false }, 1], ["a pi
   await context.close();
 }
 {
-  // The same tap on the welcome's account ask.
+  // The same tap on the ways in after a first recording.
   const s = SCREENS[0];
-  const { context, page, seen } = await open({ who: "none", apple: "slow", seed: s.seed, onboarded: true });
-  await page.goto(`${BASE}${s.path}`, { waitUntil: "load" });
-  await settle(page);
+  const { context, page, seen, user } = await open({ ...phoneFor(s), apple: "slow", onboarded: true });
+  await reach(page, s);
   // A frame strip of the tap handing over: 0 is before it.
   const frames = [];
   if (SHOTS) {
@@ -507,29 +525,26 @@ for (const [label, opts, google] of [["a browser", { native: false }, 1], ["a pi
     }
   }
   const held = await appleBtn(page).getAttribute("aria-busy").catch(() => null);
-  ok("welcome: the tap holds the button while Apple's sheet is up", held === "true");
+  ok("the ask: the tap holds the button while Apple's sheet is up", held === "true");
   await page.waitForURL((u) => !u.pathname.startsWith("/welcome"), { timeout: 10000 }).catch(() => {});
-  ok("welcome: signed in, and on to the first recording", seen.idToken.length === 1 && !new URL(page.url()).pathname.startsWith("/welcome"), page.url());
+  ok("the ask: signed in to the session that holds the recording, and on to where it was going", seen.idToken.length === 1 && seen.idToken[0].body?.link_identity === true && user()?.id === "u-guest" && !new URL(page.url()).pathname.startsWith("/welcome"), page.url());
   if (SHOTS) console.log(`strip: ${frames.join(" ")}`);
   await context.close();
 }
 {
-  // That Apple Account has its own Ethos account: a guest's sign-up says so, and the next tap signs in to it.
-  const { context, page, seen } = await open({ who: "anon", apple: "named", idToken: "taken" });
+  // That Apple Account has its own Ethos account: what they recorded comes along (lib/bring.ts), so there is nothing to choose, and one press ends signed in to it.
+  const { context, page, seen } = await open({ who: "anon", apple: "named", idToken: "taken", onboarded: true });
   await page.goto(`${BASE}/signup`, { waitUntil: "load" });
   await settle(page);
   await appleBtn(page).click();
-  await sleep(800);
-  const line = (await page.locator('[role="alert"]').allInnerTexts()).join(" ");
-  ok("taken: the line names the Apple Account and the way in", /That Apple Account already/.test(line), line);
-  ok("taken: the button is back", await appleBtn(page).isEnabled());
-  await appleBtn(page).click();
-  await sleep(800);
-  ok("taken: the next tap signs in to it, not a second link", seen.idToken.length === 2 && seen.idToken[1].body?.link_identity !== true);
+  await page.waitForURL((u) => !u.pathname.startsWith("/signup"), { timeout: 20000 }).catch(() => {});
+  ok("taken: the same press signs in to it, with the token Apple gave once", seen.idToken.length === 2 && seen.idToken[0].body?.link_identity === true && seen.idToken[1].body?.link_identity !== true && seen.idToken[1].body?.id_token === seen.idToken[0].body?.id_token, `${seen.idToken.length} ${page.url()}`);
+  ok("taken: what the guest had is asked for by the account, once", seen.bring.length === 1 && seen.bring[0].body?.guest === seen.idToken[0].auth?.replace(/^Bearer /, "") && seen.bring[0].auth !== seen.idToken[0].auth && /^Bearer /.test(seen.bring[0].auth ?? ""), JSON.stringify(seen.bring.map((b) => String(b.auth).slice(0, 14))));
+  ok("taken: and the page they land on says it came", /came with you$/.test((await page.locator('[data-strip="signed-in"] .toast-text, .toast[data-note] .toast-text').first().textContent({ timeout: 9000 }).catch(() => "")) ?? ""), page.url());
   await context.close();
 }
 
-// ---- 4. Settings, Account --------------------------------------------------
+// ---- 4. Settings, Your account ---------------------------------------------
 {
   const { context, page, seen } = await open({ who: "google", apple: "named" });
   await page.goto(`${BASE}/settings/account`, { waitUntil: "load" });
@@ -541,42 +556,51 @@ for (const [label, opts, google] of [["a browser", { native: false }, 1], ["a pi
   ok("account: linked to this account, with its session", seen.idToken[0]?.body?.link_identity === true && /^Bearer /.test(seen.idToken[0]?.auth ?? ""));
   ok("account: the row reads Apple, Linked", /Apple\s*Linked/.test(await page.locator("main").innerText()));
   ok("account: the code went to the token route", seen.tokenRoute.length === 1);
-  const del = page.getByRole("link", { name: /Delete account/ });
-  ok("account: a Delete account row at the foot", (await del.count()) === 1 && (await del.getAttribute("href")) === "/settings/data?delete=1");
+  /* App Review 5.1.1(v): the account is deleted where it is, from its last row, and asked about first */
+  const del = page.getByRole("button", { name: "Delete your account" });
+  ok("account: Delete your account is its last row", (await del.count()) === 1);
   await shot(page, "account-linked-390-light");
+  await del.scrollIntoViewIfNeeded();
   await del.click();
-  await page.waitForURL(/\/settings\/data/, { timeout: 8000 }).catch(() => {});
-  ok("account: Delete account opens Privacy and data with the confirm asked for", /\/settings\/data\?delete=1/.test(page.url()), page.url());
+  await page.waitForSelector("#delete-confirm", { timeout: 15000 }).catch(() => {});
+  ok("account: and it asks before anything goes", (await page.locator("#delete-confirm").count()) === 1 && /Delete your account\?/.test(await page.getByRole("dialog").innerText()), page.url());
   await context.close();
 }
 {
-  // An account made with Apple has no password until it sets one.
+  // An account made with Apple has no password until it sets one, and the row says so.
   const { context, page } = await open({ who: "appleReal" });
   await page.goto(`${BASE}/settings/account`, { waitUntil: "load" });
   await settle(page);
   const body = await page.locator("main").innerText();
-  ok("account, Apple only: no password, and the line says Apple", /Email and password\s*Not set/.test(body) && /as well as Apple/.test(body) && /Apple\s*Linked/.test(body), body.replace(/\s+/g, " ").slice(0, 200));
+  ok("account, Apple only: the password is not set, and Apple is linked", /Password\s*Not set/.test(body) && /Apple\s*Linked/.test(body), body.replace(/\s+/g, " ").slice(0, 200));
   await context.close();
 }
 
 // ---- 5. A guest login's account with an App Store plan -------------------
-for (const path of ["/settings", "/settings/account"]) {
+{
+  /* leaving is one red row, on the page about the account; Settings has the door to it and no way out of its own */
   const { context, page, seen } = await open({ who: "guestLogin", appleRows: [activePlan()] });
-  await page.goto(`${BASE}${path}`, { waitUntil: "load" });
+  await page.goto(`${BASE}/settings`, { waitUntil: "load" });
   await settle(page);
+  ok("/settings: a guest has the door to their page, and nothing there signs them out", /Guest login/.test(await page.locator('main a[href="/settings/account"]').first().innerText()) && (await page.getByRole("button", { name: /Sign out/ }).count()) === 0);
+  await page.goto(`${BASE}/settings/account`, { waitUntil: "load" });
+  await settle(page);
+  const out = page.getByRole("button", { name: "Sign out and delete it all" });
+  await out.waitFor({ timeout: 20000 }).catch(() => {});
   const body = await page.locator("main").innerText();
-  ok(`${path}: the guest's Sign out line names the App Store plan`, /keeps billing until you cancel it with Apple/.test(body), body.replace(/\s+/g, " ").slice(-260));
-  ok(`${path}: Manage subscription beside it`, (await page.getByRole("button", { name: /Manage subscription/ }).count()) === 1);
-  await page.getByRole("button", { name: /^Sign out$/ }).click();
-  await sleep(500);
-  ok(`${path}: Sign out asks once, nothing deleted yet`, seen.deletes === 0 && (await page.getByRole("button", { name: /Keep signed in/ }).count()) === 1);
+  ok("/settings/account: the line under it names the App Store plan", /Its App Store plan keeps billing until you cancel it with Apple/.test(body), body.replace(/\s+/g, " ").slice(-260));
+  await out.click();
+  await sleep(700);
+  const sheet = page.getByRole("dialog"), asks = (await sheet.innerText().catch(() => "")).replace(/\s+/g, " ");
+  ok("/settings/account: it asks once, nothing deleted yet, and the way to that plan is in what stays", seen.deletes === 0 && /Delete everything here\?/.test(asks) && /keeps billing until you cancel it with Apple/.test(asks) && (await sheet.getByRole("button", { name: /Manage subscription/ }).count()) === 1 && (await sheet.getByRole("button", { name: "Stay signed in" }).count()) === 1, asks);
   await context.close();
 }
 {
   const { context, page } = await open({ who: "guestLogin", appleRows: [] });
-  await page.goto(`${BASE}/settings`, { waitUntil: "load" });
+  await page.goto(`${BASE}/settings/account`, { waitUntil: "load" });
   await settle(page);
-  ok("no App Store plan: the guest's line as it was, no Manage subscription", !/App Store plan/.test(await page.locator("main").innerText()) && (await page.getByRole("button", { name: /Manage subscription/ }).count()) === 0);
+  await page.getByRole("button", { name: "Sign out and delete it all" }).waitFor({ timeout: 20000 }).catch(() => {});
+  ok("no App Store plan: nothing is said of one", !/App Store plan/.test(await page.locator("main").innerText()) && /Nobody can sign in to this account again/.test(await page.locator("main").innerText()));
   await context.close();
 }
 
@@ -585,15 +609,15 @@ for (const path of ["/settings", "/settings/account"]) {
   const { context, page } = await open({ native: false, who: "appleReal" });
   await page.goto(`${BASE}/auth/callback?from=app#access_token=x&refresh_token=r1&expires_in=3600&token_type=bearer`, { waitUntil: "load" });
   await settle(page);
-  const body = await page.locator("main").innerText();
-  ok("Safari, from=app: confirmed, then open the app and sign in", /You're confirmed/.test(body) && /open the Ethos app and sign in/.test(body), body.replace(/\s+/g, " "));
+  const body = plain(await page.locator("main").innerText());
+  ok("Safari, from=app: confirmed, then open the app and sign in", /You're confirmed/.test(body) && /open the Ethos app and sign in/.test(body), body);
   await context.close();
 }
 {
   const { context, page } = await open({ native: true, who: "appleReal" });
   await page.goto(`${BASE}/auth/callback?from=app#access_token=x&refresh_token=r1&expires_in=3600&token_type=bearer`, { waitUntil: "load" });
   await settle(page);
-  ok("the app, from=app: the usual You're in", /You're in/.test(await page.locator("main").innerText()));
+  ok("the app, from=app: the usual You're in", /You're in/.test(plain(await page.locator("main").innerText())));
   await context.close();
 }
 

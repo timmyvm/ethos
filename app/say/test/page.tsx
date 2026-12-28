@@ -1,606 +1,478 @@
 "use client";
 
-import Link from "next/link";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { DemosArt } from "@/components/DemosArt";
-import { PermissionHelp } from "@/components/PermissionHelp";
-import { SpeechBubble } from "@/components/SpeechBubble";
-import { FooterShelf } from "@/components/ui/FooterShelf";
-import { BackLink } from "@/components/ui/ScreenHeader";
+/**
+ * Today's few, out loud (DECISIONS #507). Each is their own sentence from their own
+ * recording with the better words in it. They read it, and as the mic opens the better
+ * words go down through a rule and leave their first letters standing: it is theirs to
+ * remember. The answer brings them up again.
+ *
+ * It is one screen from the first sentence to the last (components/rep/Stage.tsx is the
+ * recorder's own). The sentence never moves. The line and him go down to the foot when the
+ * talking is done and come up again for the next one, and what they said goes from the row
+ * it was made on to a line that plays.
+ *
+ * Whisper listens through a short path of its own (/api/say), and nothing said here
+ * is kept: no recording in the Log, no XP, no stars, no day in a row, and it never
+ * counts towards "on your own". The first answer to each is kept as it is given (lib/say.ts
+ * afterTest: 1, 3, 7, then 14 days, and tomorrow for a miss), so leaving part way
+ * keeps what was done. "Skip" is for a room with people in it.
+ *
+ * The mic is the one every spoken game opens (components/hostile/use-take.ts):
+ * nothing sounds or buzzes while it is open, one press is one line, and leaving with
+ * something said waits while they are asked.
+ */
+
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { glide, walk } from "@/components/hostile/moves";
+import { useTake, type Heard, type Taken } from "@/components/hostile/use-take";
+import { MicBlocked, useMicBlock } from "@/components/PermissionHelp";
+import { boxOf, type Box } from "@/components/press/carry";
+import { Flow, FlowBar, Foot, Go } from "@/components/press/Flow";
+import { Key, KeyLink } from "@/components/press/Key";
+import { HearIt, Player, useRecording } from "@/components/press/Player";
+import { Tick } from "@/components/press/icons";
+import { still } from "@/components/press/still";
+import { LeaveSheet } from "@/components/rep/LeaveSheet";
+import { RecordKey, UnderKey } from "@/components/rep/Minute";
+import { Desk } from "@/components/rep/Room";
+import { Stage } from "@/components/rep/Stage";
+import { OneLine, Sentence } from "@/components/say/parts";
+import { useMoment, useMoments, type Ask } from "@/components/say/useMoments";
+import { ErrorState, UNPLUGGED, useStuck } from "@/components/ui/ErrorState";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { TapTick } from "@/components/ui/TapTick";
-import { MarkedSentence, SayArt, SwapPair } from "@/components/say/parts";
-import { SayChip, useMoments } from "@/components/say/useMoments";
-import { setAudioSession, takePlaying } from "@/lib/audio-session";
-import { haptic, hapticAt } from "@/lib/haptics";
-import { prefersReducedMotion } from "@/lib/prefs";
-import { playSound, silenceAll, unlockSound } from "@/lib/sound";
-import { heldReps } from "@/lib/client-data";
-import { todayHref } from "@/lib/home";
+import { StandsOn } from "@/components/ui/StandsOn";
+import { anotherWay } from "@/lib/another-way";
+import { backRetraces, goBack } from "@/lib/back";
+import { hapticAt } from "@/lib/haptics";
 import { readable } from "@/lib/load";
-import { poolHere } from "@/lib/pool";
-import {
-  afterTest,
-  clock,
-  dayOf,
-  endLine,
-  phraseAt,
-  saidOn,
-  sayLists,
-  SAY_LIMITED,
-  type LineCheck,
-  type TestResult,
-  type TimedWord,
-} from "@/lib/say";
-import { fetchSay, fetchTakeWords, heldSay, saveSwapState, type SayItem } from "@/lib/say-store";
+import type { Moment } from "@/lib/say-moment";
+import { afterTest, dayOf, nextDue, nextTestLine, sayLists, type LineCheck } from "@/lib/say";
+import { fetchSay, heldSay, saveSwapState, type SayItem, type SayRead } from "@/lib/say-store";
+import { LISTENING, READ_IT, againSays, answerSays, around, canRecord, endSays, gapOf, keptAs, troubleSays, wasSaid, wholeOf, type Answer, type Trouble } from "@/lib/say-view";
+import { playSound } from "@/lib/sound";
 import { sessionToken } from "@/lib/supabase-browser";
-import { ACTION_CLASS, DISABLED_CLASS } from "@/lib/ui";
-import { speechRecorder } from "@/lib/speech-recorder";
+import { backAt } from "@/lib/time-label";
+import { todayHrefHere } from "@/lib/today-here";
+import { curly } from "@/lib/typeset";
+import { useOnline } from "@/lib/use-online";
+import { useRevalidate } from "@/lib/use-revalidate";
+import { lineOf } from "@/lib/voice-line";
 import { holdAwake } from "@/lib/wake-lock";
 
 /** A line is a sentence: fifteen seconds is room for one said slowly. */
 const LINE_MAX_S = 15;
-/**
- * A line said (plan A41): the check stamps in, 0.6 to full size on an
- * ease-in, and the ding (one glass D6, its attack its land) and its tap
- * come as it reaches full size, then it settles.
- */
-const CHECK_HIT_MS = 100;
-const CHECK_MS = 200;
-/** WP5's stamp curve (the star's): falls onto its hit. */
-const STAMP_EASE = "cubic-bezier(0.55, 0, 0.85, 0.35)";
-/** The ring around Stop, as the recorder draws its own (D51). */
-const RING_R = 56;
-const RING_C = 2 * Math.PI * RING_R;
+/** When the answer is up: the tick lands and is heard on one frame, and the way on comes after it. */
+const TICK_MS = 260;
+const ON_MS = 700;
+/** The mic goes down behind the foot of the phone as the way on comes up. */
+const MIC_GOES_MS = 190;
+/** A page left with the mic held lets go of it as it goes, and at the latest after this. */
+const MIC_LATE_MS = 600;
 
-type Phase = "ask" | "recording" | "checking" | "said" | "missed" | "shown" | "unheard" | "blocked" | "offline" | "failed" | "limited";
-const ANSWERED: ReadonlySet<Phase> = new Set(["said", "missed", "shown"]);
+/** `ask` is the recorder; the rest are what came of a line, on the line itself. */
+type Phase = "ask" | "checking" | Answer;
+const HOME = "/say";
+const BACK = "Back to Say it better";
 
-/**
- * Say it better's test (DECISIONS #507): a walk with the tab bar hidden,
- * three swaps at most, each your own sentence from your own recording.
- *
- * The stage shows what you said ("You said, Monday ▶0:14", playable) with
- * the weak phrase marked where the better one goes. "Say it again,
- * better" is answered OUT LOUD on the house Record control, and checked
- * by Whisper through its own short path (/api/say): said it, and the
- * phrase lands in sage; missed, and the screen says what you said, the
- * answer, and that it is back tomorrow. "Show it instead" is for a quiet
- * room. Nothing said here is stored: no recording in the Log, no XP, no
- * streak, no stars, and it never counts toward "you now say".
- *
- * The screen stays awake while a line is recorded (#440). Each answer is
- * kept as it is given (lib/say.ts afterTest: 1, 3, 7, then 14 days; a
- * miss tomorrow), so leaving part way keeps what was done.
- *
- * The end is a moment: Demos, what was said out loud, the pairs with sage
- * checks, then "Next, say one in today's practice." and the tap there.
- * It stays silent: each line said already had its ding.
- *
- * A line said out loud is a win (plan A41): the phrase lands in sage,
- * the segment turns sage, and the check stamps on a `ding`, felt as one.
- * Record's press calls off anything of the kit still sounding and makes
- * the kit's context in the tap (`unlockSound`), so the ding can play on
- * a screen opened cold; nothing sounds while the mic is open.
- */
 export default function SayTest() {
-  const [queue, setQueue] = useState<SayItem[] | null>(() => {
-    const held = heldSay();
-    return held ? sayLists(held.items, dayOf(new Date())).due : null;
-  });
-  const [failedRead, setFailedRead] = useState(false);
+  const router = useRouter();
+  const online = useOnline();
+  const [read, setRead] = useState<SayRead | null>(() => heldSay());
+  /** The few are fixed at the first read: answering never reshuffles them. */
+  const [queue, setQueue] = useState<SayItem[] | null>(() => { const held = heldSay(); return held && sayLists(held.items, dayOf(new Date())).due; });
+  const fixed = useRef(queue !== null);
+  const [failed, setFailed] = useState(false);
+  const stuck = useStuck(failed || (!online && queue === null), queue !== null);
+  const load = useCallback(async () => {
+    setFailed(false);
+    const got = await readable(() => fetchSay());
+    if (!got.ok) return setFailed(!fixed.current);
+    setRead(got.data);
+    if (fixed.current) return;
+    fixed.current = true;
+    setQueue(sayLists(got.data.items, dayOf(new Date())).due);
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  useRevalidate(() => { if (!fixed.current) void load(); });
+
+  const home = useCallback(() => (backRetraces(HOME) ? goBack() : router.replace(HOME)), [router]);
+  /* A phone with no network says so now, and goes on asking all the same. */
+  if (stuck) return <Flow><FlowBar onClose={home} label={BACK} /><ErrorState {...stuck} className="say-stuck" title="Today’s phrases didn’t load" body="They’re all still on your list." where="Today’s phrases" onRetry={load} /></Flow>;
+  if (queue?.length === 0) return <NothingToday read={read} onLeave={home} />;
+  return <Aloud queue={queue} takes={read?.takes} online={online} onLeave={home} />;
+}
+
+/** Every one of today's, one after another, and then how it went. */
+function Aloud({ queue, takes, online, onLeave }: { queue: SayItem[] | null; takes: SayRead["takes"] | undefined; online: boolean; onLeave: () => void }) {
+  /** The ones of this go: all of them, and then those they did not say. */
+  const [go, setGo] = useState<{ which: SayItem[]; second: boolean } | null>(null);
+  const some = go?.which ?? queue;
   const [i, setI] = useState(0);
   const [phase, setPhase] = useState<Phase>("ask");
-  const [results, setResults] = useState<Record<string, TestResult>>({});
+  const [trouble, setTrouble] = useState<Trouble | null>(null);
+  const [results, setResults] = useState<Record<string, Answer>>({});
   const [check, setCheck] = useState<LineCheck | null>(null);
-  const [missing, setMissing] = useState(false);
-  const [seconds, setSeconds] = useState(0);
   const [done, setDone] = useState(false);
-  const [words, setWords] = useState<Map<string, TimedWord[] | null>>(new Map());
-  const [line, setLine] = useState<string | null>(null);
-  const lineAudio = useRef<HTMLAudioElement | null>(null);
-  /** The check beside "Said it": it stamps on the line's ding. */
-  const saidCheck = useRef<HTMLSpanElement>(null);
-  const player = useMoments();
-  /* The line has stopped sounding (its end, a pause, a moment hushing
-     it): the speaker goes back to the browser's own choice unless
-     something else on the page still sounds (lib/audio-session.ts). */
-  const lineStopped = useCallback(() => {
-    if (!takePlaying()) setAudioSession("auto");
-  }, []);
-  /* And on leaving the page mid-line. */
-  useEffect(
-    () => () => {
-      setAudioSession("auto");
-    },
-    []
-  );
-  const rec = useRef<{ stream: MediaStream; recorder: MediaRecorder; started: number; timer: number } | null>(null);
-  /** The queue is fixed at the first read: answering never reshuffles the walk. */
-  const fixed = useRef(queue !== null);
+  /** when he can hear them again, once they have had all the lines there are for now */
+  const [rests, setRests] = useState<Date | null>(null);
+  /** the line they have just said: how it stood, how loud it was, and how it sounds */
+  const [line, setLine] = useState<(Heard & { url: string | null }) | null>(null);
+  /** they are being asked whether to stop here, or have said yes and the question is on its way down */
+  const [leaving, setLeaving] = useState<"asked" | "yes" | null>(null);
+  /** a recording of theirs is sounding, and he is listening to it */
+  const [hears, setHears] = useState(false);
+  const item = some?.[i] ?? null;
+  const total = some?.length ?? 0;
 
-  useEffect(() => {
-    void (async () => {
-      const got = await readable(() => fetchSay());
-      if (!got.ok) {
-        if (!fixed.current) setFailedRead(true);
-        return;
-      }
-      if (fixed.current) return;
-      fixed.current = true;
-      setQueue(sayLists(got.data.items, dayOf(new Date())).due);
-    })();
-  }, []);
+  /* How they said each of them first, where that can be heard. */
+  const at = useMoments(takes, (queue ?? NONE).map((item): Ask => ({ key: item.swap.key, item, of: "old" })));
 
-  /* Your sentence's moment, from the recordings these came from. */
-  useEffect(() => {
-    if (!queue || queue.length === 0) return;
-    const ids = queue.map((q) => q.swap.repId).filter((x): x is string => !!x);
-    fetchTakeWords(ids).then(setWords, () => {});
-  }, [queue]);
+  const answer = useCallback((result: Answer) => {
+    if (!item) return;
+    setResults((r) => ({ ...r, [item.swap.key]: result }));
+    setTrouble(null);
+    /* Kept as it is given: on this phone at once, then the account. A second go is for them: the day it comes round again was settled by the first. */
+    if (!go?.second) void saveSwapState(item.swap, afterTest(item.state, keptAs(result), dayOf(new Date()))).catch(() => {});
+  }, [item, go]);
 
-  /* The screen stays awake while a line is said (#440). */
-  useEffect(() => (phase === "recording" ? holdAwake() : undefined), [phase]);
+  /** Back to the recorder, with what there is to say about it over the sentence. */
+  const back = useCallback((why: Trouble) => { setTrouble(why); setPhase("ask"); }, []);
 
-  /* Leaving mid-line lets the mic go. */
-  useEffect(
-    () => () => {
-      const r = rec.current;
-      if (!r) return;
-      window.clearInterval(r.timer);
-      r.recorder.onstop = null;
-      if (r.recorder.state !== "inactive") r.recorder.stop();
-      r.stream.getTracks().forEach((t) => t.stop());
-    },
-    []
-  );
-
-  useEffect(() => () => {
-    if (line) URL.revokeObjectURL(line);
-  }, [line]);
-
-  const item = queue?.[i] ?? null;
-  const today = dayOf(new Date());
-
-  /* A line said: the check stamps and the ding lands on it, in the
-     commit that draws "Said it", so the sound and the frame share a
-     clock. Under reduced motion the check is simply there, and the ding
-     and its tap keep their time. A miss is silent. */
-  const saidKey = phase === "said" ? (item?.swap.key ?? null) : null;
-  useLayoutEffect(() => {
-    if (saidKey === null) return;
-    const ding = playSound("ding", { delayS: CHECK_HIT_MS / 1000 });
-    const felt = hapticAt("ding", CHECK_HIT_MS);
-    const stamp = prefersReducedMotion()
-      ? undefined
-      : saidCheck.current?.animate?.(
-          [
-            { transform: "scale(0.6)", opacity: 0, easing: STAMP_EASE },
-            { transform: "scale(1)", opacity: 1, offset: CHECK_HIT_MS / CHECK_MS, easing: "ease-out" },
-            { transform: "scale(0.94)", opacity: 1, offset: 0.75, easing: "ease-in-out" },
-            { transform: "scale(1)", opacity: 1 },
-          ],
-          { duration: CHECK_MS, fill: "backwards" }
-        );
-    return () => {
-      /* Moved on before it sounded (Next, Back): it never does. */
-      ding?.drop();
-      felt();
-      stamp?.cancel();
-    };
-  }, [saidKey]);
-
-  const answer = useCallback(
-    (result: TestResult) => {
-      if (!item) return;
-      setResults((r) => ({ ...r, [item.swap.key]: result }));
-      setPhase(result);
-      /* Kept as it is given: on this phone at once, then the account. */
-      void saveSwapState(item.swap, afterTest(item.state, result, dayOf(new Date()))).catch(() => {});
-    },
-    [item]
-  );
-
-  const send = useCallback(
-    async (blob: Blob) => {
-      if (!item) return;
-      setPhase("checking");
-      setLine((old) => {
-        if (old) URL.revokeObjectURL(old);
-        return URL.createObjectURL(blob);
-      });
-      try {
-        const token = await sessionToken();
-        const form = new FormData();
-        form.append("audio", blob, blob.type.includes("mp4") ? "line.mp4" : "line.webm");
-        form.append("better", item.swap.better);
-        form.append("said", item.swap.said);
-        const res = await fetch("/api/say", {
-          method: "POST",
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
-          body: form,
-        });
-        if (res.status === 502) return setPhase("unheard");
-        /* The room is spent: say when, rather than a retry that fails again. */
-        if (res.status === 429) return setPhase("limited");
-        if (!res.ok) return setPhase("failed");
-        const body = (await res.json()) as LineCheck;
-        if (!body.text.trim()) return setPhase("unheard");
-        setCheck(body);
-        answer(body.heard ? "said" : "missed");
-      } catch {
-        setPhase(typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "failed");
-      }
-    },
-    [item, answer]
-  );
-
-  const stop = useCallback(() => {
-    const r = rec.current;
-    if (!r) return;
-    window.clearInterval(r.timer);
-    if (r.recorder.state !== "inactive") r.recorder.stop();
-  }, []);
-
-  const start = useCallback(async () => {
-    if (rec.current) return;
-    player.stop();
-    if (typeof navigator !== "undefined" && navigator.onLine === false) return setPhase("offline");
-    setCheck(null);
+  const send = useCallback(async (taken: Taken) => {
+    if (!item) return;
+    setLine((l) => (l ? { ...l, url: URL.createObjectURL(taken.blob) } : l));
+    /* Nothing stood up on the line: the mic heard a room and nobody in it. One the phone cut off is neither that nor a miss. */
+    const quiet = () => back(taken.lost ? "cut" : taken.at.bars.some((b) => b > 0) ? "unclear" : "unheard");
     try {
-      /* A moment played a breath ago asked the phone for its speaker;
-         the mic needs the session back (lib/audio-session.ts). */
-      setAudioSession("auto");
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
-      /* Speech at 32 kbps, as a take is (#508): the line goes up in a breath. */
-      const recorder = speechRecorder(stream);
-      const chunks: Blob[] = [];
-      recorder.ondataavailable = (e) => {
-        if (e.data.size > 0) chunks.push(e.data);
-      };
-      recorder.onstop = () => {
-        stream.getTracks().forEach((t) => t.stop());
-        rec.current = null;
-        void send(new Blob(chunks, { type: recorder.mimeType || "audio/webm" }));
-      };
-      const started = Date.now();
-      const timer = window.setInterval(() => {
-        const s = (Date.now() - started) / 1000;
-        setSeconds(s);
-        if (s >= LINE_MAX_S) stop();
-      }, 200);
-      rec.current = { stream, recorder, started, timer };
-      recorder.start();
-      setSeconds(0);
-      setPhase("recording");
-    } catch (e) {
-      const name = e instanceof DOMException ? e.name : "";
-      setMissing(name === "NotFoundError" || name === "OverconstrainedError");
-      setPhase("blocked");
+      const token = await sessionToken();
+      const form = new FormData();
+      form.append("audio", taken.blob, taken.blob.type.includes("mp4") ? "line.mp4" : "line.webm");
+      form.append("better", item.swap.better);
+      form.append("said", item.swap.said);
+      const res = await fetch("/api/say", { method: "POST", headers: token ? { Authorization: `Bearer ${token}` } : {}, body: form });
+      if (res.status === 502) return quiet();
+      /* The room is spent: say when there is more of it, rather than a retry that fails again. */
+      if (res.status === 429) {
+        const after = Number(((await res.json().catch(() => null)) as { retryAfterS?: unknown } | null)?.retryAfterS);
+        setRests(after > 0 ? new Date(Date.now() + after * 1000) : null);
+        return back("limited");
+      }
+      if (!res.ok) return back("failed");
+      const body = (await res.json()) as LineCheck;
+      if (!body.text.trim() || (taken.lost && !body.heard)) return quiet();
+      setCheck(body);
+      const { said, sentence } = item.swap;
+      const came: Answer = body.heard ? "said" : !body.old && anotherWay(body.text, sentence && around(sentence, said), said) ? "own" : "missed";
+      answer(came);
+      setPhase(came);
+    } catch {
+      back(navigator.onLine === false ? "offline" : "failed");
     }
-  }, [player, send, stop]);
+  }, [item, answer, back]);
 
+  const floor = useRef<HTMLDivElement>(null);
+  /** where what they had said stood on the row, for the line it becomes */
+  const stoodAt = useRef<Box | null>(null);
+  const take = useTake({
+    cap: LINE_MAX_S,
+    onStop: (heard) => {
+      const row = take.row.current;
+      if (row && heard.at.to > 0) { const [a, b] = [boxOf(row.children[0]), boxOf(row.children[heard.at.to - 1])], all = boxOf(row); stoodAt.current = { left: a.left, top: all.top, width: b.left + b.width - a.left, height: all.height }; }
+      setLine({ ...heard, url: null });
+      setCheck(null);
+      setPhase("checking");
+    },
+    onTaken: (taken) => void send(taken),
+    onShort: () => setTrouble("short"),
+    /* The phone took the mic while they were being asked: the sheet has nothing left to ask about. */
+    onDropped: () => { if (leaving !== "yes") { setLeaving(null); setTrouble("cut"); } },
+  });
+  const live = take.state === "live";
+  const mic = useMicBlock(take.blocked, take.state === "opening");
+  /* The screen stays awake while a line is said (#440). */
+  useEffect(() => (live ? holdAwake() : undefined), [live]);
+  /* The sound of a line goes with it. */
+  const url = line?.url ?? null;
+  useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
+
+  /* Said, ours or their own: the tick lands and the ding lands on it. A miss is silent. Moved on before it sounded, it never does. */
+  const answered = phase !== "ask" && phase !== "checking";
+  const good = answered && wasSaid(phase);
+  const won = good && item ? `${item.swap.key}${go?.second ? "again" : ""}` : null;
+  useLayoutEffect(() => {
+    if (won === null) return;
+    const ms = still() ? 0 : TICK_MS;
+    const ding = playSound("ding", { delayS: ms / 1000 });
+    const felt = hapticAt("ding", ms);
+    return () => { ding?.drop(); felt(); };
+  }, [won]);
+
+  useFloor(floor, phase === "ask" ? "mic" : "key", stoodAt);
+  /* From the last of them to how they did, and from there to another go: he walks, and is never in two places. */
+  const flow = useRef<HTMLElement>(null);
+  const were = useRef<Were | null>(null);
+  useLayoutEffect(() => { if (!done) arrive(flow.current, were); }, [done]);
+
+  /* Something said and not finished is asked about. It waits while they are. */
+  const leave = () => {
+    if (!live || !take.spoken()) { take.discard(); return onLeave(); }
+    take.hold();
+    setLeaving("asked");
+  };
+  /* The question goes first and the page after it: while a sheet is up, going back is the sheet's own (lib/back-closes.ts). The page stays as it was until it is gone, and the mic is let go with it, or before long where the next page is slow. */
+  const stopHere = () => { onLeave(); window.setTimeout(take.discard, MIC_LATE_MS); };
   const next = () => {
-    player.stop();
     setCheck(null);
     setLine(null);
-    if (!queue || i + 1 >= queue.length) {
-      setDone(true);
-      return;
-    }
-    setI(i + 1);
-    setPhase("ask");
+    setTrouble(null);
+    take.clear();
+    if (i + 1 < total) { setI(i + 1); return setPhase("ask"); }
+    were.current = whereIs(flow.current);
+    setDone(true);
   };
+  const skip = () => { take.discard(); answer("shown"); next(); };
+  const again = (which: SayItem[], at: HTMLElement | null) => { were.current = whereIs(at); setGo({ which, second: true }); setI(0); setPhase("ask"); setDone(false); };
 
-  const practice = () => todayHref(heldReps() ?? [], new Date(), poolHere());
+  if (done && queue) return <End queue={queue} results={results} were={were} again={online && !(rests && rests > new Date()) ? again : null} onLeave={onLeave} />;
 
-  /* ---- the end, and the screens with nothing to test -------------------- */
-
-  if (done && queue) {
-    const said = queue.filter((q) => results[q.swap.key] === "said").length;
-    return (
-      <main data-trait="range" data-say-end className="mx-auto flex min-h-dvh max-w-[430px] flex-col px-5">
-        <div className="pt-[env(safe-area-inset-top)]">
-          <BackLink href="/say" label="Say it better" />
-        </div>
-        {/* Demos takes what height is left (centred with his bubble, the
-            slack around the pair on a tall phone), down to a small 88 on the
-            shortest phone (the house .demos-fit floor of 150 would push
-            the pairs under the shelf at 568). */}
-        <div className="flex flex-1 flex-col items-center justify-center">
-          <SpeechBubble tail="down" className="text-center">
-            {endLine(said, queue.length)}
-          </SpeechBubble>
-          <div className="relative mt-2 max-h-[324px] min-h-[88px] w-full flex-1">
-            <div className="demos-fit-room">
-              <DemosArt pose={said > 0 ? "celebrate" : "speaking"} size={300} fit grounded />
-            </div>
-          </div>
-        </div>
-        {/* Each pair in the page's list shape: what you said with the
-            check or the day it comes back at its right, the better one
-            under it with the row's whole width. */}
-        <ul className="mt-3" data-say-end-list>
-          {queue.map((q) => {
-            const r = results[q.swap.key];
-            return (
-              <li key={q.swap.key} className="py-1.5 text-detail font-normal">
-                <SwapPair
-                  said={q.swap.said}
-                  better={q.swap.better}
-                  aside={
-                    r === "said" ? (
-                      <span className="flex size-6 items-center justify-center rounded-full bg-sage-600 text-white">
-                        <svg aria-hidden width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M3 7.4l2.6 2.6L11 4.4" />
-                        </svg>
-                        <span className="sr-only">Said out loud</span>
-                      </span>
-                    ) : (
-                      <span className="font-display text-row font-semibold text-stone-500">{r ? "Back tomorrow" : "Not yet"}</span>
-                    )
-                  }
-                />
-              </li>
-            );
-          })}
-        </ul>
-        {/* The next step rides with its tap, so a short screen never
-            hides it under the shelf. */}
-        <FooterShelf hairline={false}>
-          <p className="mb-3 text-center text-body text-stone-500">Next, say one in today&apos;s practice.</p>
-          {/* One tap. The way back to the list is the back row above. */}
-          <Link
-            href={practice()}
-            className={ACTION_CLASS}
-            /* A link holds no TapTick: its press asks for the moment itself (#571). */
-            onClick={(e) => {
-              if (e.detail !== 0) haptic("primary");
-            }}
-          >
-            Today&apos;s practice
-          </Link>
-        </FooterShelf>
-      </main>
-    );
-  }
-
-  if (failedRead || (queue && queue.length === 0)) {
-    return (
-      <main data-trait="range" className="mx-auto flex min-h-dvh max-w-[430px] flex-col px-5">
-        <div className="pt-[env(safe-area-inset-top)]">
-          <BackLink href="/say" label="Say it better" />
-        </div>
-        <div className="flex flex-1 flex-col items-center justify-center text-center">
-          <SayArt className="size-[132px]" />
-          <h1 className="font-display mt-4 text-title">{failedRead ? "The test didn't load" : "Nothing to test today"}</h1>
-          <p className="mt-1 max-w-[30ch] text-body text-pretty text-stone-500">
-            {failedRead ? "Check your connection and try again." : "Say one in today's practice."}
-          </p>
-        </div>
-        <FooterShelf hairline={false}>
-          <Link href={failedRead ? "/say/test" : practice()} className={ACTION_CLASS}>
-            {failedRead ? "Try again" : "Today's practice"}
-          </Link>
-        </FooterShelf>
-      </main>
-    );
-  }
-
-  /* ---- one swap ---------------------------------------------------------- */
-
-  const total = queue?.length ?? 3;
-  const answered = ANSWERED.has(phase);
-  const src = item?.swap.repId ? phraseAt(words.get(item.swap.repId), item.swap.said) : null;
-  const mode = phase === "said" ? "said" : phase === "missed" || phase === "shown" ? "answer" : "weak";
-
+  const gap = item && gapOf(item.swap.sentence ? around(item.swap.sentence, item.swap.said) : null, item.swap.said, item.swap.better);
+  const wrong = live || phase !== "ask" ? null : !online ? "offline" : trouble;
+  const title = answered && item ? answerSays(phase, item.swap.said, check) : null;
+  const says = title ?? (wrong ? troubleSays(wrong, rests && backAt(rests, new Date()).replace(/^at /, "")) : phase === "checking" ? LISTENING : READ_IT);
   return (
-    <main data-trait="range" data-say-walk={phase} className="mx-auto flex min-h-dvh max-w-[430px] flex-col px-5">
-      {player.element}
-      {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
-      {line && <audio ref={lineAudio} src={line} preload="auto" onEnded={lineStopped} onPause={lineStopped} />}
-      <div className="flex items-center justify-between pt-[env(safe-area-inset-top)]">
-        <BackLink href="/say" label="Say it better" />
-        <span className="font-display text-link tabular-nums text-stone-500" aria-live="polite">
-          {queue ? `${i + 1} of ${total}` : ""}
-        </span>
-      </div>
-      {/* The walk's segments, each its own answer: sage where it was
-          said out loud (earned), stone where it comes back tomorrow,
-          the trough until it is answered. */}
-      <div aria-hidden className="mt-1 flex h-1 w-full gap-1">
-        {queue &&
-          Array.from({ length: total }, (_, k) => {
-            const r = queue[k] ? results[queue[k].swap.key] : undefined;
-            return <span key={k} className={`h-1 min-w-3 flex-1 ${r === "said" ? "bg-sage-600" : r ? "bg-stone-400" : "bg-sand"}`} />;
-          })}
-      </div>
-
-      {/* The stage: the object in the free height, your own words at its foot. */}
-      <section aria-label="What you said" className="say-stage relative mt-4 flex min-h-[208px] flex-1 flex-col rounded-sheet px-5 pb-5 pt-3">
-        {/* A size container with a definite size (cq units read 0 in a
-            container whose height comes from flex-grow, as the lesson
-            page's art notes), so the object takes the free height: up to
-            280 on a tall phone, never a band of empty stage (#368). */}
-        <div aria-hidden className="relative min-h-[64px] flex-1">
-          <div className="absolute inset-0 flex items-center justify-center [container-type:size]">
-            <SayArt className="size-[min(100cqh,280px)]" />
+    <Flow ref={flow} data-live={live || take.state === "opening" ? "" : undefined}>
+      <Desk on={phase === "ask" && !mic} />
+      <div hidden data-say-walk={take.blocked ? "blocked" : live ? "recording" : (wrong ?? phase)} data-say-result={answered ? phase : undefined} />
+      {mic ? <MicBlocked {...mic} onAgain={take.start} onLeave={leave} leaveLabel={BACK} /> : (
+        <>
+          <FlowBar onClose={leave} label={live ? "Stop here" : BACK}>{total > 1 ? <p className="say-no">{i + 1} of {total}</p> : null}</FlowBar>
+          <div className="say-words">
+            {/* What there is to do, and then what came of it, in one place over the sentence. The answer takes the focus as it lands, so a screen reader starts there and Tab goes on to the keys. */}
+            {title
+              ? <Verdict key={phase} good={good}>{title}</Verdict>
+              : <OneLine key={says} as="h1" sizes={ASKS} className={`say-asks ${says === READ_IT ? "" : "rise"}`} data-wrong={wrong ? "" : undefined}>{says}</OneLine>}
+            {gap && item ? (
+              <div key={item.swap.key} className={i ? "rise" : undefined}>
+                <Sentence gap={gap} show={live || phase === "checking" ? "blank" : answered ? "told" : "read"} />
+                <First moment={at.get(item.swap.key)} away={phase !== "ask" || take.state !== "ready"} onSound={setHears} />
+              </div>
+            ) : <div aria-hidden="true"><Skeleton type="say-sentence" lines={["94%", "88%", "46%"]} /></div>}
           </div>
-        </div>
-        {item ? (
-          <>
-            <p className="font-display mt-2 flex min-h-6 flex-wrap items-center gap-x-2 text-link tone-ink">
-              <span>You said, {saidOn(item.saidOn)}</span>
-              {src && item.swap.repId && (
-                <SayChip
-                  moment={{ repId: item.swap.repId, from: Math.max(0, src.start - 1), until: src.end + 2 }}
-                  clock={clock(src.start)}
-                  label={`${clock(src.start)}, play where you said it`}
-                  player={player}
-                />
-              )}
-            </p>
-            <p data-say-sentence className="font-display mt-2 text-lead font-bold text-pretty text-ink">
-              “
-              {item.swap.sentence ? (
-                <MarkedSentence sentence={item.swap.sentence} said={item.swap.said} better={item.swap.better} mode={mode} />
-              ) : (
-                <span className={mode === "weak" ? "say-weak" : mode === "said" ? "say-said" : "say-answer"}>
-                  {mode === "weak" ? item.swap.said : item.swap.better}
-                </span>
-              )}
-              ”
-            </p>
-          </>
-        ) : (
-          <div aria-hidden>
-            <Skeleton className="mt-2 h-4 w-32" />
-            <Skeleton className="mt-3 h-6 w-full" />
-            <Skeleton className="mt-2 h-6 w-2/3" />
-          </div>
-        )}
-      </section>
-
-      {/* What happened, under the stage, one block at a time. */}
-      <div className="mt-5 min-h-[56px] text-center" role="status">
-        {phase === "said" ? (
-          <>
-            <p className="font-display flex items-center justify-center gap-2 text-detail text-sage-700" data-say-result="said">
-              <span ref={saidCheck} aria-hidden className="inline-flex">
-                <svg width="18" height="18" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M3 7.4l2.6 2.6L11 4.4" />
-                </svg>
-              </span>
-              Said it
-            </p>
-            {line && (
-              <button
-                type="button"
-                onClick={() => {
-                  const a = lineAudio.current;
-                  if (!a) return;
-                  setAudioSession("playback");
-                  a.currentTime = 0;
-                  void a.play().catch(lineStopped);
-                }}
-                className="press relative mt-1 min-h-11 rounded-tap px-3 text-link text-stone-500"
-              >
-                Hear it back
-                <TapTick />
-              </button>
-            )}
-          </>
-        ) : phase === "missed" ? (
-          <div data-say-result="missed">
-            <p className="font-display text-detail text-ink">
-              You said “{check?.old ? item?.swap.said : shortHeard(check?.text ?? "")}”
-            </p>
-            <p className="mt-1 text-body text-stone-500">Back tomorrow</p>
-          </div>
-        ) : phase === "shown" ? (
-          <p className="text-body text-stone-500" data-say-result="shown">
-            Back tomorrow
-          </p>
-        ) : phase === "blocked" ? (
-          /* The house help card sets its own alignment, not this block's centre. */
-          <div className="text-left">
-            <PermissionHelp video={false} missing={missing} onRecheck={() => void start()} />
-          </div>
-        ) : (
-          <>
-            <h1 className="font-display text-title">Say it again, better</h1>
-            <p className="mt-1 text-body text-stone-500">
-              {phase === "recording"
-                ? "Say the whole line, then Stop."
-                : phase === "checking"
-                  ? "Listening back…"
-                  : phase === "unheard"
-                    ? "That didn't come through. Say it again, a little closer."
-                    : phase === "offline"
-                      ? "You're offline. Show it instead, or say it once you're back."
-                      : phase === "failed"
-                        ? "That didn't go through. Try again."
-                        : phase === "limited"
-                          ? SAY_LIMITED
-                          : "Out loud, the whole sentence."}
-            </p>
-          </>
-        )}
-      </div>
-
-      {/* The mic help is long: on a short phone it scrolls whole, its
-          way out after it, rather than under a shelf that cuts it. */}
-      <FooterShelf hairline={false} sticky={phase !== "blocked"} className="flex flex-col items-center">
-        {answered ? (
-          <button type="button" onClick={next} className={`${ACTION_CLASS} relative w-full`} data-say-next>
-            {i + 1 >= total ? "See how you did" : "Next"}
-            <TapTick moment="primary" />
-          </button>
-        ) : phase === "blocked" ? (
-          <button type="button" onClick={() => answer("shown")} className="press relative min-h-11 rounded-tap px-4 text-link text-stone-500">
-            Show it instead
-            <TapTick />
-          </button>
-        ) : (
-          <>
-            <div className="relative">
-              <svg aria-hidden className="rec-ring" data-on={phase === "recording" || undefined} viewBox="0 0 120 120">
-                <circle className="rec-ring-track" cx="60" cy="60" r={RING_R} fill="none" strokeWidth="4" />
-                <circle
-                  className="rec-ring-fill"
-                  cx="60"
-                  cy="60"
-                  r={RING_R}
-                  fill="none"
-                  strokeWidth="4"
-                  strokeDasharray={RING_C}
-                  strokeDashoffset={RING_C * (1 - (phase === "recording" ? Math.min(1, seconds / LINE_MAX_S) : 0))}
-                  transform="rotate(-90 60 60)"
-                />
-              </svg>
-              <button
-                type="button"
-                disabled={phase === "checking" || !item}
-                onClick={
-                  phase === "recording"
-                    ? stop
-                    : () => {
-                        /* In the tap, before the mic: whatever of the kit
-                           still sounds is called off, and the context is
-                           made so the line's ding can play (plan A41). */
-                        silenceAll();
-                        unlockSound();
-                        void start();
-                      }
-                }
-                aria-label={phase === "recording" ? "Stop and check this line" : undefined}
-                data-record={phase === "recording" ? "stop" : "start"}
-                className={`press font-display elev-3 relative h-24 w-24 rounded-full text-body font-bold transition-colors dur-base ${
-                  phase === "recording" ? "bg-terracotta-600 text-cream" : phase === "checking" || !item ? DISABLED_CLASS : "rec-wait tap"
-                }`}
-              >
-                {phase === "recording" ? "Stop" : phase === "checking" ? "Checking" : "Record"}
-                {phase !== "checking" && item && <TapTick moment={phase === "recording" ? "recordStop" : "primary"} />}
-              </button>
-            </div>
-            <button
-              type="button"
-              disabled={phase === "recording" || phase === "checking" || !item}
-              onClick={() => answer("shown")}
-              className="press relative mt-2 min-h-11 rounded-tap px-4 text-link text-stone-500 disabled:opacity-0"
+          <div ref={floor} className="say-floor" data-answer={phase === "ask" ? undefined : ""}>
+            <Stage
+              at={phase !== "ask" || live || wrong ? "end" : "middle"}
+              big={answered || !!wrong}
+              pose={hears ? "listen" : good ? "celebrate" : answered ? "neutral" : wrong === "limited" ? "asleep" : wrong ? UNPLUGGED : live || phase === "checking" ? "listen" : "waiting"}
+              him={take.him}
+              line={take.row}
+              live={live}
+              seconds={live ? take.seconds : 0}
+              end={LINE_MAX_S}
+              late={live && LINE_MAX_S - take.seconds <= 3}
+              short
             >
-              Show it instead
-              {!(phase === "recording" || phase === "checking" || !item) && <TapTick />}
-            </button>
-          </>
-        )}
-      </FooterShelf>
-    </main>
+              {phase !== "ask" && line ? <Theirs url={url} line={line} checking={!answered} onSound={setHears} /> : null}
+            </Stage>
+          </div>
+          <Feet mic={phase === "ask"} key_={
+            <Foot hidden={!answered}><Go key={`${i}${phase}`} ready={answered} after={ON_MS} onClick={next}>{i + 1 >= total ? "See how you did" : "Next one"}</Go></Foot>
+          }>
+            <RecordKey
+              keyRef={take.key}
+              stops="Stop, and hear how it went"
+              state={live ? "live" : take.state === "opening" ? "opening" : item && canRecord(trouble, online) ? "ready" : "off"}
+              over={take.slow ? "Waiting for the mic" : ""}
+              onRecord={() => { if (!item || !canRecord(trouble, online)) return; setTrouble(null); take.start(); }}
+              onStop={take.stop}
+            />
+            {live ? <UnderKey name="over" onClick={take.discard}>Start over</UnderKey> : item ? <UnderKey name="skip" onClick={skip}>Skip</UnderKey> : <UnderKey />}
+          </Feet>
+        </>
+      )}
+      <p role="status" className="sr-only">{answered && gap ? wholeOf(gap) : wrong ? says : ""}</p>
+      {leaving ? (
+        <LeaveSheet
+          title="Stop here?"
+          line="This phrase stays on your list."
+          go="Stop"
+          stay="Keep going"
+          settled={leaving === "yes"}
+          onStay={() => { if (leaving === "asked") window.setTimeout(take.goOn, 80); }}
+          onGone={() => { if (leaving === "yes") stopHere(); else setLeaving(null); }}
+          onLeave={() => setLeaving("yes")}
+        />
+      ) : null}
+    </Flow>
+  );
+}
+const NONE: readonly SayItem[] = [];
+/** What is asked of them is small and grey, because the sentence is the page. What came of it is as big as the sentence. */
+const ASKS = [18, 17, 16, 15, 14];
+const TITLES = [27, 25, 23, 21, 19, 17, 15];
+
+/** Says so while something sounds, and that it has stopped when what was sounding goes. */
+function useTell(on: boolean, tell: (on: boolean) => void) {
+  useEffect(() => { tell(on); return () => tell(false); }, [on, tell]);
+}
+
+/** How they said it the first time, under the sentence it was. It keeps its place while a mic is open, and nothing sounds into that. */
+function First({ moment, away, onSound }: { moment: Moment | null | undefined; away: boolean; onSound: (on: boolean) => void }) {
+  const sound = useMoment(moment);
+  useTell(sound.on, onSound);
+  if (moment === null) return null;
+  return <div className="say-first" data-away={away ? "" : undefined} inert={away}><HearIt sound={sound} label="Hear how you said it the first time">How you said it</HearIt></div>;
+}
+
+/** The line they have just said. Nothing about it is news while he listens back, but that he is. */
+function Theirs({ url, line, checking, onSound }: { url: string | null; line: Heard; checking: boolean; onSound: (on: boolean) => void }) {
+  const bars = useMemo(() => lineOf(line.levels), [line.levels]);
+  const sound = useRecording(url, line.seconds);
+  useTell(sound.on, onSound);
+  return <div className="stage-player"><Player sound={checking || !url ? { ...sound, none: false, coming: true, failed: 0 } : sound} name="what you said" bars={bars} /></div>;
+}
+
+/** What came of it, in the place of what they were asked. */
+function Verdict({ good, children }: { good: boolean; children: string }) {
+  const el = useRef<HTMLElement | null>(null);
+  useEffect(() => { el.current?.focus({ preventScroll: true }); }, []);
+  return <OneLine as="h1" sizes={TITLES} className="say-verdict rise" focusRef={(node) => { el.current = node; }} tabIndex={-1} data-good={good ? "" : undefined}>{children}{good ? <span className="land" style={{ animationDelay: `${TICK_MS - 60}ms`, animationFillMode: "backwards" }} aria-hidden="true"><Tick size={24} /></span> : null}</OneLine>;
+}
+
+/** The foot of it: the mic for as long as there is something to say, and then the way on, which comes up as the mic goes down. */
+function Feet({ mic, key_, children }: { mic: boolean; key_: React.ReactNode; children: React.ReactNode }) {
+  const [going, setGoing] = useState(false);
+  const was = useRef(mic);
+  const last = useRef(children);
+  if (mic) last.current = children;
+  useLayoutEffect(() => {
+    if (was.current === mic) return;
+    was.current = mic;
+    if (mic || still()) return setGoing(false);
+    setGoing(true);
+    const id = window.setTimeout(() => setGoing(false), MIC_GOES_MS);
+    return () => window.clearTimeout(id);
+  }, [mic]);
+  return (
+    <div className="say-feet">
+      {mic ? <div key="mic" className="say-mic">{children}</div> : going ? <div key="mic" className="say-mic" data-out="" inert>{last.current}</div> : null}
+      {mic ? null : key_}
+    </div>
   );
 }
 
-/** What Whisper heard, as a miss says it: the first few words. */
-function shortHeard(text: string): string {
-  const words = text.replace(/[“”"]/g, "").trim().split(/\s+/);
-  return words.length > 7 ? `${words.slice(0, 7).join(" ")}…` : words.join(" ").replace(/[.!?,]+$/, "");
+/** How he walks from one place on the line to another (components/rep/Stage.tsx `along`). */
+const HIS_WALK = { duration: 420, easing: "cubic-bezier(0.42, 0, 0.3, 1)" };
+/**
+ * The line and him go down as the mic does, and up again as it comes back. He walks there by
+ * himself where he is going to another place on the line (components/rep/Stage.tsx), so then he
+ * is left alone; and what they said goes from the row it was made on to the line that plays.
+ */
+function useFloor(floor: React.RefObject<HTMLDivElement | null>, foot: "mic" | "key", stoodAt: React.RefObject<Box | null>) {
+  const last = useRef<{ el: HTMLElement; foot: string; bottom: number; him: string | undefined } | null>(null);
+  useLayoutEffect(() => {
+    const el = floor.current;
+    if (!el) return;
+    const him = el.querySelector<HTMLElement>(".stage-him"), bottom = el.getBoundingClientRect().bottom, was = last.current;
+    last.current = { el, foot, bottom, him: him?.dataset.at };
+    /* one that is new here comes from another screen (`arrive`) */
+    if (was?.el !== el || was.foot === foot || still()) return;
+    /* walking, he takes his own time, and the line under his feet takes the same */
+    const walks = was.him !== him?.dataset.at;
+    const move = walks ? HIS_WALK : ride();
+    const rides = [{ transform: `translateY(${was.bottom - bottom}px)` }, { transform: "none" }];
+    for (const thing of [el.querySelector(".stage-line"), walks ? null : him]) thing?.animate(rides, move);
+    const line = el.querySelector<HTMLElement>(".play-line"), from = stoodAt.current;
+    stoodAt.current = null;
+    if (!line || !from) return;
+    const to = boxOf(line);
+    line.animate([{ transformOrigin: "0 0", transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})` }, { transformOrigin: "0 0", transform: "none" }], move);
+  });
+}
+
+/** What travels, travels like this (DESIGN.md, section 8). */
+const ride = () => ({ duration: 400, easing: getComputedStyle(document.documentElement).getPropertyValue("--move").trim() || "ease-out" });
+
+/** Where he and the key at the foot are, on the way from one of these screens to the other. */
+interface Were { him: Box | null; key: Box | null }
+const HIM = ":is(.stage-him, .stands-him)", KEY = ":is(.shelf, .flow-stands) > .key[data-tone='go']";
+const whereIs = (flow: HTMLElement | null): Were => { const [him, key] = [HIM, KEY].map((w) => flow?.querySelector(w)); return { him: him ? boxOf(him) : null, key: key ? boxOf(key) : null }; };
+function arrive(flow: HTMLElement | null, were: React.RefObject<Were | null>) {
+  const was = were.current, [him, key] = [HIM, KEY].map((w) => flow?.querySelector<HTMLElement>(w));
+  were.current = null;
+  if (!was || still()) return;
+  if (him && was.him) {
+    /* and the line comes up under his feet */
+    const to = boxOf(him), line = flow?.querySelector(".stage-line");
+    line?.animate([{ transform: `translateY(${was.him.top + was.him.height - to.top - to.height}px)` }, { transform: "none" }], ride());
+    walk(him, was.him);
+  }
+  if (!key || !was.key) return;
+  glide(key, was.key);
+  /* what stands under it is not there until the key is off it */
+  flow?.querySelector(".stands-says")?.animate([{ opacity: 0 }, { opacity: 0, offset: 0.6 }, { opacity: 1 }], 360);
+}
+
+/** The ticks land one after another, once he is on his way. */
+const FIRST_MS = 220;
+const EACH_MS = 130;
+/** Today's are done: how many, which of them, and the ones they did not say once more, for as long as he can hear them. Where they said none, the title has said what becomes of them, and the rows are only which. */
+function End({ queue, results, were, again, onLeave }: { queue: readonly SayItem[]; results: Record<string, Answer>; were: React.RefObject<Were | null>; again: ((which: SayItem[], at: HTMLElement | null) => void) | null; onLeave: () => void }) {
+  const flow = useRef<HTMLElement>(null);
+  const left = queue.filter((q) => !wasSaid(results[q.swap.key]));
+  const said = queue.length - left.length;
+  const offers = left.length > 0 && again !== null;
+  useLayoutEffect(() => arrive(flow.current, were), [were]);
+  useEffect(() => {
+    const at = (k: number) => (still() ? 0 : FIRST_MS + k * EACH_MS);
+    const offs = Array.from({ length: said }, (_, k) => hapticAt("detent", at(k)));
+    /* all of them: it is heard as well */
+    if (said > 1 && left.length === 0) { const won = at(said) + 60, sound = playSound("round", { delayS: won / 1000 }); offs.push(hapticAt("roundWon", won), () => sound?.drop()); }
+    return () => offs.forEach((off) => off());
+    // Once, as it comes up.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  let k = 0;
+  return (
+    <Flow ref={flow} data-say-end="">
+      <FlowBar onClose={onLeave} label={BACK} />
+      <div className="flow-stands">
+        <div className="flow-stands-words">
+          <h1 className="topic rise" data-size="m">{endSays(said, queue.length)}</h1>
+          <ul className="say-ends" data-say-end-list="">
+            {queue.map((q, i) => {
+              const theirs = wasSaid(results[q.swap.key]);
+              return (
+                <li key={q.swap.key} data-said={theirs ? "" : undefined} className="rise" style={{ "--i": i + 1 } as React.CSSProperties}>
+                  <b>{curly(q.swap.better)}</b>
+                  {theirs ? <span className="say-tick" style={{ animationDelay: `${FIRST_MS + k++ * EACH_MS}ms` }}><Tick size={20} /><span className="sr-only">Said without looking</span></span> : said > 0 ? <span className="say-later">Tomorrow</span> : null}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+        <StandsOn pose={left.length === 0 ? "celebrate" : said > 0 ? "pleased" : "neutral"} open={offers} says={offers ? <Key tone="quiet" onClick={onLeave}>Done</Key> : null}>
+          {offers ? <Key onClick={() => again(left, flow.current)}>{againSays(left.length, queue.length)}</Key> : <Key onClick={onLeave}>Done</Key>}
+        </StandsOn>
+      </div>
+    </Flow>
+  );
+}
+
+/** Nothing of today's is left. */
+function NothingToday({ read, onLeave }: { read: SayRead | null; onLeave: () => void }) {
+  const today = dayOf(new Date());
+  const ahead = read && nextDue(read.items, today);
+  return (
+    <Flow>
+      <FlowBar onClose={onLeave} label={BACK} />
+      <div className="flow-stands">
+        <div className="flow-stands-words">
+          <h1 className="topic" data-size="m">Nothing to say again today</h1>
+          {ahead ? <p className="tip mt-1.5">{nextTestLine(ahead, today)}.</p> : null}
+        </div>
+        <StandsOn pose="asleep"><KeyLink href={todayHrefHere()}>Talk for a minute</KeyLink></StandsOn>
+      </div>
+    </Flow>
+  );
 }

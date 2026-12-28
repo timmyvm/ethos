@@ -18,7 +18,8 @@
  */
 export const themeBootScript = `
 (function(){try{
-  var p = JSON.parse(localStorage.getItem('ethos.prefs')||'{}');
+  // A browser with storage blocked throws at its name. It still has a dark of its own.
+  var p = {}; try { p = JSON.parse(localStorage.getItem('ethos.prefs')||'{}') || {}; } catch (e) {}
   // Anything this device did not explicitly choose follows the OS
   // (#286). Kept in step with readTheme in lib/prefs.ts.
   var t = p.theme === 'dark' || p.theme === 'light' ? p.theme : 'system';

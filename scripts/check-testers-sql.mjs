@@ -1,14 +1,23 @@
 /**
- * Tester isolation, on a real Postgres (migrations 0020, 0021 and 0022,
- * docs/testers.md), and the same proof for saved words (0023, #411).
+ * Who can read and write what, on a real Postgres: every migration, one after another, and
+ * then each read and write a browser could attempt.
  *
- * Applies every migration to PGlite (Postgres compiled to wasm) with
- * Supabase's three roles, auth.users and auth.uid() stubbed, then tries
- * each read and write a browser could attempt, as anon, as a signed-in
- * tester, as a signed-in non-tester and as the service role, and removes
- * an auth user to watch the cascade. 0022's device, usage and error
- * rows (written only by app/api/tester/collect, with the service role)
- * are tried the same way: the browser reads its own and writes none.
+ * PGlite is Postgres compiled to wasm. It is given Supabase's three roles, auth.users and
+ * auth.uid(), and every file in supabase/migrations but the two that need the host
+ * (HOST_ONLY). Then the same things are tried as anon, as a signed-in tester, as somebody
+ * signed in who is not one and as the service role, and an auth user is removed to watch
+ * what goes with it. In order:
+ *
+ *   testers       their answers, and their device, usage and error rows (0020 to 0022,
+ *                 docs/testers.md): a browser reads its own and writes only its answers;
+ *                 the report is the service role's; the guide's own queries run
+ *   saved words   (0023) and Say it better's test (0036): own rows only
+ *   everybody     what 0029 and 0030 took from the browser: the limits, the push addresses
+ *                 and the prices are not read, a recording or a score is not written, and
+ *                 what is written has a size; the avatars bucket is private (0033)
+ *   the guest     (0041) its address is nobody else's, and nothing is linked to it
+ *
+ * The files that say they can run twice are run twice. Money's rows are check-apple-sql.mjs.
  * PGlite is a dev dependency (package.json), so after `npm install`:
  *
  *   node scripts/check-testers-sql.mjs

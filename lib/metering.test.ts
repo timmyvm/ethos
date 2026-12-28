@@ -9,7 +9,6 @@ import {
   localDate,
   MAX_BALANCE,
   meter,
-  meterStatus,
   type MeterState,
   type MeterStore,
   type MeterSwap,
@@ -101,7 +100,6 @@ describe("metering a recording", () => {
     let state: MeterState = FRESH;
     for (const h of [9, 10, 11]) state = meter({ state, now: at(2026, 8, 11, h), premium: false }).state;
     expect(meter({ state, now: at(2026, 8, 11, 23), premium: false }).allowed).toBe(false);
-    expect(meterStatus({ state, now: at(2026, 8, 12, 0), premium: false }).available).toBe(3);
     const next = meter({ state, now: at(2026, 8, 12, 7), premium: false });
     expect(next).toMatchObject({ allowed: true, remaining: 2 });
   });
@@ -149,25 +147,6 @@ describe("metering a recording", () => {
     for (const h of [9, 10, 11, 12, 13]) {
       expect(meter({ state: spent, now: at(2026, 8, 11, h), premium: true })).toMatchObject({ allowed: true, state: spent });
     }
-  });
-});
-
-describe("status, without spending", () => {
-  it("reads the balance without consuming it", () => {
-    const s = meterStatus({ state: FRESH, now: at(2026, 8, 11), premium: false });
-    expect(s.available).toBe(3);
-    expect(
-      meter({ state: FRESH, now: at(2026, 8, 11), premium: false }).allowed
-    ).toBe(true);
-  });
-
-  it("counts the hours to the next grant", () => {
-    const s = meterStatus({
-      state: FRESH,
-      now: at(2026, 8, 11, 22),
-      premium: false,
-    });
-    expect(s.nextGrantInHours).toBe(2);
   });
 });
 

@@ -1,23 +1,16 @@
 /**
- * The games — the real engine under rolled conditions.
+ * The games: the real engine under harder conditions.
  *
- * Reference: Elevate's Games tab, a library where every game names the
- * skill it trains. Ours names the CONDITIONS instead, because the skill
- * list is the path's job and a game here is not a new scorer: every
- * game is an ordinary rep through the ordinary engine, so every number
- * it returns is as checkable as a daily one (vision.md, no horoscope).
+ * A game names its CONDITIONS and not a skill, because it is not a new
+ * scorer: every game is an ordinary recording through the ordinary engine,
+ * so every number it returns is as checkable as a daily one.
  *
- * The honesty rule is inherited from DECISIONS #36: a game ships only
- * if it runs today. Q&A stages the existing interruption effect, Speed
- * rush stages the existing tight timer, Interview is new questions
- * through the unchanged engine. Debate stays out until an opposing
- * voice exists, and Yoodli-style conversational follow-ups are out of
- * scope on purpose: one real interruption beats a simulated interviewer
- * we can't actually run.
+ * A game ships only if it runs today (DECISIONS #36): one real
+ * interruption beats a simulated interviewer we can't actually run.
  *
  * XP multiplies with the staged mods (#37); stars stay measured (#10);
- * a game rep is `kind: "daily"`, so streaks, coins and the judged meter
- * treat it exactly like any other rep.
+ * a game recording is `kind: "daily"`, so streaks, coins and the judged meter
+ * treat it exactly like any other recording.
  *
  * LEVELS (the games plan, item 2). Every game has three, and a level
  * changes only the staging: when Demos cuts in, how long the clock runs,
@@ -33,18 +26,16 @@ import {
   type StressMod,
 } from "./stress-mods";
 
-export interface GameQuestion {
+interface GameQuestion {
   id: string;
   prompt: string;
 }
 
 export type LevelN = 1 | 2 | 3;
 
-export const LEVELS: readonly LevelN[] = [1, 2, 3];
-
-export interface GameLevel {
+interface GameLevel {
   n: LevelN;
-  /** One line of stage direction on the recording screen, under the question. */
+  /** One line under the question, in his words, because he is in the room with them (components/rep/sets): he is behind the door, under the sand, across the table. How long there is, the room says. */
   direction: string;
   /** The clock's cap in seconds. Absent: the daily cap, `GAME_CAP_S`. */
   capS?: number;
@@ -63,16 +54,12 @@ export interface GameLevel {
 export interface Game {
   id: string;
   name: string;
-  /** The Caprasimo character in the menu row's pebble badge. */
-  glyph?: string;
-  /** One line on the menu card. */
-  blurb: string;
   /**
    * Level 1's direction, kept for callers that read one line. A level's
    * own line is `gameLevel(game, n).direction`.
    */
   direction: string;
-  /** Behind the Premium wall on Practice (26 Sep, Timothy's call). */
+  /** Premium's, except on the day it is everybody's (26 Sep, Timothy's call). What Games says of it is lib/games-menu.ts. */
   premium?: boolean;
   /** Mods the game stages at every level. The game IS its conditions. */
   modIds: string[];
@@ -95,39 +82,39 @@ export interface Game {
 export const GAME_CAP_S = 90;
 
 /** XP by level (#37: XP, never stars). Capped with the mods at MAX_XP_MULTIPLIER. */
-export const LEVEL_XP: Record<LevelN, number> = { 1: 1, 2: 1.25, 3: 1.5 };
+const LEVEL_XP: Record<LevelN, number> = { 1: 1, 2: 1.25, 3: 1.5 };
 
 const QA_LEVELS: Game["levels"] = [
   {
     n: 1,
-    direction: "Take a side. When Demos cuts in, hold a second before you answer.",
+    direction: "When I cut in, hold a second.",
     cutIns: [[12, 20]],
     reveal: "before",
-    condition: "Demos cuts in once.",
+    condition: "I cut in once.",
   },
   {
     n: 2,
-    direction: "Take a side. Demos cuts in early. Hold a second before you answer.",
+    direction: "I cut in early. Hold a second.",
     cutIns: [[6, 10]],
     reveal: "before",
-    condition: "Demos cuts in early.",
+    condition: "I cut in early.",
   },
   {
     n: 3,
-    direction: "Take a side. Demos cuts in twice. Hold a second each time.",
+    direction: "I cut in twice. Hold a second each time.",
     cutIns: [
       [6, 10],
       [30, 40],
     ],
     reveal: "before",
-    condition: "Demos cuts in twice.",
+    condition: "I cut in twice.",
   },
 ];
 
 const RUSH_LEVELS: Game["levels"] = [
   {
     n: 1,
-    direction: "45 seconds. Land the ending before the clock does.",
+    direction: "Finish before I’m buried.",
     capS: 45,
     cutIns: [],
     reveal: "before",
@@ -135,7 +122,7 @@ const RUSH_LEVELS: Game["levels"] = [
   },
   {
     n: 2,
-    direction: "30 seconds. Land the ending before the clock does.",
+    direction: "Finish before I’m buried.",
     capS: 30,
     cutIns: [],
     reveal: "before",
@@ -143,7 +130,7 @@ const RUSH_LEVELS: Game["levels"] = [
   },
   {
     n: 3,
-    direction: "20 seconds. Land the ending before the clock does.",
+    direction: "Finish before I’m buried.",
     capS: 20,
     cutIns: [],
     reveal: "before",
@@ -154,33 +141,32 @@ const RUSH_LEVELS: Game["levels"] = [
 const INTERVIEW_LEVELS: Game["levels"] = [
   {
     n: 1,
-    direction: "Answer like they asked you in the room. Finish between 1:00 and 1:30.",
+    direction: "Finish while the clock is green.",
     cutIns: [],
     reveal: "before",
-    condition: "The question shows before you press Record.",
+    condition: "The question shows before you talk.",
   },
   {
     n: 2,
-    direction: "Finish between 1:00 and 1:30.",
+    direction: "Finish while the clock is green.",
     cutIns: [],
     reveal: "record",
-    condition: "The question shows when you press Record.",
+    condition: "The question shows when you press Talk.",
   },
   {
     n: 3,
-    direction: "Demos asks one follow-up. Finish between 1:00 and 1:30.",
+    direction: "I ask one more. Finish on green.",
     cutIns: [[35, 45]],
     reveal: "record",
-    condition: "Demos asks one follow-up.",
+    condition: "I ask one follow-up.",
   },
 ];
 
 export const GAMES: Game[] = [
   {
     id: "qa",
-    name: "Q&A",
-    glyph: "?",
-    blurb: "Give your take. Demos cuts in with a question.",
+    /* It was called Q&A, beside another that still is. Its id, its address and what is stored are as they were. */
+    name: "Interrupted",
     direction: QA_LEVELS[0].direction,
     modIds: ["interrupt"],
     levels: QA_LEVELS,
@@ -219,16 +205,14 @@ export const GAMES: Game[] = [
       { id: "qa24", prompt: "Is it better to go deep on one thing or try everything?" },
     ],
     tips: [
-      "When Demos cuts in, stop. Wait a second, then answer. That pause is timed.",
-      "Answer what Demos asked, then go back to your point.",
-      "Finish the sentence you started. A sentence restart costs points.",
+      "When I cut in, stop. Wait a second, then answer. That pause is timed.",
+      "Answer what I asked, then go back to your point.",
+      "Finish the sentence you started. Starting it again costs points.",
     ],
   },
   {
     id: "rush",
     name: "Speed rush",
-    glyph: "30",
-    blurb: "The whole answer before the clock.",
     premium: true,
     direction: RUSH_LEVELS[0].direction,
     modIds: ["tight"],
@@ -238,13 +222,13 @@ export const GAMES: Game[] = [
       "A round counts when you talk past halfway, stop before the clock runs out, and keep two stars.",
     questions: [
       { id: "ru1", prompt: "Explain what you do all day" },
-      { id: "ru2", prompt: "Sell someone on your favorite app" },
+      { id: "ru2", prompt: "Sell someone on your favourite app" },
       { id: "ru3", prompt: "Explain how you make your coffee, start to finish" },
       { id: "ru4", prompt: "Give the plot of the last film you watched" },
       { id: "ru5", prompt: "Explain why the seasons change" },
-      { id: "ru6", prompt: "Sell a tourist on your neighborhood" },
+      { id: "ru6", prompt: "Sell a tourist on your neighbourhood" },
       { id: "ru7", prompt: "Explain the rules of a sport you know" },
-      { id: "ru8", prompt: "Make the case for your favorite meal" },
+      { id: "ru8", prompt: "Make the case for your favourite meal" },
       { id: "ru9", prompt: "Explain how you would spend a free Saturday" },
       { id: "ru10", prompt: "Sell someone on a book you liked" },
       { id: "ru11", prompt: "Explain what makes a good teacher" },
@@ -260,7 +244,7 @@ export const GAMES: Game[] = [
       { id: "ru21", prompt: "Sell someone on a walk instead of a scroll" },
       { id: "ru22", prompt: "Explain how you would teach a kid to ride a bike" },
       { id: "ru23", prompt: "Explain why bread goes stale" },
-      { id: "ru24", prompt: "Sell someone on your favorite place to eat" },
+      { id: "ru24", prompt: "Sell someone on your favourite place to eat" },
     ],
     tips: [
       "Make your point in the first sentence, before the clock runs down.",
@@ -271,8 +255,6 @@ export const GAMES: Game[] = [
   {
     id: "interview",
     name: "Interview",
-    glyph: "“",
-    blurb: "Classic questions, answered on the spot.",
     premium: true,
     direction: INTERVIEW_LEVELS[0].direction,
     modIds: [],
@@ -282,7 +264,7 @@ export const GAMES: Game[] = [
       "What was the result?",
       "Give me a number.",
       "Why did that work?",
-      "What would you change now?",
+      "What would you change?",
     ],
     countsWhen: "A round counts when you finish between 1:00 and 1:30 and keep two stars.",
     questions: [
@@ -305,7 +287,7 @@ export const GAMES: Game[] = [
       { id: "iv17", prompt: "Tell me about something you started yourself" },
       { id: "iv18", prompt: "What do you do when you don't know the answer?" },
       { id: "iv19", prompt: "Tell me about a time you worked with someone difficult" },
-      { id: "iv20", prompt: "What should we know that isn't on your résumé?" },
+      { id: "iv20", prompt: "What should we know that isn't on your CV?" },
     ],
     tips: [
       "Answer the question in your first sentence. The story comes second.",
@@ -353,7 +335,7 @@ export function levelCapS(game: Game, n: unknown): number {
 /**
  * The mods a game stages at a level: its own, plus the interruption at a
  * level where Demos cuts in (Interview's follow-up at level 3 is the same
- * single scripted cut-in Q&A runs).
+ * single scripted cut-in Interrupted runs).
  */
 export function gameModIds(game: Game, n: unknown): string[] {
   const ids = [...game.modIds];
@@ -361,21 +343,6 @@ export function gameModIds(game: Game, n: unknown): string[] {
     ids.push("interrupt");
   }
   return ids;
-}
-
-/**
- * Draw a question at random, never repeating the one on screen.
- * `rand` is injected so the draw is testable, same as the roulette.
- */
-export function draw(
-  game: Game,
-  exclude: string | null = null,
-  rand: () => number = Math.random
-): GameQuestion {
-  const pool = exclude
-    ? game.questions.filter((q) => q.id !== exclude)
-    : game.questions;
-  return pool[Math.floor(rand() * pool.length) % pool.length];
 }
 
 /** Never one of the last this many asked, even once the pool is spent. */
@@ -434,7 +401,7 @@ export function drawFresh(
 
 /**
  * The fallback when a link arrives with no question: rotate by day, the
- * same shape as the daily lesson, so a bare URL is still a real rep and
+ * same shape as the daily lesson, so a bare URL is still a real recording and
  * two people sharing it the same day get the same question.
  */
 export function dailyQuestion(game: Game, now = new Date()): GameQuestion {
@@ -442,25 +409,20 @@ export function dailyQuestion(game: Game, now = new Date()): GameQuestion {
   return game.questions[day % game.questions.length];
 }
 
-/** Stored rep id: `game:<game>:<question>`. */
+/** Stored recording id: `game:<game>:<question>`. */
 export function gameLessonId(game: Game, q: GameQuestion): string {
   return `game:${game.id}:${q.id}`;
 }
 
 /**
  * Is this game behind the Premium wall? It used to be read off the mods
- * (a game staging a premium mod was premium), which made Q&A paid and
- * Interview free. Since 26 Sep the tier is the game's own flag: Q&A is
+ * (a game staging a premium mod was premium), which made Interrupted paid and
+ * Interview free. Since 26 Sep the tier is the game's own flag: Interrupted is
  * the free game, Speed rush and Interview are Premium. Staged mods still
  * run as entitled inside a game (rep-config, #194).
  */
 export function needsPremium(game: Game): boolean {
   return game.premium === true;
-}
-
-/** What the game's staged mods pay at level 1 with its cut-in made (#37: XP, never stars). */
-export function gameMultiplier(game: Game): number {
-  return gameXpMultiplier(game, 1, true);
 }
 
 /**
@@ -503,9 +465,9 @@ export function gameXpMultiplier(
 
 /** The Premium games, in the order the free days walk them. */
 export const DAY_ROTATION = ["rush", "interview"] as const;
-export type DayGameId = (typeof DAY_ROTATION)[number];
+type DayGameId = (typeof DAY_ROTATION)[number];
 
-/** Days since 1970-01-01 for a `YYYY-MM-DD` key (lib/challenge.ts `dayKey`), or null. */
+/** Days since 1970-01-01 for a `YYYY-MM-DD` key (lib/days.ts `dayKey`), or null. */
 function dayNumber(dayKey: string): number | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dayKey);
   if (!m) return null;
@@ -550,7 +512,7 @@ export function gameDayWindow(
 }
 
 /**
- * Can this account start a round of `game` now? Q&A always. A Premium
+ * Can this account start a round of `game` now? Interrupted always. A Premium
  * game for Premium, or for anyone when it is today's free game and they
  * have not played a round of it today. `premium` null (not read yet) is
  * not Premium.

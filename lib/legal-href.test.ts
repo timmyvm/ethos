@@ -18,7 +18,8 @@ describe("legalHref (#446)", () => {
     expect(legalHref("/terms", "signup", "//evil.example/")).toBe("/terms?from=signup");
   });
 
-  it("the walk's ask carries no next: the walk keeps its own place", () => {
-    expect(legalHref("/privacy", "welcome", "/shop")).toBe("/privacy?from=welcome");
+  it("carries the recording somebody is putting their name on, so back is the same screen about the same one", () => {
+    expect(legalHref("/privacy", "welcome", "/rep/abc")).toBe("/privacy?from=welcome&next=%2Frep%2Fabc");
+    expect(legalHref("/privacy", "welcome", "https://evil.example/")).toBe("/privacy?from=welcome");
   });
 });

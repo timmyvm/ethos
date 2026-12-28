@@ -22,9 +22,11 @@
  * there to classify — so transcribed fillers and voiced gaps are
  * disjoint by construction.
  *
- * Self-calibrating: everything is measured against the rep's own noise
+ * Self-calibrating: everything is measured against the recording's own noise
  * floor, so a quiet room and a noisy tram both work without a setting.
  */
+
+import { earOf, place } from "./voice-line";
 
 export interface Envelope {
   /**
@@ -47,7 +49,7 @@ export interface Envelope {
 export const ENVELOPE_RATE = 20;
 
 /**
- * A gap counts as voiced when its energy sits this far above the rep's
+ * A gap counts as voiced when its energy sits this far above the recording's
  * noise floor, as a fraction of the speech-to-floor range. v1 guess —
  * calibrate against a recording with counted "um"s.
  */
@@ -62,7 +64,7 @@ function quantile(sorted: number[], q: number): number {
   return sorted[i];
 }
 
-export interface Floor {
+interface Floor {
   /** The quiet baseline — room tone, breath, handling noise. */
   noise: number;
   /** Where actual speech sits. */
@@ -72,16 +74,16 @@ export interface Floor {
 }
 
 /**
- * The rep's own floor and ceiling. Uses percentiles rather than min/max
+ * The recording's own floor and ceiling. Uses percentiles rather than min/max
  * so one door slam doesn't redefine "loud" for the whole recording.
  */
 export function calibrate(env: Envelope): Floor {
   // Only what was heard: a sample the phone missed is no evidence of
   // the room's floor or of speech.
   const sorted = env.levels.filter((v) => Number.isFinite(v)).sort((a, b) => a - b);
-  // 5th percentile, not 10th: the measured reps run 10–34% silent, so a
+  // 5th percentile, not 10th: the measured recordings run 10–34% silent, so a
   // 10th-percentile floor sits inside the speech on the busiest of them
-  // and the whole rep reads as having no dynamic range.
+  // and the whole recording reads as having no dynamic range.
   const noise = quantile(sorted, 0.05);
   const speech = quantile(sorted, 0.9);
   return {
@@ -115,7 +117,7 @@ export function levelBetween(
   return sum / (to - from);
 }
 
-export type GapSound = "voiced" | "silent" | "unknown";
+type GapSound = "voiced" | "silent" | "unknown";
 
 /**
  * Was this gap filled with a sound, or actually empty?
@@ -135,7 +137,7 @@ export function classifyGap(
   const level = levelBetween(env, fromS, toS);
   if (level === null) return "unknown";
   const f = floor ?? calibrate(env);
-  // A rep with no dynamic range at all (constant hiss, or a dead mic)
+  // A recording with no dynamic range at all (constant hiss, or a dead mic)
   // can't distinguish anything, and guessing would invent evidence.
   if (f.speech - f.noise < 0.02) return "unknown";
   return level >= f.threshold ? "voiced" : "silent";
@@ -146,7 +148,7 @@ export function serializeEnvelope(env: Envelope): string {
   return JSON.stringify({
     rate: env.rate,
     ...(env.clock ? { clock: true } : {}),
-    // Two decimals is plenty for a ratio test and keeps a 90s rep at
+    // Two decimals is plenty for a ratio test and keeps a 90s recording at
     // roughly 7KB of form data. A sample never heard travels as null,
     // never as a clamped 0, which would read as silence.
     levels: env.levels.map((v) =>
@@ -163,7 +165,7 @@ const MAX_SAMPLES = 20_000;
  * frame hears. A frame stall of 30 to 100ms is filled; seconds without a
  * frame (a hidden page, the camera's first inference) were never heard.
  */
-export const STALL_MS = 250;
+const STALL_MS = 250;
 
 /**
  * The recorder's sampler: every sample the take's clock has reached by
@@ -187,7 +189,7 @@ export function sampleEnvelope(
 }
 
 /** How far under its declared rate an envelope may run before it is read at its own. */
-export const RATE_TOLERANCE = 0.05;
+const RATE_TOLERANCE = 0.05;
 
 /**
  * The envelope read at the rate it was really taken at. Phones before
@@ -242,10 +244,51 @@ export function parseEnvelope(raw: string | null): Envelope | null {
         : Math.min(1, Math.max(0, typeof v === "number" && Number.isFinite(v) ? v : 0))
     );
     const rate = typeof parsed.rate === "number" && parsed.rate > 0 ? parsed.rate : ENVELOPE_RATE;
-    // A 90s rep at 20Hz is 1800 samples; anything far past that is junk.
+    // A 90s recording at 20Hz is 1800 samples; anything far past that is junk.
     if (levels.length > MAX_SAMPLES) return null;
     return parsed.clock === true ? { levels, rate, clock: true } : { levels, rate };
   } catch {
     return null;
   }
+}
+
+/** How many numbers of it are kept: the places on the line (components/press/Line.tsx SLOTS). */
+export const VOICE_SLOTS = 48;
+/** Heard this much of it at least, or nothing is kept: a voice with holes in it is not theirs. */
+const HEARD_ENOUGH = 0.8;
+
+/**
+ * How loud a recording was, kept with it (migration 0044): forty eight numbers from
+ * its first second to its last, nought to a hundred, against that recording's own
+ * room and own voice. So the newest groove on their record is really their voice
+ * (lib/record.ts `grooveOf`), and nobody who holds the phone far away is drawn small.
+ * It is the line they watched themselves make, by the line's own rule
+ * (lib/voice-line.ts), so the groove Today cuts is the one the results showed them.
+ *
+ * It is what the envelope is boiled down to, and the envelope is not kept. Nothing
+ * can be heard in it, and no word can be read back out of it: each number stands for
+ * more than a second of somebody talking.
+ *
+ * A moment the phone missed says what the moment beside it does, never that they went
+ * quiet. Null where there is nothing true to keep: a recording sent without an
+ * envelope (an upload), one the phone did not hear most of, or one with no quiet and
+ * no loud in it. The groove is then drawn from the pauses, as it was for everything
+ * before this.
+ */
+export function voiceOf(sent: Envelope | null, seconds: number): number[] | null {
+  /* an older phone sampled slower than it said (fitEnvelopeRate), and would run out before the end */
+  const env = fitEnvelopeRate(sent, seconds);
+  if (!env || !(env.rate > 0) || !(seconds > 0)) return null;
+  const all = seconds * env.rate;
+  const levels = env.levels.slice(0, Math.ceil(all));
+  if (levels.filter(Number.isFinite).length < all * HEARD_ENOUGH) return null;
+  const ear = earOf(levels);
+  const each = all / VOICE_SLOTS;
+  const slots = Array.from({ length: VOICE_SLOTS }, (_, i): number | null => {
+    const heard = levels.slice(Math.floor(i * each), Math.max(Math.floor(i * each) + 1, Math.floor((i + 1) * each))).some(Number.isFinite);
+    return heard ? Math.round(100 * place(levels, i * each, (i + 1) * each, ear)) : null;
+  });
+  /* nothing in it ever stood up: a dead microphone, or one steady hiss */
+  if (!slots.some(Boolean)) return null;
+  return slots.map((v, i) => v ?? slots.slice(0, i).findLast((x) => x !== null) ?? slots.slice(i).find((x) => x !== null) ?? 0);
 }

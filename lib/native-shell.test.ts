@@ -82,7 +82,7 @@ beforeEach(async () => {
   });
   win.addEventListener("ethos:sheet-closed", () => events.push("ethos:sheet-closed"));
   vi.stubGlobal("window", win);
-  vi.stubGlobal("document", Object.assign(new EventTarget(), { documentElement: { getAttribute: () => null } }));
+  vi.stubGlobal("document", Object.assign(new EventTarget(), { documentElement: { getAttribute: () => null, style: { setProperty: () => {}, removeProperty: () => {} } } }));
   vi.stubGlobal("MutationObserver", class {
     observe() {}
   });
@@ -122,6 +122,26 @@ describe("a sign-in return nobody started (review, #570)", () => {
     expect(exchange).not.toHaveBeenCalled();
     expect(setSession).not.toHaveBeenCalled();
     expect(assign).not.toHaveBeenCalled();
+  });
+});
+
+describe("the app comes forward", () => {
+  it("tells the page each time, once: a web view does not always hear it as being shown (lib/seen-again.ts)", async () => {
+    let heard = 0;
+    window.addEventListener("ethos:forward", () => heard++);
+    await vi.waitFor(() => expect(h.app.resume).toBeTypeOf("function"));
+    h.app.resume({ url: "" });
+    h.app.resume({ url: "" });
+    expect(heard).toBe(2);
+  });
+
+  it("by its own address and nothing more, as Safari's key opens it, signs nobody in and goes nowhere", async () => {
+    store.set("ethos.native.oauth", "/auth/callback?next=%2F");
+    await open("com.speakethos.app://");
+    expect(exchange).not.toHaveBeenCalled();
+    expect(assign).not.toHaveBeenCalled();
+    /* and a sign-in that is under way is still under way */
+    expect(store.get("ethos.native.oauth")).toBe("/auth/callback?next=%2F");
   });
 });
 

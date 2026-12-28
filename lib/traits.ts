@@ -15,7 +15,7 @@
  * This replaced #159's rule (a take's best row levels its trait at 70,
  * twice from 90) and #482's closest-try bar on it. Levels renumbered.
  *
- * Levels are still DERIVED from stored reps, never stored or incremented
+ * Levels are still DERIVED from stored recordings, never stored or incremented
  * (the #132 lesson: a stored counter can silently rot; a derivation can
  * only be wrong out loud), so every account renumbers on its next load
  * and nothing migrates. A trait's XP only ever grows with another
@@ -24,10 +24,11 @@
  * engine's own gate, so a take that wasn't enough to score (#55) pays
  * nothing either.
  *
- * Trait XP is never a total and never shown outside its trait (You's
- * rows draw only the level and its bar; the sheet says the XP under the
- * trait's own name). Account XP (#485, lib/xp.ts, purple, 10 a
- * recording) is the one XP with a total.
+ * Trait XP is never a total and is never shown: a result says the level it reached
+ * and what the next one takes in recordings ("Level 3 in Pace. 5 more like this one for
+ * level 4."), and a skill's own sheet on You says the level it is on
+ * (components/you/Five.tsx). Account XP (#485, lib/xp.ts, 10 a recording) is the one
+ * XP anybody reads.
  */
 
 import { INDEX_WEIGHTS, type Tier1Scores } from "./index-score";
@@ -40,11 +41,11 @@ export type TraitKey = keyof typeof INDEX_WEIGHTS;
  * (the ranking, the level-up moment) break toward the earlier entry.
  */
 export const TRAITS: { key: TraitKey; name: string }[] = [
-  { key: "pause", name: "Pause" },
+  { key: "pause", name: "Pausing" },
   { key: "fillers", name: "Fillers" },
-  { key: "repairs", name: "Sentence restarts" },
+  { key: "repairs", name: "Restarts" },
   { key: "pace", name: "Pace" },
-  { key: "range", name: "Range" },
+  { key: "range", name: "Variety" },
   { key: "structure", name: "Structure" },
   { key: "credibility", name: "Credibility" },
   { key: "engagement", name: "Engagement" },
@@ -74,7 +75,7 @@ export function standing(xp: number): { level: number; into: number; cost: numbe
   return { level, into: total - xpFor(level), cost: levelCost(level + 1) };
 }
 
-/** The slice of a rep the derivation reads: RepRow satisfies it. */
+/** The slice of a recording the derivation reads: RepRow satisfies it. */
 export interface TraitRep extends SubstanceRow {
   dimensions: {
     tier1: Tier1Scores;
@@ -82,7 +83,7 @@ export interface TraitRep extends SubstanceRow {
   } | null;
 }
 
-/** Every /100 dimension score a stored rep carries, judged included. */
+/** Every /100 dimension score a stored recording carries, judged included. */
 function repScores(rep: TraitRep): Partial<Record<TraitKey, number>> {
   if (!rep.dimensions) return {};
   const out: Partial<Record<TraitKey, number>> = { ...rep.dimensions.tier1 };
@@ -99,7 +100,7 @@ function repScores(rep: TraitRep): Partial<Record<TraitKey, number>> {
  * as the row stores it (`reps.scorable`, #511) or re-run on the stored
  * transcript of a row without it ("I don't know" eight times has a
  * clean pace, and must pay nothing). A trait the take did not read (no
- * judge ran, an old rep with no sentence restarts score) is absent, not 0.
+ * judge ran, an old recording with no sentence restarts score) is absent, not 0.
  */
 export function repTraitXp(rep: TraitRep): Partial<Record<TraitKey, number>> {
   if (!rep.dimensions) return {};
@@ -124,8 +125,6 @@ export interface TraitLevel {
   into: number;
   /** What the next level costs: `into` of `cost` is the bar. */
   cost: number;
-  /** How far into the level, in whole percent rounded down, 0 to 99: the bar's fill. */
-  percent: number;
   /** What the newest recording that read the trait paid it; null when none has. */
   last: number | null;
 }
@@ -152,49 +151,9 @@ export function traitLevels(reps: readonly TraitRep[]): TraitLevel[] {
       xp: total,
       into: s.into,
       cost: s.cost,
-      percent: Math.min(99, Math.floor((100 * s.into) / s.cost)),
       last: last.get(t.key) ?? null,
     };
   });
-}
-
-/** Most XP first, which is the higher level, then further into it; ties keep canonical order. */
-export function rankedTraits(levels: TraitLevel[]): TraitLevel[] {
-  return [...levels].sort((a, b) => b.xp - a.xp);
-}
-
-/** What a trait's level says wherever it shows (#482): You's rows and the trait's sheet. */
-export interface LevelLine {
-  /** The value as drawn: "Level 6", or "Not yet" at level 0 with nothing toward 1. */
-  value: string;
-  /** The bar's fill in whole percent; null draws no bar. */
-  percent: number | null;
-  /** What a screen reader is told: "Level 6, 40% of the way to level 7". */
-  said: string;
-}
-
-export function levelLine(t: Pick<TraitLevel, "level" | "percent">): LevelLine {
-  if (t.level === 0 && t.percent === 0) {
-    return { value: "Not yet", percent: null, said: "Not yet at level 1" };
-  }
-  return {
-    value: `Level ${t.level}`,
-    percent: t.percent,
-    said: `Level ${t.level}, ${t.percent}% of the way to level ${t.level + 1}`,
-  };
-}
-
-/**
- * The trait's XP, said under its level on its sheet, so the bar traces
- * to numbers: "370 XP to level 7. Last recording +45." The XP still to
- * go, as You's card says its own (#485: "40 of 50 to level 2" failed the
- * two-second test), then what the newest recording that read the trait
- * paid it, which is that recording's score here. A trait nothing has
- * read says only the first.
- */
-export function xpLine(t: Pick<TraitLevel, "level" | "into" | "cost" | "last">): string {
-  const toGo = `${t.cost - t.into} XP to level ${t.level + 1}.`;
-  return t.last === null ? toGo : `${toGo} Last recording +${t.last}.`;
 }
 
 /** A level one recording crossed: from where it stood to where it stands. */
@@ -204,6 +163,8 @@ export interface LevelUp {
   to: number;
   /** What the recording paid the trait. */
   paid: number;
+  /** How many more recordings that pay as much it takes to the one after. */
+  more: number;
 }
 
 /**
@@ -213,7 +174,8 @@ export interface LevelUp {
  * Biggest first: the most levels crossed, then the higher level reached,
  * then the more XP paid, then canonical order. `shown` keeps only the
  * traits the screen the person goes to can show (a free account's You
- * folds the four the Index only reads).
+ * folds the four the Index only reads). How it is said is lib/glance.ts
+ * `wonHead`.
  */
 export function levelUps(
   before: readonly TraitLevel[],
@@ -226,57 +188,9 @@ export function levelUps(
     const b = was.get(t.key);
     const from = b?.level ?? 0;
     if (t.level <= from || !shown(t.key)) return;
-    out.push({ key: t.key, from, to: t.level, paid: t.xp - (b?.xp ?? 0), order });
+    const paid = t.xp - (b?.xp ?? 0);
+    out.push({ key: t.key, from, to: t.level, paid, more: Math.ceil((t.cost - t.into) / paid), order });
   });
   out.sort((a, b) => b.to - b.from - (a.to - a.from) || b.to - a.to || b.paid - a.paid || a.order - b.order);
-  return out.map(({ key, from, to, paid }) => ({ key, from, to, paid }));
-}
-
-/**
- * One piece of the moment's words: plain words, or a trait's name, which
- * the glance draws behind the trait's 8px colour mark (DESIGN rule 6).
- */
-export type LevelUpPiece = string | { key: TraitKey; name: string };
-
-/** One way of saying the moment: its words, and the same words in pieces. */
-export interface LevelUpForm {
-  text: string;
-  pieces: LevelUpPiece[];
-}
-
-/** The level-up moment as the glance draws it. */
-export interface LevelUpView {
-  /**
-   * Every way the glance may say it, longest first, each with fewer
-   * words than the one before: "Pace reached level 3, Variety level 3
-   * and 3 more", then "Pace reached level 3", then "Pace: level 3". The
-   * glance takes the longest that fits its budget, and the last gives up
-   * the verb so a level-up can stand beside Demos's cue (the #498
-   * review: one is crossed on most of a new account's recordings, and
-   * the cue is the take's coaching).
-   */
-  forms: LevelUpForm[];
-  /** How many traits crossed, named or not. */
-  count: number;
-}
-
-const wordsOf = (pieces: LevelUpPiece[]) => pieces.map((p) => (typeof p === "string" ? p : p.name)).join("");
-
-/**
- * The level-up moment, in words: at most two named, biggest first, the
- * rest counted. "Pace reached level 3", "Pace reached level 3, Pausing
- * level 2", "Pace reached level 3, Variety level 3 and 3 more", each
- * with its shorter forms after it. Null for none: a recording that
- * crossed nothing lights nothing.
- */
-export function levelUpLine(ups: readonly LevelUp[], nameOf: (key: TraitKey) => string): LevelUpView | null {
-  if (ups.length === 0) return null;
-  const trait = (u: LevelUp): LevelUpPiece => ({ key: u.key, name: nameOf(u.key) });
-  const [first, second] = ups;
-  const more = ups.length - (second ? 2 : 1);
-  const head: LevelUpPiece[] = [trait(first), ` reached level ${first.to}`];
-  const all: LevelUpPiece[][] = [];
-  if (second) all.push([...head, ", ", trait(second), ` level ${second.to}${more > 0 ? ` and ${more} more` : ""}`]);
-  all.push(head, [trait(first), `: level ${first.to}`]);
-  return { forms: all.map((pieces) => ({ text: wordsOf(pieces), pieces })), count: ups.length };
+  return out.map(({ order: _, ...up }) => up);
 }

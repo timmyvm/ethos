@@ -1,5 +1,7 @@
 # One system, five screens (Job 1)
 
+> Written for the look before 23 December 2026. DESIGN.md is the one to follow.
+
 Instrument layout wearing Organic colours was the starting point. What the before shots show is
 one system with its seams open: a step between ground and card of 1.11:1 (four RGB units, then
 masked by the grain), three border colours doing one job, five uppercase micro-registers, six

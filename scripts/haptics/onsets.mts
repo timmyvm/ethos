@@ -2,7 +2,7 @@
  * The haptic score and the sounds it sits on, dumped as JSON for
  * make_ahap.py and validate_ahap.py (the YAY wave, plan 2D and 5.2, WP4).
  *
- * Read from the source itself, never a copy: the 23 scored moments from
+ * Read from the source itself, never a copy: the scored moments from
  * lib/haptics.ts (`ahapPatterns`, each with its rank, size, sound and
  * guard span), the plugin's limits and contract from lib/native-haptics.ts,
  * the budget, and every note of every sound a pattern is felt with from

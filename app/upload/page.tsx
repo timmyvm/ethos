@@ -1,92 +1,117 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
-import { AudioScrubber } from "@/components/AudioScrubber";
-import { useTakeAudio } from "@/components/TakeAudio";
-import { IconUpload } from "@/components/Icon";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { Flow, FlowBar, FlowBody, Foot } from "@/components/press/Flow";
+import { Key, KeyLink } from "@/components/press/Key";
+import { boxOf, comeFrom, leaveAt, leaveCopy, type Box } from "@/components/press/carry";
+import { still } from "@/components/press/still";
+import { Reading } from "@/components/rep/Reading";
 import { RepResult } from "@/components/RepResult";
-import { ScreenHeader } from "@/components/ui/ScreenHeader";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { useTakeAudio } from "@/components/TakeAudio";
+import { Door, Under } from "@/components/result/Under";
+import { StandsOn } from "@/components/ui/StandsOn";
+import type { AnalyzeResponse } from "@/app/api/analyze/route";
+import { backRetraces, goBack } from "@/lib/back";
 import { uploadKey } from "@/lib/client-key";
 import { fetchReps, type RepRow } from "@/lib/client-data";
+import { fileVoice } from "@/lib/file-voice";
+import { haptic } from "@/lib/haptics";
+import { grooveFor } from "@/lib/life";
 import { markRulesNoteTold, rulesNoteForAnswer, rulesNoteShown, rulesNoteTold } from "@/lib/pause-rules";
 import { sendWithRetry } from "@/lib/rep-outbox";
+import { playSound } from "@/lib/sound";
 import { ensureSession, sessionToken } from "@/lib/supabase-browser";
-import { ACTION_CLASS } from "@/lib/ui";
-import { UPLOAD_MAX_MB, UPLOAD_TOO_BIG, uploadFailure, uploadTooBig } from "@/lib/upload";
-import type { AnalyzeResponse } from "@/app/api/analyze/route";
+import { needsSupport } from "@/lib/support-line";
+import { tooBig, tooLong, sendProblem, uploadTooBig, uploadTooLong, UPLOAD_ASK, type UploadProblem } from "@/lib/upload";
+import { useOnline } from "@/lib/use-online";
+import { lineOf } from "@/lib/voice-line";
+import { nextWait, WAIT_START, type WaitState } from "@/lib/wait";
+
+const GAMES = "/games";
+
+type Phase = "pick" | "listening" | "done";
+
+const one = (what: string) => document.querySelector<HTMLElement>(`main ${what}`);
+/** The number is on the page, and is heard and felt. */
+const LANDS_MS = 300;
 
 /**
- * Upload-and-analyze (DECISIONS #185): a real meeting, a voice memo, a
- * run-through from the camera roll, through the exact engine every
- * recording gets. Real-stakes audio is the strongest mirror the product
- * can offer.
- *
- * The upload banks as a recording (lesson `upload`), so it counts as
- * today's practice. No loudness envelope exists for a file, and the
- * engine already scores that honestly (#122: absent evidence, not
- * guessed evidence).
- *
- * The pick step is this screen's empty state (modes-4): one line, a
- * drop tile that says what goes in and how much, and the one tap at the
- * bottom. Both the tile and the button are labels for one hidden input,
- * and both light the focus ring when it has the keyboard (modes-21).
+ * It has come back. Their words, which have been there for a while, go down to where they are on
+ * this page (`was` is where they were), what he caught lit in them, and in the room that leaves
+ * over them the record comes in from the side, still turning, and the number lands.
  */
+function arrive(was: Box | null) {
+  const comes = (el: Element | null | undefined, from: Keyframe, delay: number, duration = 420, easing = "cubic-bezier(0.23, 1, 0.32, 1)") => void el?.animate([{ opacity: 0, ...from }, { transform: "none", opacity: 1 }], { delay, duration, easing, fill: "backwards" });
+  const [said, words, top] = [one(".take-said"), one(".take-said .words"), one(".take-top")];
+  comes(said, was && words ? { transform: `translateY(${was.top - boxOf(words).top}px)`, opacity: 1 } : { transform: "translateY(10px)" }, 0);
+  comes(one(".take-hint"), {}, 260, 200);
+  comes(top?.querySelector(".take-record"), { transform: "translateX(70%)" }, 100);
+  top?.querySelector(".take-record .rc-spin")?.animate([{ transform: "rotate(260deg)" }, { transform: "none" }], { delay: 100, duration: 760, easing: "cubic-bezier(0.23, 1, 0.32, 1)", fill: "backwards" });
+  comes(top?.querySelector(".huge, .take-says"), { transform: "translateY(12px) scale(0.92)" }, LANDS_MS - 90, 260, "cubic-bezier(0.34, 1.56, 0.64, 1)");
+  top?.querySelectorAll(".stars > span").forEach((star, i) => comes(star, { transform: "scale(0.4)" }, LANDS_MS + 60 + i * 70, 260, "cubic-bezier(0.34, 1.56, 0.64, 1)"));
+  top?.querySelectorAll(".take-under, .take-earned").forEach((line) => comes(line, {}, LANDS_MS + 120, 200));
+  comes(one(".shelf"), { transform: "translateY(56px)" }, 80, 340);
+}
 
-/**
- * The scoring function has 60 seconds of wall time (its own maxDuration;
- * Whisper is cut off at 50, docs/scale/audit.md M7), and
- * Whisper on a long meeting blows straight through it, reported live
- * as "the scoring server didn't answer" on a meeting upload. Gate by
- * DURATION before spending the upload, with the honest reason.
- */
-const MAX_MINUTES = 6;
-
-/** The hidden input lights both of its labels (modes-21). */
-const PEER_FOCUS =
-  "peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-terracotta-500";
-
-/** Read a media file's duration without uploading it. Null = unknown
- *  (some webm containers report Infinity); unknown proceeds. */
+/** How long a file runs, without sending it. Null is not known (some webm files say Infinity), and not known goes ahead. */
 function readDuration(file: File): Promise<number | null> {
   return new Promise((resolve) => {
     const url = URL.createObjectURL(file);
     const a = new Audio();
     const done = (v: number | null) => {
+      window.clearTimeout(timer);
       URL.revokeObjectURL(url);
       resolve(v);
     };
-    const timer = setTimeout(() => done(null), 5000);
-    a.onloadedmetadata = () => {
-      clearTimeout(timer);
-      done(Number.isFinite(a.duration) ? a.duration : null);
-    };
-    a.onerror = () => {
-      clearTimeout(timer);
-      done(null);
-    };
+    const timer = window.setTimeout(() => done(null), 5000);
+    a.onloadedmetadata = () => done(Number.isFinite(a.duration) ? a.duration : null);
+    a.onerror = () => done(null);
     a.src = url;
   });
 }
 
+/**
+ * A recording made somewhere else (DECISIONS #185): a voice memo, a
+ * run-through from the camera roll, a bit of a meeting, through the same engine
+ * every recording gets. Three screens, one thing each: choose it; he listens to it,
+ * which is the same page as the wait after a recording (components/rep/Reading.tsx);
+ * what it came to, which is the same page a recording has in the Log.
+ *
+ * It banks as a recording (lesson `upload`), so it counts as today's practice.
+ * The loudness of a file is never sent, and the engine scores that honestly
+ * (#122: absent evidence, not guessed evidence); the line on the wait is read
+ * off the file on the phone (lib/file-voice.ts) and is only a picture.
+ *
+ * What goes wrong is said where the file was chosen, on the same page, in the place
+ * of what is asked for there: what happened, him on the key, and on the key the one
+ * thing that would help (lib/upload.ts). A file that can go again is still in hand,
+ * so nobody has to find it twice.
+ */
 export default function UploadPage() {
   const router = useRouter();
-  const [phase, setPhase] = useState<"pick" | "analyzing" | "done">("pick");
-  const [error, setError] = useState<string | null>(null);
+  const online = useOnline();
+  const [phase, setPhase] = useState<Phase>("pick");
+  const [file, setFile] = useState<File | null>(null);
+  const [problem, setProblem] = useState<UploadProblem | null>(null);
+  /** where the server is with it, and its words once they are written down */
+  const [wait, setWait] = useState<WaitState>(WAIT_START);
+  const [levels, setLevels] = useState<number[]>([]);
+  const [seconds, setSeconds] = useState(0);
   const [result, setResult] = useState<AnalyzeResponse | null>(null);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
-  /* The file's one audio element (#424): Hear it back and the Pause
-     row's moments play through it. No file kept, nothing to play. */
+  /** a file is over the page, on a computer */
+  const [over, setOver] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  /* The file's one audio element (#424): the record and a pressed word play through it. */
   const take = useTakeAudio(audioUrl, result?.metrics.durationS ?? 0);
   /*
-   * The first take under #476's pause rules (#491): an upload is a take,
-   * stored with the mark, so when it is the account's first its delta
-   * reads high from the rule and says so here, under the delta, as the
-   * recorder's glance does; after it, no later take says it. The history
-   * is read while a file is picked, so the note is there with the result.
-   * No "Best yet" stands on this screen, so only the delta's note shows.
+   * The first take under #476's pause rules (#491): an upload is a take, stored
+   * with the mark, so when it is the account's first its delta reads high from
+   * the rule and says so here, as the recorder's score does; after it, no later
+   * take says it. The history is read while a file is picked, so the note is
+   * there with the result. No "Best yet" stands on this screen, so only the
+   * delta's note shows.
    */
   const priorRef = useRef<RepRow[] | null>(null);
   const [rulesText, setRulesText] = useState<string | null>(null);
@@ -105,25 +130,56 @@ export default function UploadPage() {
   useEffect(() => {
     if (rulesText) markRulesNoteTold();
   }, [rulesText]);
+  /* The clip is this page's own: it goes when the page does. */
+  useEffect(() => () => { if (audioUrl) URL.revokeObjectURL(audioUrl); }, [audioUrl]);
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => { here.current = false; };
+  }, []);
 
-  async function analyze(file: File) {
-    setError(null);
+  /* One of the three takes the place of another in one frame. What is on both goes from where it was to where it is: he does, and their words. The rest of the last one goes from over it. */
+  const shown = useRef<Phase>("pick");
+  const words = useRef<Box | null>(null);
+  const [came, setCame] = useState(false);
+  const turn = (to: Phase) => {
+    if (to === shown.current) return;
+    shown.current = to;
+    const [he, text] = [one(".demos"), one(".wait-words > p")];
+    words.current = text && boxOf(text);
+    if (to !== "done") leaveAt("him", he);
+    leaveCopy(document.querySelector<HTMLElement>("main.flow"), to === "done" ? text : he);
+    /* what stood at the foot goes down out of the way of what comes up there */
+    document.querySelectorAll(".last-page :is(.key, .wait-stage, .wait-says)").forEach((el) => el.animate([{ transform: "none" }, { transform: "translateY(64px)" }], { duration: 150, easing: "cubic-bezier(0.4, 0, 1, 0.6)", fill: "forwards" }));
+    setCame(true);
+    setPhase(to);
+  };
+  useLayoutEffect(() => {
+    if (phase !== "done") comeFrom("him", one(".demos"));
+  }, [phase]);
+
+  function stop(why: UploadProblem) {
+    setProblem(why);
+    turn("pick");
+  }
+
+  async function analyze(chosen: File) {
+    setFile(chosen);
+    setProblem(null);
     // The real ceiling is the platform's, before the route runs (lib/upload.ts).
-    if (uploadTooBig(file.size)) {
-      setError(UPLOAD_TOO_BIG);
-      return;
-    }
-    const duration = await readDuration(file);
-    if (duration !== null && duration > MAX_MINUTES * 60) {
-      setError(
-        `That's ${Math.round(duration / 60)} minutes, and scoring tops out around ${MAX_MINUTES}. Trim it to the part you spoke.`
-      );
-      return;
-    }
-    setPhase("analyzing");
+    if (uploadTooBig(chosen.size)) return stop(tooBig(chosen.size));
+    const length = await readDuration(chosen);
+    if (!here.current) return;
+    if (length !== null && uploadTooLong(length)) return stop(tooLong(length));
+    setSeconds(length ?? 0);
+    setLevels([]);
+    setWait(WAIT_START);
+    turn("listening");
+    void fileVoice(chosen).then((heard) => { if (here.current) setLevels(heard); });
+    let status = 0;
     try {
       const form = new FormData();
-      form.append("audio", file, file.name || "upload.webm");
+      form.append("audio", chosen, chosen.name || "upload.webm");
       form.append("lessonId", "upload");
       form.append("captureMode", "voice");
       form.append("tzOffset", String(new Date().getTimezoneOffset()));
@@ -132,19 +188,20 @@ export default function UploadPage() {
          dropped connection, a gateway 5xx), and the same file picked
          again after a send that landed without its answer opens the
          recording already stored instead of filing a second. */
-      form.append("clientId", uploadKey(file));
+      form.append("clientId", uploadKey(chosen));
       const out = await sendWithRetry(
         form,
         (force) => (force ? sessionToken(true) : ensureSession()),
         undefined,
-        2
+        2,
+        (event) => { if (here.current) setWait((w) => nextWait(w, event)); }
       );
+      status = out.status;
       const data = out.data as
         | (AnalyzeResponse & { error?: string; duplicate?: boolean })
         | null;
-      if (!out.ok || !data || data.error) {
-        throw new Error(uploadFailure(out.status, data?.error, MAX_MINUTES));
-      }
+      if (!here.current) return;
+      if (!out.ok || !data || data.error) return stop(sendProblem({ status, data, online: navigator.onLine !== false }));
       if (data.duplicate && data.repId) {
         router.replace(`/rep/${data.repId}`);
         return;
@@ -156,146 +213,106 @@ export default function UploadPage() {
           earned: null,
         })
       );
-      setAudioUrl(URL.createObjectURL(file));
-      setPhase("done");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "The upload didn't go through. Try again.");
-      setPhase("pick");
+      setAudioUrl(URL.createObjectURL(chosen));
+      turn("done");
+    } catch {
+      if (here.current) stop(sendProblem({ status, online: navigator.onLine !== false }));
     }
   }
 
-  return (
-    <main className="flex min-h-dvh flex-col px-5 pb-[var(--nav-clear)] pt-7">
-      <ScreenHeader
-        title="Upload a recording"
-        back={{ href: "/games", label: "Practice" }}
-      />
+  const choose = () => input.current?.click();
+  const another = () => {
+    turn("pick");
+    setResult(null);
+    setRulesText(null);
+    setAudioUrl(null);
+    setFile(null);
+  };
+  const leave = () => {
+    if (backRetraces(GAMES)) goBack();
+    else router.push(GAMES);
+  };
 
-      {phase === "pick" && (
-        <>
-          <p className="mt-3 text-read text-stone-800 text-pretty">
-            Score a meeting, a voice memo or a run-through.
-          </p>
+  const m = result?.metrics;
+  /* words the support line comes up for (components/RepResult.tsx): no more is asked for */
+  const heavy = useMemo(() => needsSupport(result?.transcript), [result]);
+  const groove = useMemo(
+    () => (result && m ? grooveFor({ id: result.repId ?? "upload", created_at: "", lesson_id: "upload", duration_s: m.durationS, fillers: m.fillers, pauses: m.pauses, voice: levels.length ? lineOf(levels).map((v) => Math.round(v * 100)) : null }) : null),
+    [result, m, levels]
+  );
 
-          <input
-            type="file"
-            accept="audio/*,video/webm,video/mp4"
-            className="peer sr-only"
-            id="upload-file"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) void analyze(f);
-            }}
-          />
-          {/* The drop tile: what goes in and how much of it. R3
-              (principle 7): it takes the free height, so the screen is a
-              line, a big place to drop a file and the tap, with no band
-              of blank between them; a big drop zone is the natural fill
-              (220px on the smallest phone). A file dropped on it (a
-              desktop browser) goes the same way as a picked one. Both
-              labels stay siblings of the input, so its focus ring can
-              reach them (peer). */}
-          <label
-            htmlFor="upload-file"
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => {
-              e.preventDefault();
-              const f = e.dataTransfer.files?.[0];
-              if (f) void analyze(f);
-            }}
-            className={`press mt-7 flex min-h-[220px] flex-1 cursor-pointer flex-col items-center justify-center gap-2 rounded-card border-2 border-dashed border-[var(--color-sand-dashed)] bg-surface text-center ${PEER_FOCUS}`}
-          >
-            <span aria-hidden className="game-tile game-tile-plain">
-              <IconUpload size={22} />
-            </span>
-            <span className="font-display text-row text-ink">Audio or video</span>
-            <span className="text-caption tabular-nums text-stone-500">
-              Up to {UPLOAD_MAX_MB}MB, {MAX_MINUTES} min
-            </span>
-          </label>
+  /* it lands once, as it comes, and not at all on words like those */
+  const lands = phase === "done" && !!result && !heavy;
+  const counts = result?.ethosIndex != null;
+  useLayoutEffect(() => { if (lands && !still()) arrive(words.current); }, [lands]);
+  useEffect(() => {
+    if (!lands || !counts) return;
+    const id = window.setTimeout(() => { playSound("ding"); haptic("ding"); }, still() ? 0 : LANDS_MS);
+    return () => window.clearTimeout(id);
+  }, [lands, counts]);
 
-          {/* A failure in the error grammar (system-10): rust on the
-              control surface, never the tap's fill, which means go. It takes
-              the caption's place, and the tile gives up the height it
-              needs, so the button below stays put. */}
-          {error ? (
-            <p
-              role="alert"
-              className="mt-3 rounded-control border border-edge bg-surface px-4 py-3 text-caption leading-relaxed text-rust"
-            >
-              {error}
-            </p>
-          ) : (
-            <p className="mt-3 text-caption text-stone-500">
-              Counts as today&apos;s practice.
-            </p>
-          )}
+  if (phase === "listening") return <Flow><Reading title="Got it" wait={wait} levels={levels} seconds={seconds} onLeave={leave} leaveLabel="Back to Games" /></Flow>;
 
-          {/* The tap at the foot of the column, over the tab bar's
-              clearance, where every other single-action screen puts it. */}
-          <label
-            htmlFor="upload-file"
-            className={`${ACTION_CLASS} mt-6 cursor-pointer ${PEER_FOCUS}`}
-          >
-            Choose a file
-          </label>
-        </>
-      )}
-
-      {phase === "analyzing" && (
-        <div className="mt-3 space-y-3" role="status">
-          <p className="text-body text-stone-500">
-            Demos is listening. A long file takes a little while.
-          </p>
-          {/* A skeleton carries the shadow of what replaces it (#234):
-              the debrief's cards land at level 1. */}
-          <Skeleton rounded="rounded-card" className="elev-1 h-24" />
-          <Skeleton rounded="rounded-card" className="elev-1 h-40" />
-        </div>
-      )}
-
-      {phase === "done" && result && (
-        <>
-          {/* The player rides on the words section, above the
-              transcript, and the static filler chips go, since the
-              pills on the player play them (A4's RepResult props). */}
+  if (phase === "done" && result && m && groove) {
+    return (
+      <Flow>
+        <FlowBar onClose={leave} label="Back to Games" />
+        <FlowBody>
+          <h1 className="under rise" style={{ "--i": 3 } as CSSProperties}>{heavy ? "Your recording" : "Here’s how it went"}</h1>
           {take.element}
-          <RepResult
-            result={result}
-            section="all"
-            player={
-              audioUrl ? (
-                <AudioScrubber
-                  take={take}
-                  durationS={result.metrics.durationS}
-                  fillers={result.metrics.fillers}
-                  pauses={result.metrics.pauses}
-                />
-              ) : undefined
-            }
-            take={take}
-            rulesNote={rulesText}
-          />
-          <div className="mt-7 flex gap-3">
-            <button
-              type="button"
-              onClick={() => {
-                setPhase("pick");
-                setResult(null);
-                setRulesText(null);
-                if (audioUrl) URL.revokeObjectURL(audioUrl);
-                setAudioUrl(null);
-              }}
-              className="press font-display min-h-12 flex-1 rounded-tap border border-edge bg-surface px-4 text-row"
-            >
-              Another file
-            </button>
-            <Link href="/history" className={`${ACTION_CLASS} flex-1`}>
-              See the Log
-            </Link>
-          </div>
-        </>
-      )}
-    </main>
+          <RepResult result={result} take={take} groove={groove} rulesNote={rulesText} where="An upload" />
+        </FlowBody>
+        <Foot>
+          <KeyLink href="/history">See it in the Log</KeyLink>
+          {heavy ? null : <Under><Door onClick={another}>Another file</Door></Under>}
+        </Foot>
+      </Flow>
+    );
+  }
+
+  const again = problem?.helps === "again" && file ? file : null;
+  const { title, body } = problem ?? UPLOAD_ASK;
+  /* With no internet nothing can be sent: the key is down and says so, and comes up by itself when there is. */
+  const net = { disabled: !online, wants: "You’re offline" };
+  const late = problem?.helps === "later", signs = problem?.helps === "account";
+  return (
+    <Flow
+      onDragOver={(e) => { e.preventDefault(); setOver(true); }}
+      onDragLeave={(e) => { if (e.currentTarget === e.target) setOver(false); }}
+      onDrop={(e) => {
+        e.preventDefault();
+        setOver(false);
+        const f = e.dataTransfer.files?.[0];
+        if (f) void analyze(f);
+      }}
+    >
+      <FlowBar onClose={leave} label="Back to Games" />
+      <div className="flow-stands" data-says={online ? undefined : "offline"}>
+        {/* what the last page said goes first */}
+        <div key={title} className={`flow-stands-words ${problem ? "rise" : ""}`} style={{ "--i": came ? 3 : 0 } as CSSProperties} role={problem ? "alert" : undefined}>
+          <h1 className="under">{over ? "Drop it here" : title}</h1>
+          <p className="mt-1 text-body text-pretty text-ink-2">{body}</p>
+        </div>
+        <StandsOn pose={over ? "listen" : problem ? problem.pose : online ? "peek" : "unplugged"} says={again ? <Under><Door onClick={choose}>Choose another</Door></Under> : null} open={online}>
+          {signs ? <KeyLink href="/signup">Create an account</KeyLink>
+            : late ? <Key onClick={leave}>Back to Games</Key>
+            : again ? <Key {...net} onClick={() => void analyze(again)}>Send it again</Key>
+            : <Key {...net} onClick={choose}>{problem ? "Choose another" : "Choose a file"}</Key>}
+        </StandsOn>
+      </div>
+      <input
+        ref={input}
+        id="upload-file"
+        type="file"
+        accept="audio/*,video/webm,video/mp4"
+        hidden
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          /* the same file again is still a choice */
+          e.target.value = "";
+          if (f) void analyze(f);
+        }}
+      />
+    </Flow>
   );
 }

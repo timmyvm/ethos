@@ -1,21 +1,15 @@
 /**
  * Where a back control goes, and what it says (D18).
  *
- * Every back in the app names its parent: the Shop says "You", one
- * lesson says "Lessons", the recording says "Today". Two screens said
- * "Back" because more than one tab opens them: the trait page
- * (`/practice/[trait]`, from Today's tiles) and the unit's teaching
- * screen (`/lesson/[unit]`, from Today's Start, the Log's Go and You's
- * trait sheet). The door that opens one passes `?from=`, the way the
- * Settings doors pass `?from=settings`, and the screen reads it here.
- * With no param, each screen falls back to the tab that owns it.
- *
- * Hostile Q&A and the weekly boss joined them with #478: Today opens
- * both (`?from=today`), and Practice, which owns them, opens them bare.
+ * Every back in the app names its parent: the Shop says "You". Some
+ * screens are opened from more than one place (a skill, a lesson, Hostile
+ * Q&A, the weekly boss), so the door that opens one passes `?from=`, and
+ * the screen reads it here. With none, each falls back to the tab that
+ * owns it.
  */
-export const FROM = {
+const FROM = {
   today: { href: "/", label: "Today" },
-  games: { href: "/games", label: "Practice" },
+  games: { href: "/games", label: "Games" },
   lessons: { href: "/lessons", label: "Lessons" },
   log: { href: "/history", label: "Log" },
   you: { href: "/you", label: "You" },

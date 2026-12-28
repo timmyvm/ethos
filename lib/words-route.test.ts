@@ -311,7 +311,7 @@ describe("POST /api/words", () => {
     h.create.mockRejectedValueOnce(new Error("overloaded"));
     const res = await post(ASK);
     expect(res.status).toBe(502);
-    expect(await res.json()).toEqual({ error: "The alternatives didn't load." });
+    expect(await res.json()).toEqual({ error: "The alternatives didn’t load." });
     // None of the failures was remembered.
     answers(swap("compound", ["snowball"]));
     expect((await (await post(ASK)).json()).source).toBe("model");

@@ -1,87 +1,62 @@
 "use client";
 
-import Link from "next/link";
-import { use, useCallback, useEffect, useRef, useState } from "react";
-import { DemosArt } from "@/components/DemosArt";
-import { BackLink } from "@/components/ui/ScreenHeader";
-import { ErrorLine, ErrorState } from "@/components/ui/ErrorState";
-import { Skeleton } from "@/components/ui/Skeleton";
-import { UndoToast } from "@/components/ui/Toast";
-import { SayArt, SaySlots, SwapPair } from "@/components/say/parts";
+/**
+ * Say it better (DECISIONS #507): what they said in their own recordings, and the better
+ * way to say it. What they said is grey and struck, the better words are green, and both are
+ * always there to be read. The ones they now say on their own are first, under how many of
+ * them that is. The key at the foot is the day's three, out loud.
+ *
+ * The coach's "say this instead" and what they saved from a word are one list
+ * (lib/say.ts mergeSwaps). It costs nothing and is never cut short: every one was
+ * earned by talking.
+ */
+
+import { use, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Demos } from "@/components/demos/Demos";
+import { glide, letGo } from "@/components/hostile/moves";
+import { boxOf, type Box } from "@/components/press/carry";
+import { Key, KeyLink } from "@/components/press/Key";
+import { HearIt } from "@/components/press/Player";
+import { Chevron } from "@/components/press/icons";
+import { still } from "@/components/press/still";
+import { Pair } from "@/components/say/parts";
 import { SwapSheet } from "@/components/say/SwapSheet";
-import { heldReps } from "@/lib/client-data";
-import { todayHref } from "@/lib/home";
-import { readable, readFailure } from "@/lib/load";
-import { poolHere } from "@/lib/pool";
-import {
-  backLine,
-  dayOf,
-  emptyLine,
-  nextDue,
-  nextTestLine,
-  nextTestOn,
-  sayLists,
-  testLabel,
-  timesLine,
-  timesUsed,
-} from "@/lib/say";
-import { fetchSay, heldSay, removeSwap, restoreSwap, type SayItem, type SayRead } from "@/lib/say-store";
+import { useMoment, useMoments, type Ask } from "@/components/say/useMoments";
+import { ErrorLine, ErrorState, useStuck } from "@/components/ui/ErrorState";
+import { ScreenHeader } from "@/components/ui/ScreenHeader";
+import { Skeleton, SkeletonRegion } from "@/components/ui/Skeleton";
+import { StandsOn } from "@/components/ui/StandsOn";
+import { UndoToast } from "@/components/ui/Toast";
+import { readable } from "@/lib/load";
+import type { Moment } from "@/lib/say-moment";
+import { dayOf, sayLists } from "@/lib/say";
+import { coachKeys, dropTakenOff, fetchSay, heldSay, removeSwap, restoreSwap, type SayItem, type SayRead } from "@/lib/say-store";
+import { keySays, notYet, nowTitle } from "@/lib/say-view";
+import { todayHrefHere } from "@/lib/today-here";
+import { curly } from "@/lib/typeset";
+import { useOnline } from "@/lib/use-online";
 import { useRevalidate } from "@/lib/use-revalidate";
 import { useWarm } from "@/lib/use-warm";
-import { ACTION_CLASS, DISABLED_CLASS } from "@/lib/ui";
 
-/** Where back goes: You, or the stored recording whose sheet opened this. */
+/** Where back goes: You, or the stored recording that opened this. */
 function backOf(from: string | string[] | undefined) {
   const path = typeof from === "string" ? from : null;
   return path && /^\/rep\/[\w-]{1,64}$/.test(path) ? { href: path, label: "Recording" } : { href: "/you", label: "You" };
 }
+const NAME = "Say it better";
+/** What will be here. A line turns between the two sentences and not inside one. */
+const NOTHING = <><span className="inline-block">I listen for things you could say better.</span> <span className="inline-block">They end up here.</span></>;
+/** What the two colours mean, said in the two of them. */
+const LEGEND = <><span>You said the <s>grey one</s>.</span> <span>The <b>green one</b> says it better.</span></>;
 
-/** A row's box: one height for the real rows and the skeleton. */
-const ROW = "flex min-h-14 w-full items-center gap-3 py-3 text-left text-detail font-normal";
-
-/**
- * Say it better (DECISIONS #507; Timothy, 18 Nov: "the lexicon's so great
- * ... that's how you actually improve"; the name all three readers got in
- * two seconds). The better ways to say the things you said in your own
- * recordings, and the one number that says whether they stuck.
- *
- * The lesson page's grammar (#367): a stage in Variety's tone (the
- * lexicon's colour since #344) with the glass boomerang standing on it,
- * the title, then ONE number, "4 of 11 you now say on your own", with a
- * slot for each swap filling in sage as a later real recording says it.
- * Under it the page's one tap, the test, and three plain lists on the
- * ground: to test today (the weak phrase only: the answer is never
- * spoiled), you now say ("6 times"), learning ("Back Fri"). A row opens
- * its sheet (components/say/SwapSheet.tsx); Remove acts at once and
- * offers Undo for six seconds (#435).
- *
- * The coach's "Say this instead" pairs and the word sheet's saves are one
- * list here (lib/say.ts mergeSwaps). Free: every swap is earned by
- * speaking, so nothing here is capped (#31's three-entry cap is gone).
- */
 export default function SayItBetter({ searchParams }: { searchParams: Promise<{ from?: string | string[] }> }) {
-  const { from } = use(searchParams);
-  const back = backOf(from);
+  const back = backOf(use(searchParams).from);
   const warm = useWarm();
   const [read, setRead] = useState<SayRead | null>(() => (warm ? heldSay() : null));
   const drawn = useRef(read !== null);
   const [failed, setFailed] = useState(false);
-  /** The swap whose sheet is up, held until its exit is done. */
-  const [open, setOpen] = useState<SayItem | null>(null);
-  /** The removal the toast offers to take back: the newest one only. */
-  const [undo, setUndo] = useState<SayItem | null>(null);
-  /** A removal or an undo that did not land: its row is as it was, and this says so. */
-  const [stuck, setStuck] = useState<{ item: SayItem; undo: boolean } | null>(null);
-  const [said, setSaid] = useState("");
-  const leaving = useRef(new Map<string, Promise<boolean>>());
-  /**
-   * A removal asked for from a swap's sheet, made once the sheet has
-   * gone: the row leaves in view and the toast never sits under the
-   * scrim. (Changing the list under a sheet as it closed left the
-   * sheet's scrim on the page, its fiber gone and its node never taken
-   * off, so every tap after it hit nothing.)
-   */
-  const removeOnClose = useRef<SayItem | null>(null);
+  const online = useOnline();
+  const stuck = useStuck(failed || (!online && read === null), read !== null);
 
   const load = useCallback(async () => {
     setFailed(false);
@@ -96,20 +71,82 @@ export default function SayItBetter({ searchParams }: { searchParams: Promise<{ 
   }, [load]);
   useRevalidate(() => void load());
 
+  if (stuck) return <main className="px-4 pt-7"><ErrorState page {...stuck} back={back} title="Your list didn’t load" body="Every phrase on it is safe." where={NAME} onRetry={load} /></main>;
+  const empty = read !== null && !read.items.some((i) => !i.state.hidden);
+  return (
+    <main className="say-page px-4 pt-7" data-empty={empty ? "" : undefined}>
+      <ScreenHeader title={NAME} subtitle={empty ? NOTHING : <span className="say-legend">{LEGEND}</span>} back={back} />
+      {read ? <List read={read} setRead={setRead} empty={empty} /> : <Bones />}
+    </main>
+  );
+}
+
+/** The list, whatever is left of it: taking one off is offered back here, so this stays when the last of them goes. */
+function List({ read, setRead, empty }: { read: SayRead; setRead: (next: (r: SayRead | null) => SayRead | null) => void; empty: boolean }) {
+  /** The swap whose sheet is up, held until its exit is done. */
+  const [open, setOpen] = useState<SayItem | null>(null);
+  /** The removal the toast offers to take back: the newest one only. */
+  const [undo, setUndo] = useState<SayItem | null>(null);
+  /** A removal or an undo that did not land: its row is as it was, and this says so. */
+  const [lost, setLost] = useState<{ item: SayItem; undo: boolean } | null>(null);
+  /* and it is in view: with one row less the end of the list went up, and the row that comes back is under the key */
+  useEffect(() => { if (lost) document.querySelector(".say-lost")?.scrollIntoView({ block: "nearest", behavior: still() ? "auto" : "smooth" }); }, [lost]);
+  const [said, setSaid] = useState("");
+  const leaving = useRef(new Map<string, Promise<boolean>>());
+  /**
+   * A removal asked for from a phrase's sheet, made once the sheet has
+   * gone: the row leaves in view and the toast never sits under the
+   * scrim. (Changing the list under a sheet as it closed left the
+   * sheet's scrim on the page, its fiber gone and its node never taken
+   * off, so every tap after it hit nothing.)
+   */
+  const removeOnClose = useRef<SayItem | null>(null);
+  const [off, setOff] = useState<SayItem | null>(null);
+
   const today = dayOf(new Date());
-  /** One swap shown as off the list, or back on it, on this screen at once. */
+  const lists = sayLists(read.items, today);
+  /** One of them shown as off the list, or back on it, on this screen at once. */
   const mark = (key: string, hidden: boolean) =>
     setRead((r) => (r ? { ...r, items: r.items.map((i) => (i.swap.key === key ? { ...i, state: { ...i.state, hidden } } : i)) } : r));
 
   /** The row after `item` on screen (the one before, at the end; "" for none): where the keyboard goes once it is off. */
   const nextRow = (item: SayItem): string => {
-    const rows = read ? (({ nowSay, learning }) => [...nowSay, ...learning].map((v) => v.swap.key))(sayLists(read.items, today)) : [];
+    const rows = [...lists.nowSay, ...lists.due, ...lists.learning].map((v) => v.swap.key);
     const at = rows.indexOf(item.swap.key);
     return at < 0 ? "" : (rows[at + 1] ?? rows[at - 1] ?? "");
   };
 
+  /** No longer offered back, by any of the ways that ends: it goes for good, once the mark that says it is off is written. */
+  const forGood = (item: SayItem | null) => {
+    if (item) void leaving.current.get(item.swap.key)?.then((off) => (off ? dropTakenOff(coachKeys(item.swap)) : undefined));
+  };
+  const offered = useRef<SayItem | null>(null);
+  useEffect(() => { offered.current = undo; }, [undo]);
+  useEffect(() => {
+    const go = () => { forGood(offered.current); setUndo(null); };
+    window.addEventListener("pagehide", go);
+    return () => { window.removeEventListener("pagehide", go); forGood(offered.current); };
+  }, []);
+
+  /* One goes, and the rest close up over it. It comes back, and they make room. */
+  const were = useRef<Map<string, Box> | null>(null);
+  const moves = () => { were.current = new Map(parts().map((el) => [el.dataset.part!, boxOf(el)])); };
+  useLayoutEffect(() => {
+    const was = were.current;
+    were.current = null;
+    if (!was || still()) return;
+    for (const el of parts()) {
+      const from = was.get(el.dataset.part!);
+      if (!from) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: "ease-out" });
+      else if (from.top !== boxOf(el).top) glide(el, from);
+    }
+  });
+
   const remove = async (item: SayItem) => {
-    setStuck(null);
+    forGood(undo);
+    setLost(null);
+    moves();
+    parts().filter((el) => el.dataset.part === item.swap.key).forEach(letGo);
     mark(item.swap.key, true);
     setSaid("");
     setUndo(item);
@@ -122,12 +159,13 @@ export default function SayItBetter({ searchParams }: { searchParams: Promise<{ 
     leaving.current.delete(item.swap.key);
     setUndo((u) => (u?.swap.key === item.swap.key ? null : u));
     mark(item.swap.key, false);
-    setStuck({ item, undo: false });
+    setLost({ item, undo: false });
   };
 
   const putBack = async (item: SayItem) => {
     setUndo(null);
-    setStuck(null);
+    setLost(null);
+    moves();
     mark(item.swap.key, false);
     setSaid(`${item.swap.better} is back`);
     const gone = await (leaving.current.get(item.swap.key) ?? Promise.resolve(true));
@@ -137,254 +175,152 @@ export default function SayItBetter({ searchParams }: { searchParams: Promise<{ 
       await restoreSwap(item);
     } catch {
       mark(item.swap.key, true);
-      setStuck({ item, undo: true });
+      setLost({ item, undo: true });
       setSaid("");
     }
   };
 
-  const items = read?.items ?? [];
-  const lists = sayLists(items, today);
-  const empty = read !== null && lists.m === 0;
-  /* The day a swap is next tested (lib/say.ts nextTestOn). */
-  const nextTestDay = (v: SayItem) => nextTestOn(items, v, today);
-  const practice = () => todayHref(heldReps() ?? [], new Date(), poolHere());
+  /* The sheet is off the page and has handed the keyboard back to the row that opened it, which is now going: so it goes to the one after that. */
+  useEffect(() => {
+    if (!off) return;
+    setOff(null);
+    const key = nextRow(off);
+    void remove(off);
+    const to = key ? document.querySelector<HTMLElement>(`[data-say-row="${CSS.escape(key)}"]`) : null;
+    (to ?? document.querySelector<HTMLElement>("main [data-say-test], main [data-say-talk]"))?.focus({ preventScroll: true });
+    // Once for each that is taken off, on the page as it is then.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [off]);
 
+  const at = useMoments(read.takes, lists.nowSay.map((item): Ask => ({ key: item.swap.key, item, of: "new" })));
+
+  const all = lists.m > 0 && lists.n === lists.m;
+  /* What did not work is said where it was done: under the row that came back, or in the place of the one that did not. */
+  const shown = lost?.undo ? sayLists(read.items.map((i) => (i.swap.key === lost.item.swap.key ? { ...i, state: { ...i.state, hidden: false } } : i)), today) : lists;
+  const why = lost ? (
+    <ErrorLine className="say-lost" onRetry={() => (lost.undo ? putBack(lost.item) : remove(lost.item))}>
+      {`“${lost.item.swap.better}” ${lost.undo ? "didn’t come back." : "didn’t come off the list."}`}
+    </ErrorLine>
+  ) : null;
+  const row = (v: SayItem) => {
+    const mine = lost?.item.swap.key === v.swap.key;
+    return mine && lost?.undo ? <li key={v.swap.key} className="say-row" data-part={v.swap.key}>{why}</li> : <Row key={v.swap.key} v={v} moment={at.get(v.swap.key)} says={shown.nowSay.includes(v)} onOpen={() => setOpen(v)}>{mine ? why : null}</Row>;
+  };
+  const talk = <KeyLink href={todayHrefHere()} data-say-talk="">{keySays(0)}</KeyLink>;
   return (
-    <main data-trait="range" className="mx-auto flex min-h-dvh max-w-[430px] flex-col px-5 pb-[var(--nav-clear)]">
-      {/*
-       * The stage (#367's grammar): Variety's ground from the top edge,
-       * under the back row, down to a shallow arc of the page's ground,
-       * and the boomerang standing on it. On a new account the stage
-       * takes the free height and Demos stands there instead, once.
-       */}
-      <div
-        /* On a new account the stage takes every spare pixel by design
-           (E18, LessonScreen's stageGrows): its room is the stage's. */
-        data-gap-stage={empty ? "" : undefined}
-        className={`relative -mx-5 flex flex-col px-5 pt-[env(safe-area-inset-top)] ${empty ? "min-h-[232px] flex-1" : "h-[220px] shrink-0"}`}
-      >
-        <div aria-hidden className="say-stage absolute inset-x-0 bottom-0 -top-96">
-          <div className="absolute inset-x-0 -bottom-px h-6 rounded-[50%_50%_0_0/100%_100%_0_0] bg-ground" />
-        </div>
-        <BackLink href={back.href} label={back.label} className="relative z-[1] self-start" />
-        <div className="relative min-h-0 flex-1">
-          {empty ? (
-            <div className="absolute inset-0 flex items-end justify-center pb-6">
-              <div className="demos-fit h-full w-full flex-1">
-                <div className="demos-fit-room">
-                  <DemosArt pose="speaking" size={300} fit grounded />
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div aria-hidden className="absolute inset-0 flex items-center justify-center pb-6">
-              <SayArt className="size-[132px]" />
-            </div>
-          )}
-        </div>
-      </div>
-
-      <h1 tabIndex={-1} className="font-display mt-4 text-center text-title outline-none">Say it better</h1>
-      <p role="status" className="sr-only">
-        {said}
-      </p>
-
-      {failed ? (
-        /* The failure's words from the one rule (lib/load.ts readFailure):
-           offline is said as offline, a server failure as one, never
-           "check your connection" for a server that failed. */
-        <ErrorState className="mt-5" {...readFailure("Say it better")} onRetry={() => void load()} />
-      ) : read === null ? (
-        <div aria-busy="true" aria-label="Loading Say it better">
-          <div className="mt-3 flex flex-col items-center">
-            <Skeleton className="h-9 w-24" />
-            <Skeleton className="mt-2 h-4 w-44" />
-            <Skeleton className="mt-3 h-1 w-full max-w-[280px]" rounded="rounded-none" />
-          </div>
-          <button type="button" disabled aria-busy="true" className={`${ACTION_CLASS} ${DISABLED_CLASS} mt-5`}>
-            <span className="sr-only">Loading</span>
-            <Skeleton className="mx-auto h-3 w-20" rounded="rounded-none" />
-          </button>
-          {[0, 1, 2].map((i) => (
-            <div key={i} className={ROW}>
-              <Skeleton className="h-6 w-48" />
-            </div>
-          ))}
-        </div>
-      ) : empty ? (
-        /* A new account (or a list taken all off): Demos once, on the
-           stage, the one line and the one tap to where the first one
-           comes from. */
-        <div className="arrive flex flex-col">
-          <p className="mx-auto mt-2 max-w-[30ch] text-center text-read text-pretty text-stone-600">
-            {emptyLine(items.length > 0)}
-          </p>
-          <Link href={practice()} className={`${ACTION_CLASS} mt-5`}>
-            Today&apos;s practice
-          </Link>
-        </div>
-      ) : (
+    <>
+      <p role="status" className="sr-only">{said}</p>
+      {empty ? <>{why}<StandsOn pose="asleep">{talk}</StandsOn></> : (
         <>
-          {/* The one number. N in sage (earned), "of M" beside it, the
-              line that says what it counts, and a slot for each swap. */}
-          <section aria-label="You now say" className="mt-2 flex flex-col items-center">
-            <p className="flex items-baseline gap-1.5" data-say-count>
-              <span className="font-display text-num-l tabular-nums text-sage-700">{lists.n}</span>
-              <span className="font-display text-detail tabular-nums text-stone-500">of {lists.m}</span>
-            </p>
-            <p className="text-body text-stone-500">you now say on your own</p>
-            <SaySlots n={lists.n} m={lists.m} className="mt-3 max-w-[280px]" />
-          </section>
-
-          {lists.due.length > 0 ? (
-            <Link href="/say/test" data-say-test className={`${ACTION_CLASS} mt-5`}>
-              {testLabel(lists.due.length)}
-            </Link>
-          ) : (
-            /* Nothing due today: when the next test is, and the one way
-               to move the number today, which is to speak. */
-            <div className="mt-5" data-say-dry>
-              <p className="text-center text-body text-stone-500">
-                {(() => {
-                  const next = nextDue(items, today);
-                  return next ? `${nextTestLine(next, today)}. Say one in today's practice.` : "Say one in today's practice.";
-                })()}
-              </p>
-              <Link href={practice()} className={`${ACTION_CLASS} mt-3`}>
-                Today&apos;s practice
-              </Link>
-            </div>
-          )}
-
-          {stuck && (
-            <ErrorLine
-              className="mt-3"
-              onRetry={() => void (stuck.undo ? putBack(stuck.item) : remove(stuck.item))}
-            >
-              {stuck.item.swap.better} {stuck.undo ? "didn't come back." : "didn't come off the list."}
-            </ErrorLine>
-          )}
-
-          {lists.due.length > 0 && (
-            <section className="mt-7" data-say-list="due">
-              <h2 className="section-head">
-                To test today
-                <span className="section-head-count">{lists.due.length}</span>
-              </h2>
-              {/* What you said, and nothing more: the answer is the test's. */}
-              <ul className="mt-1">
-                {lists.due.map((v) => (
-                  <li key={v.swap.key} className={ROW}>
-                    <span className="say-weak say-weak-quiet">{v.swap.said}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {lists.nowSay.length > 0 && (
-            <section className="mt-7" data-say-list="now">
-              <h2 className="section-head">
-                You now say
-                <span className="section-head-count">{lists.nowSay.length}</span>
-              </h2>
-              <ul className="mt-1">
-                {lists.nowSay.map((v) => {
-                  const n = timesUsed(v.uses);
-                  const count = n > 0 ? timesLine(n) : "Said";
-                  return (
-                    <li key={v.swap.key}>
-                      <button
-                        type="button"
-                        aria-haspopup="dialog"
-                        aria-label={`Instead of ${v.swap.said}, ${v.swap.better}. You now say it, ${count}.`}
-                        onClick={() => setOpen(v)}
-                        data-say-row={v.swap.key}
-                        className={`press-row ${ROW}`}
-                      >
-                        <SwapPair
-                          said={v.swap.said}
-                          better={v.swap.better}
-                          aside={<span className="font-display text-row font-semibold tabular-nums text-sage-700">{count}</span>}
-                          className="flex-1"
-                        />
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          )}
-
-          {lists.learning.length > 0 && (
-            <section className="mt-7" data-say-list="learning">
-              <h2 className="section-head">
-                Learning
-                <span className="section-head-count">{lists.learning.length}</span>
-              </h2>
-              <ul className="mt-1">
-                {lists.learning.map((v) => {
-                  const when = backLine(nextTestDay(v), today);
-                  return (
-                    <li key={v.swap.key}>
-                      <button
-                        type="button"
-                        aria-haspopup="dialog"
-                        aria-label={`Instead of ${v.swap.said}, ${v.swap.better}. ${when}.`}
-                        onClick={() => setOpen(v)}
-                        data-say-row={v.swap.key}
-                        className={`press-row ${ROW}`}
-                      >
-                        <SwapPair
-                          said={v.swap.said}
-                          better={v.swap.better}
-                          aside={<span className="font-display text-row font-semibold text-stone-500">{when}</span>}
-                          className="flex-1"
-                        />
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          )}
+          {shown.nowSay.length > 0 ? <Rows title={nowTitle(lists)} look="now">{shown.nowSay.map(row)}</Rows> : null}
+          {shown.due.length + shown.learning.length > 0 ? <Rows title={notYet(lists.n, lists.m)} look="learning">{[...shown.due, ...shown.learning].map(row)}</Rows> : null}
+          <AtTheFoot all={all}>
+            {lists.due.length > 0 ? <KeyLink href="/say/test" data-say-test="">{keySays(lists.due.length)}</KeyLink> : talk}
+          </AtTheFoot>
         </>
       )}
 
-      {open && (
+      {open ? (
         <SwapSheet
           key={open.swap.key}
           item={open}
-          today={today}
-          next={nextTestDay(open)}
+          takes={read.takes}
           onClose={() => {
             setOpen(null);
-            const item = removeOnClose.current;
+            setOff(removeOnClose.current);
             removeOnClose.current = null;
-            if (!item) return;
-            const key = nextRow(item);
-            /* Once the sheet has unmounted (and handed focus back to its
-               opener, the row now going): the removal, and the keyboard
-               to the next row, as #435's list did. */
-            setTimeout(() => {
-              void remove(item);
-              const to = key ? document.querySelector<HTMLElement>(`[data-say-row="${CSS.escape(key)}"]`) : null;
-              (to ?? document.querySelector<HTMLElement>("main h1"))?.focus({ preventScroll: true });
-            }, 0);
           }}
           onRemove={() => {
             removeOnClose.current = open;
           }}
         />
-      )}
-      {undo && (
+      ) : null}
+      {undo ? (
         <UndoToast
           key={undo.swap.key}
-          message={`${undo.swap.better} removed`}
+          message={`“${curly(undo.swap.better)}” is off the list`}
           onUndo={() => void putBack(undo)}
-          onDone={() => setUndo((u) => (u?.swap.key === undo.swap.key ? null : u))}
+          onDone={() => {
+            setUndo((u) => (u?.swap.key === undo.swap.key ? null : u));
+            forGood(undo);
+          }}
         />
-      )}
-    </main>
+      ) : null}
+    </>
   );
 }
+
+/** Everything in the list that has a place of its own: the rows, and what is over them. */
+const parts = () => [...document.querySelectorAll<HTMLElement>(".say-page [data-part]")];
+
+/** One half of the list, under its name: the ones they say, under how many that is, and the ones they do not say yet. */
+const Rows = ({ title, look, children }: { title: string; look: string; children: ReactNode }) => (
+  <section className="say-list" data-say-list={look}>
+    <h2 className="section-head" data-part={look}>{title}</h2>
+    <ul>{children}</ul>
+  </section>
+);
+
+/** One of them, and every one alike: what they said, and the better words under it. Pressing it opens its sheet, and one they have said has a key of its own, beside the row and not in it, that plays them saying it. */
+function Row({ v, moment, says, onOpen, children }: { v: SayItem; moment: Moment | null | undefined; says: boolean; onOpen: () => void; /** what did not work about it, under it */ children?: ReactNode }) {
+  const { said, better, key } = v.swap;
+  const heard = says && v.uses.length > 0 && moment !== null;
+  return (
+    <li className="say-row" data-part={key}>
+      <button type="button" className="go-row" aria-haspopup="dialog" data-say-row={key} aria-label={`${curly(better)}, instead of ${curly(said)}. ${says ? "You say it now" : "Not yet"}`} onClick={onOpen}>
+        <Pair said={said} better={better} />
+        {heard ? null : <Chevron />}
+      </button>
+      {heard ? <Hear better={better} moment={moment} /> : null}
+      {children}
+    </li>
+  );
+}
+
+const Hear = ({ better, moment }: { better: string; moment: Moment | undefined }) => <HearIt sound={useMoment(moment)} label={`Hear yourself say “${curly(better)}”`} />;
+
+/** Less room than this, and he is too small to be pleased about anything. */
+const LEAST = 116;
+/**
+ * The page's key, which is always there: it stands 16 over the tabs, and the list goes by under
+ * it. Where the list is short he stands on it, waiting for them to talk; and where every one of
+ * them is theirs he is there however long it is, at the end of it.
+ */
+function AtTheFoot({ all, children }: { all: boolean; children: ReactNode }) {
+  const [under, setUnder] = useState(false);
+  const room = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const page = document.documentElement, el = room.current!;
+    const goes = () => setUnder(page.scrollHeight - window.innerHeight - window.scrollY > 1);
+    const look = () => {
+      /* what there is between the list and the key; where that is next to nothing and he is to be there all the same, he has a place of his own after it. The page is laid out twice to know, so it is asked as the page changes and never as it scrolls. */
+      el.removeAttribute("data-after");
+      if (all && el.offsetHeight < LEAST) el.setAttribute("data-after", "");
+      goes();
+    };
+    const watch = new ResizeObserver(look);
+    watch.observe(document.body);
+    window.addEventListener("scroll", goes, { passive: true });
+    window.addEventListener("resize", look);
+    look();
+    return () => { watch.disconnect(); window.removeEventListener("scroll", goes); window.removeEventListener("resize", look); };
+  }, [all]);
+  return (
+    <>
+      <div ref={room} className="say-room" data-gap-stage=""><span className="say-him"><Demos pose={all ? "celebrate" : "waiting"} size="100%" /></span></div>
+      <div className="say-foot" data-under={under ? "" : undefined}>{children}</div>
+    </>
+  );
+}
+
+/** The page while its list is read. What never changes is there: only the words are on their way. */
+const Bones = () => (
+  <SkeletonRegion label="Loading your phrases" className="say-bones">
+    <div className="say-list">
+      <Skeleton type="section-head" lines={["11rem"]} />
+      <ul>{[["8rem", "11rem"], ["6rem", "9rem"], ["9rem", "7rem"], ["7rem", "12rem"]].map(([a, b]) => <li key={a} className="say-row"><span className="go-row"><span className="say-pair"><Skeleton type="say-was" lines={[a]} /><Skeleton type="say-is" lines={[b]} /></span></span></li>)}</ul>
+    </div>
+    <div className="say-room" />
+    <div className="say-foot"><Key disabled wants="One moment">{keySays(3)}</Key></div>
+  </SkeletonRegion>
+);

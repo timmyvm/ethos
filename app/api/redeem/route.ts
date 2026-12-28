@@ -17,7 +17,7 @@
  * long and random (.env.example).
  *
  * Anonymous-first sessions qualify: premium attaches to the same auth
- * user their reps already point at, so saving progress later loses
+ * user their recordings already point at, so saving progress later loses
  * nothing (the same no-migration property lib/auth.ts documents).
  *
  * Never from the iPhone app (lib/app-money.ts `codeAccepted`): App Review
@@ -44,7 +44,7 @@ function codesMatch(given: string, expected: string): boolean {
 }
 
 /** What the app is told if it ever sends a code. */
-const CODE_NOT_IN_APP = "Codes can't be used in the app.";
+const CODE_NOT_IN_APP = "Codes can’t be used in the app.";
 
 export async function POST(req: NextRequest) {
   if (!codeAccepted(req.headers.get("user-agent"))) {
@@ -56,7 +56,7 @@ export async function POST(req: NextRequest) {
   ).catch(() => null);
   if (!auth) {
     return NextResponse.json(
-      { error: "That session has expired. Sign in and try again." },
+      { error: "You’re signed out. Sign in, then try again." },
       { status: 401 }
     );
   }
@@ -64,7 +64,7 @@ export async function POST(req: NextRequest) {
   const expected = process.env.PREMIUM_UNLOCK_CODE?.trim();
   if (!expected) {
     return NextResponse.json(
-      { error: "Codes aren't switched on for this server." },
+      { error: "Codes aren’t switched on for this server." },
       { status: 503 }
     );
   }
@@ -86,7 +86,7 @@ export async function POST(req: NextRequest) {
   const given = typeof body?.code === "string" ? body.code.trim().slice(0, 200) : "";
   if (!given || !codesMatch(given, expected)) {
     return NextResponse.json(
-      { error: "That code doesn't match. Check it and try again." },
+      { error: "That code doesn’t match. Check it and try again." },
       { status: 403 }
     );
   }
@@ -94,7 +94,7 @@ export async function POST(req: NextRequest) {
   const db = supabaseAdmin();
   if (!db) {
     return NextResponse.json(
-      { error: "Accounts aren't configured on this server." },
+      { error: "Accounts aren’t configured on this server." },
       { status: 503 }
     );
   }
@@ -113,7 +113,7 @@ export async function POST(req: NextRequest) {
   if (error) {
     console.error("redeem: premium write failed", error.message);
     return NextResponse.json(
-      { error: "The unlock didn't save. Try again in a minute." },
+      { error: "Premium didn’t switch on. Try again in a minute." },
       { status: 502 }
     );
   }

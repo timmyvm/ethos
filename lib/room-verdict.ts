@@ -1,16 +1,21 @@
 /**
  * Alright or horrible, from the microphone's level and nothing else
  * (#475, Timothy, 12 Nov: "Long silences or barely speaking is
- * horrible, steady speech is alright"). Nothing is recorded, nothing is
- * sent and no number is shown: the room keeps a trace of how loud each
- * frame was, in the phone's memory, for the length of the scene.
+ * horrible, steady speech is alright"). Nothing is recorded and nothing is
+ * sent: the room keeps a trace of how loud each frame was, in the phone's
+ * memory, for the length of the scene, and with it goes the one thing said
+ * from it, which is how long they kept him and how much of that was quiet.
+ * It is there because he says the same whatever they do, and this shows that
+ * somebody was listening.
  *
- * Two parts, both pure:
+ * Three parts, all pure:
  *  - `createVoiceGate`, live during a turn: is there voice now, has
  *    speech started, and has the turn ended (quiet once speech started,
  *    the cap, or no voice at all).
  *  - `roomVerdict`, once both turns are over: the share of each turn
  *    with voice above an adaptive noise floor and the seconds voiced.
+ *  - `roomTimes`, from the same reading: how long, how much of it quiet, and
+ *    whether they froze, which is nobody's to call horrible.
  *
  * The floor adapts because the room a phone is in does: a fan, a café
  * or a quiet bedroom each set where silence sits, and voice is measured
@@ -71,7 +76,7 @@ export function voiceThreshold(floor: number): number {
   return Math.max(floor * VOICE.ratio, floor + VOICE.margin, VOICE.minLevel);
 }
 
-export type TurnReading = {
+type TurnReading = {
   /** Time with voice, hangover included. */
   voicedMs: number;
   /** From the turn's start to the end of its last voice; 0 if none. */
@@ -107,7 +112,7 @@ export function readTurn(trace: TurnTrace, threshold: number): TurnReading {
 }
 
 /** Both turns read, against one floor heard over the whole scene. */
-export function readTurns(turns: readonly TurnTrace[]): { floor: number; threshold: number; turns: TurnReading[] } {
+function readTurns(turns: readonly TurnTrace[]): { floor: number; threshold: number; turns: TurnReading[] } {
   const floor = noiseFloor(turns.flatMap((t) => t.samples.map((s) => s.level)));
   const threshold = voiceThreshold(floor);
   return { floor, threshold, turns: turns.map((t) => readTurn(t, threshold)) };
@@ -131,9 +136,30 @@ export function roomVerdict(turns: readonly TurnTrace[]): RoomVerdict {
   return "alright";
 }
 
-export type GateEnd = "silence" | "cap" | "wait";
+export interface RoomTimes {
+  /** how long he sat there, in ms: each turn up to its last word, and all of one nobody said a word in */
+  kept: number;
+  /** and how much of that had no voice in it */
+  quiet: number;
+  /** too little was said, in all, to have been anything: they froze */
+  froze: boolean;
+}
+export function roomTimes(turns: readonly TurnTrace[]): RoomTimes {
+  const { turns: read } = readTurns(turns);
+  let [kept, quiet, voiced] = [0, 0, 0];
+  read.forEach((r, i) => {
+    /* what he waited after their last word is his own patience, and no silence of theirs */
+    const long = r.startMs === null ? (turns[i].samples.at(-1)?.at ?? 0) : r.spanMs;
+    kept += long;
+    voiced += r.voicedMs;
+    quiet += Math.max(0, long - r.voicedMs);
+  });
+  return { kept, quiet, froze: voiced < VERDICT.minTotalVoicedMs };
+}
 
-export type GateState = {
+type GateEnd = "silence" | "cap" | "wait";
+
+type GateState = {
   /** Voice in this frame (hangover included). */
   voiced: boolean;
   /** Enough voice has come for speech to have started. */

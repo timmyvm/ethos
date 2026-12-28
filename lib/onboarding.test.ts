@@ -1,65 +1,38 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACCOUNT_LINE,
   accountIn,
   GATE_STREAK,
   gateMoment,
   isFirstRun,
-  PLAN_COPY,
-  QUESTIONS,
-  ROAD_INVITE,
-  ROAD_INVITE_STEP,
-  roomDue,
+  landingDue,
   WELCOMED_KEY,
 } from "./onboarding";
 
-/*
- * The guide (#501, #501 review): the last two screens before the first
- * recording each say it comes next, and /you counts the questions it
- * opens on truthfully.
- */
-describe("the walk's guide to the first recording", () => {
-  it("the plan and the account ask both say the 60 seconds come next", () => {
-    for (const line of [PLAN_COPY.next, PLAN_COPY.start, ACCOUNT_LINE]) expect(line).toMatch(/speak for 60 seconds\.$/);
-  });
+/** The landing is for a walk that has not begun, whoever is signed in (#497). */
+describe("landingDue", () => {
+  const fresh = { done: false, step: 0, young: false };
 
-  it("/you's way into an unfinished walk counts the questions it opens on", () => {
-    const from = QUESTIONS.findIndex((q) => q.id === ROAD_INVITE_STEP);
-    const words = ["One", "Two", "Three", "Four", "Five", "Six", "Seven"];
-    expect(from).toBeGreaterThanOrEqual(0);
-    expect(ROAD_INVITE.startsWith(`${words[QUESTIONS.length - from - 1]} questions`)).toBe(true);
-  });
-});
-
-/**
- * The room (#475): a first run opens on it, and so does anyone whose
- * introduction is not finished, signed in or not (#497).
- */
-describe("roomDue", () => {
-  const fresh = { asked: null, done: false, step: 0 };
-
-  it("opens on the room for anyone whose introduction is not finished, a session or none (#497)", () => {
+  it("opens on the landing for anyone who has not started", () => {
     // `done` is the device's walk, merged with the account's row at
-    // sign-in (lib/auth-landing.ts): a session is no longer read here.
-    expect(roomDue(fresh)).toBe(true);
+    // sign-in (lib/auth-landing.ts): a session is not read here.
+    expect(landingDue(fresh)).toBe(true);
   });
 
-  it("never opens on a finished introduction, whoever is signed in", () => {
-    expect(roomDue({ ...fresh, done: true })).toBe(false);
+  it("never opens on a finished one, whoever is signed in", () => {
+    expect(landingDue({ ...fresh, done: true })).toBe(false);
   });
 
-  it("never opens past the room: a refresh on the name lands on the name", () => {
-    expect(roomDue({ ...fresh, step: 1 })).toBe(false);
-    expect(roomDue({ ...fresh, step: 4 })).toBe(false);
+  it("never opens past the start: a refresh on the first question lands on it", () => {
+    expect(landingDue({ ...fresh, step: 1 })).toBe(false);
+    expect(landingDue({ ...fresh, step: 4 })).toBe(false);
   });
 
-  it("never opens on a deep link into the walk", () => {
-    expect(roomDue({ ...fresh, asked: "plan" })).toBe(false);
-    expect(roomDue({ ...fresh, asked: "ageBand" })).toBe(false);
+  it("never opens on a phone that has said it is under 16: its first run is over", () => {
+    expect(landingDue({ ...fresh, young: true })).toBe(false);
   });
 });
 
-/** The door's Sign in and Tester code are for someone without an account (#497). */
+/** Sign in, on the landing, is for someone who is not in (#497). */
 describe("accountIn", () => {
   const stored = (user: object | null) => JSON.stringify({ access_token: "t", refresh_token: "r", user });
 
@@ -154,8 +127,8 @@ describe("gateMoment", () => {
   });
 
   /**
-   * An unknown rep count never gets the rep-1 wall — if the fetch
-   * failed we cannot know this was the first rep, and a wall shown to
+   * An unknown recording count never gets the recording-1 wall — if the fetch
+   * failed we cannot know this was the first recording, and a wall shown to
    * the wrong person reads as a broken app rather than an offer.
    */
   it("skips the rep-1 wall when the count is unknown", () => {
@@ -180,7 +153,7 @@ describe("gateMoment", () => {
     ).toBe("streak");
   });
 
-  /** Declined at rep 1, kept going: the second ask still lands. */
+  /** Declined at recording 1, kept going: the second ask still lands. */
   it("fires the streak wall late if it was never shown", () => {
     expect(
       gateMoment({

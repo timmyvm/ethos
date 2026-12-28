@@ -1,10 +1,10 @@
 /**
- * Run it back (#533, docs/growth/casinos.md feature 4): after a close
- * finish the glance's tap records again on the same topic, the next hand
+ * Say it again (#533, docs/growth/casinos.md feature 4): after a close
+ * finish the results' tap records again on the same topic, the next hand
  * at the same table, until the day's third take, where Ethos keeps the
  * stopping cue a casino takes away.
  */
-export const RUN_BACK = "Run it back";
+export const RUN_BACK = "Say it again";
 export const RUN_BACK_TAKES = 3;
 
 /** Recordings on `now`'s local day, by the phone's own calendar. */

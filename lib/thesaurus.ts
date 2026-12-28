@@ -109,10 +109,6 @@ export const STOPWORDS: ReadonlySet<string> = new Set([
   "shouldn't", "haven't", "hasn't", "let's", "what's",
 ]);
 
-export function isStopword(word: string): boolean {
-  return STOPWORDS.has(wordKey(word));
-}
-
 /**
  * The one sentence a filler's sheet says under "Pause instead.", by the
  * label the engine counted it as (lib/metrics.ts fillerSpans).
@@ -122,7 +118,7 @@ export function fillerWhy(label: string): string {
     case "um":
     case "uh":
     case "erm":
-      return "A second of silence reads as thought, and the sound over it reads as searching.";
+      return "A second of silence sounds like thinking, and a sound over it sounds like searching.";
     case "like":
       return "As a filler it hedges whatever comes next, and the sentence stands up better without it.";
     case "you know":

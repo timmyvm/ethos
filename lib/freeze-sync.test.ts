@@ -248,31 +248,20 @@ describe("syncFreezes and a missed day two recordings keep", () => {
   });
 
   /*
-   * The review's case: the streak shown and the line under Record count a
-   * kept day as a bridge, so the freezes must be earned from that same
-   * run, or "A 7-day streak earns a streak freeze" promises one the
-   * person never gets. An old clean best of 6, then three days, Monday
+   * The review's case: the count shown takes a kept day as a bridge, so the
+   * days off must be earned from that same run, or a seventh day in a row
+   * earns nothing. An old clean best of 6, then three days, Monday
    * 30 November missed, two takes on Tuesday, and on to Friday.
    */
-  it("earns the freeze the line under Record promised, from the run the streak shows", async () => {
-    const { nextMilestones } = await import("./progress");
-    const freezeLineOf = (streak: Awaited<ReturnType<typeof syncFreezes>>["streak"]) =>
-      nextMilestones({ reps: [], starMap: {}, streak, xp: 0, freezesEquipped: 0, achievements: [] }).find(
-        (m) => m.kind === "freeze"
-      )!;
+  it("earns the day off from the run the streak shows", async () => {
     const old = [1, 2, 3, 4, 5, 6].map((d) => at(11, d));
     const spoke = [at(11, 27), at(11, 28), at(11, 29), at(12, 1, 9), at(12, 1, 19)];
     const tuesday = await syncFreezes(takes([...old, ...spoke]), at(12, 1, 21));
     expect(tuesday.streak.current).toBe(4);
-    expect(freezeLineOf(tuesday.streak).line).toBe("A 7-day streak earns a streak freeze");
     expect(tuesday.equipped).toBe(0);
     const friday = await syncFreezes(takes([...old, ...spoke, at(12, 2), at(12, 3), at(12, 4)]), at(12, 4, 21));
     expect(friday.streak.current).toBe(7);
-    // The line said 7 earns one, and the streak shows 7: one is held.
     expect(friday.equipped).toBe(1);
-    expect(freezeLineOf(friday.streak).target).toBe(14);
-    // One rule for both: what is held is earned from the longest the line counts from.
-    expect(friday.equipped).toBe(Math.floor(freezeLineOf(friday.streak).current / 7));
   });
 
   it("a run of 6 kept on its seventh spoken day earns its freeze that day", async () => {

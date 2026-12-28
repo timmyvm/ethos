@@ -1,34 +1,24 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  SETTINGS_FOLDED,
   SETTINGS_PAGES,
   SETTINGS_SUBPAGES,
-  focusWord,
+  canEverRing,
+  consentWords,
+  dailyValue,
   goalWord,
-  planWord,
   reminderValue,
   restoreOffered,
+  ringsInBrowser,
+  ringsWords,
   testerDoor,
   themeWord,
   withFocus,
 } from "./settings-index";
-import {
-  CANCEL_QUESTION,
-  CODE_CANCEL_ANSWER,
-  DECLINED_ENDING_CANCEL_ANSWER,
-  ENDING_CANCEL_ANSWER,
-  FAQ,
-  HELP_PLAN_FAILED,
-  NATIVE_CANCEL_ANSWER,
-  NATIVE_CANCEL_ANSWER_TRIAL,
-  NATIVE_REMINDER_ANSWER,
-  SETTLING_CANCEL_ANSWER,
-  STORED,
-  WEB_CANCEL_ANSWER,
-  WHATS_NEW,
-  faqFor,
-  problemMailto,
-} from "@/content/settings-help";
+import { CANCEL_QUESTION, FAQ, NATIVE_REMINDER_ANSWER, faqFor } from "@/content/help";
+import { KEPT, STORED, problemMailto } from "@/content/settings-help";
+import { CANCEL_HELP } from "./paywall-v2-copy";
 import { BANNED_PHRASES, HYPE_PHRASES, gymWord } from "./register";
 
 /* Settings, done properly (#479): the index's values, the shared rules,
@@ -37,37 +27,75 @@ import { BANNED_PHRASES, HYPE_PHRASES, gymWord } from "./register";
 describe("what the index's rows say", () => {
   const label = (h: number) => (h === 18 ? "6 pm" : `${h}`);
 
-  it("names the reminder's hour, or Off", () => {
-    expect(reminderValue(18, label)).toBe("6 pm");
-    expect(reminderValue(null, label)).toBe("Off");
-    // Inside the iPhone app the phone rings it (C5): the same row, never #570's "Not yet".
+  it("names the minutes they said they would talk", () => {
+    expect([1, 2, 3].map((n) => dailyValue(n as 1 | 2 | 3))).toEqual(["1 minute", "2 minutes", "3 minutes"]);
+  });
+
+  it("names the reminder's hour only where it would ring, and Off where nothing would come", () => {
     expect(reminderValue(18, label, true)).toBe("6 pm");
     expect(reminderValue(null, label, true)).toBe("Off");
+    // An hour that was picked, on a phone that would not ring at it: Off is the truth.
+    expect(reminderValue(18, label, false)).toBe("Off");
+    // The phone is still being asked: no guess either way. With no hour there is nothing to ask.
+    expect(reminderValue(18, label, null)).toBeNull();
+    expect(reminderValue(null, label, null)).toBe("Off");
   });
 
-  it("names the plan as Premium or Free, and never guesses an unknown one", () => {
-    expect(planWord("active")).toBe("Premium");
-    expect(planWord("code")).toBe("Premium");
-    expect(planWord("ending")).toBe("Premium");
-    expect(planWord("floor")).toBe("Premium");
-    // A plan with something to fix says what its row says, never Premium (review).
-    expect(planWord("pastDue")).toBe("Card declined");
-    expect(planWord("unpaid")).toBe("Card declined");
-    expect(planWord("incomplete")).toBe("Payment pending");
-    expect(planWord("free")).toBe("Free");
-    expect(planWord("ended")).toBe("Free");
-    expect(planWord("unknown")).toBeNull();
-    expect(planWord(null)).toBeNull();
+  it("knows when a browser would ring it", () => {
+    // A Home Screen app is rung by the server, so the server has to hold it.
+    expect(ringsInBrowser({ says: "granted", installed: true, armed: true })).toBe(true);
+    expect(ringsInBrowser({ says: "granted", installed: true, armed: false })).toBe(false);
+    // A computer's tab rings itself while it is open.
+    expect(ringsInBrowser({ says: "granted", installed: false, armed: false })).toBe(true);
+    for (const says of ["denied", "default", null]) {
+      expect(ringsInBrowser({ says, installed: true, armed: true }), String(says)).toBe(false);
+      expect(ringsInBrowser({ says, installed: false, armed: false }), String(says)).toBe(false);
+    }
   });
 
-  it("names an App Store plan Apple is retrying as Settings, Plan does", () => {
-    const day = new Date("2027-01-14T00:00:00Z");
-    expect(planWord("apple", { state: "renews", until: day })).toBe("Premium");
-    expect(planWord("apple", { state: "ending", until: day })).toBe("Premium");
-    expect(planWord("apple", { state: "on", until: null })).toBe("Premium");
-    expect(planWord("apple", { state: "grace", until: day })).toBe("Payment declined");
-    expect(planWord("apple", { state: "retry", until: null })).toBe("Payment declined");
-    expect(planWord("apple")).toBe("Premium");
+  it("knows where nothing could ever ring one, which is where there is no row and no page", () => {
+    const here = { app: false, plugin: "no" as const, notifications: true, inside: false };
+    expect(canEverRing(here)).toBe(true);
+    // An iPhone's Safari has no notifications, and another app's browser never lets one through.
+    expect(canEverRing({ ...here, notifications: false })).toBe(false);
+    expect(canEverRing({ ...here, inside: true })).toBe(false);
+    // In the app it is the build that rings it, and one of the first could not.
+    expect(canEverRing({ ...here, app: true, plugin: "no" })).toBe(false);
+    expect(canEverRing({ ...here, app: true, plugin: "yes", notifications: false })).toBe(true);
+  });
+
+  it("says when it comes in words anybody would use, and never that it is on the hour where it is not", () => {
+    const clock = (h: number) => `${h % 12 || 12} ${h < 12 ? "am" : "pm"}`;
+    const says = (...hours: number[]) => ringsWords("server", hours[0], hours, clock);
+    expect(says(20, 21, 22)).toBe("One a day, between 8 and 10 in the evening, and only if you haven’t talked.");
+    expect(says(7, 8, 9)).toBe("One a day, between 7 and 9 in the morning, and only if you haven’t talked.");
+    // "Between 10 and 12 pm" was the middle of the night to somebody.
+    expect(says(10, 11, 12)).toBe("One a day, between 10 in the morning and noon, and only if you haven’t talked.");
+    expect(says(11, 12, 13)).toContain("between 11 in the morning and 1, and only");
+    expect(says(12, 13, 14)).toContain("between noon and 2 in the afternoon");
+    expect(says(16, 17, 18)).toContain("between 4 and 6 in the afternoon");
+    expect(says(17, 18, 19)).toContain("between 5 and 7 in the evening");
+    expect(says(21)).toBe("One a day, at 9 in the evening, and only if you haven’t talked.");
+    expect(says(21, 22, 23)).toContain("between 9 and 11 at night");
+    // A clock that says 20 is answered in its own way of saying it.
+    expect(ringsWords("phone", 18, [18, 19, 20], (h) => `${h}`)).toBe("One a day, between 18:00 and 20:00, and only if you haven’t talked.");
+    // A tab of a browser rings itself, on the hour, and only while it is there.
+    expect(ringsWords("tab", 18, [18, 19, 20], clock)).toBe("One a day, at 6 in the evening, if Ethos is open in a tab and you haven’t talked.");
+    expect(ringsWords("server", 23, [], clock)).toMatch(/quiet hours, so nothing comes/);
+    for (let h = 0; h < 24; h++) expect(ringsWords("server", h, [h], clock), String(h)).not.toMatch(/\b[ap]m\b/);
+  });
+
+  it("says what they said about the two services and when, and never that something was not allowed", () => {
+    const now = new Date("2026-12-25T00:00:00Z");
+    expect(consentWords({ yes: true, at: Date.parse("2026-12-03T10:00:00Z") }, false, now)).toEqual({ title: "You agreed on 3\u00a0December", line: "OpenAI turns your voice into words, Anthropic writes the feedback.", changes: true });
+    expect(consentWords({ yes: true, at: Date.parse("2025-12-03T10:00:00Z") }, false, now).title).toBe("You agreed on 3\u00a0December 2025");
+    // With no recordings there may be nobody who was ever asked, or somebody who took a yes back and deleted them all: it never says that nothing has been sent.
+    expect(consentWords({ yes: false, at: null }, true, now)).toEqual({ title: "Nothing is sent now", line: "I’ll ask before your next score.", changes: false });
+    expect(consentWords({ yes: false, at: null }, false, now)).toEqual({ title: "Nothing is sent now", line: "I’ll ask before your next score.", changes: true });
+    for (const c of [{ yes: true, at: null }, { yes: true, at: Date.parse("2025-12-03T10:00:00Z") }, { yes: false, at: null }]) for (const none of [true, false]) {
+      const { title, line } = consentWords(c, none, now);
+      expect(`${title}. ${line}`).not.toMatch(/allowed|\u2014/i);
+    }
   });
 
   it("names the theme as its segment does", () => {
@@ -77,13 +105,6 @@ describe("what the index's rows say", () => {
 });
 
 describe("the introduction's answers on their rows", () => {
-  it("say the focus back as the introduction heard it", () => {
-    expect(focusWord("fillers")).toBe("Fillers");
-    expect(focusWord("flat")).toBe("Sounding flat");
-    expect(focusWord(null)).toBe("Not set");
-    expect(focusWord("blank")).toBe("Not set");
-  });
-
   it("say the goal as it was offered", () => {
     expect(goalWord("feet")).toBe("Think on my feet when asked");
     expect(goalWord("work")).toBe("Not set");
@@ -114,13 +135,28 @@ describe("every Settings page", () => {
     it(`${p.href} is on disk with its title and a way back to ${p.parent}`, () => {
       expect(existsSync(file), file).toBe(true);
       const src = readFileSync(file, "utf8");
-      expect(src).toContain(`title="${p.title}"`);
-      expect(src).toMatch(new RegExp(`back=\\{\\{\\s*href:\\s*"${p.parent.replace(/\//g, "\\/")}"`));
+      /* the plan's own page is called what the plan is ("Premium, until 26 December"), and says the way back itself */
+      if (p.href !== "/settings/plan") expect(src).toContain(`title="${p.title}"`);
+      // The way back is written where it is used, or once at the top for a page that draws it twice.
+      expect(src).toMatch(new RegExp(`(?:back=\\{\\{|const BACK = \\{)\\s*href:\\s*"${p.parent.replace(/\//g, "\\/")}"`));
+      if (/const BACK = /.test(src)) expect(src.match(/\bBACK\b/g)!.length).toBeGreaterThan(1);
+    });
+  }
+
+  for (const p of SETTINGS_FOLDED) {
+    it(`${p.href} holds nothing of its own now, and still lands somebody where its rows went`, () => {
+      const src = readFileSync(`app${p.href}/page.tsx`, "utf8");
+      expect(src).toContain(`redirect("${p.into}")`);
+      expect(existsSync(`app${p.into}/page.tsx`)).toBe(true);
+      expect(all.map((x) => x.href)).not.toContain(p.href);
+      // Nothing in the app goes to an address that only sends it on.
+      for (const file of ["app/settings/page.tsx", "app/you/page.tsx"]) expect(readFileSync(file, "utf8"), file).not.toContain(`"${p.href}"`);
     });
   }
 
   it("is a door on the index, each once", () => {
-    const index = readFileSync("app/settings/page.tsx", "utf8");
+    /* two of its rows are drawn elsewhere: who they are, and their plan */
+    const index = ["app/settings/page.tsx", "components/settings/Them.tsx", "components/premium/PlanLink.tsx"].map((f) => readFileSync(f, "utf8")).join("\n");
     for (const p of SETTINGS_PAGES) {
       expect(index.split(`"${p.href}"`).length - 1, p.href).toBe(1);
     }
@@ -130,13 +166,8 @@ describe("every Settings page", () => {
 describe("Help's words", () => {
   const lines = [
     ...FAQ.flatMap((f) => [f.q, f.a]),
-    CODE_CANCEL_ANSWER,
-    ENDING_CANCEL_ANSWER,
-    DECLINED_ENDING_CANCEL_ANSWER,
-    SETTLING_CANCEL_ANSWER,
-    HELP_PLAN_FAILED,
-    ...WHATS_NEW.map((w) => w.line),
     ...[...STORED.account, ...STORED.phone, ...STORED.services].flatMap((s) => [s.label, s.note]),
+    ...KEPT.flatMap((k) => [k.label, k.says]),
   ];
 
   it("follow COPY-RULES: no em dash, no rep, nothing the gym would say", () => {
@@ -151,7 +182,7 @@ describe("Help's words", () => {
     expect(faqFor(false)).toBe(FAQ);
     const app = faqFor(true);
     expect(app.map((f) => f.q)).toEqual(FAQ.map((f) => f.q));
-    const reminder = app.find((f) => f.q === "Why didn't my reminder come?");
+    const reminder = app.find((f) => f.q === "Why didn’t my reminder come?");
     expect(reminder?.a).toBe(NATIVE_REMINDER_ANSWER);
     expect(app.map((f) => f.a).join(" ")).not.toMatch(/Home Screen/);
     // 2.1(a): no placeholder for a later version.
@@ -163,66 +194,23 @@ describe("Help's words", () => {
 
   it("drops the reminder question in a build that can't ring one, and only there (review fix F6)", () => {
     const without = faqFor(true, false);
-    expect(without.map((f) => f.q)).toEqual(FAQ.map((f) => f.q).filter((q) => q !== "Why didn't my reminder come?"));
+    expect(without.map((f) => f.q)).toEqual(FAQ.map((f) => f.q).filter((q) => q !== "Why didn’t my reminder come?"));
     expect(without.map((f) => f.a).join(" ")).not.toMatch(/reminder/i);
     expect(faqFor(false, false)).toBe(FAQ);
   });
 
-  it("says what a cancelled free trial keeps in every app shell, true of a trial and of a paid month (paywall v2 plan 3.2, #798)", () => {
-    const cancel = (faq: readonly { q: string; a: string }[]) => faq.find((f) => f.q === "How do I cancel Premium?")?.a;
-    // StoreKit gives an eligible buyer the free week whichever sheet sold it, a
-    // 1.0.0 shell's v1 sheet during R1 included, so no shell can tell from a
-    // flag that its customer paid for a month: the answer says both, always.
-    expect(cancel(faqFor(true))).toBe(NATIVE_CANCEL_ANSWER_TRIAL);
-    expect(cancel(faqFor(true, false))).toBe(NATIVE_CANCEL_ANSWER_TRIAL);
-    expect(faqFor(true).map((f) => f.a)).not.toContain(NATIVE_CANCEL_ANSWER);
-    // The web's answer is the web's.
-    expect(faqFor(false)).toBe(FAQ);
-    expect(NATIVE_CANCEL_ANSWER_TRIAL).toBe(
-      "Settings, Plan, Manage plan, then Manage subscription, which opens Apple's subscriptions. Cancel there. Cancelled in a free trial, Premium runs to the trial's last day. A paid week, month or year runs to its end."
-    );
-    expect(NATIVE_CANCEL_ANSWER_TRIAL).not.toContain("\u2014");
-    expect(gymWord(NATIVE_CANCEL_ANSWER_TRIAL)).toBeNull();
-    for (const word of [...BANNED_PHRASES, ...HYPE_PHRASES]) expect(NATIVE_CANCEL_ANSWER_TRIAL.toLowerCase()).not.toContain(word);
-    // No flag decides it: Help reads no switch and no shell version.
+  it("answers How do I cancel Premium? the same way to everybody, and reads no plan to do it", () => {
+    for (const native of [true, false]) for (const reminders of [true, false]) expect(faqFor(native, reminders).find((f) => f.q === CANCEL_QUESTION)?.a, `${native} ${reminders}`).toBe(CANCEL_HELP);
+    // No plan, no flag and no shell decides it, so nothing can fail in its place.
     const page = readFileSync("app/settings/help/page.tsx", "utf8");
-    expect(page).not.toMatch(/paywallV2Here|trialCopyOn|navigator\.userAgent/);
-    expect(page).toMatch(/faqFor\(native, reminders, /);
+    expect(page).not.toMatch(/readHelpPlan|helpCancelAnswer|usePlan|paywallV2Here|trialCopyOn|navigator\.userAgent|ErrorLine|Skeleton/);
+    expect(page).toMatch(/faqFor\(native, reminders\)/);
+    // It is read inside the app too, where it may name no way to pay (App Review 3.1.1).
+    expect(CANCEL_HELP).not.toMatch(/Stripe|card|website|speakethos\.com|\$/i);
   });
 
-  it("answers How do I cancel Premium? by where Premium came from, as the have shelf does, and keeps the question in its place for every source (#800, #802)", () => {
-    const cancel = (faq: readonly { q: string; a: string }[]) => faq.find((f) => f.q === CANCEL_QUESTION)?.a;
-    expect(FAQ.some((f) => f.q === CANCEL_QUESTION)).toBe(true);
-    // The answer the read gave, in either shell, in the question's own place.
-    for (const answer of [WEB_CANCEL_ANSWER, NATIVE_CANCEL_ANSWER_TRIAL, CODE_CANCEL_ANSWER, ENDING_CANCEL_ANSWER, DECLINED_ENDING_CANCEL_ANSWER, SETTLING_CANCEL_ANSWER]) {
-      for (const native of [true, false]) {
-        const faq = faqFor(native, true, answer);
-        expect(cancel(faq)).toBe(answer);
-        expect(faq.map((f) => f.q)).toEqual(FAQ.map((f) => f.q));
-      }
-    }
-    // The page reads where Premium came from, holds the question while it does, and offers the read again where it failed,
-    // a Try again asking for the profile afresh (#807).
-    const page = readFileSync("app/settings/help/page.tsx", "utf8");
-    expect(page).toMatch(/readHelpPlan\(tries > 0\)/);
-    expect(page).toMatch(/helpCancelAnswer\(view, native\)/);
-    expect(page).toMatch(/data-look="help-q-held"/);
-    expect(page).toMatch(/data-look="help-q-retry"/);
-    expect(page).toMatch(/HELP_PLAN_FAILED/);
-  });
-
-  it("says Help's own plan lines with no negation: the page's answers already spend its budget (#802, #805, #806, COPY-RULES)", () => {
-    for (const line of [CODE_CANCEL_ANSWER, ENDING_CANCEL_ANSWER, DECLINED_ENDING_CANCEL_ANSWER, SETTLING_CANCEL_ANSWER, HELP_PLAN_FAILED]) {
-      expect(line, line).not.toMatch(/\b(no|not|never|nothing|neither|none|nobody)\b|n't\b/i);
-      // Two short sentences at most; the path to Manage plan is said whole (CANCEL_PATH), so 13.
-      expect(line.split(/\s+/).length, line).toBeLessThanOrEqual(13);
-      expect(line, line).not.toMatch(/\u2014|\u2013/);
-    }
-  });
-
-  it("keeps the FAQ short and what's new to a few lines", () => {
+  it("keeps the FAQ short", () => {
     expect(FAQ.length).toBeLessThanOrEqual(6);
-    expect(WHATS_NEW.length).toBeLessThanOrEqual(5);
     for (const f of FAQ) expect(f.a.split(/\s+/).length, f.q).toBeLessThanOrEqual(30);
   });
 
@@ -292,14 +280,15 @@ describe("the tester door", () => {
     expect(testerDoor({ testing: "renew", day: 16, now: later })).toEqual({ label: "Testing Ethos", value: "Agree again" });
   });
 
-  it("is what Settings draws, and the room's door is held to the same end", () => {
+  it("is what Settings draws, and the first run's door is held to the same end", () => {
     const settings = readFileSync("app/settings/page.tsx", "utf8");
     expect(settings).toMatch(/testerDoor\(\{ testing, day: testDayNow, now: clock \}\)/);
-    expect(settings).toMatch(/\{door && <LinkRow href="\/tester\?from=settings"/);
+    expect(settings).toMatch(/\{door \? <LinkRow href="\/tester\?from=settings"/);
     expect(settings).not.toMatch(/DOOR_COPY\.settingsCode/);
-    const room = readFileSync("components/room/Room.tsx", "utf8");
-    // Read from the phone's clock, after the server's frame (#508: the door is hydrated).
-    expect(room).toMatch(/const testerDoor = useSyncExternalStore\(unchanging, \(\) => !testOver\(\), \(\) => false\);/);
-    expect(room).toMatch(/\{testerDoor && \(\s*<Link href="\/tester\?from=welcome"/);
+    // Wherever the first run offers the code, it stops offering it when the test ends, on the phone's own clock.
+    const doors = ["app/welcome", "components/room", "components/room/art"]
+      .flatMap((dir) => readdirSync(dir).filter((f) => f.endsWith(".tsx")).map((f) => readFileSync(`${dir}/${f}`, "utf8")))
+      .filter((src) => src.includes("/tester?from=welcome"));
+    for (const src of doors) expect(src).toMatch(/testOver\(\)/);
   });
 });

@@ -1,50 +1,75 @@
 <!--
-  Supabase Auth → Email Templates → "Change Email Address".
+  Supabase Auth, Email Templates, "Change Email Address". Its Subject is a template too, so paste
+  this whole line in it:
+  {{ if .Email }}Confirm your new address{{ else }}Confirm your email{{ end }}
 
-  Sent when an account that already has an email swaps it. The anonymous
-  upgrade path uses "Confirm signup" instead, but Supabase picks between
-  the two on its own, so both have to exist or one of them arrives as the
-  default template in a different voice.
+  Two letters in one. To the auth server, somebody who has recorded and then gives their email is
+  an account changing its address from nothing (lib/auth.ts createAccount), so this is the letter
+  nearly everybody gets, and not "Confirm signup". `.Email` is empty for them, and they are told
+  what they came for. An account that is swapping its address is told both.
+
+  The app's own look (DESIGN.md), in the little an inbox allows: the words straight on the
+  ground, and one key. No webfont (half of email clients strip them), and the one picture is
+  him with the letter in his paws, as he stands on the page that says it is on its way: with
+  pictures off there is our name where he was, and nothing is missing. The app serves it
+  (public/email/demos-letter.png), so it has to be live before these are pasted in.
+  The three files share everything but their words; lib/emails.test.ts holds them together.
 -->
-<table width="100%" cellpadding="0" cellspacing="0" style="background:#FAF7F2;padding:32px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;">
+<style>
+  @media (prefers-color-scheme: dark) {
+    .ground { background: #121212 !important; }
+    .ink { color: #f3f1ef !important; }
+    .ink-2 { color: #aaa49f !important; }
+    .rule { border-color: #383533 !important; }
+    .link { color: #f3f1ef !important; }
+  }
+</style>
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;">{{ if .Email }}Everything you’ve recorded moves with you.{{ else }}Everything you’ve recorded is already on it.{{ end }}</div>
+<table role="presentation" class="ground" width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff;font-family:'Lexend',-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;">
   <tr>
-    <td align="center">
-      <table width="100%" cellpadding="0" cellspacing="0" style="max-width:440px;background:#FFFFFF;border-radius:18px;padding:32px;">
+    <td align="center" style="padding:40px 20px 48px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:420px;text-align:left;">
         <tr>
-          <td style="font-size:20px;font-weight:700;letter-spacing:-0.01em;color:#292524;padding-bottom:24px;">
-            ethos
+          <td style="padding-bottom:20px;">
+            <img class="ink" src="https://speakethos.com/email/demos-letter.png" width="83" height="96" alt="Ethos" style="display:block;width:83px;height:96px;border:0;font-size:22px;line-height:96px;font-weight:800;color:#3a3633;">
           </td>
         </tr>
         <tr>
-          <td style="font-size:26px;font-weight:700;line-height:1.2;color:#292524;letter-spacing:-0.02em;">
-            Confirm the new address.
+          <td class="ink" style="font-size:27px;line-height:32px;font-weight:800;letter-spacing:-0.012em;color:#3a3633;">
+            {{ if .Email }}Confirm your&nbsp;new&nbsp;address{{ else }}Nearly yours{{ end }}
           </td>
         </tr>
         <tr>
-          <td style="font-size:15px;line-height:1.6;color:#57534E;padding-top:12px;">
-            You asked to move your Ethos account from {{ .Email }} to
-            {{ .NewEmail }}. Everything you've recorded moves with it.
+          <td class="ink-2" style="padding-top:12px;font-size:17px;line-height:26px;color:#726c67;">
+            {{ if .Email }}You asked to move your Ethos account from {{ .Email }} to {{ .NewEmail }}.
+            Everything you’ve recorded moves with it.{{ else }}Confirm this address, then pick a password. Everything you’ve recorded is on your
+            account&nbsp;already.{{ end }}
           </td>
         </tr>
         <tr>
-          <td style="padding-top:24px;">
-            <a href="{{ .ConfirmationURL }}"
-               style="display:block;background:#E76F51;color:#FAF7F2;text-decoration:none;font-size:16px;font-weight:600;text-align:center;padding:15px 24px;border-radius:14px;">
-              Confirm the change
-            </a>
+          <td style="padding-top:28px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+              <tr>
+                <td align="center" bgcolor="#f5600a" style="background:#f5600a;border-radius:14px;border-bottom:4px solid #bf4300;">
+                  <a href="{{ .ConfirmationURL }}" style="display:block;padding:14px 20px 12px;font-size:19px;line-height:24px;font-weight:800;color:#ffffff;text-decoration:none;">{{ if .Email }}Confirm the change{{ else }}Confirm my email{{ end }}</a>
+                </td>
+              </tr>
+            </table>
           </td>
         </tr>
         <tr>
-          <td style="font-size:12.5px;line-height:1.6;color:#A8A29E;padding-top:20px;">
-            If you didn't ask for this, don't tap it — and reply to this email
-            so we know.
+          <td class="ink-2" style="padding-top:24px;font-size:15px;line-height:22px;color:#726c67;">
+            {{ if .Email }}If you didn’t ask for this, don’t press it, and reply to say
+            so.{{ else }}The link works once and lasts an hour. If you didn’t sign up for Ethos,
+            ignore this: nothing happens unless&nbsp;you&nbsp;press&nbsp;it.{{ end }}
           </td>
         </tr>
         <tr>
-          <td style="border-top:1px solid #F5F0E8;padding-top:20px;font-size:12.5px;line-height:1.6;color:#A8A29E;">
-            Sent by Ethos from
-            <a href="mailto:hello@speakethos.com" style="color:#57534E;">hello@speakethos.com</a>.
-            That's a real inbox — replying reaches a person.
+          <td style="padding-top:32px;">
+            <div class="rule ink-2" style="border-top:2px solid #e6e3e1;padding-top:20px;font-size:15px;line-height:22px;color:#726c67;">
+              From Ethos, at <a class="link" href="mailto:hello@speakethos.com" style="color:#3a3633;font-weight:700;text-decoration:underline;text-decoration-color:#f5600a;">hello@speakethos.com</a>.
+              It’s a real inbox: reply and a person reads it.
+            </div>
           </td>
         </tr>
       </table>

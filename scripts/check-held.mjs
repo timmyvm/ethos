@@ -13,11 +13,11 @@
  *   2. tab to tab, a read held less than a minute is not asked again
  *      (#467: it used to be read again behind every arrival); the plan
  *      and the session check are asked every time, never remembered;
- *   3. nothing on it replays its arrival (`.arrive` is for content that
- *      lands over a skeleton);
+ *   3. nothing on it replays its arrival: what comes in is for content
+ *      that lands over a skeleton;
  *   4. a cold open of every tab still hydrates clean and shows its
  *      skeleton first, exactly as before;
- *   5. Say it better's card, You's first (#507), is read by Today only
+ *   5. Say it better's row on You (#507) is read by Today only
  *      once Today is drawn (#508's deferral), and You opened directly
  *      reads it itself: it never waits on a draw that never comes (the
  *      final pass of 18 Nov).
@@ -28,7 +28,7 @@
  *     node scripts/check-held.mjs
  *   SHOTS=docs/look/ux20 node scripts/check-held.mjs   # a frame 80ms after each tap
  */
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright").catch(() => import("/opt/node22/lib/node_modules/playwright/index.mjs"));
 import { mkdirSync } from "node:fs";
 import { json, seed, session, supabaseRoute } from "./look-fixtures.mjs";
 
@@ -45,8 +45,8 @@ const ok = (name, pass, detail = "") => {
 };
 
 const TABS = [
-  { name: "Lessons", href: "/lessons" },
-  { name: "Practice", href: "/games" },
+  // nothing on Games is read first, so it has nothing to wait for
+  { name: "Games", href: "/games", ready: true },
   { name: "Log", href: "/history" },
   { name: "You", href: "/you" },
   { name: "Today", href: "/" },
@@ -99,13 +99,12 @@ const bones = (page) =>
     return seen.length;
   });
 
-/** Arrivals still running in the page: content drawn from what was held has none. */
+/** What is coming in on the page, by the name of its move: content drawn from what was held has none. What goes on by itself (him breathing) never arrives. */
 const arriving = (page) =>
-  page.evaluate(
-    () =>
-      [...document.querySelectorAll("main .arrive, main .stagger > *")].filter((el) =>
-        el.getAnimations().some((a) => a.playState === "running" && /arrive|stagger|fade/i.test(a.animationName ?? ""))
-      ).length
+  page.evaluate(() =>
+    document.getAnimations()
+      .filter((a) => a.playState === "running" && a.animationName && Number.isFinite(a.effect.getComputedTiming().endTime) && a.effect.target.closest("main"))
+      .map((a) => `${a.animationName} on ${a.effect.target.tagName.toLowerCase()}.${String(a.effect.target.className?.baseVal ?? a.effect.target.className).split(" ")[0]}`)
   );
 
 const settled = async (page) => {
@@ -125,7 +124,7 @@ const drawnAndAsked = () => {
     return real.call(this, input, init);
   };
   const tick = () => {
-    if (location.pathname === "/" && document.querySelector("main .home-hero") && !document.querySelector("main .skeleton")) {
+    if (location.pathname === "/" && document.querySelector("main button.rc-disc") && !document.querySelector("main .skeleton")) {
       window.__todayDrawnAt = performance.now();
       return;
     }
@@ -142,11 +141,11 @@ const drawnAndAsked = () => {
   await page.waitForSelector("main");
   // Once its numbers are drawn and the phone is idle, Today reads You's
   // XP into what the visit holds (#508, lib/warm-you.ts).
-  const xpRead = page.waitForRequest((r) => r.url().includes("/rest/v1/xp_events"), { timeout: 15000 }).then(() => true, () => false);
+  const xpRead = page.waitForRequest((r) => r.url().includes("/rest/v1/xp_events"), { timeout: 6000 }).then(() => true, () => false);
   const coldBones = await bones(page);
   ok("a cold open of Today still shows its skeleton first", coldBones > 0, `${coldBones} bones`);
   await settled(page);
-  ok("Today, once drawn, reads You's XP for it (#508)", await xpRead);
+  ok("and nothing reads XP: it is on no screen (#954)", !(await xpRead));
   await page.waitForFunction(() => window.__sayAskedAt !== null, null, { timeout: 15000 }).catch(() => {});
   const when = await page.evaluate(() => ({ drawn: window.__todayDrawnAt, say: window.__sayAskedAt }));
   ok(
@@ -166,7 +165,8 @@ const drawnAndAsked = () => {
       // One frame after the page mounts: what a person sees on arrival.
       await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
       const n = await bones(page);
-      const moving = await arriving(page);
+      /* the first time, Demos comes up over the boss's key, once; the second he is there already */
+      const moving = (await arriving(page)).filter((m) => round > 1 || !m.startsWith("d-arrive"));
       if (SHOTS) {
         await sleep(40);
         await page.screenshot({ path: `${SHOTS}held-${TAG}-${round}-${tab.name.toLowerCase()}.png` });
@@ -177,7 +177,7 @@ const drawnAndAsked = () => {
          visit), so every tab, You's first visit too, was read by a screen
          before it. */
       ok(`${tab.name}, visit ${round}: opens on its numbers, no skeleton`, n === 0, `${n} bones`);
-      ok(`${tab.name}, visit ${round}: nothing replays its arrival`, moving === 0, `${moving} arriving`);
+      ok(`${tab.name}, visit ${round}: nothing replays its arrival`, moving.length === 0, moving.slice(0, 4).join(", "));
       await sleep(LATENCY * 3 + 300);
       if (round === 2) {
         ok(`${tab.name}, visit 2: asks again for nothing it read a moment ago`, asked.data === beforeData, `${asked.data - beforeData} reads`);
@@ -196,16 +196,13 @@ for (const tab of TABS) {
   await page.waitForSelector("main");
   const n = await bones(page);
   await settled(page);
-  ok(`${tab.name} cold: skeleton first, then its numbers, no hydration error`, n > 0 && errors.length === 0, `${n} bones${errors.length ? `, ${errors[0]}` : ""}`);
+  ok(`${tab.name} cold: ${tab.ready ? "there at once" : "skeleton first, then its numbers"}, no hydration error`, (tab.ready ? n === 0 : n > 0) && errors.length === 0, `${n} bones${errors.length ? `, ${errors[0]}` : ""}`);
   if (tab.href === "/you") {
-    /* No Today drew in this visit: the card reads for itself (#507). */
+    /* No Today drew in this visit: the row reads for itself (#507). */
     const landed = await page
-      .waitForFunction(() => {
-        const card = document.querySelector("[data-look='say-card']");
-        return !!card && !card.querySelector(".skeleton, [aria-busy='true']") && !!card.querySelector(".arrive");
-      }, null, { timeout: 15000 })
+      .waitForFunction(() => /\d phrases?|say out loud/.test(document.querySelector("[data-look='say-door']")?.textContent ?? ""), null, { timeout: 15000 })
       .then(() => true, () => false);
-    ok("You cold: Say it better's card reads for itself and lands, with no Today drawn", landed);
+    ok("You cold: Say it better's row reads for itself and lands, with no Today drawn", landed);
   }
   await context.close();
 }
@@ -227,7 +224,7 @@ for (const tab of TABS) {
   const state = await page.evaluate(() => ({
     error: !!document.querySelector("main [role='alert']"),
     retry: [...document.querySelectorAll("main button")].some((b) => /try again/i.test(b.textContent ?? "")),
-    card: !!document.querySelector(".home-hero"),
+    card: !!document.querySelector("main button.rc-disc") && !document.querySelector(".rc-unread"),
     bones: document.querySelectorAll("main .skeleton").length,
   }));
   ok("offline behind a drawn Today: the screen stands, no error card, no skeleton", state.card && !state.retry && state.bones === 0, JSON.stringify(state));

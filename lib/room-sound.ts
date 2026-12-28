@@ -26,9 +26,9 @@ import { setAudioSession } from "./audio-session";
 import { readPrefs } from "./prefs";
 import type { Rng } from "./text-stream";
 
-export type PopVoice = "him" | "demos";
+type PopVoice = "him" | "demos";
 
-export type PopTone = {
+type PopTone = {
   type: "sine" | "triangle";
   /** Hz at the start, then falling to `endFreq` over the decay. */
   freq: number;

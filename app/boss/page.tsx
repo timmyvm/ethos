@@ -1,46 +1,60 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { flushSync } from "react-dom";
-import { TapTick } from "@/components/ui/TapTick";
-import { DemosArt } from "@/components/DemosArt";
-import { IconGlobe } from "@/components/Icon";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { Demos } from "@/components/demos/Demos";
+import { follow } from "@/components/demos/eyes";
+import { TopicSheet } from "@/components/games/TopicSheet";
 import { Paywall } from "@/components/LazyPaywall";
-import { PremiumMark } from "@/components/PremiumMark";
+import type { PaywallAsk } from "@/components/Paywall";
+import { Flow, FlowBar, FlowBody, Foot, Go } from "@/components/press/Flow";
+import { Key, KeyLink } from "@/components/press/Key";
+import { Line, SLOTS } from "@/components/press/Line";
+import { SwapKey } from "@/components/press/SwapKey";
+import { boxOf, comeFrom, crossTo, isComing, leaveAt, leaveCopy } from "@/components/press/carry";
 import { Reel, useReel } from "@/components/Reel";
-import { Disclosure } from "@/components/ui/Disclosure";
-import { FooterShelf } from "@/components/ui/FooterShelf";
-import { HeroStage } from "@/components/ui/HeroStage";
-import { BackLink } from "@/components/ui/ScreenHeader";
+import { Door, Under } from "@/components/result/Under";
+import { ErrorLine } from "@/components/ui/ErrorState";
+import { StandsOn } from "@/components/ui/StandsOn";
+import { saidYes } from "@/lib/ai-consent";
+import { backRetraces, goBack } from "@/lib/back";
 import { BOSS_DONE_LINE, BOSS_RESEARCH_SECONDS, bossCardTopic, takeThisWeek } from "@/lib/boss";
-import { fetchProfile, fetchReps } from "@/lib/client-data";
-import { BOSS_ASK_LINE, BOSS_TOPIC_KEY } from "@/lib/home-modes";
-import { COLD_TOPICS, weeklyTopic, type ColdTopic } from "@/lib/cold-topics";
-import { weekStart } from "@/lib/level";
+import { beatenThisWeek, coverageOf, lastBossIndex } from "@/lib/boss-fight";
+import { asRead, BOSS_RULE, beatsHim, noCheck, READ_ANYWAY, spinsSay, takenLine } from "@/lib/boss-page";
+import { fetchProfile, fetchRepSpine, heldPremium, heldSpine, type RepSpine } from "@/lib/client-data";
+import { COLD_TOPICS, longTopic, weeklyTopic, type ColdTopic } from "@/lib/cold-topics";
+import { earnedSpin } from "@/lib/earned-spin";
 import { haptic } from "@/lib/haptics";
-import { prefersReducedMotion } from "@/lib/prefs";
-import { holdAwake } from "@/lib/wake-lock";
-import { repHref } from "@/lib/rep-config";
-import { SPRING, springEasing, springMs } from "@/lib/spring";
-import { ACTION_CLASS, DISABLED_CLASS, INPUT_CLASS } from "@/lib/ui";
-import { earnedSpin, spinReason, type SpinEarned } from "@/lib/earned-spin";
-import { usePaywallReturn } from "@/lib/use-paywall-return";
+import { forgetProfile } from "@/lib/held";
+import { weekStart } from "@/lib/level";
+import { DAILY_GRANT } from "@/lib/metering";
+import { phoneAccount } from "@/lib/phone-session";
+import { repHref } from "@/lib/rep-href";
+import { bossVerdict } from "@/lib/result-boss";
+import { readScoredLeft, scoredUsedToday } from "@/lib/scored-left";
+import { phoneStore } from "@/lib/store";
 import { useBackFrom } from "@/lib/use-back-from";
+import { useOnSale } from "@/lib/use-on-sale";
+import { useOnline } from "@/lib/use-online";
+import { usePaywallReturn } from "@/lib/use-paywall-return";
+import { useWarm } from "@/lib/use-warm";
+import { holdAwake } from "@/lib/wake-lock";
 
-/** Free tier: the headliner plus two re-rolls a week (DECISIONS #181), and one earned (#539, lib/earned-spin.ts). */
+/** Free tier: the week's own topic plus two spins a week (DECISIONS #181), and one earned (#539, lib/earned-spin.ts). */
 const FREE_SPINS = 2;
 const SPINS_KEY = "ethos.boss.spins";
-
-/** Demos on the lobby's stage, px: the house size, Practice's (#494). */
-const BOSS_ART = 132;
-
-type Phase = "lobby" | "research";
+/** Another topic, by the last spin or from all of them: what Premium is asked for, and what is theirs without it. */
+const ANY_TOPIC: PaywallAsk = { reason: "The boss library", headline: "Any topic you like", taste: "With Premium, or keep this one.", first: "boss" };
+/** And another of him, in a week that has had its one. */
+const ANY_DAY: PaywallAsk = { reason: "You’ve taken this week’s boss", headline: "The weekly boss, any day", taste: "With Premium, or wait for Monday’s.", first: "boss" };
+/** The last of the reading, when the clock is as big as it gets and each second of it is felt. */
+const LATE_S = 10;
+/** px over the key in which there is still him, watching (components/ui/StandsOn.tsx: under a hundred there is nobody) */
+const HIS_ROOM = 104;
 
 function readSpins(week: string): number {
   try {
-    const raw = localStorage.getItem(SPINS_KEY);
+    const raw = phoneStore.getItem(SPINS_KEY);
     if (!raw) return 0;
     const v = JSON.parse(raw) as { week?: string; used?: number };
     return v.week === week ? (v.used ?? 0) : 0;
@@ -50,474 +64,319 @@ function readSpins(week: string): number {
 }
 
 function writeSpins(week: string, used: number): void {
-  try {
-    localStorage.setItem(SPINS_KEY, JSON.stringify({ week, used }));
-  } catch {}
+  phoneStore.setItem(SPINS_KEY, JSON.stringify({ week, used }));
+}
+
+/** This week's, as it went. With no `id` it has been deleted since, and there is nothing behind it to open. */
+interface Taken { id: string | null; index: number | null; share: number | null; beaten: boolean }
+function takenIn(reps: readonly RepSpine[], now: Date): Taken | null {
+  const take = takeThisWeek(reps, now);
+  return take && { id: take.id ?? null, index: take.ethos_index ?? null, share: coverageOf(take), beaten: beatenThisWeek(reps, now) };
+}
+
+const usedIn = (reps: readonly RepSpine[]) => scoredUsedToday({ entry: readScoredLeft(), uid: phoneAccount(), now: new Date(), rows: reps.map((r) => ({ created_at: r.created_at, ethos_index: r.ethos_index ?? null })) });
+
+const him = () => document.querySelector<HTMLElement>("main .demos");
+/** He looks at something on the page, until he is told that it is over. The words of it begin at its left. */
+function looksAt(what: string) {
+  const [he, it] = [him(), document.querySelector(what)];
+  if (!he || !it) return;
+  const eyes = follow(he), at = boxOf(it);
+  eyes.to(at.left + Math.min(90, at.width / 2), at.top + at.height / 2);
+  return () => eyes.end();
 }
 
 /**
- * The weekly boss. A topic you haven't studied, 90 seconds to read,
- * then 90 seconds from memory, scored on delivery by the normal engine
- * AND fact-checked against the topic's ground truth. #292 named it Cold
- * Topic; since #494 it has one name everywhere, "Weekly boss" (Today's
- * tile, Practice, the Log, here), and the week's topic is its title.
+ * The weekly boss: a topic nobody has studied, a page of it to read against the
+ * clock, and then explaining it from memory. Then the recorder (/rep) has it. The
+ * recording is scored on delivery by the ordinary engine and checked against the
+ * topic's own facts.
  *
- * The week's benchmark (the games plan, item 16): the same 90 seconds
- * every week, no mods, so its number is the honest test of whether the
- * practice transferred. The weeks taken are kept in the Log's Games side
- * since #486 (lib/games-log.ts), each week's first boss Index, and the
- * score step compares with last week's. The lobby says neither clock and
- * no countdown (Timothy, 16 Nov: "they don't need to know any time
- * frame"), and not what the take earns: the results show both.
- *
- * Access (#181, amends #36): everyone starts on the week's headliner;
- * free re-rolls the wheel twice a week and takes what lands, premium
- * spins freely or picks from the library. Free still gets one boss RUN
- * a week; premium runs any topic, any time. A free account's spent week
- * opens its take instead of running the reading for nothing.
- *
- * The study sheet moved (#182): the truth bullets show only inside the
- * research window. They used to sit on the pre-clock screen, which was
- * unlimited free study time before a boss whose whole point is the
- * cold open. The reading's end, or "I'm ready early", goes straight to
- * the recording screen: Record is the one tap left.
- *
- * modes-5: nothing here reads the clock while rendering. The week and
- * the headliner come from `new Date()`, and this page is prerendered at
- * build, so a render-time read hydrated the build week's topic against
- * this week's (React #418) and flashed the old title. Both are read on
- * mount; until then the stage's label and the reel hold their space
- * invisibly.
+ *  - He is what the page is, and he stands on the floor alone, as big as it lets
+ *    him be. Start brings him down on to the key, where he watches them read. Once
+ *    he is taken this is the same page, and him beaten on it, or not. His points
+ *    were a row of grey dots over his feet that nobody could name before the end:
+ *    how many there are is said in the words over the key, and what they are after
+ *    the recording (components/games/BossRound.tsx).
+ *  - Everyone starts on the week's topic. Free gets two spins a week, and one
+ *    more earned, and one boss a week; premium runs any topic, any time. The topic
+ *    they had before a spin is one press away, and costs nothing.
+ *  - What it takes is said before it is asked: that there is one go, and that with
+ *    the day's scores gone nobody can check his points. They may read it all the same.
+ *  - The first screen says what will happen and in what order, and no clock
+ *    (#486, Timothy: "they don't need to know any time frame"). The clock runs
+ *    on the reading, where it is of use.
+ *  - The facts are on the reading and nowhere before it (#182): being able to
+ *    study them for free first would leave nothing to test.
+ *  - The reading's end, or "I'm ready", goes straight to the recorder.
+ *  - The week and its topic come from the device's clock after mount: this page
+ *    is built once for everybody, and a server's week is not the phone's. Until
+ *    then its name and how many points it has hold their place, unseen: a number
+ *    that is about to be another one is never shown.
+ *  - A plan or a week that did not load is unknown, and unknown locks nobody out.
+ *  - Where nothing is for sale nothing here says that anything is (lib/app-money.ts).
  */
 export default function BossPage() {
   const router = useRouter();
-  const [topic, setTopic] = useState<ColdTopic | null>(null);
+  const online = useOnline();
+  const onSale = useOnSale();
+  /* What this visit already read is on the screen in its first frame, him with it: off his key in Games he is beaten all the way here, or not. */
+  const warm = useWarm();
+  const [held] = useState(() => (warm ? heldSpine() : null));
+  const [topic, setTopic] = useState<ColdTopic | null>(() => (warm ? bossCardTopic(held, new Date()) : null));
   const [week, setWeek] = useState<string | null>(null);
-  const [phase, setPhase] = useState<Phase>("lobby");
+  const [reading, setReading] = useState(false);
   const [left, setLeft] = useState(BOSS_RESEARCH_SECONDS);
-  const [paywall, setPaywall] = useState<string | null>(null);
-  // Back from the paywall's account doors or Checkout's back arrow
-  // (paywall=1): the sheet opens again where it was.
-  usePaywallReturn(() => setPaywall("Premium"));
-  /** Unknown until the profile read lands: the spins counter waits for
-      it, so a paying account never flashes a free allowance. */
-  const [premium, setPremium] = useState<boolean | null>(null);
-  /** This week's take, which a spent free week opens. */
-  const [takeId, setTakeId] = useState<string | null>(null);
+  /** the Premium sheet, and what they came for, which is done once they are in */
+  const [selling, setSelling] = useState<{ ask: PaywallAsk; then?: () => void } | null>(null);
+  /* Back from the Premium sheet's own doors (paywall=1): it opens again where it was. */
+  usePaywallReturn(() => setSelling({ ask: ANY_TOPIC }));
+  const [premium, setPremium] = useState<boolean | null>(() => (warm ? heldPremium() : null));
+  /** This week's, once it is known whether there is one: a spent free week has only how it went. */
+  const [taken, setTaken] = useState<Taken | null | undefined>(() => (held ? takenIn(held, new Date()) : undefined));
+  /** he is taken, and they are on another */
+  const [again, setAgain] = useState(false);
+  /** The number to beat, their last boss's: null where this is the first, undefined until it is known. */
+  const [last, setLast] = useState<number | null | undefined>(() => (held ? lastBossIndex(held) : undefined));
+  /** how many of the day's scores are used, as far as this phone knows: the last answer it had, or what it has read (lib/scored-left.ts) */
+  const [used, setUsed] = useState<number | null>(() => (held ? usedIn(held) : null));
   const [library, setLibrary] = useState(false);
-  const [query, setQuery] = useState("");
   const [spinsUsed, setSpinsUsed] = useState<number | null>(null);
-  /* One more spin this week for three stars or a comeback (#539). */
-  const [earned, setEarned] = useState<SpinEarned | null>(null);
-  /* Whether this week's boss is taken: null until the read lands, and
-     on a failed read, which never locks a week. */
-  const [taken, setTaken] = useState<boolean | null>(null);
-  const leaving = useRef(false);
-  /* Practice owns the boss; Today opens it too since #478 (`?from=today`). */
+  const [earned, setEarned] = useState(false);
+  /** the topic they had before this one: it is theirs still, and costs nothing */
+  const [before, setBefore] = useState<ColdTopic | null>(null);
+  const [planFailed, setPlanFailed] = useState(false);
+  /** the plan and the week have answered, or have been waited for long enough */
+  const [asked, setAsked] = useState(false);
+  const gone = useRef(false);
+  /* Games owns the boss; Today opens it too (`?from=today`). */
   const parent = useBackFrom("games");
 
-  useEffect(() => {
-    const w = weeklyTopic();
-    setTopic(w);
+  /** Every recording, a few columns of each: this week's take, and the last boss whenever it was. */
+  function readWeek(reps: readonly RepSpine[]) {
     const now = new Date();
-    const thisWeek = weekStart(now).toISOString().slice(0, 10);
+    const own = weeklyTopic(now);
+    setEarned(earnedSpin(reps, now) !== null);
+    setTaken(takenIn(reps, now));
+    setLast(lastBossIndex(reps));
+    setUsed(usedIn(reps));
+    /* A taken week opens on the topic its take stored, the one Games and the
+       Log name (#494 review): a spin or a pick takes another than the week's.
+       Unless one has already moved it. */
+    const stored = bossCardTopic(reps, now);
+    setTopic((t) => (t === null || t.id === own.id ? stored : t));
+  }
+  function readPlan() {
+    setPlanFailed(false);
+    return fetchProfile()
+      .then((p) => setPremium(p?.premium ?? false))
+      // Unknown, not free: a failed read never locks a paying account, nor offers it what it has.
+      .catch(() => setPlanFailed(true));
+  }
+  /* The phone's own week, and what this visit already knows, before the first paint. */
+  useLayoutEffect(() => {
+    const thisWeek = weekStart(new Date()).toISOString().slice(0, 10);
+    setTopic(weeklyTopic());
     setWeek(thisWeek);
     setSpinsUsed(readSpins(thisWeek));
-    fetchProfile()
-      .then((p) => setPremium(p?.premium ?? false))
-      // Unknown, not free: a failed read never locks a paying account.
-      .catch(() => setPremium(null));
-    /* The newest 90 whole rows hold this week's take and its id. */
-    fetchReps()
-      .then((reps) => {
-        setEarned(earnedSpin(reps, now));
-        const take = takeThisWeek(reps, now);
-        setTakeId(take?.id ?? null);
-        setTaken(take !== null);
-        /* A taken week opens on the topic its take stored, the one
-           Practice's card, Today's tile and the Log's row name under
-           "Done this week" and See your take opens (#494 review): a
-           Spin or a pick takes another than the week's. Unless a Spin
-           or a pick has already moved the title. */
-        const stored = bossCardTopic(reps, now);
-        setTopic((t) => (t === null || t.id === w.id ? stored : t));
-      })
-      // Unknown, not taken: a failed read never locks the week.
-      .catch(() => setTaken(null));
+    const plan = heldPremium();
+    if (plan !== null) setPremium(plan);
+    const kept = heldSpine();
+    if (kept) readWeek(kept);
+  }, []);
+  useEffect(() => {
+    // Unknown, not taken: a failed read never locks the week.
+    const week = fetchRepSpine().then(readWeek).catch(() => {});
+    let live = true;
+    const known = () => { if (live) setAsked(true); };
+    void Promise.all([readPlan(), week]).then(known);
+    /* Nobody waits long to be told they may start. */
+    const id = window.setTimeout(known, 1800);
+    return () => { live = false; window.clearTimeout(id); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const takenThisWeek = taken === true;
+  const takenThisWeek = !!taken;
   const paid = premium === true;
+  /** Another one this week. A plan that did not load locks nobody out of what they may have paid for. */
+  const mayAgain = paid || (premium === null && planFailed);
   const locked = takenThisWeek && premium === false;
+  /** how it went, until Monday, or until they are on another */
+  const done = takenThisWeek && !again;
+  const takeId = taken?.id ?? null;
   const spinsLeft = Math.max(0, FREE_SPINS + (earned ? 1 : 0) - (spinsUsed ?? 0));
 
-  /* One way to the floor, from the reading's end or "I'm ready early":
-     straight to the recording screen, no Ready screen between. */
+  /* One way on, from the reading's end or "I'm ready". */
   const takeTheFloor = useCallback(() => {
-    if (!topic || leaving.current) return;
-    if (locked) {
-      setPaywall("You've taken this week's boss");
-      return;
-    }
-    leaving.current = true;
+    if (!topic || gone.current) return;
+    /* the week turned out to be taken while they read: this is the page about that */
+    if (locked && !again) return setReading(false);
+    gone.current = true;
+    crossTo("/rep");
     router.push(repHref({ boss: topic.id }));
-  }, [topic, locked, router]);
+  }, [topic, locked, again, router]);
 
-  /* The stage stays where it stood and opens up to the reading's room:
-     its height springs from the lobby's to the reading's, and Demos, who
-     reads the stage's height, grows with it. Reduced motion and lite
-     graphics show the end state. */
-  function startReading() {
-    const stageEl = () => document.querySelector<HTMLElement>('[data-look="boss-stage"]');
-    const from = stageEl()?.getBoundingClientRect().height ?? null;
-    flushSync(() => setPhase("research"));
-    const el = stageEl();
-    if (!el || from === null || prefersReducedMotion()) return;
-    const to = el.getBoundingClientRect().height;
-    if (Math.abs(to - from) < 2) return;
-    el.animate(
-      [
-        { minHeight: `${from}px`, maxHeight: `${from}px` },
-        { minHeight: `${to}px`, maxHeight: `${to}px` },
-      ],
-      { duration: springMs(SPRING.base), easing: springEasing(SPRING.base) }
-    );
-  }
+  /* From Games he comes off his key, and is the same one of him; from anywhere else he turns up. */
+  useLayoutEffect(() => { if (isComing("him")) comeFrom("him", him()); }, []);
+  const turn = (to: boolean) => {
+    leaveAt("him", him());
+    /* he is on both, and the rest of it goes from over him */
+    leaveCopy(him()?.closest<HTMLElement>(".flow") ?? null, him());
+    if (to) setLeft(BOSS_RESEARCH_SECONDS);
+    setReading(to);
+  };
+  /* All of it is on the phone at once, because there is a clock on it. The facts step down one size to leave him a place to stand; where that is not enough he is the one who goes, and they are as big as they can all be. */
+  const reads = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const box = reads.current, words = box?.firstElementChild as HTMLElement | null | undefined, room = words?.nextElementSibling;
+    if (!reading || !box || !words || !room) return;
+    const fits = (step: number, his: number) => { box.dataset.step = String(step); return words.scrollHeight <= words.clientHeight + 1 && room.clientHeight >= his; };
+    const fit = () => { const his = [0, 1].some((step) => fits(step, HIS_ROOM)); box.toggleAttribute("data-alone", !his); if (!his) [0, 1, 2, 3].some((step) => fits(step, 0)); };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [reading]);
+  const turned = useRef(false);
+  useLayoutEffect(() => {
+    if (!turned.current) { turned.current = true; return; }
+    comeFrom("him", him());
+  }, [reading]);
+  const leave = () => {
+    /* and back on to his key, where that is where they are going */
+    if (parent.href === "/games") leaveAt("him", him());
+    if (backRetraces(parent.href)) goBack();
+    else router.push(parent.href);
+  };
 
   useEffect(() => {
-    if (phase !== "research") return;
+    if (!reading) return;
     const t = setInterval(() => setLeft((s) => Math.max(0, s - 1)), 1000);
     return () => clearInterval(t);
-  }, [phase]);
-  /* Ninety seconds of reading is ninety seconds of not touching the
-     phone: the screen stays awake for it (#440). */
-  useEffect(() => (phase === "research" ? holdAwake() : undefined), [phase]);
-
+  }, [reading]);
+  /* Reading is ninety seconds of not touching the phone: the screen stays awake for it (#440). */
+  useEffect(() => (reading ? holdAwake() : undefined), [reading]);
   useEffect(() => {
-    if (phase === "research" && left === 0) takeTheFloor();
-  }, [phase, left, takeTheFloor]);
-  /* The reading's last three seconds are felt as each one shows (#571). */
+    if (reading && left === 0) takeTheFloor();
+  }, [reading, left, takeTheFloor]);
+  /* The last ten seconds are felt as each one shows, and he looks up at them. */
+  const late = reading && left <= LATE_S;
   useEffect(() => {
-    if (phase === "research" && left > 0 && left <= 3) haptic("countdownTick");
-  }, [phase, left]);
+    if (!late || left === 0) return;
+    haptic("countdownTick");
+  }, [late, left]);
+  useEffect(() => (late ? looksAt("main .read-clock") : undefined), [late]);
 
-  const mins = Math.floor(left / 60);
-  const secs = String(left % 60).padStart(2, "0");
-
-  function randomTopic(excludeId: string | null): ColdTopic {
+  /* The reel turns in the title's own place. Until the mount read it holds the
+     first topic, unseen, so the server and the first render agree. */
+  const shown = topic ?? COLD_TOPICS[0];
+  const draw = (excludeId: string | null) => {
     const pool = COLD_TOPICS.filter((t) => t.id !== excludeId);
     return pool[Math.floor(Math.random() * pool.length)] ?? COLD_TOPICS[0];
-  }
-
-  /* The same wheel the roulette turns (#278). This screen used to hold
-     a near-verbatim copy of that flicker, so a change to one of them
-     was a change to neither. Until the mount read, the reel holds the
-     first topic invisibly: the server and the first client render then
-     agree, and nothing jumps when the week's headliner lands. */
-  const shown = topic ?? COLD_TOPICS[0];
-  const reel = useReel<ColdTopic>({
-    current: shown,
-    draw: randomTopic,
-    onLand: setTopic,
-  });
-
+  };
+  const spun = useReel<ColdTopic>({ current: shown, draw, onLand: setTopic });
+  /* the one they had is no surprise, and does not take as long */
+  const home = useReel<ColdTopic>({ current: shown, draw, onLand: setTopic, quick: true });
+  const reel = home.rolling ? home : spun;
+  /** another one is on its way, and this one is the one to go back to */
+  const bring = (how: () => void) => { setBefore(shown); how(); };
   function spinWheel() {
     if (reel.rolling || !topic || !week) return;
-    if (!paid && spinsLeft <= 0) {
-      setPaywall("More spins · premium picks any topic");
-      return;
-    }
+    if (!paid && spinsLeft <= 0) return onSale ? setSelling({ ask: ANY_TOPIC, then: () => bring(spun.spin) }) : undefined;
     if (!paid) {
       const used = (spinsUsed ?? 0) + 1;
       setSpinsUsed(used);
       writeSpins(week, used);
     }
-    reel.spin();
+    bring(spun.spin);
+  }
+  const pick = (t: ColdTopic) => { if (t.id !== shown.id) setBefore(shown); setTopic(t); };
+  /* He watches it go by. */
+  useEffect(() => (reel.rolling ? looksAt("main .boss-title") : undefined), [reel.rolling]);
+
+  const clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+  const points = shown.truth.length;
+
+  if (reading && topic) {
+    /* Nobody has spoken yet, so what is left of the time is dots and no voice. And all that is here but the facts is on the recorder too, which is next: the row of dots, the topic, him and the key. So they go by the names they have there, and get there by themselves (components/press/carry.ts). */
+    const rest = left / BOSS_RESEARCH_SECONDS;
+    return (
+      <Flow data-boss="reading">
+        <FlowBar onBack={() => turn(false)}>
+          <Line className="walk-line flex-1" height={26} dot="clamp(2.5px, 1.4vw - 2px, 3.5px)" bars={[]} to={Math.max(1, Math.round(rest * SLOTS))} progress={rest} label="Reading time left" />
+          <span role="timer" aria-label={`${left} seconds of reading left`} data-late={late ? "" : undefined} className="read-clock">{clock}</span>
+        </FlowBar>
+        <div ref={reads} className="flow-stands boss-reads minute shelf">
+          <div className="flow-stands-words">
+            <h1 className="topic" data-boss="" data-long={longTopic(topic.title)}><span className="keeps"><span>{topic.title}</span></span></h1>
+            <ul className="facts">
+              {/* the words of each and its mark come together, and neither reaches further down on its way: how big they can all be is being measured */}
+              {topic.told.map((t, i) => <li key={t} style={{ "--i": i + 5 } as CSSProperties}><i className="rise" aria-hidden="true" /><span className="rise">{asRead(t)}</span></li>)}
+            </ul>
+          </div>
+          <StandsOn pose="focused"><Go key="ready" onClick={takeTheFloor}>I’m ready</Go></StandsOn>
+        </div>
+      </Flow>
+    );
   }
 
-  const results = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return COLD_TOPICS;
-    return COLD_TOPICS.filter((t) => t.title.toLowerCase().includes(q));
-  }, [query]);
-
+  const spins = premium === false && spinsUsed !== null && taken !== undefined && !done;
+  /* none left: where more can be had the key still opens the way to them, and where it cannot it is down */
+  const spent = spins && spinsLeft === 0;
+  const known = asked || (premium !== null && taken !== undefined);
+  /* it was taken, and what is left of it cannot say how it went: his points were never checked, or it has been deleted */
+  const unsaid = done && !taken?.beaten && (!takeId || taken?.share == null);
+  /** the day's scores are had, so nobody could check it today: that is said here and not after they have learnt it */
+  const unscored = !done && premium === false && (used ?? 0) >= DAILY_GRANT;
+  const over = unscored ? noCheck(new Date()) : beatsHim(points, { last, once: premium === false });
   return (
-    <main
-      className={`flex min-h-dvh flex-col px-5 pt-[env(safe-area-inset-top)] ${
-        phase === "lobby" ? "" : "pb-safe"
-      }`}
-    >
-      {/* Practice is where both bosses' doors live (modes-1), and Today
-          opens this one too (#478): back returns to whichever it was. */}
-      <BackLink href={parent.href} label={parent.label} />
-
-      {phase === "lobby" && (
-        <>
-          {/* Practice's stage, the same one (E30, #494): sky, the sheet
-              radius, p-5, the screen's one elev-2, at the house's tab
-              height, "Weekly boss" over the week's topic at the stage's
-              middle height as Practice centres them, the line Today's
-              tile says under them (what the boss asks, or "Done this
-              week" in sage once taken), and the clock Demos at
-              132 on its floor at the right, without his spring: his
-              arrival stays Practice's weekly moment (#313). No clocks
-              and no countdown (#486). The topic is the page's h1, and
-              the reel turns in it: Spin draws in the title's own slot,
-              three lines tall at the topic's size (`.boss-topic`, the
-              reel's `--reel-cell`), so the screen has one title and the
-              stage holds one height whichever topic lands. It took the
-              free height until #494 (R2F-09), which left 300pt of empty
-              sky over a title the ground then said again. Until the
-              mount read, the reel holds the first topic invisibly.
-              Nothing on the stage is a tap. */}
-          <HeroStage
-            data-look="boss-stage"
-            className="mt-4"
-            eyebrow="Weekly boss"
-            center
-            line={
-              <p
-                className={`practice-week font-display mt-3 text-link font-bold ${taken !== null ? "arrive" : ""}`}
-                data-done={takenThisWeek || undefined}
-                aria-hidden={taken === null ? true : undefined}
-              >
-                {taken === null ? "\u00a0" : takenThisWeek ? BOSS_DONE_LINE : BOSS_ASK_LINE}
-              </p>
-            }
-            artSize={BOSS_ART}
-            art={<DemosArt pose="clock" size={BOSS_ART} grounded halo={{ tone: "sky", kind: "stage" }} />}
-          >
-            {/* Said as what it is (#558), as Practice's stage says it:
-                its own line over the title's box, still while the reel
-                turns. */}
-            <p aria-hidden className="boss-topic-key font-display mt-1.5">
-              {BOSS_TOPIC_KEY}:
-            </p>
-            <h1 className="boss-topic font-display">
-              <Reel
-                state={reel}
-                current={shown}
-                className={`min-w-0 flex-1 ${topic ? "" : "invisible"}`}
-                render={(t) => <span className="block">{t.title}</span>}
-              />
-            </h1>
-          </HeroStage>
-
-          {/* The wheel, or why there is none. Spin is the secondary pill
-              with the allowance beside it: allotted, not earned, so never
-              sage, and the tier is named once, by the mark on the head
-              below.
-              The count waits for the profile, so a paying account never
-              sees one. A free account's spent week has nothing to spin
-              for: the row says so instead, at the row's own height, so
-              nothing under it moves when the read lands. */}
-          <div className="mt-4 flex min-h-11 items-center gap-3">
-            {locked ? (
-              <p className="arrive text-link font-medium text-stone-500">
-                You&apos;ve taken this week&apos;s boss. It resets Monday.
-              </p>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={spinWheel}
-                  disabled={reel.rolling || !topic}
-                  className={`press font-display min-h-11 shrink-0 rounded-tap border border-edge bg-surface px-5 text-row ${DISABLED_CLASS}`}
-                >
-                  Spin
-                  {!(reel.rolling || !topic) && <TapTick moment="spin" />}
-                </button>
-                {premium === false && spinsUsed !== null && (
-                  <span className="text-link tabular-nums text-stone-500">
-                    {spinsLeft} spin{spinsLeft === 1 ? "" : "s"} left
-                    {earned && spinsLeft > 0 ? `, ${spinReason(earned)}` : ""}
-                  </span>
-                )}
-              </>
-            )}
-          </div>
-
-          {/* Premium, as Practice draws it (E30, D31): the section's head
-              names what is in it and its one mark names the tier (#494:
-              "Premium" over a PREMIUM chip said the tier twice on one
-              row), over one plain card of rows, each a bare ink glyph,
-              the name, one line and the chevron. No filled tap: the
-              room's one tap is the take. Pick a topic opens the library
-              on a plan and the paywall without one. Hostile Q&A left
-              this card when it went free (#478): Today and Practice's
-              Free open it. */}
-          <div className="mt-7 flex items-center justify-between gap-3">
-            <h2 className="section-head">Your pick</h2>
-            <PremiumMark variant="chip" />
-          </div>
-          <div className="card mt-3 px-4">
-            <button
-              type="button"
-              aria-expanded={paid ? library : undefined}
-              aria-haspopup={paid ? undefined : "dialog"}
-              onClick={() =>
-                paid ? setLibrary((v) => !v) : setPaywall("The boss library")
-              }
-              className="press-row flex min-h-14 w-full items-center gap-3 py-2 text-left"
-            >
-              <span aria-hidden className="shrink-0 text-ink">
-                <IconGlobe size={24} />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="font-display block text-detail font-semibold text-ink">
-                  {library ? "Hide the topics" : "Pick a topic"}
-                </span>
-                <span className="block text-link font-medium text-stone-500">
-                  Any of the {COLD_TOPICS.length} topics, any week.
-                </span>
-              </span>
-              <Disclosure className={library ? "rotate-90" : ""} />
-            </button>
-          </div>
-          {library && paid && (
-            <div className="reveal mt-3">
-              <label className="sr-only" htmlFor="boss-search">
-                Search topics
-              </label>
-              <input
-                id="boss-search"
-                type="search"
-                name="topic"
-                autoComplete="off"
-                autoCorrect="off"
-                autoCapitalize="none"
-                spellCheck={false}
-                enterKeyHint="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                /* The list filters as it is typed, so the keyboard's
-                   Search key has one job left: get out of its way (#446). */
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") e.currentTarget.blur();
-                }}
-                placeholder={`Search ${COLD_TOPICS.length} topics…`}
-                className={INPUT_CLASS}
-              />
-              {/* Chips, so pills: the neutral chip for the pool, and the
-                  picked one lifted onto raised paper. Sentence case at
-                  caption, because a topic title is a sentence. Each
-                  reaches 44px through an invisible extension, so the
-                  wrap stays a chip register and not a wall of buttons
-                  (modes-28). */}
-              <div className="mt-3 flex flex-wrap gap-2">
-                {results.map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => {
-                      setTopic(t);
-                      setLibrary(false);
-                      setQuery("");
-                    }}
-                    className={`press relative rounded-full px-3.5 py-2 text-caption font-semibold before:absolute before:inset-x-0 before:-inset-y-1.5 before:content-[''] ${
-                      t.id === topic?.id
-                        ? "elev-1 border border-card-edge bg-raised text-ink"
-                        : "bg-stone-100 text-stone-600"
-                    }`}
-                  >
-                    {t.title}
-                  </button>
-                ))}
-                {results.length === 0 && (
-                  <p className="text-caption text-stone-500">
-                    Nothing with that name. Spin instead?
-                  </p>
-                )}
+    <>
+      <Flow data-boss={done ? (taken?.beaten ? "beaten" : "standing") : "open"}>
+        <FlowBar onBack={leave} label={`Back to ${parent.label}`} />
+        {/* all of it is always there, because he gives way: nothing scrolls, and he may stand over the edge of it */}
+        <FlowBody style={{ overflowY: "visible", paddingBottom: done ? 4 : undefined }}>
+          {done ? (
+            <div className="boss-head" data-done="">
+              <h1 className="boss-title" data-won={taken?.beaten ? "" : undefined}>{unsaid ? (takeId ? bossVerdict({ beaten: false, checked: false }) : BOSS_DONE_LINE) : bossVerdict({ beaten: !!taken?.beaten })}</h1>
+              <p className="tip">{takenLine({ title: shown.title, covered: taken?.share == null ? null : Math.round(taken.share * points), of: points, counts: unsaid ? taken?.index : null }).map((s) => <span key={s} className="inline-block whitespace-pre-wrap">{s} </span>)}</p>
+            </div>
+          ) : (
+            <div className="boss-head" data-long={longTopic(shown.title)}>
+              <div className="min-w-0">
+                {/* one line tall or two, as the topic is, and two while it turns, whichever is coming */}
+                <h1 className="boss-title" data-long={longTopic(shown.title)} style={reel.rolling ? undefined : ({ "--reel-cell": "auto" } as CSSProperties)}>
+                  <Reel state={reel} current={shown} className={topic ? "" : "invisible"} render={(t) => <span className="block">{t.title}</span>} />
+                </h1>
+                <p className={reel.rolling || !topic ? "tip invisible" : "tip"}>
+                  {/* they have read what to do by the time they turn it */}
+                  {before ? <button type="button" className="text-link" onClick={() => bring(() => home.back(before))}>{`Back to ${before.title}`}</button> : BOSS_RULE}
+                </p>
+              </div>
+              <div className="boss-swap">
+                <SwapKey label={spent && onSale ? "Another topic, with Premium" : "Another topic"} aria-haspopup={spent && onSale ? "dialog" : undefined} disabled={reel.rolling || !topic || (spent && !onSale)} onClick={spinWheel} />
+                {spins || paid ? <p key={spinsLeft} className={`boss-left ${spent && onSale ? "text-royal-ink" : ""}`} aria-live="polite">{paid ? "Another" : spinsSay(spinsLeft, onSale)}</p> : null}
               </div>
             </div>
           )}
-
-          {/* The take, docked at the foot as on every one-thing screen
-              (DESIGN 7, #355's offer): one y in thumb reach whatever the
-              library opens above it. A free account's spent week opens
-              its stored take: the reading would run for a take it may
-              not record. */}
-          <FooterShelf hairline={false}>
-            {locked && takeId ? (
-              <Link href={`/rep/${takeId}?from=boss`} className={ACTION_CLASS}>
-                See your take
-              </Link>
-            ) : (
-              <button
-                type="button"
-                onClick={() => (locked ? takeTheFloor() : startReading())}
-                disabled={reel.rolling || !topic}
-                className={`${ACTION_CLASS} ${DISABLED_CLASS}`}
-              >
-                Start reading
-              </button>
-            )}
-          </FooterShelf>
-        </>
-      )}
-
-      {phase === "research" && topic && (
-        <>
-          {/* The reading opens on the lobby's own stage (the games plan,
-              item 16): the topic is its title, the clock its number, and
-              the clock Demos stands on its floor while it runs. The stage
-              takes the free height, so 90 seconds over four bullets
-              leaves no band of bare ground over the way out (DESIGN 7). */}
-          <HeroStage
-            data-look="boss-stage"
-            className="mt-4 flex-1"
-            artGrow={184}
-            eyebrow="Weekly boss"
-            line={
-              <div className="arrive mt-auto pt-3">
-                <div
-                  role="timer"
-                  aria-label={`${left} seconds of reading left`}
-                  className="font-display text-num-hero leading-none tabular-nums"
-                >
-                  {mins}:{secs}
-                </div>
-                <p className="stage-ink font-display mt-1.5 text-link font-bold">
-                  Reading time left
-                </p>
-              </div>
-            }
-            art={<DemosArt pose="clock" size={184} fit grounded halo={{ tone: "sky", kind: "stage" }} />}
-          >
-            {/* The topic at the lobby's size and in its slot, so it stays
-                put as the stage opens up around it (#494). */}
-            <h1 className="boss-topic font-display mt-1.5">
-              <span>{topic.title}</span>
-            </h1>
-          </HeroStage>
-          {/* The sheet arrives into the room the lobby's rows left; the
-              stage stays where it stood. */}
-          <div className="card arrive mt-5 p-4">
-            <p className="eyebrow">What a correct answer covers</p>
-            <ul className="mt-3 list-disc space-y-2.5 pl-5 text-read text-stone-800 marker:text-stone-400">
-              {topic.truth.map((t, i) => (
-                <li key={i} className="text-pretty">
-                  {t}
-                </li>
-              ))}
-            </ul>
-            <p className="mt-3 border-t border-hairline pt-3 text-caption text-stone-500">
-              Read more: {topic.reading}
-            </p>
+          <div className="boss-room" data-gap-stage="" data-sat={done && taken?.beaten ? "" : undefined}>
+            <span className="boss-stands"><Demos pose={!done ? "focused" : unsaid ? "neutral" : taken?.beaten ? "beaten" : "smug"} size="100%" /></span>
           </div>
-          <button
-            type="button"
-            onClick={takeTheFloor}
-            className="press font-display mt-5 min-h-12 w-full rounded-tap border border-edge bg-surface text-row"
-          >
-            I&apos;m ready early
-          </button>
-        </>
-      )}
-
-      {paywall && (
-        <Paywall reason={paywall} onClose={() => setPaywall(null)} />
-      )}
-    </main>
+          {done ? null : <p className={topic && !reel.rolling && known ? "boss-beats" : "boss-beats invisible"} data-no-check={unscored ? "" : undefined}>{over.map((s) => <span key={s}>{s} </span>)}</p>}
+        </FlowBody>
+        <Foot>
+          {!online && !done ? <p role="status" data-says="offline" className="text-caption text-ink-2">You’re offline. {saidYes() ? "It sends itself when you’re online." : "It’s kept safe here."}</p> : null}
+          {/* one they have deleted took the week all the same (lib/spent.ts), and there is nothing of it to open */}
+          {done
+            ? takeId ? <KeyLink href={`/rep/${takeId}?from=boss`}>See how it went</KeyLink> : <Key onClick={leave}>Back to {parent.label}</Key>
+            : <Key tone={unscored ? "plain" : "go"} disabled={reel.rolling || !topic || !known} wants={reel.rolling ? "Picking one" : undefined} onClick={() => turn(true)}>{unscored ? READ_ANYWAY : "Start reading"}</Key>}
+          {planFailed && premium === null && !done
+            ? <ErrorLine onRetry={() => readPlan()} className="min-h-11 pt-2.5 text-center">Your plan didn’t load.</ErrorLine>
+            : done
+              ? mayAgain ? <Under><Door onClick={() => { setAgain(true); bring(spun.spin); }}>Take another one</Door></Under> : locked && onSale ? <Under><Door costs aria-haspopup="dialog" onClick={() => setSelling({ ask: ANY_DAY, then: () => { setAgain(true); bring(spun.spin); } })}>Another one with Premium</Door></Under> : null
+              : paid ? <Under><Door aria-haspopup="dialog" onClick={() => setLibrary(true)}>Pick a topic</Door></Under> : premium === false && onSale ? <Under><Door costs aria-haspopup="dialog" onClick={() => setSelling({ ask: ANY_TOPIC, then: () => setLibrary(true) })}>Any topic with Premium</Door></Under> : null}
+        </Foot>
+      </Flow>
+      {library && paid ? <TopicSheet topic={topic} onPick={pick} onSpin={spinWheel} onClose={() => setLibrary(false)} /> : null}
+      {selling ? <Paywall {...selling.ask} onIn={() => { forgetProfile(); void readPlan(); }} onUnlocked={() => { setSelling(null); selling.then?.(); }} onClose={() => setSelling(null)} /> : null}
+    </>
   );
 }

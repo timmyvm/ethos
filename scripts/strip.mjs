@@ -52,7 +52,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const { supabaseRoute, seed, analyzeBody, session } = await import("./look-fixtures.mjs");
 
 const browser = await chromium.launch({
-  // Hinting off, as in look.mjs (#325).
+  // Hinting off, as in phone.mjs (#325).
   args: ["--font-render-hinting=none", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
 });
 const context = await browser.newContext({

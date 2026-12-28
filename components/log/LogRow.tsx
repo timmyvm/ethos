@@ -1,150 +1,101 @@
+"use client";
+
 import Link from "next/link";
-import type { ReactNode } from "react";
-import { CountUp } from "@/components/CountUp";
-import { StatIcon } from "@/components/StatIcon";
-import { Disclosure } from "@/components/ui/Disclosure";
+import { art } from "@/components/press/art";
+import { Coming } from "@/components/press/Coming";
+import { useSecondTap } from "@/components/press/second-tap";
+import { useRouter } from "next/navigation";
+import { memo, useCallback, useEffect, type ReactNode } from "react";
+import { Groove, sameGroove, type GrooveProps } from "@/components/record/Groove";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { Unknown } from "@/components/ui/Unknown";
-import { DURATION } from "@/lib/motion";
+import { whenIdle } from "@/lib/first-draw";
+
+interface LogRowProps {
+  /** the stored recording it opens */
+  href: string;
+  id: string;
+  /** what they talked about */
+  title: string;
+  /** which game it was and how it went, over the day: "Interrupted, held it" */
+  went?: string | null;
+  /** the day: words, so that two rows that say the same are the same */
+  under: string;
+  /** after the day, and in gold: "your best" */
+  proud?: string | null;
+  /** the number this list is about, as it is written: "662", "1.2s", "4 of 5" */
+  number: string | null;
+  /** and where there is no score, the stars it has, in its place */
+  stars?: number;
+  /** its groove, null until it has been read, and which recording of theirs it is */
+  of: GrooveProps["of"];
+  no?: number;
+  /** a game's: its cover, which the record is half out of (components/press/art.tsx) */
+  sleeve?: ReactNode;
+  /** the best there has been: its label is gold */
+  best?: boolean;
+  /** a game they won: it says so under the number, and where there is no sleeve over it, its label is ticked */
+  won?: boolean;
+  /** too short to be on the record */
+  off?: boolean;
+  /** the first of them all */
+  dayOne?: boolean;
+  /** it has just landed: its groove is cut as they watch */
+  arriving?: boolean;
+  /** all of it in one line, for somebody who cannot see it */
+  label: string;
+  onOpen?: () => void;
+}
+
+/** The record beside a recording: 44, and a little less on a narrow phone (app/globals.css). */
+const RECORD = "var(--log-record)";
+
+/** The day after "Day 1,": in the middle of a sentence, a "today" has no capital. */
+export const mid = (day: string) => day.replace(/^(Today|Yesterday)\b/, (d) => d.toLowerCase());
+
+/** "a ten-year-old" stays on one line, and so does "Dunning–Kruger": a browser breaks after a hyphen, and nobody would. The character is there and is nothing to see. */
+const unbroken = (words: string) => words.replace(/(\w[-–])(?=\w)/g, "$1\u2060");
 
 /**
- * One recording in the Log (#506): what it was about, its day on one
- * quiet line, its Ethos number, and the chevron of a row that is a door
- * (#442). It opens the recording's stored results. Both sides of the Log
- * draw it, so the Daily / Games switch never flips between a calm list
- * and a table of caps heads (DATE / LESSON / ETHOS went with #506).
- *
- * The title is 16/600 (`text-read`), a sentence rather than a row's
- * 14/700 name, so the 17/800 number leads; two lines at most, never an
- * ellipsis mid-word on a phone of 320. The all-time best wears the
- * house's best grammar (#421): the gold cup before the number, the
- * number in sage, since a best is earned. The row's name says all of it,
- * the topic first (#448).
+ * One recording, in a list of them: its own groove, what they talked about, the
+ * day, and the number that list is about. One made in a game is half out of that
+ * game's sleeve, and says which it was and how it went. It takes you to it, so it is
+ * flat, straight on the ground, and dips in colour under a finger, and the record in it
+ * gives a little. It is as tall as what it says, and there is as much ground between any
+ * two of them. Its page is asked for as a finger lands on it (`useOpening`) and never
+ * because it was scrolled past: a flick down a year of them was four hundred requests.
  */
-export function LogRow({
-  href,
-  title,
-  meta,
-  index,
-  best = false,
-  label,
-  first = false,
-  count = true,
-  onOpen,
-  short = false,
-  pending = false,
-  onTap,
-  arrive = false,
-  room = false,
-}: {
-  /** The stored recording it opens; none for a take still waiting to send (`onTap` sends it). */
-  href?: string;
-  title: string;
-  /** The quiet line under the title: the day, and on Games the round's one number in words. */
-  meta: ReactNode;
-  index: number | null;
-  best?: boolean;
-  label: string;
-  /** The list's first row takes no rule over it: the head is its edge. */
-  first?: boolean;
-  /** False: the number is drawn where it landed, with no count (a row far down a long history). */
-  count?: boolean;
-  onOpen?: () => void;
-  /**
-   * A stored take too short to score (`scorable` false on the spine):
-   * the number's slot says so in words, where a dash read as a number
-   * that failed to load (the premium-states plan, S3, L1-06). A capped
-   * take keeps its dash.
-   */
-  short?: boolean;
-  /**
-   * A take waiting to send (S4): no number yet, so a quiet 6px dot in
-   * the number's slot, named "Not sent yet", and the row is a button that
-   * sends it (`onTap`) rather than a door.
-   */
-  pending?: boolean;
-  onTap?: () => void;
-  /** It just landed: it arrives (`.arrive`) where the waiting row stood. */
-  arrive?: boolean;
-  /** Room at its end for a control the page stands there (the waiting take's Delete). */
-  room?: boolean;
-}) {
-  const className = `log-row press-row grid w-full grid-cols-[minmax(0,1fr)_auto_8px] items-center gap-x-3.5 py-4 text-left ${
-    first ? "" : "border-t border-hairline"
-  } ${arrive ? "arrive" : ""} ${room ? "pr-16" : ""}`;
-  const words = (
-    <>
-      <span className="min-w-0">
-        <span className="font-display line-clamp-2 text-read font-semibold leading-snug text-pretty">{title}</span>
-        <span className="mt-1 flex min-w-0 items-center gap-2 text-caption font-medium text-stone-500">{meta}</span>
-      </span>
-      {pending ? (
-        /* The waiting dot stands in the number's slot, unless the page stands its Delete there (`room`). */
-        <span aria-hidden className="flex w-6 justify-end">
-          {!room && <span className="block size-1.5 rounded-full bg-stone-400" />}
-        </span>
-      ) : short ? (
-        <span className="text-caption text-stone-500">Too short</span>
-      ) : (
-        <span
-          className={`font-display flex items-center gap-1.5 text-right text-num-s tabular-nums ${
-            best ? "text-sage-800" : ""
-          }`}
-        >
-          {best && <StatIcon kind="trophy" size={18} />}
-          {index === null ? (
-            <Unknown label="No Ethos score" />
-          ) : count ? (
-            /* `max`, not `celebrate`: a row in a list is a value arriving,
-               not a recording landing, and 600ms seven rows deep is a
-               loading bar. */
-            <CountUp value={index} durationMs={DURATION.max} />
-          ) : (
-            index
-          )}
-        </span>
-      )}
-    </>
-  );
-  if (!href) {
-    /* A take waiting to send: its tap sends it, so it is a button, and a
-       button carries no door's chevron (DESIGN rule 5); its slot stays. */
-    return (
-      <button type="button" onClick={onTap} aria-label={label} data-log-waiting className={className}>
-        {words}
-        <span aria-hidden />
-      </button>
-    );
-  }
+export const LogRow = memo(function LogRow({ href, id, title, went, under, proud, number, stars = 0, of, no, sleeve, best = false, won = false, off = false, dayOne = false, arriving = false, label, onOpen }: LogRowProps) {
+  const second = useSecondTap();
+  const record = <Groove of={of} no={no} size={RECORD} off={off} best={best} tick={won} arriving={arriving} />;
   return (
-    <Link href={href} onClick={onOpen} aria-label={label} data-best={best || undefined} className={className}>
-      {words}
-      <Disclosure className="justify-self-end text-stone-400" />
+    <Link href={href} prefetch={false} onClick={(e) => { if (second(e)) e.preventDefault(); else onOpen?.(); }} aria-label={label} data-press="row" data-rep={id} data-best={best || undefined} data-day-one={dayOne || undefined} data-arriving={arriving || undefined} className="go-row log-row">
+      {sleeve ? <span className="log-sleeve">{record}<span className="log-cover">{sleeve}</span></span> : record}
+      <span className="log-words">
+        <span className="log-title">{unbroken(title)}</span>
+        {went ? <small className="log-went">{went}</small> : null}
+        <small>{under}{proud ? <>, <b>{proud}</b></> : null}</small>
+      </span>
+      {number === null && stars ? <span className="log-stars">{[1, 2, 3].map((n) => <span key={n}>{n <= stars ? art.star : art.slot}</span>)}</span> : number === null && !(sleeve && won) ? null : <span className="log-n">{number}{sleeve && won ? <small>Won</small> : null}</span>}
+      <Coming />
     </Link>
   );
+}, (a, b) => sameGroove(a.of, b.of) && (Object.keys({ ...a, ...b }) as (keyof LogRowProps)[]).every((k) => k === "of" || a[k] === b[k]));
+
+/** For whatever holds a list of these: the page a row opens is on its way before the finger is off it, and the first of them brings what they all share. */
+export function useOpening(first?: string): (e: { target: EventTarget }) => void {
+  const router = useRouter();
+  useEffect(() => { if (first) return whenIdle(() => router.prefetch(`/rep/${first}`), 3000); }, [first, router]);
+  return useCallback((e) => {
+    const row = (e.target as Element).closest?.("a[data-rep]");
+    if (row) router.prefetch(row.getAttribute("href")!);
+  }, [router]);
 }
 
-/** A row while the list reads, at a landed one-line row's height (77px). */
-export function LogRowSkeleton({ first = false, width = "w-3/4" }: { first?: boolean; width?: string }) {
-  return (
-    <div
-      aria-hidden
-      className={`grid grid-cols-[minmax(0,1fr)_auto_8px] items-center gap-x-3.5 py-4 ${
-        first ? "" : "border-t border-hairline"
-      }`}
-    >
-      <span className="min-w-0">
-        <span className="relative block text-read leading-snug">
-          <span className="invisible">Ag</span>
-          <Skeleton className={`absolute inset-y-[20%] left-0 ${width}`} />
-        </span>
-        <span className="relative mt-1 block text-caption">
-          <span className="invisible">Ag</span>
-          <Skeleton className="absolute inset-y-[22%] left-0 w-20" />
-        </span>
-      </span>
-      <Skeleton className="h-4 w-9" />
-      <span />
-    </div>
-  );
-}
+/** One that is still being read: a plain record, and dots where its words will be. */
+export const LogRowGhost = ({ lines, sleeve = false }: { /** how long each line of its title will be, and then its day */ lines: readonly (number | string)[]; /** a game's: how it went stands over the day */ sleeve?: boolean }): ReactNode => (
+  <div aria-hidden className="go-row log-row">
+    {sleeve ? <span className="log-sleeve"><Skeleton shape="disc" style={{ width: RECORD, height: RECORD }} /></span> : <Skeleton shape="disc" className="flex-none" style={{ width: RECORD, height: RECORD }} />}
+    <span className="log-words"><Skeleton type="log-title" lines={lines.slice(0, sleeve ? -2 : -1)} /><Skeleton type="log-day" lines={lines.slice(sleeve ? -2 : -1)} /></span>
+    <span className="log-n"><Skeleton type="" lines={[28]} /></span>
+  </div>
+);

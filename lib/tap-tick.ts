@@ -25,15 +25,8 @@ import { PREFS_CHANGED, readPrefs } from "./prefs";
  * before any `await` in the control's own handler. That is "press".
  */
 
-export { hapticsHere, iosMajor, tapTickOffered, type TickEnv } from "./haptics";
-
-/** Whether this device's tap haptic is the switch under a finger (an iPhone's Safari). */
-export function tapTickHere(): boolean {
-  return hapticEnv() === "tick";
-}
-
 /** What a TapTick draws: the switch ("tick"), a press that plays its moment ("press"), or nothing. */
-export type TapMode = "tick" | "press" | null;
+type TapMode = "tick" | "press" | null;
 
 /* The switch in Settings, read once and again whenever it changes. */
 let mode: TapMode | undefined;
@@ -64,14 +57,4 @@ function subscribe(changed: () => void): () => void {
  */
 export function useTapMode(): TapMode {
   return useSyncExternalStore(subscribe, read, () => null);
-}
-
-/** True where the switch should be drawn: an iPhone's Safari with Haptics on. */
-export function useTapTick(): boolean {
-  return useTapMode() === "tick";
-}
-
-/** Tests only. */
-export function resetTapTick(): void {
-  mode = undefined;
 }

@@ -10,7 +10,7 @@ import {
 import { tier1Scores, tier2Anchors } from "./index-score";
 import { computeMetrics, type Word } from "./metrics";
 
-// A rep with known numbers: 60s, 10 words, 1 filler ("um"), 1 held pause.
+// A recording with known numbers: 60s, 10 words, 1 filler ("um"), 1 held pause.
 function fixture() {
   const words: Word[] = [
     ["So", 0, 0.2],
@@ -156,7 +156,7 @@ describe("validateCoachOutput", () => {
 });
 
 /**
- * Regression: a real rep (10 Aug, 35.58s, 11 "you know"s → 18.55/min)
+ * Regression: a real recording (10 Aug, 35.58s, 11 "you know"s → 18.55/min)
  * came back with no Ethos Index. The coach was shown durationS 35.58
  * and fillersPerMin 18.55, then told those numbers were invented,
  * because only the ROUNDED values were on the allowlist. Three
@@ -247,7 +247,7 @@ describe("tier2Scores", () => {
  * Two bugs behind one symptom. The sentence splitter counted the point in
  * a decimal as a sentence end — and every coachLine is REQUIRED to cite a
  * metric, half of which are decimals — so ordinary two-sentence lines
- * read as three. And a style violation then cost the rep its entire
+ * read as three. And a style violation then cost the recording its entire
  * Ethos Index, the product's headline number.
  */
 describe("sentence counting survives the numbers", () => {

@@ -1,7 +1,5 @@
 /**
- * What a new password is checked against while it is typed (#462, from
- * Charles Liu's password reel: "reward early, punish late" and "inline
- * validation").
+ * What a new password is checked against while it is typed (#462).
  *
  * One rule stays the rule: length (`MIN_PASSWORD`, lib/auth.ts). Too
  * short is never said while typing, because every password is too short
@@ -59,7 +57,7 @@ export function progress(password: string): number {
   return Math.max(0, Math.min(1, password.length / MIN_PASSWORD));
 }
 
-export type PasswordState = "empty" | "typing" | "common" | "good";
+type PasswordState = "empty" | "typing" | "common" | "good";
 
 /** Where a new password stands, for the field's outline and the line under it. */
 export function passwordState(password: string, email = ""): PasswordState {
@@ -69,4 +67,4 @@ export function passwordState(password: string, email = ""): PasswordState {
 }
 
 /** Said at once under the field, and again by Create. */
-export const COMMON_LINE = "That's one of the first passwords anyone tries. Pick another.";
+export const COMMON_LINE = "That’s one of the first passwords anyone tries. Pick another.";

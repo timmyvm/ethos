@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GOOGLE_IN_BROWSER, inAppBrowser, inAppLine, socialBrowser } from "./in-app";
+import { inAppBrowser, inAppLine, socialBrowser } from "./in-app";
 
 describe("the app inside another app's browser (#412)", () => {
   it("knows Instagram's browser, Vincent's", () => {
@@ -35,12 +35,6 @@ describe("the app inside another app's browser (#412)", () => {
     const s = inAppLine("Instagram");
     expect(s).not.toMatch(/—|–/);
     expect(s).not.toMatch(/\b(gym|workout|drill|rep|training)\b/i);
-  });
-
-  it("speaks plainly about Google too", () => {
-    expect(GOOGLE_IN_BROWSER).not.toMatch(/—|–/);
-    expect(GOOGLE_IN_BROWSER).not.toMatch(/\b(gym|workout|drill|reps?|training)\b/i);
-    expect(GOOGLE_IN_BROWSER).not.toMatch(/App Store/);
   });
 });
 

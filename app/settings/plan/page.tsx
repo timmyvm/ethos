@@ -1,297 +1,156 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useState } from "react";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { Paywall } from "@/components/LazyPaywall";
+import { PlanBody, askCancel, mends } from "@/components/premium/PlanBody";
+import { useLooks, usePlanActs } from "@/components/premium/plan-acts";
+import { Restore } from "@/components/premium/Restore";
+import { Key, KeyLink } from "@/components/press/Key";
+import { PAGE_CLASS } from "@/components/settings/Rows";
+import { Confirm, type ConfirmProps } from "@/components/ui/Confirm";
+import { ErrorState, useStuck } from "@/components/ui/ErrorState";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
-import { ErrorLine } from "@/components/ui/ErrorState";
-import { ActionRow, InfoRow, InfoRowSkeleton, LinkRow, PAGE_CLASS, Section } from "@/components/settings/Rows";
-import { ManageSheet } from "@/components/premium/ManageSheet";
-import { SettingsPlanRow, SettingsPlanRowSkeleton, agent } from "@/components/premium/PlanCard";
-import { premiumOffered } from "@/lib/app-money";
-import { NEEDS_ACCOUNT } from "@/lib/billing-client";
-import { fetchProfile } from "@/lib/client-data";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { StandsOn } from "@/components/ui/StandsOn";
+import { carriesStore, onSaleHere, premiumOffered } from "@/lib/app-money";
+import { fetchProfile, heldProfile } from "@/lib/client-data";
 import { forgetProfile } from "@/lib/held";
 import { isNativeApp } from "@/lib/native";
-import { restorePlan, storeAvailable, type PlanOutcome } from "@/lib/native-store";
-import {
-  TRIAL_REMINDER_HOUR,
-  bookTrialReminder,
-  cancelTrialReminder,
-  permission,
-  remindersOffered,
-  trialReminderAt,
-  trialReminderPending,
-} from "@/lib/native-reminders";
-import { SHEET_V2_COPY, cancelByLine, remindLabel, reminderSetLine } from "@/lib/paywall-v2-copy";
-import { keepPlanHint, readPlanHint, settingsRowSlot } from "@/lib/plan-hint";
-import { SETTLING_ROW, STORE_COPY, otherAccountLine, trialWordsHere, type PlanView } from "@/lib/plan-view";
-import { formatHour } from "@/lib/time-label";
-import { cancelBy, cancelByLabel } from "@/lib/trial";
+import { restorePlan } from "@/lib/native-store";
+import { restoreSays } from "@/lib/paywall-v2-copy";
+import { keepPlanHint, readPlanHint } from "@/lib/plan-hint";
+import { CODE_LINE, FREE_PLAN_HREF, PLAN_PAGE, onFree, planSays, wholeDates } from "@/lib/plan-view";
+import { useNativeApp } from "@/lib/use-native";
+import { usePaywallReturn } from "@/lib/use-paywall-return";
 import { usePlan, useStripeReturn, useStripeReturns, type ProfileRead } from "@/lib/use-plan";
-import { useAccount } from "@/lib/use-account";
-import { restoreOffered } from "@/lib/settings-index";
+
+const BACK = { href: "/settings", label: "Settings" };
 
 /**
- * Plan (#479): the plan's row and the manage sheet (#385, #386), which
- * holds cancel, Keep my plan, and Stripe's portal for the card and the
- * receipts; back from the portal, one sync takes the row Stripe has now.
- * A free account sees Free and the way to Premium. Managing a plan is a
- * utility, so the page stays neutral; plum is only the mark (DESIGN).
+ * Plan: the page of somebody who has one. It is the plan itself: its price on its staircase,
+ * its card, and cancelling (components/premium/PlanBody.tsx); and where a card was declined or
+ * a payment is still with the bank, that is the page. Premium from a code says what Timothy
+ * wrote for it.
  *
- * Restore purchases is drawn only inside the app, on a build that carries
- * the App Store's purchase (lib/native-store.ts `storeAvailable`), and not
- * under fallback B (lib/app-money.ts `premiumOffered`), which takes See
- * Premium out of the app with it; on the web Stripe and the account hold
- * the plan on every device. Its tap asks Apple (it may ask for the Apple
- * Account's password), sends what Apple holds to the server, says what
- * came of it under the row, and reads the plan again (design.md A10;
- * between two guest accounts the plan moves to this one, C15).
+ * Somebody on the free plan has no page: what that gives is three facts on a sheet over
+ * Settings, and this address goes there (components/premium/PlanLink.tsx). It is still where
+ * the doors of an account and Checkout's back arrow bring them, with the Premium sheet open.
  *
- * During an App Store free trial that renews (paywall v2 plan 3.2, 5.3,
- * behind the same switch as the trial's plan words, lib/plan-view.ts
- * `trialWordsHere`), the row says "Free trial, then renews {end}", the
- * group's foot says the cancel-by date, and in the app a row books the
- * reminder for it, from a tap (lib/native-reminders.ts), or says it is
- * set, with Remove. A build without the reminder plugin draws no row.
- * A cancelled trial says only "Free trial, ends {end}".
+ * Restore purchases is here only inside the app, on a build that carries the App Store's
+ * purchase (lib/app-money.ts `carriesStore`): on the web Stripe and the account hold the
+ * plan on every device. It asks Apple (which may ask for the Apple Account's password),
+ * sends what Apple holds to the server, says what came of it under its own name, and reads
+ * the plan again (design.md A10; between two guest accounts the plan moves to this one, C15).
  */
-/** What a Restore came to, said under its row; null says nothing (a cancel at Apple's prompt). */
-function restoreLine(out: PlanOutcome): string | null {
-  switch (out.status) {
-    case "on":
-      return STORE_COPY.have;
-    case "none":
-      return STORE_COPY.none;
-    case "testOnly":
-      return STORE_COPY.testOnly;
-    case "other":
-      return otherAccountLine(out.account);
-    case "needsAccount":
-      return NEEDS_ACCOUNT;
-    case "pending":
-      return STORE_COPY.pending;
-    case "kept":
-      return out.error ?? STORE_COPY.kept;
-    case "failed":
-      return STORE_COPY.restoreFailed;
-    default:
-      return null;
-  }
-}
-
 export default function PlanPage() {
-  const { account } = useAccount();
+  const native = useNativeApp();
+  const router = useRouter();
   const [profileRead, setProfileRead] = useState<ProfileRead>("loading");
   const plan = usePlan(profileRead);
-  const stripeReturn = useStripeReturn();
-  useStripeReturns(stripeReturn === "portal" ? "portal" : null, plan);
-  const [managing, setManaging] = useState(false);
-  /* Whether this device last saw a plan (lib/plan-hint.ts): a
-     subscriber's row holds its place from the first frame. */
-  const [hint, setHint] = useState(false);
-  const [native, setNative] = useState(false);
-  /** The App Store sells here: Restore purchases has something to ask. */
+  const from = useStripeReturn();
+  useStripeReturns(from === "portal" ? "portal" : null, plan);
+  const [selling, setSelling] = useState(false);
+  /** The Premium sheet has been up here: whoever puts it away has no wish for another one. */
+  const sold = useRef(false);
+  usePaywallReturn(() => {
+    if (!onSaleHere(isNativeApp())) return;
+    sold.current = true;
+    setSelling(true);
+  });
+  /** "Cancel Premium?", as it was asked. It is the page's, so it goes down over what the plan has become. */
+  const [asking, setAsking] = useState<Omit<ConfirmProps, "onClose"> | null>(null);
+  /** What this phone last knew, for the first frame: that there was a plan, or that there was none. */
+  const [last, setLast] = useState<"plan" | "free" | null>(null);
   const [store, setStore] = useState(false);
   const [restoring, setRestoring] = useState(false);
-  /** What the last Restore came to, under its row. */
+  /** What the last Restore came to. */
   const [restored, setRestored] = useState<string | null>(null);
   useLayoutEffect(() => {
-    setHint(readPlanHint());
-    const inApp = restoreOffered(navigator.userAgent) || isNativeApp();
-    setNative(inApp);
-    setStore(inApp && storeAvailable() && premiumOffered(true));
+    const profile = heldProfile();
+    setLast(readPlanHint() ? "plan" : profile && !profile.premium ? "free" : null);
+    setStore(carriesStore() && premiumOffered(true));
   }, []);
   useEffect(() => {
     fetchProfile()
       .then(setProfileRead)
       .catch(() => setProfileRead("failed"));
   }, []);
-  /* What the page draws: Help's rule where planView reads a code
-     (lib/plan-view.ts `settledPlan`, #809, #810). A plan that is
-     catching up keeps planView's view for everything it decides. */
-  const settled = plan.settled;
+
+  /* What the page draws: Help's rule where planView reads a code (lib/plan-view.ts `settledPlan`, #809, #810). A plan that is catching up keeps planView's view for everything it decides. */
+  const { settled, today } = plan;
   const view = settled.kind === "settling" ? plan.view : settled;
   useEffect(() => {
-    if (plan.today) keepPlanHint(view, plan.failed);
-  }, [view, plan.failed, plan.today]);
+    if (today) keepPlanHint(view, plan.failed);
+  }, [view, plan.failed, today]);
+  const acts = usePlanActs(plan.adopt);
+  const known = today !== null && plan.view.kind !== "unknown";
+  const stuck = useStuck(plan.failed, known);
 
-  /* The trial that renews, on a surface that may say it: its end (the
-     row's period end, Apple's signed expiry; in Sandbox the customer's,
-     the trial's start plus StoreKit's period, #779) and the date to cancel
-     by and pay nothing (lib/trial.ts), none once that day has gone. */
-  const trial = renewingTrial(plan.view, plan.today, native);
-  const trialBy = trial && plan.today ? cancelBy(trial, plan.today) : null;
+  /** All of it read again: where Premium came on, on a sheet that is still up, this page is about it before the sheet goes. */
+  const nowOn = () => {
+    forgetProfile();
+    return Promise.all([fetchProfile().then(setProfileRead).catch(() => {}), plan.reread()]);
+  };
+  const settles = useLooks(nowOn);
 
-  const signedIn = account?.kind === "account";
-  const slot = settingsRowSlot({ view, ready: plan.today !== null, failed: plan.failed, hint, signedIn });
-  const known = plan.today !== null && plan.view.kind !== "unknown";
+  async function restore() {
+    if (restoring) return;
+    setRestoring(true);
+    setRestored(null);
+    const out = await restorePlan();
+    setRestoring(false);
+    setRestored(restoreSays(out));
+    if (out.status === "on") return void nowOn();
+    void plan.reread();
+  }
 
-  return (
-    <main className={PAGE_CLASS}>
-      <ScreenHeader title="Plan" back={{ href: "/settings", label: "Settings" }} />
+  /* on the free one there is nothing here to see. Once that is read and not before: where the plan did not load, this is the page that says so and has "Try again" on it */
+  const free = known && onFree(view, settled);
+  useEffect(() => {
+    if (free && !selling) router.replace(sold.current ? BACK.href : FREE_PLAN_HREF);
+  }, [free, selling, router]);
 
-      <Section
-        title="Your plan"
-        className="mt-5"
-        footer={
-          (trialBy && plan.today) || (store && restored) ? (
-            <>
-              {trialBy && plan.today && (
-                <span data-look="plan-trial-line" className="block">
-                  {cancelByLine(cancelByLabel(trialBy, plan.today))}
-                </span>
-              )}
-              {store && restored && (
-                <span role="status" data-look="restore-line" className="arrive block">
-                  {restored}
-                </span>
-              )}
-            </>
-          ) : undefined
-        }
-      >
-        {slot === "error" ? (
-          <div className="group-row">
-            <ErrorLine onRetry={plan.retry}>Your plan didn&apos;t load.</ErrorLine>
-          </div>
-        ) : slot === "skeleton" ? (
-          <SettingsPlanRowSkeleton />
-        ) : slot === "row" && plan.today ? (
-          <>
-            <SettingsPlanRow view={view} today={plan.today} onOpen={() => setManaging(true)} arrive={hint ? "line" : "row"} />
-            {native && trial && trialBy && (
-              <TrialReminderRow end={trial} by={trialBy} environment={plan.view.apple?.sandbox ? "Sandbox" : undefined} />
-            )}
-          </>
-        ) : !known ? (
-          <InfoRowSkeleton />
-        ) : settled.kind === "settling" ? (
-          /* Paid Premium whose plan's row moved on first (#805): never a
-             code's. Help says "Your plan is being updated" beside it. */
-          <InfoRow label="Plan" value={SETTLING_ROW} />
-        ) : plan.view.kind === "code" ? (
-          <InfoRow label="Plan" value="Premium, from a code" />
-        ) : (
-          <>
-            <InfoRow label="Plan" value="Free" />
-            {premiumOffered(native) && <LinkRow href="/you?paywall=1" label="See Premium" />}
-          </>
-        )}
-        {store && (
-          <ActionRow
-            label={restoring ? STORE_COPY.restoring : "Restore purchases"}
-            onClick={() => {
-              if (restoring) return;
-              setRestoring(true);
-              setRestored(null);
-              void restorePlan().then((out) => {
-                setRestoring(false);
-                setRestored(restoreLine(out));
-                if (out.status === "on") forgetProfile();
-                plan.retry();
-              });
-            }}
-            disabled={restoring}
-          />
-        )}
-      </Section>
+  if (stuck) {
+    return (
+      <main className={PAGE_CLASS}>
+        <ErrorState page {...stuck} back={BACK} title="Your plan didn’t load" body="Nothing about it has changed." where="Settings, Plan" onRetry={() => { if (profileRead === "failed") fetchProfile().then(setProfileRead).catch(() => {}); plan.retry(); }} />
+      </main>
+    );
+  }
 
-      {managing && plan.today && (
-        <ManageSheet
-          view={view}
-          today={plan.today}
-          onClose={() => setManaging(false)}
-          onPlan={(row, premium) => plan.adopt(row, premium)}
-        />
-      )}
+  const page = (title: ReactNode, children: ReactNode) => (
+    <main className={`${PAGE_CLASS} plan-page`}>
+      <ScreenHeader title={title} barTitle="Plan" back={BACK} />
+      {children}
+      {/* in the app it is always here, whatever has been read: App Review looks for it, and so does somebody on a new phone */}
+      {store ? <Restore busy={restoring} off={false} said={restored} onRestore={() => void restore()} /> : null}
+      {asking ? <Confirm {...asking} onClose={() => setAsking(null)} /> : null}
+      {selling ? <Paywall reason="Plan" onIn={() => void nowOn()} onUnlocked={() => setSelling(false)} onClose={() => setSelling(false)} /> : null}
     </main>
   );
-}
 
-/** A free trial that renews, where the trial may be said: its end, else null (then v1's words and no row). */
-function renewingTrial(view: PlanView, today: Date | null, native: boolean): Date | null {
-  if (!today || view.kind !== "apple" || !view.apple?.trial || view.apple.state !== "renews" || !view.apple.until) return null;
-  return trialWordsHere(native, agent()) ? view.apple.until : null;
-}
-
-type Reminder = "reading" | "ask" | "busy" | "set" | "off" | "none";
-
-/**
- * The trial's reminder on Settings, Plan (plan D4): for whoever tapped
- * Not now, was approved later through Ask to Buy, or restored on another
- * phone. "Remind me on {cancelBy}" books it from the tap, asking iOS
- * first if it never has; once booked, "Reminder set for {cancelBy},
- * {hour}." with Remove. iOS said no: says so. No plugin, or a reminder
- * time already under an hour away: no row.
- */
-function TrialReminderRow({ end, by, environment }: { end: Date; by: Date; environment?: "Sandbox" }) {
-  const [state, setState] = useState<Reminder>(() => (remindersOffered() === "no" ? "none" : "reading"));
-  const [now] = useState(() => new Date());
-  const day = cancelByLabel(by, now);
-  useEffect(() => {
-    if (remindersOffered() === "no") return;
-    let live = true;
-    void Promise.all([trialReminderPending(), permission()]).then(([held, p]) => {
-      if (!live) return;
-      if (held) setState("set");
-      else if (p === "unavailable" || !trialReminderAt({ end, cancelBy: by, now: new Date() })) setState("none");
-      else setState(p === "denied" ? "off" : "ask");
-    });
-    return () => {
-      live = false;
-    };
-  }, [end, by]);
-
-  if (state === "none") return null;
-  if (state === "reading") {
-    return (
-      <div aria-hidden data-look="plan-trial-remind" className="group-row flex min-h-11 items-center">
-        <Skeleton className="h-[18px] w-44" />
-      </div>
+  if (free || !known) {
+    return page(
+      last === "plan" && !free ? PLAN_PAGE.name : <Skeleton type="large-title" lines={[232]} />,
+      <div aria-busy="true" className="mt-1"><Skeleton type="text-body" lines={last === "plan" && !free ? [210] : ["88%", "64%"]} /></div>
     );
   }
-  if (state === "off") {
-    return (
-      <div data-look="plan-trial-remind" className="group-row text-caption text-pretty text-stone-500">
-        {SHEET_V2_COPY.notificationsOff}
-      </div>
-    );
+  if (settled.kind === "settling") {
+    return page(PLAN_PAGE.name, <><p className="mt-1 text-body text-ink-2">{PLAN_PAGE.settling}</p><StandsOn pose="think" no={settles.no}><Key tone="plain" busy={settles.busy} onClick={settles.look}>{PLAN_PAGE.again}</Key></StandsOn></>);
   }
-  if (state === "set") {
-    return (
-      <div data-look="plan-trial-remind" className="group-row flex items-center gap-3">
-        <span role="status" data-look="paywall-reminder-set" className="arrive min-w-0 flex-1 text-row font-normal text-pretty">
-          {reminderSetLine(day, formatHour(TRIAL_REMINDER_HOUR))}
-        </span>
-        <button
-          type="button"
-          onClick={() => {
-            void cancelTrialReminder().then(() => setState("ask"));
-          }}
-          className="font-display -my-2 -mr-1 min-h-11 shrink-0 px-1 text-link text-stone-500"
-        >
-          {SHEET_V2_COPY.remove}
-        </button>
-      </div>
-    );
+  if (view.kind === "code") {
+    return page(CODE_LINE, <><p className="mt-1 text-body text-pretty text-ink-2">{PLAN_PAGE.code}</p><StandsOn pose="celebrate"><KeyLink href="/games">{PLAN_PAGE.games}</KeyLink></StandsOn></>);
   }
-  /* ActionRow's own row, carrying its name for the camera: a wrapper
-     would part it from its neighbours' hairline (`.group-row + .group-row`). */
-  return (
-    <button
-      type="button"
-      data-look="plan-trial-remind"
-      aria-busy={state === "busy" || undefined}
-      onClick={() => {
-        if (state === "busy") return;
-        setState("busy");
-        void bookTrialReminder({ end, cancelBy: by, now: new Date(), environment }).then((out) =>
-          setState(out === "booked" ? "set" : out === "denied" ? "off" : out === "absent" || out === "too-late" ? "none" : "ask")
-        );
-      }}
-      className="group-row press-row flex w-full items-center gap-3 text-left"
-    >
-      <span className="font-display min-w-0 flex-1 text-row">{remindLabel(day)}</span>
-    </button>
+
+  const says = planSays(view, today, native);
+  const it = mends(view, says.stands, native, acts);
+  return page(
+    wholeDates(says.title),
+    <div className="plan-is">
+      <PlanBody page view={view} says={says} today={today} native={native} acts={acts} onCancel={() => setAsking(askCancel(view, today, native, acts))}>
+        {it ? <StandsOn pose={it.pose} no={it.no}>{it.key}</StandsOn> : null}
+      </PlanBody>
+    </div>
   );
 }

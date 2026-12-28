@@ -22,8 +22,10 @@ const config: CapacitorConfig = {
     errorPath: "index.html",
   },
   ios: {
-    // Restore purchases and the mic steps read this (lib/native.ts SHELL_AGENT).
-    appendUserAgent: "EthosApp/1.0",
+    // Restore purchases and the mic steps read this (lib/native.ts SHELL_AGENT),
+    // and the way in reads the number: from 1.0.1 the launch screen in the
+    // binary is the flat one (lib/native.ts LAUNCH_SHELL).
+    appendUserAgent: "EthosApp/1.0.1",
     // The page draws its own safe areas from env(safe-area-inset-*) under
     // viewport-fit=cover (lib/text-size.ts), as on an iPhone's Home Screen:
     // the web view runs edge to edge and adds no inset of its own.

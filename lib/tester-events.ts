@@ -25,13 +25,13 @@
 /** Collection began with the consent that named it. */
 export const COLLECTS_FROM_VERSION = 3;
 
-export const EVENT_NAMES = {
+const EVENT_NAMES = {
   device: ["open"],
   usage: ["screen", "tap", "shown", "hidden", "record_start", "record_stop"],
   error: ["window", "rejection", "boundary"],
 } as const;
 
-export type EventKind = keyof typeof EVENT_NAMES;
+type EventKind = keyof typeof EVENT_NAMES;
 export type UsageName = (typeof EVENT_NAMES)["usage"][number];
 export type ErrorName = (typeof EVENT_NAMES)["error"][number];
 
@@ -246,7 +246,7 @@ export function describeDevice(d: {
 }
 
 /** The device snapshot, field by field: anything not named here is not kept. */
-export function cleanDevice(raw: Record<string, unknown>): Record<string, unknown> {
+function cleanDevice(raw: Record<string, unknown>): Record<string, unknown> {
   const s = (k: string, max: number = EVENT_CAPS.short) => capText(raw[k], max);
   const base = {
     ua: s("ua", EVENT_CAPS.ua),

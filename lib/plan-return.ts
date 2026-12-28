@@ -13,8 +13,8 @@
  * Pure: the pages read `window.location` after mount and pass it here.
  */
 
-export const CHECKOUT_PARAM = "checkout";
-export const PORTAL_PARAM = "portal";
+const CHECKOUT_PARAM = "checkout";
+const PORTAL_PARAM = "portal";
 const DONE = "done";
 
 const BASE = "https://ethos.invalid";

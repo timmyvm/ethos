@@ -69,7 +69,6 @@ describe("the walk's audio context", () => {
     const c = sound.unlockIntroSound() as unknown as FakeContext;
     sound.closeIntroSound();
     expect(c.closed).toBe(1);
-    expect(sound.introContext()).toBeNull();
     sound.unlockIntroSound();
     expect(FakeContext.made).toHaveLength(2);
   });

@@ -265,7 +265,7 @@ describe("the two headlines", () => {
     expect(landing).toContain("<Opening>");
     expect(readFileSync("components/press/Pitch.tsx", "utf8")).toContain('aria-label="Um, so I, like, just wanted to um, say"');
     expect(landing).toContain("Speaking practice that counts your ums.");
-    expect(readFileSync("app/welcome/FirstRun.tsx", "utf8")).toContain('say: "Hi, I’m Demos.\\nI listen for a living."');
+    expect(readFileSync("app/welcome/FirstRun.tsx", "utf8")).toContain('say: "Hi, I’m Demos.\\nI’ll listen, then tell you what I heard."');
     expect(INTERVIEW.beats[0]).toMatchObject({ kind: "line", text: "Sell me this pen." });
     expect(readFileSync("app/interview/page.tsx", "utf8")).toMatch(/<Room\b/);
   });

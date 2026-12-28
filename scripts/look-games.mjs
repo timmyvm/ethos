@@ -117,9 +117,9 @@ const STATES = [
   ["games-pressed", "/games", { then: async (p) => { await see("Level 1")(p); await hold(p, ".boss-face"); }, settle: 0 }],
   ["games-waiting", "/games", { net: [["**/rest/v1/reps**", "slow"]], then: async (p) => { await awake(p); await press(p, "I cut in"); } }],
   /* everything a day has, had */
-  ["games-spent", "/games", { rows: [LAST, TAKEN, ...THREE_ROUNDS], played: true, then: see("He’s still standing") }],
+  ["games-spent", "/games", { rows: [LAST, TAKEN, ...THREE_ROUNDS], played: true, then: see("Some points were missed") }],
   ["games-spent-end", "/games", { rows: [TAKEN, ...THREE_ROUNDS], played: true, then: async (p) => { await see("Opens on")(p); await foot(p); } }],
-  ["games-beaten", "/games", { rows: [LAST, BEATEN], then: see("You beat him") }],
+  ["games-beaten", "/games", { rows: [LAST, BEATEN], then: see("All points covered") }],
   ["games-unchecked", "/games", { rows: [LAST, UNCHECKED], then: see("Done this week") }],
   ["games-premium-end", "/games", { plan: "code", played: true, then: async (p) => { await see("Mastered")(p); await foot(p); } }],
   /* where Premium is for sale, what is not free today is up, and says so */
@@ -145,8 +145,8 @@ const STATES = [
   ["boss-no-spins", "/boss", { context: spentSpins, then: see("One go a week") }],
   ["boss-no-check", "/boss", { rows: TODAY, then: see("Read it anyway") }],
   ["boss-no-spins-sold", "/boss", { store: true, context: spentSpins, then: see("Premium") }],
-  ["boss-taken", "/boss", { rows: [LAST, TAKEN], then: see("He’s still standing") }],
-  ["boss-beaten", "/boss", { rows: [LAST, BEATEN], then: see("You beat him") }],
+  ["boss-taken", "/boss", { rows: [LAST, TAKEN], then: see("Some points were missed") }],
+  ["boss-beaten", "/boss", { rows: [LAST, BEATEN], then: see("All points covered") }],
   ["boss-beaten-all", "/boss", { rows: [LAST, BEATEN_ALL], then: see("4 of 4") }],
   ["boss-unchecked", "/boss", { rows: [LAST, UNCHECKED], then: see("See how it went") }],
   ["boss-deleted", "/boss", { context: deletedBoss, then: see("Back to Games") }],

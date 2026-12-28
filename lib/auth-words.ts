@@ -46,7 +46,7 @@ export function waysWords(mode: "signup" | "signin", made: Made | null, lost = f
   if (mode === "signin") {
     return {
       title: WELCOME_BACK,
-      line: made ? comesWith(made, lost) : "Your record is where you left it.",
+      line: made ? comesWith(made, lost) : "Your recordings are where you left them.",
     };
   }
   const where = "wherever you sign\u00a0in.";

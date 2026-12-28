@@ -114,7 +114,7 @@ const QA_LEVELS: Game["levels"] = [
 const RUSH_LEVELS: Game["levels"] = [
   {
     n: 1,
-    direction: "Finish before I’m buried.",
+    direction: "Finish before time runs out.",
     capS: 45,
     cutIns: [],
     reveal: "before",
@@ -122,7 +122,7 @@ const RUSH_LEVELS: Game["levels"] = [
   },
   {
     n: 2,
-    direction: "Finish before I’m buried.",
+    direction: "Finish before time runs out.",
     capS: 30,
     cutIns: [],
     reveal: "before",
@@ -130,7 +130,7 @@ const RUSH_LEVELS: Game["levels"] = [
   },
   {
     n: 3,
-    direction: "Finish before I’m buried.",
+    direction: "Finish before time runs out.",
     capS: 20,
     cutIns: [],
     reveal: "before",

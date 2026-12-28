@@ -234,7 +234,7 @@ export function Score({ view, bars, places, quiets, clips, take, ums, said, gold
           {done ? null : <span className="reads" aria-hidden="true" style={{ "--ms": `${READ_MS}ms` } as CSSProperties} />}
         </div>
         <div className="score-facts" data-none={!done || fact || better || view.ums ? undefined : ""}>
-          {!done ? <p className="tip rise" style={{ textWrap: "balance", "--i": 4 } as CSSProperties}>Once more, for the ums.</p> : (
+          {!done ? <p className="tip rise" style={{ textWrap: "balance", "--i": 4 } as CSSProperties}>Try it once more, and cut the ums.</p> : (
             <div className={comes(factsIn, "rise")} style={{ visibility: factsIn ? undefined : "hidden" }}>
               {view.ums ? <Counted ums={ums} {...view.ums} plays={take.playable && clips.length > 0} /> : null}
               {better ? <Got better={better} /> : fact ? <One fact={fact} /> : null}
@@ -252,7 +252,7 @@ const Parts = ({ of }: { of: string }) => (of.trim() ? (of.match(/.+?(?:[,.](?= 
 /** How many ums, on the key that plays every one of them, and beside it which they were, and the restarts, which the stars count as well. */
 function Counted({ ums, n, which, restarts, plays }: { ums: Ums; plays: boolean } & NonNullable<ScoreView["ums"]>) {
   const again = restarts ? <span className="score-again">{restarts}</span> : null;
-  if (!n) return <p className="score-fact"><span>Not one um</span><small>{again ?? "I listened hard"}</small></p>;
+  if (!n) return <p className="score-fact"><span>Not one um</span><small>{again ?? "None in this recording"}</small></p>;
   return (
     <div className="score-ums">
       {plays ? <UmsKey ums={ums} n={n} /> : <b className="ums-count">{n}</b>}

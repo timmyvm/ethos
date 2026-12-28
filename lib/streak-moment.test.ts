@@ -304,7 +304,7 @@ describe("what he says", () => {
   it("is nothing under a title that says what saved it, then the best run passed, then that they are back, then the day's own line", () => {
     expect(view({ to: 13, pastRun: 12, bridged: [ago(1)] })).toBe("");
     expect(view({ kept: ago(2), back: true })).toBe("");
-    expect(view({ to: 13, pastRun: 12 })).toBe("Longest run yet, past your 12.\nMy tail’s never been longer.");
+    expect(view({ to: 13, pastRun: 12 })).toBe("Longest run yet, past your 12.\nLonger than any run before it.");
     expect(view({ to: 1, back: true })).toMatch(/^Good to have you back\./);
     expect(view({})).toBe(streakCheer(4));
   });
@@ -317,23 +317,23 @@ describe("what he says", () => {
     expect(streakCheer(730)).toMatch(/^Another year, out loud\./);
   });
 
-  /* What he says about it can be seen under it: how tall it is on the seventh, and how far round him it goes (components/demos/tail.ts). */
+  /* The tail is still drawn; the line under the count is about the days of talking, never about the tail. */
   it("is true of the tail that is drawn", () => {
     const beside = side(393, 640, 1, 105);
-    expect(streakCheer(7)).toBe("It’s taller than I am now.");
+    expect(streakCheer(7)).toBe("A whole week of talking\non purpose.");
     /* four of the stripes are his own, and the rest are theirs */
     expect(lengthOf(beside, 0)).toBeCloseTo(beside.root + 4 * beside.pitch);
-    expect([streakCheer(4), streakCheer(5)]).toEqual(["That’s one for every stripe\nI was born with.", "There’s more of you on it\nthan me now."]);
+    expect([streakCheer(4), streakCheer(5)]).toEqual(["Four days in.\nThis is how it starts.", "Five days of talking\non purpose."]);
     expect(640 - newest(beside, 7)[1]).toBeGreaterThan(190);
     const round = (days: number) => wound(days, 393, 460, 446);
     const over = (days: number) => { const { shape, him } = round(days); return shape.way.pts.some(([, y], i) => shape.way.s[i] < lengthOf(shape, days) && 460 - y > him); };
-    expect(streakCheer(COILED + 1)).toMatch(/won’t fit beside me/);
-    expect([over(14), streakCheer(14)]).toEqual([true, "It goes right over my head now."]);
-    /* "in here", "in a circle": he is in the middle of it on every day that says so, which is until four weeks are full */
+    expect(streakCheer(COILED + 1)).toBe("Thirteen days.\nOne short of a fortnight.");
+    expect([over(14), streakCheer(14)]).toEqual([true, "Two weeks of talking\non purpose."]);
+    /* he is in the middle of it until four weeks are full */
     for (const d of days.slice(14, 28)) expect(coils(d), `${d}`).toBe(true);
-    /* then they are woven into one, it is short again, and what he says is how many there are and how far it is to the next */
-    expect([coils(29), weave(29).length, streakCheer(29)]).toEqual([false, 1, "It’s short again.\nBut look at the pattern."]);
-    expect([weave(100).length, streakCheer(100)]).toEqual([3, "Three bands now.\nPeople think I knit."]);
+    /* then they are woven into one, and what he says is how many there are and how far it is to the next */
+    expect([coils(29), weave(29).length, streakCheer(29)]).toEqual([false, 1, "Four weeks, and a day\ninto the next."]);
+    expect([weave(100).length, streakCheer(100)]).toEqual([3, "A hundred days.\nMost people never get here."]);
     expect([streakCheer(30), streakCheer(57), streakCheer(71), streakCheer(83)]).toEqual(["Twenty-six more and that’s\ntwo bands.", "One stripe since\nthe last band.", "Fifteen stripes since\nthe last band.", "Twenty-seven stripes since\nthe last band."]);
     for (const d of days.slice(29).filter((d) => d % 28 && ![50, 100, 200].includes(d) && d % 365)) {
       const [bands, past] = [weave(d).length, d - weave(d).at(-1)!];
@@ -354,7 +354,7 @@ describe("what he says", () => {
       expect(l).toMatch(/^[A-Z][^]*[.]$/);
       for (const part of l.split("\n")) expect(part.length, l).toBeLessThanOrEqual(34);
       expect(l).not.toMatch(/[—–!\d]/);
-      expect(l).not.toMatch(/lose|lost|break|broke|miss|don['’]t|keep it|alive|risk|streak/i);
+      expect(l).not.toMatch(/lose|lost|break|broke|miss|don['’]t|keep it going|alive|risk|streak/i);
     }
     for (const l of [savedBy({ bridged: [ago(2), ago(1)], kept: null }), savedBy({ bridged: [], kept: ago(1) }), view({ pastRun: 12 }), view({ to: 1, back: true })]) expect(l).not.toMatch(/lose|lost|break|broke|miss|don['’]t|alive|risk|—/i);
   });

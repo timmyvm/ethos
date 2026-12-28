@@ -15,7 +15,7 @@ export type BossAt = "behind" | "front" | number;
 
 /** The verdict. Where the check of the points did not come back it says that first, and what stands is the line under it (lib/boss-page.ts wentLine). */
 export const bossVerdict = ({ beaten, checked = true }: { beaten: boolean; /** the points came back */ checked?: boolean }): string =>
-  checked ? (beaten ? "You beat him" : "He’s still standing") : "I couldn’t check your points this time";
+  checked ? (beaten ? "All points covered" : "Some points were missed") : "I couldn’t check your points this time";
 
 /* ------------------------------------------------------------ point by point */
 

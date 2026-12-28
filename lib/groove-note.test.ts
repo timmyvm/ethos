@@ -13,7 +13,7 @@ describe("what a recording won, over its record", () => {
   });
   it("goes gold on the forty fifth, with its first nine against its last", () => {
     const n = grooveNote(life(PER_RECORD))!;
-    expect(n.title).toBe("That’s gone gold");
+    expect(n.title).toBe("Fewer fillers than before");
     expect(n.line).toMatch(/^45 recordings\. The first nine had \d+ ums, the last nine had \d+\.$/);
     expect(grooveNote({ ...life(45), recordings: 90 })!.line).toMatch(/^90 recordings\. The first nine on this record had /);
     const [, first, last] = /(\d+) ums, the last nine had (\d+)/.exec(n.line)!;

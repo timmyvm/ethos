@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * The first run: a hello, six questions that answer back, and "Let's hear it". Its
+ * The first run: a hello, six questions that answer back, and "Start recording". Its
  * order, its words and what each answer does are data (lib/welcome-steps.ts,
  * content/portfolio.ts); the stage it plays on is components/press/Walk.tsx. This
  * file is what a person says, kept as they say it.
@@ -92,7 +92,7 @@ function note(id: WalkId, how: "push" | "replace") {
 
 /** The words go first, and the key stays down while the next thing arrives. */
 const LEAVE_MS = 190;
-/** How long "Let's hear it" waits to be told whether there is something to ask first. */
+/** How long "Start recording" waits to be told whether there is something to ask first. */
 const ASKS_IN_MS = 1200;
 /** The landing does not carry the accounts, which are most of this. */
 const yesToThem = () => import("@/lib/ai-consent");
@@ -410,7 +410,7 @@ export function FirstRun() {
   const screen = (): WalkStep => {
     switch (id) {
       case "landing":
-      case "hello": return { id, at: "middle", pose: "hello", say: "Hi, I’m Demos.\nI listen for a living.", note: QUICK };
+      case "hello": return { id, at: "middle", pose: "hello", say: "Hi, I’m Demos.\nI’ll listen, then tell you what I heard.", note: QUICK };
       case "goal": return q(ASKS.goal, said(GOALS, answers.goal), replies(GOALS), {
         body: <Choices fill label={ASKS.goal} options={GOALS.map((g) => ({ id: g.id, label: g.label, art: GOAL_ART[g.id] }))} value={answers.goal ? [answers.goal] : []} onPick={(g) => isGoal(g) && answer({ goal: g })} />,
       });
@@ -431,7 +431,7 @@ export function FirstRun() {
         ready: true, wants: undefined, cta: aDay(daily ?? DAILY_DEFAULT),
       });
       /* In the app, and nothing of ours with a way out stands in front of the phone's own question (App Review 5.1.1(iv)): no arrow back, and no Not now. */
-      case "remind": return { id, at: "middle", pose: "clock", bar: barAt(id), say: reminder?.say, whole: true, note: reminder ? <Knock line={reminder.line} title={reminder.title} body={reminder.body} /> : null, cta: "Go on then", busy: asking, last: true };
+      case "remind": return { id, at: "middle", pose: "clock", bar: barAt(id), say: reminder?.say, whole: true, note: reminder ? <Knock line={reminder.line} title={reminder.title} body={reminder.body} /> : null, cta: "Remind me", busy: asking, last: true };
       case "start": return q(ASKS.start, (opening && OPENING[opening.at]) ?? (start && PICKED), [PICKED, OPENING.offline, OPENING.stuck], {
         body: (
           <Posters label={ASKS.start.replace("\n", " ")} starts={startsFor(answers.goal)} his={hisPick(answers.level)} picked={start} onPick={(s) => { setOpening(null); setStart(s); writeOnboarding({ start: s }); click(); }}>
@@ -443,7 +443,7 @@ export function FirstRun() {
             {phone.micOpen || phone.inside ? null : <p>Your {phone.word} will ask to use the mic.</p>}
           </Posters>
         ),
-        ...(opening?.at === "stuck" || opening?.at === "offline" ? { cta: "Try again", up: opening.tries } : { cta: "Let’s hear it", busy: opening?.at === "coming" || opening?.at === "slow" }),
+        ...(opening?.at === "stuck" || opening?.at === "offline" ? { cta: "Try again", up: opening.tries } : { cta: "Start recording", busy: opening?.at === "coming" || opening?.at === "slow" }),
       });
     }
   };

@@ -353,7 +353,7 @@ async function walk(name, { w, h, theme, at }) {
       hold(is.keys.every((k) => k.fits), `${step}: the words of a key do not fit on it in one line (${is.keys.filter((k) => !k.fits).map((k) => k.says).join(", ")})`);
       if (step === "round" && s.topic) {
         const { truth } = s.topic, { how, title, counts, dots, stood } = is.round, plain = (x) => x.replace(/[^\p{L}\p{N} ]/gu, "").replace(/\s+/g, " ").trim();
-        hold(how === (s.won ? "won" : "lost") && title === (s.unchecked ? "I couldn’t check your points this time" : s.won ? "You beat him" : "He’s still standing"), `the boss ends on “${title}” (${how})`);
+        hold(how === (s.won ? "won" : "lost") && title === (s.unchecked ? "I couldn’t check your points this time" : s.won ? "All points covered" : "Some points were missed"), `the boss ends on “${title}” (${how})`);
         hold(dots === truth.length && stood === (s.unchecked ? 0 : s.covered), `${stood} of ${dots} dots standing for ${s.covered} of ${truth.length}`);
         if (!s.unchecked) {
           const quotes = new Map(body.accuracy.claims.filter((c) => c.verdict === "supported").map((c) => [c.point, c.quote]));
@@ -368,7 +368,7 @@ async function walk(name, { w, h, theme, at }) {
       /* and after a round he has nothing more to say, unless they said a phrase they had saved */
       if (step === "heard" && (s.say || body.round)) hold(is.line === "You said it", `a phrase they had saved is met with “${is.line}”`);
       if (step === "groove" && s.topic) hold(is.gold === !!s.won, `its groove is ${is.gold ? "gold" : "not gold"}`);
-      if (step === "score" && s.topic && body.scorable !== false) hold((is.under === "You beat him") === !!s.won, `under the number: “${is.under}”`);
+      if (step === "score" && s.topic && body.scorable !== false) hold((is.under === "All points covered") === !!s.won, `under the number: “${is.under}”`);
       if (step === "score") {
         const scored = body.scorable !== false, quiet = name === "support"; const m = body.metrics;
         hold(is.stars === (scored && !quiet ? m.stars : 0) && is.met === is.stars, `${is.stars} stars lit and ${is.met} goals met, of ${m.stars}`);
@@ -456,7 +456,7 @@ async function wait(name, { w, h, theme, at }) {
       await page.locator("[data-look=support-sheet] .key").last().click(); await sleep(700);
     }
     const lines = [];
-    for (const s of [7, 15, 20, 25, 30]) { await until(s); const is = await look(); lines.push(is.says); if (s !== 25) await shot(`${s}s`); hold(is.moved, `stands still at ${s} s`); hold(!is.marked && !/\d+ (um|filler)s?\b/.test(is.says), `the ums are counted at ${s} s (${is.says})`); hold(heavy ? !is.words : is.words.length > 40, `${heavy ? "" : "none of "}their words at ${s} s`); hold(is.title === "Got all of that", `its title is “${is.title}” at ${s} s`); hold(is.out.length === 1 && /Today/.test(is.out[0]), `no way off it at ${s} s (${is.out.join(", ")})`); }
+    for (const s of [7, 15, 20, 25, 30]) { await until(s); const is = await look(); lines.push(is.says); if (s !== 25) await shot(`${s}s`); hold(is.moved, `stands still at ${s} s`); hold(!is.marked && !/\d+ (um|filler)s?\b/.test(is.says), `the ums are counted at ${s} s (${is.says})`); hold(heavy ? !is.words : is.words.length > 40, `${heavy ? "" : "none of "}their words at ${s} s`); hold(is.title === "Scoring your recording", `its title is “${is.title}” at ${s} s`); hold(is.out.length === 1 && /Today/.test(is.out[0]), `no way off it at ${s} s (${is.out.join(", ")})`); }
     hold(lines.some((l) => /Go if you like/.test(l)) && new Set(lines).size > 1, `never says that they may go (${lines.join(" | ")})`);
     await page.locator(".flow-bar .ico").click();
     hold(await page.waitForFunction(() => location.pathname === "/", null, { timeout: 25_000 }).then(() => true, () => false), "its way off goes nowhere");

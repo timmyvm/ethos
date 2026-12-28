@@ -65,7 +65,7 @@ export function waitSays(state: WaitState, { boss = false }: { boss?: boolean } 
   const e = readBack(state);
   if (!e) return [state.stage === "sending" ? "Sending it" : !state.early ? "Writing it all down" : state.early.reads ? SCORE : KEEPS];
   if (!e.scorable) return ["Too short for a score, so I’m keeping it"];
-  return ["Counting your ums", "Timing your pauses", !e.reads ? KEEPS : state.stage === "saving" ? "Here it comes" : boss ? "Checking your points" : SCORE];
+  return ["Counting your ums", "Timing your pauses", !e.reads ? KEEPS : state.stage === "saving" ? "Almost done" : boss ? "Checking your points" : SCORE];
 }
 
 /** How long each of those stands before the next. */

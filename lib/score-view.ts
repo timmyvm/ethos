@@ -34,7 +34,7 @@ export interface ScoreView {
   tone: "up" | "won" | null;
   /** one more thing that has to be said about it */
   more: string | null;
-  /** on one looked at again, what it won, in gold: "Your best yet", "You beat him" */
+  /** on one looked at again, what it won, in gold: "Your best yet", "All points covered" */
   earned: string | null;
   /** how many ums, which they were, and how many sentences were started twice: all that the stars count. Null where there is nothing to say of them. */
   ums: { n: number; which: string; restarts: string | null } | null;
@@ -51,7 +51,7 @@ const FIRST = "Your first score, out\u00a0of\u00a01000";
 /** And on one looked at again: "that day", because the one on Today is another. It stands beside the record, where there is room for half of it, so it breaks after its comma and nowhere else. */
 const whatItWas = (day: string) => [`Score ${day},`, "out of 1000"].map((x) => x.replace(/ /g, "\u00a0")).join(" ");
 const TOO_SHORT = "Too short to score";
-const BEAT_HIM = "You beat him";
+const BEAT_HIM = "All points covered";
 
 /** What the line under the stars says when the show is over: with all three, what the last was for; otherwise how many there were, of everything the stars count, and what the next one takes. */
 export function restGoal(m: Pick<RepMetrics, "fillerCount" | "repairCount" | "durationS" | "stars"> & { fillers?: readonly Pick<FillerHit, "word">[] }): ScoreView["rest"] {

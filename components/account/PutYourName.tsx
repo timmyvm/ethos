@@ -85,14 +85,14 @@ export function PutYourName({ score, groove, returnTo, line, waiting = false, on
   return (
     <>
       <div className="name-words" data-look="put-your-name">
-        <h1 ref={head} tabIndex={-1} className="under rise outline-none!">Put your name on it</h1>
+        <h1 ref={head} tabIndex={-1} className="under rise outline-none!">Save your first recording</h1>
         <p className="tip rise" style={{ visibility: waiting ? "hidden" : undefined, "--i": 1 } as CSSProperties}><Sentences>{line ?? (forgets ? "This browser forgets. An account doesn’t." : `Right now only ${inside ? `${inside === "an app" ? "this app" : inside}’s browser` : `this ${here}`} can open it. An account opens it anywhere.`)}</Sentences></p>
       </div>
       <Label score={score} groove={groove} name={name} onName={setName} onSigned={sign} waiting={waiting} />
       <Foot hidden={waiting}>
         {ways.any
-          ? <Key busy={asking && !loaded} onClick={(e) => { /* off the label, so the phone puts its keys away, and on to what they come back to when the ways in are shut */ e.currentTarget.focus({ preventScroll: true }); sign(); setAsking(true); }} aria-haspopup="dialog">Keep it</Key>
-          : <KeyLink href={`${authHref("signup", returnTo)}#email`} onClick={sign}>Keep it</KeyLink>}
+          ? <Key busy={asking && !loaded} onClick={(e) => { /* off the label, so the phone puts its keys away, and on to what they come back to when the ways in are shut */ e.currentTarget.focus({ preventScroll: true }); sign(); setAsking(true); }} aria-haspopup="dialog">Save it</Key>
+          : <KeyLink href={`${authHref("signup", returnTo)}#email`} onClick={sign}>Save it</KeyLink>}
         {onLater ? <Key tone="quiet" onClick={() => { sign(); markLater(); onLater(); }}>Later</Key> : null}
       </Foot>
       {asking ? <KeepIt returnTo={returnTo} onClose={() => setAsking(false)} /> : null}

@@ -39,8 +39,8 @@ export const AGE_BANDS = [
 ] as const satisfies readonly { id: string; label: string; pool: Pool }[];
 
 /** What he says to an age, whichever it is, and to Under 16: as much, in the same voice, so that nothing on the page says which of them gets in (lib/age-gate.ts). */
-export const AGE_REPLY = "Thanks.\nI’m four, if anyone asks.";
-export const FLOOR_REPLY = "Under 16, then.\nI’m four, if anyone asks.";
+export const AGE_REPLY = "Thanks.";
+export const FLOOR_REPLY = "Under 16, then.";
 
 export const BOSSES = {
   "cold-topic": { name: "Weekly boss", href: "/boss" },

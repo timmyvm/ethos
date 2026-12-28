@@ -69,7 +69,7 @@ describe("waitSays: only what is happening, once the phone knows it is", () => {
   it("then the ums, the pauses, and the slow part by its own name", () => {
     expect(says(landed)).toEqual(["Counting your ums", "Timing your pauses", "Working out your score"]);
     expect(says(landed, true).at(-1)).toBe("Checking your points");
-    expect(says(nextWait(landed, { stage: "saving" })).at(-1)).toBe("Here it comes");
+    expect(says(nextWait(landed, { stage: "saving" })).at(-1)).toBe("Almost done");
   });
 
   it("never says he is working out a score that is not coming", () => {
@@ -138,7 +138,7 @@ describe("the wait on screen (#472 review)", () => {
 
   it("keeps its title from Stop to the score, over whatever he is doing (A90)", () => {
     const title = (out: string) => /<h1[^>]*>([^<]*)</.exec(out)?.[1];
-    for (const s of [WAIT_START, run({ stage: "received" }), landed, nextWait(landed, { stage: "saving" }), resendWait(landed)]) expect(title(html(s))).toBe("Got all of that");
+    for (const s of [WAIT_START, run({ stage: "received" }), landed, nextWait(landed, { stage: "saving" }), resendWait(landed)]) expect(title(html(s))).toBe("Scoring your recording");
   });
 
   /* "It never says what went wrong or what it is trying. This one made me wonder if it was my fault." (the designer, 25 Dec) */

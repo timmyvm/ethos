@@ -262,40 +262,39 @@ export function bestLine(pastRun: number): string {
 /** A day off earned: the ledger's "+1", its unit named. */
 export const FREEZE_CHIP = "+1 day off";
 
-/* What he says about it. He is the one wearing it, so it is about his tail and never about the person, and the count is over it, as big as it goes, so it is not said again. */
+/* What he says about it: about the days of talking, never about his tail or the person. The count is over it, as big as it goes, so it is not said again. */
 const OWN: Readonly<Record<number, string>> = {
   1: "That gold stripe’s yours.\nTalk tomorrow, get another.",
   2: "Two stripes.\nThat’s a pattern now.",
-  3: "That’s another stripe.\nHeavier than it looks.",
-  /* he has four of his own, the pale ones (components/demos/tail.ts) */
-  4: "That’s one for every stripe\nI was born with.",
-  5: "There’s more of you on it\nthan me now.",
-  6: "One more stripe.\nI keep turning round to look.",
-  7: "It’s taller than I am now.",
-  8: "It knocks things over now.\nI’m not sorry.",
-  9: "Today’s spoken for.\nSo is my tail.",
-  10: "Double figures.\nIt’s gone to my tail.",
-  11: "Somebody asked about it.\nI was very calm.",
-  12: "It’s nearly off\nthe top of the screen.",
-  13: "It won’t fit beside me\nany more.",
-  14: "It goes right over my head now.",
-  29: "It’s short again.\nBut look at the pattern.",
-  50: "I’m going to need a bigger chair.",
-  100: "Three bands now.\nPeople think I knit.",
-  200: "Doorways are a problem.",
-  365: "A whole year, out loud.\nPlease send snacks.",
+  3: "That’s another day.\nSame time tomorrow.",
+  4: "Four days in.\nThis is how it starts.",
+  5: "Five days of talking\non purpose.",
+  6: "One more day.\nThe habit is forming.",
+  7: "A whole week of talking\non purpose.",
+  8: "Eight days.\nPast the first week.",
+  9: "Today’s spoken for.\nSee you tomorrow.",
+  10: "Double figures.\nThat took showing up.",
+  11: "Eleven days.\nKeep the run going.",
+  12: "Twelve days.\nTwo short of a fortnight.",
+  13: "Thirteen days.\nOne short of a fortnight.",
+  14: "Two weeks of talking\non purpose.",
+  29: "Four weeks, and a day\ninto the next.",
+  50: "Fifty days.\nThat’s a lot of talking.",
+  100: "A hundred days.\nMost people never get here.",
+  200: "Two hundred days.\nThat’s real practice.",
+  365: "A whole year, out loud.",
 };
 /** From the fifteenth day until four weeks are full it is round him, and these take turns. This page is seen every day, so there are enough of them that none is back within a week. */
 const ROUND = [
-  "It’s lovely and warm\nin here.",
-  "Somebody’s going to trip\nover this.",
+  "Another day on the record.",
+  "Still going.\nThat’s the hard part.",
   "Somewhere, an um\nis getting nervous.",
-  "I’ve had to learn\nto sleep in a circle.",
-  "Another one on the end.\nThe end’s getting far away.",
-  "It has its own seat\non the bus now.",
-  "If I turn round now,\nit takes a while.",
-  "I’ve started introducing it\nseparately.",
-  "It used to be a short tail.\nI remember it fondly.",
+  "Another day spoken.\nOn to the next.",
+  "Another one done.\nKeep it steady.",
+  "Three weeks in sight.\nKeep talking.",
+  "Day after day.\nIt adds up.",
+  "Still at it.\nGood.",
+  "Nearly four weeks.\nKeep going.",
 ] as const;
 /** Every four full weeks are woven into one band (components/demos/tail.ts), and the days since then are stripes of their own after it. */
 const FOUR_WEEKS = 28;
@@ -308,7 +307,7 @@ const asStart = (s: string) => s[0].toUpperCase() + s.slice(1);
 /** The day's own line, or one of those in turn; and once there is a band on it, how far it is to the next. The same count always says the same thing. (On the day a band is woven he says that and nothing else: components/StreakMoment.tsx.) */
 export function streakCheer(to: number): string {
   if (OWN[to]) return OWN[to];
-  if (to > 365 && to % 365 === 0) return "Another year, out loud.\nMore snacks, please.";
+  if (to > 365 && to % 365 === 0) return "Another year, out loud.";
   if (to <= FOUR_WEEKS) return ROUND[Math.max(0, to) % ROUND.length];
   const [bands, past] = [Math.floor(to / FOUR_WEEKS), to % FOUR_WEEKS];
   return past % 2 ? `${asStart(inWords(past))} ${past === 1 ? "stripe" : "stripes"} since\nthe last band.` : `${asStart(inWords(FOUR_WEEKS - past))} more and that’s\n${inWords(bands + 1)} bands.`;
@@ -317,7 +316,7 @@ export function streakCheer(to: number): string {
 /** What he says under the count, one thing: the best run passed, that they are back, or the day's own line. Where something saved it, that is over it (`savedBy`), and there is nothing to add. */
 export function stripeSay(m: Pick<StreakMomentView, "to" | "pastRun" | "bridged" | "kept" | "back">): string {
   if (savedBy(m)) return "";
-  if (m.pastRun !== null) return `${bestLine(m.pastRun)}\nMy tail’s never been longer.`;
+  if (m.pastRun !== null) return `${bestLine(m.pastRun)}\nLonger than any run before it.`;
   return m.back ? "Good to have you back.\nThat gold stripe’s yours." : streakCheer(m.to);
 }
 

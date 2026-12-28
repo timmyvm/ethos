@@ -53,7 +53,7 @@ export const MENU = {
   hostile: { name: "Hostile Q&A", line: "Pick a side. I attack it", cover: "#6E2518" },
   /* The practice interview (lib/room-script.ts). It goes by its first line, so it is never taken for the Premium game called Interview, and nobody passes it. */
   room: { name: "Sell me this pen", line: "He says no to everybody", cover: "#5B4D86" },
-  rush: { name: "Speed rush", line: "Finish before I’m buried", cover: "#1E2A52" },
+  rush: { name: "Speed rush", line: "Finish before time runs out", cover: "#1E2A52" },
   interview: { name: "Interview", line: "Finish while the clock is green", cover: "#465166" },
 } as const;
 

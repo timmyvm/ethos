@@ -7,20 +7,20 @@ import { cueTitle, warmupLead, WORD_MAX, type Cue, type CueKind } from "./carrie
 describe("reminderCopy", () => {
   it("has the day's title on time and quotes the last take", () => {
     expect(reminderCopy({ hour: 18, onTime: true, last: { fillers: 4, seconds: 62 } })).toEqual({
-      title: "Ears on",
-      body: "Last time: 4 ums and likes in 62 seconds. Fancy 3?",
+      title: "Time to talk",
+      body: "Last time: 4 ums and likes in 62 seconds. Aim for 3.",
     });
   });
 
   it("has a title of its own when it is late, and says one filler as one", () => {
     expect(reminderCopy({ hour: 12, onTime: false, last: { fillers: 1, seconds: 75 } })).toEqual({
       title: LATE_TITLE,
-      body: "Last time: 1 um or like in 75 seconds. Fancy none?",
+      body: "Last time: 1 um or like in 75 seconds. Aim for none.",
     });
   });
 
   it("before a first take, says how long it takes", () => {
-    expect(reminderCopy({ hour: 7, onTime: true, last: null })).toEqual({ title: "Ears on", body: FIRST_BODY });
+    expect(reminderCopy({ hour: 7, onTime: true, last: null })).toEqual({ title: "Time to talk", body: FIRST_BODY });
   });
 
   /* Demos's register (#560): a line seen every day rotates, and the body stays their
@@ -39,7 +39,7 @@ describe("reminderCopy", () => {
   });
 
   it("dares one under their own count, and the same again at zero", () => {
-    expect(takeLine({ fillers: 9, seconds: 70 })).toBe("Last time: 9 ums and likes in 70 seconds. Fancy 8?");
+    expect(takeLine({ fillers: 9, seconds: 70 })).toBe("Last time: 9 ums and likes in 70 seconds. Aim for 8.");
     expect(takeLine({ fillers: 0, seconds: 40 })).toBe("Last time: not one um in 40 seconds. Twice in a row?");
   });
 
@@ -142,7 +142,7 @@ describe("reminderCopy with a carried cue", () => {
 
   it("keeps the title: the hour on time, Today’s practice late", () => {
     for (const c of [...EACH, null]) {
-      expect(reminderCopy({ hour: 18, onTime: true, last, cue: c }).title).toBe("Ears on");
+      expect(reminderCopy({ hour: 18, onTime: true, last, cue: c }).title).toBe("Time to talk");
       expect(reminderCopy({ hour: 18, onTime: false, last, cue: c }).title).toBe(LATE_TITLE);
     }
   });
@@ -184,7 +184,7 @@ describe("reminderCopy with a carried cue", () => {
 
   it("with no cue, says the last take's line, or the first-time line", () => {
     expect(reminderCopy({ hour: 18, onTime: true, last, cue: null }).body).toBe(takeLine(last));
-    expect(reminderCopy({ hour: 18, onTime: true, last }).body).toBe("Last time: 4 ums and likes in 62 seconds. Fancy 3?");
+    expect(reminderCopy({ hour: 18, onTime: true, last }).body).toBe("Last time: 4 ums and likes in 62 seconds. Aim for 3.");
     expect(reminderCopy({ hour: 18, onTime: true, last: null, cue: null }).body).toBe(FIRST_BODY);
   });
 
@@ -194,8 +194,8 @@ describe("reminderCopy with a carried cue", () => {
     const long = cue("repeat", "x".repeat(WORD_MAX), 9999);
     expect(`${warmupLead(long)}. ${cueTitle(long)}.`.length).toBeGreaterThan(PUSH_BODY_MAX);
     expect(reminderCopy({ hour: 18, onTime: true, last, cue: long })).toEqual({
-      title: "Ears on",
-      body: "Last time: 4 ums and likes in 62 seconds. Fancy 3?",
+      title: "Time to talk",
+      body: "Last time: 4 ums and likes in 62 seconds. Aim for 3.",
     });
     expect(reminderCopy({ hour: 18, onTime: true, last: null, cue: long }).body).toBe(FIRST_BODY);
     // The longest word that still fits, with a two-digit count, is said whole.

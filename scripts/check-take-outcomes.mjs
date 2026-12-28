@@ -318,7 +318,7 @@ const LEG = {
     await take(it.page, 2500); await sleep(5000);
     const r = await read(it.page);
     every(at, r, { can: false });
-    ok(`${at}: the wait stays, and nothing fails`, r.wait && r.outcome === null && r.transit === null && /Got all of that.*Sending it/.test(r.main), r.main.slice(0, 200));
+    ok(`${at}: the wait stays, and nothing fails`, r.wait && r.outcome === null && r.transit === null && /Scoring your recording.*Sending it/.test(r.main), r.main.slice(0, 200));
     return it;
   },
   async lost(at, theme) {

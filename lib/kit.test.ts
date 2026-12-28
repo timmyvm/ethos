@@ -338,7 +338,7 @@ describe("the key", () => {
     const no = / data-no=""/, why = / data-why=""/;
     for (const key of [createElement(Key, { disabled: true, wants: "Pick one" }, "Continue"), createElement(Key, { disabled: true }, "One moment"), createElement(PictureKey, { title: "Speed rush", line: "Opens on Sunday", shut: true, cover: "#1E2A52" })]) for (const has of [no, why]) expect(html(key)).toMatch(has);
     /* one that was just pressed, or is at work, or can be pressed, has nothing to say no to */
-    for (const key of [createElement(Key, { disabled: true, "data-held": "" } as object, "Continue"), createElement(Key, { busy: true }, "Save"), createElement(Key, null, "Save"), createElement(PictureKey, { title: "Speed rush", line: "Finish before I’m buried", cover: "#1E2A52" })]) expect(html(key)).not.toMatch(no);
+    for (const key of [createElement(Key, { disabled: true, "data-held": "" } as object, "Continue"), createElement(Key, { busy: true }, "Save"), createElement(Key, null, "Save"), createElement(PictureKey, { title: "Speed rush", line: "Finish before time runs out", cover: "#1E2A52" })]) expect(html(key)).not.toMatch(no);
     expect(html(createElement(Choices, { label: "x", value: [], onPick: () => {}, options: [{ id: "a", label: "a", note: "Opens tomorrow", off: true }, { id: "b", label: "b", note: "b" }] })).match(/data-(no|why)=""/g)).toEqual(['data-no=""', 'data-why=""']);
     expect(css).toMatch(/\[data-says-no\] \[data-why\], \[data-says-no\]\[data-why\] \{ color: var\(--ink\) !important; transition: none; \}/);
   });

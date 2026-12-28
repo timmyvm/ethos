@@ -46,7 +46,7 @@ function SmallTail({ gold, today, days }: { gold: boolean; today: boolean; days?
 /** How long to talk: the time, over as much of the recorder's row of dots as it is. */
 const Length = ({ time, dots }: { time: string; dots: number }) => (
   <svg viewBox="0 0 64 64" width="100%" style={{ display: "block" }} aria-hidden="true">
-    <text x="32" y="35" textAnchor="middle" fill="var(--ink)" style={{ font: "800 24px var(--font-lexend), system-ui, sans-serif", letterSpacing: "-0.035em" }}>{time}</text>
+    <text x="32" y="35" textAnchor="middle" fill="var(--ink)" style={{ font: "700 24px var(--font-lexend), system-ui, sans-serif", letterSpacing: "-0.035em" }}>{time}</text>
     {Array.from({ length: 10 }, (_, i) => <circle key={i} cx={5 + i * 6} cy="50" r="2.1" fill={i < dots ? "var(--ink)" : "var(--off)"} />)}
   </svg>
 );
@@ -196,6 +196,33 @@ export const art = {
   read: <S><path d="M3.7 14.7h9.200M3.7 24h5.200M3.7 33.300h7.600" stroke="#2b66ff" strokeWidth="5.4" strokeLinecap="round" /><g transform="translate(16.2 9.6)"><Face size={31.8} /></g></S>,
   /** the weekly boss: him, and he means it. Never a watch: the boss has no clock anybody is told about. */
   boss: <Face size="100%" mean />,
+};
+
+/** One 24 grid, outline at rest and filled when the tab is lit. */
+const T = ({ line, solid }: { line: ReactNode; solid: ReactNode }) => (
+  <span className="tab-ico">
+    <svg className="tab-ico-line" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{line}</svg>
+    <svg className="tab-ico-solid" viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true">{solid}</svg>
+  </span>
+);
+
+export const tabIcon = {
+  today: <T
+    line={<><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0" /><path d="M12 17.5V21" /><path d="M8.5 21h7" /></>}
+    solid={<><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" /><path d="M12 17.5V21" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" /><path d="M8.5 21h7" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" /></>}
+  />,
+  games: <T
+    line={<><rect x="3.5" y="3.5" width="7.5" height="7.5" rx="2" /><rect x="13" y="3.5" width="7.5" height="7.5" rx="2" /><rect x="3.5" y="13" width="7.5" height="7.5" rx="2" /><rect x="13" y="13" width="7.5" height="7.5" rx="2" /></>}
+    solid={<><rect x="3.5" y="3.5" width="7.5" height="7.5" rx="2" /><rect x="13" y="3.5" width="7.5" height="7.5" rx="2" /><rect x="3.5" y="13" width="7.5" height="7.5" rx="2" /><rect x="13" y="13" width="7.5" height="7.5" rx="2" /></>}
+  />,
+  log: <T
+    line={<><circle cx="4.5" cy="6" r="1" fill="currentColor" stroke="none" /><circle cx="4.5" cy="12" r="1" fill="currentColor" stroke="none" /><circle cx="4.5" cy="18" r="1" fill="currentColor" stroke="none" /><path d="M9 6h11" /><path d="M9 12h11" /><path d="M9 18h11" /></>}
+    solid={<><circle cx="4.5" cy="6" r="1.15" /><circle cx="4.5" cy="12" r="1.15" /><circle cx="4.5" cy="18" r="1.15" /><path d="M9 6h11" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" /><path d="M9 12h11" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" /><path d="M9 18h11" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" /></>}
+  />,
+  you: <T
+    line={<><circle cx="12" cy="8" r="3.75" /><path d="M4.75 20.5a7.25 7.25 0 0 1 14.5 0" /></>}
+    solid={<><circle cx="12" cy="8" r="3.75" /><path d="M4.75 20.5a7.25 7.25 0 0 1 14.5 0Z" /></>}
+  />,
 };
 
 /**

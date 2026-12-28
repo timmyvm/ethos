@@ -29,7 +29,7 @@ export function ComparisonCard({ reps, lead, total }: { reps: RepRow[]; /** ever
       <div aria-hidden="true">
         <p className="tip">{claim.label}</p>
         <div className="flex items-end" style={{ gap: 12, marginTop: 6 }}>
-          <span style={{ font: `800 ${long ? "min(40px, 11cqw)" : "min(52px, 13cqw)"}/0.9 var(--font-lexend)`, letterSpacing: "-0.005em", color: "var(--ink-3)" }}>{claim.a}</span>
+          <span style={{ font: `700 ${long ? "min(40px, 11cqw)" : "min(52px, 13cqw)"}/0.9 var(--font-lexend)`, letterSpacing: "-0.005em", color: "var(--ink-3)" }}>{claim.a}</span>
           <span style={{ paddingBottom: 6 }}><Arrow size={26} /></span>
           <span className="huge" style={{ "--big": long ? "min(84px, 21cqw)" : "min(112px, 27cqw, 14cqh)", color: inkOf(claim), "--hue-ink": inkOf(claim) } as CSSProperties}>{whole ? <Reel to={Number(claim.b)} /> : claim.b}</span>
         </div>
@@ -42,7 +42,7 @@ export function ComparisonCard({ reps, lead, total }: { reps: RepRow[]; /** ever
           <li key={r.key} className="since-row">
             <span className="sr-only">{sinceName(r, card.days)}</span>
             <b aria-hidden="true" className="min-w-0 flex-1">{r.label}</b>
-            <span aria-hidden="true" className="flex items-center" style={{ gap: 8, font: "800 23px/28px var(--font-lexend)", letterSpacing: "-0.005em" }}><span style={{ color: "var(--ink-3)" }}>{r.a}</span><Arrow size={16} /><span style={{ color: inkOf(r) }}>{r.b}</span></span>
+            <span aria-hidden="true" className="flex items-center" style={{ gap: 8, font: "700 23px/28px var(--font-lexend)", letterSpacing: "-0.005em" }}><span style={{ color: "var(--ink-3)" }}>{r.a}</span><Arrow size={16} /><span style={{ color: inkOf(r) }}>{r.b}</span></span>
           </li>
         ))}
       </ul>

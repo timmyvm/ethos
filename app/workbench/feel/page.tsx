@@ -92,7 +92,7 @@ function Two({ tall }: { tall: boolean }) {
       <FlowBar onClose={() => { setSide(null); setGone(false); }} />
       <FlowBody>
         <div className="flex items-start" style={{ gap: 16, paddingTop: 12 }}>
-          <div className="min-w-0 flex-1" style={{ "--reel-cell": "190px" } as CSSProperties}><Reel state={reel} current={claim} render={(c) => <h1 style={{ font: "800 40px/46px var(--font-lexend)", letterSpacing: "-0.012em" }}>{c.prompt}</h1>} /></div>
+          <div className="min-w-0 flex-1" style={{ "--reel-cell": "190px" } as CSSProperties}><Reel state={reel} current={claim} render={(c) => <h1 style={{ font: "700 40px/46px var(--font-lexend)", letterSpacing: "-0.012em" }}>{c.prompt}</h1>} /></div>
           <SwapKey label="Another claim" onClick={reel.spin} />
         </div>
         <p className="tip">{side ? `You’re ${side === "a" ? "for" : "against"} it. Say so, then say why.` : "Take a side. I’ll take the other."} {side ? <button type="button" className="text-link" onClick={() => { setGone(false); setSide(null); }}>Switch</button> : null}</p>
@@ -112,7 +112,7 @@ function Swap() {
       <FlowBody>
         <p className="tip" style={{ paddingTop: 12 }}>Talk for a minute about</p>
         <div className="flex items-start" style={{ gap: 17, marginTop: 4 }}>
-          <div style={{ flex: "1 1 0", minWidth: 0, "--reel-cell": "84px" } as CSSProperties}><Reel state={reel} current={topic} render={(t) => <h1 style={{ font: "800 23px/28px var(--font-lexend)", letterSpacing: "-0.012em" }}>{curly(t.prompt)}</h1>} /></div>
+          <div style={{ flex: "1 1 0", minWidth: 0, "--reel-cell": "84px" } as CSSProperties}><Reel state={reel} current={topic} render={(t) => <h1 style={{ font: "700 23px/28px var(--font-lexend)", letterSpacing: "-0.012em" }}>{curly(t.prompt)}</h1>} /></div>
           <div className="flex flex-col items-center"><SwapKey label="Another topic" onClick={() => { setLast(topic); reel.spin(); }} />{last ? <button type="button" className="text-link mt-3" style={{ fontSize: 13 }} onClick={() => { reel.back(last); setLast(null); }}>Back</button> : null}</div>
         </div>
       </FlowBody>
@@ -170,7 +170,7 @@ function Records() {
   return (
     <Flow>
       <FlowBar />
-      <div className="rc-deck"><Disc grooves={GROOVES} label="Talk" onPress={() => {}}><span><b style={{ font: "800 22px var(--font-lexend)" }}>Talk</b></span></Disc></div>
+      <div className="rc-deck"><Disc grooves={GROOVES} label="Talk" onPress={() => {}}><span><b style={{ font: "700 22px var(--font-lexend)" }}>Talk</b></span></Disc></div>
       <div className="flex items-center gap-4 p-4"><div className="grab-me" data-no-swipe="" style={{ touchAction: "none", cursor: "grab" }} {...turn.bind}><span className="rc-spin" style={{ position: "static", display: "block", width: 184 }}><Three rings={[GROOVES[0], GROOVES[1], "next"]} hue="pink" size={184} label="A record" /></span></div><p className="text-caption">{now}</p></div>
     </Flow>
   );

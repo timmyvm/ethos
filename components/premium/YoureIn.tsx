@@ -8,8 +8,8 @@ import { hapticAt } from "@/lib/haptics";
 import { IN_COPY } from "@/lib/plan-view";
 import { HisKey, PremiumSheet } from "./PremiumSheet";
 
-/** He comes in on the first of his two hops, and this is when his feet come down on the key from it (components/demos/demos.css `d-hop`). */
-const LANDS_MS = 530;
+/** He comes in on one small lift, and this is when his feet come down on the key from it (components/demos/demos.css `d-hop`). */
+const LANDS_MS = 520;
 
 /**
  * "You’re in": what the Premium sheet turns into the moment it is true, one page

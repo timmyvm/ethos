@@ -9,7 +9,7 @@ import type { CSSProperties, ReactNode } from "react";
 
 const S = ({ children }: { children: ReactNode }) => <svg viewBox="0 0 48 48" width="100%" height="100%" fill="none" aria-hidden="true">{children}</svg>;
 const light = "rgb(255 255 255 / .38)";
-const digits = (size: number): CSSProperties => ({ font: `800 ${size}px var(--font-lexend), system-ui, sans-serif`, letterSpacing: "-0.03em" });
+const digits = (size: number): CSSProperties => ({ font: `700 ${size}px var(--font-lexend), system-ui, sans-serif`, letterSpacing: "-0.03em" });
 
 export const EARNED: Record<string, ReactNode> = {
   /** he waved first */

@@ -104,7 +104,7 @@ describe("the boss says what it asks, not its clocks", () => {
     expect(minute).toMatch(/<h1 className="topic" [^>]*data-boss=\{boss \? "" : undefined\} data-long=\{long\}/);
     expect(readFileSync("app/rep/page.tsx", "utf8")).toMatch(/boss=\{!!config\.topic\}\s*long=\{config\.topic \? longTopic\(config\.topic\.title\) : undefined\}/);
     /* one rule sets it on all three, from one size at each height of phone, for a short one and for the two kinds of long */
-    expect(css).toMatch(/:is\(\.boss-title, \.topic\[data-boss\]\) \{ font: 800 var\(--size\)\/1\.22 /);
+    expect(css).toMatch(/:is\(\.boss-title, \.topic\[data-boss\]\) \{ font: 700 var\(--size\)\/1\.22 /);
     const sizes = (who: RegExp) => [...css.matchAll(who)].map((m) => Number(m[1]));
     const [here, there] = [sizes(/:is\(\.boss-head, \.boss-title\)(?:, \.topic\[data-boss\]:not\(\[data-long\]\))? \{ --size: (\d+)px; \}/g), sizes(/\.topic\[data-boss\]:not\(\[data-long\]\) \{ --size: (\d+)px; \}/g)];
     expect(here).toEqual([30, 28, 23]);

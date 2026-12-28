@@ -86,7 +86,7 @@
 .rc[data-duck]:has(.rc-disc[data-still]) .rc-him { transform: translateY(calc(var(--u) * 66)); transition: transform 120ms cubic-bezier(0.5, 0, 0.9, 0.6); }
 .rc[data-cutting]:not([data-duck]):has(.rc-disc[data-still]) .rc-him { transition: transform 280ms cubic-bezier(0.34, 1.5, 0.64, 1); }
 
-.rc-him { position: absolute; left: calc(var(--u) * 197); top: calc(var(--u) * -88); width: calc(var(--u) * 158); pointer-events: none; }
+.rc-him { position: absolute; left: calc(var(--u) * 236); top: calc(var(--u) * -54); width: calc(var(--u) * 96); pointer-events: none; }
 /* his arms are drawn with the record, one paw on the microphone and one on the edge; until he is there, home from the recorder, he has the ones he had (components/press/carry.ts) */
 :root:not([data-crossing="back"]) .rc:not([data-comes]) .rc-him :is(.d-arm-l, .d-arm-r) { display: none; }
 /* on his way there from the screen before, it has nothing of his on it yet */

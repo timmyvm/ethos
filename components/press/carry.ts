@@ -487,11 +487,13 @@ export function cross(last: HTMLElement, now: HTMLElement): (() => void) | null 
   if (rolls) put(roll(dotsWere, dotsAre));
   if (topic[0] && topic[1]) moveTitle(topic[1], said[0], said[1]);
   const [himWas, himIs] = both[3];
-  if (how === "in" || how === "back" || how === "first") himIs?.querySelector(".d-in")?.animate(STEP, { duration: 420, easing: "ease-in-out" });
+  /* He on Today with nowhere to land on the recorder: he goes with the last page, and the record, the key and the line still carry. */
+  if ((how === "in" || how === "back" || how === "first") && himWas && !himIs) himWas.animate([{ opacity: 1 }, { opacity: 0 }], { duration: GONE_MS[how], easing: "ease-out", fill: "forwards" });
+  if ((how === "in" || how === "back" || how === "first") && himIs) himIs.querySelector(".d-in")?.animate(STEP, { duration: 420, easing: "ease-in-out" });
   /* half way through a breath, and he goes on with it */
   if (breath !== "none") himIs?.querySelector(".d-up")?.animate([{ transform: breath }, { transform: "none" }], { duration: 300, easing: "ease-in-out" });
   /* on the record his tail is behind it and not drawn, so he goes there with the one he had */
-  if (how === "back") { const tail = himWas?.querySelector(".d-back")?.cloneNode(true) as Element | undefined; if (tail) { himIs?.querySelector(".d-all")?.prepend(tail); extra.push(tail); } }
+  if (how === "back" && himWas && himIs) { const tail = himWas.querySelector(".d-back")?.cloneNode(true) as Element | undefined; if (tail) { himIs.querySelector(".d-all")?.prepend(tail); extra.push(tail); } }
   old.go(GONE_MS[how]);
 
   let over = false;

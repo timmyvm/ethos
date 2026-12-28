@@ -59,7 +59,7 @@ const moves = (at: string) => (el: HTMLElement, from: Box, was: string) => (was.
 /** The line, where the room it is in has changed: it goes there under his feet. */
 const goesToo = (el: HTMLElement, from: Box) => { const to = boxOf(el); if (to.height) el.animate([{ transformOrigin: "0 0", transform: `translateY(${from.top - to.top}px) scaleY(${from.height / to.height})` }, { transformOrigin: "0 0", transform: "none" }], { duration: POP_MS, easing: GOES }); };
 
-export function Stage({ at, big = false, pose, talking = false, him, line, live = false, seconds, end, goal = null, mark = null, late = false, cuts = [], self, selfShown = false, says = null, short = false, said, lift, room = "", bare = false, think = null, className = "", ref, children }: {
+export function Stage({ at, big = false, pose, talking = false, him, line, live = false, seconds, end, goal = null, mark = null, late = false, cuts = [], self, selfShown = false, says = null, short = false, said, lift, room = "", bare = false, showHim = true, think = null, className = "", ref, children }: {
   at: OnLine;
   /** he has something to say, and is as big as he was before they began */
   big?: boolean;
@@ -96,16 +96,18 @@ export function Stage({ at, big = false, pose, talking = false, him, line, live 
   room?: string;
   /** the line is in a room of its own (components/rep/Room.tsx), with its own clock and its own Demos: here there is only the line, and them if the camera is on */
   bare?: boolean;
+  /** false on the recorder and the wait: the prompt, the waveform and the clock own the stage */
+  showHim?: boolean;
   className?: string;
   ref?: Ref<HTMLDivElement>;
   /** in the line's place, or over it */
   children?: ReactNode;
 }) {
   const there = live && !!goal && seconds >= goal;
-  const here = at === "off" ? null : at;
+  const here = at === "off" || !showHim ? null : at;
   /* he goes down behind the line again before he is gone from it */
   const last = useLast(here, 180);
-  const place = bare ? null : here ?? last;
+  const place = bare || !showHim ? null : here ?? last;
   return (
     <div ref={ref} className={`minute stage ${className}`} data-bare={bare ? "" : undefined} data-stage="" data-gap-stage="" data-at={place ?? "off"} data-big={big ? "" : undefined} data-on={live ? "" : undefined} data-self={selfShown ? "" : undefined} data-plays={lift === undefined ? undefined : ""} data-thinks={think ? "" : undefined}>
       {/* in a room the clock is something that stands in it, and this one is only heard */}

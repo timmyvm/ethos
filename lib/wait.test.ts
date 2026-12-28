@@ -148,8 +148,9 @@ describe("the wait on screen (#472 review)", () => {
     expect(text(out)).toMatch(/Your \d:\d\d is safe/);
     /* whose trouble it was is only said once a server has answered so (lib/rep-outbox.ts `ladder`) */
     expect(text(out.split('class="wait-says"')[1])).toBe(">That didn’t go through. Trying again");
-    /* he stands there with his lead in his hand, and nothing goes along the line */
-    expect(out).toMatch(/data-pose="unplugged"/);
+    /* the waveform owns the wait, and nothing goes along the line while it is stuck */
+    expect(out).not.toMatch(/data-pose=/);
+    expect(out).toContain("wait-stage");
     expect(out).not.toContain('class="reads"');
     expect(html(WAIT_START)).toContain('class="reads"');
   });

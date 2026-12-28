@@ -190,10 +190,8 @@ describe("the list", () => {
     const said = new Map<string, Said>(rows.map((r) => [r.id, { ...r, duration_s: 60, fillers: [], pauses: [] }]));
     const html = list(rows, { said, beaten: new Set(["r2"]) });
     const rowOf = (id: string) => html.slice(html.indexOf(`data-rep="${id}"`)).split("</a>")[0];
-    expect(rowOf("r2")).toContain(CUT.gold);
-    expect(rowOf("r2")).toContain('fill="var(--good)"');
-    expect(rowOf("r1")).toContain(CUT.cream);
-    expect(rowOf("r1")).toContain('fill="var(--paper)"');
+    expect(rowOf("r2")).toContain('stroke="var(--ink)"');
+    expect(rowOf("r1")).toContain('class="log-mark"');
     expect(html).toMatch(/aria-label="CRISPR, [^"]+, the boss, score 602, beaten"/);
     /* and it is the only kind of row that says what it was made for: every other one is a day's talking */
     expect(text(html).match(/the boss/g)).toHaveLength(2);
@@ -204,9 +202,7 @@ describe("the list", () => {
     const said = new Map<string, Said>(rows.map((r) => [r.id, { ...r, duration_s: 60, fillers: [], pauses: [] }]));
     const html = list(rows, { said });
     expect(html.match(/href="\/rep\//g)).toHaveLength(60);
-    const cut = html.match(/stroke="#ff4d90"/g)!.length / 2;
-    expect(cut).toBeGreaterThan(5);
-    expect(cut).toBeLessThan(25);
+    expect(html.match(/class="log-mark"/g)).toHaveLength(60);
   });
 });
 
@@ -220,13 +216,13 @@ describe("a row", () => {
     expect(html).not.toMatch(/class="[^"]*\bkey\b/);
   });
   it("has a gold label for the best, a tick for a game that was won, and paper for the rest", () => {
-    expect(one()).toContain('fill="#ffc21a"');
-    expect(one({ best: false, won: true })).toContain('fill="var(--good)"');
-    expect(one({ best: false })).toContain('fill="var(--paper)"');
+    expect(one()).toContain('stroke="#d9a400"');
+    expect(one({ best: false, won: true })).toContain('stroke="var(--ink)"');
+    expect(one({ best: false })).toContain('fill="var(--well)"');
   });
   it("of a game is half out of that game's sleeve, says which it was and how it went, and that it was won", () => {
     const html = one({ title: "Zoos should exist", went: "Hostile Q&A, held your ground", number: "74", best: false, won: true, proud: null, sleeve: createElement("i", { "data-cover": "" }) });
-    expect(html).toMatch(/class="log-sleeve"><span class="groove[^>]*>[^]*<span class="log-cover"><i data-cover="">/);
+    expect(html).toMatch(/class="log-sleeve"><span class="log-mark"[^>]*>[^]*<span class="log-cover"><i data-cover="">/);
     expect(text(html)).toBe("Zoos should exist Hostile Q&amp;A, held your ground Yesterday 74 Won");
     expect(text(one({ went: "Interrupted, talked over me", number: "0s", won: false, proud: null, sleeve: "x" }))).not.toContain("Won");
   });

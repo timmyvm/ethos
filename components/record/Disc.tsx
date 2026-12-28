@@ -51,13 +51,7 @@ function Grooves({ grooves, n, tone, um }: { grooves: readonly Groove[]; n: numb
   return <>{grooves.map((g, i) => <Ring key={i} g={g} {...places[i]} tone={tone(g)} um={um} />)}</>;
 }
 
-const wedge = (a: number, b: number, inner: number, outer: number) => {
-  const [[x1, y1], [x2, y2], [x3, y3], [x4, y4]] = [polar(outer, a), polar(outer, b), polar(inner, b), polar(inner, a)].map((p) => p.map(n1));
-  return `M${x1} ${y1}A${outer} ${outer} 0 0 1 ${x2} ${y2}L${x3} ${y3}A${inner} ${inner} 0 0 0 ${x4} ${y4}Z`;
-};
 const arc = (r: number, a: number, b: number) => { const [[x1, y1], [x2, y2]] = [polar(r, a), polar(r, b)].map((p) => p.map(n1)); return `M${x1} ${y1}A${r} ${r} 0 0 1 ${x2} ${y2}`; };
-/** what light does on vinyl: it falls across it from both sides of the middle */
-const LIGHT = wedge(-68, -46, R.label, R.vinyl) + wedge(112, 134, R.label, R.vinyl);
 
 /** The vinyl, with the threads where nobody has cut anything yet: `n` are on it, or as many as it has room for. */
 const Vinyl = memo(function Vinyl({ n }: { n: number }) {
@@ -66,7 +60,7 @@ const Vinyl = memo(function Vinyl({ n }: { n: number }) {
   return (
     <svg className="rc-layer" viewBox={VIEW} aria-hidden="true" fill="none">
       <circle cx="200" cy="200" r={R.vinyl} fill="var(--pressed)" />
-      {clear.map((r) => <circle key={r} cx="200" cy="200" r={r} stroke="var(--uncut)" strokeWidth="0.7" />)}
+      {clear.map((r) => <circle key={r} cx="200" cy="200" r={r} stroke="var(--uncut)" strokeWidth="0.45" />)}
     </svg>
   );
 });
@@ -117,7 +111,6 @@ export const Was = memo(function Was({ grooves, no, children }: { grooves: reado
     <svg viewBox="0 0 400 400" aria-hidden="true" fill="none" style={{ display: "block", width: "100%", height: "auto" }}>
       <circle cx="200" cy="200" r="198" fill={vinyl} />
       {grooves ? <Grooves grooves={grooves} n={grooves.length} tone={(g) => CUT[g.hue]} /> : lay(PER_RECORD).at.map(({ r }) => <circle key={r} cx="200" cy="200" r={r} stroke={ghost} strokeWidth="1.9" strokeLinecap="round" strokeDasharray="0.01 5.2" />)}
-      <path d={LIGHT} fill="#fff" opacity="0.075" />
       <circle cx="200" cy="200" r="60" fill="var(--paper)" />{children}
     </svg>
   );
@@ -480,7 +473,6 @@ export function Disc({ grooves, gold = NONE, cutting = false, hush = false, fres
     <>
       <span ref={face} className="rc-face" data-drifts={drifts ? "" : undefined}>
         {gilt && !gilds ? null : <span className="rc-spin"><Vinyl n={unread ?? n} /><Cut grooves={settled} n={n} now={full && phase === "on" ? undefined : top?.hue} />{unread ?? (stands ? n : 0) ? <Unread n={unread ?? n} /> : null}</span>}
-        <svg className="rc-layer" viewBox={VIEW} aria-hidden="true"><path d={LIGHT} fill="#fff" opacity="0.075" /></svg>
         {/* on one with nothing on it yet these are all there is to see going round, so there they do */}
         {full || on || unread !== null ? null : <span className={n ? "rc-layer" : "rc-spin"}><svg className="rc-layer rc-next" viewBox={VIEW} aria-hidden="true"><circle cx="200" cy="200" r={next} fill="none" stroke={onPress ? "var(--go)" : "var(--cut-cream)"} strokeWidth="3.8" strokeLinecap="round" strokeDasharray={`0.01 ${((2 * Math.PI * next) / ringDots(next)).toFixed(3)}`} /></svg></span>}
         {(phase === "on" && plays) || cuts === "on" ? <i className="rc-shock" style={css({ "--r": r / 200 })} aria-hidden="true" /> : null}

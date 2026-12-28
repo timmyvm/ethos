@@ -66,7 +66,7 @@ function useForce(stripes: number) {
     const before = wore.current;
     wore.current = stripes;
     if (stripes <= before || still()) return;
-    him.current?.animate([{ transform: "none" }, { transform: "scale(1.07, 0.92)", offset: 0.16 }, { transform: "scale(0.955, 1.065)", offset: 0.42 }, { transform: "scale(1.02, 0.98)", offset: 0.72 }, { transform: "none" }], { duration: 560, easing: "ease-out" });
+    him.current?.animate([{ transform: "none" }, { transform: "scale(1.02)", offset: 0.45 }, { transform: "none" }], { duration: 280, easing: "ease-out" });
   }, [stripes]);
   return him;
 }
@@ -95,7 +95,7 @@ function Beside({ stripes, hollow, named = [], pose }: Tailed) {
   const demos = useRef<DemosHandle>(null);
   const [size, setSize] = useState(186);
   useLayoutEffect(() => { if (him.current) setSize(him.current.offsetWidth); }, [him, w, h]);
-  const k = size / 186;
+  const k = size / 140;
   const feet = Math.round(h - 40 * k);
   const cx = 12 + size / 2;
   const lies = useMemo(() => side(w, feet - 13 * k, k, cx, 0, weave(stripes, hollow)), [w, feet, k, cx, stripes, hollow]);
@@ -105,7 +105,7 @@ function Beside({ stripes, hollow, named = [], pose }: Tailed) {
       <span className="bare" data-on="" style={{ top: feet }} aria-hidden="true" />
       <BigTail grows days={stripes} hollow={hollow} w={w} feet={feet - 13 * k} k={k} cx={cx} onCrest={crest} />
       <Days named={named} lies={lies} />
-      <div ref={him} style={{ position: "absolute", left: 12, top: feet - size * (430 / 420), width: "min(186px, 23cqh)", transformOrigin: FEET, zIndex: 2 }}><Demos ref={demos} pose={pose} days={-1} size="100%" /></div>
+      <div ref={him} style={{ position: "absolute", left: 12, top: feet - size * (430 / 420), width: "min(140px, 18cqh)", transformOrigin: FEET, zIndex: 2 }}><Demos ref={demos} pose={pose} days={-1} size="100%" /></div>
     </div>
   );
 }
@@ -118,7 +118,7 @@ function Inside({ stripes, of = stripes, hollow, named = [], pose, comes }: Tail
   const feet = Math.round(h - Math.min(40, h * 0.09));
   const lay = useMemo(() => wound(of, w, feet, feet - 14, hollow), [of, w, feet, hollow]);
   const crest = useCrest(demos);
-  const size = (lay.him * 420) / 428;
+  const size = Math.min(140, (lay.him * 420) / 428);
   const looked = useRef(0);
   const follow = useCallback((x: number, y: number) => {
     const now = performance.now();

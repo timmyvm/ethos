@@ -92,9 +92,9 @@ describe("every pose", () => {
     expect(mouths.sort()).toEqual(["flat", "o", "open", "smile", "smirk"]);
   });
 
-  it("carries props of its own hand: the stopwatch is round and blue, and never a kitchen clock", () => {
+  it("carries props of its own hand: the stopwatch is round and charcoal, and never a kitchen clock", () => {
     const watch = demosSvg("clock", "t");
-    expect(watch).toMatch(/<circle r="55" fill="#2B66FF"\/>/);
+    expect(watch).toMatch(/<circle r="55" fill="#3a3633"\/>/);
     expect(count(watch, /class="d-hand"/g), "one hand").toBe(1);
   });
 });
@@ -145,7 +145,7 @@ describe("what he has on", () => {
     for (const props of [{ bare: true }, { crop: "bust" as const }, { crop: "head" as const }, { line: 0.02 }]) expect(html_(props), JSON.stringify(props)).not.toContain(WEAR.wear_hat.on);
   });
   it("has the lead of the pair he has on", () => {
-    expect(all("unplugged", [])).toContain('class="d-lead" d="M60 176C46 300 88 402 196 402C262 402 296 388 312 360" fill="none" stroke="#1C49C4"');
+    expect(all("unplugged", [])).toContain('class="d-lead" d="M60 176C46 300 88 402 196 402C262 402 296 388 312 360" fill="none" stroke="#201e1d"');
     expect(all("unplugged", ["wear_phones"])).toContain(`stroke="${WEAR.wear_phones.lead}"`);
   });
 });

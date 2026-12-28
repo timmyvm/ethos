@@ -5,15 +5,15 @@
  *
  * Demos is on it from the first line to the last. For a line on its own he
  * stands on the key, as big as the room his words leave him, and goes down and
- * comes up with it. When there is something to answer he goes and leans on it, a
- * paw over its edge, the way he leans on the record. What he says is the heading of
+ * comes up with it. When there is something to answer he goes and leans on it,
+ * clipped behind the card. What he says is the heading of
  * the screen and starts at one height on every screen. The first thing he asks he
  * says, word by word; after that a question is simply there (`whole`), and only what
  * he answers is said.
  *
  * From one question to the next nobody waits. What was there sets out to the left, and
  * 80ms after it what comes is on its way in from the right: there is nothing between them
- * for a frame or two, and he, his paw, the line at the top and the key are there the whole
+ * for a frame or two, and he, the line at the top and the key are there the whole
  * time. Going back it is the other way about.
  *
  * He answers what they say. The question draws in to one grey line at the top, and
@@ -44,18 +44,6 @@ import { BackIcon } from "./icons";
 import { PITCHED } from "./Pitch";
 import { still } from "./still";
 import { BIG, stageOf, type Place, type Room } from "@/lib/walk-stage";
-
-/** His forearm over the edge of what he leans on, and the paw at the end of it: the one he has on the record (components/record/Disc.tsx), in his own space. */
-function Paw({ sudden, style }: { sudden: boolean; style: CSSProperties }) {
-  return (
-    <svg className="walk-paw" viewBox="-8 -60 420 120" data-sudden={sudden ? "" : undefined} style={style} aria-hidden="true" fill="none" strokeLinecap="round">
-      <ellipse cx="75" cy="5" rx="42" ry="26" fill="var(--demos-dark-lo, #561A10)" />
-      <path d="M117 -29Q103 -14 84 -4" stroke="var(--demos-dark, #6E2518)" strokeWidth="35" />
-      <ellipse cx="72.5" cy="0" rx="41" ry="25.5" fill="var(--demos-dark, #6E2518)" />
-      <path d="M58 9V21M81 10V22" stroke="var(--demos-dark-lo, #561A10)" strokeWidth="7" />
-    </svg>
-  );
-}
 
 export interface WalkStep {
   id: string;
@@ -361,8 +349,6 @@ export function Walk({ step, beat = 0, way: sent, halves = false, onNext, onBack
           </div>
         ) : null}
         {gone && gone.step.id !== shown.id ? [scene(gone.step, gone), scene(shown, null)] : [scene(shown, null)]}
-        {/* one paw over the edge of it, as on the record */}
-        {behind && room && shown.body && shown.pose !== "speak" && shown.pose !== "pleased" ? <Paw sudden={sudden} style={{ left: at.him.x, top: at.edge, width: at.lean, "--late": `${late}ms` } as CSSProperties} /> : null}
       </div>
       <div ref={shelf} className="shelf relative flex flex-col" data-ruled={under ? "" : undefined} style={{ flex: "none", gap: 8 }}>
         {!middle && shown.note ? <p key={shown.id} className="tip rise" style={{ paddingBottom: 10, fontSize: 16, lineHeight: "23px", "--i": 9 } as CSSProperties}>{shown.note}</p> : null}

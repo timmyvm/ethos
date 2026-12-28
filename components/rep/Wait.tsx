@@ -91,11 +91,11 @@ export function Wait({ title, says, aloud, words = null, coming = false, levels,
         <Stage
           ref={perch}
           className="wait-stage"
-          at="end"
+          at="off"
           room={under ? "under" : alone ? "alone" : ""}
-          big={alone || under}
           pose={pose}
           him={him}
+          showHim={false}
           line={line}
           seconds={seconds}
           end={seconds}

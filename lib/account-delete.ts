@@ -184,21 +184,14 @@ export async function deleteAccountEverything(db: SupabaseClient, userId: string
     );
   }
 
-  const paths = read.paths;
-  for (let i = 0; i < paths.length; i += 100) {
-    const { error } = await db.storage
-      .from("audio")
-      .remove(paths.slice(i, i + 100));
-    if (error) {
-      console.error("account delete: audio removal failed", error.message);
-      return fail(
-        502,
-        cancelled > 0
-          ? "Your plan is cancelled, but your audio didn’t delete. Nothing else was touched; try again."
-          : "Couldn’t delete your audio. Nothing else was touched; try again."
-      );
-    }
-  }
+  const goneAudio = await removeAudio(db, read.paths, cancelled);
+  if (goneAudio) return goneAudio;
+  /* An upload that finished after the first read wrote a path the first list did not have. Read again, and take that audio too, before the rows go. */
+  const again = await readAccountRecordings(db, userId);
+  if (!again.ok) return fail(502, cancelled > 0 ? "Your plan is cancelled, but your recordings didn’t load, so nothing else was deleted. Try again in a minute." : "Your recordings didn’t load, so nothing was deleted. Try again in a minute.");
+  const extra = again.paths.filter((p) => !read.paths.includes(p));
+  const goneExtra = await removeAudio(db, extra, cancelled);
+  if (goneExtra) return goneExtra;
 
   // `u:<id>` and `checkout:u:<id>` alike; a uuid holds no LIKE wildcard.
   await db.from("rate_limits").delete().like("subject", `%u:${userId}`);
@@ -214,6 +207,13 @@ export async function deleteAccountEverything(db: SupabaseClient, userId: string
   // deletion never leaves an account whose Apple sign-in was revoked.
   await revokeApple(db, userId);
 
+  /* One last read: a save that landed while Apple was being told still has a path on its row. */
+  const last = await readAccountRecordings(db, userId);
+  if (!last.ok) return fail(502, accountLeft);
+  const leftover = last.paths.filter((p) => !read.paths.includes(p) && !extra.includes(p));
+  const goneLast = await removeAudio(db, leftover, cancelled);
+  if (goneLast) return goneLast;
+
   const del = await db.auth.admin.deleteUser(userId);
   if (del.error) {
     console.error("account delete: auth deletion failed", del.error.message);
@@ -221,6 +221,24 @@ export async function deleteAccountEverything(db: SupabaseClient, userId: string
   }
 
   return { ok: true };
+}
+
+/** Storage objects for these paths, a hundred at a time. Null when they went. */
+async function removeAudio(db: SupabaseClient, paths: string[], cancelled: number): Promise<AccountDeletion | null> {
+  for (let i = 0; i < paths.length; i += 100) {
+    const { error } = await db.storage.from("audio").remove(paths.slice(i, i + 100));
+    if (error) {
+      console.error("account delete: audio removal failed", error.message);
+      return {
+        ok: false,
+        status: 502,
+        error: cancelled > 0
+          ? "Your plan is cancelled, but your audio didn’t delete. Nothing else was touched; try again."
+          : "Couldn’t delete your audio. Nothing else was touched; try again.",
+      };
+    }
+  }
+  return null;
 }
 
 /**

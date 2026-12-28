@@ -7,15 +7,16 @@
  * so that a whole line is what was seen, and lifts.
  *
  * Somebody who has looked at nothing for `SPLASH_LATE_MS` has waited already: in a
- * browser's tab they are given the page and not this. In an app that was opened it is
- * the way in however long that took.
+ * browser's tab they are given the page and not this. A stylesheet a quarter of a
+ * second behind still paints inside that, on a production build as on the dev server.
+ * In an app that was opened it is the way in however long that took.
  *
  * The cap is how long the splash will wait for Today's numbers (#508) and the fonts:
  * past it, it lifts onto whatever is there. It sits under the CSS fallback (2.6 s) so
  * the two never race. Lifting takes `SPLASH_LIFT_MS`, and lib/walk-boot.ts, which lifts
  * it off a page the server drew, takes as long.
  */
-export const SPLASH_LATE_MS = 500;
+export const SPLASH_LATE_MS = 700;
 export const SPLASH_REST_MS = 120;
 export const SPLASH_WAIT_CAP_MS = 2500;
 export const SPLASH_LIFT_MS = 360;

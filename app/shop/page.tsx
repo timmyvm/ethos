@@ -173,6 +173,7 @@ export default function ShopPage() {
     const before = since ?? timesBought(first.data, item);
     const res = await spendCoins(reasonFor(item), item.price).catch(() => ({ ok: false, detail: "" }));
     if (res.ok) return null;
+    if (res.detail === "already owned") { setLedger(first.data); return "had"; }
     const short = res.detail === "not enough coins";
     /* The answer can be lost after the server has done it, so what it has written down is read before anybody is told their coins are untouched. */
     const rows = short ? null : await readable(fetchWholeLedger);

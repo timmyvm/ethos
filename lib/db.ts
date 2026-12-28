@@ -430,6 +430,15 @@ export async function saveRep(params: {
   const { audio, filename, transcript, metrics, tier1, anchors, coach } =
     params;
 
+  /* The account can go while this take is still being scored. A row with no owner left is audio nobody can find again. */
+  if (params.userId) {
+    const found = await db.auth.admin.getUserById(params.userId);
+    if (!found.data?.user) {
+      if (params.audioPath) await db.storage.from("audio").remove([params.audioPath]);
+      return null;
+    }
+  }
+
   const audioPath =
     params.audioPath !== undefined ? params.audioPath : await uploadRepAudio(audio, filename);
 
@@ -517,7 +526,20 @@ export async function saveRep(params: {
     const first = await findRepByClientId(params.userId, params.clientId);
     return first ? { id: first, audioPath: null, duplicate: true } : null;
   }
-  if (error || !data) return null;
+  if (error || !data) {
+    /* The insert failed: the audio is stored nowhere, unless a unique race already took it back. */
+    if (audioPath) await db.storage.from("audio").remove([audioPath]).catch(() => {});
+    return null;
+  }
+
+  /* The account can go between the check above and this row. The cascade takes the row; the audio has to go by hand. */
+  if (params.userId) {
+    const still = await db.auth.admin.getUserById(params.userId);
+    if (!still.data?.user) {
+      if (audioPath) await db.storage.from("audio").remove([audioPath]).catch(() => {});
+      return null;
+    }
+  }
 
   // The lexicon row and the XP each hang off the stored row and not off
   // each other, so they are written side by side (#472).

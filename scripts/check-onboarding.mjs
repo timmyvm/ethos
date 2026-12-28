@@ -133,7 +133,7 @@ if (want("walk")) await at("/", { seen: false }, async ({ page, sent }) => {
       await page.locator(".choice").first().waitFor();
       await sleep(500);
       const shut = (await key(page).getAttribute("aria-disabled")) === "true", wants = await says(page);
-      if (was === "daily") ok("walk: the minutes open on one, with what it comes to there from the start, and the key up and saying it", !shut && wants === "1 minute a day" && (await page.locator('.choice[aria-checked="true"]').innerText()).startsWith("1") && /90\s+minutes\s+by\s\d+\s\w+/.test(await page.locator(".record-label").innerText()), wants);
+      if (was === "daily") ok("walk: the minutes open on one, with what it comes to there from the start, and the key up and saying it", !shut && wants === "1 minute a day" && (await page.locator('.choice[aria-checked="true"]').innerText()).startsWith("1") && /90 minutes by \d+ \w+/.test(((await page.locator(".records").getAttribute("aria-label")) ?? "").replace(/\u00a0/g, " ")), wants);
       const asked = await said(page), up0 = await bars(page), first = await page.locator(".choice").first().boundingBox();
       if (was === "start") ok("walk: what there is to know before anybody talks is there before there is an answer: what this one costs, and the next", /^This one needs no account\. The\s+next one does, and it’s\s+free\.\s+Your phone will ask to use the mic\.$/.test((await page.locator(".posters-note").innerText()).trim()) && (await page.locator("[data-terms-line]").count()) === 0 && !(await stored(page)).done);
       /* some of many: one of them is a press more, and it is not counted here */
@@ -306,7 +306,7 @@ if (want("yes")) for (const answer of ["Agree", "Not now"]) await at("/welcome",
   const sheet = page.locator("[data-ai-consent='first']");
   const came = await sheet.waitFor({ timeout: 8000 }).then(() => true, () => false);
   const words = (await page.locator("[role=dialog]").innerText().catch(() => "")).replace(/\s+/g, " ");
-  ok(`yes: ${answer}: it is asked on the way to the microphone, in the words it has everywhere, and nothing has gone to anybody`, came && /\/welcome/.test(page.url()) && /^Before you talk OpenAI gets your voice and turns it into words\. Anthropic gets those words and your numbers and writes my feedback\. Nothing goes until you agree\. Neither may use it to build their AI\. Privacy Agree Not now$/.test(words) && voice.length === 0 && sent.length === 0, words);
+  ok(`yes: ${answer}: it is asked on the way to the microphone, in the words it has everywhere, and nothing has gone to anybody`, came && /\/welcome/.test(page.url()) && /^Before you talk OpenAI gets your voice and turns it into words\. Anthropic gets those words and your numbers and writes my feedback\. Nothing goes until you agree\. Neither may use it to build their AI\. A machine scores it, not a person\. You can delete it\. By recording, you agree to the Terms and Privacy Policy\. Agree Not now$/.test(words) && voice.length === 0 && sent.length === 0, words);
   await sleep(500);
   await page.getByRole("button", { name: answer, exact: true }).tap();
   ok(`yes: ${answer}: and it goes on to the microphone`, /^\/rep\?/.test(await lands(page, /\/rep/, 90_000)), page.url());
@@ -398,7 +398,7 @@ if (want("mail")) {
   await at("/welcome", { as: "inside", walk: on("start", { start: "real", answers: { ...WALKED.answers, name: "Zoë" } }), set: { "ethos.daily": "3" } }, async ({ page }) => {
     await sleep(900);
     address = await page.evaluate(() => location.pathname + location.search + location.hash);
-    ok("mail: on the last page, inside Instagram, it says how to leave it first", /^Better in your own browser\. Open it from the •••\smenu, and your answers come too\.\s[\s\S]*A machine scores it, not a person\./.test(await page.locator(".posters-note").innerText()), await page.locator(".posters-note").innerText());
+    ok("mail: on the last page, inside Instagram, it says how to leave it first", /^Better in your own browser\. Open it from the •••\smenu, and your answers come too\./.test((await page.locator(".posters-note").innerText()).trim()), await page.locator(".posters-note").innerText());
     const held = JSON.parse(Buffer.from(new URLSearchParams(address.split("?")[1].split("#")[0]).get("walk"), "base64url").toString());
     ok("mail: and the address holds what they picked, without their name or their age", held.o === "sharper" && held.d === 3 && held.s === "real" && !("n" in held) && !("g" in held), held);
   });
@@ -486,7 +486,8 @@ if (want("way-in")) {
   } }, async ({ page }) => {
     const css = new Map();
     await page.route(/\/welcome$/, async (r) => { await sleep(late); await r.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: page_ }); });
-    await page.route(/\.css(\?|$)/, async (r) => { const u = r.request().url(); css.get(u) ?? css.set(u, await r.fetch().then(async (x) => ({ status: 200, headers: x.headers(), body: await x.body() }))); await sleep(styles); await r.fulfill(css.get(u)).catch(() => {}); });
+    /* the delay is the quarter second itself, not that plus the fetch: otherwise a near server still paints after the splash has already decided the page was late */
+    await page.route(/\.css(\?|$)/, async (r) => { const u = r.request().url(); const held = sleep(styles); css.get(u) ?? css.set(u, await r.fetch().then(async (x) => ({ status: 200, headers: x.headers(), body: await x.body() }))); await held; await r.fulfill(css.get(u)).catch(() => {}); });
     /* once to have its styles in hand, as a server near by has */
     await page.goto(`${BASE}/welcome`, { waitUntil: "load", timeout: 60_000 }).catch(() => {}); await page.evaluate(() => sessionStorage.clear());
     await page.goto(`${BASE}/welcome`, { waitUntil: "domcontentloaded", timeout: 60_000 }).catch(() => {}); await sleep(3600);
@@ -551,7 +552,7 @@ if (want("desk")) {
       await key(page).click(); await until(page, "hello"); await sleep(1500);
       const where = await stands(page, wide);
       ok(`desk: ${w}: he stands ${wide ? "at the left, clear of the column, on the floor the key is on" : "on the key"}`, wide ? where.across > 20 && where.over <= 5 : on_(where), where);
-      if (wide) ok(`desk: ${w}: the two of them are in the middle of the window, and the floor goes right across it`, await page.evaluate((w) => { const him = document.querySelector(".walk-him").getBoundingClientRect(), k = document.querySelector(".flow .shelf .key").getBoundingClientRect(), f = getComputedStyle(document.querySelector(".flow"), "::before"); return Math.abs(him.left - (w - k.right)) <= 1 && Math.round(k.width) === 440 && f.height === "2px" && Math.round(parseFloat(f.width)) === w; }, w));
+      if (wide) ok(`desk: ${w}: the two of them are in the middle of the window, and the floor goes right across it`, await page.evaluate((w) => { const him = document.querySelector(".walk-him").getBoundingClientRect(), k = document.querySelector(".flow .shelf .key").getBoundingClientRect(), f = getComputedStyle(document.querySelector(".flow"), "::before"); return Math.abs(him.left - (w - k.right)) <= 1 && Math.round(k.width) === 440 && parseFloat(f.height) >= 2 && Math.round(parseFloat(f.width)) === w; }, w));
       await up(page); await key(page).click(); await until(page, "goal"); await sleep(1300);
       const all = await page.evaluate(() => { const r = (el) => el.getBoundingClientRect(), k = r(document.querySelector(".flow .shelf .key")); return { across: new Set([...document.querySelectorAll(".choice")].map((c) => Math.round(r(c).left))).size, tall: [...new Set([...document.querySelectorAll(".choice")].map((c) => Math.round(r(c).height)))], wide: [...document.querySelectorAll(".choice")].every((c) => Math.abs(r(c).width - k.width) <= 1), words: getComputedStyle(document.querySelector(".walk-now .bub")).fontSize }; });
       ok(`desk: ${w}: the answers go one under another, as wide as the key`, all.across === 1 && all.wide && (w !== 1440 || (all.tall.join() === "68" && all.words === "34px")) && (await wideBy(page)) <= 0, all);

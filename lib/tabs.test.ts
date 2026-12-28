@@ -103,6 +103,9 @@ describe("the tab bar is one list", () => {
     expect(tabIndexFor("/games")).toBe(TAB_HREFS.indexOf("/games"));
     const nav = readFileSync("components/Nav.tsx", "utf8");
     expect(nav.match(/tabIndexFor\(path\)/g)?.length, "Nav resolves the lit tab in one place").toBe(1);
+    /* the built 404 is one page: lighting the tab of the address that missed it is a hydration error */
+    expect(nav).toMatch(/data-nowhere/);
+    expect(readFileSync("app/not-found.tsx", "utf8")).toMatch(/data-nowhere/);
     /* all fifteen lessons are under the record on Today */
     expect(tabIndexFor("/lessons")).toBe(0);
   });

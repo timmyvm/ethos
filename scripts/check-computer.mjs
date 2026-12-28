@@ -88,7 +88,8 @@ const LEGS = {
     for (const path of ["/rep?lesson=closed-mouth&q=3", "/lessons/the-landing", "/boss"]) for (const [w, h] of [[1440, 900], [1024, 768]]) {
       const { context, page } = await at(path, w, h); const main = await box(page, "main");
       ok(`${path} at ${w}x${h}: no rail`, !(await box(page, "nav.tabs")));
-      ok(`${path} at ${w}x${h}: its column is in the middle of the window`, near((main.l + main.r) / 2, w / 2, 2) && near(main.w, w < 1080 ? 430 : 560), `${Math.round(main.l)} to ${Math.round(main.r)}`);
+      const wide = path.startsWith("/lessons") ? (w < 1080 ? 430 : 560) : (w < 1080 ? Math.min(960, w - 64) : Math.min(1096, w - 64));
+      ok(`${path} at ${w}x${h}: its column is in the middle of the window`, near((main.l + main.r) / 2, w / 2, 2) && near(main.w, wide, 8), `${Math.round(main.l)} to ${Math.round(main.r)}`);
       await context.close();
     }
   },

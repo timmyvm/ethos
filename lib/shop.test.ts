@@ -193,6 +193,17 @@ describe("the server's catalog", () => {
     expect(body).not.toMatch(/values \([^)]*p_amount/i);
   });
 
+  it("refuses a second purchase of a picture or a thing to wear, and still sells a day off again (0046)", () => {
+    const next = bare(read("0046_owned_once"));
+    const body = next.match(/create or replace function public\.spend_coins\([\s\S]*?\$\$;/i)?.[0] ?? "";
+    expect(body).toMatch(/shop:streak_freeze/);
+    expect(body).toMatch(/already owned/);
+    expect(body.indexOf("for update")).toBeLessThan(body.indexOf("already owned"));
+    expect(body.indexOf("already owned")).toBeLessThan(body.indexOf("insert into public.coin_ledger"));
+    expect(next).toMatch(/grant execute on function public\.spend_coins\(text, integer\) to authenticated;/i);
+    expect(read("0046_owned_once")).not.toMatch(/drop|delete/i);
+  });
+
   it("lets a signed-in session spend, anonymous-first ones included, and never the anon key", () => {
     expect(code).toMatch(/revoke all on function public\.spend_coins\(text, integer\) from public, anon;/i);
     expect(code).toMatch(/grant execute on function public\.spend_coins\(text, integer\) to authenticated;/i);

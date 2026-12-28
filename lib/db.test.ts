@@ -18,10 +18,16 @@ let repAnswer: ((row: Record<string, unknown>) => typeof repInsert) | null = nul
 let existing: { id: string } | null = null;
 /** What GoTrue answers for a token. */
 let getUser: () => Promise<unknown> = async () => ({ data: { user: null }, error: null });
+/** How many times the account has been asked for. A test can make a later ask find nobody. */
+let askedUser = 0;
+let userGoneAfter = Infinity;
 
 function fakeClient() {
   return {
-    auth: { getUser: () => getUser() },
+    auth: { getUser: () => getUser(), admin: { getUserById: async (id: string) => {
+      askedUser += 1;
+      return askedUser > userGoneAfter ? { data: { user: null }, error: null } : { data: { user: { id } }, error: null };
+    } } },
     storage: {
       from: () => ({
         upload: async () => ({ error: null }),
@@ -92,6 +98,8 @@ beforeEach(() => {
   repInsert = { data: { id: "rep-1" }, error: null };
   repAnswer = null;
   existing = null;
+  askedUser = 0;
+  userGoneAfter = Infinity;
 });
 
 /*
@@ -128,6 +136,13 @@ describe("saveRep, a take of no stars", () => {
 });
 
 describe("saveRep", () => {
+  it("takes the audio back when the account goes after the row is written", async () => {
+    userGoneAfter = 1;
+    const saved = await saveRep(params({ audioPath: "reps/late.webm" }));
+    expect(saved).toBeNull();
+    expect(removed).toContain("reps/late.webm");
+  });
+
   it("dates the recording and its XP at the time it was spoken", async () => {
     const at = "2026-10-20T12:50:00.000Z";
     await saveRep(params({ createdAt: at }));

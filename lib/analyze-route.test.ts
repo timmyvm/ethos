@@ -15,6 +15,7 @@ vi.mock("@/lib/db", () => {
   removeRepAudio: vi.fn(async () => {}),
   findRepByClientId: vi.fn(async () => null),
   getUserFromAuthHeader,
+  supabaseAdmin: vi.fn(() => null),
   // The route reads the four-way answer; tests that set a user through
   // getUserFromAuthHeader get it as "user" here.
   resolveAuthHeader: vi.fn(async (h: string | null) => {

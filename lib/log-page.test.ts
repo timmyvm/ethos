@@ -57,7 +57,7 @@ describe("the top of the Log", () => {
   /* All three judges: the colours looked as if they meant something, and nobody could say what. */
   it("is one ink: dark for the one the number is about, gold for their best, and no colour of a skill anywhere in it", () => {
     const css = readFileSync("app/globals.css", "utf8");
-    expect(css).toMatch(/\.log-line \.line > i\[data-up\] \{ background: var\(--voice-2\); \}/);
+    expect(css).toMatch(/\.log-line \.line > i\[data-up\] \{ background: var\(--ink-2\); \}/);
     expect(css).toMatch(/\.log-line \.line > i\[data-up\]\[data-best\] \{ background: var\(--gold\); \}/);
     expect(css).toMatch(/\.log-line \.line > i\[data-this\]:not\(\[data-best\]\) \{ background: var\(--ink\) !important; \}/);
     for (const f of ["components/log/LogTop.tsx", "components/log/LogSides.tsx"]) expect(readFileSync(f, "utf8")).not.toMatch(/var\(--(?:pink|blue|amber|teal|violet)\)/);

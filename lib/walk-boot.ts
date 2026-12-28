@@ -93,7 +93,28 @@ export const walkBootScript = `
     }
   }
   root.setAttribute('data-walk', due ? 'landing' : 'resume');
-  if (!due) return;
+  if (!due) {
+    /* Somebody who has finished and has a record is on Today. Waiting for React left the phone blank. */
+    try {
+      var kept = JSON.parse(S.getItem(${JSON.stringify(ONBOARDING_KEY)}) || 'null');
+      var young = S.getItem(${JSON.stringify(UNDER_AGE_KEY)}) === '1';
+      var account = false;
+      for (var a = 0; a < S.length; a++) {
+        var key = S.key(a) || '';
+        if (!/^sb-.+-auth-token$/.test(key)) continue;
+        try {
+          var sess = JSON.parse(S.getItem(key) || 'null');
+          if (sess && typeof sess.access_token === 'string' && sess.user && sess.user.is_anonymous !== true) account = true;
+        } catch (e) {}
+      }
+      var scored = !!S.getItem('ethos.first.scored');
+      if (!young && kept && kept.done === true && (account || scored)) {
+        location.replace('/');
+        return;
+      }
+    } catch (e) {}
+    return;
+  }
   for (var i = 0; i < S.length; i++) {
     var k = S.key(i) || '';
     if (!/^sb-.+-auth-token$/.test(k)) continue;

@@ -131,7 +131,9 @@ export function Nav() {
 
   /* on its way off it is still at the tab they left */
   const [lastTab, setLastTab] = useState(-1);
-  const current = hidden ? lastTab : tabIndexFor(path);
+  /* The built 404 is one page for every address, drawn with no tab lit. The address the phone asked for would light one, and React throws the page away for the difference. */
+  const nowhere = typeof document !== "undefined" && !!document.querySelector("[data-nowhere]");
+  const current = hidden ? lastTab : nowhere ? -1 : tabIndexFor(path);
   if (current !== lastTab) setLastTab(current);
   /*
    * A tab is chosen the moment it is pressed, whatever its page is doing: the light is on it and the bar under

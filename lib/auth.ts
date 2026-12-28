@@ -1371,6 +1371,9 @@ export async function deleteAccount({ plan = false }: { plan?: boolean } = {}): 
     if (unread && !sessionOver(unread)) return { ok: false, error: "Ethos didn’t answer. Nothing was deleted; try again." };
     return { ok: false, error: "You’re signed out, so nothing was deleted. Sign in, then try again." };
   }
+  /* and one that is on its way from this phone would land after the account was gone, with nobody left to find its audio */
+  const { stillTheOutbox } = await import("./rep-outbox");
+  const over = await stillTheOutbox();
   let res: Response;
   try {
     res = await fetch("/api/account", {
@@ -1378,6 +1381,7 @@ export async function deleteAccount({ plan = false }: { plan?: boolean } = {}): 
       headers: { Authorization: `Bearer ${token}` },
     });
   } catch {
+    over();
     return {
       ok: false,
       error: plan
@@ -1389,6 +1393,7 @@ export async function deleteAccount({ plan = false }: { plan?: boolean } = {}): 
     error?: string;
   } | null;
   if (!res.ok) {
+    over();
     return {
       ok: false,
       error: body?.error ?? (plan ? `That didn’t go through. ${PLAN_MAY_HAVE_ENDED}` : "That didn’t go through. Nothing was deleted."),
@@ -1397,6 +1402,7 @@ export async function deleteAccount({ plan = false }: { plan?: boolean } = {}): 
   await endSession(db);
   /* The server's side is gone, so the phone is emptied to match. */
   await endWith(data.session!.user.id, emptyDevice);
+  over();
   return { ok: true };
 }
 

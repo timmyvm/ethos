@@ -2863,8 +2863,9 @@ button.tr-disc { --depth: 7px; --face: var(--go); --on-label: #fff; --label-face
   /* a dot is one nobody has made yet. It has as much room as a bar and is not as wide as one. */
   .log-line .line > i:not([data-up]) { background: var(--off); border-radius: 0; clip-path: circle(2.8px at 50% calc(100% - 3px)); }
   /* One ink. The one the number is about is dark, and the rest are the same ink at rest; the best is gold, whether it is that one or not. */
-  .log-line .line > i[data-up] { background: var(--voice-2); }
-  @media (prefers-contrast: more) { .log-line .line > i[data-up] { background: var(--ink-3); } }
+  .log-line .line > i[data-up] { background: var(--ink-2); }
+  :root[data-theme="dark"] .log-line .line > i[data-up], [data-dark] .log-line .line > i[data-up] { background: var(--voice-2); }
+  @media (prefers-contrast: more) { .log-line .line > i[data-up] { background: var(--ink); } }
   .log-line .line > i[data-up][data-best] { background: var(--gold); }
   .log-line .line > i[data-this]:not([data-best]) { background: var(--ink) !important; }
   /* under a thumb, or left there, it stands 4 taller: up at once, and the last one goes down behind it */
@@ -4049,6 +4050,20 @@ button.tr-disc { --depth: 7px; --face: var(--go); --on-label: #fff; --label-face
   .flow:not([data-room]) .says-top[data-fits] .topic > .keeps > span:not(.cut-words) { max-width: calc(400px * var(--k)); }
 }
 @media (min-width: 1080px) and (min-height: 700px) and (max-height: 760px) { .flow:not([data-room]) .says-top[data-fits] { --k: 0.7; } }
+/* The recorder, a result and the boss use the window. A phone keeps its own column. */
+@media (min-width: 900px) {
+  :is([data-page], .last-page, .last-place) > :is(.flow:is(:has(> .desk), [data-results], [data-boss]):not([data-wide]), main[data-stored]) { --wide: min(960px, calc(100vw - var(--beside) - 64px)); }
+  .flow[data-boss] .boss-title { max-width: none; }
+}
+@media (min-width: 1080px) {
+  :is([data-page], .last-page, .last-place) > :is(.flow:is(:has(> .desk), [data-results], [data-boss]):not([data-wide]), main[data-stored]) { --wide: var(--room); --app: var(--room); }
+  /* he is drawn from --tall, not --him: a laptop stage has the room a phone does not */
+  .flow:has(> .desk):not([data-wide]) .stage-him,
+  .flow:has(> .desk):not([data-wide]) .stage-him[data-at="middle"] { --tall: min(320px, 42dvh, 100cqh - var(--base) - 18px); }
+  .flow[data-boss] .boss-room { --tall: min(72dvh, 640px); }
+  .flow[data-results] .score-stage { --him: min(320px, 40dvh); }
+  .flow[data-results] .score-him { --him: min(320px, 40dvh); }
+}
 @keyframes rail-in { from { transform: translateX(-100%); } }
 @keyframes rail-out { to { transform: translateX(-100%); } }
 @keyframes dialog-in { from { opacity: 0; transform: translateY(14px) scale(0.97); } }

@@ -1890,6 +1890,12 @@ The build had a critic and a fix round of 16 items. It passed 2478 tests and the
 
 983. 2026-12-25 · **Small words** · "I’ll keep trying", because it does (#973). A lesson that ends on a recording that also won a badge is said after the badge ("And “The crutch” is done."). "More clean pauses" says what a clean one is. "What made 746" waits for the 746. The badge for under three is "Barely an um".
 
+984. 2026-12-28 · **The recorder, a result and the boss use the laptop’s room** · they were a phone’s column in a wide window. From 1080 they take `--room`. Phone layouts stay. DESIGN.md said every other flow stays 560; this breaks that for these three.
+
+985. 2026-12-28 · **The way in waits 700 ms** · a production first paint with its styles a quarter of a second behind landed at 511 ms, and the splash was taken off after 8 of its 48 bars. 700 ms still leaves a page whose styles are 900 ms behind with none of it.
+
+986. 2026-12-28 · **A missing address under a tab lights no tab** · the built 404 is one page, drawn with nothing lit. `/settings/nope` then lit You on the phone and React threw the page out. The 404 marks itself, and the bar leaves every tab dark.
+
 ## Open queue (research-once, decide, move up)
 - **From the Apple HIG pass (#440 to #448), Timothy's calls.** Each touches a call already logged, needs an account only he has, or is a taste decision; none is built.
   - ~~Sign in with Apple beside Google~~: **BUILT 14 Dec (#705)**, in the app only, above Google. Timothy, 11 Nov, "ill add a sign in with apple once we move to native".

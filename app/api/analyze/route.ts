@@ -49,6 +49,7 @@ import {
   readMeterState,
   removeRepAudio,
   saveRep,
+  supabaseAdmin,
   swapMeterState,
   uploadRepAudio,
 } from "@/lib/db";
@@ -665,7 +666,15 @@ async function handleTake(
    * (Whisper down, the mic barely heard, a failed save) has it taken
    * back out when the slot is settled.
    */
-  if (userId) spend.audio = uploadRepAudio(audio, filename).catch(() => null);
+  if (userId) {
+    /* An account that is already gone must not get a new object in the bucket. */
+    const admin = supabaseAdmin();
+    const still = admin ? await admin.auth.admin.getUserById(userId).catch(() => null) : null;
+    if (admin && !still?.data?.user) {
+      return NextResponse.json({ error: "You’re signed out. Sign in, then try again." }, { status: 401 });
+    }
+    spend.audio = uploadRepAudio(audio, filename).catch(() => null);
+  }
 
   emit({ stage: "transcribing" });
   clock.mark("gateEnd");

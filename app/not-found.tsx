@@ -9,7 +9,7 @@ import { StandsOn } from "@/components/ui/StandsOn";
 export default function NotFound() {
   return (
     <main className={PAGE_CLASS}>
-      <div className="stuck" data-missing="">
+      <div className="stuck" data-missing="" data-nowhere="">
         <ScreenHeader title="Nothing here" />
         <StandsOn pose="peek"><KeyLink href="/">Back to Today</KeyLink></StandsOn>
       </div>

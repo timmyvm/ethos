@@ -352,7 +352,8 @@ describe("Today draws what was kept on a fresh open, and only then", () => {
     expect(body("account-settings.ts", "signOutEverywhere")).toMatch(/clearPhone\("signOut"\);/);
     /* with whatever had not followed them to it yet (lib/bring.ts endWith) */
     expect(body("auth.ts", "signOutGuest")).toMatch(/endWith\(held\.user\.id, emptyDevice\), \(\) => emptyDevice\(\)\);/);
-    expect(body("auth.ts", "deleteAccount")).toMatch(/endWith\(data\.session!\.user\.id, emptyDevice\);\s*return \{ ok: true \};/);
+    expect(body("auth.ts", "deleteAccount")).toMatch(/stillTheOutbox/);
+    expect(body("auth.ts", "deleteAccount")).toMatch(/endWith\(data\.session!\.user\.id, emptyDevice\);\s*over\(\);\s*return \{ ok: true \};/);
     /* and the session itself goes by the one road that never leaves it behind (lib/end-session.ts) */
     for (const f of ["auth.ts", "account-settings.ts"]) expect(src(f), f).not.toMatch(/auth\.signOut\(/);
     /* and nobody keeps a list of their own */

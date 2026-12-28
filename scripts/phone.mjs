@@ -12,7 +12,8 @@ export const LAUNCH = { args: ["--font-render-hinting=none", "--use-fake-device-
 
 export async function phone(browser, { w = 393, h = 852, theme = "light", scale = 1.5, guest = false, fresh = false, reduce = false, desk = false, insets = true, set = {}, net = [], ua = undefined, mic = true, worker = false } = {}) {
   resetPlan();
-  const context = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: scale, isMobile: !desk, hasTouch: !desk, permissions: mic ? ["microphone"] : [], ...(ua ? { userAgent: ua } : null), locale: "en-AU", timezoneId: "Australia/Melbourne", colorScheme: theme, reducedMotion: reduce ? "reduce" : "no-preference", serviceWorkers: worker ? "allow" : "block" });
+  /* Production CSP refuses eval, which Playwright's waitForFunction uses. The test browser may still read the page; the app's headers stay as they are. */
+  const context = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: scale, isMobile: !desk, hasTouch: !desk, permissions: mic ? ["microphone"] : [], ...(ua ? { userAgent: ua } : null), locale: "en-AU", timezoneId: "Australia/Melbourne", colorScheme: theme, reducedMotion: reduce ? "reduce" : "no-preference", serviceWorkers: worker ? "allow" : "block", bypassCSP: true });
   await context.route("http://supabase.local/**", supabaseRoute);
   /* Vercel's own script, which only a deployment has: a build served from here answers 404 for it, and that says nothing about the page */
   await context.route("**/_vercel/**", (route) => route.fulfill({ contentType: "text/javascript", body: "" }));

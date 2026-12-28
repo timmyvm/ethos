@@ -70,6 +70,7 @@ beforeEach(() => {
   h.limited.clear();
   vi.stubEnv("NEXT_PUBLIC_SITE_URL", "");
   vi.stubEnv("STRIPE_PORTAL_CONFIGURATION", "");
+  vi.stubEnv("NEXT_PUBLIC_CHECKOUT_OPEN", "1");
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -177,6 +178,15 @@ describe("POST /api/billing/checkout", () => {
     const res = await call(checkout);
     expect(res.status).toBe(200);
     expect(res.body.url).toBeTruthy();
+  });
+
+  it("refuses while Checkout is shut, even with a session and Stripe keys", async () => {
+    vi.stubEnv("NEXT_PUBLIC_CHECKOUT_OPEN", "");
+    expect(await call(checkout)).toEqual({
+      status: 403,
+      body: { error: "Checkout isn’t switched on for this server." },
+    });
+    expect(stripe.state.calls).toEqual([]);
   });
 
   it("answers 401, 403 needsAccount, 429 and 503 in their places", async () => {

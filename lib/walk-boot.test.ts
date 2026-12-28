@@ -132,6 +132,18 @@ describe("the landing before React (fix 13)", () => {
     expect(p.attrs.get("data-walk")).toBe("landing");
   });
 
+  it("sends a finished walk with an account, or a scored first take, to Today before React", () => {
+    const signed = page("/welcome", "", { [ONBOARDING_KEY]: JSON.stringify({ step: 0, done: true }), [SESSION]: account });
+    signed.run(walkBootScript);
+    expect(signed.replaced).toEqual(["/"]);
+    const scored = page("/welcome", "", { [ONBOARDING_KEY]: JSON.stringify({ step: 0, done: true }), "ethos.first.scored": "1" });
+    scored.run(walkBootScript);
+    expect(scored.replaced).toEqual(["/"]);
+    const young = page("/welcome", "", { [ONBOARDING_KEY]: JSON.stringify({ step: 0, done: true }), [SESSION]: account, [UNDER_AGE_KEY]: "1" });
+    young.run(walkBootScript);
+    expect(young.replaced).toEqual([]);
+  });
+
   it("is hidden from a carried walk, one part way through, a finished one, and a phone that has said it is under 16", () => {
     for (const p of [
       page("/welcome", "?walk=eyJ2IjoxfQ"),

@@ -184,6 +184,8 @@ it("from 1080 wide the tabs and the Shop are two halves of all the room beside t
   /* On the narrowest there is, what is left beside 400 of words is still a record nobody has to look for. A laptop of 1366 with everything on it a quarter bigger is 1092. */
   expect(1080 - 232 - 64 - 400 - 56).toBeGreaterThanOrEqual(320);
   for (const halves of [/\.today \{[^}]*grid-template: [^}]* \/ 400px calc\(var\(--room\) - 456px\); column-gap: 56px;/, /main\[data-page="games"\] \{[^}]*grid-template-columns: 400px minmax\(0, 1fr\); column-gap: 56px;/, /\.log-page:has\(\.log-top\) \{[^}]*grid-template-columns: min\(440px, 45%\) minmax\(0, 1fr\); column-gap: 56px;/, /\.you-halves \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); column-gap: 56px;/, /\.shop > \.shop-try \{[^}]*var\(--glass\) minmax\(0, 1fr\); column-gap: 56px;/]) expect(wide).toMatch(halves);
+  expect(css).toMatch(/main\[data-stored\]\) \{ --wide: var\(--room\); --app: var\(--room\); \}/);
+  expect(css).toMatch(/\.flow:has\(> \.desk\):not\(\[data-wide\]\) \.stage-him/);
   /* The topic is 40 on lines of 400 on Today, and on the recorder the same share of a smaller size, so it breaks in the same places and goes over as one block. */
   const size = (rule: RegExp) => Number(wide.match(rule)?.[1]);
   expect(size(/\.today-ask \.head \{ font-size: (\d+)px;/)).toBe(size(/\.says-top\[data-fits\] \{ --size: (\d+);/));

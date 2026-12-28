@@ -90,7 +90,7 @@ What there is to talk about: 381 topics (`lib/topics.ts`), the 45 practices' own
 | The guest login | An account App Review can use: new at each sign-in, deleted at sign-out (`docs/guest-login.md`) |
 
 - **Consent** to the AI services is version 1 in the sign-in record (`lib/ai-consent.ts`), withdrawn in Settings, Privacy and data.
-- **Deleting:** one recording from its page; all of them, or the account, in Settings. What each takes, and signing out, is one table, `lib/what-is-kept.ts`; a test fails on anything kept that it does not name. A deleted one is off every screen at once, offered back until they leave the Log, and then owed until the server has done it (`lib/going.ts`). `lib/account-delete.ts` ends a web plan first; it cannot cancel Apple's, and says so. **Export** is all the account holds but the audio (`lib/whole-file.ts`).
+- **Deleting:** one recording from its page; all of them, or the account, in Settings. What each takes, and signing out, is one table, `lib/what-is-kept.ts`; a test fails on anything kept that it does not name. A deleted one is off every screen at once, offered back until they leave the Log, and then owed until the server has done it (`lib/going.ts`). `lib/account-delete.ts` ends a web plan first; it cannot cancel Apple's, and says so. An upload still going cannot outlive the account. **Export** is all the account holds but the audio (`lib/whole-file.ts`).
 - **Where things are:** recordings in `reps`, their audio in the bucket `audio`, a photo in `avatars`, answers in `onboarding`, plans in `billing` (web) and `apple_subscriptions`. On the phone: the copy in section 4, what is still waiting to send, and choices (`ethos.prefs`).
 - A guest's recordings are kept until they delete them.
 - **The link in an email opens somewhere else**, from the app always in Safari. So the phone that asked keeps the address (`lib/email-asked.ts`) and asks what came of it each time it is looked at (`lib/email-news.ts`).
@@ -99,7 +99,7 @@ What there is to talk about: 381 topics (`lib/topics.ts`), the 45 practices' own
 
 ## 7. Money
 
-- **Web:** one plan through Stripe, A$12.99 in month 1 and a dollar less each month to A$6.99 (`lib/pricing.ts`, `lib/billing.ts`, `components/premium/WebSheet.tsx`). `NEXT_PUBLIC_CHECKOUT_OPEN=1` opens it. **It is off in production**, so in a browser there is no sheet, no price and no word Premium at all; an invite code goes in at the foot of Settings, Help (`lib/use-on-sale.ts`, `components/premium/Code.tsx`, `app/api/redeem`).
+- **Web:** one plan through Stripe, A$12.99 in month 1 and a dollar less each month to A$6.99 (`lib/pricing.ts`, `lib/billing.ts`, `components/premium/WebSheet.tsx`). `NEXT_PUBLIC_CHECKOUT_OPEN=1` opens it, on the page and on `/api/billing/checkout`. **It is off in production**, so in a browser there is no sheet, no price and no word Premium at all; an invite code goes in at the foot of Settings, Help (`lib/use-on-sale.ts`, `components/premium/Code.tsx`, `app/api/redeem`).
 - **iPhone app:** weekly, monthly and yearly, sold by Apple, with a two-week trial where Apple offers it (`components/premium/AppSheet.tsx`, `lib/native-store.ts`, `lib/premium-plans.ts`, `app/api/billing/apple/`). **It is live.** `PREMIUM_IN_APP` in `lib/app-money.ts` takes it out. What came of a purchase is said however long Apple takes (`lib/bought.ts`, `components/premium/Owed.tsx`). Nothing opens it by itself.
 - The app never shows a web price, a code or Stripe (`lib/app-money.ts`; App Review 3.1.1). Money buys no coin, no star, no day in a row and no higher number.
 - Every Premium door asks `lib/entitlement.ts` (`EVERYTHING_FREE` is false). A plan that could not be read is unknown, never free.
@@ -135,7 +135,7 @@ A `NEXT_PUBLIC_` one is built in: change it, then deploy.
 
 ## 9. The database
 
-- 45 migrations in `supabase/migrations/`. **0044 and 0045 are not in production:** one column, `reps.voice`, 48 numbers for how loud a recording was (without it a groove is drawn from the pauses), and eight prices in `shop_prices` (without them the Shop does not show the things to wear).
+- 46 migrations in `supabase/migrations/`. **0044, 0045 and 0046 are not in production:** `reps.voice` (a groove from how loud it was), eight wear prices, and `spend_coins` refusing a second buy of a picture or a thing to wear.
 - They are applied by hand, on Timothy's word, never by a deploy, so code works before and after.
 - The connector that applies them hangs on the words drop and delete, so a migration holds neither (`lib/migrations.test.ts`; 0020 shows how to do without).
 - A person reads only their own rows. The browser writes, inside rules the database holds, their name and picture, the first run's answers, saved phrases, a tester's answers, and the coins and days off they have earned. Recordings, levels, plans and the meter are the server's alone, and only the server can see `rate_limits`, `push_subscriptions`, `shop_prices`, `take_log`, `guest_login` and `apple_tokens`.

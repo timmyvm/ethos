@@ -176,8 +176,8 @@ describe("Demos on a screen", () => {
     const page = html(createElement(OnKey, { pose: "asleep", children: createElement(KeyLink, { href: "/", children: "Back to Today" }) }));
     expect(page).toMatch(/^<div class="on-key "><span class="on-key-him"/);
     const css = readFileSync("app/globals.css", "utf8");
-    expect(css).toMatch(/\.on-key:has\(> \.key\[data-down\]\) > \.on-key-him \{ transform: translateY\(4px\); transition: none; \}/);
-    expect(css).toMatch(/\.key \{\s*--face: var\(--go\); --lip: var\(--go-lip\); --on: #fff; --depth: 4px;/);
+    expect(css).toMatch(/\.on-key:has\(> \.key\[data-down\]\) > \.on-key-him \{ transform: translateY\(3px\); transition: none; \}/);
+    expect(css).toMatch(/\.key \{\s*--face: var\(--go\); --lip: var\(--go-lip\); --on: #fff; --depth: 3px;/);
   });
 });
 

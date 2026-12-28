@@ -63,8 +63,6 @@ const SCENES = {
   "tab-today": { at: "/" }, "tab-games": { at: "/games" }, "tab-log": { at: "/history" }, "tab-you": { at: "/you" },
   /* a finger on another of them */
   "tab-pressed": { at: "/games", go: async (page) => { const b = await page.locator("nav a[href='/history']").first().boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await sleep(140); } },
-  /* the one thing each of the four does as it is chosen, all four at once and held at the top of it */
-  "tab-does": { at: "/you", go: (page) => page.evaluate(() => { const bar = document.querySelector(".tabs"); for (const t of bar.querySelectorAll(".tab")) t.setAttribute("data-does", ""); for (const a of bar.getAnimations({ subtree: true })) { a.pause(); a.currentTime = 190; } }) },
   /* half way to the next one, and pulled past the last */
   "tab-swipe": { at: "/games", go: async (page) => { const f = await finger(page); await f.down(320, 150); await f.drag(320, 128, 150); await sleep(120); } },
   "tab-swipe-end": { at: "/you", go: async (page) => { const f = await finger(page); await f.down(320, 150); await f.drag(320, 90, 150); await sleep(120); } },

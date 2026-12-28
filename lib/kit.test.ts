@@ -115,7 +115,7 @@ describe("the colours", () => {
       expect(rule, part).toContain(lip);
       expect(rule, part).not.toMatch(/var\(--edge\)|var\(--ground\)/);
       /* the edge is the face's own colour, but where there is a line to draw */
-      expect(rule, part).toMatch(/border: 2px solid var\(--line, var\(--(face|fill|sleeve)\)\)/);
+      expect(rule, part).toMatch(/border: 1px solid var\(--line, var\(--(face|fill|sleeve)\)\)/);
     }
     for (const t of [LIGHT, DARK]) expect(ratio(t["sleeve-lip"], t.sleeve), "the lip is another shade of it").toBeGreaterThan(1.2);
   });
@@ -130,7 +130,7 @@ describe("the colours", () => {
     expect(blockOf('  .choice[aria-checked="true"], ')).toMatch(/--line: var\(--ink\); \}/);
   });
   it("the orange key's word is never smaller than that allows", () => {
-    expect(blockOf("  .key {")).toMatch(/font: 800 19px\/24px/);
+    expect(blockOf("  .key {")).toMatch(/font: 700 17px\/24px/);
     for (const m of css.matchAll(/\.key\[data-size="s"\] \{([^}]*)\}/g)) expect(m[1]).not.toMatch(/--on: #fff/);
   });
   it("somebody who asks for more contrast gets it in every line and quiet word", () => {
@@ -287,7 +287,7 @@ describe("the strip that says something happened", () => {
   it("is the tab bar grown a floor: as wide, square, one rule, and out from behind it", () => {
     expect(rule(".toast-dock")).toMatch(/bottom: calc\(var\(--nav-h\) \+ var\(--safe-b\)\);.*max-width: var\(--app\)/);
     expect(rule(".toast-dock")).not.toMatch(/padding/);
-    expect(rule(".toast")).toMatch(/border-width: 2px 0 0;/);
+    expect(rule(".toast")).toMatch(/border-width: 1px 0 0;/);
     expect(rule(".toast")).not.toMatch(/radius|shadow/);
     const [under, tabs] = [Number(rule(".toast-dock").match(/z-index: (\d+)/)?.[1]), Number(readFileSync(path.join(ROOT, "components/Nav.tsx"), "utf8").match(/tabs fixed bottom-0[^"`]*z-(\d+)/)?.[1])];
     expect(under).toBeLessThan(tabs);
@@ -302,7 +302,7 @@ describe("the strip that says something happened", () => {
   });
   it("is the same thing at the top edge, the other way up", () => {
     expect(rule('.toast-dock[data-at="top"]')).toMatch(/--behind: -101%; top: 0;/);
-    expect(rule('.toast-dock[data-at="top"] > .toast')).toMatch(/border-width: 0 0 2px;/);
+    expect(rule('.toast-dock[data-at="top"] > .toast')).toMatch(/border-width: 0 0 1px;/);
     expect(rule('.toast-dock[data-at="top"] > .toast')).not.toMatch(/animation|radius/);
   });
 });

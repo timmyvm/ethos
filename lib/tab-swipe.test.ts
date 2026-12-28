@@ -260,7 +260,7 @@ describe("the swipe and what it stands beside", () => {
     // heading's: React must not write its transform while a swipe is moving it.
     expect(nav).toContain("transform: `translateX(${(pressed ?? current) * 100}%)`");
     // One light at a time: the page the app is still on does not keep its own.
-    expect(css).toMatch(/\.tab\[data-lit\] small \{ color: var\(--ink\); \}/);
+    expect(css).toMatch(/\.tab\[data-lit\] small \{ color: var\(--ink\); font-weight: 600; \}/);
     expect(css).not.toMatch(/\.tab[^{]*aria-current[^{]*\{ color/);
     // Set at the lift; cleared on a catch, on a landing that came home
     // or was taken, on arrival and when the move never comes.

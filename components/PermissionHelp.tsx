@@ -171,7 +171,7 @@ function Bar({ of }: { of: BrowserBar }) {
       {of === "chrome-phone" ? <>{field(12, 262, 20)}<Tune x={36} />{text(66, SITE)}<rect {...pen} x="295" y="19" width="18" height="18" rx="5" /><g fill="var(--ink-3)"><circle cx="338" cy="21" r="2.100" /><circle cx="338" cy="28" r="2.100" /><circle cx="338" cy="35" r="2.100" /></g>{ring(36)}</> : null}
       {of === "chrome" ? <><Back x={24} /><Reload x={60} />{field(88, 261, 20)}<Tune x={113} />{text(143, SITE)}{ring(113)}</> : null}
       {of === "firefox" ? <><Back x={24} /><Reload x={60} />{field(88, 261, 9)}<NoMic x={113} />{text(143, SITE)}{ring(113)}</> : null}
-      {of === "safari-menu" ? <><circle cx="24" cy="28" r="6" fill="var(--ink-3)" />{text(54, "Safari", { fill: "var(--ink)", style: { font: "800 15.5px var(--font-lexend), system-ui, sans-serif" } })}{["File", "Edit", "View", "History"].map((w, i) => <g key={w}>{text([128, 172, 217, 268][i], w)}</g>)}<rect className="mic-ring" x="41" y="11" width="74" height="34" rx="17" pathLength="1" /></> : null}
+      {of === "safari-menu" ? <><circle cx="24" cy="28" r="6" fill="var(--ink-3)" />{text(54, "Safari", { fill: "var(--ink)", style: { font: "700 15.5px var(--font-lexend), system-ui, sans-serif" } })}{["File", "Edit", "View", "History"].map((w, i) => <g key={w}>{text([128, 172, 217, 268][i], w)}</g>)}<rect className="mic-ring" x="41" y="11" width="74" height="34" rx="17" pathLength="1" /></> : null}
     </svg>
   );
 }

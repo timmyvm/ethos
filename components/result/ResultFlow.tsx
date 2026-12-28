@@ -532,7 +532,6 @@ export function Results(p: ResultsProps) {
     lost: lost ? (scorable ? micLostLine(lost) : micLostSaid(lost)) : null,
     plain: heavy,
   });
-  const cheers = scorable && (metrics.stars >= 3 || !!best || bossWon);
   /* under what they usually get, and a long way under it or with one star: nobody laughs at that */
   const behind = result.ethosIndex === null ? 0 : ((boss ? p.bossBefore : line) ?? 0) - result.ethosIndex;
   const rough = behind > 0 && (metrics.stars < 2 || behind >= 50);
@@ -606,7 +605,7 @@ export function Results(p: ResultsProps) {
           : p.support ? <div key="hush" className="flex-1" />
           : <Score key="score" view={view} bars={bars} places={heavy ? NONE : places} quiets={quiets} clips={clips} take={take} ums={ums} said={said} gold={p.gold} seconds={metrics.durationS} reads={scorable && !heavy && !facts.round} plain={heavy} name={name}
               win={heavy ? { stars: 0 } : { stars: scorable ? metrics.stars : 0, best: scorable && !!best }}
-              pose={heavy ? "neutral" : !scorable ? "think" : cheers ? "celebrate" : result.ethosIndex === null || rough ? "neutral" : "pleased"}
+              pose={heavy ? "neutral" : !scorable ? "think" : result.ethosIndex === null || rough ? "neutral" : "pleased"}
               busy={!!waiting} go={goes}
               under={heavy ? null : !scorable ? alone : <Under><Door key="door" data-glance-door="" aria-haspopup="dialog" onClick={() => pull("top")}>{sheetName(result.ethosIndex)}</Door>{aside}</Under>} />}
       </Flow>

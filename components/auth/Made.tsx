@@ -158,7 +158,8 @@ export function SignedFace({ groove, rise = false }: { groove: Groove | null; /*
   return (
     <svg viewBox="0 0 400 400" width="100%" height="100%" aria-hidden="true" fill="none" strokeLinecap="round">
       <circle cx="200" cy="200" r="199" fill="#2a2523" />
-      {cut ? <g className={`face-cut ${rise ? "rise" : ""}`} style={{ transformOrigin: "200px 200px", ...(rise ? { "--i": 2 } : null) } as CSSProperties}><path d={cut.quiet} stroke={hue} strokeWidth="3.4" /><path d={cut.talk} stroke={hue} strokeWidth="5" /><path d={cut.ums} stroke="#fff" strokeWidth="5" /></g> : null}
+      {[168, 148, 128].map((r) => <circle key={r} cx="200" cy="200" r={r} stroke="var(--ink-3)" strokeWidth="1.1" />)}
+      {cut ? <g className={`face-cut ${rise ? "rise" : ""}`} style={{ transformOrigin: "200px 200px", ...(rise ? { "--i": 2 } : null) } as CSSProperties}><path d={cut.quiet} stroke="var(--ink-3)" strokeWidth="2.2" /><path d={cut.talk} stroke="var(--ink-2)" strokeWidth="2.8" /><path d={cut.ums} stroke="var(--ink)" strokeWidth="2.8" /></g> : null}
     </svg>
   );
 }

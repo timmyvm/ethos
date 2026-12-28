@@ -15,8 +15,6 @@ const UP_MS = 140;
 export const TURN_MS = 260;
 /** and he makes this much of it */
 const SHOWS_MS = 1000;
-/** gold thrown off the top of it as it lands, and none of it over the words underneath */
-const SPARKS = Array.from({ length: 11 }, (_, i) => (i - 5) * 21);
 
 /** What he is seen in: the thing that is chosen, or null while nothing is, and everything that is on him with it. */
 export interface Look { item: ShopItem | null; wears: readonly WearId[] }
@@ -108,7 +106,6 @@ export function Mirror({ look, mine, held, turns, onSwap }: {
           {item?.kind === "utility" ? <Places held={held} just={turned} /> : null}
         </span>
       </span>
-      {turned && shows ? <span className="mirror-sparks">{SPARKS.map((a) => <i key={a} style={{ transform: `rotate(${a}deg)` }} />)}</span> : null}
     </span>
   );
 }

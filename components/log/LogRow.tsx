@@ -6,7 +6,7 @@ import { Coming } from "@/components/press/Coming";
 import { useSecondTap } from "@/components/press/second-tap";
 import { useRouter } from "next/navigation";
 import { memo, useCallback, useEffect, type ReactNode } from "react";
-import { Groove, sameGroove, type GrooveProps } from "@/components/record/Groove";
+import { sameGroove, type GrooveProps } from "@/components/record/Groove";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { whenIdle } from "@/lib/first-draw";
 
@@ -46,8 +46,25 @@ interface LogRowProps {
   onOpen?: () => void;
 }
 
-/** The record beside a recording: 44, and a little less on a narrow phone (app/globals.css). */
-const RECORD = "var(--log-record)";
+/** The mark beside a recording: 36, in the row's 44 slot (app/globals.css). */
+const RECORD = "36px";
+const BARS = [10, 18, 26, 16, 12] as const;
+
+/** A 36px well circle with a five-bar waveform. Best is muted gold; off is quiet ink; a won round has a small ink tick. */
+function WaveMark({ of, best = false, won = false, off = false, arriving = false }: { of: GrooveProps["of"]; best?: boolean; won?: boolean; off?: boolean; arriving?: boolean }) {
+  const ink = best ? "#d9a400" : off ? "var(--ink-3)" : "var(--ink-2)";
+  return (
+    <span className="log-mark" data-arriving={arriving ? "" : undefined} data-best={best || undefined} data-off={off || undefined} data-waiting={of === "waiting" || of === null ? "" : undefined} style={{ width: RECORD, height: RECORD }} aria-hidden="true">
+      <svg viewBox="0 0 36 36" width="100%" height="100%" fill="none" aria-hidden="true">
+        <circle cx="18" cy="18" r="17.25" fill="var(--well)" stroke={best ? "#d9a400" : "var(--edge)"} strokeWidth="1" />
+        {of === "waiting" || of === null
+          ? BARS.map((_, i) => <circle key={i} cx={8 + i * 5} cy="18" r="1.3" fill="var(--ink-3)" />)
+          : BARS.map((h, i) => <rect key={i} x={7.2 + i * 4.6} y={18 - h / 2} width="2.4" height={h} rx="1.2" fill={ink} />)}
+        {won ? <path d="M23.2 12.4 25.4 14.6 29.2 10.4" stroke="var(--ink)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /> : null}
+      </svg>
+    </span>
+  );
+}
 
 /** The day after "Day 1,": in the middle of a sentence, a "today" has no capital. */
 export const mid = (day: string) => day.replace(/^(Today|Yesterday)\b/, (d) => d.toLowerCase());
@@ -66,7 +83,7 @@ const unbroken = (words: string) => words.replace(/(\w[-–])(?=\w)/g, "$1\u2060
  */
 export const LogRow = memo(function LogRow({ href, id, title, went, under, proud, number, stars = 0, of, no, sleeve, best = false, won = false, off = false, dayOne = false, arriving = false, label, onOpen }: LogRowProps) {
   const second = useSecondTap();
-  const record = <Groove of={of} no={no} size={RECORD} off={off} best={best} tick={won} arriving={arriving} />;
+  const record = <WaveMark of={of} best={best} won={won && !sleeve} off={off} arriving={arriving} />;
   return (
     <Link href={href} prefetch={false} onClick={(e) => { if (second(e)) e.preventDefault(); else onOpen?.(); }} aria-label={label} data-press="row" data-rep={id} data-best={best || undefined} data-day-one={dayOne || undefined} data-arriving={arriving || undefined} className="go-row log-row">
       {sleeve ? <span className="log-sleeve">{record}<span className="log-cover">{sleeve}</span></span> : record}
@@ -80,6 +97,8 @@ export const LogRow = memo(function LogRow({ href, id, title, went, under, proud
     </Link>
   );
 }, (a, b) => sameGroove(a.of, b.of) && (Object.keys({ ...a, ...b }) as (keyof LogRowProps)[]).every((k) => k === "of" || a[k] === b[k]));
+
+export { sameGroove };
 
 /** For whatever holds a list of these: the page a row opens is on its way before the finger is off it, and the first of them brings what they all share. */
 export function useOpening(first?: string): (e: { target: EventTarget }) => void {

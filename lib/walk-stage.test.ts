@@ -25,7 +25,8 @@ describe("leaning on an answer", () => {
       const said = words + rows(n, w);
       const { edge, him } = stageOf(room, "corner", said);
       expect(edge - said, `${n} rows at ${w}x${tall}`).toBeGreaterThanOrEqual(8);
-      if (n <= 3) expect(edge, `${n} rows at ${w}x${tall}`).toBe(stageOf(room, "corner", 0).edge);
+      const base = stageOf(room, "corner", 0).edge;
+      if (said + 8 <= base) expect(edge, `${n} rows at ${w}x${tall}`).toBe(base);
       /* and he leans on it wherever it is: as much of him over it, and the rest of him behind it */
       const bust = edge - him.y;
       expect(bust / (him.size * FEET)).toBeGreaterThan(0.75);
@@ -49,7 +50,7 @@ describe("standing on the key", () => {
   });
   it("is as big as there is room for, and never drawn bigger than he is laid out", () => {
     expect(stageOf(phone(393, 852), "key", 85).him.size).toBe(BIG);
-    for (const [w, tall] of PHONES) { const { size } = stageOf(phone(w, tall), "key", 20 + rows(2, w, true)).him; expect(size, `${w}x${tall}`).toBeLessThanOrEqual(BIG); expect(size, `${w}x${tall}`).toBeGreaterThan(0.55 * w); }
+    for (const [w, tall] of PHONES) { const { size } = stageOf(phone(w, tall), "key", 20 + rows(2, w, true)).him; expect(size, `${w}x${tall}`).toBeLessThanOrEqual(BIG); expect(size, `${w}x${tall}`).toBeGreaterThan(Math.min(0.55 * w, BIG) - 1); }
   });
   it("leaves the smallest phone to the words when they take all of it", () => {
     expect(stageOf(phone(320, 480), "key", 330).him.shown).toBe(false);

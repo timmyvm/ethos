@@ -159,7 +159,7 @@ describe("a stored recording with something missing", () => {
     const uncoached = page({ ...view, coach: null, ethosIndex: null });
     expect(words(uncoached)).toMatch(/^No score this time: my read of it didn’t come through\./);
     /* its stars stand where the score would */
-    expect(uncoached).toMatch(/aria-label="2 of 3 stars"[^>]*><span style="width:46px">/);
+    expect(uncoached).toMatch(/aria-label="2 of 3 stars"[^>]*><span style="width:24px">/);
     expect(uncoached).not.toContain("AI-generated");
     expect(count(uncoached, /data-row-name/g)).toBe(5);
   });

@@ -10,11 +10,11 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { useWarm } from "@/lib/use-warm";
 import { tailSays } from "@/lib/you";
 
-const TALL = { height: 156, him: 120 } as const;
+const TALL = { height: 128, him: 88 } as const;
 /** on a short phone, where the first of the skills has to be seen under it */
-const SHORT = { height: 116, him: 90 } as const;
+const SHORT = { height: 100, him: 72 } as const;
 /** and on a computer, where it goes right across and there is the room for it */
-const WIDE = { height: 208, him: 160 } as const;
+const WIDE = { height: 160, him: 112 } as const;
 
 type Size = { height: number; him: number };
 const sizeHere = (): Size => (window.innerHeight < 640 ? SHORT : window.innerWidth >= 1100 && window.innerHeight >= 860 ? WIDE : TALL);

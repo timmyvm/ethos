@@ -16,9 +16,9 @@ export interface Room {
 export type Place = "corner" | "key";
 
 /** Standing on the key, at most. He is laid out at this size and only ever drawn smaller: a phone moves a picture of him, and one made bigger is a blurred one. */
-export const BIG = 320;
+export const BIG = 220;
 /** leaning on an answer, seen to the chest */
-const LEAN = 134;
+const LEAN = 96;
 /** how far down him his feet are, in parts of his width (components/demos/rig.ts) */
 export const FEET = 430 / 420;
 /** and his ears stand up out of the box he is drawn in by this much of it */
@@ -30,7 +30,7 @@ const LEAST = 76;
 
 /** `said` is how far down the longest thing he may say on this page comes, so what he leans on stands where it stands from the first frame, whatever he says. `over` is how far down the grey line over his head comes: on a small phone he leans a little lower, so that it is over his ears and not through them. */
 export function stageOf({ w, key, foot }: Room, place: Place, said: number, over = 0) {
-  const lean = w < 350 ? 108 : LEAN;
+  const lean = w < 350 ? 80 : LEAN;
   /* where his words begin. It is one height on every page, and where the phone is tall it is where a title stands on every page that has an arrow over it (app/globals.css, the door) */
   const words = foot > 680 ? 10 : foot > 598 ? 7 : 3;
   const bust = Math.round(lean * 0.74) + 8;

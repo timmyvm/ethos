@@ -309,8 +309,8 @@ const CASES = {
     run: async (page) => {
       await page.locator("main .shelf .key:not([aria-disabled])").click();
       await page.waitForSelector(".boss-reads > .key:not([aria-disabled])", { timeout: 40_000 }); await sleep(1200);
-      const alone = await page.evaluate(() => document.querySelector(".boss-reads").hasAttribute("data-alone"));
-      await hold(page); await through(page, await press(page, ".boss-reads > .key"), "/rep", "first", [], alone ? ["him"] : []);
+      /* he stays on the reading, or is already gone where there was no room: the recorder has none of him */
+      await hold(page); await through(page, await press(page, ".boss-reads > .key"), "/rep", "first");
     },
   },
   hostile: {

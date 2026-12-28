@@ -235,8 +235,11 @@ describe("what he says back", () => {
     expect(run).toContain("young ? FLOOR_REPLY : answers.ageBand ? AGE_REPLY : null");
     expect(run).toContain("cta: mine(young ? AGE_FLOOR.label :");
     expect(run).toContain("answer({ ageBand: isAgeBand(band) ? band : null });");
-    /* two short sentences each, and the same second one */
-    expect(FLOOR_REPLY.split("\n")[1]).toBe(AGE_REPLY.split("\n")[1]);
+    /* the same short voice for every age, Under 16 too: nothing says which of them gets in */
+    expect(AGE_REPLY).toBe("Thanks.");
+    expect(FLOOR_REPLY).toBe("Under 16, then.");
+    expect(AGE_REPLY).not.toMatch(/four|asks/i);
+    expect(FLOOR_REPLY).not.toMatch(/four|asks/i);
     expect(AGE_FLOOR).toEqual({ id: "u16", label: "Under 16" });
     /* the bands first, and then it, apart from them: it was where a thumb lands */
     expect(run).toMatch(/const AGES[^=]*= \[\.\.\.AGE_BANDS\.map\([^\n]*\{ \.\.\.AGE_FLOOR, apart: true \}\];/);

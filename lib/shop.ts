@@ -27,7 +27,7 @@ export interface ShopItem {
   name: string;
   price: number;
   kind: ShopKind;
-  /** what it is, in one line under its name: a picture is said to be one, a day off to be what it is for, and a thing to wear has what somebody would say of it */
+  /** what it is, in one line under its name: a picture is said to be one, a day off to be what it is for, and a thing to wear has a plain description of it */
   blurb: string;
   /** there are two of it, as with glasses: every line that would say "it" says "them" */
   pair?: true;
@@ -48,13 +48,13 @@ const wear = (id: WearId, name: string, price: number, blurb: string, pair?: tru
 
 /** In the order they stand: what he can wear, the least first, the three pictures, the record, and a day off, which is not a thing, last. */
 export const SHOP: ShopItem[] = [
-  wear("wear_moustache", "The moustache", 5, "It fools nobody."),
-  wear("wear_glasses", "The round glasses", 9, "I can see perfectly well.", true),
-  wear("wear_bowtie", "The bow tie", 10, "Clip-on. Don’t tell anybody."),
-  wear("wear_beanie", "The beanie", 13, "Worn indoors, all year."),
-  wear("wear_scarf", "The long scarf", 16, "Somebody’s nan made it."),
-  wear("wear_phones", "The big headphones", 20, "Older than me. I’m four.", true),
-  wear("wear_hat", "The jazz hat", 24, "For nodding at the back."),
+  wear("wear_moustache", "The moustache", 5, "A false moustache."),
+  wear("wear_glasses", "The round glasses", 9, "Round tortoiseshell frames.", true),
+  wear("wear_bowtie", "The bow tie", 10, "A clip-on bow tie."),
+  wear("wear_beanie", "The beanie", 13, "A knitted beanie."),
+  wear("wear_scarf", "The long scarf", 16, "A long knitted scarf."),
+  wear("wear_phones", "The big headphones", 20, "Large over-ear headphones.", true),
+  wear("wear_hat", "The jazz hat", 24, "A felt jazz hat."),
   {
     /*
      * The id is a ledger key, kept for the reason `pose_workout` keeps
@@ -90,7 +90,7 @@ export const SHOP: ShopItem[] = [
     name: "Demos, celebrating",
     price: 12,
     kind: "cosmetic",
-    blurb: "Your picture, on a very good day.",
+    blurb: "Your picture, celebrating.",
   },
   wear("wear_vinyl", "Midnight vinyl", 30, "Your record, in the darkest blue."),
   {

@@ -126,7 +126,7 @@ const BENCH: Record<string, () => ReactNode> = {
   mic: () => <Mic />,
   report: () => <Report />,
   /* the support line, over what was being looked at */
-  support: () => <main className={PAGE_CLASS}><ScreenHeader title="Got all of that" /><SupportSheet onClose={() => {}} back="wait" /></main>,
+  support: () => <main className={PAGE_CLASS}><ScreenHeader title="Scoring your recording" /><SupportSheet onClose={() => {}} back="wait" /></main>,
   /* one sheet that goes from a short thing to a long one, and back */
   grows: () => <Grows />,
   /* the question about the two services, over a page; `&at=` is where it is asked, which names it */
@@ -194,7 +194,7 @@ function Report() {
 function Consent() {
   const at = (useSearchParams().get("at") ?? "recorder") as Parameters<typeof askAiConsent>[0];
   useEffect(() => { void askAiConsent(at); }, [at]);
-  return <main className={PAGE_CLASS}><ScreenHeader title="Got all of that" /><AiConsentGate place="recorder" /></main>;
+  return <main className={PAGE_CLASS}><ScreenHeader title="Scoring your recording" /><AiConsentGate place="recorder" /></main>;
 }
 
 /** Three quarters of a minute of something: what a voice's loudness does, and a hum as loud. */

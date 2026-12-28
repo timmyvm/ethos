@@ -50,7 +50,7 @@ export function grooveNote(p: {
   if (p.repair) return { title: p.repair, line: `You missed one yesterday. A second today covers it.${also}` };
   if (grooves.length === PER_RECORD) {
     const [then, now] = [marksIn(grooves.slice(0, BAND)), marksIn(grooves.slice(-BAND))];
-    return { title: "That’s gone gold", line: now < then ? `${n} recordings. The first nine${n > PER_RECORD ? " on this record" : ""} had ${then} ${markWord(p.rows, then)}, the last nine had ${now || "none"}.${also}` : `${n} recordings, and every groove on it is you.${also}` };
+    return { title: now < then ? "Fewer fillers than before" : "That’s gone gold", line: now < then ? `${n} recordings. The first nine${n > PER_RECORD ? " on this record" : ""} had ${then} ${markWord(p.rows, then)}, the last nine had ${now || "none"}.${also}` : `${n} recordings, and every groove on it is you.${also}` };
   }
   if (p.badge && !(p.badge.easy && p.gold)) return { title: p.badge.name, line: `${p.badge.line}${also}`, turned: { kind: "badge", id: p.badge.id } };
   if (p.mastered) return { title: `${p.mastered.name}, mastered`, line: "Three days at level 3, three stars every time.", turned: { kind: "game", id: p.mastered.id } };

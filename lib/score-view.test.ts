@@ -30,7 +30,7 @@ describe("the score and the line under it", () => {
     expect(scoreView({ ...base, best: { past: null } }).under).toBe("Your best score yet");
   });
   it("says a boss is beaten in gold, in words, and what the last one was where he is not", () => {
-    expect(scoreView({ ...base, usual: 640, best: { past: 640 }, boss: { last: 610, beaten: true } })).toMatchObject({ under: "You beat him", tone: "won", more: null });
+    expect(scoreView({ ...base, usual: 640, best: { past: 640 }, boss: { last: 610, beaten: true } })).toMatchObject({ under: "All points covered", tone: "won", more: null });
     for (const last of [678, 640]) expect(scoreView({ ...base, boss: { last } })).toMatchObject({ under: `Your last boss score was ${last}`, tone: null });
     expect(plain(scoreView({ ...base, boss: { last: null } }).under)).toBe("Your first boss score, out of 1000");
     /* nobody knows what the last one was: so nothing is said about it */
@@ -43,7 +43,7 @@ describe("the score and the line under it", () => {
     /* it stands beside the record, in half a page: it breaks after its comma and nowhere else */
     expect(scoreView(that).under.split(" ")).toHaveLength(2);
     expect(scoreView({ ...that, best: { past: null } })).toMatchObject({ earned: "Your best yet", tone: null });
-    expect(scoreView({ ...that, best: { past: null }, boss: { last: undefined, beaten: true } }).earned).toBe("You beat him");
+    expect(scoreView({ ...that, best: { past: null }, boss: { last: undefined, beaten: true } }).earned).toBe("All points covered");
     expect(scoreView(that).earned).toBeNull();
   });
   it("says where the mic went, under the score", () => {

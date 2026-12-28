@@ -304,7 +304,7 @@ describe("what the row says about anything else", () => {
     for (const online of [true, false]) expect(failedWords(online).line).not.toMatch(/try/i);
   });
   it("the week's boss, by the name of what he is about, and nobody's new manager", () => {
-    expect(bossWords("El Niño")).toEqual({ title: "This week’s boss: El\u00a0Niño", line: "Read it, then beat him" });
+    expect(bossWords("El Niño")).toEqual({ title: "This week’s boss: El\u00a0Niño", line: "Read it, then say it from memory" });
     for (const t of COLD_TOPICS) { const { title, line } = bossWords(t.title); reads(title.replace(/(\w)–(\w)/, "$1 and $2"), line); expect(title.length, title).toBeLessThanOrEqual(52); }
   });
   it("and what is only news does not say that it can be pressed", () => {

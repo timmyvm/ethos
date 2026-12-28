@@ -565,7 +565,7 @@ describe("the reminder cron, #430", () => {
         { filler_count: 4, duration_s: 61.6 },
       ];
       expect((await (await tick()).json()).sent).toBe(1);
-      expect(payloads[0]).toEqual({ title: ONE_OF_HIS, body: "Last time: 4 ums and likes in 62 seconds. Fancy 3?", url: "/" });
+      expect(payloads[0]).toEqual({ title: ONE_OF_HIS, body: "Last time: 4 ums and likes in 62 seconds. Aim for 3.", url: "/" });
     } finally {
       vi.useRealTimers();
     }
@@ -578,7 +578,7 @@ describe("the reminder cron, #430", () => {
       vi.setSystemTime(new Date("2026-11-08T10:16:26Z"));
       subs = [{ ...due(1), reminder_hour: 12, tz: "Australia/Melbourne", quiet_from: 22, quiet_to: 7 }];
       expect((await (await tick()).json()).sent).toBe(1);
-      expect(payloads[0]).toEqual({ title: "I’ve saved you a topic", body: "About a minute. I’ll do the counting.", url: "/" });
+      expect(payloads[0]).toEqual({ title: "A topic is waiting", body: "About a minute. I’ll do the counting.", url: "/" });
     } finally {
       vi.useRealTimers();
     }
@@ -692,7 +692,7 @@ describe("the reminder cron, the carried cue", () => {
       vi.useRealTimers();
     }
   }
-  const TODAY_BODY = "Last time: 4 ums and likes in 62 seconds. Fancy 3?";
+  const TODAY_BODY = "Last time: 4 ums and likes in 62 seconds. Aim for 3.";
 
   it("a cue carried in from yesterday is the body, the warm-up's two lines word for word", async () => {
     cueRead = { data: state(like()), error: null };
@@ -760,7 +760,7 @@ describe("the reminder cron, the carried cue", () => {
     } finally {
       vi.useRealTimers();
     }
-    expect(payloads[0]).toEqual({ title: "I’ve saved you a topic", body: "Last time, “like” 9 times. Pause where the “like” was.", url: "/" });
+    expect(payloads[0]).toEqual({ title: "A topic is waiting", body: "Last time, “like” 9 times. Pause where the “like” was.", url: "/" });
   });
 
   it("reads 'today' on the subscriber's calendar, not the server's (lib/push.ts localDayKey)", async () => {
@@ -794,7 +794,7 @@ describe("the reminder cron, the carried cue", () => {
       { filler_count: 1, duration_s: 40, created_at: "2026-11-08T08:05:00.000Z" },
       { filler_count: 5, duration_s: 61.6, created_at: "2026-11-08T07:59:00.000Z" },
     ]);
-    expect(payloads[0]).toEqual({ title: ONE_OF_HIS, body: "Last time: 1 um or like in 40 seconds. Fancy none?", url: "/" });
+    expect(payloads[0]).toEqual({ title: ONE_OF_HIS, body: "Last time: 1 um or like in 40 seconds. Aim for none.", url: "/" });
   });
 
   it("a lesson, game or boss take on a later day keeps today's body too", async () => {
@@ -806,7 +806,7 @@ describe("the reminder cron, the carried cue", () => {
       { filler_count: 2, duration_s: 70, created_at: "2026-11-08T09:30:00.000Z" },
       { filler_count: 9, duration_s: 61.6, created_at: "2026-11-07T07:59:00.000Z" },
     ]);
-    expect(payloads[0].body).toBe("Last time: 2 ums and likes in 70 seconds. Fancy 1?");
+    expect(payloads[0].body).toBe("Last time: 2 ums and likes in 70 seconds. Aim for 1.");
   });
 
   it("a short take after the cue's take still counts as newer: the cue is not said", async () => {

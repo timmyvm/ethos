@@ -196,10 +196,10 @@ for (const theme of THEMES) {
     const stopped = await take(page, 6);
     await sleep(3000);
     const early = await foot(page);
-    ok(`${theme} a. he has it, and says that it is being sent and no more`, early?.title === "Got all of that" && early.line === "Sending it" && early.between === null, JSON.stringify(early));
+    ok(`${theme} a. he has it, and says that it is being sent and no more`, early?.title === "Scoring your recording" && early.line === "Sending it" && early.between === null, JSON.stringify(early));
     await page.waitForFunction(() => /^Go if you like/.test(document.querySelector(".wait-says p")?.textContent ?? ""), null, { timeout: 18000 }).catch(() => {});
     const late = await foot(page);
-    ok(`${theme} a. a while in, that they can go and where it will be, under the same title, with the way off there`, late?.title === "Got all of that" && late.line === "Go if you like. It'll be in your Log" && late.off, JSON.stringify(late));
+    ok(`${theme} a. a while in, that they can go and where it will be, under the same title, with the way off there`, late?.title === "Scoring your recording" && late.line === "Go if you like. It'll be in your Log" && late.off, JSON.stringify(late));
     ok(`${theme} a. at the moment that was promised, and not before`, Date.now() - stopped > 11_500 && Date.now() - stopped < 21_000, `${Math.round((Date.now() - stopped) / 100) / 10}s`);
     await shot(page, `a-go-if-you-like-${theme}`);
     if (theme === THEMES[0]) {

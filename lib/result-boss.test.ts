@@ -8,8 +8,8 @@ const fight = (...points: ReturnType<typeof point>[]): Pick<Fight, "points"> => 
 
 describe("what the boss came to", () => {
   it("says who is standing, and says first where nobody could check", () => {
-    expect(bossVerdict({ beaten: true })).toBe("You beat him");
-    expect(bossVerdict({ beaten: false })).toBe("He’s still standing");
+    expect(bossVerdict({ beaten: true })).toBe("All points covered");
+    expect(bossVerdict({ beaten: false })).toBe("Some points were missed");
     for (const beaten of [true, false]) expect(bossVerdict({ beaten, checked: false })).toBe("I couldn’t check your points this time");
   });
   it("puts what was wrong under the point it was about, and what was about none of them after", () => {

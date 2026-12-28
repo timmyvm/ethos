@@ -31,7 +31,7 @@ const QUOTE_MIN_SECONDS = 30;
 export const FIRST_BODY = "About a minute. I’ll do the counting.";
 
 /** The title of a reminder that came late. */
-export const LATE_TITLE = "I’ve saved you a topic";
+export const LATE_TITLE = "A topic is waiting";
 
 /*
  * The title is Demos's register (COPY-RULES, two registers, #560): it is
@@ -40,7 +40,7 @@ export const LATE_TITLE = "I’ve saved you a topic";
  * hour: the phone writes that at the right of the same line. The body is the ledger: their own number, or the warm-up's
  * two lines.
  */
-export const ON_TIME_TITLES = ["Ears on", "The mic’s warm", "Got a minute?", "I’ve got a topic ready"] as const;
+export const ON_TIME_TITLES = ["Time to talk", "Your topic is ready", "Got a minute?", "A topic is ready"] as const;
 
 /** Which title a day gets: the same all day, a different one most days. */
 export function titleFor(day?: string | null): string {
@@ -63,14 +63,14 @@ export function lastTake(rows: { filler_count?: number | null; duration_s?: numb
 }
 
 /**
- * "Last time: 4 ums and likes in 62 seconds. Fancy 3?" or the first-time line. A stored count does not say which they were.
+ * "Last time: 4 ums and likes in 62 seconds. Aim for 3." or the first-time line. A stored count does not say which they were.
  * The ask is one under their own count, so the dare is a number they can
  * hit; at zero it asks for the same again.
  */
 export function takeLine(last: LastTake | null): string {
   if (!last) return FIRST_BODY;
   const f = last.fillers === 1 ? "1 um or like" : last.fillers ? `${last.fillers} ums and likes` : "not one um";
-  const ask = last.fillers === 0 ? "Twice in a row?" : `Fancy ${last.fillers - 1 || "none"}?`;
+  const ask = last.fillers === 0 ? "Twice in a row?" : `Aim for ${last.fillers - 1 || "none"}.`;
   return `Last time: ${f} in ${last.seconds} seconds. ${ask}`;
 }
 

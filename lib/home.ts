@@ -176,7 +176,7 @@ export function waitingWords(seconds: number | null, state: WaitingState): RowWo
 /** One the server heard nobody in. It is gone, and what it was about is still to say. */
 export const unheardWords = (seconds: number | null): RowWords => ({ title: seconds ? `I couldn’t hear your ${clock(seconds)}` : "I couldn’t hear that one", line: "Say it again and it counts" });
 /** The week's boss, on the first day they open Ethos in his week. What he is about is one name: a short one is never broken in two at the end of a line. */
-export const bossWords = (topic: string): RowWords => ({ title: `This week’s boss: ${topic.length > 18 ? topic : topic.replace(/ /g, "\u00a0")}`, line: "Read it, then beat him" });
+export const bossWords = (topic: string): RowWords => ({ title: `This week’s boss: ${topic.length > 18 ? topic : topic.replace(/ /g, "\u00a0")}`, line: "Read it, then say it from memory" });
 
 /* ------------------------------------------------------------- the shelf */
 

@@ -156,7 +156,7 @@ if (want("walk")) await at("/", { seen: false }, async ({ page, sent }) => {
   ok("walk: every screen, in order, with no reminder where none can ring", JSON.stringify(seen) === JSON.stringify(W.slice(1).filter((s) => s !== "remind")), seen.join(" > "));
   ok("walk: fourteen presses, and not one of them only wanted Continue", presses === 14, presses);
   ok("walk: the line at the top stands up seven or eight more with every answer, as it is given", stood.length === 6 && stood.every((n) => n === 7 || n === 8), stood);
-  ok("walk: and the key reads their age back", keys.age === "I’m 25 to 34" && keys.daily === "3 minutes a day" && keys.start === "Let’s hear it", keys);
+  ok("walk: and the key reads their age back", keys.age === "I’m 25 to 34" && keys.daily === "3 minutes a day" && keys.start === "Start recording", keys);
   const to = new URL(page.url());
   ok("walk: straight to the recorder, on the first skill they named and the topic they picked", to.pathname === "/rep" && to.search === "?lesson=room-to-land&q=1&topic=t374&goal=60&first=1", to.pathname + to.search);
   const kept = await stored(page);
@@ -251,7 +251,7 @@ if (want("young")) await at("/welcome", { walk: on("age", { answers: { ...WALKED
   ok("young: the last of them stands apart from the four over it", before[4] - before[3] > before[3] - before[2] + 15, before);
   const reads = {};
   for (const a of ["18 to 24", "Under 16"]) { await pick(page, a); await sleep(1300); reads[a] = [await said(page), await says(page)]; }
-  ok("young: he answers it as he answers the others, and the key reads it back", /I’m four, if anyone asks\.$/.test(reads["18 to 24"][0]) && /^Under 16, then\. I’m four, if anyone asks\.$/.test(reads["Under 16"][0]) && reads["Under 16"][1] === "I’m under 16" && reads["18 to 24"][1] === "I’m 18 to 24", reads);
+  ok("young: he answers it as he answers the others, and the key reads it back", /Thanks\.$/.test(reads["18 to 24"][0]) && /Under 16, then\.$/.test(reads["Under 16"][0]) && reads["Under 16"][1] === "I’m under 16" && reads["18 to 24"][1] === "I’m 18 to 24", reads);
   await press(page);
   await page.waitForFunction(() => /Ethos is for 16/.test(document.querySelector("h1[aria-live]")?.textContent ?? ""), null, { timeout: 6000 }).catch(() => {});
   await sleep(1200);
@@ -356,7 +356,7 @@ if (want("name")) {
     const seen = await page.evaluate(() => { const over = window.innerHeight * 0.6, r = (s) => document.querySelector(s).getBoundingClientRect(); return { label: Math.round(r(".signed-label").bottom), top: Math.round(r(".signed-label").top), key: [Math.round(r(".flow .shelf .key").top), Math.round(r(".flow .shelf .key").bottom)], over: Math.round(over) }; });
     ok("name: with a keyboard up, all of the label and the key are over it", seen.top > 0 && seen.label < seen.key[0] && seen.key[1] <= seen.over, seen);
     /* the key is pressed from there: it was going home from under the finger, and nothing had been pressed */
-    ok("name: written on, the key keeps it", (await key(page).textContent()) === "Keep it");
+    ok("name: written on, the key keeps it", (await key(page).textContent()) === "Save it");
     await key(page).tap();
     await page.locator('[data-look="keep-it"]').waitFor({ timeout: 20_000 });
     await sleep(600);

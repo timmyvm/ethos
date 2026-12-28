@@ -90,7 +90,7 @@ export function bossWent(r: GameTake, won: boolean): Went {
   if (r.ethos_index === null) return { verdict: "Too short to count", number: null, much: 0, won: false };
   const of = topicFromLessonId(r.lesson_id)?.truth.length ?? 0;
   const covered = coverageOf(r), checked = covered !== null && of > 0;
-  return { verdict: won ? "Beat him" : "He’s still standing", number: checked ? `${Math.round(covered * of)} of ${of}` : String(r.ethos_index), much: checked ? share(covered, 1) : share(r.ethos_index, 1000), won };
+  return { verdict: won ? "All points covered" : "Some points were missed", number: checked ? `${Math.round(covered * of)} of ${of}` : String(r.ethos_index), much: checked ? share(covered, 1) : share(r.ethos_index, 1000), won };
 }
 
 /** Hostile: how well they held their side, out of a hundred. */

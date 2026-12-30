@@ -106,7 +106,7 @@ describe("after words the support line came up for", () => {
   const heavy = { ...base, plain: true, kept: "This one still counts for today." };
   it("is the score and what it is: nothing earned, nothing held against anything, nothing counted at them", () => {
     const all = scoreView({ ...heavy, usual: 600, best: { past: 640 }, boss: { last: 500, beaten: true }, lost: "The mic went at 0:34.", better: { title: "Steadier", line: "74 to 80 out of 100" } });
-    expect(all).toEqual({ stars: 0, goals: starGoals(62), rest: null, big: { kind: "score", value: 665 }, under: "Your score, out\u00a0of\u00a01000", tone: null, more: null, earned: null, ums: null, better: null, fact: null, told: "Your score, 665 of 1000." });
+    expect(all).toEqual({ stars: 0, goals: starGoals(62), rest: null, big: { kind: "score", value: 665 }, under: "Your score, out\u00a0of\u00a01000", tone: null, more: null, earned: null, ums: null, better: null, fact: null, cards: [], told: "Your score, 665 of 1000." });
   });
   it("where there is none, says that it is kept, and never how much more to say or what a score would cost", () => {
     for (const why of [{ scorable: false }, { capped: true }, {}]) {

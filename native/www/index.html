@@ -42,9 +42,9 @@
       .room { display: grid; flex: 1 1 0; min-height: 12px; place-items: end center; container-type: size; }
       .him { display: block; width: min(318px, 100cqw, (100cqh - 16px) * 0.977); transition: transform var(--let-go-ms) var(--let-go); pointer-events: none; }
 
-      /* the key: 44 of face on 3 of lip, down in one frame and up past its place in one more */
-      .key {
-        --depth: 3px;
+/* the key: 44 of face on 4 of lip, down in one frame and up past its place in one more */
+       .key {
+         --depth: 4px;
         position: relative; display: flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; margin: 0 0 var(--depth); padding: 10px 18px; border: 0; border-radius: 10px;
         background: var(--go); color: #fff; box-shadow: 0 var(--depth) 0 var(--go-lip); font: 700 17px/24px Lexend, -apple-system, system-ui, sans-serif; letter-spacing: -0.006em;
         cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none;

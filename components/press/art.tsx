@@ -80,25 +80,24 @@ const MEANT = <>
   <path d="M185 241Q205 250 222 233" fill="none" stroke="#2a1310" strokeWidth="8" strokeLinecap="round" />
 </>;
 
-const C = ({ children }: { children: ReactNode }) => <svg viewBox="0 0 48 48" width="100%" height="100%" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>;
 const Ink = ({ children }: { children: ReactNode }) => <S><g fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">{children}</g></S>;
-/**
- * The games, each a line glyph on a well tile. Full to the edges of a square.
- */
+/** A game's cover: a muted field, one geometric mark, and a light glyph. Full to the edges of a square. */
+const Field = ({ children }: { children: ReactNode }) => <svg viewBox="0 0 48 48" width="100%" height="100%" aria-hidden="true">{children}</svg>;
+const Mark = ({ children }: { children: ReactNode }) => <g fill="none" stroke="#f7f3ee" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{children}</g>;
 export const cover = {
-  /** Interrupted: a door ajar */
-  qa: <C><path d="M14 38V12.5A2.5 2.5 0 0 1 16.5 10H28v28H16.5A2.5 2.5 0 0 1 14 35.5" /><path d="M28 10.8 36 14v24l-8 3.2" /><circle cx="25.2" cy="24" r="0.9" fill="currentColor" stroke="none" /></C>,
-  /** Hostile Q&A: two facing speech bubbles */
-  hostile: <C><path d="M10 14h14a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-6l-4 3.5V27h-4a3 3 0 0 1-3-3v-7a3 3 0 0 1 3-3z" /><path d="M24 21h14a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-1v3.5L33 34h-6a3 3 0 0 1-3-3v-7a3 3 0 0 1 3-3z" /></C>,
+  /** Interrupted: a door, cut across */
+  qa: <Field><rect width="48" height="48" fill="#1F4A44" /><circle cx="38" cy="10" r="14" fill="#2d635b" /><Mark><path d="M16 36V14.5A2 2 0 0 1 18 12.5h10v23.5H18A2 2 0 0 1 16 34" /><path d="M28 13.2 35 16v20l-7 2.8" /><circle cx="25.4" cy="24" r="0.8" fill="#f7f3ee" stroke="none" /></Mark></Field>,
+  /** Hostile Q&A: two marks facing */
+  hostile: <Field><rect width="48" height="48" fill="#6E2518" /><path d="M0 32h48v16H0z" fill="#541c12" /><Mark><path d="M11 15h12a2.5 2.5 0 0 1 2.5 2.5v6A2.5 2.5 0 0 1 23 26h-5l-3.5 3V26H11a2.5 2.5 0 0 1-2.5-2.5v-6A2.5 2.5 0 0 1 11 15z" /><path d="M25 22h12a2.5 2.5 0 0 1 2.5 2.5v6A2.5 2.5 0 0 1 37 33h-1v3l-3.5-3H25a2.5 2.5 0 0 1-2.5-2.5v-6A2.5 2.5 0 0 1 25 22z" /></Mark></Field>,
   /** Sell me this pen */
-  room: <C><path d="M30.5 11.5 36.5 17.5 19 35H13v-6z" /><path d="M27.8 14.2 33.8 20.2" /></C>,
-  /** Interview: a briefcase */
-  interview: <C><rect x="10" y="18" width="28" height="18" rx="2.5" /><path d="M19 18v-3.5A2.5 2.5 0 0 1 21.5 12h5A2.5 2.5 0 0 1 29 14.5V18" /><path d="M10 25h28" /></C>,
-  /** Speed rush: an hourglass */
-  rush: <C><path d="M16 10h16M16 38h16" /><path d="M18 10c0 8 6 10 6 14s-6 6-6 14" /><path d="M30 10c0 8-6 10-6 14s6 6 6 14" /></C>,
+  room: <Field><rect width="48" height="48" fill="#5B4D86" /><circle cx="12" cy="36" r="10" fill="#4a3e6e" /><Mark><path d="M29.5 12.5 35.5 18.5 19 35h-6v-6z" /><path d="M27 15 33 21" /></Mark></Field>,
+  /** Interview: a case */
+  interview: <Field><rect width="48" height="48" fill="#465166" /><rect x="0" y="0" width="48" height="14" fill="#3a4456" /><Mark><rect x="11" y="18" width="26" height="16" rx="2" /><path d="M19 18v-3a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v3" /><path d="M11 25h26" /></Mark></Field>,
+  /** Speed rush: the glass */
+  rush: <Field><rect width="48" height="48" fill="#1E2A52" /><path d="M28 0h20v48H34z" fill="#182344" /><Mark><path d="M16 11h16M16 37h16" /><path d="M18 11c0 7 6 9 6 13s-6 6-6 13" /><path d="M30 11c0 7-6 9-6 13s6 6 6 13" /></Mark></Field>,
 };
 /** The same on its own wall, where there is no card round it: a row of the Log, the label of a record. */
-const Sleeved = ({ children }: { on?: string; children: ReactNode }) => <span aria-hidden="true" style={{ display: "grid", placeItems: "center", width: "100%", height: "100%", overflow: "hidden", borderRadius: "17%", background: "var(--well)", color: "var(--ink)" }}>{children}</span>;
+const Sleeved = ({ children }: { on?: string; children: ReactNode }) => <span aria-hidden="true" style={{ display: "grid", placeItems: "center", width: "100%", height: "100%", overflow: "hidden", borderRadius: "17%", background: "transparent", color: "#f7f3ee" }}>{children}</span>;
 
 const PAGE = <Ink><path d="M14 8h14l8 8v24H14a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z" /><path d="M28 8v8h8" /><path d="M18 24h12M18 30h8" /></Ink>;
 

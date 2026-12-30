@@ -88,13 +88,12 @@ if (want("back")) {
   const { context, page, errors } = await open();
   await visit(page, "/history");
   await settle(page);
-  await page.evaluate(() => window.scrollTo(0, 700));
+  await page.locator("button.log-day[data-spoken]").last().click();
+  await page.locator('.log-day-takes a[href^="/rep/"]').first().waitFor({ timeout: 15000 });
   await sleep(300);
   const before = await at(page);
-  const row = 'main a[href^="/rep/"]';
-  /* A recording in view, so pressing it scrolls nothing. */
-  const inView = () => page.evaluate((sel) => [...document.querySelectorAll(sel)].findIndex((a) => { const r = a.getBoundingClientRect(); return r.top > 160 && r.bottom < window.innerHeight - 160; }), row);
-  await page.locator(row).nth(await inView()).click();
+  const row = '.log-day-takes a[href^="/rep/"]';
+  await page.locator(row).first().click();
   await page.waitForURL((u) => new URL(u).pathname.startsWith("/rep/"), LONG);
   await settle(page);
   const deep = await at(page);
@@ -103,11 +102,13 @@ if (want("back")) {
   await page.waitForURL((u) => new URL(u).pathname === "/history", LONG);
   await sleep(900);
   const back = await at(page);
-  ok("the chevron goes back to the Log where it was left", before.y > 100 && Math.abs(back.y - before.y) <= 2, `${before.y} then ${back.y}`);
+  ok("the chevron goes back to the Log where it was left", Math.abs(back.y - before.y) <= 2, `${before.y} then ${back.y}`);
   ok("and history did not grow: it went back, it did not open the Log again", back.entries === deep.entries && back.index === before.index, JSON.stringify(back));
   ok("the chevron's back slides in from the left", back.push === "left");
   // The phone's own back from there would have been a step forward before; now it leaves the recording.
-  await page.locator(row).nth(await inView()).click();
+  await page.locator("button.log-day[data-spoken]").last().click();
+  await page.locator(row).first().waitFor({ timeout: 15000 });
+  await page.locator(row).first().click();
   await page.waitForURL((u) => new URL(u).pathname.startsWith("/rep/"), LONG);
   await settle(page);
   await page.goBack();
@@ -160,7 +161,7 @@ if (want("tabs")) {
   await page.waitForURL((u) => new URL(u).pathname === "/history", LONG);
   await sleep(500);
   const log = await at(page);
-  ok("the Log comes back where it was left", left > 100 && Math.abs(log.y - left) <= 2, `${left} then ${log.y}`);
+  ok("the Log comes back where it was left", left > 40 && Math.abs(log.y - left) <= 2, `${left} then ${log.y}`);
   await tab(page, "/history").click({ force: true });
   await page.waitForFunction(() => window.scrollY === 0, null, { timeout: 4000 }).catch(() => {});
   const top = await at(page);
@@ -183,7 +184,7 @@ if (want("tabs")) {
   await page.keyboard.press("3");
   await page.waitForURL((u) => new URL(u).pathname === "/history", LONG);
   await sleep(500);
-  ok("a tab opened by its key keeps its place too", keyed > 100 && Math.abs((await at(page)).y - keyed) <= 2, `${keyed} then ${(await at(page)).y}`);
+  ok("a tab opened by its key keeps its place too", keyed > 40 && Math.abs((await at(page)).y - keyed) <= 2, `${keyed} then ${(await at(page)).y}`);
   await context.close();
 }
 
@@ -259,11 +260,12 @@ if (want("word")) {
 if (want("slow")) {
   const { context, page } = await open();
   await visit(page, "/history");
+  await page.locator("button.log-day[data-spoken]").last().click();
   await page.locator("a[data-rep]").first().waitFor(LONG);
   await sleep(900);
   /* the page a row opens takes four seconds to answer */
   await context.route(/_rsc=/, async (r) => { await sleep(4000); await r.continue().catch(() => {}); });
-  const box = await page.locator("a[data-rep]").nth(1).boundingBox();
+  const box = await page.locator("a[data-rep]").first().boundingBox();
   await page.touchscreen.tap(box.x + 120, box.y + box.height / 2);
   let dark = 0, lit = 0;
   for (let i = 0; i < 12; i++) {

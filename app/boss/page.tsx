@@ -358,6 +358,11 @@ export default function BossPage() {
             </div>
           )}
           <div className="boss-room" data-gap-stage="" data-sat={done && taken?.beaten ? "" : undefined}>
+            {done ? null : (
+              <ol className="boss-points" aria-label={`${points} points, covered until you speak`}>
+                {Array.from({ length: points }, (_, i) => <li key={i}><i /><span>Point {i + 1}</span></li>)}
+              </ol>
+            )}
             <span className="boss-stands"><Demos pose={!done ? "focused" : unsaid ? "neutral" : taken?.beaten ? "beaten" : "smug"} size="100%" /></span>
           </div>
           {done ? null : <p className={topic && !reel.rolling && known ? "boss-beats" : "boss-beats invisible"} data-no-check={unscored ? "" : undefined}>{over.map((s) => <span key={s}>{s} </span>)}</p>}

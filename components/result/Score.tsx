@@ -216,6 +216,7 @@ export function Score({ view, bars, places, quiets, clips, take, ums, said, gold
         <div className="score-facts" data-none={!done || fact || better || view.ums ? undefined : ""}>
           {!done ? <p className="tip rise" style={{ textWrap: "balance", "--i": 4 } as CSSProperties}>Try it once more, and cut the ums.</p> : (
             <div className={comes(factsIn, "rise")} style={{ visibility: factsIn ? undefined : "hidden" }}>
+              {view.cards?.length ? <div className="score-cards">{view.cards.map((c) => <div key={c.name} className="score-card"><small>{c.name}</small><b>{c.value}</b><span>{c.note}</span></div>)}</div> : null}
               {view.ums ? <Counted ums={ums} {...view.ums} plays={take.playable && clips.length > 0} /> : null}
               {better ? <Got better={better} /> : fact ? <One fact={fact} /> : null}
             </div>

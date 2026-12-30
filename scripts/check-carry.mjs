@@ -226,7 +226,7 @@ const CASES = {
       ok("the groove is the last thing before Today", seen.at(-1) === "groove" && !seen.slice(0, -1).includes("groove"), seen.join(", "));
       const cut = await grooves(page);
       /* on a computer Today has it in its own half, so there it goes across, and still never jumps */
-      await hold(page); await through(page, await press(page, "[data-results] .shelf .key"), "/", "on", w >= 1080 ? [] : ["record"]);
+      await hold(page); await through(page, await press(page, "[data-results] .shelf .key"), "/", "on", []);
       const now = await grooves(page);
       ok("and the one they made is on it, as it was cut", now.length > before.length && now.join() === cut.join(), `${before.length} lines before, ${cut.length} cut, ${now.length} on Today, ${now.filter((d) => !cut.includes(d)).length} of them other ones`);
     },

@@ -730,6 +730,11 @@ async function supabase(route) {
   if (url.pathname.startsWith("/auth/v1/signup") || url.pathname.startsWith("/auth/v1/token")) return route.fulfill(json(session));
   if (url.pathname.startsWith("/auth/v1/user")) return route.fulfill(json(user));
   if (url.pathname.startsWith("/auth/v1/")) return route.fulfill(json({}));
+  if (url.pathname.startsWith("/rest/v1/rpc/spend_coins")) {
+    const body = req.postDataJSON?.() ?? {};
+    /* The camera sees the full shop. A price of nothing is the question the shop asks before it shows what can be worn. */
+    if (body.p_amount === 0) return route.fulfill(json([{ ok: false, balance: 0, detail: "wrong price" }]));
+  }
   if (url.pathname.startsWith("/rest/v1/rpc/")) return route.fulfill(json(0));
   if (url.pathname.startsWith("/rest/v1/profiles")) return route.fulfill(json(single ? profile : [profile]));
   if (url.pathname.startsWith("/rest/v1/streaks")) return route.fulfill(json(single ? streaks : [streaks]));

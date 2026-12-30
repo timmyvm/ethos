@@ -170,7 +170,7 @@ const LEGS = {
   },
   async mouse() {
     const look = (page, sel) => page.evaluate((s) => { const c = getComputedStyle(document.querySelector(s)); return `${c.backgroundColor} ${c.filter} ${c.color}`; }, sel);
-    for (const [path, sel, over = sel] of [["/history", '.log-row[href^="/rep/"]'], ["/settings", "main .go-row"], ["/", "button.rc-disc"], ["/", '.tab[href="/games"]', '.tab[href="/games"] small'], ["/rep?lesson=closed-mouth&q=3", "[data-record=start]"]]) {
+    for (const [path, sel, over = sel] of [["/history", "button.log-day[data-spoken]"], ["/settings", "main .go-row"], ["/", "button.rc-disc"], ["/", '.tab[href="/games"]', '.tab[href="/games"] small'], ["/rep?lesson=closed-mouth&q=3", "[data-record=start]"]]) {
       const { context, page } = await at(path); const was = await look(page, over);
       await page.locator(sel).first().hover(); await sleep(250); const is = await look(page, over);
       ok(`${path}: ${sel} answers a mouse`, was !== is, `${was} → ${is}`); await context.close();

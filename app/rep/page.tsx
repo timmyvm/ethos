@@ -2612,6 +2612,7 @@ function RepScreen() {
               talking={!!cutIn && talking}
               him={him}
               showHim={false}
+              level={() => meterLevel.current}
               line={rowEl}
               live={live}
               seconds={live ? seconds : 0}

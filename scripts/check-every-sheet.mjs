@@ -57,6 +57,7 @@ const asksForAYes = (context) => context.route("**/api/ai-consent*", (r) => r.fu
 export const DOORS = {
   /* by its address, which every link back to it is: what is in the row under the record is not always the lessons */
   "lessons": { file: "components/lessons/LessonsSheet.tsx", at: "/?lessons", rows: () => F.lifeRows(12), by: true, go: () => {} },
+  "log-day": { file: "components/log/LogCalendar.tsx", at: "/history?view=daily", go: press("button.log-day[data-spoken]") },
   "gold": { file: "components/home/ShelfSheet.tsx", at: "/", rows: () => F.lifeRows(82), go: async (page) => { await page.locator("button.rc-gold").waitFor({ timeout: 25_000 }); await sleep(500); await page.evaluate(() => { const b = document.querySelector("button.rc-gold"); b.focus(); b.click(); }); } },
   "consent": { file: "components/AiConsentGate.tsx", at: "/", seed: waiting, context: asksForAYes, set: F.UNASKED, rows: () => F.lifeRows(12), go: press("[data-row=waiting]", 1500) },
   "every-number": { file: "components/result/Every.tsx", at: "/rep?lesson=the-cold-open&q=1", context: analysed(), go: async (page) => { await scored(page); await whole(page); await press("[data-glance-door]")(page); } },

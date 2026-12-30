@@ -1896,6 +1896,8 @@ The build had a critic and a fix round of 16 items. It passed 2478 tests and the
 
 986. 2026-12-28 · **A missing address under a tab lights no tab** · the built 404 is one page, drawn with nothing lit. `/settings/nope` then lit You on the phone and React threw the page out. The 404 marks itself, and the bar leaves every tab dark.
 
+987. 2026-12-30 · **Daily’s Log is a month of days** · Timothy, 30 Dec: the list of rows read as empty, and a calendar shows which days were spoken. A practised day is a paper key with its score; pressed, it opens that day’s recordings. The games’ side stays a list. DESIGN.md says a row that goes somewhere is flat; a day cell is a key, so it has a lip.
+
 ## Open queue (research-once, decide, move up)
 - **From the Apple HIG pass (#440 to #448), Timothy's calls.** Each touches a call already logged, needs an account only he has, or is a taste decision; none is built.
   - ~~Sign in with Apple beside Google~~: **BUILT 14 Dec (#705)**, in the app only, above Google. Timothy, 11 Nov, "ill add a sign in with apple once we move to native".

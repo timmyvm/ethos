@@ -206,6 +206,13 @@ export function Stripe({ moment, coins = null, under, onContinue }: { moment: St
             <p className="under" style={{ marginTop: 6 }}>{unit}</p>
           </div>
         )}
+        <ol className="streak-cal" aria-label="This month">
+          {Array.from({ length: 28 }, (_, i) => {
+            const day = days - (27 - i);
+            return <li key={i} data-on={day > 0 && day <= now ? "" : undefined} data-mile={day === 7 || day === 14 || day === 28 ? "" : undefined} />;
+          })}
+        </ol>
+        <p className="streak-miles">7 · 14 · 28</p>
         <div aria-hidden="true" className={n > 1 ? "rise" : ""} style={{ marginTop: 8, maxWidth: besides, visibility: n > 1 ? undefined : "hidden" }}>
           {say ? <p className="tip" style={{ whiteSpace: "pre-line" }}>{say}</p> : null}
           {coins || moment.freezeEarned ? <p className="flex" style={{ flexWrap: "wrap", gap: "4px 18px", marginTop: 8, font: "700 16px/22px var(--font-lexend)" }}>{coins ? <Paid picture={<Coin size={20} />} ink="var(--gold-ink)">{coins}</Paid> : null}{moment.freezeEarned ? <Paid picture={<span style={{ width: 20, height: 20, flex: "none" }}>{art.dayoff}</span>} ink="var(--blue-ink)">{FREEZE_CHIP}</Paid> : null}</p> : null}

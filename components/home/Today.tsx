@@ -14,6 +14,7 @@ import { crossTo, isCrossing, leaveStep } from "@/components/press/carry";
 import { Flow } from "@/components/press/Flow";
 import { SwapKey } from "@/components/press/SwapKey";
 import { Face, art } from "@/components/press/art";
+import { Chevron } from "@/components/press/icons";
 import { Mic } from "@/components/press/brand";
 import { PencilIcon } from "@/components/press/icons";
 import { useSecondTap } from "@/components/press/second-tap";
@@ -28,7 +29,7 @@ import { NAME_PAGE, resting } from "@/lib/account-gate";
 import { saidYes } from "@/lib/ai-consent";
 import { readOnboarding } from "@/lib/answers";
 import { bossCardTopic, takeThisWeek } from "@/lib/boss";
-import { againLabel, askLine, bossWords, dayOf, daysWords, doneWords, failedWords, frozenWords, keptWords, lastScore, lastSpokeOn, leftToday, lessonWords, localDay, offlineWords, rowOf, signLabel, signWords, spentWords, spokenOn, talkLabel, talkNow, todayWords, unheardWords, waitingWords, whoseWords, type RowKind } from "@/lib/home";
+import { againLabel, askLine, bossWords, dayOf, daysWords, doneWords, failedWords, frozenWords, keptWords, lastScore, lastSpokeOn, leftToday, lessonWords, localDay, offlineWords, rowOf, signLabel, signWords, spentWords, spokenOn, talkLabel, talkNow, todayWords, unheardWords, waitingWords, weekStrip, whoseWords, type RowKind } from "@/lib/home";
 import { keptHref, waitingState } from "@/lib/home-modes";
 import { recordingHref } from "@/lib/late-show";
 import { groovesOf, isOnRecord, isWhole, lifeOf, skillOf } from "@/lib/life";
@@ -79,6 +80,7 @@ const JUST_NOW_MS = 5 * 60_000;
 /** "Put your name on it", and back here (app/welcome/name). */
 const KEEP_THEM = authHref("signup", "/").replace(/^\/signup/, NAME_PAGE);
 const NOTHING: readonly Groove[] = [];
+const WEEK_WAIT = ["S", "M", "T", "W", "T", "F", "S"].map((label, i) => ({ key: `w${i}`, label, spoken: false, today: false }));
 /** With nothing known about what is next, something anybody can talk about, for no lesson. */
 const ANY = topicById("t2")!;
 /** And as many rings of dots as say that there is something there, where nobody knows how much. */
@@ -297,7 +299,16 @@ export function Today() {
       case "frozen": return <Row look="frozen" picture={art.dayoff} {...frozenWords(t.rescued, run)} />;
       case "spent": return <Row look="spent" {...spentWords()} {...talks} />;
       case "offline": return <Row look="offline" says="offline" {...offlineWords(saidYes())} {...talks} />;
-      case "boss": return <Row look="boss" tall picture={<Face mean size="100%" />} {...bossWords(boss!)} href="/boss?from=today" />;
+      case "boss": {
+        const words = bossWords(boss!);
+        return (
+          <Link href="/boss?from=today" prefetch={false} data-press="" data-look="today-row" data-row="boss" className="boss-card" aria-label={`${words.title}. ${words.line}`}>
+            <span className="boss-card-face" aria-hidden="true"><Face mean size="100%" /></span>
+            <span className="min-w-0 flex-1"><b>{words.title}</b><small>{words.line}</small></span>
+            <Chevron />
+          </Link>
+        );
+      }
       case "today": {
         const first = spine!.find(isOnRecord);
         return <Row look="today" {...todayWords(own!, said!.rows.find((r) => r.id === first?.id) ?? null, todays.length < 2)} href={recordingHref(own!.id, "today")} plays={heard.plays ? <UmsKey ums={heard.ums} n={heard.n} busy={heard.waits} /> : null} />;
@@ -335,6 +346,14 @@ export function Today() {
             </button>
           )}
         </header>
+        <ol className="week-strip" aria-label="The last seven days">
+          {(now && spine ? weekStrip(spine, now) : WEEK_WAIT).map((d) => (
+            <li key={d.key} data-spoken={d.spoken ? "" : undefined} data-today={d.today ? "" : undefined}>
+              <i aria-hidden="true" />
+              <span>{d.label}</span>
+            </li>
+          ))}
+        </ol>
         <div className="today-ask" data-words={instead ? "" : undefined} data-unsure={unsure}>
           <div className="min-w-0 flex-1" aria-live="polite" aria-busy={t.reading || undefined}>
             {t.reading ? (

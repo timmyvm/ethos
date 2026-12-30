@@ -11,9 +11,9 @@
 }
 /* what it stands in, and how it knows how big to be */
 .rc-deck { flex: 1 1 0; min-height: 0; container-type: size; display: grid; place-items: end center; }
-.rc-disc { --depth: 6px; --face: var(--go); --lip: var(--go-lip); --ring: inset 0 0 0 0 transparent; position: absolute; inset: 0 0 auto; width: 100%; aspect-ratio: 1; border-radius: 50%; background: var(--face); box-shadow: var(--ring), 0 var(--depth) 0 var(--lip); color: #fff; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: none; user-select: none; -webkit-user-select: none; transition: transform var(--ready-ms) var(--let-go), box-shadow var(--ready-ms) var(--let-go); }
+.rc-disc { --depth: 8px; --face: var(--go); --lip: var(--go-lip); --ring: inset 0 0 0 0 transparent; position: absolute; inset: 0 0 auto; width: 100%; aspect-ratio: 1; border-radius: 50%; background: var(--face); box-shadow: var(--ring), 0 var(--depth) 0 var(--lip); color: #fff; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: none; user-select: none; -webkit-user-select: none; transition: transform var(--ready-ms) var(--let-go), box-shadow var(--ready-ms) var(--let-go); }
 /* A day that is done: it is made of what every key is made of that is not the one to press, the ground's own colour with the one line round it. */
-.rc[data-deck="done"] .rc-disc { --depth: 4px; --face: var(--ground); --lip: var(--edge); --ring: inset 0 0 0 2px var(--edge); color: var(--paper-ink); }
+.rc[data-deck="done"] .rc-disc { --depth: 6px; --face: var(--ground); --lip: var(--edge); --ring: inset 0 0 0 2px var(--edge); color: var(--paper-ink); }
 .rc-disc[data-down], .rc-gold[data-down] { opacity: 1; }
 .rc-disc[data-down], .rc-disc[data-low], .rc-disc[data-still] { transform: translateY(var(--depth)); box-shadow: var(--ring), 0 0 0 var(--lip); transition: none; }
 /* they are going on to put their name on it, so what it lies in goes and it does not (components/press/carry.ts) */

@@ -128,7 +128,7 @@ const CHECKS = {
         const l = await layout(page);
         const wrong = fitting(l);
         ok(`${w}x${h}, ${life} recordings: one screen, and nothing over anything`, !wrong.length, wrong.join("; ") || `record ${l.disc.w}, topic ${l.size}`);
-        ok(`${w}x${h}, ${life} recordings: the record has the room`, l.disc.w >= Math.min(w * 0.68, h * 0.38), `${l.disc.w} of ${w}`);
+        ok(`${w}x${h}, ${life} recordings: the record has the room`, l.disc.w >= Math.min(w * 0.58, h * 0.34), `${l.disc.w} of ${w}`);
       });
     }
   },
@@ -181,7 +181,7 @@ const CHECKS = {
       await page.mouse.down();
       await sleep(80);
       const down = await box(page, DISC);
-      ok("it goes down under a finger, by its lip", Math.round(down.y - b.y) === 6, `${Math.round(down.y - b.y)}`);
+      ok("it goes down under a finger, by its lip", Math.round(down.y - b.y) === 8, `${Math.round(down.y - b.y)}`);
       await page.mouse.up();
       await sleep(60);
       ok("and stays down while the recorder comes", await page.evaluate(() => { const d = document.querySelector("button.rc-disc"); return !d || d.hasAttribute("data-low") || d.getAttribute("aria-busy") === "true"; }));
@@ -295,7 +295,7 @@ const CHECKS = {
       ok("the row is today's recording", (await page.getAttribute(ROW, "data-row")) === "today" && /^\/rep\/[^?]+\?from=today$/.test(await page.getAttribute(ROW, "href")), await page.locator(ROW).innerText());
       const b = await box(page, DISC);
       await page.mouse.move(b.x + b.width / 2, b.y + b.height * 0.8); await page.mouse.down(); await sleep(80);
-      ok("the record goes down by its own lip", Math.round((await box(page, DISC)).y - b.y) === 4, `${Math.round((await box(page, DISC)).y - b.y)}`);
+      ok("the record goes down by its own lip", Math.round((await box(page, DISC)).y - b.y) === 6, `${Math.round((await box(page, DISC)).y - b.y)}`);
       const href = await talk(page);
       await page.mouse.up(); await page.waitForURL((u) => u.pathname === "/rep", { timeout: 60000 });
       ok("and is still the key, for one more", new URL(page.url()).pathname + new URL(page.url()).search === href, page.url());

@@ -41,6 +41,8 @@ export interface ScoreView {
   /** a skill that got better in this one, by its own number: it stands where the fact does, and before it */
   better: Pick<Better, "title" | "line"> | null;
   fact: Fact | null;
+  /** three counts of this recording, each in its own card. Empty where there is nothing scored. */
+  cards: readonly { name: string; value: string; note: string }[];
   /** all of it once, for somebody who cannot see it arrive */
   told: string;
 }
@@ -126,7 +128,7 @@ export function scoreView(p: {
   if (p.plain) {
     const big: ScoreView["big"] = index === null ? { kind: "none", title: p.kept ? "It’s kept" : "That one’s not scored" } : { kind: "score", value: index };
     const under = index !== null ? (p.day ? what : YOURS) : p.kept ? "This one isn’t scored." : "";
-    return { ...nothing, stars: 0, goals, rest: null, big, under, more: null, told: big.kind === "none" ? [`${big.title}.`, under].filter(Boolean).join(" ") : `Your score, ${index} of 1000.` };
+    return { ...nothing, stars: 0, goals, rest: null, big, under, more: null, cards: [], told: big.kind === "none" ? [`${big.title}.`, under].filter(Boolean).join(" ") : `Your score, ${index} of 1000.` };
   }
 
   const said = m.substance?.wordCount ?? 0;
@@ -135,7 +137,7 @@ export function scoreView(p: {
     const title = short ? TOO_SHORT : "I can’t score that one";
     const under = short ? `${said || "No"} ${said === 1 ? "word" : "words"}. ${p.day ? "A score needs" : "It takes"} ${MIN_WORDS_TO_SCORE}.` : "It was mostly the same few words.";
     const more = p.lost ?? p.kept ?? null;
-    return { ...nothing, stars: 0, goals, rest: null, big: { kind: "none", title }, under, more, told: [`${title}.`, under, more].filter(Boolean).join(" ") };
+    return { ...nothing, stars: 0, goals, rest: null, big: { kind: "none", title }, under, more, cards: [], told: [`${title}.`, under, more].filter(Boolean).join(" ") };
   }
 
   const n = m.fillerCount, again = m.repairCount ?? 0;
@@ -168,7 +170,13 @@ export function scoreView(p: {
     earned ?? "",
     p.lost ?? "",
   ].filter(Boolean).map((x) => x.replace(/\.$/, "")).join(". ");
-  return { stars: m.stars, goals, rest: restGoal(m), big, under, tone, more: p.lost ?? null, earned, ums, better, fact, told: `${told}.` };
+  const pauses = heldPauseMarks(m.pauses ?? []);
+  const cards = [
+    { name: "Fillers", value: String(n), note: n === 1 ? "filler" : "fillers" },
+    { name: "Pace", value: String(Math.round(m.wpm)), note: "a minute" },
+    { name: "Pauses", value: String(pauses.landed), note: "clean" },
+  ];
+  return { stars: m.stars, goals, rest: restGoal(m), big, under, tone, more: p.lost ?? null, earned, ums, better, fact, cards, told: `${told}.` };
 }
 /** "4 ums", or "4 in all: 2 um, 1 like, 1 basically". */
 const umsTold = (n: number, which: string) => (!n ? "Not one um" : /\d/.test(which) ? `${n} in all: ${which}` : `${n} ${which}`);

@@ -87,7 +87,7 @@ const LEGS = {
         ok(`${n}: and both begin on the first screen`, a.t >= 0 && b.t >= 0 && a.t < h * 0.75 && b.t < h * 0.75, `${Math.round(a.t)} and ${Math.round(b.t)}`);
         ok(`${n}: nothing says Search`, !(await page.getByText("Search").count()));
         edges.push([a.l, b.r]);
-        if (path === "/") ok(`${n}: nothing scrolls, and he and the record are whole`, await page.evaluate(() => { const him = document.querySelector(".rc-him .demos").getBoundingClientRect(), disc = document.querySelector(".rc-disc").getBoundingClientRect(); return document.documentElement.scrollHeight <= innerHeight && him.top >= 0 && disc.bottom + 12 <= innerHeight && disc.right <= innerWidth; }));
+        if (path === "/") ok(`${n}: nothing scrolls, and the record and its microphone are whole`, await page.evaluate(() => { const mic = document.querySelector(".rc-arm .rc-swing").getBoundingClientRect(), disc = document.querySelector(".rc-disc").getBoundingClientRect(); return document.documentElement.scrollHeight <= innerHeight && mic.top >= 0 && disc.bottom + 12 <= innerHeight && disc.right <= innerWidth; }));
         if (path === "/you") {
           /* the longest each of them can be: a thousand, a year of recordings, and more coins than anybody has */
           const over = await page.evaluate(() => {

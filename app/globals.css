@@ -2269,7 +2269,6 @@ button.tr-disc { --depth: 4px; --face: var(--sleeve); --on-label: var(--ink); --
 :root[data-crossing="back"] .rc-paper::after { animation: comes 140ms ease-out backwards; }
 @keyframes key-goes { from { box-shadow: 0 8px 0 var(--go-lip); } }
 /* he goes behind the record as he stood, and then one paw is on its edge and the other has the microphone */
-:root[data-crossing="back"] .rc-him .d-back { animation: goes 240ms ease-in both; }
 :root[data-crossing="back"] .rc-arm { animation: comes 160ms ease-out 180ms backwards; }
 :root[data-crossing="back"] .last-dots > i { animation: dot-lands 260ms ease-out both; }
 /* as bright as the ring they turn into begins (components/record/record.css, rc-next) */

@@ -117,12 +117,12 @@ const layout = (page) => page.evaluate(() => {
   return {
     booth: deck && disc && arm ? { in: disc.left >= deck.left && disc.right <= deck.right && disc.top >= deck.top && disc.bottom + lip <= deck.bottom, mic: Math.round(deck.top - arm.top) } : null, corners, high: innerHeight,
     wide: innerWidth, over: { w: document.documentElement.scrollWidth - innerWidth, h: document.documentElement.scrollHeight - innerHeight }, top: r(".today-top"), h1: r("h1"), size: parseFloat(getComputedStyle(h1).fontSize), room: topic.clientHeight, tall: h1.offsetHeight,
-    number: r(".today-number"), days: r(".today-days"), disc: r("button.rc-disc"), him: r(".rc-him"), row: r("[data-look='today-row']"), lines: Math.round(document.querySelector(".up-next small").getBoundingClientRect().height / parseFloat(getComputedStyle(document.querySelector(".up-next small")).lineHeight)), swap: r("[aria-label='Another topic']"), word: parseFloat(getComputedStyle(document.querySelector(".rc-label > span")).fontSize), nav: nav?.top ?? innerHeight, cut,
+    number: r(".today-number"), days: r(".today-days"), disc: r("button.rc-disc"), row: r("[data-look='today-row']"), lines: Math.round(document.querySelector(".up-next small").getBoundingClientRect().height / parseFloat(getComputedStyle(document.querySelector(".up-next small")).lineHeight)), swap: r("[aria-label='Another topic']"), word: parseFloat(getComputedStyle(document.querySelector(".rc-label > span")).fontSize), nav: nav?.top ?? innerHeight, cut,
   };
 });
 const fitting = (l) => [
   l.over.w > 0 && `${l.over.w} wide of the phone`, l.over.h > 0 && `scrolls ${l.over.h}`, l.cut.length && `cut: ${l.cut.join(" | ")}`, l.tall > l.room + 1 && "the topic is taller than its room",
-  l.row.b > l.nav + 0.5 && `the row ends at ${l.row.b}, the tabs start at ${l.nav}`, l.disc.b + 11 > l.row.y + 5 && `the record is ${Math.round(l.disc.b + 12 - l.row.y)} into the row`, l.him && l.him.y < l.h1.b - 14 /* the top of his drawing is air, that much of it */ && `he is over the topic by ${Math.round(l.h1.b - l.him.y)}`,
+  l.row.b > l.nav + 0.5 && `the row ends at ${l.row.b}, the tabs start at ${l.nav}`, l.disc.b + 11 > l.row.y + 5 && `the record is ${Math.round(l.disc.b + 12 - l.row.y)} into the row`,
   l.days && l.number.r > l.days.x - 6 && `the number is ${Math.round(l.days.x - l.number.r)} from the days`,
   l.lines > 1 && l.wide >= 360 && "the row's line does not fit on one line",
   l.h1.r > l.swap.x && l.h1.x < l.swap.r && l.h1.b > l.swap.y && l.h1.y < l.swap.b && "the topic is under the swap key", l.disc.x < 0 && "the record is off the side", l.size < sizeOf(l.wide, l.high) - 6 && `the topic is ${l.size} px`,
@@ -548,7 +548,7 @@ const CHECKS = {
       ok("and stands in the row's own place, clear of its words and 12 before its chevron", key.x >= words.x + words.width && Math.abs(mark.x - (key.x + key.width) - 12) < 1 && (await page.locator(`${ROW} .ums-key`).count()) === 0, JSON.stringify([words, key, mark]));
       await page.click(KEY);
       await page.waitForSelector(`${KEY}[aria-pressed=true]`, { timeout: 4000 }); await sleep(400);
-      ok("pressed, they go by, and he stays down behind the record", (await page.getAttribute(".today .rc", "data-him")) === "down", await page.getAttribute(".today .rc", "data-him"));
+      ok("pressed, they go by, and nobody comes up to dance to them", (await page.locator(".today .demos").count()) === 0);
       ok("and nobody has gone anywhere", new URL(page.url()).pathname === "/");
       await page.click(ROW); await page.waitForURL((u) => /^\/rep\//.test(u.pathname), { timeout: 60000 });
       ok("the rest of the row opens the recording", true);

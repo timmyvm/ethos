@@ -7,7 +7,6 @@
 import type { ReactNode } from "react";
 
 const S = ({ children, moves = false }: { children: ReactNode; /** something in it goes outside its square for a moment */ moves?: boolean }) => <svg viewBox="0 0 48 48" width="100%" height="100%" overflow={moves ? "visible" : undefined} aria-hidden="true">{children}</svg>;
-const light = "rgb(255 255 255 / .38)";
 const STAR = "M21.1 7.7Q24 2.2 26.9 7.7L30.1 13.8Q31.2 15.7 33.3 16.1L40.1 17.3Q46.3 18.4 41.9 22.8L37.1 27.8Q35.6 29.4 35.9 31.5L36.9 38.4Q37.8 44.5 32.2 41.8L26 38.8Q24 37.8 22 38.8L15.8 41.8Q10.2 44.5 11.1 38.4L12.1 31.5Q12.4 29.4 10.9 27.8L6.1 22.8Q1.7 18.4 7.9 17.3L14.7 16.1Q16.8 15.7 17.9 13.8Z";
 
 /** along his tail, from its rounded end to the tip, and the place that is so far along it and so far across */
@@ -59,8 +58,6 @@ const HEAD = <>
   <path d="M200 46C278 46 332 92 339 158C340 170 346 178 358 183C351 193 343 197 335 198C337 207 333 215 324 219C304 252 256 272 200 272C144 272 96 252 76 219C67 215 63 207 65 198C57 197 49 193 42 183C54 178 60 170 61 158C68 92 122 46 200 46Z" fill="#ec6438" />
   <path d="M92 172c-22 12-26 50-2 70 22 16 48 20 56 12-24-22-32-54-24-78-8-10-22-10-30-4zM308 172c22 12 26 50 2 70-22 16-48 20-56 12 24-22 32-54 24-78 8-10 22-10 30-4zM200 176c34 0 62 22 62 52 0 28-28 42-62 42s-62-14-62-42c0-30 28-52 62-52z" fill="#fff3e3" />
 </>;
-/** the light on it and the shade, where it is big enough to have any */
-const LIT = <><path d="M328 16c22 14 18 56-6 90l-13-16c12-26 17-54 4-75 5-2 11-2 15 1z" fill="#efb27c" /><path d="M248 53C296 70 333 108 339 158 340 170 346 178 358 183 351 193 343 197 335 198 337 207 333 215 324 219 309 243 279 260 243 267 292 247 325 208 324 158 321 112 291 72 248 53Z" fill="#d04e28" /><path d="M308 172c22 12 26 50 2 70-7 5-14 9-21 11 21-20 29-52 19-81z" fill="#f6dcc2" /><path d="M61 158C68 92 122 46 200 46 210 46 220 47 229 48 154 44 82 88 70 162 68 172 62 180 52 185 48 187 45 186 42 183 54 178 60 170 61 158Z" fill="#f57f55" /></>;
 const NOSE = <path d="M176 196q24-9 48 0q3 15-17 26q-7 4-14 0q-20-11-17-26z" fill="#2a1310" />;
 const EYES = <>
   <ellipse cx="137" cy="108" rx="25" ry="12" fill="#fff3e3" transform="rotate(15 137 108)" /><ellipse cx="263" cy="108" rx="25" ry="12" fill="#fff3e3" transform="rotate(-15 263 108)" />

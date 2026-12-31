@@ -14,8 +14,7 @@
  *             grows into Today's
  *   steps     from one screen to the next after a recording the key at the foot is there on every
  *             frame, whole, and gets to where it is on it without a jump; so does he, between two
- *             screens that both have him to be seen (he is only on one where something happened,
- *             #989, and on the page of the record he is down behind it, where nobody sees him); and
+ *             screens that both have him (he is only on one where something happened, #989); and
  *             their record, on the way to having a name put on it
  *   boss      he hops off his key in Games on to the floor of the page it opens, and back
  *   cover     a game's card is the cover of its room: the wall begins as that square and is the
@@ -46,7 +45,7 @@
  *   cold      the recorder was opened by its address, and the database is slow: Today's
  *             shapes are there at once under the page that is going, never a blank one
  *
- * On every frame of every move there is one of him, one key and never two records, none of
+ * On every frame of every move there is one key and never two records or two of him, none of
  * them jumps, and at the end nothing of the last page is left. And where both pages have a booth it
  * is the same one: the picture is never more than 15 of 255 brighter or darker on the way than it is
  * at either end. Boxes are not enough to say so: a booth that went out and came on again as the next
@@ -117,7 +116,7 @@ async function through(page, was, path, kind, stands = [], late = []) {
   await at(page, 0);
   const first = await drawn(page);
   /* the wide key of the first run is not one of these on its own page */
-  const pairs = kind === "first" ? ["line", "wide key"] : kind === "on" ? ["record", "him", "key"] : kind === "back" ? ["key", "line"] : kind === "in" ? ["key"] : ["him", "key"];
+  const pairs = kind === "first" ? ["line", "wide key"] : kind === "on" ? ["record", "key"] : kind === "back" ? ["key", "line"] : ["key"];
   for (const what of pairs.filter((x) => !late.includes(x))) {
     const [a, b] = what === "wide key" ? [was.wide[0]?.box, first.key[0]?.box] : [was[what][0]?.box, first[what][0]?.box];
     ok(`${what}: the first frame has it where the last one did`, apart(a, b) < 1, `${JSON.stringify(a)} then ${JSON.stringify(b)}`);
@@ -130,11 +129,12 @@ async function through(page, was, path, kind, stands = [], late = []) {
   if (was.booth && await hasBooth(page)) onePanel(`to ${path}`, lights, await bright(page));
   const most = (what) => Math.max(...frames.map((f) => f[what].length));
   for (const what of late) ok(`${what}: never two of it, and there at the end`, most(what) <= 1 && frames.at(-1)[what][0]?.o > 0.98, JSON.stringify(frames.map((f) => f[what].map((x) => x.o))));
-  for (const what of ["him", "key"].filter((x) => !late.includes(x) && !(x === "him" && (kind === "in" || kind === "back" || kind === "first")))) ok(`${what}: one of it on every frame`, frames.every((f) => f[what].length === 1 && f[what][0].o > 0.98), JSON.stringify(frames.map((f) => f[what].map((x) => x.o)).find((x) => x.length !== 1 || x[0] <= 0.98)));
-  if (kind === "in" || kind === "back" || kind === "first") ok("him: never two of him, and none left on the recorder", frames.every((f) => f.him.length <= 1) && (kind === "back" ? rest.him.length === 1 : rest.him.length === 0), JSON.stringify({ frames: frames.map((f) => f.him.length), rest: rest.him.length }));
+  for (const what of ["key"].filter((x) => !late.includes(x))) ok(`${what}: one of it on every frame`, frames.every((f) => f[what].length === 1 && f[what][0].o > 0.98), JSON.stringify(frames.map((f) => f[what].map((x) => x.o)).find((x) => x.length !== 1 || x[0] <= 0.98)));
+  /* he is on neither Today nor the recorder: only the end of the first run has him, and he goes with that page */
+  ok("him: on neither of them", frames.every((f) => f.him.length <= (kind === "first" ? 1 : 0)) && rest.him.length === 0, JSON.stringify({ frames: frames.map((f) => f.him.length), rest: rest.him.length }));
   ok("the record is never drawn twice", most("record") <= 1, `${most("record")}`);
   /* home with one more on it, the label turns over and the record comes up as every key does, which is all at once: what may not move is the record */
-  for (const what of (kind === "on" ? ["record"] : kind === "in" || kind === "back" || kind === "first" ? ["key"] : ["him", "key"]).filter((x) => !late.includes(x))) {
+  for (const what of (kind === "on" ? ["record"] : ["key"]).filter((x) => !late.includes(x))) {
     const boxes = [...frames.map((f) => f[what][0]?.box), rest[what][0]?.box], way = apart(boxes[0], boxes.at(-1));
     const steps = boxes.slice(1).map((b, i) => apart(boxes[i], b));
     /* a spring this long covers less than a fifth of its way in a frame */
@@ -146,7 +146,7 @@ async function through(page, was, path, kind, stands = [], late = []) {
   ok("the address is its own", rest.path === path, rest.path);
   ok("nothing is left behind", (await left(page)).length === 0, (await left(page)).join(", "));
 }
-const whole = async (page, path, at = "") => { const is = await drawn(page); const him = path === "/rep" ? is.him.length === 0 : is.him.length === 1; ok(`${at ? `${at}: ` : ""}it is ${path === "/" ? "Today" : "the recorder"}, whole`, is.path === path && him && is.key.length === 1 && is.ready, JSON.stringify(is)); const x = await left(page); ok("nothing is left behind", x.length === 0, x.join(", ")); };
+const whole = async (page, path, at = "") => { const is = await drawn(page); ok(`${at ? `${at}: ` : ""}it is ${path === "/" ? "Today" : "the recorder"}, whole`, is.path === path && is.him.length === 0 && is.key.length === 1 && is.ready, JSON.stringify(is)); const x = await left(page); ok("nothing is left behind", x.length === 0, x.join(", ")); };
 
 /** Whether anything at all moves in, from the first frame of the next page. */
 const watched = (page, path) => page.evaluate((path) => {
@@ -189,8 +189,8 @@ async function onTo(page, stop, w) {
   throw new Error(`never got to ${stop}: ${seen.join(", ")}`);
 }
 
-/** What comes after a recording, and what stays while it does. Behind a record he is down where none of him is seen (components/record/Disc.tsx `shy`), and then he is not on that screen. */
-const RESULTS = { him: '[data-results] .demos:not([data-him="down"] .demos)', key: "[data-results] .shelf > .key", record: "[data-results] :is([data-carries], .rc-face)" };
+/** What comes after a recording, and what stays while it does. */
+const RESULTS = { him: "[data-results] .demos", key: "[data-results] .shelf > .key", record: "[data-results] :is([data-carries], .rc-face)" };
 /** Every frame of the next second or so: how much of each of `parts` can be seen, and where it is. A screen goes by its step, by which of `screens` is there, or by its address. */
 const film = (page, parts = RESULTS, screens = []) => page.evaluate(([parts, screens]) => {
   const out = (window.__film = []), t0 = performance.now();
@@ -227,7 +227,7 @@ async function comesUp(page, from) {
 }
 
 /** Whether the screen that is up after a recording has him on it. */
-const hasHim = (page) => page.evaluate((sel) => [...document.querySelectorAll(sel)].some((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && getComputedStyle(e).visibility !== "hidden" && !e.closest('[data-him="down"]'); }), RESULTS.him);
+const hasHim = (page) => page.evaluate((sel) => [...document.querySelectorAll(sel)].some((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && getComputedStyle(e).visibility !== "hidden"; }), RESULTS.him);
 
 /** The last question of the first run, and it is answered: the topic is picked, the key is up, and the next thing is the microphone. */
 const LAST = { path: "/welcome", ready: ".flow .shelf .key", set: { "ethos.onboarding": JSON.stringify(WALKED), "ethos.daily": "2" }, fresh: true };
@@ -348,8 +348,7 @@ const CASES = {
         await sleep(600); await page.mouse.click(w / 2, 14);
         await page.waitForFunction(() => { const k = document.querySelector("[data-results] .shelf .key"); return k && k.getAttribute("aria-disabled") !== "true"; }, null, { timeout: 25_000 }); await sleep(900);
         if (was === "groove") {
-          const seen = await page.evaluate(() => [...document.querySelectorAll('[data-results] [data-him="down"] .demos')].reduce((n, him) => { const r = him.getBoundingClientRect(); for (const x of [0.3, 0.5, 0.7]) for (const y of [0.15, 0.4, 0.7]) if (him.contains(document.elementFromPoint(r.left + r.width * x, r.top + r.height * y))) n++; return n; }, 0));
-          ok("behind their record there is none of him to be seen", seen === 0, `${seen} of nine places on him`);
+          ok("he is not with their record: behind it he would be too small to be a moment", !(await hasHim(page)));
           break;
         }
         const n = await page.locator("[data-results] .shelf .key").evaluateAll((ks) => Math.max(0, ks.findIndex((k) => /^(Done for|Not now|Later|Skip)/.test(k.innerText.trim()))));

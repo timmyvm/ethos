@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
-import type { DemosHandle } from "@/components/demos/Demos";
 import { haptic } from "@/lib/haptics";
 import { R } from "@/lib/record";
 import type { useTurn } from "./use-turn";
@@ -19,9 +18,9 @@ const STICKS = 0.7;
  * from one to the next, with a tick for each. Lifted, the record is a key again and nothing was
  * pressed. Where there is no groove under the finger it is a slow press, and stays one.
  *
- *   const turn = useTurn(…), { held, bind } = useHold(places, turn, he);
+ *   const turn = useTurn(…), { held, bind } = useHold(places, turn);
  */
-export function useHold(places: readonly { r: number; wide: number }[] | null, turn: ReturnType<typeof useTurn>, he?: { current: DemosHandle | null }) {
+export function useHold(places: readonly { r: number; wide: number }[] | null, turn: ReturnType<typeof useTurn>) {
   const [held, setHeld] = useState<{ ring: number; /** how the record lies, for what is drawn over it */ lies: string } | null>(null);
   const at = useRef({ id: -1, x: 0, y: 0, timer: 0, ring: -1, on: null as HTMLElement | null });
 
@@ -46,7 +45,6 @@ export function useHold(places: readonly { r: number; wide: number }[] | null, t
     a.ring = ring;
     turn.give();
     a.on.setPointerCapture?.(a.id);
-    he?.current?.look(a.x, a.y);
     haptic("detent");
     setHeld({ ring, lies: a.on.querySelector<HTMLElement>(".rc-spin")?.style.transform ?? "" });
   };
@@ -56,9 +54,8 @@ export function useHold(places: readonly { r: number; wide: number }[] | null, t
     a.id = -1;
     if (a.ring < 0) return;
     a.ring = -1;
-    he?.current?.look(null);
     setHeld(null);
-  }, [he]);
+  }, []);
   useEffect(() => off, [off]);
 
   const onPointerDown = (e: PointerEvent<HTMLElement>) => {
@@ -72,7 +69,6 @@ export function useHold(places: readonly { r: number; wide: number }[] | null, t
     if (e.pointerId === a.id) { a.x = e.clientX; a.y = e.clientY; }
     if (e.pointerId !== a.id || a.ring < 0) return turn.bind.onPointerMove(e);
     if (!e.buttons) return off();
-    he?.current?.look(a.x, a.y);
     const ring = near(a.x, a.y);
     if (ring < 0 || ring === a.ring) return;
     a.ring = ring;

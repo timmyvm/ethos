@@ -47,7 +47,7 @@ function Bench() {
       </button>
       <div className="rc-deck booth" data-dark="">
         <span className="booth-rings" aria-hidden="true" />
-        <Disc key={take} shy grooves={take ? grooves : grooves.slice(0, -1)} gold={golds} deck={deck} fresh={take ? `take-${take}` : null} pose={on || !take ? "pleased" : "waiting"} label="One more" onCut={() => { setOn(true); playSound("ding"); haptic("ding"); }} onPress={() => {}}>
+        <Disc key={take} grooves={take ? grooves : grooves.slice(0, -1)} gold={golds} deck={deck} fresh={take ? `take-${take}` : null} label="One more" onCut={() => { setOn(true); playSound("ding"); haptic("ding"); }} onPress={() => {}}>
           <span data-two=""><Mic /><span>{deck === "lit" ? "Talk" : "One more"}</span></span>
         </Disc>
       </div>

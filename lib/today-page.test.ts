@@ -326,8 +326,8 @@ describe("the booth the record stands in", () => {
     at.resting = true;
     expect(draw(spoken(12, 0)).text).not.toMatch(/groove/);
   });
-  it("has him down behind the record: behind it he is too small to be a moment, and he is never furniture", () => {
-    for (const over of [{}, spoken(12, 0), { ...NOT_READ, reading: true }, { here: "2026-11-08" }] as Over[]) expect(draw(over).html).toMatch(/<div class="rc"[^>]*data-him="down"/);
+  it("has no Demos on it: behind the record he is too small to be a moment, and he is never furniture", () => {
+    for (const over of [{}, spoken(12, 0), { ...NOT_READ, reading: true }, { here: "2026-11-08" }] as Over[]) expect(draw(over).html).not.toMatch(/data-demos/);
   });
 });
 
@@ -484,7 +484,7 @@ describe("a guest who has had their one recording", () => {
 });
 
 describe("home after words the support line came up for", () => {
-  it("counts nothing at them, asks for nothing, and lights nothing; he is quiet, and the record can be pressed as ever", () => {
+  it("counts nothing at them, asks for nothing, and lights nothing; and the record can be pressed as ever", () => {
     const today = spoken(12, 0);
     today.said.rows[0] = { ...today.said.rows[0], fillers: Array.from({ length: 7 }, (_, i) => ({ word: "um", t: i })) };
     expect(draw(today).text).toMatch(/\d+ (um|filler)s? today/);
@@ -493,7 +493,6 @@ describe("home after words the support line came up for", () => {
       const after = draw({ ...today, signs });
       expect(after.deck).toBe("done");
       expect(after.text).not.toMatch(/One more|on the record|groove|(ums?|likes) today|on day 1|needs an account/i);
-      expect(after.html).toMatch(/data-pose="neutral"/);
       expect(after.record).not.toMatch(/aria-disabled/);
     }
     expect(draw(today).rows).toEqual(["lessons"]);

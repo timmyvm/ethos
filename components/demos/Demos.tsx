@@ -1,7 +1,6 @@
 "use client";
 
 import { forwardRef, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type RefObject } from "react";
-import { poseWas } from "@/components/press/carry";
 import { liteGraphics } from "@/lib/graphics";
 import { prefersReducedMotion } from "@/lib/prefs";
 import { useWarm } from "@/lib/use-warm";
@@ -106,10 +105,8 @@ export const Demos = forwardRef<DemosHandle, DemosProps>(function Demos({ pose: 
   const pose: DemosPose = asked === "letter" && open ? "opened" : asked === "unplugged" && last.tangled ? "tangled" : asked;
   /** he is here himself, and not a picture of him: a press is his to answer */
   const answers = idle && !quiet && crop === "full" && !line;
-  /* on a page he has walked over to from the last one, he changes once he is here (components/press/carry.ts) */
-  const [worn, setWorn] = useState(() => (poseWas() as DemosPose | null) ?? pose);
-  /* it was drawn a moment before the last one went, and he may have changed in that moment */
-  useLayoutEffect(() => { const was = poseWas(); if (was) setWorn(was as DemosPose); }, []);
+  /** the pose he is drawn in: a new one is drawn as he changes into it */
+  const [worn, setWorn] = useState(pose);
   /* He lands once. In another pose he has changed, and not come back: left on, his landing began again from nothing as each change ended. */
   const [landed, setLanded] = useState(!arrive);
   /* One drawing where nothing of him is moved about on its own, and four where it is. Kept as the objects React compares, so a new count or a new size never paints him again. */

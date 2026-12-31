@@ -18,7 +18,6 @@ import { PencilIcon } from "@/components/press/icons";
 import { useSecondTap } from "@/components/press/second-tap";
 import { still } from "@/components/press/still";
 import { Disc } from "@/components/record/Disc";
-import { Groove as OneRecord } from "@/components/record/Groove";
 import { Mini } from "@/components/record/Mini";
 import { UmsKey, useStoredUms } from "@/components/result/UmsKey";
 import { Dial } from "@/components/ui/Dial";
@@ -61,8 +60,7 @@ import { useToday } from "./useToday";
  * last score with its dial, and the days in a row over a week of stripes); what to talk
  * about, the biggest words on the page; the record in its booth, with the microphone over
  * the booth's edge; and one row. He is not on it: behind a record he is too small to be a
- * moment, so he is down behind it, and nobody sees him there. What happens here is the instrument's: the day is lit, today's stripe
- * lands, and home with a new score the figure rolls to it and the dial's ticks light in order.
+ * moment. What happens here is the instrument's: the day is lit, today's stripe lands, and home with a new score the figure rolls to it and the dial's ticks light in order.
  *
  * While there is something left to say today the record is lit, and it is the only orange
  * on the page. Once there is not, it is the booth's own colour and the topic goes: that is a
@@ -330,8 +328,6 @@ export function Today() {
     }
   };
 
-  /* The face he has, down behind it. Nobody dances after words the support line came up for. */
-  const pose = cuts ? "waiting" : resting() ? "neutral" : none || day === "back" || left === "sign" || lights ? "hello" : deck === "done" ? "pleased" : justNow && carried ? "hello" : justNow || full ? "pleased" : (["listen", "neutral", "hello"] as const)[(life?.recordings ?? 1) % 3];
   const shelf = (): GoldRecord[] => {
     const at = new Map(spine!.map((r) => [r.id, r.created_at]));
     return [...life!.golds, ...(full ? [life!.on] : [])].map((ids) => ({ ids, from: at.get(ids[0])!, to: at.get(ids[ids.length - 1])! }));
@@ -395,7 +391,7 @@ export function Today() {
         {/* The booth: what the record stands in, with the microphone over its top edge. Its arrows are a key on the booth, as a deck has, and the other corner says how full the record is. */}
         <div className="rc-deck booth" data-dark="" data-gap-stage="" data-talk={t.reading ? undefined : href}>
           <span className="booth-rings" aria-hidden="true" />
-          <Disc shy grooves={grooves} gold={golds} pose={pose} deck={deck} lights={lights} rise={fresh ? 0 : carried ? 150 : rise ? 320 : 0} fresh={fresh} onCut={isOn} whose={known ? whose : undefined} unread={unread} going={going} onPress={go} onGold={() => { if (known) setSheet("shelf"); }}
+          <Disc grooves={grooves} gold={golds} deck={deck} lights={lights} rise={fresh ? 0 : carried ? 150 : rise ? 320 : 0} fresh={fresh} onCut={isOn} whose={known ? whose : undefined} unread={unread} going={going} onPress={go} onGold={() => { if (known) setSheet("shelf"); }}
             label={left === "sign" ? signLabel() : t.reading ? "Talk for a minute" : deck === "done" ? againLabel(subject, next.topic.shape) : talkLabel(subject, next.topic.shape, next.seconds)}>
             {left === "sign" ? <Label picture={<PencilIcon size={28} />}>Sign up</Label> : <Label picture={<Mic />}>{deck === "done" && !quiet ? "One more" : "Talk"}</Label>}
           </Disc>

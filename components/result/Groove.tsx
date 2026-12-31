@@ -122,7 +122,7 @@ export function Groove({ go, under = null, ...as }: {
       {/* the booth Today's record stands in, in the same place: going home, nothing moves (app/look/result.css, app/look/today.css) */}
       <div className="rc-deck booth" data-dark="" data-gap-stage="">
         <span className="booth-rings" aria-hidden="true" />
-        <Disc shy grooves={grooves} gold={golds} cutting from={line} turns={cut} label={`Your record, with recording ${recordings} on it`} onCut={isOn}>
+        <Disc grooves={grooves} gold={golds} cutting from={line} turns={cut} label={`Your record, with recording ${recordings} on it`} onCut={isOn}>
           {/* a `b`, straight on the label: it goes along to Today with the record and is what the label there turns over from (components/press/carry.ts) */}
           <b className="cut-label" data-over={over && other ? "" : undefined}>
             <span className="cut-count"><span className="figures-fixed">{grooves.length}</span><small>of {PER_RECORD}</small></span>

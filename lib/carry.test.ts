@@ -3,7 +3,7 @@ import path from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cover } from "@/components/press/art";
-import { crossOff, crossTo, inkGoes, isComing, isCrossing, leaveAt, partners, poseWas, sameLines, within, wordsIn, type Box } from "@/components/press/carry";
+import { crossOff, crossTo, inkGoes, isComing, isCrossing, leaveAt, partners, sameLines, within, wordsIn, type Box } from "@/components/press/carry";
 
 /*
  * Today, the recorder and the record are the same few things in other places
@@ -144,15 +144,14 @@ describe("a move is only carried where somebody said so", () => {
     now = 0; calm = false;
     vi.stubGlobal("performance", { now: () => now });
     vi.stubGlobal("window", { matchMedia: () => ({ matches: calm }) });
-    vi.stubGlobal("document", { documentElement: { dataset: {} }, querySelector: (what: string) => (what === ".flow .demos" ? { dataset: { pose: "hello" }, querySelector: () => null } : null) });
+    vi.stubGlobal("document", { documentElement: { dataset: {} }, querySelector: () => null });
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("to that page, with the face he had", () => {
+  it("to that page and no other", () => {
     crossTo("/rep");
     expect(isCrossing("/rep")).toBe(true);
     expect(isCrossing("/")).toBe(false);
-    expect(poseWas()).toBe("hello");
   });
   it("while it is still the same move: a page that took eight seconds is a new page", () => {
     crossTo("/rep");
@@ -160,19 +159,16 @@ describe("a move is only carried where somebody said so", () => {
     expect(isCrossing("/rep")).toBe(true);
     now = 8100;
     expect(isCrossing("/rep")).toBe(false);
-    expect(poseWas()).toBeNull();
   });
   it("and not once they have gone somewhere else instead", () => {
     crossTo("/rep");
     crossOff();
     expect(isCrossing("/rep")).toBe(false);
-    expect(poseWas()).toBeNull();
   });
   it("and never for somebody who asked for less motion", () => {
     calm = true;
     crossTo("/rep");
     expect(isCrossing("/rep")).toBe(false);
-    expect(poseWas()).toBeNull();
   });
 
   /* one place forgotten is a blank white page again */

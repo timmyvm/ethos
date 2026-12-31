@@ -5,8 +5,9 @@
  * key: it goes down when you press it and pops back up, like everything else
  * you press here, and it is the biggest thing in the app you can.
  *
- * Demos leans on the far edge with the microphone, and the microphone is the
- * top of the needle's arm: a voice goes in up there and comes out as a groove.
+ * The microphone is the top of the needle's arm: a voice goes in up there and
+ * comes out as a groove. Demos is not on it: behind a record he is too small to
+ * be a moment (DESIGN.md, section 6).
  *
  * Nothing on it is decoration (lib/record.ts). A groove breaks where they
  * paused, a white mark is an um, its colour is the skill it was for. So the
@@ -18,7 +19,6 @@
  */
 
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
-import { Demos, type DemosHandle, type DemosPose } from "@/components/demos/Demos";
 import { NEW_MS, still } from "@/components/press/still";
 import { RollNumber } from "@/components/premium/RollNumber";
 import { TapTick } from "@/components/ui/TapTick";
@@ -130,7 +130,7 @@ function Arm({ r, hue, up }: { r: number; hue: string; up: boolean }) {
             <path d="M-42 4H-1Q-3 10 -10 10H-38Q-42 10 -42 6Z" fill="var(--arm-lo)" />
             <circle cx="-9" cy="-0.5" r="5.6" fill={hue} />
           </g>
-          {/* the microphone, the one he holds everywhere else */}
+          {/* the microphone, the one Demos holds everywhere else */}
           <path d="M-32 -8.5H-6V8.5H-32Z" fill="#3B4653" />
           <rect x="-66" y="-17" width="36" height="34" rx="17" fill="#8894A3" />
           <clipPath id="rc-ball"><rect x="-66" y="-17" width="36" height="34" rx="17" /></clipPath>
@@ -138,10 +138,6 @@ function Arm({ r, hue, up }: { r: number; hue: string; up: boolean }) {
           <rect x="-36" y="-19.5" width="9" height="39" rx="4.5" fill="#FFC53D" />
         </g>
       </g>
-      {/* his paw, round it */}
-      <g className="rc-paw" data-arm="" transform={`translate(${PIVOT[0]} ${PIVOT[1]})`}><ellipse cx="1" cy="1.5" rx="11.5" ry="10.5" fill="var(--demos-dark-lo, #561A10)" /><ellipse rx="11" ry="10" fill="var(--demos-dark, #6E2518)" /></g>
-      {/* and the other one, over the edge */}
-      <g className="rc-paw" transform="translate(216 3) rotate(-6)"><ellipse cx="0.8" cy="1.8" rx="14" ry="11.5" fill="var(--demos-dark-lo, #561A10)" /><ellipse rx="13.5" ry="11" fill="var(--demos-dark, #6E2518)" /><path d="M-4.6 4.5V9.4M4 4.8V9.6" stroke="var(--demos-dark-lo, #561A10)" strokeWidth="2.4" strokeLinecap="round" fill="none" /></g>
     </svg>
   );
 }
@@ -186,7 +182,7 @@ interface DiscProps {
   gold?: readonly (readonly Groove[])[];
   /** play the newest one arriving */
   cutting?: boolean;
-  /** it has arrived, and nothing is made of it: no line coming down, no turn, no gold, and he only stands there */
+  /** it has arrived, and nothing is made of it: no line coming down, no turn, no gold */
   hush?: boolean;
   /** which recording the newest one is, where it was made a moment ago and nobody has seen it go on: it is cut under the needle as they look, once, and `onCut` is the instant it is on */
   fresh?: string | null;
@@ -199,13 +195,6 @@ interface DiscProps {
   /** what is on the label */
   children: ReactNode;
   label: string;
-  pose?: DemosPose;
-  /** false where he is already on the screen, saying something */
-  him?: boolean;
-  /** He is no furniture, and behind a record he is too small to be a moment (DESIGN.md, section 6: 120 or more): so he is down behind it, his paws with him, where none of him is seen, and up only while the page says so (`up`). What happens on the record is the record's own. The microphone and the needle are its as well, and stay. */
-  shy?: boolean;
-  /** he has come with them from the page before, and is up for as long as that takes to see */
-  up?: boolean;
   /** what it can be pressed for: today, which is still to be spoken, or one more on a day that is done */
   deck?: "lit" | "done";
   /** the day it is lit for, where this is the first they see of it: the orange comes on as they look */
@@ -220,8 +209,6 @@ interface DiscProps {
   turns?: boolean;
   /** whose a ring is, the oldest nought, for a finger that rests on it: it is said on the label */
   whose?: (ring: number) => { when: string; what: string };
-  /** him, for a page that has something for him to look at */
-  he?: RefObject<DemosHandle | null>;
 }
 
 /** Nothing is over the page any more: on a fresh open the way in is (components/Splash.tsx), and what is only seen once would be over before it had lifted. */
@@ -235,7 +222,7 @@ function whenSeen(go: () => void): () => void {
   return () => { eye.disconnect(); window.clearTimeout(id); };
 }
 
-export function Disc({ grooves, gold = NONE, cutting = false, hush = false, fresh = null, from, onCut, onPress, onGold, children, label, pose = "hello", him = true, shy = false, up: wanted = false, deck = "lit", lights = null, rise = 0, going = false, unread = null, turns = false, whose, he }: DiscProps) {
+export function Disc({ grooves, gold = NONE, cutting = false, hush = false, fresh = null, from, onCut, onPress, onGold, children, label, deck = "lit", lights = null, rise = 0, going = false, unread = null, turns = false, whose }: DiscProps) {
   const n = grooves.length;
   const last = n - 1;
   const top = grooves[last];
@@ -252,8 +239,6 @@ export function Disc({ grooves, gold = NONE, cutting = false, hush = false, fres
   const done = useRef(onCut);
   done.current = onCut;
   const all = useRef<HTMLDivElement>(null);
-  const own = useRef<DemosHandle>(null);
-  const demos = he ?? own;
   const talk = useRef<SVGPathElement>(null);
   const ums = useRef<SVGPathElement>(null);
   const quiet = useRef<SVGPathElement>(null);
@@ -293,8 +278,6 @@ export function Disc({ grooves, gold = NONE, cutting = false, hush = false, fres
       const q = Math.min(1, Math.max(0, (t - t0 - BEND_MS * 0.9) / TURN_MS));
       const now = q > 0 ? "turn" : p > 0.5 ? "curl" : "flat";
       if (now !== part) { part = now; setPhase(now); }
-      /* it comes down right where his head is, so he gets out of its way, and comes back up with his headphones on */
-      el.closest(".rc")?.toggleAttribute("data-duck", p > 0.2 && p < 0.86);
       /* the seam is at the foot until the record brings it round to the needle, the right way up */
       spin(el, 90 - at + (270 + at) * (q < 0.5 ? 2 * q * q : 1 - (-2 * q + 2) ** 2 / 2));
       if (q < 1) raf = requestAnimationFrame(step);
@@ -304,7 +287,6 @@ export function Disc({ grooves, gold = NONE, cutting = false, hush = false, fres
       cancelAnimationFrame(raf);
       document.removeEventListener("pointerdown", skip, true);
       draw(1);
-      el.closest(".rc")?.removeAttribute("data-duck");
       spin(el, null);
       setPhase("on");
       told.current = true;
@@ -318,12 +300,6 @@ export function Disc({ grooves, gold = NONE, cutting = false, hush = false, fres
     raf = requestAnimationFrame(step);
     return () => { cancelAnimationFrame(raf); document.removeEventListener("pointerdown", skip, true); };
   }, [top, r, wide, at, cutting, plays, from]);
-  /* he keeps time while it goes round */
-  useEffect(() => {
-    if (phase !== "turn") return;
-    const ids = [180, 560].map((ms) => window.setTimeout(() => demos.current?.beat("nod"), ms));
-    return () => ids.forEach((id) => window.clearTimeout(id));
-  }, [phase, demos]);
 
   /* it comes up once, higher than when it is only let go, and after that it is a key like any other */
   const [up, setUp] = useState<boolean | "now">(!rise || still());
@@ -362,14 +338,9 @@ export function Disc({ grooves, gold = NONE, cutting = false, hush = false, fres
       spin(el, 360 * (gone - 1));
     };
     draw(0);
-    /* the arm, the microphone at the top of it and the paw that has hold of it. The other paw is on the edge, and stays there. */
+    /* the arm, and the microphone at the top of it */
     for (const part of rc.querySelectorAll("[data-arm]")) part.animate([{ translate: "0 -17px" }, { translate: "0 1.5px", offset: 0.7 }, { translate: "0 0" }], { id: CARRIED, duration: CUT_MS.down, easing: "cubic-bezier(0.5, 0, 0.9, 0.6)" });
-    /* he comes up from behind it, once the one of him on the page before has gone: but not where he is kept down behind it */
-    if (!shy || wanted) rc.querySelector(".rc-him")?.animate([{ translate: "0 84%" }, { translate: "0 84%", offset: 0.24, easing: "cubic-bezier(0.2, 0.7, 0.3, 1)" }, { translate: "0 -5%", offset: 0.72, easing: "ease-in-out" }, { translate: "0 0" }], { id: CARRIED, duration: 460 });
     haptic("detent");
-    /* where the needle is, and he looks at it */
-    const { left, top: high, width } = el.getBoundingClientRect(), [x, y] = polar(laid.current.r, laid.current.at);
-    demos.current?.look(left + (x / 400) * width, high + (y / 400) * width);
     let raf = 0;
     const t0 = performance.now() + CUT_MS.down;
     const step = (t: number) => {
@@ -380,7 +351,6 @@ export function Disc({ grooves, gold = NONE, cutting = false, hush = false, fres
     const go = () => {
       cancelAnimationFrame(raf);
       document.removeEventListener("pointerdown", skip, true);
-      demos.current?.look(null);
       has.current = false;
     };
     const land = (tapped: boolean) => {
@@ -458,7 +428,7 @@ export function Disc({ grooves, gold = NONE, cutting = false, hush = false, fres
   const [vinyl, ghost] = pressedFor(gold.length * PER_RECORD);
   const turn = useTurn({ slack: onPress ? undefined : 4 });
   /* while it is being cut the record is the needle's, and no finger's */
-  const { held, bind } = useHold(whose && !going && phase === "on" && unread === null && !cuts ? places : null, turn, demos);
+  const { held, bind } = useHold(whose && !going && phase === "on" && unread === null && !cuts ? places : null, turn);
   /* they have spoken again since the finger came down, and it is another record */
   const under = held && held.ring < n ? held.ring : null, theirs = under === null ? null : whose!(under);
   const gilt = full && !hush && phase === "on" && cuts !== "goes";
@@ -496,14 +466,9 @@ export function Disc({ grooves, gold = NONE, cutting = false, hush = false, fres
   /* where the next one goes is orange while it can be pressed, and in a picture of a record nothing is */
   const waits = onPress ? "var(--go)" : "var(--cut-cream)";
   const needle = under !== null ? places[under].r : on ? r : Math.max(next, R.label + 11);
-  /* he is down behind it, or up because the page says so; how he goes down again is the stylesheet's (record.css, `data-him`) */
-  const where = !shy ? undefined : wanted ? "up" : "down";
   return (
-    <div ref={all} className="rc" data-at={Math.round(at)} data-phase={phase} data-deck={onPress ? deck : undefined} data-him={where} data-act={act ?? undefined} data-cutting={cutting ? "" : undefined} data-cuts={cuts ?? undefined} data-stands={stands ? "" : undefined} data-held={under === null ? undefined : ""} style={css({ "--pressed": vinyl, "--uncut": ghost, "--needle": swing(needle).at, ...(stands ? { "--stands": `${stands}ms`, "--inner": n1(next / 2 - 2) / 100 } : null) })}>
+    <div ref={all} className="rc" data-at={Math.round(at)} data-phase={phase} data-deck={onPress ? deck : undefined} data-act={act ?? undefined} data-cutting={cutting ? "" : undefined} data-cuts={cuts ?? undefined} data-stands={stands ? "" : undefined} data-held={under === null ? undefined : ""} style={css({ "--pressed": vinyl, "--uncut": ghost, "--needle": swing(needle).at, ...(stands ? { "--stands": `${stands}ms`, "--inner": n1(next / 2 - 2) / 100 } : null) })}>
       {!gold.length ? null : onGold ? <button type="button" className="rc-gold" data-press="" aria-label={`${shelved} gold ${shelved === 1 ? "record" : "records"}`} onClick={onGold}><Pile gold={gold} /></button> : <span className="rc-gold"><Pile gold={gold} /></span>}
-      {him ? <div className="rc-him"><Demos ref={demos} pose={hush ? "neutral" : phase === "turn" || phase === "curl" ? "listen" : cutting && phase === "on" ? "celebrate" : pose} days={-1} size="100%" /></div> : null}
-      {/* his forearm, coming up from behind the record to the microphone */}
-      {him ? <svg className="rc-arm" viewBox={VIEW} aria-hidden="true" fill="none" strokeLinecap="round"><g data-arm=""><path d={`M331 96Q346 70 ${PIVOT[0]} ${PIVOT[1] + 4}`} stroke="var(--demos-dark-lo, #561A10)" strokeWidth="18" /><path d={`M329 95Q344 69 ${PIVOT[0] - 1.5} ${PIVOT[1] + 4}`} stroke="var(--demos-dark, #6E2518)" strokeWidth="15" /></g></svg> : null}
       {onPress ? (
         /* a finger that goes across it is turning it, and never going to the next tab (components/TabSwipe.tsx) */
         <button type="button" className="rc-disc" data-press="" data-no-swipe="" data-low={up && !going ? undefined : ""} data-ready={up === "now" ? "" : undefined} aria-label={label} aria-busy={going || cuts === "goes" || undefined} {...(cuts ? null : bind)} onClick={(e) => { if (!turn.turned(e) && !going && (!cuts || cuts === "over") && performance.now() - born.current > NEW_MS) { /* they open into the recorder's line from where they lie (components/press/carry.ts) */ if (!n) spin(face.current, null); onPress(); } }}>
@@ -513,7 +478,7 @@ export function Disc({ grooves, gold = NONE, cutting = false, hush = false, fres
       ) : (
         <div className="rc-disc" role="img" aria-label={label} data-still="" {...(turns ? { "data-no-swipe": "", "data-turns": "", ...turn.bind } : null)}>{inside}</div>
       )}
-      {him ? <Arm r={needle} hue={under !== null ? `var(--cut-${grooves[under].hue})` : on ? hue : waits} up={phase === "flat" || phase === "curl"} /> : null}
+      <Arm r={needle} hue={under !== null ? `var(--cut-${grooves[under].hue})` : on ? hue : waits} up={phase === "flat" || phase === "curl"} />
     </div>
   );
 }

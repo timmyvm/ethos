@@ -72,30 +72,14 @@
 .rc[data-act="waits"] .rc-face[data-drifts] .rc-spin > svg { transform: rotate(-90deg); }
 .rc:not([data-act="waits"]) .rc-face[data-drifts] .rc-spin > svg { animation: rc-drifts 1500ms cubic-bezier(0.2, 0.66, 0.2, 1) backwards; }
 @keyframes rc-drifts { from { transform: rotate(-90deg); } }
-/* a finger is turning it, or resting on a ring to see whose it is: it has come back up under it. He lifts the needle clear of one that turns, and puts it on the ring that is asked about. */
+/* a finger is turning it, or resting on a ring to see whose it is: it has come back up under it. The needle is lifted clear of one that turns, and put on the ring that is asked about. */
 .rc-disc[data-turning], .rc[data-held] .rc-disc { transform: none; box-shadow: var(--ring), 0 var(--depth) 0 var(--lip); transition: transform var(--let-go-ms) var(--let-go), box-shadow var(--let-go-ms) var(--let-go); cursor: grabbing; }
 /* a picture of one has nothing to come up out of */
 .rc-disc[data-still][data-turning] { transform: translateY(var(--depth)); box-shadow: none; transition: none; }
 .rc:has(.rc-disc[data-turning]) .rc-arm { transform: translateY(-9px); }
-/* he is leaning on it, so when it goes down he goes with it */
-.rc-him, .rc-arm { transition: transform var(--ready-ms) var(--out); }
-.rc:not([data-held]):has(.rc-disc[data-down]:not([data-turning])) :is(.rc-him, .rc-arm), .rc:has(.rc-disc[data-low]) :is(.rc-him, .rc-arm), .rc:has(.rc-disc[data-still]) :is(.rc-him, .rc-arm) { transform: translateY(4px); transition: none; }
-.rc-him { transition: transform 200ms var(--out); }
-.rc[data-duck]:has(.rc-disc[data-still]) .rc-him { transform: translateY(calc(var(--u) * 66)); transition: transform 120ms cubic-bezier(0.5, 0, 0.9, 0.6); }
-.rc[data-cutting]:not([data-duck]):has(.rc-disc[data-still]) .rc-him { transition: transform 280ms cubic-bezier(0.34, 1.5, 0.64, 1); }
-
-.rc-him { position: absolute; left: calc(var(--u) * 236); top: calc(var(--u) * -54); width: calc(var(--u) * 96); pointer-events: none; }
-/* He is no furniture, and behind a record he is too small to be a moment (Disc.tsx `shy`). Down, he is behind the record, all of him, where nothing of him can be seen, and his paws are not on it: the microphone and the needle are the record's own and stay. He is up only as he arrives with them from the page before, and then he goes down behind it at once. */
-.rc[data-him="down"] .rc-him { translate: 0 calc(var(--u) * 120); transition: transform 200ms var(--out), translate 300ms cubic-bezier(0.5, 0, 0.85, 0.5); }
-.rc[data-him="up"] .rc-him { transition: transform 200ms var(--out), translate 240ms var(--pop); }
-.rc[data-him="down"] :is(.rc-paw, .rc-him + .rc-arm) { opacity: 0; transition: opacity 80ms linear; }
-.rc[data-him="up"] :is(.rc-paw, .rc-him + .rc-arm) { transition: opacity 100ms linear 150ms; }
-/* and where what it lies in is seen through for a moment (home without a word, or on the way to put a name on it), he is not behind that either */
-:root[data-crossing="back"] .rc[data-him="down"] .rc-him, .flow[data-going="record"] .rc[data-him="down"] .rc-him { opacity: 0; }
-/* his arms are drawn with the record, one paw on the microphone and one on the edge; until he is there, home from the recorder, he has the ones he had (components/press/carry.ts) */
-:root:not([data-crossing="back"]) .rc:not([data-comes]) .rc-him :is(.d-arm-l, .d-arm-r) { display: none; }
-/* on his way there from the screen before, it has nothing of his on it yet */
-.rc[data-comes] :is(.rc-him + .rc-arm, .rc-paw) { visibility: hidden; }
+/* the arm stands on it, so when it goes down the arm goes with it */
+.rc-arm { transition: transform var(--ready-ms) var(--out); }
+.rc:not([data-held]):has(.rc-disc[data-down]:not([data-turning])) .rc-arm, .rc:has(.rc-disc[data-low]) .rc-arm, .rc:has(.rc-disc[data-still]) .rc-arm { transform: translateY(4px); transition: none; }
 .rc-arm { position: absolute; left: 0; top: 0; width: 100%; aspect-ratio: 1; overflow: visible; pointer-events: none; }
 .rc-swing { transition: transform var(--move-ms) var(--move); }
 /* the needle is off the vinyl until there is something for it to cut */

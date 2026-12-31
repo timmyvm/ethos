@@ -598,17 +598,10 @@ export function wordsGoUnder(own: HTMLElement | null) {
  * hands them to `cross`: React has let go of the last one, so its very nodes stand in
  * this one for the moment they take to go, and what is on both is drawn once, by this one.
  */
-let sent: { to: string; at: number; bar: Element | null; pose: string | null; breath: string } | null = null;
+let sent: { to: string; at: number; bar: Element | null } | null = null;
 /** A page that took longer than this to come is a new page, and not the end of a move. */
 const COMING_MS = 8000;
-/** The face he has on, and how far through a breath he is. */
-function howHeIs() {
-  const him = document.querySelector<HTMLElement>(".flow .demos"), chest = him?.querySelector(".d-up");
-  return him ? { pose: him.dataset.pose ?? null, breath: chest ? getComputedStyle(chest).transform : "none" } : null;
-}
-export function crossTo(path: string) { sent = { to: path, at: performance.now(), bar: document.querySelector("nav.tabs"), pose: null, breath: "none", ...howHeIs() }; }
-/** And again as the last page is let go of: he may have changed since they pressed, and he has gone on breathing. */
-export function lookAgain() { if (sent) Object.assign(sent, howHeIs()); }
+export function crossTo(path: string) { sent = { to: path, at: performance.now(), bar: document.querySelector("nav.tabs") }; }
 /** They went somewhere else instead. */
 export function crossOff() { sent = null; were.delete("cover"); }
 /** A cover that was pressed goes to whatever page that opens, and never to a tab. */
@@ -616,11 +609,9 @@ const covers = (path: string) => isComing("cover") && !(TAB_HREFS as readonly st
 /** Out of a room that is up, to where its tile is. */
 const comesOut = (path: string) => path === "/games" && !!document.querySelector(ROOM);
 export const isCrossing = (path: string) => ((sent?.to === path && performance.now() - sent.at < COMING_MS) || covers(path) || comesOut(path)) && !still();
-/** The face he had on the page they are coming from. He arrives in it, and changes here. */
-export const poseWas = () => (sent && isCrossing(sent.to) ? sent.pose : null);
 
 /** What two of them have, by the same name on each. One that is in another goes along with it. */
-const BOTH = { record: ".rc", key: ".rc-paper, .rec", mic: ".rc-label .mic, .rec > .mic", him: ".rc-him > .demos, .minute .demos, .walk-him .demos" };
+const BOTH = { record: ".rc", key: ".rc-paper, .rec", mic: ".rc-label .mic, .rec > .mic" };
 /** What they will talk about: the same words on both. */
 const TOPIC = ".today-topic > .head, .topic .keeps > :not(.invisible)";
 /** What the label and the key say under their mic. The same word is one thing; "One more" is not "Talk", so one goes and the other comes. */
@@ -636,8 +627,6 @@ const SAYS = "h1, h2, p, .topic, .tip";
 /** The rest of the last page is gone by now, sooner where the next one's words stand where its words stood. And by now everything has got to where it is. */
 const GONE_MS = { in: 150, back: 150, on: 110, first: 110, home: 60 };
 const THERE_MS = 440;
-/** He walks. He is not dragged (Walk.tsx). */
-const STEP: Keyframe[] = [{ transform: "none" }, { transform: "scale(1.04, 0.95)", offset: 0.1 }, { transform: "translateY(-7%) scale(0.98, 1.03)", offset: 0.4 }, { transform: "scale(1.05, 0.94)", offset: 0.76 }, { transform: "none" }];
 
 const box = ({ left, top, width, height }: Box): Box => ({ left, top, width, height });
 export const boxOf = (el: Element): Box => box(el.getBoundingClientRect());
@@ -740,7 +729,7 @@ function stand(was: HTMLElement, into: HTMLElement, bar: Element | null) {
 
 /** One page into another, and what puts everything back at the end of it. */
 export function cross(last: HTMLElement, now: HTMLElement): (() => void) | null {
-  const { bar, breath } = sent ?? { bar: null, breath: "none" };
+  const bar = sent?.bar ?? null;
   /* A cover, and the page it opened has made a wall of it. Or that page has no use for one, and comes in as any page further in does (PageTransition.tsx). */
   if (grown) { const end = standUnder(last, now); grown = false; sent = null; return end; }
   /* Out of one of those rooms again, into the tile it is. */
@@ -855,14 +844,6 @@ export function cross(last: HTMLElement, now: HTMLElement): (() => void) | null 
   if (topic[0] && topic[1]) moveTitle(topic[1], said[0], said[1]);
   /* and the small line by it goes with it, as far as it goes */
   if (by[1] && sameLines(said[0], said[1])) ride(by[1], [{ transform: `translateY(${said[0][0].top - said[1][0].top}px)` }, { transform: "none" }]);
-  const [himWas, himIs] = both[3];
-  /* He on Today with nowhere to land on the recorder: he goes with the last page, and the record, the key and the line still carry. */
-  if ((how === "in" || how === "back" || how === "first") && himWas && !himIs) himWas.animate([{ opacity: 1 }, { opacity: 0 }], { duration: GONE_MS[how], easing: "ease-out", fill: "forwards" });
-  if ((how === "in" || how === "back" || how === "first") && himIs) himIs.querySelector(".d-in")?.animate(STEP, { duration: 420, easing: "ease-in-out" });
-  /* half way through a breath, and he goes on with it */
-  if (breath !== "none") himIs?.querySelector(".d-up")?.animate([{ transform: breath }, { transform: "none" }], { duration: 300, easing: "ease-in-out" });
-  /* on the record his tail is behind it and not drawn, so he goes there with the one he had */
-  if (how === "back" && himWas && himIs) { const tail = himWas.querySelector(".d-back")?.cloneNode(true) as Element | undefined; if (tail) { himIs.querySelector(".d-all")?.prepend(tail); extra.push(tail); } }
   old.go(GONE_MS[how]);
 
   let over = false;

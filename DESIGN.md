@@ -1,10 +1,12 @@
 # DESIGN.md, Ethos
 
-Ethos is made to be pressed. You see a key go down under your finger and pop back up, and everything that is not a key lies flat on the ground. Every screen, popup and error is made of the same few parts, so any one of them, seen alone, is clearly this app.
+Ethos is made to be pressed, and what it measures is drawn as an instrument. You see a key go down under your finger and pop back up, and everything that is not a key lies flat. The number, the line and the record stand in a booth, big, with ticks and a scale. Every screen, popup and error is made of the same few parts, so any one of them, seen alone, is clearly this app.
 
 The bar is Duolingo: put your screen beside theirs and it should not be the one a small team made. The feel is theirs. The pictures, props and words are ours (section 6).
 
 Look at your screen on a phone before you call it done (section 9). If it looks better breaking a line in here, break it, and log one line in `DECISIONS.md` saying so.
+
+Two words to hold every screen against, because both were said of this app at once (Timothy, 31 Dec, #989): **bland** (a white page, grey boxes, hairline icons, numbers drawn as if they were switched off) and **kiddish** (a small cartoon on an empty page, beige toy keys, a mascot on every screen). Neither is fixed by trading it for the other. A screen is full, its colour is in big flat shapes that mean something, its numbers are the biggest and sharpest things on it, and Demos is rare and large.
 
 ## 1. The rule
 
@@ -19,7 +21,7 @@ Look at your screen on a phone before you call it done (section 9). If it looks 
 7. **What cannot be opened says no.** Pressed, it goes 4 to the left, 4 to the right, 2 to the left and home, in 180ms, with two taps, and the words that say when or why stand out for a moment ("Opens on Sunday", "Kept safe"). No sound, no sheet, no strip. Put `data-no` and `aria-disabled` on it and `data-why` on those words, and the press does the rest (`components/press/engine.ts`). Nothing in the app is dead under a thumb.
 8. A key that is down says what brings it up, in its own place (`wants`: "Pick one", "5 more coins to go"), and pressed, it says it again. No key waits for him to finish talking.
 
-So there is no shadow, blur, gradient, glass, glow or grain anywhere, and nothing is lifted that you cannot press.
+So there is no shadow, blur, glass, glow or grain anywhere, and nothing is lifted that you cannot press. A picture may have depth, and gets it from layers: flat shapes in steps of one colour, a ring of light drawn as a shape with a hard edge, a ledge, one thing in front of another. Never a fade, never a soft shadow.
 
 ## 2. One thing on a screen
 
@@ -28,7 +30,8 @@ So there is no shadow, blur, gradient, glass, glow or grain anywhere, and nothin
 - One way out, at the top left, always there, microphone open or not. The grey words under a key are one thing, never two, never a second way out where there is a cross, and always the way out or a no. A way further in is never grey words: it is a small paper key that says what is behind it ("What made 746").
 - The line under a title is a fact, or it is not there. He may be as funny as he likes while he says it ("Without it I’m just a red panda"), and a joke with no fact in it goes.
 - While a microphone is open the big key keeps them talking ("Keep talking"), and what would cost them the recording is red words under it.
-- **Information has no box.** Lists, rows and numbers stand straight on the ground. A box with a line round it (`.flat`) is for one object you read as one thing: a quote, a bubble, the reminder as it will arrive. A card you can press is never one of those: it is paper. Never a card in a card, and never a stack of cards down a page.
+- **A number is held; a list is not.** The few numbers a tab is about stand in panes (`.pane`): flat tiles with no lip and no line, side by side as a bento, in the well's grey, in the booth's ink, or in the tint of the skill the number is about. Lists and rows still stand straight on the ground. A box with a line round it (`.flat`) is for one object you read as one thing: a quote, a bubble, the reminder as it will arrive. A card you can press is never one of those: it is a key. Never a pane in a pane, and never two rows of panes with nothing between them.
+- **A tab is full, and has one signature thing.** It stands in a booth or a room, as big as the page allows, and it breaks its frame once (the microphone over the booth's edge, the record cut by the screen). Never more than 96 of nothing anywhere on a page. The top of a tab starts at the same height on all four.
 - Everything starts on one left edge, 16 from the side. Words are left-aligned, also in sheets, empty screens and wins.
 - Space separates, not lines: 32 between two parts of a page, 12 between two answers, 8 between two keys, 4 to 8 between a title and its line. A rule only between two big parts that would run together.
 - Say it once. If the title says it, the line under it does not. If the key says it, nothing says "tap the button".
@@ -41,9 +44,10 @@ All of it is in the top of `app/globals.css` and every name is a utility (`text-
 | | |
 |---|---|
 | `ground`, `well`, `edge`, `off` | the page; one step of it for a field or a row under a finger; the one line; what is not there yet |
-| `ink`, `ink-2`, `ink-3` | words that matter; words that explain; shapes only, never a word |
+| `ink`, `ink-2`, `ink-3` | words that matter, in a true near-black (a brown-grey ink made every page look faded); words that explain; shapes only, never a word |
 | `go` | **Press me, and nothing else** (Timothy, 25 Dec: "Orange only means 'press me'"). The one main key on a screen, Record, the record on Today, and the line under words you can press. It is a fill, with white words on it at 19 bold and nothing smaller. Cover a screen with your hand but for the orange, and what is left is what to press |
-| `sleeve`, `sleeve-lip` | paper: a card, and every key that is not the orange one. A warm face and a lip in its own shade, as a record's sleeve has, in both themes, and no line round it: a white box with a grey outline is the first thing anybody knew as somebody else's. It is also the desk a recording is made on, and there a second key is the page's own ground, because paper on paper is not a key. On a coloured ground (`royal`, a game's room) it is that ground's own colour with a line, and for somebody who asked their phone for more contrast it has a line everywhere |
+| `sleeve`, `sleeve-lip` | paper: every key that is not the orange one, and a card that is pressed. A face in the page's own grey and a lip a clear step darker, in both themes, and no line round it: a white box with a grey outline is the first thing anybody knew as somebody else's, and beige on white was the oatmeal the app tasted of. It is never a surface for what is only read (that is a pane) and never a ground. On a coloured ground (`royal`, a game's room, the booth) it is that ground's own colour with a line, and for somebody who asked their phone for more contrast it has a line everywhere |
+| `booth`, `booth-2`, `-3`, `-4` | what an instrument stands in: the record, the line, the dial. One flat ink panel on the plain ground, the same in both themes but a step lighter in the dark so it parts from the page. The three steps are for the rings and ledges drawn on it. What is on it reads the dark tokens (`data-dark`). It is never a page's ground |
 | `voice`, `voice-2` | the page's ink: a bar somebody has said, a numeral as big as a heading, how far they are, where they are, what is chosen, a switch that is on. `voice-2` is the same at rest, behind what is being looked at. The words on every other button are ink too |
 | `paper` | a record's label when it is a picture of one. It turns over to orange when it can be pressed |
 | `good` | earned, up, held |
@@ -53,13 +57,15 @@ All of it is in the top of `app/globals.css` and every name is a utility (`text-
 | `pink`, `blue`, `amber`, `teal`, `violet` | the five skills: Fillers, Pausing, Restarts, Pace, Variety. Never decoration, and never the green of `good`: a skill's number is in its colour whether it is a good one or not |
 | `um` | an um: in a line of text, on the line, as a count of them |
 
-Each comes in a set: the face, `-lip`, `-ink` for words, `-tint` for a pale fill, `-edge` for its line. A state is always `tint` + `edge` + `ink`. Orange has none of them: what is chosen is its own paper with an `ink` line, because it has been pressed already. Colour never fills a card or a header for looks. Dark is the same names; check both.
+Each comes in a set: the face, `-lip`, `-ink` for words, `-tint` for a pale fill, `-edge` for its line. A state is always `tint` + `edge` + `ink`. Orange has none of them: what is chosen is its own paper with an `ink` line, because it has been pressed already.
+
+**Colour is in big shapes, and each colour has one job.** Orange is pressed. Gold is earned (a day, a best, a star, a coin). Green went up. The five skills colour what was measured, at any size: a pane in its skill's tint, a bar, an arc. A room's colour is that game's and nothing else's. Ink is the instrument. A colour is never a speck beside grey, never a card's header for looks, and never borrowed for a second meaning (a done day is gold, not a game's green). Dark is the same names and its own tuning; check both.
 
 ## 4. Words
 
-Lexend, one face. `text-title` 27/800 the one thing this screen says · `text-lead` 20/700 · `text-detail` 19/800 a sheet's or a card's title · `text-read` 18/400 a paragraph · `text-body` 17/400 · `text-row` 17/600 · `text-link` 16/700 words you press in a line of others, dark with an orange line under them · `text-caption` 15/400 the second line of a row · `text-suffix` 13/700, the smallest there is. Numbers: `text-num-l` and `text-num-m`, always 800, and `.huge` when a number is the screen.
+Lexend, one face, and Ethos Digits for a figure. On a tab the one thing the screen says is 30 to 40, weight 800, and its title is `.large-title` 34/800. A figure that matters is `.fig` 44/800 in a pane (32 and 24 for the ones beside it), 56 to 72 in a dial, and `.huge` when the number is the screen. What a figure is, is `.cap` 13/600, and nothing is smaller. In a flow: `text-title` 27/800 the one thing this screen says · `text-lead` 20/700 · `text-detail` 19/800 a sheet's or a card's title · `text-read` 18/400 a paragraph · `text-body` 17/400 · `text-row` 17/600 · `text-link` 16/700 words you press in a line of others, dark with an orange line under them · `text-caption` 15/400 the second line of a row · `text-suffix` 13/700, the smallest there is. Numbers: `text-num-l` and `text-num-m`, always 800, and `.huge` when a number is the screen.
 
-Three sizes on a screen do nearly everything. No capitals, no letter-spacing, sentence case. Heavy Lexend never goes tighter than -0.012em, figures never past -0.005em. What it says is `COPY-RULES.md`.
+The largest thing on a screen is at least three times the smallest: a page where everything is between 15 and 27 has no voice. No capitals, no letter-spacing, sentence case. Heavy Lexend never goes tighter than -0.012em, figures never past -0.005em. What it says is `COPY-RULES.md`.
 
 ## 5. The parts
 
@@ -67,6 +73,9 @@ Use these. If one is missing, make it and add a line here, never a one-off in a 
 
 | Part | What | Where |
 |---|---|---|
+| `.booth` | The ink panel an instrument stands in: radius 28, flat, with `data-dark` so what is on it reads the dark tokens. `.booth-rings` draws three flat rings round whatever stands at `--at-x`, `--at-y`. One to a screen, and it holds the thing that screen is about | `app/globals.css` |
+| `.bento`, `.pane`, `.fig`, `.cap` | A number, held: a flat tile (radius 20, no lip, no line), its figure in Ethos Digits and the smallest words under it. `data-hue` gives it a skill's tint and ink, gold or green. Beside one another they are a bento. One that goes somewhere dips | `app/globals.css` |
+| `Dial` | The score out of 1000 as an instrument: a sweep of ticks lit in ink up to the score, a gold tick at their best, a dot at their usual, and the number in the middle. Never orange. Big on a result, small in a pane | `components/ui/Dial.tsx` |
 | `Key`, `KeyLink` | The one button. `go` once a screen; `plain` another thing you can do, on paper, its words ink; `quiet` words only, under the main one (Later, Not now); `card` on a coloured ground; `royal` it costs money; `size="s"` beside something, or the way further in. 48 tall, lip and all, and it goes down by its lip: 4, and 3 for a small one. `busy` while it works; `wants` is what it says while it is down, and it rolls over to its own words as it comes up | `components/press/Key.tsx` |
 | `Pair` | Two answers side by side at the foot, and pressing one is the answer: it stays down, the other goes flat (in Hostile Q&A it drops off the ledge). 96 tall or 56, and no other height | `components/press/Pair.tsx` |
 | `SwapKey` + `useReel({ quick })` | Another one, please: its arrows go half way round and six go past in half a second. Without `quick` the reel is the boss's own | `components/press/SwapKey.tsx`, `components/Reel.tsx` |
@@ -128,13 +137,13 @@ Anybody who has used Duolingo must not be able to say "that's theirs". No road, 
 - **The line** is a voice in time: a dot is what nobody has said yet and a bar is what somebody has. The recorder, the player, all their recordings side by side, how far through a walk they are, words on their way. It is never XP, never hidden words, never money, and never a picture of something that stopped.
 - **His tail** is days in a row and nothing else, a gold stripe a day, and every full four weeks are woven into one gold band with a pattern of its own: it gets better the longer they stay.
 - **Demos** listens, counts ums, plays against you, and answers when he is pressed. One of him on a screen, standing on something, and one picture of him means one thing: asleep is nothing yet, or resting; unplugged is something did not reach him; arms folded is still standing; sat down with his paws up is you beat him. He has on what they bought him wherever he is himself, but not in the tab bar, on a badge, in a picture of them, in a letter, or before there is an account.
-- **One tab, one idea**, as big as the page allows: Today is the record, Games is Demos, the Log is the line, You is his tail.
+- **One tab, one idea**, as big as the page allows: Today is the record in its booth, Games is the rooms with the boss as their poster, the Log is the line with its scale, You is his tail.
 - **A day has a shape.** In the morning the record lights; you talk, your ums are caught, there is a number and one thing to do about it; a stripe and a groove go on; and then there is no orange left on Today, because the day is done.
 - **A number says what it is** in the words under it, and a thing goes by its name. The one out of 1000 is a score, everywhere, and never a number: nobody's recording is called a 612, and nobody is told they are under anything.
 - **Nothing is congratulated that did not go up in this recording.** "Better", "fewer", "steadier", a tick on a lesson and the green of `good` all need a number that is better than the one before it. Having talked is worth a stripe and a groove, and those need nothing more.
 - **A game is a room**: a wall in one flat colour, a ledge, and the front of it, where the line is written and the microphone sits. Its card in Games is the room's cover. Everything else is said at the desk.
 
-He is at moments, never furniture. He stands on something, or leans on the thing you press from behind it. He is never beside a price, never sad, never disappointed in anybody, and he says nothing while a mic is open.
+He is at moments, never furniture: not on a tab at rest, not in a header, not as somebody's picture. When he is there he is big (120 or more) and something happened: the day lit, a recording landed, a best was beaten, a boss is waiting, a page is empty or failed. He stands on something, or leans on the thing you press from behind it. He is never beside a price, never sad, never disappointed in anybody, and he says nothing while a mic is open.
 
 ## 7. When it is not going well
 
@@ -182,4 +191,4 @@ node scripts/check-press.mjs /history                                         # 
 3. Name three things a designer at Duolingo would send back. Fix them. Look again.
 4. Then the machines: `npx tsc --noEmit`, the tests for what you touched, `check-press`, `check-targets`, `check-type`.
 
-What to send back, most common first: two orange keys. A box round something that is only read. A lip on something dead, or none on something you can press. Small grey words doing a big word's job. The same thing said twice. Uneven left edges. A key that jumps between screens. Empty space with nothing holding it. A screen that would look the same in anybody's app.
+What to send back, most common first: a number smaller or greyer than the words round it. A grey box. Colour only in specks. Demos small, or there for no reason. More than 96 of nothing. Two orange keys. A box round something that is only read. A lip on something dead, or none on something you can press. Small grey words doing a big word's job. The same thing said twice. Uneven left edges. A key that jumps between screens. Empty space with nothing holding it. A screen that would look the same in anybody's app.

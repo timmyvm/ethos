@@ -31,6 +31,15 @@ import { SpeedVitals } from "@/components/SpeedVitals";
 import { WebAttribution } from "@/components/WebAttribution";
 import { OG_BASE, OG_IMAGE } from "@/lib/og";
 import "./globals.css";
+/* each screen's own look, after the stylesheet it stands on, in the order they are met */
+import "./look/front.css";
+import "./look/today.css";
+import "./look/recorder.css";
+import "./look/result.css";
+import "./look/games.css";
+import "./look/log.css";
+import "./look/you.css";
+import "./look/shop.css";
 
 /*
  * The face — Lexend (DECISIONS #557, Timothy's pick from ten set on the

@@ -21,12 +21,12 @@
       @font-face { font-family: Lexend; font-style: normal; font-weight: 100 900; src: url("lexend-latin.woff2") format("woff2"); }
       :root {
         color-scheme: light;
-        --ground: #ffffff; --ink: #3a3633; --ink-2: #726c67; --go: #f5600a; --go-lip: #bf4300;
+        --ground: #ffffff; --ink: #1c1a19; --ink-2: #66605b; --go: #f5600a; --go-lip: #bf4300;
         --let-go: cubic-bezier(0.2, 1.2, 0.4, 1); --let-go-ms: 67ms;
       }
       @media (prefers-color-scheme: dark) { :root { color-scheme: dark; --ground: #121212; --ink: #f3f1ef; --ink-2: #aaa49f; } }
       @media (prefers-contrast: more) {
-        :root { --ink: #1c1a19; --ink-2: #4b4642; --go: #b83e00; --go-lip: #7d2a00; }
+        :root { --ink: #000000; --ink-2: #4b4642; --go: #b83e00; --go-lip: #7d2a00; }
         @media (prefers-color-scheme: dark) { :root { --ink: #ffffff; --ink-2: #d6d1cd; } }
       }
       @supports (transition-timing-function: linear(0, 1)) { :root { --let-go: linear(1.12, 1); } }

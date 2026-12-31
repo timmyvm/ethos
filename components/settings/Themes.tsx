@@ -5,7 +5,7 @@ import { still } from "@/components/press/still";
 import { applyTheme } from "@/components/Theme";
 import type { Theme } from "@/lib/prefs";
 
-const LIGHT = { ground: "#ffffff", ink: "#3a3633", line: "#e6e3e1" };
+const LIGHT = { ground: "#ffffff", ink: "#1c1a19", line: "#e6e3e1" };
 const DARK = { ground: "#121212", ink: "#f3f1ef", line: "#383533" };
 /** the skills' colours, from the rim in (components/record/record.css) */
 const CUT = ["#ff4d90", "#4b86ff", "#ffb02e", "#19c2cf", "#a672ff"];

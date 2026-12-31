@@ -20,23 +20,27 @@
   /* what is not there yet: a dot nobody has said, a switch that is off, a key that cannot be pressed */
   --off: #e6e3e1; --off-ink: #a8a29d;
   /* words: what matters, what explains it, and (shapes only, never a word) what is quiet */
-  --ink: #3a3633; --ink-2: #726c67; --ink-3: #aca6a1;
+  --ink: #1c1a19; --ink-2: #66605b; --ink-3: #aca6a1;
 
   /* There is one orange, and it is Ethos's own ("a nice orange, clean orange color, white text", #528). It is a fill: the
      one main key, what is switched on, a bar, a numeral as big as a heading. White on it, and it on the ground, is 3.2 to
      1: enough for a word at 19 bold, for nothing smaller. So a small word is never orange, and never a darker one passing
      for it: that was a rust, and it is what made every other button look bad (24 Dec, #885). */
   --go: #f5600a; --go-lip: #bf4300; --go-tint: #fff0e6; --go-edge: #ffb58c;
-  /* Paper: a card, and every key that is not the orange one. A face and a lip in its own shade, as a record's sleeve is, and
-     no line round it. There is a line only where --sleeve-line is one: on a coloured ground, and for more contrast. */
-  --sleeve: #f8f0e5; --sleeve-lip: #d9c7ad; --desk-dots: #d2c0a7;
+  /* Paper: every key that is not the orange one, and a card that is pressed. A face and a lip in its own shade, and no line
+     round it. It is the page's own grey, not a cream: beige on white was the oatmeal the whole app tasted of (31 Dec, #989).
+     There is a line only where --sleeve-line is one: on a coloured ground, and for more contrast. */
+  --sleeve: #f3f2f0; --sleeve-lip: #c2bdb8; --desk-dots: #c9c4bf;
   /* Orange means press me, and nothing else does (Timothy, 25 Dec). So what is counted or read, and a voice, is the page's
      own ink: a bar somebody has made, a numeral as big as a heading, where they are. --voice-2 is the same one at rest,
      behind what is being looked at. --paper is a record's label when it is a picture of one: it lights up orange when it
      can be pressed. */
-  --voice: var(--ink); --voice-2: #cdc8c4; --paper: #f6e9da; --paper-ink: #3a3633;
+  --voice: var(--ink); --voice-2: #cdc8c4; --paper: #f6e9da; --paper-ink: #1c1a19;
   /* where they kept quiet, on the line of something that was said */
   --quiet: #86a9ff;
+  /* The booth: what an instrument stands in (the record, the line, the dial). Ink in the light and lifted off the ground in
+     the dark, with three steps of itself for the flat rings and ledges drawn on it. It is never a page's ground. */
+  --booth: #1c1a19; --booth-2: #262322; --booth-3: #302c2b; --booth-4: #3a3634; --booth-edge: #4a4542;
   /* earned, up, held */
   --good: #148746; --good-lip: #0f6735; --good-ink: #0f7a3d; --good-tint: #d8f6e2; --good-edge: #86d9a6;
   /* the mic is live, wrong, gone */
@@ -77,7 +81,8 @@
   --ground: #121212; --well: #1d1c1c; --edge: #383533;
   --off: #353230; --off-ink: #7d7772;
   --ink: #f3f1ef; --ink-2: #aaa49f; --ink-3: #77716c;
-  --sleeve: #2a2623; --sleeve-lip: #554a40; --desk-dots: #5d5148;
+  --sleeve: #262524; --sleeve-lip: #4a4744; --desk-dots: #55504c;
+  --booth: #232120; --booth-2: #2b2927; --booth-3: #343130; --booth-4: #3e3b39; --booth-edge: #524d4a;
   --go-tint: #38200f; --go-edge: #a8501f; --voice-2: #57524e; --quiet: #4d74d9;
   --good-ink: #6fdc9b; --good-tint: #12331f; --good-edge: #237a48;
   --bad-ink: #ff8f8a; --bad-tint: #401b1a; --bad-edge: #8f3531;
@@ -100,7 +105,7 @@
 }
 /* somebody who asked their phone for more contrast: every line and every quiet word steps up, and white on orange passes at any size */
 @media (prefers-contrast: more) {
-  :root { --sleeve-line: var(--ink-3); --edge: #8c8681; --off-ink: #6f6964; --ink: #1c1a19; --ink-2: #4b4642; --ink-3: #6f6964; --go: #b83e00; --go-lip: #7d2a00; --go-edge: #b83e00; }
+  :root { --sleeve-line: var(--ink-3); --edge: #8c8681; --off-ink: #6f6964; --ink: #000000; --ink-2: #4b4642; --ink-3: #6f6964; --go: #b83e00; --go-lip: #7d2a00; --go-edge: #b83e00; }
   :root[data-theme="dark"], [data-dark] { --sleeve-line: var(--ink-3); --edge: #8c8681; --off-ink: #aaa49f; --ink: #ffffff; --ink-2: #d6d1cd; --ink-3: #aaa49f; --go-edge: #ff9d66; }
 }
 
@@ -367,7 +372,7 @@ body {
   .key[data-tone="royal"] { --face: var(--royal); --lip: var(--royal-lip); }
   .key:is([data-tone="good"], [data-tone="bad"], [data-tone="gold"], [data-tone="royal"]):is(:disabled, [aria-disabled="true"]) { --face: var(--off); --on: var(--off-ink); }
   /* on a coloured ground: cut from white, with that ground's own colour for its word */
-  .key[data-tone="card"] { --face: #fff; --lip: rgb(255 255 255 / 0.62); --on: var(--card-ink, #3a3633); }
+  .key[data-tone="card"] { --face: #fff; --lip: rgb(255 255 255 / 0.62); --on: var(--card-ink, #1c1a19); }
   /* second place: paper. As tall as the orange one, lip and all, and it goes down as far. */
   .key[data-tone="plain"] {
     --face: var(--sleeve); --lip: var(--sleeve-lip); --line: var(--sleeve-line); --on: var(--ink); --depth: var(--sleeve-depth, 4px);
@@ -609,10 +614,10 @@ body {
   .ico[data-down] { opacity: 1; transform: scale(0.84); transition: none; }
 
   /* ------------------------------------------------------------- the tabs */
-  /* Under the one you are on is a bar, and it slides across when you change. There is nothing under the others: a dot there says something is new, and nothing was (25 Dec). */
+  /* Behind the one you are on is a well, and it slides across when you change. There is nothing behind the others: a dot there says something is new, and nothing was (25 Dec). A dash under a hairline icon was the faintest thing on the page (31 Dec, #989). */
   /* it stands on whole pixels, from edge to edge of the app: put in the middle by half of itself, it stood on half of one, and a sliver of the page showed down its side */
   .tabs { position: relative; inset-inline: 0; margin-inline: auto; display: flex; border-top: 1px solid var(--edge); background: var(--ground); padding: 8px 10px calc(4px + var(--safe-b)); }
-  .tab { position: relative; flex: 1; display: grid; justify-items: center; align-content: start; height: 60px; border: 0; background: none; cursor: pointer; }
+  .tab { position: relative; z-index: 1; flex: 1; display: grid; justify-items: center; align-content: center; height: 60px; border: 0; background: none; cursor: pointer; }
   .tab > span { display: grid; justify-items: center; gap: 3px; transition: transform var(--let-go-ms) var(--let-go); }
   .tab-ico { position: relative; display: block; width: 24px; height: 24px; color: var(--ink-2); }
   .tab-ico > svg { position: absolute; inset: 0; }
@@ -620,12 +625,56 @@ body {
   .tab[data-lit] .tab-ico { color: var(--ink); }
   .tab[data-lit] .tab-ico-line { opacity: 0; }
   .tab[data-lit] .tab-ico-solid { opacity: 1; }
-  .tab small { font: 500 13px/15px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); }
+  .tab small { font: 600 13px/15px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); }
   .tab[data-lit] small { color: var(--ink); font-weight: 600; }
   .tab[data-down] { opacity: 1; }
   .tab[data-down] > span { transform: scale(0.94); transition: none; }
-  .tabs > i { position: absolute; z-index: 1; top: 60px; left: 10px; width: calc((100% - 20px) / 4); height: 5px; pointer-events: none; transition: transform var(--move-ms) var(--move); }
-  .tabs > i::before { content: ""; position: absolute; left: 50%; width: 20px; height: 3px; margin-left: -10px; border-radius: 2px; background: var(--ink); }
+  .tabs > i { position: absolute; z-index: 0; top: 8px; left: 10px; width: calc((100% - 20px) / 4); height: 60px; pointer-events: none; transition: transform var(--move-ms) var(--move); }
+  .tabs > i::before { content: ""; position: absolute; left: 50%; top: 2px; width: 72px; height: 56px; margin-left: -36px; border-radius: 18px; background: var(--well); }
+
+  /* ------------------------------------------------------------ the booth */
+  /* What an instrument stands in: the record, the line, the dial. One flat ink panel on the plain ground, in both themes,
+     and what is on it reads the dark tokens (give it data-dark). It is the one big dark shape a screen has, and it holds
+     the thing that screen is about. Flat rings and a ledge may be drawn on it in its own three steps: never a gradient that
+     fades, never a shadow. */
+  .booth { --ground: var(--booth); --well: var(--booth-2); --edge: var(--booth-edge); --off: var(--booth-4); position: relative; isolation: isolate; border-radius: 28px; background: var(--booth); color: var(--ink); }
+  /* rings of its own three steps round whatever stands at --at-x, --at-y: light drawn as a shape */
+  .booth-rings { position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: radial-gradient(circle at var(--at-x, 50%) var(--at-y, 56%), var(--booth-4) 0 var(--r1, 150px), var(--booth-3) var(--r1, 150px) var(--r2, 190px), var(--booth-2) var(--r2, 190px) var(--r3, 232px), transparent var(--r3, 232px)); pointer-events: none; }
+
+  /* ------------------------------------------------------- a number, held */
+  /* A pane holds one number or one fact and is only read: flat, no lip, no line. Side by side they are a bento. Its colour
+     is the page's well, or the tint of the skill the number is about (data-hue), with the figure in that skill's ink. One
+     that goes somewhere dips under a finger as a row does. */
+  .bento { display: grid; gap: 8px; }
+  .pane { --hue-ink: var(--ink); position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; min-width: 0; border-radius: 20px; padding: 14px 16px; background: var(--well); color: var(--ink); text-align: left; text-decoration: none; }
+  .pane[data-hue="pink"] { background: var(--pink-tint); --hue-ink: var(--pink-ink); }
+  .pane[data-hue="blue"] { background: var(--blue-tint); --hue-ink: var(--blue-ink); }
+  .pane[data-hue="amber"] { background: var(--amber-tint); --hue-ink: var(--amber-ink); }
+  .pane[data-hue="teal"] { background: var(--teal-tint); --hue-ink: var(--teal-ink); }
+  .pane[data-hue="violet"] { background: var(--violet-tint); --hue-ink: var(--violet-ink); }
+  .pane[data-hue="gold"] { background: var(--gold-tint); --hue-ink: var(--gold-ink); }
+  .pane[data-hue="good"] { background: var(--good-tint); --hue-ink: var(--good-ink); }
+  :is(a, button).pane { cursor: pointer; transition: transform var(--let-go-ms) var(--let-go); -webkit-tap-highlight-color: transparent; }
+  .pane[data-down] { opacity: 1; transform: scale(0.97); transition: none; }
+  /* the figure: Ethos's own digits, heavy, each as wide as the next so nothing moves when it changes */
+  .fig { display: block; font: 800 44px/44px var(--font-digits), var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.005em; font-variant-numeric: tabular-nums; color: var(--hue-ink, var(--ink)); }
+  .fig[data-size="m"] { font-size: 32px; line-height: 34px; }
+  .fig[data-size="s"] { font-size: 24px; line-height: 28px; }
+  /* what a figure is, in the smallest words there are */
+  .cap { font: 600 13px/16px var(--font-lexend), system-ui, sans-serif; letter-spacing: 0; color: var(--ink-2); }
+
+  /* -------------------------------------------------------------- the dial */
+  /* The score out of 1000 as an instrument (components/ui/Dial.tsx): a sweep of ticks, lit in the page's ink up to the
+     score, a gold one at their best and a dot at their usual. It is read, so it is never orange. */
+  .dial { position: relative; display: inline-grid; place-items: center; flex: none; width: var(--size, 200px); height: var(--size, 200px); color: var(--ink); }
+  .dial > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .dial-tick { stroke: var(--off); stroke-linecap: round; fill: none; }
+  .dial-tick[data-on] { stroke: currentColor; }
+  .dial-tick[data-best] { stroke: var(--gold); }
+  .dial-usual { fill: var(--ink-2); }
+  .dial-in { position: relative; display: grid; justify-items: center; }
+  .dial[data-arrives] .dial-tick[data-on] { animation: dial-on 260ms calc(var(--i) * 9ms) ease-out backwards; }
+  @keyframes dial-on { from { stroke: var(--off); } }
 
   /* -------------------------------------------------------- the record key */
   /* Orange like everything you press. While it is listening it is red, and it is the only red key there is. */
@@ -656,9 +705,9 @@ body {
   .clock { font: 700 min(64px, 8.4cqh)/0.94 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.005em; color: var(--ink-3); }
   .clock[data-on] { color: var(--ink); }
   /* a number big enough to be the screen */
-  .huge { display: block; --row: calc(var(--big) * 0.88); font: 700 var(--big)/var(--row) var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.005em; margin-left: calc(var(--big) * -0.035); --hue-ink: var(--ink); }
+  .huge { display: block; --row: calc(var(--big) * 0.88); font: 800 var(--big)/var(--row) var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.005em; margin-left: calc(var(--big) * -0.035); --hue-ink: var(--ink); }
   .under { font: 700 min(30px, 3.9cqh)/1.2 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; text-wrap: balance; }
-  .head { font: 700 min(27px, 3.6cqh)/1.24 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; text-wrap: balance; }
+  .head { font: 800 min(27px, 3.6cqh)/1.24 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; text-wrap: balance; }
   .fact { flex: 1; font: 400 16px/22px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); }
   .fact > b { display: block; font: 700 min(30px, 4cqh)/1.14 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.005em; font-variant-numeric: tabular-nums; }
 
@@ -794,7 +843,7 @@ body {
   .large-title-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 4px; }
   /* what is at its end never makes the row taller: the Shop's coins had its name 4 lower than every other page's */
   .large-title-trailing { margin-block: -8px; }
-  .large-title { font: 700 30px/37px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; color: var(--ink); transform-origin: 0% 100%; }
+  .large-title { font: 800 34px/40px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; color: var(--ink); transform-origin: 0% 100%; }
   .large-title-eyebrow { padding-top: 4px; font: 400 16px/22px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); }
   .large-title-subtitle { min-height: 25px; margin-top: 4px; font: 400 17px/25px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); }
   .large-title-trailing { display: flex; flex-shrink: 0; align-items: center; gap: 8px; min-height: 2.5rem; }

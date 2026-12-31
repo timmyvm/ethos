@@ -18,7 +18,7 @@ import { CUT, PRESSED } from "@/lib/groove";
 import { bars, lay, line, marks, swing, type Groove } from "@/lib/record";
 
 const W = 1080, H = 1350;
-const INK = "#3a3633", SOFT = "#6f6861", PAPER = "#f6e8d8", EDGE = "#e5e0db";
+const INK = "#1c1a19", SOFT = "#66605b", PAPER = "#f6e8d8", EDGE = "#e5e0db";
 /** a ring wide enough to be read as bars, as on the record itself (components/record/Disc.tsx) */
 const READABLE = 2.4;
 /** how wide the page is that his tail goes round him on */

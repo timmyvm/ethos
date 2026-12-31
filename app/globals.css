@@ -635,11 +635,13 @@ body {
   /* ------------------------------------------------------------ the booth */
   /* What an instrument stands in: the record, the line, the dial. One flat ink panel on the plain ground, in both themes,
      and what is on it reads the dark tokens (give it data-dark). It is the one big dark shape a screen has, and it holds
-     the thing that screen is about. Flat rings and a ledge may be drawn on it in its own three steps: never a gradient that
-     fades, never a shadow. */
+     the thing that screen is about. Flat rings and a ledge may be drawn on it in its own three steps: never a gradient,
+     never a soft shadow. */
   .booth { --ground: var(--booth); --well: var(--booth-2); --edge: var(--booth-edge); --off: var(--booth-4); position: relative; isolation: isolate; border-radius: 28px; background: var(--booth); color: var(--ink); }
-  /* rings of its own three steps round whatever stands at --at-x, --at-y: light drawn as a shape */
-  .booth-rings { position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: radial-gradient(circle at var(--at-x, 50%) var(--at-y, 56%), var(--booth-4) 0 var(--r1, 150px), var(--booth-3) var(--r1, 150px) var(--r2, 190px), var(--booth-2) var(--r2, 190px) var(--r3, 232px), transparent var(--r3, 232px)); pointer-events: none; }
+  /* rings of its own three steps round whatever stands at --at-x, --at-y: light drawn as a shape. A circle and two hard rings
+     of spread, never a gradient: the press gate (scripts/check-press.mjs, LIFTED) fails any gradient, flat or not. */
+  .booth-rings { position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit; pointer-events: none; }
+  .booth-rings::before { content: ""; position: absolute; left: var(--at-x, 50%); top: var(--at-y, 56%); width: calc(var(--r1, 150px) * 2); height: calc(var(--r1, 150px) * 2); margin: calc(var(--r1, 150px) * -1) 0 0 calc(var(--r1, 150px) * -1); border-radius: 50%; background: var(--booth-4); box-shadow: 0 0 0 var(--w2, 40px) var(--booth-3), 0 0 0 calc(var(--w2, 40px) + var(--w3, 44px)) var(--booth-2); }
 
   /* ------------------------------------------------------- a number, held */
   /* A pane holds one number or one fact and is only read: flat, no lip, no line. Side by side they are a bento. Its colour

@@ -21,7 +21,7 @@ Two words to hold every screen against, because both were said of this app at on
 7. **What cannot be opened says no.** Pressed, it goes 4 to the left, 4 to the right, 2 to the left and home, in 180ms, with two taps, and the words that say when or why stand out for a moment ("Opens on Sunday", "Kept safe"). No sound, no sheet, no strip. Put `data-no` and `aria-disabled` on it and `data-why` on those words, and the press does the rest (`components/press/engine.ts`). Nothing in the app is dead under a thumb.
 8. A key that is down says what brings it up, in its own place (`wants`: "Pick one", "5 more coins to go"), and pressed, it says it again. No key waits for him to finish talking.
 
-So there is no shadow, blur, glass, glow or grain anywhere, and nothing is lifted that you cannot press. A picture may have depth, and gets it from layers: flat shapes in steps of one colour, a ring of light drawn as a shape with a hard edge, a ledge, one thing in front of another. Never a fade, never a soft shadow.
+So there is no shadow, blur, glass, glow or grain anywhere, and nothing is lifted that you cannot press. A picture may have depth, and gets it from layers: flat shapes in steps of one colour, a ring of light drawn as a shape with a hard edge, a ledge, one thing in front of another. Never a fade, never a soft shadow, and never a CSS gradient even with hard stops (the press gate fails one): a ring is an element, an SVG shape, or a shadow that is all spread and no blur.
 
 ## 2. One thing on a screen
 

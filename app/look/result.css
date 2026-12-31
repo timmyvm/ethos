@@ -230,14 +230,14 @@
 .bout-booth:last-child { --at-x: 50%; --at-y: 62%; display: flex; flex: 1 1 0; flex-direction: column; justify-content: flex-end; }
 .bout-booth:last-child > .bout-gold { --at-x: 50%; --at-y: calc(100% - var(--ledge) - var(--tall) * 0.46); }
 /* A phone too short for him to be as big as he is anywhere has the points without him, and that much more of what they were. */
-@container (max-height: 700px) {
+@media (max-width: 1079.98px) { @container (max-height: 700px) {
   .bout-booth:not(:last-child) { padding-top: 14px; }
   .bout-booth:not(:last-child) .bout-row { --wide: 0px; height: 46px; }
   .bout-booth:not(:last-child) .bout-him { display: none; }
   .bout-booth:not(:last-child) > .bout-gold { --at-x: 50%; --at-y: 50%; }
   .bout-booth:not(:last-child) > .bout-gold > .booth-rings { display: none; }
   .bout[data-taken] .bout-booth:not(:last-child) .bout-dots > i[data-up] { height: 44px; }
-}
+} }
 
 /* ============================================================ what he heard
    components/result/Heard.tsx. What to do next time, or the phrase they said, at the top left; then the booth, which has the
@@ -279,6 +279,7 @@
 /* nothing to hear: he is the page, as big as it has room for, on the middle of the key */
 .heard[data-alone] > .heard-room { justify-content: center; }
 .heard[data-alone] .heard-him { width: min(220px, 78cqh); }
+.heard-booth { display: none; }
 
 /* ========================================================= the days in a row
    components/StreakMoment.tsx, and what a guest is asked to keep (components/result/Asks.tsx). One booth, from where the score's
@@ -343,6 +344,7 @@
    components/result/Groove.tsx. The record stands where it stands on Today, by the same numbers (app/globals.css `today`,
    app/look/today.css), and in the same booth: its fill is the rings' own layer, as there, and the rings are round the record. */
 .over-record + .rc-deck.booth { background: none; }
+.over-line { display: none; }
 .over-record + .rc-deck > .booth-rings { background: var(--booth); --at-x: 50%; --at-y: calc(var(--rc-top) + var(--rw) / 2); --r1: calc(var(--rw) / 2 + 16px); --w2: 30px; --w3: 38px; }
 .over-record .under { font-weight: 800; font-size: min(40px, 4.8cqh); line-height: 1.08; letter-spacing: -0.012em; }
 @media (max-width: 1079.98px) {
@@ -366,8 +368,6 @@
 .over-won .huge { --big: min(96px, 60cqh, (100cqw - var(--mark) - 14px) / (var(--chars) * 0.65)); margin: 0; color: var(--gold); }
 .over-won .cap { display: block; margin-top: 4px; }
 .over-mark { --disc-rim: var(--gold); flex: none; width: var(--mark); height: var(--mark); margin-left: auto; }
-/* on a computer the words stand on the page, over the booth: the figure is the gold that can be read on it, and nothing else says how tall it is */
-@media (min-width: 1080px) { .over-won { flex: none; height: 132px; margin-top: 16px; padding-bottom: 0; } .over-won .huge { color: var(--gold-ink); } }
 
 /* ====================================== a stored recording, and what made a score
    components/RepResult.tsx, on its own page (app/rep/[id]) and pulled up over a score as the sheet behind "What made 665".
@@ -492,37 +492,185 @@
   }
 }
 
+/* On anything wider than a phone his tail goes out over the booth's side on to the page, and there is no edge of a phone to cut it. */
+@media (min-width: 481px) { .flow:has(> .days-booth) { overflow: visible clip; } }
+
 /* ------------------------------------------------------------ on a computer
-   What comes after a recording has the window (app/globals.css, `computer`), and a booth is not a banner across it. Under 1080
-   each page is a column in the middle, as a flow is. From 1080 the score is two halves, as the tabs are: the booth at the
-   left, as tall as the window lets it be, with a bigger dial in it; and at the right what was counted. */
+   Under 1080 each page is a column in the middle, as a flow is, and as wide as the recorder and the wait before it are
+   (app/look/recorder.css). From 1080 they are Today's two halves, as those are: what the page says and its one key in 400 at
+   the left, and the booth in all the rest at the right, from 32 under the top of the window to the foot of the last thing under
+   the key. The score is the other way round, its booth at the left with the number in it, and what was counted, which is read
+   after that, over the key at the right. Every one of them has the same two edges. */
 @media (min-width: 900px) {
-  .flow[data-results] > :is(.score, .heard, .bout) { width: min(100%, 592px); margin-inline: auto; }
-  .flow > .over-record + .rc-deck.booth { width: min(100% - 2 * var(--gutter), 560px); margin-inline: auto; }
-  /* and what is said over it begins where it does */
-  .over-record > .over-words { width: min(100%, 560px); margin-inline: auto; }
+  :is([data-page], .last-page, .last-place) > .flow:is([data-results], [data-streak-moment]):not([data-wide]) { --wide: 592px; }
+  .over-won { flex-basis: min(150px, 19cqh); }
   .take-booth { max-width: 560px; }
   /* and a line that plays is as tall as a window lets it be */
   .heard-sounds .play-line { height: min(100% - 10px, 240px); }
 }
 @media (min-width: 1080px) {
-  .flow[data-results] > .score:not(.round, [data-kind="none"], [data-plain]) { --dial-most: 360px; display: grid; grid-template-columns: minmax(0, 520px) minmax(0, 400px); justify-content: center; align-items: center; column-gap: 56px; width: auto; padding-bottom: 8px; }
-  .flow[data-results] > .score:not(.round, [data-kind="none"], [data-plain]) > .score-top { align-self: stretch; }
-  .flow[data-results] > .score:not(.round, [data-kind="none"], [data-plain]) > .score-facts > div > div { gap: 12px; padding: 0; }
-  /* and what was counted is held at the size a held number has where there is room for it (DESIGN.md, section 5 `.fig`) */
-  .flow[data-results] > .score:not(.round, [data-kind="none"], [data-plain]) .score-panes { gap: 12px; }
-  .flow[data-results] > .score:not(.round, [data-kind="none"], [data-plain]) .score-panes > .pane { padding: 14px 18px 16px; border-radius: 22px; }
-  .flow[data-results] > .score:not(.round, [data-kind="none"], [data-plain]) .score-panes > .pane > .fig { font-size: 44px; line-height: 46px; }
-  .flow[data-results] > .score:not(.round, [data-kind="none"], [data-plain]) .score-panes > .pane > p { margin-bottom: 3px; }
-  .flow[data-results] > .score:not(.round, [data-kind="none"], [data-plain]) .score-fact { padding: 14px 18px 15px; border-radius: 22px; }
-  .flow[data-results] > .score .score-booth > * { --tall-line: min(72px, 17cqh); }
-  /* The record's own page: its booth is a column's, with the record in the middle of it, as tall as the booth has room for. On the way home it goes across to Today's (scripts/check-computer.mjs). */
-  .flow > .over-record + .rc-deck.booth { --rc-top: 16px; --rc-side: 40px; --rc-foot: 24px; padding-top: var(--rc-top); place-items: start center; }
-  .over-record + .rc-deck > * { --rw: min(100cqw - 2 * var(--rc-side), 100cqh - var(--rc-foot) - 8px); }
-  .over-record + .rc-deck > .rc { --w: var(--rw); }
-  /* What was won stands on the page here, and not on the booth as it does under this width: it reads the page's own ink again, or their number was the dark theme's grey on white. */
-  .over-record > .over-words { --ink: inherit; --ink-2: inherit; --gold-ink: inherit; }
+  :is([data-page], .last-page, .last-place) > .flow:is([data-results], [data-streak-moment]):not([data-wide]) { --wide: var(--room); --app: var(--room); }
+  /* The key, and what stands under it, are at the foot of the half that is read: 174 of it. */
+  .flow:is([data-results]:is(:has(> :is(.score:not([data-plain]), .bout)), [data-step="heard"], [data-step="groove"]), :has(> .days-booth)) { --gutter: 0px; --key: 174px; display: grid; grid-template: minmax(0, 1fr) var(--key) / 400px minmax(0, 1fr); column-gap: 56px; padding: 0 16px; }
+  .flow:is([data-results]:is(:has(> :is(.score:not([data-plain]), .bout)), [data-step="heard"], [data-step="groove"]), :has(> .days-booth)) > .shelf { grid-area: 2 / 1; z-index: 2; padding-top: 24px; background: none; }
 
+  /* ---- the score, whose number is what the page is about: so its booth is first, and the counts after it (after words the support line came up for it is a column in the middle, as it is anywhere, with nothing beside it) */
+  .flow[data-results]:has(> .score:not(.round, [data-kind="none"], [data-plain])) { grid-template-columns: minmax(0, 1fr) 400px; }
+  .flow[data-results]:has(> .score:not(.round, [data-kind="none"], [data-plain])) > .shelf { grid-column: 2; }
+  .flow[data-results] > .score:not(.round, [data-kind="none"], [data-plain]) { grid-area: 1 / 1 / 3 / 3; display: grid; grid-template: minmax(0, 1fr) calc(var(--key) - 16px - var(--safe-b)) / minmax(0, 1fr) 400px; column-gap: 56px; width: auto; margin: 0; padding-bottom: calc(16px + var(--safe-b)); }
+  .flow > .score:not(.round, [data-kind="none"], [data-plain]) > .score-top { grid-area: 1 / 1 / 3 / 2; z-index: 1; }
+  /* Their words do not move as the booth comes over them from the other half: they are as big in it as they were on the page, line for line, and a booth's margin further in, which both of them go on the way (up and down is carry.ts, `wordsGoUnder`). */
+  .flow > .score:not(.round, [data-kind="none"], [data-plain]) { --over: 52px; --over-line: 58px; }
+  .flow > .score:not(.round, [data-kind="none"], [data-plain]) .score-booth > .once-more { top: 48px; width: 400px; animation: words-in var(--move-ms) var(--move) backwards; }
+  .flow > .score:not(.round, [data-kind="none"], [data-plain]) .once-more > .wait-words { margin-top: 16px; }
+  .last-page > .flow > .wait { animation: words-under var(--move-ms) var(--move) forwards !important; }
+  .flow > .score:not(.round, [data-kind="none"], [data-plain]) > .score-facts { grid-area: 1 / 2; grid-template-rows: 1fr; height: 100%; }
+  .flow > .score:not(.round, [data-kind="none"], [data-plain]) .score-booth { --pad: 24px; --side: 24px; --foot: 20px; --dial-most: 460px; }
+  .flow > .score:not(.round, [data-kind="none"], [data-plain]) .score-booth > * { --tall-line: min(88px, 17cqh); }
+  /* a 400 or a 504 is as wide as three figures get, and there is air between them and the ticks at this size */
+  .flow > .score:not(.round, [data-kind="none"], [data-plain]) .score-booth .huge:not([data-long]) { --big: calc(var(--d) * 0.31); }
+  /* What was counted has the height of its half, down to the key, a third of it each and never taller than it is a picture. Each pane is measured by itself: its name is at its head and its figure at its foot, as big as the pane lets it be, with what it is of beside it where the pane is as wide as the half, and under it where two of them share that. */
+  .flow > .score:not(.round, [data-kind="none"], [data-plain]) .score-facts > div { height: 100%; }
+  .flow > .score:not(.round, [data-kind="none"], [data-plain]) .score-facts > div > div { display: grid; grid-template-rows: 100%; gap: 12px; height: 100%; padding: 0; }
+  .flow > .score:not(.round, [data-kind="none"], [data-plain]) .score-facts > div > div:has(> .score-fact) { grid-template-rows: calc((200% - 12px) / 3) calc((100% - 24px) / 3); }
+  .flow > .score:not(.round, [data-kind="none"], [data-plain]) .score-panes { grid-auto-rows: minmax(0, 284px); gap: 12px; min-height: 0; }
+  .flow > .score:not(.round, [data-kind="none"], [data-plain]) :is(.score-panes > .pane, .score-fact) { padding: min(20px, 2.2cqh) 24px min(22px, 2.4cqh); border-radius: 24px; container-type: size; }
+  .flow > .score:not(.round, [data-kind="none"], [data-plain]) .score-panes > .pane { grid-template-rows: auto minmax(0, 1fr) auto; row-gap: 0; align-content: stretch; align-items: end; }
+  .flow > .score:not(.round, [data-kind="none"], [data-plain]) .score-panes > .pane > .fig { grid-row: 3; font-size: clamp(56px, 100cqh - 44px, 128px); line-height: 0.8; }
+  .flow > .score:not(.round, [data-kind="none"], [data-plain]) .score-panes > .pane > p { font-size: 17px; line-height: 23px; }
+  .flow > .score:not(.round, [data-kind="none"], [data-plain]) .score-panes > .score-ums { column-gap: 14px; }
+  .flow > .score:not(.round, [data-kind="none"], [data-plain]) .score-panes > .score-ums > .score-none { grid-area: 3 / 1 / 4 / 3; font-size: 40px; line-height: 1; }
+  .flow > .score:not(.round, [data-kind="none"], [data-plain]) .score-panes > .score-ums > p { grid-area: 3 / 2; }
+  .flow > .score:not(.round, [data-kind="none"], [data-plain]) .score-panes > .score-ums:has(> .score-none) > p { grid-area: 4 / 1 / 5 / 3; }
+  .flow > .score:not(.round, [data-kind="none"], [data-plain]) .score-ums > .ums-key { grid-area: 1 / 3 / 3 / 4; align-self: start; width: 56px; min-width: 56px; height: 56px; min-height: 56px; margin: 0; }
+  .flow > .score:not(.round, [data-kind="none"], [data-plain]) .score-panes > .pane:not(.score-ums) { grid-template: auto minmax(0, 1fr) auto auto auto / 1fr; padding-inline: 20px 8px; }
+  .flow > .score:not(.round, [data-kind="none"], [data-plain]) .score-panes > .pane:not(.score-ums) > .fig { font-size: clamp(44px, (100cqh - 52px) / 0.8, 80px); }
+  .flow > .score:not(.round, [data-kind="none"], [data-plain]) .score-panes > .pane:not(.score-ums) > p { grid-row: 4; margin-top: min(9px, 6cqh); }
+  .flow > .score:not(.round, [data-kind="none"], [data-plain]) .score-panes > .pane:not(.score-ums) > [data-means] { grid-row: 5; margin-top: 1px; }
+  /* While he goes through it the booth has come over from the other half, and that half is not empty: what he is counting is there from the first frame by its name, in its own tint, and only its figure comes later. */
+  .flow > .score:not(.round, [data-kind="none"], [data-plain]) > .score-facts:not([data-counted]) .score-panes > .pane { visibility: visible; }
+  .flow > .score:not(.round, [data-kind="none"], [data-plain]) > .score-facts:not([data-counted]) .score-panes > .pane > :not(.cap:first-child) { visibility: hidden; }
+  .flow > .score:not(.round, [data-kind="none"], [data-plain]) > .score-facts > div > .rise { animation: none; }
+  .flow > .score:not(.round, [data-kind="none"], [data-plain]) > .score-facts > div > .rise :is(.score-fact, .score-panes > .pane > :not(.cap:first-child)) { animation: rise 240ms var(--out) backwards; }
+  /* What went up is held the same way: what it is at the head of the pane, and the number it was with the number it is at its foot. */
+  .flow > .score:not(.round, [data-kind="none"], [data-plain]) .score-fact { max-height: 284px; min-height: 0; }
+  .flow > .score:not(.round, [data-kind="none"], [data-plain]) .score-fact[data-better] > span { font-size: 21px; line-height: 26px; }
+  .flow > .score:not(.round, [data-kind="none"], [data-plain]) .score-fact[data-two] { grid-template: auto auto minmax(0, 1fr) auto / auto minmax(0, 1fr); align-items: start; column-gap: 12px; }
+  .flow > .score:not(.round, [data-kind="none"], [data-plain]) .score-fact[data-two] > span { grid-area: 1 / 1 / 2 / 3; align-self: start; }
+  .flow > .score:not(.round, [data-kind="none"], [data-plain]) .score-fact[data-two] [data-lead] { grid-area: 2 / 1 / 3 / 3; font-size: 15px; line-height: 20px; }
+  .flow > .score:not(.round, [data-kind="none"], [data-plain]) .score-fact[data-two] em { grid-area: 4 / 1; justify-self: start; font-size: 17px; line-height: 0.8; }
+  .flow > .score:not(.round, [data-kind="none"], [data-plain]) .score-fact[data-two] em > .fig { font-size: clamp(36px, 100cqh - 68px, 68px); line-height: 0.8; }
+  .flow > .score:not(.round, [data-kind="none"], [data-plain]) .score-fact[data-two] [data-unit] { grid-area: 4 / 2; align-self: end; justify-self: start; font-size: 15px; line-height: 20px; margin-bottom: -4px; }
+  /* An answer to what he asked for is one figure with its word, and under it what it was: and where nothing went up it is what was counted, with its skill at the head and what it means at the end of that line. */
+  .flow > .score:not(.round, [data-kind="none"], [data-plain]) .score-fact[data-better]:not([data-two]) { display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; }
+  .flow > .score:not(.round, [data-kind="none"], [data-plain]) .score-fact[data-better]:not([data-two]) > span > .fig { margin-right: 4px; font-size: clamp(40px, 100cqh - 52px, 76px); line-height: 0.9; vertical-align: 0; }
+  .flow > .score:not(.round, [data-kind="none"], [data-plain]) .score-fact[data-better]:not([data-two]) > small { font-size: 15px; line-height: 24px; }
+  .flow > .score:not(.round, [data-kind="none"], [data-plain]) .score-fact:not([data-better]) { grid-template: auto minmax(0, 1fr) auto / auto minmax(0, 1fr); }
+  .flow > .score:not(.round, [data-kind="none"], [data-plain]) .score-fact:not([data-better]) > span:not(.cap) { grid-area: 3 / 1 / 4 / 3; font-size: 17px; line-height: 23px; }
+  .flow > .score:not(.round, [data-kind="none"], [data-plain]) .score-fact:not([data-better]) > span > .fig { margin-right: 8px; font-size: clamp(44px, 100cqh - 44px, 84px); line-height: 0.8; }
+
+  /* Where nothing is scored the words are what the page is about, over the key at the left, and the booth is the wait's, which stays where it is: how long they talked in its corner, as big, and the line. */
+  .flow[data-results] > .score[data-kind="none"]:not([data-plain]) { grid-area: 1 / 1 / 3 / 3; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); width: auto; margin: 0; padding-bottom: 0; }
+  .flow > .score[data-kind="none"]:not([data-plain]) > .score-facts { display: none; }
+  .flow > .score[data-kind="none"]:not([data-plain]) > .score-top { display: grid; grid-template: minmax(0, 1fr) auto auto minmax(0, 1fr) var(--key) / 400px minmax(0, 1fr); column-gap: 56px; }
+  .flow > .score[data-kind="none"]:not([data-plain]) .score-title { grid-area: 2 / 1; margin: 0; font-size: 52px; line-height: 58px; }
+  .flow > .score[data-kind="none"]:not([data-plain]) .score-says { grid-area: 3 / 1; margin-top: 12px; }
+  .flow > .score[data-kind="none"]:not([data-plain]) .score-booth { --pad: 24px; --side: 24px; --clock: clamp(72px, 11.6dvh, 120px); grid-area: 1 / 2 / -1 / 3; margin: 0 0 calc(min(16px, 1.8cqh) + 42px + var(--safe-b)); }
+  .flow > .score[data-kind="none"]:not([data-plain]) .score-booth > * { --tall-line: min(380px, 58cqh); }
+  .flow > .score[data-kind="none"]:not([data-plain]) .score-booth > .score-clock { margin: calc(var(--clock) * -0.125) 0 0 calc(var(--clock) * -0.035); font-size: var(--clock); }
+
+  /* ---- how a game ended: who won at the left, with what opens next, over the one key; and in the booth its number, the line, and him on the end of that */
+  .flow[data-results]:has(> :is(.round, .bout)) { --key: 122px; }
+  .flow[data-results] > .round { grid-area: 1 / 1 / 3 / 3; display: grid; grid-template: minmax(0, 1fr) auto auto minmax(0, 1fr) calc(var(--key) - 16px - var(--safe-b)) / 400px minmax(0, 1fr); column-gap: 56px; width: auto; margin: 0; padding-bottom: calc(16px + var(--safe-b)); }
+  .flow > .round > .round-title { grid-area: 2 / 1; margin: 0; font-size: 52px; line-height: 58px; }
+  .flow > .round > .round-next { grid-area: 3 / 1; margin: 12px 0 0; font-size: 20px; line-height: 28px; }
+  .flow > .round > .round-booth { --tall-line: min(120px, 15cqh); --at-x: calc(100% - 148px); --at-y: calc(100% - 270px); --r1: 150px; --w2: 80px; --w3: 100px; grid-area: 1 / 2 / -1 / 3; margin: 0; padding: 24px 24px 52px; }
+  .flow > .round .score-words > .huge { --big: min(136px, 17cqh); }
+  .flow > .round .round-counts { font-size: 20px; line-height: 28px; }
+
+  /* ---- how the week's boss went: who won, and his points with what was left out first, are read at the left, and he has the booth, on his ledge with the points standing round him, as big as it is wide */
+  .flow[data-results] > .bout { grid-area: 1 / 1 / 3 / 3; display: grid; grid-template: auto auto minmax(0, 1fr) calc(var(--key) - 16px - var(--safe-b)) / 400px minmax(0, 1fr); column-gap: 56px; width: auto; margin: 0; padding-bottom: calc(16px + var(--safe-b)); }
+  /* the count is on two lines, and so is most of what it comes to: the list stays where it is as the one becomes the other */
+  .flow > .bout > .round-title { grid-area: 1 / 1; display: grid; align-content: end; min-height: 116px; margin: 0; font-size: 52px; line-height: 58px; }
+  .flow > .bout > .round-counts { grid-area: 2 / 1; margin-top: 8px; font-size: 20px; line-height: 28px; }
+  @container (max-height: 700px) { .flow > .bout > .round-title { min-height: 88px; font-size: 40px; line-height: 44px; } .flow > .bout > .round-counts { font-size: 17px; line-height: 24px; } }
+  .flow > .bout > .bout-words { grid-area: 3 / 1; margin-top: 8px; }
+  .flow > .bout > .bout-booth { --ledge: 28px; --at-x: 50%; --at-y: 62%; grid-area: 1 / 2 / -1 / 3; display: flex; flex-direction: column; justify-content: flex-end; margin: 0; padding: 24px 24px calc(var(--ledge) - 2px); }
+  .flow > .bout > .bout-booth :is(.bout-row, .bout-gold) { --tall: min((100cqw - 456px) * 0.56, 46cqh) !important; }
+  .flow > .bout > .bout-booth:last-child :is(.bout-row, .bout-gold) { --tall: min((100cqw - 456px) * 0.74, 54cqh) !important; }
+  .bout-gold { --at-x: calc(24px + (var(--at) + 1) * (100% - 48px - var(--wide)) / var(--of) + var(--wide) * 0.495); }
+  .bout-row { --dot: 26px; }
+  .bout-dots, .bout-dots > i[data-up] { height: calc(var(--tall) * 0.42); }
+  .bout-dots > i[data-up], .bout[data-taken] .bout-dots > i[data-up] { width: 20px; }
+  /* and where nothing was won there is a light behind him all the same */
+  .bout-booth > .booth-fill:not(.booth-rings)::before { --r1: calc((100cqw - 456px) * 0.36); content: ""; position: absolute; left: var(--at-x); top: var(--at-y); width: calc(var(--r1) * 2); height: calc(var(--r1) * 2); margin: calc(var(--r1) * -1) 0 0 calc(var(--r1) * -1); border-radius: 50%; background: var(--booth-4); box-shadow: 0 0 0 calc(var(--r1) * 0.42) var(--booth-3), 0 0 0 calc(var(--r1) * 0.94) var(--booth-2); }
+  /* nobody could check them: there is no list, and what is said stands in the middle of its half */
+  .flow[data-results] > .bout:has(> .bout-booth:last-child) { grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr) calc(var(--key) - 16px - var(--safe-b)); }
+
+  /* ---- what he heard: his words at the left, in the middle of the room there is over the key, and the sound of it in all of the booth */
+  .flow[data-results] > .heard { grid-area: 1 / 1 / 3 / 3; display: grid; grid-template: minmax(0, 1fr) calc(var(--key) - 16px - var(--safe-b)) / 400px minmax(0, 1fr); column-gap: 56px; width: auto; margin: 0; padding: calc(var(--safe-t) + 8px) 0 calc(16px + var(--safe-b)); overflow: visible; }
+  .heard > .heard-words { grid-area: 1 / 1; align-self: center; max-height: 100%; overflow-y: auto; }
+  .heard > .heard-sounds.booth { grid-area: 1 / 2 / 3 / 3; gap: 28px; min-height: 0; margin: 0; padding: 24px; }
+  .heard-words:not(:has(> .heard-better)) > .heard-title { font-size: 52px; line-height: 58px; }
+  .heard-word { font-size: 52px; line-height: 58px; }
+  .heard-struck { font-size: 24px; line-height: 30px; }
+  .heard-better { margin-top: 4px; font-size: 52px; line-height: 58px; }
+  .heard-under { font-size: 20px; line-height: 28px; }
+  .heard-sounds .play-line { height: min(100% - 10px, 380px); }
+  .heard-sounds .play-line > .line { --dot: calc((100cqw - 456px) * 0.0115) !important; }
+  .heard-sounds .play-name { font-size: 19px; line-height: 26px; }
+  .heard-sounds .play-words, .heard-sounds[data-two] .play-words { font-size: 20px; line-height: 30px; }
+  /* and where there is nothing to hear the booth is his, as it is on every page that is words, him and a key: he is not on that key here, so he does not go down with it */
+  .heard[data-alone] > .heard-room { --demos-dark: #9a3e29; --demos-dark-lo: #7a2b19; grid-area: 1 / 2 / 3 / 3; z-index: 0; margin: 0; }
+  .heard-booth { display: block; position: absolute; inset: 0; z-index: -1; }
+  .heard-booth > .booth-rings { --at-y: calc(100% - 210px); --r1: 210px; --w2: 96px; --w3: 124px; }
+  .heard[data-alone] .heard-him { width: min(440px, 84cqw, (100cqh - 64px) * 0.977); margin-bottom: 8px; translate: none; transform: none !important; }
+
+  /* ---- the days in a row, and what a guest is asked to keep: the count is on the page, over the key, as big as anything in the app is, and the booth is his, with his tail up the side of it and back over his head (components/StreakMoment.tsx measures which of the two it is) */
+  .flow:has(> .days-booth) { --page-ink: var(--ink); --page-ink-2: var(--ink-2); --page-ink-3: var(--ink-3); --page-unlit: var(--unlit); --page-gold: var(--gold-ink); --page-blue: var(--blue-ink); }
+  .flow > .days-booth { grid-area: 1 / 2 / 3 / 3; width: auto; margin: calc(var(--safe-t) + 8px) 0 calc(16px + var(--safe-b)); }
+  /* he comes where he stands: the last of the way up (carry.ts, `IN_TURN`) had his feet out under the booth's foot, where no key is in front of them */
+  .days-booth > :is(.days-him, .days-tail) { translate: none !important; }
+  /* the light off today's stripe goes as far as the booth is big */
+  .days-booth > .booth-rings { --r1: calc(var(--band) * 1.7); --w2: calc(var(--band) * 1.6); --w3: calc(var(--band) * 2.2); }
+  /* what is said stands in the booth in the page's code, and on the page's own ground here: so it reads the page's inks and not the booth's */
+  .days-booth > .days-said, .days-booth[data-over] > .days-said, .days-booth[data-over][data-saved] > .days-said { --ink: var(--page-ink); --ink-2: var(--page-ink-2); --ink-3: var(--page-ink-3); --unlit: var(--page-unlit); --gold-ink: var(--page-gold); --blue-ink: var(--page-blue); inset: 0 auto calc(var(--key) - 16px - var(--safe-b)) -456px; display: grid; grid-template-rows: minmax(0, 1fr) auto minmax(max-content, 1fr); width: 400px; color: var(--ink); }
+  .days-said > :first-child { grid-row: 2; }
+  /* what the day paid is under the rest of it, in the room there is over the key: so nothing moves as it lands */
+  .days-paid-by { grid-row: 3; align-self: start; display: flex; flex-wrap: wrap; gap: 8px 20px; padding-top: 20px; }
+  .days-paid-by > .days-paid { display: flex; align-items: center; gap: 8px; font-size: 20px; line-height: 28px; }
+  .days-paid-by > .days-paid > span { width: 28px; }
+  .days-said .huge { --big: min(260px, 36cqh, 396px / var(--wide)); }
+  .streak-unit { margin-top: 18px; font-size: 40px; line-height: 46px; }
+  .days-said .tip { margin-top: 16px; font-size: 20px; line-height: 28px; }
+  .days-said > * > .topic { max-width: none; margin-bottom: 24px; font-size: 30px; line-height: 36px; }
+  .streak-meter, .days-booth[data-saved]:not([data-over]) .streak-meter { max-width: none; margin-top: 18px; --meter-gap: 6px; }
+  .streak-meter:has(> i:nth-child(12)) { --meter-gap: 3px; }
+  .streak-meter > i { flex-basis: 26px; height: 46px; border-radius: 7px; }
+  .streak-meter:has(> i:nth-child(12)) > i { border-radius: 5px; }
+  .streak-meter > b { margin-left: 8px; font-size: 26px; line-height: 30px; }
+  .streak-meter > b[data-there] { width: 32px; height: 32px; }
+
+  /* ---- the record, where something was won: what it was is said at the left, and the record has the booth. A badge's own figure and its mark are in there with it, in the corner every booth has its figure in, in the gold they are earned in: on the page that gold cannot be read. The line that is cut stands there first, and comes down from there. On the way home the record goes across to Today's (scripts/check-computer.mjs). */
+  .flow > .over-record { grid-area: 1 / 1; align-self: center; margin-top: calc(var(--safe-t) * -1 - 8px); }
+  .flow > .over-record > .over-words { --ink: inherit; --ink-2: inherit; --gold-ink: inherit; width: auto; margin: 0; }
+  .over-record .under { font-size: 52px; line-height: 58px; text-wrap: pretty; }
+  .over-record .tip { font-size: 20px; line-height: 28px; }
+  .flow > .over-record + .rc-deck.booth { --rc-side: 40px; --won: 0px; grid-area: 1 / 2 / 3 / 3; width: auto; margin: calc(var(--safe-t) + 8px) 0 calc(16px + var(--safe-b)); padding: var(--won) 0 0; place-items: center; }
+  .flow > .over-record + .rc-deck > * { --rw: min(100cqw - 2 * var(--rc-side), 100cqh - 2 * var(--rc-side) - 8px); }
+  .flow > .over-record + .rc-deck > .rc { --w: var(--rw); }
+  .flow > .over-record + .rc-deck > .booth-rings { --at-y: calc((100% + var(--won)) / 2); }
+  /* what is dark under the vinyl, as Today's has it (app/look/today.css): with one on both, it goes home in the middle of the record and not ahead of it */
+  .flow > .over-record + .rc-deck > .booth-rings::after { content: ""; position: absolute; left: var(--at-x); top: var(--at-y); width: calc(var(--rw) * 0.95); height: calc(var(--rw) * 0.95); margin: calc(var(--rw) * -0.475) 0 0 calc(var(--rw) * -0.475); border-radius: 50%; background: var(--booth); }
+  .flow > .over-record:has(.over-won) + .rc-deck { --won: 172px; }
+  .over-won { --ink-2: #aaa49f; position: absolute; z-index: 2; left: 496px; right: 40px; top: calc(var(--safe-t) + 32px); height: 148px; margin: 0; padding: 0; pointer-events: none; }
+  .over-won > * { --mark: 148px; }
+  .over-line { display: block; position: absolute; left: var(--rc-side); right: var(--rc-side); top: 24px; height: max(74px, (100% - var(--rw)) / 2 - 24px); }
+  .flow > .over-record:has(.over-won) + .rc-deck > .over-line { height: 148px; }
+}
+@keyframes words-in { from { translate: calc(var(--side) * -1); } }
+@keyframes words-under { to { translate: 24px; } }
+@media (min-width: 1080px) {
   /* A stored recording is one step in from the Log and has the Log's halves: what it came to and the record that plays stay at the left, and what they said, with what made it, goes by beside them, on lines that can be read. The last row has whatever the booth is taller than the words by. */
   main[data-stored] { display: grid; grid-template: repeat(15, auto) minmax(0, 1fr) / min(440px, 45%) minmax(0, 1fr); column-gap: 56px; align-content: start; }
   main[data-stored] > * { grid-column: 2; }

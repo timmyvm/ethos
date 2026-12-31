@@ -52,8 +52,10 @@ import { inkAt, wideAt } from "@/lib/you";
 /** What the booth keeps between its foot and his feet, and between what is said and his ears. */
 const INSET = 8;
 const CLEAR = 12;
-/** him, as tall as the room he is left: no smaller than he is anywhere he stands (DESIGN.md, section 6), and no bigger than leaves the count the biggest thing there: 236 on any phone, and a third of the booth on what is taller than one */
-const TALL = { least: 120, most: (h: number) => Math.max(236, h * 0.34) } as const;
+/** him, as tall as the room he is left: no smaller than he is anywhere he stands (DESIGN.md, section 6), and no bigger than leaves the count the biggest thing there: 236 on any phone, and a third of the booth on what is taller than one. Where the count is on the page beside it the booth is his. */
+const TALL = { least: 120, most: (h: number, his: boolean) => (his ? h * 0.6 : Math.max(236, h * 0.34)) } as const;
+/** how thick his tail is where it has the booth with him, and nothing is said in there: an eighth of how tall that is, and no more of its width than leaves him his own */
+const bandBeside = (w: number, h: number) => Math.round(Math.min(h * 0.125, w * 0.17));
 
 /** the room beside him for what the day paid, with what is on either side of it: two of them over one another, or lying down */
 const BESIDE = { up: 82, low: 104 } as const;
@@ -61,14 +63,14 @@ const BESIDE = { up: 82, low: 104 } as const;
 const ROW = 0.76;
 const GIVES = 14;
 
-/** How big the booth is, how far down it what is said in it ends, and whether what is beside him lies down there, for as long as it is there. As the server draws it: a phone of 393 by 852. He gives way first where there is little room; and once he is as small as he gets, or what stands beside him would be up among the words, the count does (`--less`). */
+/** How big the booth is, how far down it what is said in it ends, and whether what is beside him lies down there, for as long as it is there. As the server draws it: a phone of 393 by 852. He gives way first where there is little room; and once he is as small as he gets, or what stands beside him would be up among the words, the count does (`--less`). On a computer what is said stands on the page at the left of the booth (app/look/result.css), so nothing ends in there and all of it is his (`beside`). */
 function useRoom() {
   const booth = useRef<HTMLDivElement>(null), said = useRef<HTMLDivElement>(null), paid = useRef<HTMLDivElement>(null);
-  const [room, setRoom] = useState({ w: 361, h: 584, foot: 400, low: false });
+  const [room, setRoom] = useState({ w: 361, h: 584, foot: 400, low: false, beside: false });
   const look = useCallback(() => {
     const [el, words, by] = [booth.current, said.current, paid.current];
     if (!el || !words) return;
-    const h = el.clientHeight, foot = () => words.offsetTop + words.offsetHeight;
+    const h = el.clientHeight, beside = words.offsetLeft + words.offsetWidth <= 0, foot = () => (beside ? 0 : words.offsetTop + words.offsetHeight);
     /* each is asked how big it is as it is told: neither has a transition, not even less motion's millisecond (app/look/result.css) */
     const short = () => foot() + CLEAR + Math.max(TALL.least + INSET, by ? h - by.offsetTop : 0) - h;
     words.style.setProperty("--less", "0px");
@@ -77,8 +79,8 @@ function useRoom() {
     const low = !!by && by.childElementCount > 1 && over > GIVES;
     if (low) { by.setAttribute("data-low", ""); over = short(); }
     if (over > 0) words.style.setProperty("--less", `${Math.ceil(over / ROW)}px`);
-    const is = { w: el.clientWidth, h, foot: foot(), low };
-    setRoom((was) => (is.w === was.w && is.h === was.h && is.foot === was.foot && is.low === was.low ? was : is));
+    const is = { w: el.clientWidth, h, foot: foot(), low, beside };
+    setRoom((was) => (is.w === was.w && is.h === was.h && is.foot === was.foot && is.low === was.low && is.beside === was.beside ? was : is));
   }, []);
   useLayoutEffect(() => {
     const watch = new ResizeObserver(look);
@@ -145,13 +147,14 @@ export function DaysBooth({ stripes, of = stripes, hollow = NONE.hollow, named =
   children: ReactNode;
 }) {
   const { booth, said, paid, room, look } = useRoom();
-  const { w, h } = room, band = dayBand(h);
+  const { w, h } = room, band = room.beside ? bandBeside(w, h) : dayBand(h);
   const how = useMemo(() => dayLie(band), [band]);
   /* whether it comes back over the top of what is said is the days' and the phone's, and not how tall he turns out to be: that is what is left under what is said */
   const over = useMemo(() => heroLies(of, w, h, band, hollow, { ...how, him: w * 0.26 }).back < w * 0.7, [of, w, h, band, hollow, how]);
   useLayoutEffect(look, [look, over, band]);
-  /* and no wider than leaves what stands beside him its own room */
-  const size = Math.round(Math.min(Math.max(TALL.least, Math.min(TALL.most(h), h - INSET - CLEAR - room.foot)) / HIS.tall, w - band - (room.low ? BESIDE.low : BESIDE.up)));
+  /* under what is said in there, or under his own tail where that is over him; and no wider than leaves what stands beside him its own room */
+  const under = room.beside && over ? INSET + band : room.foot;
+  const size = Math.round(Math.min(Math.max(TALL.least, Math.min(TALL.most(h, room.beside), h - INSET - CLEAR - under)) / HIS.tall, w - band - (room.low ? BESIDE.low : BESIDE.up)));
   const lies = useMemo(() => heroLies(of, w, h, band, hollow, { ...how, him: HIS.left + size * HIS.middle }).shape, [of, w, h, band, hollow, how, size]);
   /* it swings with the weight of a new one, the more of it there is the more */
   const sways = useCallback((s: Shape, by: number) => swung(s, of, by * Math.min(20, (lengthOf(s, of) + s.tip) * 0.024)), [of]);
@@ -176,9 +179,9 @@ export function DaysBooth({ stripes, of = stripes, hollow = NONE.hollow, named =
         <Lies days={stripes} lies={lies} sways={sways} hollow={hollow} comes={comes} onEnd={follow} onCrest={crest} />
         {says && named.length ? <StripeDays lies={lies} days={named} /> : null}
       </div>
-      {/* it is only read, and his tail goes up beside it: a finger on that is not on this */}
-      <div ref={said} className="days-said">{children}</div>
-      {beside ? <div ref={paid} className="days-beside" data-low={room.low ? "" : undefined} style={{ left: HIS.left + size, bottom: INSET + band }}>{beside}</div> : null}
+      {/* it is only read, and his tail goes up beside it: a finger on that is not on this. Where it stands on the page there is no bend of his tail beside it, and what the day paid is said under the rest. */}
+      <div ref={said} className="days-said">{children}{beside && room.beside ? <div className="days-paid-by">{beside}</div> : null}</div>
+      {beside && !room.beside ? <div ref={paid} className="days-beside" data-low={room.low ? "" : undefined} style={{ left: HIS.left + size, bottom: INSET + band }}>{beside}</div> : null}
       <div ref={him} className="days-him" style={{ left: HIS.left, bottom: INSET - size * (450 / 420 - HIS.tall), width: size, transformOrigin: FEET }}><Demos ref={demos} pose={pose} days={-1} size="100%" /></div>
     </div>
   );

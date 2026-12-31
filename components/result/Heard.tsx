@@ -117,8 +117,8 @@ export function Heard({ heard, take, pieces, fillers, pauses, without, onSeen, b
           {heard.under ? <p className="heard-under">{curly(heard.under)}</p> : null}
         </div>
         {plays ? <Sounds part={part} better={better} other={without.off ? null : other} take={take} pieces={pieces} fillers={fillers} pauses={pauses} without={without} onHeard={() => him.current?.beat("nod")} />
-          /* nothing to hear: he is the page */
-          : <div className="heard-room"><span className="heard-him"><Demos ref={him} pose={kind === "said" || kind === "well" ? "pleased" : "listen"} size="100%" /></span></div>}
+          /* nothing to hear: he is the page, and on a computer he has the booth that is half of it (app/look/result.css) */
+          : <div className="heard-room"><span className="heard-booth booth" data-dark="" aria-hidden="true"><span className="booth-rings" /></span><span className="heard-him"><Demos ref={him} pose={kind === "said" || kind === "well" ? "pleased" : "listen"} size="100%" /></span></div>}
       </div>
       <Foot>{busy ? <Key busy>{go.label}</Key> : <Go onClick={go.onClick}>{go.label}</Go>}{under}</Foot>
     </>

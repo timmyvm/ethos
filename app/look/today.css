@@ -206,11 +206,15 @@
   /* the words are level with the word on the label there, and have the room they had */
   .today-says { display: block; height: auto; }
   .today-topic { height: var(--topic); }
-  /* The panes have the room a window has: as tall as they are on a phone's day that is done, with the figure and its dial a
-     step up again, and the letter of each day under its stripe. Said whole, so that nothing a short phone gives up (above)
-     is given up in a window that is not tall. */
-  .today > .today-top { height: 148px; }
-  .today-top { --fig: 56px; --dial: 76px; --pane-y: 12px; --pane-x: 18px; --pane-xr: 16px; --cap-top: 2px; --stripe-w: 14px; --stripe-h: 28px; --week-gap: 10px; --week-set: flex-start; --ring-w: 2px; --seven-w: 14px; --seven-h: 36px; --seven-gap: 6px; --days: block; --days-room: 22px; }
+  /* The panes have whatever a topic as long as they come and the row leave them beside the booth, so the left half is as full
+     as the right one whatever the window is, and the figure, its dial and the week are shares of that, with the letter of each
+     day under its stripe. Said whole, so that nothing a short phone gives up (above) is given up in a window that is not tall. */
+  .today { --panes: clamp(104px, var(--booth-h) - var(--topic) - 172px, 212px); }
+  .today > .today-top { height: var(--panes); }
+  .today-top { --fig: clamp(44px, var(--panes) * 0.37, 76px); --dial: calc(var(--panes) * 0.52); --pane-y: 12px; --pane-x: 18px; --pane-xr: 16px; --cap-top: 2px; --stripe-w: 14px; --stripe-h: calc(var(--panes) * 0.195); --week-gap: 10px; --week-set: flex-start; --ring-w: 2px; --seven-w: 14px; --seven-h: calc(var(--panes) * 0.24); --seven-gap: 6px; --days: block; --days-room: 22px; }
+  /* before there is a score the week has the whole of that row, and its days are as big as it is */
+  .today-top:has([data-name]) { --seven-w: 30px; --seven-h: calc(var(--panes) * 0.42); }
+  .today-top:has([data-name]) .today-week i { border-radius: 8px; }
   /* The booth is the right half: as wide as it, as tall as the record needs with the arrows' strip under it (`--booth-h`, app/globals.css), and it begins on the line every tab begins on, with the panes beside it. The microphone is over its edge here as well. The record is 40 in from its sides, so it is still within a hundred of the words (scripts/check-computer.mjs). */
   /* and in a window that is not tall its foot still has the room for the arrows' word and for how full it is, on one line: what a short phone gives up (above) is not given up here */
   .today > .rc-deck { --rc-top: 14px; --rc-side: 40px; --rc-foot: 72px; --swap-word: block; --full: block; --full-part: inline; align-self: start; height: var(--booth-h); padding-top: var(--rc-top); place-items: start center; }
@@ -218,9 +222,21 @@
   .today .rc { --w: var(--rw); }
   .today .rc-gold { clip-path: inset(calc(var(--u) * 26 - var(--rc-top)) -100% -100% -100%); }
   .today-full { right: 24px; bottom: 34px; }
+  /* the row is beside the booth here and never under it, so no booth on its way cuts it (carry.ts, underInk): it was gone in a frame */
+  .today > .today-foot { clip-path: none !important; }
+  /* The rail goes on Talk and comes back at home, so the topic and the booth go over by half of it (components/press/carry.ts), and what goes out goes along with them: standing still, the record hung out of one side of the booth and the panes out of the other. */
+  :root[data-crossing="in"] .last-page > .today { animation: goes-over var(--move-ms) var(--move) forwards !important; }
+  /* and the rail is out from in front of them: at its own speed the page ran in under it */
+  :root[data-crossing="in"] .last-page > .tabs { animation: rail-out var(--move-ms) var(--move) both; }
+  :root[data-crossing="on"] .last-page > .flow:not(:has([data-carries])) { animation: comes-along var(--move-ms) var(--move) forwards !important; }
+  /* what is dark under the vinyl stays in the middle of the booth as that goes over: it was there before the booth was, and the light round the record had a bite out of it */
+  :root[data-crossing="on"] .today .booth-rings::after { left: var(--at-x) !important; }
+  :root[data-crossing="back"] .today :is(.rc-face > :not(.rc-paper), .rc-gold), :root[data-crossing="back"] .today .rc-disc::before { animation: comes 200ms ease-out backwards, comes-over var(--move-ms) var(--move) backwards; }
 }
-/* a window that is not tall: the panes are a phone's, so the words and the row still stand over the window's foot */
-@media (min-width: 1080px) and (max-height: 659.98px) {
-  .today > .today-top { height: 104px; }
-  .today-top { --fig: 44px; --dial: 60px; --pane-y: 10px; --stripe-h: 18px; --days: none; --days-room: 0px; }
+@keyframes goes-over { to { translate: calc(var(--rail) / -2); } }
+@keyframes comes-over { from { translate: calc(var(--rail) / -2); } }
+@keyframes comes-along { to { translate: calc(var(--rail) / 2); } }
+/* a window that is not tall: there is no room in them for the letters */
+@media (min-width: 1080px) and (max-height: 657.98px) {
+  .today-top { --pane-y: 10px; --stripe-h: calc(var(--panes) * 0.24 - 7px); --days: none; --days-room: 0px; }
 }

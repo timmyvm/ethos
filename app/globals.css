@@ -3402,7 +3402,9 @@ button.tr-disc { --depth: 4px; --face: var(--sleeve); --on-label: var(--ink); --
   /* The last page, for as long as it stands in the next one, stands where it stood: beside the rail, or in the middle of the window. */
   .last-page:has(> :is(.today, .last-place)) { left: calc(50% - 50vw + var(--rail)); right: calc(50% - 50vw); }
   [data-page] > .last-page:has(> .flow:not(.today)) { left: calc(var(--beside) * -1); }
-  .flow:has(> .last-page) { overflow: visible clip; }
+  /* And what goes from the one to the other is cut by neither of them at the rail: beside it a page is not as wide as the one it came from. */
+  :is(.flow, [data-page]):has(> .last-page), [data-page]:has(> .last-page) > .flow { overflow: visible clip; }
+  .swipe-root:has(.last-page) { overflow: visible; }
   /* a finger still goes from tab to tab on a tablet, and the page that comes in beside it is as wide as this one */
   .swipe-clip { inset-inline: var(--beside) 0; width: auto; max-width: none; }
   .toast-dock { inset-inline: var(--beside) 0; }
@@ -3508,30 +3510,28 @@ button.tr-disc { --depth: 4px; --face: var(--sleeve); --on-label: var(--ink); --
   .sheet-scrim { --app: 500px; }
   main[data-page="games"], .log-page, [data-page="/you"] > main, .shop { --wide: calc(var(--room) + 2 * var(--gutter)); }
 
-  /* The record's own page, when something was won, has no need to have it where Today has: it goes across to it. So it is a column like the rest, and its keys stand one under the other as they do on every other page. */
-  .flow:has(> .over-record) { padding-bottom: 0; }
-  .flow > .over-record { min-height: 0; }
-  .flow > .over-record + .rc-deck { margin: 16px 0 12px; place-items: end center; }
-  .flow > .under-record { display: none; }
-  .flow > .under-record + .shelf { position: static; padding-block: 12px calc(16px + var(--safe-b)); }
-  .flow > .under-record + .shelf > :is(.key[data-tone="quiet"], .shelf-more) { position: static; width: auto; margin: 0; }
-
   /* The strip is the foot of the window. */
   .toast-dock { max-width: none; }
   .toast { --as: calc(var(--app) - 2 * var(--gutter)); padding-inline: calc(50% - var(--as) / 2); }
   :root:has(:is(.today, main[data-page="games"], .log-page, .you-halves, .shop)) .toast { --as: var(--room); }
 
   /* ---- Today: its two halves begin where every tab's do (`--tab-top`) and end on one line. At the left the two numbers, then what to talk about, as big as a poster, and the row on the booth's foot line; at the right the record in its booth (how that is drawn is app/look/today.css). Its first row is the room over them and its last what the window has under the booth (`--booth-h`), so the four between are exactly as tall as the booth: the row stands on the booth's line, and in a short window, where the left half is the taller, the last row gives it the room to run into. They are rows and not padding, because what is on the page measures itself by the page's own height. */
-  .today { --wide: none; --gutter: 0px; --topic: 138px; --tab-top: 89px; --rec: min(640px, var(--room) - 456px, (100dvh - 68px) / 1.22); --booth-h: min(100dvh - 112px, var(--rec) + 14px); display: grid; grid-template: var(--tab-top) auto auto 1fr auto minmax(0px, max(0px, 100dvh - var(--tab-top) - var(--booth-h))) / 400px calc(var(--room) - 456px); column-gap: 56px; justify-content: center; padding: 0; }
+  .today { --wide: none; --gutter: 0px; --topic: 232px; --tab-top: 89px; --rec: min(640px, var(--room) - 456px, (100dvh - 68px) / 1.22); --booth-h: min(100dvh - 112px, max(var(--rec) + 14px, 560px)); display: grid; grid-template: var(--tab-top) auto auto 1fr auto minmax(0px, max(0px, 100dvh - var(--tab-top) - var(--booth-h))) / 400px calc(var(--room) - 456px); column-gap: 56px; justify-content: center; padding: 0; }
   .today > .rc-deck { grid-area: 2 / 2 / 6 / 3; }
   .today > .today-top { grid-area: 2 / 1; padding: 0; }
-  .today > .today-ask { grid-area: 3 / 1; position: relative; display: block; height: auto; margin-top: 44px; padding: 0; }
+  .today > .today-ask { grid-area: 3 / 1; position: relative; display: block; height: auto; margin-top: 28px; padding: 0; }
   /* as tall as what is in it and never less: with a least height of nought its row gives way in a short window, and it stood on the words */
   .today > .today-foot { grid-area: 5 / 1; align-self: end; min-height: auto; margin-top: 40px; padding: 0; }
-  .today-ask .tip { min-height: 48px; padding-top: 10px; font-size: 17px; line-height: 24px; }
-  .today-ask .head { font-size: 40px; line-height: 46px; }
-  .today-topic .head[data-long] { font-size: 34px; line-height: 40px; }
-  .today-topic .head[data-long="more"] { font-size: 29px; line-height: 34px; }
+  .today-ask .tip { min-height: 34px; font-size: 17px; line-height: 24px; }
+  /* What to talk about is a poster, and the recorder's to the letter: as big there, and on as many lines (`--lines`, lib/topic-lines.ts), so it goes over as one block and is never set again. */
+  .today-topic, .flow:not([data-room]) .says-top[data-fits] { --lines: 4; }
+  .today-ask .head { font-size: 52px; line-height: 58px; }
+  .today-topic .head[data-long] { font-size: 44px; line-height: 50px; }
+  .today-topic .head[data-long="more"] { font-size: 38px; line-height: 43px; }
+  .flow:not([data-room]) .says-top[data-fits] { --size: 52; --line: 58; }
+  .flow:not([data-room]) .says-top[data-fits][data-long] { --size: 44; --line: 50; }
+  .flow:not([data-room]) .says-top[data-fits][data-long="more"] { --size: 38; --line: 43; }
+  .flow:not([data-room]) .says-top[data-fits] .topic > .keeps > span:not(.cut-words) { max-width: calc(400px * var(--k)); }
   /* with no score yet our name stands where it would, and here it is on the rail: the days have the whole of the row */
   .today > .today-top:has([data-name]) { grid-template-columns: minmax(0, 1fr); }
   .today-top > .today-number:has([data-name]) { display: none; }
@@ -3605,20 +3605,31 @@ button.tr-disc { --depth: 4px; --face: var(--sleeve); --on-label: var(--ink); --
   .shop > .shop-try { display: grid; grid-template: "him things" auto "key things" 1fr / var(--glass) minmax(0, 1fr); column-gap: 56px; margin-top: 28px; }
   .shop-try > .shop-key { grid-area: key; position: static; margin: 0; padding: 20px 0 0; }
 }
-/* The recorder breaks the topic in the same places as Today and as big, so it goes there as one block (lib/topic-lines.ts). In a game's room the words have the width of the page, and in a window that is not tall they have it too, or three lines of them left him the size of a thumb. */
-@media (min-width: 1080px) and (min-height: 700px) {
-  .flow:not([data-room]) .says-top[data-fits] { --size: 40; --line: 46; }
-  .flow:not([data-room]) .says-top[data-fits][data-long] { --size: 34; --line: 40; }
-  .flow:not([data-room]) .says-top[data-fits][data-long="more"] { --size: 29; --line: 34; }
-  .flow:not([data-room]) .says-top[data-fits] .topic > .keeps > span:not(.cut-words) { max-width: calc(400px * var(--k)); }
+/* In a window with next to no height both of them are the step under it. */
+@media (min-width: 1080px) and (max-height: 609.98px) {
+  .today { --topic: 200px; }
+  .today-ask .head { font-size: 44px; line-height: 50px; }
+  .today-topic .head[data-long] { font-size: 38px; line-height: 43px; }
+  .today-topic .head[data-long="more"] { font-size: 33px; line-height: 38px; }
+  .flow:not([data-room]) .says-top[data-fits] { --size: 44; --line: 50; }
+  .flow:not([data-room]) .says-top[data-fits][data-long] { --size: 38; --line: 43; }
+  .flow:not([data-room]) .says-top[data-fits][data-long="more"] { --size: 33; --line: 38; }
 }
-/* A result and the boss use the window, and so does the recorder (app/look/recorder.css). A phone keeps its own column. */
+/* The boss and a stored recording use the window, and from 1080 so do the recorder and what comes after it (app/look/recorder.css, app/look/result.css). A phone keeps its own column. */
 @media (min-width: 900px) {
-  :is([data-page], .last-page, .last-place) > :is(.flow:is([data-results], [data-boss]):not([data-wide]), main[data-stored]) { --wide: min(960px, calc(100vw - var(--beside) - 64px)); }
+  /* The record's own page, when something was won, has no need to have it where Today has: it goes across to it. So its keys stand one under the other as they do on every other page. */
+  .flow:has(> .over-record) { padding-bottom: 0; }
+  .flow > .over-record { min-height: 0; }
+  .flow > .under-record { display: none; }
+  .flow > .under-record + .shelf { position: static; padding-block: 12px calc(16px + var(--safe-b)); }
+  .flow > .under-record + .shelf > :is(.key[data-tone="quiet"], .shelf-more) { position: static; width: auto; margin: 0; }
+  :is([data-page], .last-page, .last-place) > .flow[data-boss]:not([data-wide]), :is([data-page], .last-page, .last-place) > main[data-stored] { --wide: min(960px, calc(100vw - var(--beside) - 64px)); }
   .flow[data-boss] .boss-title { max-width: none; }
 }
 @media (min-width: 1080px) {
-  :is([data-page], .last-page, .last-place) > :is(.flow:is([data-results], [data-boss]):not([data-wide]), main[data-stored]) { --wide: var(--room); --app: var(--room); }
+  :is([data-page], .last-page, .last-place) > .flow[data-boss]:not([data-wide]) { --wide: var(--room); --app: var(--room); }
+  /* a stored recording is one step in from the Log, beside the rail, and begins and ends where the Log does */
+  :is([data-page], .last-page, .last-place) > main[data-stored] { --wide: calc(var(--room) + 2 * var(--gutter)); --app: var(--room); }
   .flow[data-boss] .boss-room { --tall: min(220px, 72dvh, 640px); }
 }
 @keyframes rail-in { from { transform: translateX(-100%); } }

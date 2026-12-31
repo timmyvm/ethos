@@ -77,6 +77,9 @@ export function Groove({ go, under = null, ...as }: {
   const [cut, setCut] = useState(false);
   const [spent, setSpent] = useState(false);
   const line = useRef<HTMLDivElement>(null);
+  /* where the line stands before it is cut: where what it won will be. On a computer the words are beside the booth, and that is in it, over the record. */
+  const stands = useRef<HTMLSpanElement>(null);
+  const [from] = useState(() => ({ get current() { return stands.current?.offsetParent ? stands.current : line.current; } }));
   const head = useRef<HTMLHeadingElement>(null);
   const full = grooves.length === PER_RECORD;
   useEffect(() => { if (cut) head.current?.focus({ preventScroll: true }); }, [cut]);
@@ -122,7 +125,8 @@ export function Groove({ go, under = null, ...as }: {
       {/* the booth Today's record stands in, in the same place: going home, nothing moves (app/look/result.css, app/look/today.css) */}
       <div className="rc-deck booth" data-dark="" data-gap-stage="">
         <span className="booth-rings" aria-hidden="true" />
-        <Disc grooves={grooves} gold={golds} cutting from={line} turns={cut} label={`Your record, with recording ${recordings} on it`} onCut={isOn}>
+        <span ref={stands} className="over-line" aria-hidden="true" />
+        <Disc grooves={grooves} gold={golds} cutting from={from} turns={cut} label={`Your record, with recording ${recordings} on it`} onCut={isOn}>
           {/* a `b`, straight on the label: it goes along to Today with the record and is what the label there turns over from (components/press/carry.ts) */}
           <b className="cut-label" data-over={over && other ? "" : undefined}>
             <span className="cut-count"><span className="figures-fixed">{grooves.length}</span><small>of {PER_RECORD}</small></span>

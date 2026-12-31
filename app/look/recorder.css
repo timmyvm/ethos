@@ -167,12 +167,16 @@
 }
 
 /* ----------------------------------------------------------- on a computer */
-/* The recorder uses the window, as a result and the boss do: its column is the room, and the booth is as wide as that. */
+/* Under 1080 there is not the room for two halves, and from Talk to home it is one column in the middle of the window: the recorder, the wait and one that is kept are as wide as every page after them (app/look/result.css). Told of nothing, the wait was narrower than the recorder and cut its booth down both sides as that came in. */
 @media (min-width: 900px) {
-  :is([data-page], .last-page, .last-place) > .flow:has(> .rec-booth):not([data-wide]) { --wide: min(960px, calc(100vw - var(--beside) - 64px)); }
+  :is([data-page], .last-page, .last-place) > .flow:is(:has(> .rec-booth), :has(> .wait), :has(> [data-take-outcome]), :has(> [data-look="mic-help"])):not([data-wide], [data-room], [data-column]) { --wide: 592px; }
+  :is([data-page], .last-page, .last-place) > .flow:has(> .say-booth) { --wide: min(960px, calc(100vw - var(--beside) - 64px)); }
+  /* The page they press Talk on stands in this one for the moment it takes to go (components/press/carry.ts), and is as wide there as it was: what is said here of the recorder is not said of it. */
+  :root { --column: var(--app); }
+  .flow > .last-page { --wide: initial; --app: var(--column); --gutter: 16px; }
 }
 @media (min-width: 1080px) {
-  :is([data-page], .last-page, .last-place) > .flow:has(> .rec-booth):not([data-wide]) { --wide: var(--room); --app: var(--room); }
+  :is([data-page], .last-page, .last-place) > .flow:is(:has(> .rec-booth), :has(> .wait), :has(> [data-take-outcome]), :has(> [data-look="mic-help"])):not([data-wide], [data-room], [data-column]) { --wide: var(--room); --app: var(--room); }
 }
 /* A booth as wide as a window has a line as long: its dots and bars are wider there, the bars taller and the clock bigger, so the picture has the weight it has on a phone. The inline `--dot` is the part's own (components/press/Line.tsx). */
 @media (min-width: 900px) {
@@ -184,4 +188,75 @@
   .rec-booth .over { left: 24px; right: 24px; }
   .rec-booth .stage-line { left: 24px; right: 24px; }
   .rec-booth .key.cam { top: 20px; right: 20px; }
+}
+/* From 1080 it is Today's two halves (app/globals.css, `computer`), and they are kept all the way home: what the page says in 400 at the left, the booth in all the rest at the right, 32 down from the top of the window. So on Talk the booth is already where it goes, on Stop it stays where it is and only what was in it goes, and nothing throws the page from one side to the other. (A file somebody chose is a column before its wait and after it, so it is one through that as well: `data-column`, app/upload/page.tsx.) */
+@media (min-width: 1080px) {
+  .flow:is(:has(> .rec-booth:not(.say-booth)), :has(> .wait), :has(> .flow-stands:is([data-take-outcome], [data-look="mic-help"], [data-reminder-ask]))):not([data-room], [data-wide], [data-column]) { --gutter: 0px; --clock: clamp(72px, 11.6dvh, 120px); display: grid; grid-template: auto minmax(0, 1fr) auto auto minmax(0, 1.3fr) auto / 400px minmax(0, 1fr); column-gap: 56px; padding-inline: 16px; }
+  .flow:is(:has(> .rec-booth:not(.say-booth)), :has(> .wait), :has(> .flow-stands:is([data-take-outcome], [data-look="mic-help"], [data-reminder-ask]))):not([data-room], [data-wide], [data-column]) > .flow-bar { grid-area: 1 / 1; }
+
+  /* The words are in the middle of their half, a little over it, and as big as they are on Today. */
+  .flow:has(> .rec-booth:not(.say-booth)) > .flow-bar + div { grid-area: 3 / 1; }
+  .flow:has(> .rec-booth:not(.say-booth)) > .think { grid-area: 4 / 1; }
+  .flow:not([data-room]):has(> .rec-booth:not(.say-booth)) .says-top .tip { font-size: 20px; line-height: 28px; }
+  .flow:not([data-room]) .topic[data-boss] { --size: 52px; }
+  .flow:not([data-room]) .topic[data-boss][data-long] { --size: 44px; }
+  .flow:not([data-room]) .topic[data-boss][data-long="very"] { --size: 40px; }
+  .flow > [data-warmup] > .text-caption { font-size: 20px; line-height: 28px; }
+  .flow > [data-warmup] > .warm-line { margin-top: 8px; font-size: 40px; font-weight: 800; line-height: 50px; }
+  .flow > [data-warmup] > .warm-line .chip { font-size: 30px; line-height: 40px; }
+  /* and the booth goes as far down as what stands under its key */
+  .flow > .rec-booth:not(.say-booth) { grid-area: 1 / 2 / 6 / 3; margin: 32px 0 -8px; --rec-w: clamp(128px, 21dvh, 200px); --rec-depth: 7px; }
+  .flow > .rec-booth:not(.say-booth) + div { grid-area: 6 / 2; }
+  .rec-booth:not(.say-booth) > .stage { --clock: inherit; --head: calc(24px + var(--clock) * 0.7 + min(40px, 12cqh)); --bars: min(320px, 54cqh, 100cqh - var(--head) - 10px); }
+  .rec-booth:not(.say-booth) .line { --dot: 1.42cqw !important; }
+  .rec-booth:not(.say-booth) .clock, .flow:not([data-room], [data-column]) > .wait > .wait-booth > .clock { left: calc(24px - var(--clock) * 0.035); top: calc(24px - var(--clock) * 0.125); }
+  .rec-booth:not(.say-booth) .key.cam { top: 24px; right: 24px; }
+  .rec-booth:not(.say-booth) .over { top: calc(24px + var(--clock) * 0.7 + 16px); }
+  .rec-booth:not(.say-booth) .stage-player { left: 24px; right: 24px; }
+  /* their own picture is as tall as leaves the line its room, and as far in from the corner as the clock is from the other */
+  .rec-booth:not(.say-booth) > .stage[data-self] { --head: min(200px, 42cqh); }
+  .rec-booth:not(.say-booth) .stage-self { top: 24px; right: 24px; }
+  .rec-booth:not(.say-booth) .self-view > video { max-width: calc(100cqw - 48px - var(--clock) * 2.6); max-height: calc(var(--head) - 44px); }
+  .rec-booth:not(.say-booth) .rec > .rec-talk { font-size: calc(var(--rec-w) * 0.115); line-height: 1.16; }
+
+  /* The wait's booth is the recorder's, whole: their words have the other half, so it has nothing to come down for. The clock in its corner has not moved, and with the key gone the line goes down to the middle of the room there is under that and stands as tall as it can. */
+  .flow:not([data-room], [data-column]) > .wait { grid-area: 1 / 1 / -1 / -1; display: grid; grid-template: calc(var(--safe-t) + 56px) auto minmax(0, 1fr) calc(min(16px, 1.8cqh) + 50px + var(--safe-b)) / 400px minmax(0, 1fr); column-gap: 56px; padding: 0; }
+  .flow:not([data-room], [data-column]) > .wait > .topic { grid-area: 2 / 1; font-size: 52px; line-height: 58px; }
+  .flow:not([data-room], [data-column]) > .wait > .wait-words { grid-area: 3 / 1; margin-top: 16px; }
+  .flow:not([data-room], [data-column]) > .wait > .wait-booth { grid-area: 1 / 2 / 4 / 3; height: auto; margin: 32px 0 -8px; --clock: inherit; }
+  .flow:not([data-room], [data-column]) > .wait > .wait-says { grid-area: 4 / 2; }
+  .flow:not([data-room], [data-column]) > .wait .stage-line { left: 24px; right: 24px; }
+  .flow:not([data-room], [data-column]) > .wait .line { --dot: 1.42cqw !important; }
+  .flow:not([data-room], [data-column]) > .wait > .wait-booth > .wait-stage { --bars: min(380px, 58cqh); --base: calc((100cqh - 24px - var(--clock) * 0.7) / 2); }
+  /* with no clock over it, the line is in the middle of it */
+  .flow:not([data-room], [data-column]) > .wait > .wait-booth:not(:has(> .clock)) > .wait-stage { --base: 50cqh; }
+
+  /* A try did not go through: what is safe and what becomes of it are said at the left, one under the other, and he has the other half, on the booth, which comes down to the line under him. */
+  .flow:not([data-room], [data-column]) > :is(.wait[data-safe], [data-take-outcome]) { --kept: min(300px, 38cqh); }
+  .flow:not([data-room], [data-column]) > .wait[data-safe] { grid-template-rows: calc(var(--safe-t) + 56px) auto minmax(0, 1fr) calc(16px + var(--safe-b)); }
+  .flow:not([data-room], [data-column]) > .wait[data-safe] > .wait-booth { align-self: end; height: var(--kept); margin: 0; }
+  .flow:not([data-room], [data-column]) > .wait[data-safe] > .wait-booth > .wait-stage { --bars: 62cqh; }
+  .flow:not([data-room], [data-column]) > .wait[data-safe] > .wait-says { grid-area: 3 / 1; align-self: start; margin-top: 10px; font-size: 20px; line-height: 28px; }
+  .flow:not([data-room], [data-column]) > .wait[data-safe] > .wait-says .text-link { font-size: 20px; line-height: 28px; }
+  .flow:not([data-room], [data-column]) > .wait > .safe-room { grid-area: 1 / 2 / 4 / 3; margin-bottom: var(--kept); }
+
+  /* And every page met on the way that is words, him and a key is those same halves: one that is kept, the mic that is blocked, and the reminder he asks about at the end. The words are at the top of theirs, because what there is to do is under them, and the key is at the foot. */
+  .flow:not([data-room], [data-wide]) > .flow-stands:is([data-take-outcome], [data-look="mic-help"], [data-reminder-ask]) { grid-area: 1 / 1 / -1 / -1; display: grid; grid-template: calc(var(--safe-t) + 56px) minmax(0, 1fr) auto auto / 400px minmax(0, 1fr); column-gap: 56px; min-height: 0; }
+  .flow:not([data-room], [data-wide]) > .flow-stands[data-reminder-ask] { grid-template-rows: calc(var(--safe-t) + 8px) minmax(0, 1fr) auto auto; padding-top: 0 !important; }
+  .flow:not([data-room], [data-wide]) > .flow-stands:is([data-take-outcome], [data-look="mic-help"], [data-reminder-ask]) > .flow-stands-words { grid-area: 2 / 1; padding-top: 0; }
+  .flow:not([data-room], [data-wide]) > .flow-stands:is([data-take-outcome], [data-look="mic-help"], [data-reminder-ask]) > .flow-stands-words :is(.head, .topic) { font-size: 52px; line-height: 58px; }
+  .flow:not([data-room], [data-wide]) > .flow-stands:is([data-take-outcome], [data-look="mic-help"], [data-reminder-ask]) > .flow-stands-words > :is(.head, .topic) + p { margin-top: 10px; font-size: 20px; line-height: 28px; }
+  .flow:not([data-room], [data-wide]) > .flow-stands:is([data-take-outcome], [data-look="mic-help"], [data-reminder-ask]) > .key:not([data-tone="quiet"], [data-take-links]), .flow:not([data-room], [data-wide]) > .flow-stands[data-take-outcome] > .news { grid-area: 3 / 1; }
+  .flow:not([data-room], [data-wide]) > .flow-stands:is([data-take-outcome], [data-look="mic-help"], [data-reminder-ask]) > :is([data-take-links], .stands-says) { grid-area: 4 / 1; }
+  .flow:not([data-room], [data-wide]) > .flow-stands:is([data-look="mic-help"], [data-reminder-ask]) > .stands-room { grid-area: 1 / 2 / -1 / 3; margin-top: calc(var(--safe-t) + 8px); }
+  .flow:not([data-room], [data-wide]) > .flow-stands:is([data-look="mic-help"], [data-reminder-ask]) .stands-booth { margin: 0; }
+  .flow:not([data-room], [data-wide]) > .flow-stands:is([data-look="mic-help"], [data-reminder-ask]) .stands-booth > .booth-rings { --at-y: calc(100% - 210px); --r1: 210px; --w2: 96px; --w3: 124px; }
+  .flow:not([data-room], [data-wide]) > .flow-stands:is([data-look="mic-help"], [data-reminder-ask]) .stands-him { width: min(440px, 84cqw, (100cqh - 64px) * 0.977); margin-bottom: 8px; }
+  /* one that is kept is in its own booth, with the key that plays it, as tall as it was while it was tried again */
+  .flow:not([data-room]) > [data-take-outcome] > .safe-room { grid-area: 1 / 2 / -1 / 3; margin-bottom: var(--kept); }
+  .flow:not([data-room]) > [data-take-outcome] > .safe-booth { grid-area: 1 / 2 / -1 / 3; align-self: end; height: var(--kept); margin: 0; padding: 20px 24px; }
+  .flow:not([data-room], [data-column]) > * > .safe-room { place-items: end center; }
+  .flow:not([data-room], [data-column]) > * > .safe-room > .safe-him { --w: min(440px, 100cqw - 6px, (100cqh - 32px) * 0.977); margin-right: 0; }
+  .safe-booth .line { --dot: calc((100cqw - 456px) * 0.0142) !important; max-height: 150px; }
+  .safe-booth .play-line { max-height: 150px; }
 }

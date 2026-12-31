@@ -190,18 +190,48 @@ it("from 1080 wide the tabs and the Shop are two halves of all the room beside t
   expect(css).toMatch(/\.tab small, \.tab\[data-lit\] small \{ position: absolute; [^}]*opacity: 0; pointer-events: none; \}\s*\.tab:focus-visible small \{ opacity: 1; \}/);
   for (const [window, rail] of [[1080, 76], [1240, 232]]) expect(window - rail - 64 - 400 - 56).toBeGreaterThanOrEqual(480);
   for (const halves of [/\.today \{[^}]*grid-template: [^}]* \/ 400px calc\(var\(--room\) - 456px\); column-gap: 56px;/, /main\[data-page="games"\] \{[^}]*grid-template-columns: 400px minmax\(0, 1fr\); column-gap: 56px;/, /\.log-page:has\(\.log-top\) \{[^}]*grid-template-columns: min\(440px, 45%\) minmax\(0, 1fr\); column-gap: 56px;/, /\.you-halves \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); column-gap: 56px;/, /\.shop > \.shop-try \{[^}]*var\(--glass\) minmax\(0, 1fr\); column-gap: 56px;/]) expect(wide).toMatch(halves);
-  expect(css).toMatch(/main\[data-stored\]\) \{ --wide: var\(--room\); --app: var\(--room\); \}/);
-  /* and the recorder's is as wide, booth and all: that is said with the rest of how the booth looks */
-  expect(strip(readFileSync(path.join(ROOT, "app/look/recorder.css"), "utf8"))).toMatch(/@media \(min-width: 1080px\) \{\s*:is\(\[data-page\], \.last-page, \.last-place\) > \.flow:has\(> \.rec-booth\):not\(\[data-wide\]\) \{ --wide: var\(--room\); --app: var\(--room\); \}/);
-  /* The topic is 40 on lines of 400 on Today, and on the recorder the same share of a smaller size, so it breaks in the same places and goes over as one block. */
+  /* a recording from the Log is one step in from it, and begins and ends where the Log does: it was 16 further in at either side */
+  expect(css).toMatch(/> main\[data-stored\] \{ --wide: calc\(var\(--room\) \+ 2 \* var\(--gutter\)\); --app: var\(--room\); \}/);
+  expect(css).toMatch(/> \.flow\[data-boss\]:not\(\[data-wide\]\) \{ --wide: var\(--room\); --app: var\(--room\); \}/);
+  /* The topic is as big on the recorder as on Today, on lines as wide and as many of them, so it breaks in the same places and goes over as one block. Most of them are 52 on four lines, and there is no topic that is not under 40 on four. */
   const size = (rule: RegExp) => Number(wide.match(rule)?.[1]);
   expect(size(/\.today-ask \.head \{ font-size: (\d+)px;/)).toBe(size(/\.says-top\[data-fits\] \{ --size: (\d+);/));
   expect(size(/\.today-topic \.head\[data-long\] \{ font-size: (\d+)px;/)).toBe(size(/\.says-top\[data-fits\]\[data-long\] \{ --size: (\d+);/));
   expect(size(/\.today-topic \.head\[data-long="more"\] \{ font-size: (\d+)px;/)).toBe(size(/\.says-top\[data-fits\]\[data-long="more"\] \{ --size: (\d+);/));
   expect(wide).toMatch(/\.keeps > span:not\(\.cut-words\) \{ max-width: calc\(400px \* var\(--k\)\); \}/);
+  expect(wide).toMatch(/\.today-topic, \.flow:not\(\[data-room\]\) \.says-top\[data-fits\] \{ --lines: 4; \}/);
+  expect(readFileSync(path.join(ROOT, "lib/topic-lines.ts"), "utf8")).toMatch(/\(Number\(is\.getPropertyValue\("--lines"\)\) \|\| 3\)/);
   /* four places, all of them in the rail: there is no box to look for them in */
   expect(css).not.toMatch(/\.command-hint/);
   expect(code("components/CommandMenu.tsx")).not.toMatch(/Search|<Key\b/);
+});
+
+/* Each page after Talk began somewhere else, by up to 268, and at Stop the booth came in twice as wide as the page it was on, cut square at both sides with its clock in half (31 Dec). scripts/check-computer.mjs `talk` measures it. */
+it("on a computer Today's two halves are kept from Talk to home, and under 1080 all of it is one column", () => {
+  const rec = strip(readFileSync(path.join(ROOT, "app/look/recorder.css"), "utf8"));
+  const each = String.raw`:is\(:has\(> \.rec-booth\), :has\(> \.wait\), :has\(> \[data-take-outcome\]\), :has\(> \[data-look="mic-help"\]\)\):not\(\[data-wide\], \[data-room\], \[data-column\]\)`;
+  /* the recorder, the wait and one that is kept are as wide as one another, at every width: what goes from the one to the other is never cut by the page it is on */
+  expect(rec).toMatch(new RegExp(`@media \\(min-width: 900px\\) \\{[^@]*> \\.flow${each} \\{ --wide: 592px; \\}`));
+  expect(rec).toMatch(new RegExp(`@media \\(min-width: 1080px\\) \\{[^@]*> \\.flow${each} \\{ --wide: var\\(--room\\); --app: var\\(--room\\); \\}`));
+  /* what a page says and its key in 400, and the booth in all the rest */
+  expect(rec).toMatch(/:has\(> \.wait\), :has\(> \.flow-stands:is\([^)]*\)\)\):not\(\[data-room\], \[data-wide\], \[data-column\]\) \{[^}]*grid-template: [^}]* \/ 400px minmax\(0, 1fr\); column-gap: 56px; padding-inline: 16px; \}/);
+  /* and so does all that comes after it, the score the other way round, because its number is what the page is about */
+  const res = strip(readFileSync(path.join(ROOT, "app/look/result.css"), "utf8"));
+  const after = String.raw`> \.flow:is\(\[data-results\], \[data-streak-moment\]\):not\(\[data-wide\]\)`;
+  expect(res).toMatch(new RegExp(`@media \\(min-width: 900px\\) \\{[^@]*${after} \\{ --wide: 592px; \\}`));
+  expect(res).toMatch(new RegExp(`@media \\(min-width: 1080px\\) \\{[^@]*${after} \\{ --wide: var\\(--room\\); --app: var\\(--room\\); \\}`));
+  expect(res).toMatch(/:has\(> \.days-booth\)\) \{ --gutter: 0px; --key: 174px; display: grid; grid-template: minmax\(0, 1fr\) var\(--key\) \/ 400px minmax\(0, 1fr\); column-gap: 56px; padding: 0 16px; \}/);
+  expect(res).toMatch(/:has\(> \.score:not\(\.round, \[data-kind="none"\], \[data-plain\]\)\) \{ grid-template-columns: minmax\(0, 1fr\) 400px; \}/);
+});
+/* On the way home the topic was cut at the rail's line, "eadline you", and the record hung out of the side of its booth both ways (31 Dec). scripts/check-computer.mjs `across` measures it. */
+it("on a computer nothing is cut at the rail while one page turns into another, and what is in the booth goes over with it", () => {
+  const today = strip(readFileSync(path.join(ROOT, "app/look/today.css"), "utf8"));
+  const desk = /@media \(min-width: 900px\) \{\s*:root \{ --nav-h[\s\S]*?\n\}/.exec(css)![0];
+  expect(desk).toContain(":is(.flow, [data-page]):has(> .last-page), [data-page]:has(> .last-page) > .flow { overflow: visible clip; }");
+  expect(desk).toContain(".swipe-root:has(.last-page) { overflow: visible; }");
+  /* the rail goes, so a page that is in the middle of what it leaves goes over by half of it */
+  expect(today).toContain(':root[data-crossing="in"] .last-page > .today { animation: goes-over var(--move-ms) var(--move) forwards !important; }');
+  for (const over of ["goes-over { to", "comes-over { from", "comes-along { to"]) expect(today).toMatch(new RegExp(`@keyframes ${over} \\{ translate: calc\\(var\\(--rail\\) / -?2\\); \\} \\}`));
 });
 
 /* Not now, pressed twice at the speed of a thumb, came home and opened the tab under it (24 Dec). */

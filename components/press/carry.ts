@@ -508,9 +508,11 @@ export function arriveStep(flow: HTMLElement | null) {
   /* with the ground under it, for what would show there while it is higher than its place */
   const ground = { boxShadow: "0 64px 0 var(--ground)" };
   if (key?.parentElement && foot && was.foot) {
-    /* on a computer the front door has its key at the other end of the line, and that is another key */
-    const one = Math.abs(was.foot.left - foot.left) < 3 && Math.abs(was.foot.width - foot.width) < 3, up = was.foot.top - foot.top;
-    if (one && Math.abs(up) > 1) ride(key.parentElement, [{ ...ground, transform: `translateY(${up / k}px)` }, { ...ground, transform: "none" }]);
+    /* On a computer the score has its booth at the left and what comes after it at the right, and as that goes over the key goes the other way. The front door has no booth to go with it: its key is at the other end of the line there, and that is another key. */
+    const over = was.foot.left - foot.left, up = was.foot.top - foot.top, across = Math.abs(over) >= 3;
+    const one = Math.abs(was.foot.width - foot.width) < 3 && (!across || (!!was.booth && !!next));
+    if (one && across) ride(key.parentElement, [{ transform: `translate(${over / k}px, ${up / k}px)` }, { transform: "none" }]);
+    else if (one && Math.abs(up) > 1) ride(key.parentElement, [{ ...ground, transform: `translateY(${up / k}px)` }, { ...ground, transform: "none" }]);
     if (one && was.foot.face !== foot.face) key.animate([{ backgroundColor: was.foot.face, color: was.foot.ink }, { backgroundColor: foot.face, color: foot.ink }], { duration: 120, easing: "ease-out" });
   }
   if (face && close && was.record) {
@@ -754,7 +756,10 @@ export function cross(last: HTMLElement, now: HTMLElement): (() => void) | null 
     const inkBack = booth && next ? inkOff(booth) : null;
     /* The page a name goes on takes the booth and their record from where they were left by itself (`arriveStep`), once it knows which of its two ways it is laid out: here it was measured in the other one, and set out from forty pixels under where it was. */
     if (booth && next && !(left && is.querySelector("[data-carries]"))) {
-      panelGoes(next, booth.at);
+      /* On a computer it goes over sideways as well, and the record and the light round it go along in it: they stood where they were going, half of the record out of the booth's side. */
+      const over = booth.at.left + booth.at.width / 2 - next.at.left - next.at.width / 2, across = Math.abs(over) > 1, record = is.querySelector(".rc");
+      panelGoes(next, booth.at, across ? { lights: next.lights } : {});
+      if (record && across) ride(record, [{ translate: `${over}px` }, { translate: "0px" }]);
       underInk(is.querySelector(".today-foot"), booth.at, next.at);
       /* the two panes stand on it from the first frame, and it draws in from behind them: with the record alone on it a booth the height of the page was a black one */
       const top = is.querySelector<HTMLElement>(".today-top");

@@ -12,7 +12,13 @@
  *             and 56 apart, begin and end at the same two edges, and have on the first screen
  *             what they are about. What stays while the list of the Log goes by, stays. No
  *             figure on You runs out of its pane, however long it is
- *   stored    so is a recording from the Log, and what it came to stays while its words go by
+ *   stored    so is a recording from the Log, between the Log's own edges, and what it came to stays
+ *             while its words go by
+ *   talk      and so is every page from Talk to home: the recorder, the wait, a try that failed, the
+ *             score, what he heard, the days in a row and the record are the same two edges in the
+ *             middle of the window, the words and the one key in 400 of it and the booth in the rest,
+ *             the score the other way round. Under 1080 they are one column, and the same one. The
+ *             booth does not move on Stop, and nothing of it is cut
  *   first     and You before anything is recorded: his booth, and beside it the five
  *   upright   an iPad held upright: the column is 600, in the middle, and no line, no row of
  *             things and no key stops in mid-air at the edge of it
@@ -20,8 +26,9 @@
  *   alone     a page with no tabs has no rail, and its column in the middle of the window
  *   leaves    going to one, the tabs go off to the side, and come back; and no key of the
  *             page is cut at its edge as it slides in
- *   across    on the way from Today to the recorder and home, the last page stands where it
- *             stood until it has gone, and the topic goes over on the same lines
+ *   across    on the way from Today to the recorder and home the rail goes and comes back, so the
+ *             booth goes over by half of it: the record stays in the middle of it, no word is under
+ *             the rail or cut at it, and the topic goes over on the same lines
  *   sheets    each one opens in the middle of the window, whole, with all four corners
  *             round and its last key inside it, and Escape gives the keyboard back to what
  *             opened it
@@ -115,12 +122,57 @@ const LEGS = {
       const { context, page } = await at(`/rep/${id}`, w, h); await page.waitForSelector("[data-stored='']", { timeout: 60_000 }); await sleep(400);
       const n = `a recording at ${w}x${h}`, a = await box(page, ".take-booth"), b = await box(page, ".take-said"), rows = await box(page, ".take-rows");
       ok(`${n}: what it came to at the left, what was said beside it`, near(b.l - a.r, 56, 2) && near(b.t, a.t, 8) && near(rows.l, b.l) && rows.t >= b.b, `${Math.round(a.l)} to ${Math.round(a.r)}, and ${Math.round(b.l)} to ${Math.round(b.r)}`);
+      const room = Math.min(1096, w - railAt(w) - 64), l = (w + railAt(w) - room) / 2;
+      ok(`${n}: and it begins and ends where the Log does`, near(a.l, l, 2) && near(b.r, l + room, 2), `${Math.round(a.l)} and ${Math.round(b.r)}, of ${l} and ${l + room}`);
       ok(`${n}: all of its booth is on the screen`, a.b <= h - 8, `${Math.round(a.b)}`);
       const letters = await page.evaluate(() => { const e = document.querySelector(".words"), r = document.createRange(); r.selectNodeContents(e); return Math.round(e.innerText.length / new Set([...r.getClientRects()].map((x) => Math.round(x.bottom / 12))).size); });
       ok(`${n}: a line of it can be read`, letters <= 75, `${letters} letters`);
       await page.mouse.move(w - 120, h / 2); await page.mouse.wheel(0, 500); await sleep(500);
       const after = await box(page, ".take-booth"), bar = await box(page, ".screen-bar"), went = await page.evaluate(() => scrollY);
       ok(`${n}: and it stays while the words go by, clear of the bar`, went > 60 && after.t >= bar.b && after.t <= bar.b + 24, `${Math.round(after.t)}, the bar's foot ${Math.round(bar.b)}`);
+      await context.close();
+    }
+    F.repsMode.rows = was;
+  },
+  async talk() {
+    const was = F.repsMode.rows, { metrics } = F.analyzeBody;
+    /* a badge, so there is a page about the record too; and the first of the day, so there is one about the days */
+    const body = { ...F.analyzeBody, repId: "rep-live", ethosIndex: 905, metrics: { ...metrics, stars: 3, fillerCount: 2, fillers: [{ word: "um", t: 12 }, { word: "um", t: 44 }], repairCount: 0 } };
+    const BOOTH = ".rec-booth > .booth-fill, .wait-booth > .booth-fill, main .booth:not(.pane, .rec-booth, .wait-booth)", KEY = ".shelf > .key, .flow-stands > .key";
+    for (const [w, h] of [[1280, 800], [1440, 900], [1024, 768]]) {
+      F.repsMode.rows = F.lifeRows(12, "yesterday");
+      const { context, page } = await at("/rep?lesson=the-cold-open&q=1", w, h, { mic: true });
+      const room = Math.min(1096, w - railAt(w) - 64), [l, r] = w >= 1080 ? [(w - room) / 2 + 16, (w + room) / 2 - 16] : [(w - 560) / 2, (w + 560) / 2], says = (b) => (b ? `${Math.round(b.l)} to ${Math.round(b.r)}` : "none");
+      /** `first`: what is read is at the left. The score has its booth there. */
+      const holds = async (name, words, first = true) => {
+        const [b, k] = [await box(page, BOOTH), words && (await box(page, words))], n = `${name} at ${w}x${h}`;
+        const [bl, br, kl] = w < 1080 ? [l, r, l] : first ? [l + 456, r, l] : [l, r - 456, r - 400];
+        ok(`${n}: the booth is where every one of them has it`, !!b && near(b.l, bl, 2) && near(b.r, br, 2) && b.t >= 24 && b.b <= h - 24, `${says(b)}, and ${bl} to ${br}`);
+        if (words) ok(`${n}: and ${w < 1080 ? "what is read is in the same column" : `what is read is in the 400 at the ${first ? "left" : "right"}`}`, !!k && (w < 1080 ? near(k.l, kl, 2) || near((k.l + k.r) / 2, w / 2, 2) : near(k.l, kl, 2) && k.r <= kl + 402), says(k));
+      };
+      let answer; const asked = new Promise((go) => { answer = go; }); let fails = true;
+      await context.route("**/api/analyze", async (route) => { await asked; if (fails) { fails = false; return route.fulfill(F.json({ error: "no" }, 503)); } F.repsMode.rows = [...F.repsMode.rows, { ...F.repsMode.rows.at(-1), id: "rep-live", created_at: new Date().toISOString(), ethos_index: 905 }]; await route.fulfill(F.json(body)); });
+      await holds("the recorder", ".says-top > :not(.invisible) .topic");
+      for (let k = 0; k < 9 && !(await page.$("[data-record=stop]")); k++) { await page.evaluate(() => document.querySelector("[data-record=start]")?.click()); await sleep(900); }
+      await sleep(3200);
+      /* every frame of Stop: the ink, and whether the page it is on is wide enough for it */
+      await page.evaluate((sel) => { const out = (window.__stop = []), t0 = performance.now(); const look = () => { const e = [...document.querySelectorAll(sel)].find((e) => !e.closest(".last-page") && e.getBoundingClientRect().width), b = e?.getBoundingClientRect(); let cut = false; for (let up = e?.parentElement; up; up = up.parentElement) if (getComputedStyle(up).overflowX !== "visible") { const c = up.getBoundingClientRect(); cut ||= b.left < c.left - 0.5 || b.right > c.right + 0.5; } if (b) out.push([Math.round(b.left), Math.round(b.right), cut]); if (performance.now() - t0 < 1200) requestAnimationFrame(look); }; look(); document.querySelector("[data-record=stop]").click(); }, BOOTH);
+      await sleep(1500); const stop = await page.evaluate(() => window.__stop), first = stop[0];
+      ok(`Stop at ${w}x${h}: the booth stays where it is, and is not cut`, stop.length > 5 && stop.every(([a, b, cut]) => near(a, first[0], 1) && near(b, first[1], 1) && !cut), `${[...new Set(stop.map((f) => f.join(" ")))].slice(0, 4).join(", ")}`);
+      await holds("the wait", ".wait > .topic");
+      answer(); await page.waitForSelector(".wait[data-safe]", { timeout: 20_000 }); await sleep(900); await holds("a try that failed", ".wait > .topic");
+      await page.waitForSelector("[data-results]", { timeout: 40_000 }); await sleep(900);
+      const seen = [];
+      for (let i = 0; i < 8; i++) {
+        const step = await page.evaluate(() => document.querySelector("[data-results]")?.dataset.step ?? null);
+        if (!step) break;
+        if (step === seen.at(-1)) { await sleep(400); continue; }
+        seen.push(step); await sleep(500); await page.mouse.click(w / 2, 8);
+        await page.waitForFunction((s) => { const k = document.querySelector(s); return k && k.getAttribute("aria-disabled") !== "true"; }, KEY, { timeout: 15_000 }).catch(() => {}); await sleep(700);
+        await holds({ score: "the score", heard: "what he heard", stripe: "the days in a row", groove: "the record" }[step] ?? step, KEY, step !== "score");
+        await page.locator(KEY).first().click(); await sleep(900);
+      }
+      ok(`at ${w}x${h} all of them were met`, ["score", "heard", "stripe", "groove"].every((s) => seen.includes(s)), seen.join(", "));
       await context.close();
     }
     F.repsMode.rows = was;
@@ -179,33 +231,40 @@ const LEGS = {
     for (const path of ["/rep?lesson=closed-mouth&q=3", "/lessons/the-landing", "/boss"]) for (const [w, h] of [[1440, 900], [1024, 768]]) {
       const { context, page } = await at(path, w, h); const main = await box(page, "main");
       ok(`${path} at ${w}x${h}: no rail`, !(await box(page, "nav.tabs")));
-      const wide = path.startsWith("/lessons") ? (w < 1000 || h < 700 ? 430 : 560) : (w < 1080 ? Math.min(960, w - 64) : Math.min(1096, w - 64));
+      const wide = path.startsWith("/lessons") ? (w < 1000 || h < 700 ? 430 : 560) : w >= 1080 ? Math.min(1096, w - 64) : path.startsWith("/rep") ? 592 : Math.min(960, w - 64);
       ok(`${path} at ${w}x${h}: its column is in the middle of the window`, near((main.l + main.r) / 2, w / 2, 2) && near(main.w, wide, 8), `${Math.round(main.l)} to ${Math.round(main.r)}`);
       await context.close();
     }
   },
   async across() {
     const { context, page } = await at("/", 1280, 800);
-    /* every frame of the way: where the words at the top of the last page are */
+    /* every frame of the way: where the booth's ink, the record, the topic and the rail are, and whether a word of either page is cut at the side of the page it is in */
     const film = () => page.evaluate(() => {
       /* until most of a second after the next page is there, however long a busy server takes to make it */
       const out = (window.__film = []), from = location.pathname, asked = performance.now(); let t0 = 0; window.__done = false;
-      const at = (sel) => { const e = document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width)]; };
-      const look = () => { if (!t0 && location.pathname !== from) t0 = performance.now(); out.push({ path: location.pathname, last: at(".last-page .today-top") ?? at(".last-page .flow-bar") }); if (t0 ? performance.now() - t0 < 900 : performance.now() - asked < 25_000) requestAnimationFrame(look); else window.__done = true; };
+      const one = (sels) => sels.flatMap((s) => [...document.querySelectorAll(s)]).find((e) => e.getBoundingClientRect().width && getComputedStyle(e).visibility !== "hidden"), at = (...sels) => { const r = one(sels)?.getBoundingClientRect(); return r ? { l: r.left, t: r.top, r: r.right } : null; };
+      const cut = (e) => { const r = e?.getBoundingClientRect(); for (let up = e?.parentElement; up; up = up.parentElement) if (getComputedStyle(up).overflowX !== "visible" && r.left < up.getBoundingClientRect().left - 0.5) return true; return false; };
+      const look = () => {
+        if (!t0 && location.pathname !== from) t0 = performance.now();
+        if (document.querySelector(".last-page")) out.push({ ink: at(".rec-booth > .booth-fill", ".today .rc-deck > .booth-rings"), rc: at(".rc-face > :not(.rc-paper)"), head: at(".topic .keeps > :not(.invisible)", ".today-topic > .head"), panes: at(".today-top"), bar: at(".last-page .flow-bar"), rail: at(".tabs"), cut: cut(one([".topic .keeps > :not(.invisible)", ".today-topic > .head"])) || cut(one([".last-page .flow-bar .ico"])) });
+        if (t0 ? performance.now() - t0 < 900 : performance.now() - asked < 25_000) requestAnimationFrame(look); else window.__done = true;
+      };
       look();
     });
-    const filmed = () => page.waitForFunction(() => window.__done, null, { timeout: 30_000 });
+    const filmed = () => page.waitForFunction(() => window.__done, null, { timeout: 30_000 }).then(() => page.evaluate(() => window.__film));
     const lines = (sel) => page.evaluate((s) => { const e = document.querySelector(s), r = document.createRange(); r.selectNodeContents(e); return [...r.getClientRects()].map((b) => b.width / parseFloat(getComputedStyle(e).fontSize)).map((x) => x.toFixed(1)).join(); }, sel);
-    const was = await box(page, ".today-top"), on = await lines(".today-topic > .head");
-    await film(); await page.locator("button.rc-disc").click(); await page.waitForSelector("[data-record=start]"); await filmed(); await sleep(600);
-    const all = (await page.evaluate(() => window.__film)).filter((f) => f.last);
-    ok("to the recorder: Today stands where it stood until it has gone", all.length > 2 && all.every((f) => near(f.last[0], was.l, 2) && near(f.last[1], was.t, 2)), `${was.l},${was.t}, and ${all.map((f) => f.last.slice(0, 2).join()).join(" ")}`);
+    const middle = (all) => Math.max(...all.filter((f) => f.rc && f.ink).map((f) => Math.abs(f.rc.l + f.rc.r - f.ink.l - f.ink.r) / 2)), under = (all) => Math.min(...all.filter((f) => f.rail).flatMap((f) => [f.head, f.panes].filter(Boolean).map((b) => b.l - f.rail.r)));
+    const on = await lines(".today-topic > .head");
+    await film(); await page.locator("button.rc-disc").click(); await page.waitForSelector("[data-record=start]"); const all = await filmed(); await sleep(600);
+    ok("to the recorder: the record stays in the middle of the booth as that goes over", all.length > 2 && middle(all) < 4, `${all.length} frames, at most ${Math.round(middle(all))} from it`);
+    ok("and nothing of either page is under the rail as it goes, or cut at it", under(all) > 0 && !all.some((f) => f.cut), `${Math.round(under(all))} clear, ${all.filter((f) => f.cut).length} cut`);
     const there = await lines(".topic .keeps > :not(.invisible)");
     ok("and the topic is on the same lines there, so it goes over as one block", on === there, `${on} and ${there}`);
     const bar = await box(page, ".flow-bar");
-    await film(); await page.locator(".flow-bar button").first().click(); await filmed(); await sleep(400);
-    const home = (await page.evaluate(() => window.__film)).filter((f) => f.last);
-    ok("and home again: so does the recorder", home.length > 2 && home.every((f) => near(f.last[0], bar.l, 2) && near(f.last[1], bar.t, 2)), `${bar.l},${bar.t}, and ${home.map((f) => f.last.slice(0, 2).join()).join(" ")}`);
+    await film(); await page.locator(".flow-bar button").first().click(); const home = await filmed(); await sleep(400);
+    ok("and home again: the recorder's cross stands where it stood until it has gone", home.filter((f) => f.bar).length > 2 && home.every((f) => !f.bar || (near(f.bar.l, bar.l, 2) && near(f.bar.t, bar.t, 2))), `${bar.l},${bar.t}`);
+    ok("the record stays in the middle of the booth", middle(home) < 4, `at most ${Math.round(middle(home))} from it`);
+    ok("and nothing of either page is under the rail as it comes back, or cut at it", under(home) > 0 && !home.some((f) => f.cut), `${Math.round(under(home))} clear, ${home.filter((f) => f.cut).length} cut`);
     await context.close();
   },
   async leaves() {

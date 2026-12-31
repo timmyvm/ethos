@@ -251,7 +251,8 @@ export default function UploadPage() {
     return () => window.clearTimeout(id);
   }, [lands, counts]);
 
-  if (phase === "listening") return <Flow><Reading title="Got it" wait={wait} levels={levels} seconds={seconds} onLeave={leave} leaveLabel="Back to Games" /></Flow>;
+  /* what comes before it and after it is a column, on a computer as well, so its wait is no two halves (app/look/recorder.css) */
+  if (phase === "listening") return <Flow data-column=""><Reading title="Got it" wait={wait} levels={levels} seconds={seconds} onLeave={leave} leaveLabel="Back to Games" /></Flow>;
 
   if (phase === "done" && result && m && groove) {
     return (

@@ -9,7 +9,7 @@
  *   node scripts/look-topics.mjs                                    all of them
  *   node scripts/look-topics.mjs lessons --size 320x568 --theme dark --dir /tmp/x      and the longest of each, photographed
  *
- * It fails when words run off the side or are more than three lines; when they leave the booth no
+ * It fails when words run off the side or are more than three lines, or four on a computer (--size 1280x800); when they leave the booth no
  * room for a clock of 48 or for bars of 40, or a game's room none for what stands in it; when Record
  * is off the phone or the page scrolls; and when a line that comes while they talk is taller than the
  * room kept for it, which would move all of it under them. And it holds the recorder's own page
@@ -77,8 +77,8 @@ const measure = async ({ own, list }) => {
   /* the page keeps its own words' height while it is pressed and no other time, so by itself it is as tall as these are */
   const page = { was: tall, is: Math.round(box(place).height) };
   const out = list.map((x) => {
-    const says = put(x.html), h = Math.round(box(place).height), wrong = off(says) ? ["runs off the side"] : [], n = lines(says.querySelector("[data-longest]"));
-    if (n > 3) wrong.push(`${n} lines`);
+    const says = put(x.html), h = Math.round(box(place).height), wrong = off(says) ? ["runs off the side"] : [], longest = says.querySelector("[data-longest]"), n = lines(longest);
+    if (n > (Number(getComputedStyle(longest).getPropertyValue("--lines")) || 3)) wrong.push(`${n} lines`);
     /* what is seen and the room kept for it are one over the other, each as tall as the taller: so the place is measured with the line in it, and with the room alone */
     for (const { tip, html } of x.live) { const now = put(html), over = off(now), all = box(now).height; now.lastElementChild.style.display = "none"; const more = Math.round(all - box(now).height); if (over) wrong.push(`“${tip}” runs off the side`); if (more > 0) wrong.push(`“${tip}” is ${more}px taller than the room for it`); }
     return { name: x.name, words: x.words, html: x.html, lines: n, h, wrong };
@@ -91,7 +91,8 @@ const measure = async ({ own, list }) => {
     if (booth) {
       const el = booth.querySelector(".clock"), row = booth.querySelector(".stage-line");
       clock = Math.round(parseFloat(getComputedStyle(el).fontSize)); bars = Math.round(box(row).height); room = Math.round(box(booth).top - under);
-      if (room < 4) wrong.push(`the booth is ${room} under the words`);
+      /* on a computer it is beside them, and then they have the page's whole height */
+      if (box(booth).left < box(place).right ? room < 4 : under > innerHeight - 24) wrong.push(`the booth is ${room} under the words`);
       if (clock < 48) wrong.push(`the clock is ${clock}px`);
       if (bars < 40) wrong.push(`the bars have ${bars}px`);
       if (box(el).bottom > box(row).top + box(row).height / 2) wrong.push("the clock is on the row");
@@ -118,7 +119,7 @@ const browser = await chromium.launch(LAUNCH);
 let bad = 0;
 for (const [w, h] of SIZES) for (const kind of kinds) {
   const { at, own, list } = ALL[kind];
-  const { context, page, said: threw } = await phone(browser, { w, h, theme: THEME, reduce: true });
+  const { context, page, said: threw } = await phone(browser, { w, h, theme: THEME, reduce: true, desk: w >= 900 });
   resetPlan("code");
   if (!(await wake(page, at, threw, 'main button[data-record="start"]:not([aria-disabled])'))) { bad++; console.log(`✗ ${w}x${h} ${kind}: the recorder never woke`); await context.close(); continue; }
   await sleep(700);

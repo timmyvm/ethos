@@ -239,8 +239,8 @@ export function Score({ view, bars, places, quiets, clips, take, ums, said, gold
             {!done ? <p className="tip rise score-first" style={{ textWrap: "balance", "--i": 4 } as CSSProperties}>Counting the ums</p> : null}
           </div>
         </div>
-        {/* While it is gone through the booth has the page, as the wait's words had. Then its foot comes up and what was counted has its room under it (`data-open`): the room is there before anything is in it, so nothing moves when the counts come. */}
-        <div className="score-facts" data-none={!done || view.cards.length ? undefined : ""} data-open={open ? "" : undefined}>
+        {/* While it is gone through the booth has the page, as the wait's words had. Then its foot comes up and what was counted has its room under it (`data-open`): the room is there before anything is in it, so nothing moves when the counts come. On a computer that room is beside the booth all along, and what is counted is there by its name until its figure is (`data-counted`, app/look/result.css). */}
+        <div className="score-facts" data-none={!done || view.cards.length ? undefined : ""} data-open={open ? "" : undefined} data-counted={factsIn ? "" : undefined}>
           <div>
             <div className={comes(factsIn, "rise")} style={{ visibility: factsIn ? undefined : "hidden" }}>
               {/* What was counted, held: each in the tint of its own skill, the same colour as everywhere (lib/score-view.ts). What the two under the ums mean is said where there is nothing under them. */}

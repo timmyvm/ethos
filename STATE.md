@@ -147,6 +147,7 @@ A `NEXT_PUBLIC_` one is built in: change it, then deploy.
 NEXT_PUBLIC_SUPABASE_URL=http://supabase.local NEXT_PUBLIC_SUPABASE_ANON_KEY=anon npx next dev -p 3123
 node scripts/peek.mjs /games "/you :: click text=Plan" --size 320x568,393x852     (any screen, photographed)
 npx tsc --noEmit && npm test
+sh scripts/graph.sh && graphify callers starsFor                                    (the code as a graph: look it up, then open the lines)
 ```
 
 With that address the cameras and gates answer for the database themselves (`scripts/look-fixtures.mjs`). The top of each file in `scripts/` says how to run it. One at a time: on a busy machine they fail for no reason. **Always** run the camera of the screen you touched, both themes, 320 and 393 wide, look at it, and press everything with `check-press`. Then:

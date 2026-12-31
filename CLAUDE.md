@@ -37,3 +37,12 @@ Next.js App Router, TypeScript, Tailwind v4 tokens in `app/globals.css`, Supabas
 ## Build order
 
 Engine → daily loop → streaks and progress → paywall → polish and marketing site. Each step ships before the next starts. Polish inside a shipped step is always allowed.
+
+## graphify
+
+The code is mapped as a graph, so a thing is looked up and not hunted for. It is built on this machine in seconds, reads code only, calls no model, and is never committed (`graphify-out/` is ignored).
+
+- First thing in a session, and again after you change code: `sh scripts/graph.sh`. It installs the tool where there is none.
+- Before the first grep or file read for a question about the code, ask the graph: `graphify def NAME`, `graphify callers NAME` (already checked against rg, so do not grep to confirm), `graphify callees NAME`, `graphify outline FILE`, `graphify importers FILE`, `graphify tests NAME`. For how a feature runs across files, `graphify query "<question>"`; for one thing and its neighbours, `graphify explain "<name>"`.
+- Open a file only for the lines those point to. Grep is for exact words (a string on a screen, a class in the CSS) and for the archive.
+- Give this rule to every subagent that reads code.

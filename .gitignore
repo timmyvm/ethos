@@ -46,3 +46,6 @@ docs/devibe/motion-check/
 
 # Agent worktrees: per-task checkouts, never committed
 .claude/worktrees/
+
+# The code graph, built on each machine by scripts/graph.sh and never committed.
+graphify-out/

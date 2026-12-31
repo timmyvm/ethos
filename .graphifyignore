@@ -1,0 +1,33 @@
+# What graphify (the code graph) leaves out. Same syntax as .gitignore.
+# The graph is for code and the three living docs. The archive stays an archive:
+# CLAUDE.md says grep it when a question needs history.
+docs/
+design/
+prototype/
+assets/
+DECISIONS.md
+future.md
+
+# Other people's skills and agent config, not Ethos
+.claude/
+.agents/
+skills-lock.json
+
+# Pictures, sound and film: nothing to parse, and never worth a model's tokens
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.gif
+*.svg
+*.ico
+*.mp3
+*.mp4
+*.m4a
+*.wav
+*.flac
+*.webm
+*.woff2
+*.ahap
+marketing/**/*.html
+public/pose/

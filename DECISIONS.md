@@ -1898,6 +1898,8 @@ The build had a critic and a fix round of 16 items. It passed 2478 tests and the
 
 987. 2026-12-30 · **Daily’s Log is a month of days** · Timothy, 30 Dec: the list of rows read as empty, and a calendar shows which days were spoken. A practised day is a paper key with its score; pressed, it opens that day’s recordings. The games’ side stays a list. DESIGN.md says a row that goes somewhere is flat; a day cell is a key, so it has a lip.
 
+988. 2026-12-31 · **The code is a graph, built on each machine** · Timothy, 31 Dec: install graphify so later sessions spend fewer tokens. `sh scripts/graph.sh` installs it (pinned, 0.9.139) and builds `graphify-out/` from the code alone in about 15 seconds, with no model; `graphify def`, `callers` and `outline` then answer in a line what took a file read. The graph is not committed: it is one line of 16 MB, and two branches that both rebuilt it would clash on every pull request. The archive (`docs/`, `design/`, this file) is left out of it (`.graphifyignore`), and so is graphify's own skill, which is 52 kB to open and upgrades itself. Hooks in `.claude/settings.json` point at the graph before a grep or a read, and do nothing where the tool is missing.
+
 ## Open queue (research-once, decide, move up)
 - **From the Apple HIG pass (#440 to #448), Timothy's calls.** Each touches a call already logged, needs an account only he has, or is a taste decision; none is built.
   - ~~Sign in with Apple beside Google~~: **BUILT 14 Dec (#705)**, in the app only, above Google. Timothy, 11 Nov, "ill add a sign in with apple once we move to native".

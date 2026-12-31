@@ -179,14 +179,14 @@ export function pictureChoices({
  * a key.
  */
 export const DRAWN: Record<PicturePose, { pose: DemosPose; ground: string; lip: string }> = {
-  hello: { pose: "hello", ground: "#cfe3ff", lip: "#93b4ea" },
-  speaking: { pose: "mic", ground: "#ffb3cd", lip: "#e2769d" },
-  clock: { pose: "clock", ground: "#8fdcb0", lip: "#4cae7a" },
-  celebrate: { pose: "celebrate", ground: "#ffd05a", lip: "#d99b0b" },
+  hello: { pose: "hello", ground: "var(--well)", lip: "var(--edge)" },
+  speaking: { pose: "mic", ground: "var(--well)", lip: "var(--edge)" },
+  clock: { pose: "clock", ground: "var(--well)", lip: "var(--edge)" },
+  celebrate: { pose: "celebrate", ground: "var(--well)", lip: "var(--edge)" },
 };
 
-/** And a day off, which is worn by nobody: him asleep on a night of its own, the one blue it has in the Shop, on Today's row and in the strip (`art.dayoff`, components/press/art.tsx). */
-export const DAY_OFF: { pose: DemosPose; ground: string; lip: string } = { pose: "asleep", ground: "#24367a", lip: "#18265a" };
+/** And a day off, which is worn by nobody: him asleep on a dark sleeve of its own, on Today's row and in the strip (`art.dayoff`, components/press/art.tsx). */
+export const DAY_OFF: { pose: DemosPose; ground: string; lip: string } = { pose: "asleep", ground: "#2a2623", lip: "#4a4038" };
 
 /** What a coin that is a key stands on: its own colour in shade, the record's for a letter, and a plain key's until it is known. */
 export function lipOf(picture: Picture): string {
@@ -194,7 +194,7 @@ export function lipOf(picture: Picture): string {
     case "pose":
       return DRAWN[picture.pose].lip;
     case "initial":
-      return "var(--go-lip)";
+      return "var(--sleeve-lip)";
     case "photo":
       return "var(--ink-3)";
     default:

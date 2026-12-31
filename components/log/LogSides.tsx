@@ -7,6 +7,7 @@ import type { PaywallAsk } from "@/components/Paywall";
 import { GamesGhost, GamesList } from "@/components/log/GamesList";
 import { Held } from "@/components/log/Held";
 import { LogEmpty } from "@/components/log/LogEmpty";
+import { LogCalendar } from "@/components/log/LogCalendar";
 import { LogList, type LogRep } from "@/components/log/LogList";
 import { LogRowGhost } from "@/components/log/LogRow";
 import { LogTop, type Told } from "@/components/log/LogTop";
@@ -25,6 +26,7 @@ import { heldSpine } from "@/lib/client-data";
 import { held, hold, phoneAccount } from "@/lib/held";
 import { waitingState, type WaitingState } from "@/lib/home-modes";
 import type { Said } from "@/lib/life";
+import { dayKey } from "@/lib/days";
 import { dayWords, lineSaid, logCaption, madeFor, type Listed } from "@/lib/log";
 import { gamesCaption, gamesLine } from "@/lib/log-games";
 import { wentWrong } from "@/lib/log-held";
@@ -230,6 +232,7 @@ export const LogSides = memo(function LogSides({ view, at, onMonth }: { view: Lo
         <div className="log-left">
           {alone ? null : waitingBox}
           {top ? <LogTop {...top} /> : null}
+          {view === "daily" && line ? <LogSummary rows={list.rows} now={now} /> : null}
         </div>
         <div className="log-right">{body}</div>
       </div>
@@ -246,20 +249,18 @@ export const LogSides = memo(function LogSides({ view, at, onMonth }: { view: Lo
         <h2 id="log-recordings" className="sr-only">Recordings</h2>
         {/* from the last visit: what is here is theirs and safe, and there may be newer ones */}
         {!log.failed ? null : waiting.online ? <ErrorLine className="log-note" onRetry={log.retry}>The newest ones didn’t load.</ErrorLine> : <p className="log-note text-body text-ink-2" data-says="offline">From the last time you were online.</p>}
-        <LogList
-          list={listed}
-          turn={from ?? "now"}
-          deep={deep || !!at}
-          said={log.said}
-          read={log.whole}
-          order={log.order}
-          pool={pool}
+        <LogCalendar
+          rows={[...listed.rows, ...(listed.first ? [listed.first] : [])]}
+          openIds={new Set([...listed.rows, ...(listed.first ? [listed.first] : [])].map((r) => r.id))}
+          dayOne={listed.dayOne}
           now={now}
+          pool={pool}
+          said={log.said}
           best={log.best}
           beaten={log.beaten}
           landed={log.landed}
+          startAt={opens}
           onOpen={keepPlace}
-          onMonth={onMonth}
           older={log.premium === false && list.hidden > 0 ? <Older list={list} held={log.held} order={log.order} onPress={onSale ? older : null} /> : null}
         />
       </section>
@@ -291,6 +292,26 @@ function Older({ list, held, order, onPress }: { list: Listed<LogRep>; held: rea
 }
 
 /** The list while it is read: a plain record and dots, where the first of them will be. */
+/** Best, the average, this week, and the change since the first score. */
+function LogSummary({ rows, now }: { rows: readonly { created_at: string; ethos_index: number | null }[]; now: Date }) {
+  const scored = rows.filter((r) => r.ethos_index != null).sort((a, b) => a.created_at.localeCompare(b.created_at));
+  if (!scored.length) return null;
+  const best = Math.max(...scored.map((r) => r.ethos_index!));
+  const avg = Math.round(scored.reduce((n, r) => n + r.ethos_index!, 0) / scored.length);
+  const week = new Set<string>();
+  for (let i = 0; i < 7; i++) { const d = new Date(now); d.setDate(d.getDate() - i); week.add(dayKey(d)); }
+  const n = scored.filter((r) => week.has(dayKey(new Date(r.created_at)))).length;
+  const change = scored[scored.length - 1].ethos_index! - scored[0].ethos_index!;
+  return (
+    <div className="log-sum" aria-label="Summary">
+      <div><b>{best}</b><span>best</span></div>
+      <div><b>{avg}</b><span>average</span></div>
+      <div><b>{n}</b><span>this week</span></div>
+      <div><b>{change > 0 ? `+${change}` : change}</b><span>since day 1</span></div>
+    </div>
+  );
+}
+
 const ListGhost = () => (
   <SkeletonRegion label="Loading your Log" className="log-list">
     <div className="log-stretch">{[["82%", "56%", 92], ["74%", "40%", 104], ["88%", "48%", 92]].map((lines, i) => <LogRowGhost key={i} lines={lines} />)}</div>

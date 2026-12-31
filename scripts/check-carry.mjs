@@ -89,7 +89,7 @@ async function through(page, was, path, kind, stands = [], late = []) {
   await at(page, 0);
   const first = await drawn(page);
   /* the wide key of the first run is not one of these on its own page */
-  const pairs = kind === "first" ? ["him", "line", "wide key"] : kind === "on" ? ["record", "him", "key"] : kind === "back" ? ["him", "key", "line"] : ["him", "key"];
+  const pairs = kind === "first" ? ["line", "wide key"] : kind === "on" ? ["record", "him", "key"] : kind === "back" ? ["key", "line"] : kind === "in" ? ["key"] : ["him", "key"];
   for (const what of pairs.filter((x) => !late.includes(x))) {
     const [a, b] = what === "wide key" ? [was.wide[0]?.box, first.key[0]?.box] : [was[what][0]?.box, first[what][0]?.box];
     ok(`${what}: the first frame has it where the last one did`, apart(a, b) < 1, `${JSON.stringify(a)} then ${JSON.stringify(b)}`);
@@ -101,10 +101,11 @@ async function through(page, was, path, kind, stands = [], late = []) {
   const rest = await drawn(page);
   const most = (what) => Math.max(...frames.map((f) => f[what].length));
   for (const what of late) ok(`${what}: never two of it, and there at the end`, most(what) <= 1 && frames.at(-1)[what][0]?.o > 0.98, JSON.stringify(frames.map((f) => f[what].map((x) => x.o))));
-  for (const what of ["him", "key"].filter((x) => !late.includes(x))) ok(`${what}: one of it on every frame`, frames.every((f) => f[what].length === 1 && f[what][0].o > 0.98), JSON.stringify(frames.map((f) => f[what].map((x) => x.o)).find((x) => x.length !== 1 || x[0] <= 0.98)));
+  for (const what of ["him", "key"].filter((x) => !late.includes(x) && !(x === "him" && (kind === "in" || kind === "back" || kind === "first")))) ok(`${what}: one of it on every frame`, frames.every((f) => f[what].length === 1 && f[what][0].o > 0.98), JSON.stringify(frames.map((f) => f[what].map((x) => x.o)).find((x) => x.length !== 1 || x[0] <= 0.98)));
+  if (kind === "in" || kind === "back" || kind === "first") ok("him: never two of him, and none left on the recorder", frames.every((f) => f.him.length <= 1) && (kind === "back" ? rest.him.length === 1 : rest.him.length === 0), JSON.stringify({ frames: frames.map((f) => f.him.length), rest: rest.him.length }));
   ok("the record is never drawn twice", most("record") <= 1, `${most("record")}`);
   /* home with one more on it, the label turns over and the record comes up as every key does, which is all at once: what may not move is the record */
-  for (const what of (kind === "on" ? ["record"] : ["him", "key"]).filter((x) => !late.includes(x))) {
+  for (const what of (kind === "on" ? ["record"] : kind === "in" || kind === "back" || kind === "first" ? ["key"] : ["him", "key"]).filter((x) => !late.includes(x))) {
     const boxes = [...frames.map((f) => f[what][0]?.box), rest[what][0]?.box], way = apart(boxes[0], boxes.at(-1));
     const steps = boxes.slice(1).map((b, i) => apart(boxes[i], b));
     /* a spring this long covers less than a fifth of its way in a frame */
@@ -116,7 +117,8 @@ async function through(page, was, path, kind, stands = [], late = []) {
   ok("the address is its own", rest.path === path, rest.path);
   ok("nothing is left behind", (await left(page)).length === 0, (await left(page)).join(", "));
 }
-const whole = async (page, path, at = "") => { const is = await drawn(page); ok(`${at ? `${at}: ` : ""}it is ${path === "/" ? "Today" : "the recorder"}, whole`, is.path === path && is.him.length === 1 && is.key.length === 1 && is.ready, JSON.stringify(is)); const x = await left(page); ok("nothing is left behind", x.length === 0, x.join(", ")); };
+const whole = async (page, path, at = "") => { const is = await drawn(page); const him = path === "/rep" ? is.him.length === 0 : is.him.length === 1; ok(`${at ? `${at}: ` : ""}it is ${path === "/" ? "Today" : "the recorder"}, whole`, is.path === path && him && is.key.length === 1 && is.ready, JSON.stringify(is)); const x = await left(page); ok("nothing is left behind", x.length === 0, x.join(", ")); };
+
 /** Whether anything at all moves in, from the first frame of the next page. */
 const watched = (page, path) => page.evaluate((path) => {
   window.__arrived = null;
@@ -224,7 +226,7 @@ const CASES = {
       ok("the groove is the last thing before Today", seen.at(-1) === "groove" && !seen.slice(0, -1).includes("groove"), seen.join(", "));
       const cut = await grooves(page);
       /* on a computer Today has it in its own half, so there it goes across, and still never jumps */
-      await hold(page); await through(page, await press(page, "[data-results] .shelf .key"), "/", "on", w >= 1080 ? [] : ["record"]);
+      await hold(page); await through(page, await press(page, "[data-results] .shelf .key"), "/", "on", []);
       const now = await grooves(page);
       ok("and the one they made is on it, as it was cut", now.length > before.length && now.join() === cut.join(), `${before.length} lines before, ${cut.length} cut, ${now.length} on Today, ${now.filter((d) => !cut.includes(d)).length} of them other ones`);
     },
@@ -307,8 +309,8 @@ const CASES = {
     run: async (page) => {
       await page.locator("main .shelf .key:not([aria-disabled])").click();
       await page.waitForSelector(".boss-reads > .key:not([aria-disabled])", { timeout: 40_000 }); await sleep(1200);
-      const alone = await page.evaluate(() => document.querySelector(".boss-reads").hasAttribute("data-alone"));
-      await hold(page); await through(page, await press(page, ".boss-reads > .key"), "/rep", "first", [], alone ? ["him"] : []);
+      /* he stays on the reading, or is already gone where there was no room: the recorder has none of him */
+      await hold(page); await through(page, await press(page, ".boss-reads > .key"), "/rep", "first");
     },
   },
   hostile: {

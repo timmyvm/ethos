@@ -178,9 +178,10 @@ describe("Demos in a coin", () => {
     }
   });
 
-  it("tells the four apart: each has a pose and a ground no other has, and the three that are sold are none of them Hello", () => {
+  it("tells the four apart: each has a pose of its own on the same well ground, and the three that are sold are none of them Hello", () => {
     const looks = ALL.map((p) => DRAWN[p]);
-    for (const k of ["pose", "ground", "lip"] as const) expect(new Set(looks.map((l) => l[k])).size, k).toBe(ALL.length);
+    expect(new Set(looks.map((l) => l.pose)).size).toBe(ALL.length);
+    expect(looks.every((l) => l.ground === "var(--well)" && l.lip === "var(--edge)")).toBe(true);
     for (const l of looks) expect(DEMOS_POSES).toContain(l.pose);
     /* a pose sold for coins has something in it that Hello does not: a mic, a watch, both paws up */
     expect(Object.values(POSE_STAGE).map((p) => DRAWN[p].pose)).toEqual(["mic", "clock", "celebrate"]);
@@ -214,7 +215,7 @@ describe("Demos in a coin", () => {
 
   it("where it is a key it has a lip in its own colour, and goes down by exactly that", () => {
     expect(lipOf({ kind: "pose", id: HELLO, pose: HELLO })).toBe(DRAWN.hello.lip);
-    expect(lipOf({ kind: "initial", letter: "T" })).toBe("var(--go-lip)");
+    expect(lipOf({ kind: "initial", letter: "T" })).toBe("var(--sleeve-lip)");
     /* a pale coin on a dark crescent, for as long as it was being read */
     expect(lipOf({ kind: "unknown" })).toBe("var(--edge)");
     const css = readFileSync("app/globals.css", "utf8");

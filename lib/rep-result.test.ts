@@ -72,7 +72,7 @@ describe("a stored recording whose words the support line came up for", () => {
   const dark: ResultView = { ...view, transcript: theirs, words: [], day: "that day", metrics: { ...metrics, stars: 3 } };
   /* under the sheet, which is over it */
   const under = (v: ResultView, o = {}) => { const html = page(v, o); return html.slice(html.indexOf('<div class="take-top"')); };
-  const html = under(dark, { best: true, rulesNote: "About 20 of that is the scoring.", camera: "See Premium", verdict: "You beat him" });
+  const html = under(dark, { best: true, rulesNote: "About 20 of that is the scoring.", camera: "See Premium", verdict: "All points covered" });
   const text = words(html);
   it("has its score and what it is, and nothing it won", () => {
     expect(text).toMatch(/^665 Score that day, out of 1000/);
@@ -159,7 +159,7 @@ describe("a stored recording with something missing", () => {
     const uncoached = page({ ...view, coach: null, ethosIndex: null });
     expect(words(uncoached)).toMatch(/^No score this time: my read of it didn’t come through\./);
     /* its stars stand where the score would */
-    expect(uncoached).toMatch(/aria-label="2 of 3 stars"[^>]*><span style="width:46px">/);
+    expect(uncoached).toMatch(/aria-label="2 of 3 stars"[^>]*><span style="width:24px">/);
     expect(uncoached).not.toContain("AI-generated");
     expect(count(uncoached, /data-row-name/g)).toBe(5);
   });

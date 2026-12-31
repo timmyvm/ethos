@@ -68,7 +68,7 @@
 @keyframes d-twitch { 0%, 100% { transform: none; } 22% { transform: rotate(7deg); } 48% { transform: rotate(-3deg); } 74% { transform: rotate(4deg); } }
 @keyframes d-look { 0%, 100% { transform: none; } 9%, 82% { transform: translate(-6px, -1px); } }
 @keyframes d-wave { 0%, 100% { transform: none; } 20% { transform: rotate(13deg); } 40% { transform: rotate(-9deg); } 60% { transform: rotate(13deg); } 80% { transform: rotate(-6deg); } }
-@keyframes d-hop { 0%, 100% { transform: none; } 12% { transform: scale(1.06, 0.93); } 42% { transform: translateY(-9%) scale(0.97, 1.04); } 72% { transform: scale(1.05, 0.95); } }
+@keyframes d-hop { 0%, 100% { transform: none; } 45% { transform: translateY(-4%); } }
 .demos[data-does="blink"] .d-half { animation: d-half 0.16s step-end; }
 .demos[data-does="blink"] .d-shut { animation: d-shut 0.16s step-end; }
 .demos[data-does="twice"] .d-half { animation: d-half 0.16s step-end 2; }
@@ -80,9 +80,9 @@
 /* hello: he waves as he arrives, and his arm stays up */
 .demos[data-does="wave"] .d-arm-r { animation: d-wave 1.15s ease-in-out 0.35s; }
 /* celebrate: two hops */
-.demos[data-does="hop"] .d-all { animation: d-hop 0.62s cubic-bezier(0.3, 0, 0.3, 1) 0.1s 2; }
+.demos[data-does="hop"] .d-all { animation: d-hop 0.42s var(--move) 0.1s 1; }
 /* on the clock: the hand goes a second at a time, and stops dead */
-.demos .d-hand { transform: rotate(calc(var(--hand, 0) * 6deg)); transition: transform 90ms cubic-bezier(0.3, 1.7, 0.5, 1); }
+.demos .d-hand { transform: rotate(calc(var(--hand, 0) * 6deg)); transition: transform 90ms var(--move); }
 
 /* talking: his mouth is Demos.tsx's; the rest of him goes with it a little, and with a paw out he talks with it */
 @keyframes d-say { from { transform: rotate(-1.1deg); } to { transform: translateY(-3px) rotate(1.1deg); } }
@@ -227,7 +227,7 @@
 .scene-quiet { position: absolute; height: 30px; border-radius: 15px; background: var(--blue-tint); }
 .scene-drops { animation: scene-drops 300ms cubic-bezier(0.4, 0, 0.9, 0.7) both; }
 @keyframes scene-drops { from { transform: translateY(-150px); } }
-.scene-chip { position: absolute; transform: translateX(-50%) scale(0); padding: 3px 11px 4px; border-radius: 99px; background: var(--blue-tint); color: var(--blue-ink); font: 800 20px/26px var(--font-lexend), system-ui, sans-serif; font-variant-numeric: tabular-nums; transition: transform 215ms var(--move); }
+.scene-chip { position: absolute; transform: translateX(-50%) scale(0); padding: 3px 11px 4px; border-radius: 99px; background: var(--blue-tint); color: var(--blue-ink); font: 700 20px/26px var(--font-lexend), system-ui, sans-serif; font-variant-numeric: tabular-nums; transition: transform 215ms var(--move); }
 .scene-chip[data-in] { transform: translateX(-50%); }
 [data-motion="reduce"] .scene :is(i, .scene-drops, .scene-chip) { animation-duration: 1ms !important; animation-delay: 0s !important; transition: none; }
 

@@ -309,4 +309,4 @@ export function backLabel(href: string): string {
 }
 
 /** What stands over the wait, from Stop to the score: that he heard it, and nothing a recording could contradict. */
-export const waitTitle = (): string => "Got all of that";
+export const waitTitle = (): string => "Scoring your recording";

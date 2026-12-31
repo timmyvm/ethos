@@ -18,6 +18,13 @@ import type { Achievement } from "@/lib/achievements";
 import { practiseHref, type SkillKey } from "@/lib/trait-sheet";
 import { coinsValue, sayNote, sayValue } from "@/lib/you";
 
+const bestScore = (spine: readonly { ethos_index: number | null }[] | null) => {
+  if (!spine) return "–";
+  let best = 0;
+  for (const r of spine) if (r.ethos_index != null && r.ethos_index > best) best = r.ethos_index;
+  return best ? String(best) : "–";
+};
+
 /** What is up over the page. One at a time: two sheets are one Escape for two, and a page that cannot be scrolled after either. */
 type Sheet = { is: "name" } | { is: "tail" } | { is: "lessons" } | { is: "skill"; key: SkillKey } | { is: "earned"; /** null is all of them */ one: string | null };
 
@@ -65,6 +72,12 @@ export default function YouPage() {
       />
       {nobodys ? <KeepIt asked={you.asked} onWrong={setUnsent} /> : null}
 
+      <div className="you-stats" aria-label="Overview">
+        <div><b>{you.life?.recordings ?? "–"}</b><span>recordings</span></div>
+        <div><b>{bestScore(you.spine)}</b><span>best score</span></div>
+        <div><b>{you.tail?.days ?? "–"}</b><span>in a row</span></div>
+        <div><b>{typeof you.coins === "number" ? you.coins : "–"}</b><span>coins</span></div>
+      </div>
       <Tail run={you.tail} failed={you.nothing} onOpen={() => setSheet({ is: "tail" })} />
       {none ? <KeyLink href="/" className="mt-4">Talk for a minute</KeyLink> : null}
       {you.missing ? <ErrorLine className="mt-3" onRetry={you.retry}>Some of this didn’t load.</ErrorLine> : null}

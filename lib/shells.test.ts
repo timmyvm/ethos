@@ -55,10 +55,10 @@ describe("the page inside the app, for when it cannot open", () => {
   });
   it("has the app's own key: the same face, the same lip, down by exactly it, up past its place", () => {
     const kit = css.slice(css.indexOf("  .key {"), css.indexOf("  .key[data-rise]"));
-    for (const line of ["min-height: 44px;", "padding: 10px 18px;", "border-radius: 12px;", "--depth: 4px;", "letter-spacing: -0.006em;"]) { expect(kit, line).toContain(line); expect(page, line).toContain(line); }
-    expect(page).toMatch(/font: 800 19px\/24px Lexend/);
+    for (const line of ["min-height: 44px;", "padding: 10px 18px;", "border-radius: 10px;", "--depth: 4px;", "letter-spacing: -0.006em;"]) { expect(kit, line).toContain(line); expect(page, line).toContain(line); }
+    expect(page).toMatch(/font: 700 17px\/24px Lexend/);
     expect(page).toMatch(/\.key\[data-down\], \.key\[aria-busy="true"\] \{ transform: translateY\(var\(--depth\)\); box-shadow: 0 0 0 var\(--go-lip\); transition: none; \}/);
-    for (const v of ["--let-go-ms: 67ms", "linear(1.24, 1)"]) { expect(css, v).toContain(v); expect(page, v).toContain(v); }
+    for (const v of ["--let-go-ms: 67ms", "linear(1.12, 1)"]) { expect(css, v).toContain(v); expect(page, v).toContain(v); }
   });
   it("needs nothing from a network that is not there", () => {
     const asks = [...page.matchAll(/(?:src|href)="([^"]+)"|url\("([^"]+)"\)/g)].map((m) => m[1] ?? m[2]);

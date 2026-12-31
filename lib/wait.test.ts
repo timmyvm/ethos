@@ -69,7 +69,7 @@ describe("waitSays: only what is happening, once the phone knows it is", () => {
   it("then the ums, the pauses, and the slow part by its own name", () => {
     expect(says(landed)).toEqual(["Counting your ums", "Timing your pauses", "Working out your score"]);
     expect(says(landed, true).at(-1)).toBe("Checking your points");
-    expect(says(nextWait(landed, { stage: "saving" })).at(-1)).toBe("Here it comes");
+    expect(says(nextWait(landed, { stage: "saving" })).at(-1)).toBe("Almost done");
   });
 
   it("never says he is working out a score that is not coming", () => {
@@ -138,7 +138,7 @@ describe("the wait on screen (#472 review)", () => {
 
   it("keeps its title from Stop to the score, over whatever he is doing (A90)", () => {
     const title = (out: string) => /<h1[^>]*>([^<]*)</.exec(out)?.[1];
-    for (const s of [WAIT_START, run({ stage: "received" }), landed, nextWait(landed, { stage: "saving" }), resendWait(landed)]) expect(title(html(s))).toBe("Got all of that");
+    for (const s of [WAIT_START, run({ stage: "received" }), landed, nextWait(landed, { stage: "saving" }), resendWait(landed)]) expect(title(html(s))).toBe("Scoring your recording");
   });
 
   /* "It never says what went wrong or what it is trying. This one made me wonder if it was my fault." (the designer, 25 Dec) */
@@ -148,8 +148,9 @@ describe("the wait on screen (#472 review)", () => {
     expect(text(out)).toMatch(/Your \d:\d\d is safe/);
     /* whose trouble it was is only said once a server has answered so (lib/rep-outbox.ts `ladder`) */
     expect(text(out.split('class="wait-says"')[1])).toBe(">That didn’t go through. Trying again");
-    /* he stands there with his lead in his hand, and nothing goes along the line */
-    expect(out).toMatch(/data-pose="unplugged"/);
+    /* the waveform owns the wait, and nothing goes along the line while it is stuck */
+    expect(out).not.toMatch(/data-pose=/);
+    expect(out).toContain("wait-stage");
     expect(out).not.toContain('class="reads"');
     expect(html(WAIT_START)).toContain('class="reads"');
   });

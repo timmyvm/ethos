@@ -8,8 +8,8 @@
  * are still over him, where the wait had them. He goes through it once, first word to
  * last, and every um is caught as he gets to it, in the sentence and on the line,
  * in silence, because a slip never has a sound. This is the one place they are counted
- * out. Then the words lift away and it is what it came to: the stars, caught over his
- * paws one at a time, each on its own note and saying what it was for; then the score,
+ * out. Then the words lift away and it is what it came to: the stars, landing in
+ * their seats one at a time, each on its own note and saying what it was for; then the score,
  * what it is held against once it has stopped, and what was counted. Where there is no
  * score the stars are the big thing. A tap brings all of it at once, and the way on comes last.
  *
@@ -28,7 +28,7 @@
  * lib/score-show.ts.
  */
 
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Demos, type DemosHandle, type DemosPose } from "@/components/demos/Demos";
 import { art } from "@/components/press/art";
 import { useShow } from "@/components/press/beats";
@@ -58,33 +58,12 @@ import { UmsKey } from "./UmsKey";
 import { useRoom } from "./use-room";
 import type { Ums } from "./use-ums";
 
-/** where a star comes from: over his left paw, over his head, over his right paw, as parts of his own size */
-const FROM: readonly [number, number][] = [[0.1, 0.14], [0.46, -0.16], [0.74, 0.02]];
-const Rays = () => <span className="burst" aria-hidden="true"><svg viewBox="0 0 100 100">{[0, 60, 120, 180, 240, 300].map((a) => <path key={a} d="M50 6v9" stroke="currentColor" strokeWidth="6" strokeLinecap="round" transform={`rotate(${a + 30} 50 50)`} />)}</svg></span>;
 /** how long the line under the stars says what the one that was pressed is for */
 const SAYS_MS = 2600;
 
-/** how wide a seat is where the stars stand over a score: one that is going to a bigger seat is no bigger in his paws */
-const SEAT_PX = 46;
-/** A star is caught over his paws, full size, and then goes to its seat. One that a tap brought is in its seat already, and so is every one of them once the page is `done`. */
-function Star({ i, him, quick, done }: { i: number; him: RefObject<HTMLDivElement | null>; quick: boolean; done: boolean }) {
-  const el = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
-    const seat = el.current?.getBoundingClientRect();
-    const his = him.current?.getBoundingClientRect();
-    if (!el.current || !seat || !his || quick || done || still()) return;
-    /* a phone may be drawn smaller than it is laid out */
-    const k = seat.width / (el.current.offsetWidth || 1) || 1;
-    const x = (his.left + his.width * FROM[i][0] - seat.left - seat.width / 2) / k;
-    const y = (his.top + his.height * FROM[i][1] - seat.top - seat.height / 2) / k;
-    const there = `translate(${x}px, ${y}px)`, big = (by: number) => `scale(${by * Math.min(1, SEAT_PX / (el.current!.offsetWidth || SEAT_PX))})`;
-    const go = el.current.animate(
-      [{ transform: `${there} ${big(0.8)}` }, { transform: `${there} ${big(1.9)}`, offset: 0.12 }, { transform: `${there} ${big(1.6)}`, offset: 0.24 }, { transform: `${there} ${big(1.6)}`, offset: 0.42, easing: "cubic-bezier(0.23, 1, 0.32, 1)" }, { transform: "none" }],
-      { duration: 860, fill: "backwards" },
-    );
-    return () => go.cancel();
-  }, [i, him, quick, done]);
-  return <span ref={el} className={quick ? "lit land" : "lit"} data-star={i + 1}><Rays />{art.star}</span>;
+/** A star lands in its seat. One that a tap brought is in its seat already, and so is every one of them once the page is `done`. */
+function Star({ i }: { i: number }) {
+  return <span className="lit land" data-star={i + 1}>{art.star}</span>;
 }
 
 export function Score({ view, bars, places, quiets, clips, take, ums, said, gold, seconds, reads, plain = false, win, pose, name, busy = false, go, under }: {
@@ -199,7 +178,7 @@ export function Score({ view, bars, places, quiets, clips, take, ums, said, gold
                 <div className="stars" data-big={big.kind === "stars" ? "" : undefined} role="group" aria-label={`${view.stars} of 3 stars`}>
                   {view.goals.map((what, i) => (
                     <button key={what} type="button" className="star-seat" data-press="" data-star-goal={i < view.stars ? "met" : ""} aria-label={`Star ${i + 1}, ${i < view.stars ? "yours" : "not yet"}. ${what}`} onClick={() => setAsked((was) => ({ i, n: (was?.n ?? 0) + 1 }))}>
-                      {art.slot}{i < view.stars && n > i ? <Star i={i} him={him} quick={quick} done={ready} /> : null}<TapTick moment="tap" />
+                      {art.slot}{i < view.stars && n > i ? <Star i={i} /> : null}<TapTick moment="tap" />
                     </button>
                   ))}
                 </div>
@@ -227,15 +206,17 @@ export function Score({ view, bars, places, quiets, clips, take, ums, said, gold
               <TheirWords said={said} caught={them} pass={{ ms: READ_MS, seconds }} />
             </div>
           )}
-          <div ref={him} className="score-him"><Demos ref={demos} bare={plain} pose={!done ? "listen" : counts ? "count" : factsIn || !starsIn ? pose : "celebrate"} count={last} size="var(--him)" /></div>
+          <div ref={him} className="score-him"><Demos ref={demos} bare={plain} pose={!done ? "listen" : counts ? "count" : factsIn || !starsIn ? pose : "pleased"} count={last} size="var(--him)" /></div>
+
         </div>
         <div style={{ position: "relative" }}>
           <TakeLine ref={row} take={take} ums={ums} clips={clips} places={places} seconds={seconds} bars={bars} hues={done ? quiets : undefined} pins={pins} hang={HIS_FEET} shown={them} height="var(--tall-line)" gold={!done ? gold : view.tone === "won" && underIn ? SLOTS : 0} tone={done ? "var(--voice-2)" : undefined} className={view.tone === "won" ? "gilds" : ""} label={`Your recording, ${clock(seconds)}`} ready={done && !plain} />
           {done ? null : <span className="reads" aria-hidden="true" style={{ "--ms": `${READ_MS}ms` } as CSSProperties} />}
         </div>
         <div className="score-facts" data-none={!done || fact || better || view.ums ? undefined : ""}>
-          {!done ? <p className="tip rise" style={{ textWrap: "balance", "--i": 4 } as CSSProperties}>Once more, for the ums.</p> : (
+          {!done ? <p className="tip rise" style={{ textWrap: "balance", "--i": 4 } as CSSProperties}>Try it once more, and cut the ums.</p> : (
             <div className={comes(factsIn, "rise")} style={{ visibility: factsIn ? undefined : "hidden" }}>
+              {view.cards?.length ? <div className="score-cards">{view.cards.map((c) => <div key={c.name} className="score-card"><small>{c.name}</small><b>{c.value}</b><span>{c.note}</span></div>)}</div> : null}
               {view.ums ? <Counted ums={ums} {...view.ums} plays={take.playable && clips.length > 0} /> : null}
               {better ? <Got better={better} /> : fact ? <One fact={fact} /> : null}
             </div>
@@ -252,7 +233,7 @@ const Parts = ({ of }: { of: string }) => (of.trim() ? (of.match(/.+?(?:[,.](?= 
 /** How many ums, on the key that plays every one of them, and beside it which they were, and the restarts, which the stars count as well. */
 function Counted({ ums, n, which, restarts, plays }: { ums: Ums; plays: boolean } & NonNullable<ScoreView["ums"]>) {
   const again = restarts ? <span className="score-again">{restarts}</span> : null;
-  if (!n) return <p className="score-fact"><span>Not one um</span><small>{again ?? "I listened hard"}</small></p>;
+  if (!n) return <p className="score-fact"><span>Not one um</span><small>{again ?? "None in this recording"}</small></p>;
   return (
     <div className="score-ums">
       {plays ? <UmsKey ums={ums} n={n} /> : <b className="ums-count">{n}</b>}

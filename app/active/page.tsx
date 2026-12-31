@@ -477,7 +477,7 @@ function Totals({ view, scale }: { view: ActiveView; scale: number }) {
           <span
             key={d}
             className={`text-center text-suffix ${
-              i === last ? "font-extrabold text-ink" : "font-semibold text-ink-2"
+              i === last ? "font-bold text-ink" : "font-semibold text-ink-2"
             }`}
           >
             {DAY_LETTER[dateOf(d).getDay()]}

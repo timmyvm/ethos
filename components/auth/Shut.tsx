@@ -16,7 +16,7 @@ export function Shut({ onBack }: { onBack?: () => void }) {
     <Flow data-wide="" data-halves="">
       <Walk
         halves
-        step={{ id: "young", at: "middle", pose: "hello", last: !onBack, say: `**${AGE_STOP.title}.**\n${AGE_STOP.line.replace(". ", ".\n")}`, note: <Slipped />, cta: AGE_STOP.action, href: `mailto:${AGE_STOP.write}` }}
+        step={{ id: "young", at: "middle", pose: "neutral", last: !onBack, say: `**${AGE_STOP.title}.**\n${AGE_STOP.line.replace(". ", ".\n")}`, note: <Slipped />, cta: AGE_STOP.action, href: `mailto:${AGE_STOP.write}` }}
         onNext={() => {}}
         onBack={() => onBack?.()}
       />

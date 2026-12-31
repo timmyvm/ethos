@@ -209,7 +209,7 @@ describe("levels (the games plan, item 2)", () => {
     const rush = gameById("rush")!;
     expect(rush.levels.map((l) => l.capS)).toEqual([45, 30, 20]);
     /* how long that is, the sand says */
-    expect(new Set(rush.levels.map((l) => l.direction))).toEqual(new Set(["Finish before I’m buried."]));
+    expect(new Set(rush.levels.map((l) => l.direction))).toEqual(new Set(["Finish before time runs out."]));
     expect(rush.levels.slice(1).map((l) => l.condition)).toEqual(["30 seconds.", "20 seconds."]);
     expect(rush.levels.every((l) => l.cutIns.length === 0)).toBe(true);
   });

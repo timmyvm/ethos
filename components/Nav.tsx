@@ -3,7 +3,7 @@
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
-import { Face, art } from "@/components/press/art";
+import { tabIcon } from "@/components/press/art";
 import { isComing, isCrossing } from "@/components/press/carry";
 import { Wordmark } from "@/components/press/Wordmark";
 import { useSecondTap } from "@/components/press/second-tap";
@@ -22,20 +22,14 @@ import { STORED_RECORDING, TAB_HREFS, tabIndexFor } from "@/lib/tabs";
  * Under the one you are on is a bar, which slides across when you change, and
  * under the others is nothing: a mark there says that something is new.
  *
- * They are pictures of things that move, so each does its one thing, once, as it is
- * chosen: the record turns, the die lands on another face, the disc slides out of its
- * sleeve, the face winks (components/press/art.tsx has the parts, app/globals.css
- * `.tab[data-does]` the moves). It starts on the frame the tab is chosen, by a press, a key
- * or a swipe that lands, and the page never waits for it. The tab you are on does nothing.
- *
  * Lessons is not a tab: today's recording is the next practice, and all fifteen
  * are under the record on Today (docs/duo/plan.md, decisions 3 and 4).
  */
 const TABS = [
-  { href: "/", label: "Today", pic: art.record },
-  { href: "/games", label: "Games", pic: art.games },
-  { href: "/history", label: "Log", pic: art.sleeve },
-  { href: "/you", label: "You", pic: <Face size={33} winks /> },
+  { href: "/", label: "Today", pic: tabIcon.today },
+  { href: "/games", label: "Games", pic: tabIcon.games },
+  { href: "/history", label: "Log", pic: tabIcon.log },
+  { href: "/you", label: "You", pic: tabIcon.you },
 ] satisfies readonly { href: (typeof TAB_HREFS)[number]; label: string; pic: ReactNode }[];
 
 /** Inside a tab that was pressed: whether its page is still on its way. */
@@ -44,9 +38,6 @@ function OnItsWay({ tell }: { tell: (yes: boolean) => void }) {
   useEffect(() => { if (pending) { tell(true); return () => tell(false); } }, [pending, tell]);
   return null;
 }
-
-/** as long as the longest of the four moves, and a little over */
-const DOES_MS = 460;
 
 /** On a computer the tabs are a rail, and it goes off the side it stands at, with Search under it (app/globals.css `rail-out`). A phone's bar is gone with the page it was on: the next one's key is in its place. (The rail goes from beside a card's cover, which grows over the page and not over it.) */
 const GOES_MS = 200;
@@ -149,27 +140,6 @@ export function Nav() {
     return () => window.clearTimeout(id);
   }, [pressed, coming]);
   const lit = heading ?? pressed ?? current;
-  /*
-   * Its picture does its one thing as it is chosen, which is when the light comes to it: on a press, on the lift
-   * of a swipe that goes, on its number, on a link. Not when the light comes back to the tab they never left, and
-   * not when the bar is only back from a screen that has none.
-   */
-  const [does, setDoes] = useState<number | null>(null);
-  /** a die stays as it fell */
-  const [thrown, setThrown] = useState(false);
-  const last = useRef({ lit, current, hidden });
-  useLayoutEffect(() => {
-    const was = last.current;
-    last.current = { lit, current, hidden };
-    if (lit === was.lit || lit === was.current || lit < 0 || was.lit < 0 || hidden || was.hidden) return;
-    setDoes(lit);
-    if (TAB_HREFS[lit] === "/games") setThrown((x) => !x);
-  });
-  useEffect(() => {
-    if (does === null) return;
-    const id = window.setTimeout(() => setDoes(null), DOES_MS);
-    return () => window.clearTimeout(id);
-  }, [does]);
   /* and as it does, a second tap on Not now is not a press on what has come under the thumb */
   const second = useSecondTap(!hidden);
   /* A swipe carried the mark here under the finger (components/TabSwipe.tsx): it does not travel twice. */
@@ -201,13 +171,11 @@ export function Nav() {
           /* Its number opens it from a keyboard (components/CommandMenu.tsx). */
           aria-keyshortcuts={String(i + 1)}
           data-lit={i === lit ? "" : undefined}
-          data-does={i === does ? "" : undefined}
-          data-thrown={thrown ? "" : undefined}
           draggable={false}
           className="tab nav-tab"
         >
           <span>
-            <span aria-hidden="true" style={{ width: 29, height: 29, display: "grid", placeItems: "center" }}>{t.pic}</span>
+            <span aria-hidden="true" style={{ width: 24, height: 24, display: "grid", placeItems: "center" }}>{t.pic}</span>
             <small>{t.label}</small>
           </span>
           <OnItsWay tell={setComing} />

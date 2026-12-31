@@ -91,7 +91,7 @@ export function openAt(k: Kept, knock = false): WalkId {
 
 interface Start { topic: string; seconds: 30 | 60; label: string; note: string }
 /** The easy one is everybody's. */
-export const EASY: Start = { topic: "t95", seconds: 30, label: "Your morning routine", note: "Easy. Breakfast counts." };
+export const EASY: Start = { topic: "t95", seconds: 30, label: "Your morning routine", note: "Easy. Any topic works." };
 /** The real one is for what they said they want to be able to do: the first of the four topics each of those has (lib/topics.ts `goal`), and Today goes on with the next (lib/next-practice.ts `cameFor`). The last is for somebody an older walk never asked. */
 export const REAL: Record<GoalId | "unsaid", Start> = {
   sharper: { topic: "t370", seconds: 60, label: "What your team needs", note: "Real. Somebody has to say yes." },
@@ -111,7 +111,7 @@ export const firstSkill = (pains: Answers["pains"]): TraitId => PAINS.find((p) =
 export const FIRST_LESSON: Record<TraitId, string> = { fillers: "the-cold-open", pause: "the-landing", repairs: "finish-it", pace: "room-to-land", range: "name-it-once" };
 
 /**
- * Where "Let's hear it" goes: the first practice of the skill they named, on the
+ * Where "Start recording" goes: the first practice of the skill they named, on the
  * topic they picked, for as long as they picked. `first=1` tells the recorder
  * it is their first: no meter, no video switch, and Not now goes home.
  */

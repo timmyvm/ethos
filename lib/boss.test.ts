@@ -60,8 +60,8 @@ describe("the boss says what it asks, not its clocks", () => {
     expect(html(null, 621)).toContain('data-tone="go"');
     for (const week of ["done", "beaten", "standing"] as const) expect(html(week, 621)).not.toMatch(/Explain|to beat/);
     /* and then it is how it went that is said as big as it was asked, with him up on it as it left him. Beaten, it is gold until Monday. */
-    expect(html("beaten", 621)).toMatch(/data-pose="beaten"[\s\S]*data-tone="gold"[\s\S]*New one on Monday[\s\S]*You beat him/);
-    expect(html("standing", 621)).toMatch(/data-pose="smug"[\s\S]*data-tone="plain"[\s\S]*New one on Monday[\s\S]*He’s still standing/);
+    expect(html("beaten", 621)).toMatch(/data-pose="beaten"[\s\S]*data-tone="gold"[\s\S]*New one on Monday[\s\S]*All points covered/);
+    expect(html("standing", 621)).toMatch(/data-pose="smug"[\s\S]*data-tone="plain"[\s\S]*New one on Monday[\s\S]*Some points were missed/);
     expect(html("done", 621)).toMatch(/data-pose="neutral"[\s\S]*data-tone="plain"[\s\S]*Done this week/);
   });
 
@@ -104,7 +104,7 @@ describe("the boss says what it asks, not its clocks", () => {
     expect(minute).toMatch(/<h1 className="topic" [^>]*data-boss=\{boss \? "" : undefined\} data-long=\{long\}/);
     expect(readFileSync("app/rep/page.tsx", "utf8")).toMatch(/boss=\{!!config\.topic\}\s*long=\{config\.topic \? longTopic\(config\.topic\.title\) : undefined\}/);
     /* one rule sets it on all three, from one size at each height of phone, for a short one and for the two kinds of long */
-    expect(css).toMatch(/:is\(\.boss-title, \.topic\[data-boss\]\) \{ font: 800 var\(--size\)\/1\.22 /);
+    expect(css).toMatch(/:is\(\.boss-title, \.topic\[data-boss\]\) \{ font: 700 var\(--size\)\/1\.22 /);
     const sizes = (who: RegExp) => [...css.matchAll(who)].map((m) => Number(m[1]));
     const [here, there] = [sizes(/:is\(\.boss-head, \.boss-title\)(?:, \.topic\[data-boss\]:not\(\[data-long\]\))? \{ --size: (\d+)px; \}/g), sizes(/\.topic\[data-boss\]:not\(\[data-long\]\) \{ --size: (\d+)px; \}/g)];
     expect(here).toEqual([30, 28, 23]);

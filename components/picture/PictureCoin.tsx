@@ -25,11 +25,11 @@ const ALIVE = 56;
 /** A record with their letter on its label: the same one their recordings are on (components/record/Disc.tsx). */
 const Label = ({ letter }: { letter: string | null }) => (
   <svg viewBox="0 0 100 100" aria-hidden="true">
-    <circle cx="50" cy="50" r="50" fill="#f5600a" />
+    <circle cx="50" cy="50" r="50" fill="#2a2523" />
     <circle cx="50" cy="50" r="45.5" fill="#2a2523" />
     <circle cx="50" cy="50" r="38" fill="none" stroke="#6a615c" strokeWidth="1.6" />
-    <circle cx="50" cy="50" r="31" fill="#f5600a" />
-    {letter ? <text x="50" y="50" dy="0.355em" textAnchor="middle" fill="#fff" style={{ font: "800 44px var(--font-lexend), system-ui, sans-serif", letterSpacing: "-0.012em" }}>{letter}</text> : <circle cx="50" cy="50" r="6" fill="#fff" />}
+    <circle cx="50" cy="50" r="31" fill="var(--sleeve)" />
+    {letter ? <text x="50" y="50" dy="0.355em" textAnchor="middle" fill="#2a2523" style={{ font: "700 44px var(--font-lexend), system-ui, sans-serif", letterSpacing: "-0.012em" }}>{letter}</text> : <circle cx="50" cy="50" r="6" fill="#2a2523" />}
   </svg>
 );
 

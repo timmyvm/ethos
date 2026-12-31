@@ -452,8 +452,8 @@ describe("the wait's heading", () => {
 
   /* It was three more titles in turn over a small line that said something else (A90). */
   it("is one thing from Stop to the score, and what he is doing is the small line's", () => {
-    for (const stage of ["sending", "received", "transcribing", "reading", "saving"] as const) expect(heading({ ...take, wait: { stage, early: null } }), stage).toBe("Got all of that");
-    expect(heading({ ...take, cuts: [14.5] })).toBe("Got all of that");
+    for (const stage of ["sending", "received", "transcribing", "reading", "saving"] as const) expect(heading({ ...take, wait: { stage, early: null } }), stage).toBe("Scoring your recording");
+    expect(heading({ ...take, cuts: [14.5] })).toBe("Scoring your recording");
   });
 
   it("does not say he has all of one the phone stopped hearing, and says it is safe when it did not get through, where it is", () => {
@@ -461,7 +461,7 @@ describe("the wait's heading", () => {
     expect(heading({ ...take, attempt: 1 })).toBe("Your 1:02 is safe");
     expect(heading({ ...take, attempt: 1, held: false })).toBe("Your 1:02 isn’t sent yet");
     /* the server has it: the try before is over */
-    expect(heading({ ...take, attempt: 1, wait: { stage: "received", early: null } })).toBe("Got all of that");
+    expect(heading({ ...take, attempt: 1, wait: { stage: "received", early: null } })).toBe("Scoring your recording");
   });
 });
 

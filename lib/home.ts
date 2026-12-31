@@ -45,6 +45,20 @@ export const daysWords = (run: number, today: boolean, held = false): string => 
 /** "0:31" */
 export const clock = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s)) % 60).padStart(2, "0")}`;
 
+const WEEK = ["S", "M", "T", "W", "T", "F", "S"] as const;
+/** The last seven days, oldest first, and whether a recording that counts was made on each. */
+export function weekStrip(rows: readonly { created_at: string; scorable?: boolean | null }[], now: Date): { key: string; label: string; spoken: boolean; today: boolean }[] {
+  const spoken = new Set(rows.filter((r) => isOnRecord(r)).map((r) => dayKey(new Date(r.created_at))));
+  const today = dayKey(now);
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(now);
+    d.setHours(12, 0, 0, 0);
+    d.setDate(d.getDate() - (6 - i));
+    const key = dayKey(d);
+    return { key, label: WEEK[d.getDay()], spoken: spoken.has(key), today: key === today };
+  });
+}
+
 /** Seconds spoken so far on this day, on the person's own calendar. Each as long as its own page says it is: cut to the second, and never rounded up. */
 export function spokenOn(rows: readonly { created_at: string; duration_s: number; scorable?: boolean | null }[], now: Date): number {
   const today = dayKey(now);
@@ -176,7 +190,7 @@ export function waitingWords(seconds: number | null, state: WaitingState): RowWo
 /** One the server heard nobody in. It is gone, and what it was about is still to say. */
 export const unheardWords = (seconds: number | null): RowWords => ({ title: seconds ? `I couldn’t hear your ${clock(seconds)}` : "I couldn’t hear that one", line: "Say it again and it counts" });
 /** The week's boss, on the first day they open Ethos in his week. What he is about is one name: a short one is never broken in two at the end of a line. */
-export const bossWords = (topic: string): RowWords => ({ title: `This week’s boss: ${topic.length > 18 ? topic : topic.replace(/ /g, "\u00a0")}`, line: "Read it, then beat him" });
+export const bossWords = (topic: string): RowWords => ({ title: `This week’s boss: ${topic.length > 18 ? topic : topic.replace(/ /g, "\u00a0")}`, line: "Read it, then say it from memory" });
 
 /* ------------------------------------------------------------- the shelf */
 

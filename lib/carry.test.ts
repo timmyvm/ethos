@@ -128,7 +128,7 @@ describe("a move is only carried where somebody said so", () => {
   });
 
   /* one place forgotten is a blank white page again */
-  it("which Talk, Let’s hear it, Not now and the last Continue all do, before they go", () => {
+  it("which Talk, Start recording, Not now and the last Continue all do, before they go", () => {
     for (const [file, says] of [
       ["components/home/Today.tsx", /crossTo\("\/rep"\); router\.push\(href\)/],
       /* on a computer the first run is wider than the recorder is, so there it is a page like any other */

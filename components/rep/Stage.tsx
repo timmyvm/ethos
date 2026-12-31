@@ -21,6 +21,7 @@ import { Demos, type DemosHandle, type DemosPose } from "@/components/demos/Demo
 import { Goes } from "@/components/hostile/moves";
 import { boxOf, type Box } from "@/components/press/carry";
 import { Line, SLOTS } from "@/components/press/Line";
+import { StudioMeter } from "@/components/rep/StudioMeter";
 import { clock } from "@/lib/rep-screen";
 
 /** Where he is on it: in the middle, at its right end, where the clock is (their own picture has his place), or not here at all. */
@@ -59,7 +60,7 @@ const moves = (at: string) => (el: HTMLElement, from: Box, was: string) => (was.
 /** The line, where the room it is in has changed: it goes there under his feet. */
 const goesToo = (el: HTMLElement, from: Box) => { const to = boxOf(el); if (to.height) el.animate([{ transformOrigin: "0 0", transform: `translateY(${from.top - to.top}px) scaleY(${from.height / to.height})` }, { transformOrigin: "0 0", transform: "none" }], { duration: POP_MS, easing: GOES }); };
 
-export function Stage({ at, big = false, pose, talking = false, him, line, live = false, seconds, end, goal = null, mark = null, late = false, cuts = [], self, selfShown = false, says = null, short = false, said, lift, room = "", bare = false, think = null, className = "", ref, children }: {
+export function Stage({ at, big = false, pose, talking = false, him, line, live = false, seconds, end, goal = null, mark = null, late = false, cuts = [], self, selfShown = false, says = null, short = false, said, lift, room = "", bare = false, showHim = true, level, think = null, className = "", ref, children }: {
   at: OnLine;
   /** he has something to say, and is as big as he was before they began */
   big?: boolean;
@@ -96,19 +97,24 @@ export function Stage({ at, big = false, pose, talking = false, him, line, live 
   room?: string;
   /** the line is in a room of its own (components/rep/Room.tsx), with its own clock and its own Demos: here there is only the line, and them if the camera is on */
   bare?: boolean;
+  /** false on the recorder and the wait: the prompt, the waveform and the clock own the stage */
+  showHim?: boolean;
+  /** the mic level, 0 to 1, while a take is open */
+  level?: () => number;
   className?: string;
   ref?: Ref<HTMLDivElement>;
   /** in the line's place, or over it */
   children?: ReactNode;
 }) {
   const there = live && !!goal && seconds >= goal;
-  const here = at === "off" ? null : at;
+  const here = at === "off" || !showHim ? null : at;
   /* he goes down behind the line again before he is gone from it */
   const last = useLast(here, 180);
-  const place = bare ? null : here ?? last;
+  const place = bare || !showHim ? null : here ?? last;
   return (
     <div ref={ref} className={`minute stage ${className}`} data-bare={bare ? "" : undefined} data-stage="" data-gap-stage="" data-at={place ?? "off"} data-big={big ? "" : undefined} data-on={live ? "" : undefined} data-self={selfShown ? "" : undefined} data-plays={lift === undefined ? undefined : ""} data-thinks={think ? "" : undefined}>
       {/* in a room the clock is something that stands in it, and this one is only heard */}
+      {!bare && !said && !think ? <StudioMeter live={live} level={level} says={live ? undefined : "Ready when you are"} /> : null}
       {live ? <p key="live" className={bare ? "sr-only" : "clock"} data-clock="" data-on="" data-there={there ? "" : undefined} data-late={late ? "" : undefined} data-away={at === "clock" ? "" : undefined} role="timer">{clock(seconds)}</p>
         : think?.left ? <p key="think" className="clock" data-on="" role="timer" aria-label={`${think.left} seconds to think`}>{clock(think.left)}</p> : null}
       {children && !said ? children : (

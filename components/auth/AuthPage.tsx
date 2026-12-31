@@ -7,7 +7,7 @@ import { Flow, FlowBar } from "@/components/press/Flow";
 import { useKeyboardUp } from "@/lib/keyboard-up";
 
 /** How wide he is, standing on a page's key: 326 from his ears to his feet, or as much of that as there is room for with 16 over him. On a computer he stands beside it, and is 420 (app/globals.css, the door). */
-export const HIS = "min(var(--his, 318px), 88cqw, (100cqh - 16px) * 0.977)";
+export const HIS = "min(var(--his, 200px), 88cqw, (100cqh - 16px) * 0.977)";
 
 /** What the last of these pages was called. */
 let lastTitle: string | null = null;

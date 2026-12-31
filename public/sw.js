@@ -17,7 +17,7 @@
  * The worker itself registers once the first screen is drawn
  * (components/ServiceWorker.tsx), not beside it.
  */
-const CACHE = "ethos-v29";
+const CACHE = "ethos-v30";
 
 /* The places, the recorder, and what one press from them can do with no network. */
 const SHELL = [
@@ -205,7 +205,7 @@ async function letGo(c, loaded) {
 self.addEventListener("push", (e) => {
   // The fallback says what lib/reminder-copy.ts says with no take to quote.
   let payload = {
-    title: "I’ve saved you a topic",
+    title: "A topic is waiting",
     body: "About a minute. I’ll do the counting.",
     url: "/",
   };

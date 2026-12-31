@@ -273,7 +273,7 @@ function Blank() {
       <Desk on />
       <FlowBar />
       <Topic tip=" " room={["The most overrated piece of advice you have been given"]} tipRoom={["Close your mouth between sentences."]}>{" "}</Topic>
-      <Stage at="middle" pose="waiting" line={row} seconds={0} end={60} short />
+      <Stage at="middle" pose="waiting" line={row} seconds={0} end={60} short showHim={false} />
       <RecordKey state="off" over={null} />
       <UnderKey />
     </Flow>
@@ -2611,6 +2611,8 @@ function RepScreen() {
               pose={cutIn ? "speak" : thinks ? "think" : config.kind === "boss" ? "focused" : live ? "listen" : lostOne ? "think" : "waiting"}
               talking={!!cutIn && talking}
               him={him}
+              showHim={false}
+              level={() => meterLevel.current}
               line={rowEl}
               live={live}
               seconds={live ? seconds : 0}

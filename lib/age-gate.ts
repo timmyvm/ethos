@@ -41,7 +41,7 @@ export const isOfAge = (band: unknown): boolean => OF_AGE.includes(band);
 export const AGE_STOP = {
   title: `Ethos is for ${MIN_AGE} and up`,
   /* it is a hair too wide for a line of its own on any phone, so it is told where to turn */
-  line: `Come back\u00a0when you’re\u00a0${MIN_AGE}. I’ll save your seat.`,
+  line: `Come back\u00a0when you’re\u00a0${MIN_AGE}.`,
   /** The phone does not open again by itself, so somebody who slipped is told who can help. */
   slip: "Pressed the wrong one? Write to",
   write: "hello@speakethos.com",

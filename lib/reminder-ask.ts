@@ -131,7 +131,7 @@ export const ASK_COPY = {
   deniedBrowser: "Notifications are blocked for Ethos. Allow them in this browser’s site settings.",
   picker: "Reminder hour",
   /* his own words for yes, the introduction's */
-  remind: "Go on then",
+  remind: "Remind me",
 } as const;
 
 export const deniedLine = (ios: boolean) => (ios ? ASK_COPY.deniedIos : ASK_COPY.deniedBrowser);

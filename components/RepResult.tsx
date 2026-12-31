@@ -77,7 +77,7 @@ const cameTo = (r: ResultView, p: { best: boolean; beaten: boolean; topic: ColdT
 export function Came({ result, topic = null, best = false, beaten = false, plain = false, waits = false, record, again = null }: { result: ResultView; topic?: ColdTopic | null; best?: boolean; beaten?: boolean; plain?: boolean; waits?: boolean; record: ReactNode; /** the same one again, where it was too short to score */ again?: ReactNode }) {
   const view = cameTo(result, { best, beaten, topic, plain });
   const { big } = view;
-  const short = result.scorable === false && !plain, stars = big.kind === "stars" ? 46 : 30;
+  const short = result.scorable === false && !plain, stars = big.kind === "stars" ? 24 : 20;
   return (
     <div className="take-top" data-came="">
       <div className="min-w-0">

@@ -9,15 +9,15 @@ describe("what the boss says before anybody has taken him", () => {
   });
 
   it("is that there is one go, to whoever has one, and what beats him: all of his points, or a score over their last one's where there was one", () => {
-    expect(beatsHim(5, { last: null, once: true })).toEqual(["One go a week.", "All 5 points beat him."]);
-    expect(beatsHim(5, { last: undefined, once: false })).toEqual(["All 5 points beat him."]);
-    expect(beatsHim(4, { last: 602, once: true })).toEqual(["One go a week.", "All 4 points beat him.", "So does a score over 602."]);
+    expect(beatsHim(5, { last: null, once: true })).toEqual(["One go a week.", "Say all 5 points from memory."]);
+    expect(beatsHim(5, { last: undefined, once: false })).toEqual(["Say all 5 points from memory."]);
+    expect(beatsHim(4, { last: 602, once: true })).toEqual(["One go a week.", "Say all 4 points from memory.", "So does a score over 602."]);
   });
 
   /* Somebody learnt five facts and was told then that nobody was marking them. */
   it("says before anybody reads that nobody can check his points, once the day's scores are had, and how long he is there", () => {
-    expect(noCheck(new Date(2026, 11, 25)).join(" ")).toBe("You’ve had today’s 3 scores, so I can’t check your points. He’s here till Sunday.");
-    expect(noCheck(new Date(2026, 11, 27)).join(" ")).toBe("You’ve had today’s 3 scores, so I can’t check your points. He goes at midnight.");
+    expect(noCheck(new Date(2026, 11, 25)).join(" ")).toBe("You’ve had today’s 3 scores, so I can’t check your points. It’s here till Sunday.");
+    expect(noCheck(new Date(2026, 11, 27)).join(" ")).toBe("You’ve had today’s 3 scores, so I can’t check your points. It closes at midnight.");
   });
 
   /* "2 left" was taken for two goes at him. */

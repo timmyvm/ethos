@@ -24,7 +24,7 @@ const hollow = (run: TailRun) => run.all.flatMap((d, i) => (d.how === "spoke" ? 
  *
  *   <button onClick={open}><TailStrip /> … </button>
  */
-export function TailStrip({ run, height = 156, him = 120 }: { /** left out: what this phone last read */ run?: TailRun; height?: number; /** how tall he is */ him?: number }) {
+export function TailStrip({ run, height = 128, him = 88 }: { /** left out: what this phone last read */ run?: TailRun; height?: number; /** how tall he is */ him?: number }) {
   const uid = `s${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const [box, w] = useWidth(361);
   const tail = useMemo(() => run ?? heldTail() ?? NONE, [run]);

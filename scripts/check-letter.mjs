@@ -106,7 +106,7 @@ const stored = (page) => page.evaluate((k) => { try { return JSON.parse(localSto
 async function asks(page, said, email = EMAIL) {
   await wake(page, "/welcome/name?next=%2F", said, "[data-look='put-your-name']");
   await page.waitForTimeout(900);
-  await press(page, "Keep it");
+  await press(page, "Save it");
   await page.locator("[data-look='keep-it']").waitFor({ timeout: 15_000 });
   await page.waitForTimeout(500);
   await press(page, "Continue with email");
@@ -364,7 +364,7 @@ if (want("unheard")) {
     const guest = await open(s, { who: { id: "sam" }, keep: RECORDED });
     await wake(guest.page, "/welcome/name?next=%2F", guest.said, "[data-look='put-your-name']");
     await guest.page.waitForTimeout(900);
-    await press(guest.page, "Keep it");
+    await press(guest.page, "Save it");
     await guest.page.locator("[data-look='keep-it']").waitFor({ timeout: 15_000 });
     await guest.context.route("http://supabase.local/auth/v1/user", (route) => (how === "drop" ? route.abort() : route.fulfill(json({ message: "upstream" }, 503))));
     s.asked.length = 0;

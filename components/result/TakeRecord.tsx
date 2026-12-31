@@ -14,7 +14,7 @@
  * way it turns.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { still } from "@/components/press/still";
 import { useAlong, type Playable } from "@/components/press/Player";
 import { useTurn } from "@/components/record/use-turn";
@@ -22,8 +22,7 @@ import type { TakeAudio } from "@/components/TakeAudio";
 import { ErrorLine } from "@/components/ui/ErrorState";
 import { TapTick } from "@/components/ui/TapTick";
 import { clock } from "@/lib/glance";
-import { CUT, pressedFor } from "@/lib/groove";
-import { bars, type Groove } from "@/lib/record";
+import { type Groove } from "@/lib/record";
 import { playBlips } from "@/lib/sound";
 
 /** where the needle meets the record, in degrees from the right, and where it hangs from, on a grid of 400 */
@@ -72,9 +71,6 @@ export function TakeRecord({ take, link, sound, groove, seconds, no = 0, waits =
 }) {
   const { on, coming } = sound;
   const lit = take.playable;
-  const [vinyl, ghost] = pressedFor(no);
-  const cut = CUT[groove.hue];
-  const drawn = useMemo(() => bars(groove, RING, WIDE, NEEDLE), [groove]);
 
   const disc = useRef<HTMLButtonElement>(null);
   const far = useRef<HTMLSpanElement>(null);
@@ -125,15 +121,10 @@ export function TakeRecord({ take, link, sound, groove, seconds, no = 0, waits =
     <>
       <span className="rc-spin">
         <svg viewBox="0 0 400 400" aria-hidden="true" fill="none" strokeLinecap="round">
-          <circle cx="200" cy="200" r="184" fill={vinyl} />
-          {[RING + WIDE / 2 + 3, RING - WIDE / 2 - 3].map((r) => <circle key={r} cx="200" cy="200" r={r} stroke={ghost} strokeWidth="1.6" />)}
-          <g transform={`translate(200 200) rotate(${NEEDLE}) scale(1 -1) rotate(${-NEEDLE}) translate(-200 -200)`}>
-            <path d={drawn.quiet} stroke={cut} strokeWidth="4.4" /><path d={drawn.talk} stroke={cut} strokeWidth="6" /><path d={drawn.ums} stroke="#fff" strokeWidth="6.4" />
-          </g>
+          <circle cx="200" cy="200" r="184" fill="var(--well)" stroke="var(--edge)" strokeWidth="4" />
+          {[72, 108, 148, 112, 84].map((h, i) => <rect key={i} x={118 + i * 36} y={200 - h / 2} width="16" height={h} rx="8" fill="var(--ink-2)" />)}
         </svg>
       </span>
-      {/* what light does on vinyl does not go round with it */}
-      <svg viewBox="0 0 400 400" aria-hidden="true"><path d="M269 29A184 184 0 0 0 331 71L283 118A116 116 0 0 0 243 92ZM131 371A184 184 0 0 1 69 329L117 282A116 116 0 0 0 157 308Z" fill="#fff" opacity="0.075" /></svg>
       <span className="tr-label" style={{ "--label": `${(LABEL / 200) * 100}%` } as CSSProperties}>
         {!lit ? null : coming ? <span className="dots" aria-hidden="true"><i /><i /><i /></span> : <Mark on={on || starts} />}
         <span ref={far} className="figures-fixed">{clock(seconds)}</span>
@@ -144,19 +135,8 @@ export function TakeRecord({ take, link, sound, groove, seconds, no = 0, waits =
   return (
     <div className="take-record" data-lit={lit ? "" : undefined} data-needle={on || starts ? "on" : undefined}>
       {lit
-        ? <button ref={disc} type="button" className="tr-disc" data-press="" data-no-swipe="" aria-pressed={on} aria-label={`${on ? "Stop" : "Hear it"}, ${what}`} {...turn.bind} onClick={(e) => { if (!turn.turned(e) || stands.current) press(); }}>{face}<TapTick moment="primary" /></button>
+        ? <button ref={disc} type="button" className="tr-disc" data-press="" data-no-swipe="" aria-pressed={on} aria-label={`${on ? "Stop" : "Hear it"}, ${what}`} {...turn.bind} onClick={(e) => { if (!turn.turned(e) || stands.current) press(); }} style={{ ["--face" as string]: "var(--sleeve)", ["--on-label" as string]: "var(--ink)", ["--label-face" as string]: "var(--sleeve)", color: "var(--ink)" }}>{face}<TapTick moment="primary" /></button>
         : <div className="tr-disc" role="img" aria-label={`Its groove, ${what}`}>{face}</div>}
-      <svg className="tr-arm" viewBox="0 0 400 400" aria-hidden="true" fill="none" strokeLinecap="round">
-        <circle cx={PIVOT[0]} cy={PIVOT[1] + 3} r="23" fill="#6d7988" /><circle cx={PIVOT[0]} cy={PIVOT[1]} r="23" fill="#8894a3" />
-        <g className="tr-swing" style={{ transformOrigin: `${PIVOT[0]}px ${PIVOT[1]}px`, "--off": `${OFF}deg`, "--on": `${ON.toFixed(2)}deg` } as CSSProperties}>
-          <g className="tr-head"><g transform={`translate(${PIVOT[0]} ${PIVOT[1]})`}>
-            <path d={`M0 0H${(ARM - 26).toFixed(1)}`} stroke="#a7b1be" strokeWidth="13" />
-            <rect x={(ARM - 34).toFixed(1)} y="-14" width="46" height="28" rx="9" fill="#3b4653" />
-            <circle cx={(ARM - 1).toFixed(1)} cy="0" r="6.5" fill={cut} />
-          </g></g>
-        </g>
-        <circle cx={PIVOT[0]} cy={PIVOT[1]} r="9" fill="#3b4653" />
-      </svg>
       {lit || waits ? null
         : link && (link.lost || take.failed) ? <ErrorLine className="tr-none" onRetry={link.ask}>The sound didn’t load.</ErrorLine>
         : take.failed ? <p className="tr-none" role="status">{sound.failed > 1 ? "Still nothing. Look again later." : <>The sound didn’t load. <button type="button" className="text-link" onClick={() => sound.play()}>Try again</button></>}</p>

@@ -11,9 +11,9 @@
 }
 /* what it stands in, and how it knows how big to be */
 .rc-deck { flex: 1 1 0; min-height: 0; container-type: size; display: grid; place-items: end center; }
-.rc-disc { --depth: 12px; --face: var(--go); --lip: var(--go-lip); --ring: inset 0 0 0 0 transparent; position: absolute; inset: 0 0 auto; width: 100%; aspect-ratio: 1; border-radius: 50%; background: var(--face); box-shadow: var(--ring), 0 var(--depth) 0 var(--lip); color: #fff; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: none; user-select: none; -webkit-user-select: none; transition: transform var(--ready-ms) var(--let-go), box-shadow var(--ready-ms) var(--let-go); }
+.rc-disc { --depth: 8px; --face: var(--go); --lip: var(--go-lip); --ring: inset 0 0 0 0 transparent; position: absolute; inset: 0 0 auto; width: 100%; aspect-ratio: 1; border-radius: 50%; background: var(--face); box-shadow: var(--ring), 0 var(--depth) 0 var(--lip); color: #fff; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: none; user-select: none; -webkit-user-select: none; transition: transform var(--ready-ms) var(--let-go), box-shadow var(--ready-ms) var(--let-go); }
 /* A day that is done: it is made of what every key is made of that is not the one to press, the ground's own colour with the one line round it. */
-.rc[data-deck="done"] .rc-disc { --depth: 8px; --face: var(--ground); --lip: var(--edge); --ring: inset 0 0 0 2px var(--edge); color: var(--paper-ink); }
+.rc[data-deck="done"] .rc-disc { --depth: 6px; --face: var(--ground); --lip: var(--edge); --ring: inset 0 0 0 2px var(--edge); color: var(--paper-ink); }
 .rc-disc[data-down], .rc-gold[data-down] { opacity: 1; }
 .rc-disc[data-down], .rc-disc[data-low], .rc-disc[data-still] { transform: translateY(var(--depth)); box-shadow: var(--ring), 0 0 0 var(--lip); transition: none; }
 /* they are going on to put their name on it, so what it lies in goes and it does not (components/press/carry.ts) */
@@ -79,14 +79,14 @@
 .rc:has(.rc-disc[data-turning]) .rc-arm { transform: translateY(-9px); }
 /* he is leaning on it, so when it goes down he goes with it */
 .rc-him, .rc-arm { transition: transform var(--ready-ms) var(--out); }
-.rc:not([data-held]):has(.rc-disc[data-down]:not([data-turning])) :is(.rc-him, .rc-arm), .rc:has(.rc-disc[data-low]) :is(.rc-him, .rc-arm), .rc:has(.rc-disc[data-still]) :is(.rc-him, .rc-arm) { transform: translateY(8px); transition: none; }
+.rc:not([data-held]):has(.rc-disc[data-down]:not([data-turning])) :is(.rc-him, .rc-arm), .rc:has(.rc-disc[data-low]) :is(.rc-him, .rc-arm), .rc:has(.rc-disc[data-still]) :is(.rc-him, .rc-arm) { transform: translateY(4px); transition: none; }
 /* there is something over there for him to read */
 .rc-him { transition: transform 200ms var(--out); }
 .rc-deck[data-reads] .rc:not(:has(.rc-disc[data-down])) .rc-him { transform: translateY(calc(var(--u) * -10)); }
 .rc[data-duck]:has(.rc-disc[data-still]) .rc-him { transform: translateY(calc(var(--u) * 66)); transition: transform 120ms cubic-bezier(0.5, 0, 0.9, 0.6); }
 .rc[data-cutting]:not([data-duck]):has(.rc-disc[data-still]) .rc-him { transition: transform 280ms cubic-bezier(0.34, 1.5, 0.64, 1); }
 
-.rc-him { position: absolute; left: calc(var(--u) * 197); top: calc(var(--u) * -88); width: calc(var(--u) * 158); pointer-events: none; }
+.rc-him { position: absolute; left: calc(var(--u) * 236); top: calc(var(--u) * -54); width: calc(var(--u) * 96); pointer-events: none; }
 /* his arms are drawn with the record, one paw on the microphone and one on the edge; until he is there, home from the recorder, he has the ones he had (components/press/carry.ts) */
 :root:not([data-crossing="back"]) .rc:not([data-comes]) .rc-him :is(.d-arm-l, .d-arm-r) { display: none; }
 /* on his way there from the screen before, it has nothing of his on it yet */
@@ -127,7 +127,7 @@
 /* its label says how many there are of how many, and turns over to what pressing it does */
 .rc-label > * { grid-area: 1 / 1; }
 .rc-label > .rc-count { gap: calc(var(--u) * 1); color: var(--paper-ink); }
-.rc-count > b { font: 800 max(25px, calc(var(--u) * 45))/1 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.005em; }
+.rc-count > b { font: 700 max(25px, calc(var(--u) * 45))/1 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.005em; }
 .rc-count > small { font: 700 clamp(12px, calc(var(--u) * 16), 15px)/1.2 var(--font-lexend), system-ui, sans-serif; letter-spacing: 0; }
 .rc-count[data-none] { visibility: hidden; }
 .rc[data-cuts="over"] .rc-label > .rc-count { animation: rc-unsays 380ms linear both; }
@@ -149,7 +149,7 @@
 
 .rc-paper { position: absolute; inset: 35%; border-radius: 50%; background: var(--go); }
 .rc-paper::after { content: ""; position: absolute; inset: 4.5%; border-radius: 50%; border: 1.5px solid rgb(255 255 255 / 0.42); }
-.rc-label { position: absolute; inset: 0; display: grid; place-items: center; font: 800 calc(var(--u) * 24)/1.12 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; }
+.rc-label { position: absolute; inset: 0; display: grid; place-items: center; font: 700 calc(var(--u) * 24)/1.12 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; }
 /* what pressing it does. White on the orange can be read at 19 bold and no smaller (app/globals.css, --go), so on the smallest phone the word stays there */
 .rc-label > span { display: grid; justify-items: center; gap: calc(var(--u) * 2); font-size: max(19px, calc(var(--u) * 24)); }
 .rc-label .mic { width: calc(var(--u) * 40); height: calc(var(--u) * 40); }

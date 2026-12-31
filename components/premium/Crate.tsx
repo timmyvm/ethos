@@ -23,12 +23,12 @@ import type { Give } from "@/lib/paywall-gives";
 
 /** Paper, by what it is and never by where it stands, so one that is moved to the front is still itself. */
 const PAPER: Record<Give["id"], [face: string, edge: string, inside: string]> = {
-  scored: ["#f6e9da", "#fffaf3", "#d9c4ab"],
-  games: ["#cfe0ff", "#eef4ff", "#a9c1ee"],
-  log: ["#ffd9e6", "#fff1f6", "#efb2c7"],
-  skills: ["#ffe39a", "#fff4d2", "#e9c566"],
-  boss: ["#ffd0ae", "#ffeadb", "#eba877"],
-  video: ["#dcd3ff", "#f1edff", "#b8a8f2"],
+  scored: ["var(--sleeve)", "var(--edge)", "var(--sleeve-lip)"],
+  games: ["var(--sleeve)", "var(--edge)", "var(--sleeve-lip)"],
+  log: ["var(--sleeve)", "var(--edge)", "var(--sleeve-lip)"],
+  skills: ["var(--sleeve)", "var(--edge)", "var(--sleeve-lip)"],
+  boss: ["var(--sleeve)", "var(--edge)", "var(--sleeve-lip)"],
+  video: ["var(--sleeve)", "var(--edge)", "var(--sleeve-lip)"],
 };
 /** Nobody puts them back straight: how far to one side each stands, and how much of its record is out of it. */
 const LEANS = [4, -5, 3, -2];
@@ -63,7 +63,6 @@ export function Crate({ rows, title, id }: { rows: readonly Give[]; /** what is 
           return (
             <li key={g.id} data-give={g.id} data-open={open === i ? "" : undefined} style={{ "--i": i, "--past": open !== null && i > open ? 1 : 0, "--lean": `${LEANS[i % LEANS.length]}px`, "--shows": `${rows[i - 1]?.count ? SHOWS_LEAST : SHOWS[i % SHOWS.length]}px`, "--paper": face, "--paper-edge": edge, "--paper-in": inside } as CSSProperties}>
               <button type="button" data-press="row" data-press-ok="a sleeve: it comes up out of the crate" aria-expanded={open === i} className="sleeve" onClick={() => press(i)}>
-                <i aria-hidden="true" className="sleeve-disc" />
                 <span className="sleeve-face">
                   <span className="sleeve-name"><b>{g.name}</b>{g.count ? <b>, {g.count}</b> : null}</span>
                   <small aria-hidden={open === i ? undefined : "true"}>{g.more}</small>

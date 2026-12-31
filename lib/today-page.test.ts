@@ -141,7 +141,7 @@ describe("what it says when it does not know", () => {
   it("says nothing of theirs while it reads, and never looks wiped: rings of dots, on a record that is lit and can be pressed", () => {
     const { text, record, rows, deck, html } = draw({ ...NOT_READ, reading: true });
     /* the arrows are there and down, with their word under them, and nothing else is said */
-    expect(text).toBe("Another Talk");
+    expect(text).toBe("S M T W T F S Another Talk");
     expect(deck).toBe("lit");
     expect(label(record)).toBe("Talk for a minute");
     expect(record).not.toMatch(/aria-disabled|data-low/);

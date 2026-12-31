@@ -90,10 +90,10 @@ describe("the boss", () => {
     const rows = gamesPlayed([boss("a", at(9, 5), 600, 2), boss("b", at(9, 13), 612, 3), boss("c", at(9, 20), 590, 3), boss("d", at(9, 27), 580, POINTS)]);
     expect(rows.every((r) => r.game === "boss" && r.name === "The boss")).toBe(true);
     expect(rows.map((r) => [r.id, r.verdict, r.number, r.won])).toEqual([
-      ["d", "Beat him", `${POINTS} of ${POINTS}`, true],
-      ["c", "He’s still standing", `3 of ${POINTS}`, false],
-      ["b", "Beat him", `3 of ${POINTS}`, true],
-      ["a", "He’s still standing", `2 of ${POINTS}`, false],
+      ["d", "All points covered", `${POINTS} of ${POINTS}`, true],
+      ["c", "Some points were missed", `3 of ${POINTS}`, false],
+      ["b", "All points covered", `3 of ${POINTS}`, true],
+      ["a", "Some points were missed", `2 of ${POINTS}`, false],
     ]);
     expect(rows.filter((r) => r.best).map((r) => r.id)).toEqual(["d"]);
     expect(rows.map((r) => Math.round(r.much * 100))).toEqual([100, 75, 75, 50]);

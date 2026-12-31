@@ -47,7 +47,7 @@ const NAME = "Say it better";
 /** What will be here. A line turns between the two sentences and not inside one. */
 const NOTHING = <><span className="inline-block">I listen for things you could say better.</span> <span className="inline-block">They end up here.</span></>;
 /** What the two colours mean, said in the two of them. */
-const LEGEND = <><span>You said the <s>grey one</s>.</span> <span>The <b>green one</b> says it better.</span></>;
+const LEGEND = <><span>Struck through is what you said.</span> <span>In green is a clearer way to say it.</span></>;
 
 export default function SayItBetter({ searchParams }: { searchParams: Promise<{ from?: string | string[] }> }) {
   const back = backOf(use(searchParams).from);

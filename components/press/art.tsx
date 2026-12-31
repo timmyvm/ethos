@@ -249,23 +249,25 @@ export const art = {
 /** One 24 grid, outline at rest and filled when the tab is lit. */
 const T = ({ line, solid }: { line: ReactNode; solid: ReactNode }) => (
   <span className="tab-ico">
-    <svg className="tab-ico-line" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{line}</svg>
+    <svg className="tab-ico-line" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{line}</svg>
     <svg className="tab-ico-solid" viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true">{solid}</svg>
   </span>
 );
 
 export const tabIcon = {
+  /* the record: its label, and one groove catching the light */
   today: <T
-    line={<><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0" /><path d="M12 17.5V21" /><path d="M8.5 21h7" /></>}
-    solid={<><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" /><path d="M12 17.5V21" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" /><path d="M8.5 21h7" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" /></>}
+    line={<><circle cx="12" cy="12" r="8.75" /><circle cx="12" cy="12" r="2.5" /><path d="M12 6.9a5.1 5.1 0 0 1 5.1 5.1" /></>}
+    solid={<><path fillRule="evenodd" d="M12 2.4a9.6 9.6 0 1 0 0 19.2 9.6 9.6 0 0 0 0-19.2Zm0 6a3.6 3.6 0 1 1 0 7.2 3.6 3.6 0 0 1 0-7.2Z" /><circle cx="12" cy="12" r="1.5" /></>}
   />,
   games: <T
-    line={<><rect x="3.5" y="3.5" width="7.5" height="7.5" rx="2" /><rect x="13" y="3.5" width="7.5" height="7.5" rx="2" /><rect x="3.5" y="13" width="7.5" height="7.5" rx="2" /><rect x="13" y="13" width="7.5" height="7.5" rx="2" /></>}
+    line={<><rect x="3.5" y="3.5" width="6.75" height="6.75" rx="1.75" /><rect x="13.75" y="3.5" width="6.75" height="6.75" rx="1.75" /><rect x="3.5" y="13.75" width="6.75" height="6.75" rx="1.75" /><rect x="13.75" y="13.75" width="6.75" height="6.75" rx="1.75" /></>}
     solid={<><rect x="3.5" y="3.5" width="7.5" height="7.5" rx="2" /><rect x="13" y="3.5" width="7.5" height="7.5" rx="2" /><rect x="3.5" y="13" width="7.5" height="7.5" rx="2" /><rect x="13" y="13" width="7.5" height="7.5" rx="2" /></>}
   />,
+  /* the line of every score, a bar a recording, standing on its floor */
   log: <T
-    line={<><circle cx="4.5" cy="6" r="1" fill="currentColor" stroke="none" /><circle cx="4.5" cy="12" r="1" fill="currentColor" stroke="none" /><circle cx="4.5" cy="18" r="1" fill="currentColor" stroke="none" /><path d="M9 6h11" /><path d="M9 12h11" /><path d="M9 18h11" /></>}
-    solid={<><circle cx="4.5" cy="6" r="1.15" /><circle cx="4.5" cy="12" r="1.15" /><circle cx="4.5" cy="18" r="1.15" /><path d="M9 6h11" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" /><path d="M9 12h11" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" /><path d="M9 18h11" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" /></>}
+    line={<g strokeWidth="2.75"><path d="M4.5 19.5v-5" /><path d="M9.5 19.5v-9" /><path d="M14.5 19.5V13" /><path d="M19.5 19.5v-15" /></g>}
+    solid={<><rect x="2.5" y="13" width="4" height="8" rx="1.75" /><rect x="7.5" y="9" width="4" height="12" rx="1.75" /><rect x="12.5" y="11.5" width="4" height="9.5" rx="1.75" /><rect x="17.5" y="3" width="4" height="18" rx="1.75" /></>}
   />,
   you: <T
     line={<><circle cx="12" cy="8" r="3.75" /><path d="M4.75 20.5a7.25 7.25 0 0 1 14.5 0" /></>}

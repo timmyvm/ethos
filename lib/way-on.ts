@@ -22,7 +22,9 @@ import type { RepairState } from "./streak";
  *   the day after a miss  One more keeps the run (lib/streak.ts repairState), and that is the title.
  *   a lesson, walked      its next practice, when they came from its own page.
  *
- * After words the support line came up for there is the way home, and nothing else.
+ * After words the support line came up for there is the way home, and nothing else: Today, or Games
+ * after a game, wherever they had come from. The page of a skill opens on the number the recording
+ * made and can say "That's better" with his arms up, and it is never told what was said.
  */
 export type Does =
   /** out: his tail, at most one ask, then there */
@@ -75,7 +77,7 @@ export function wayOn(p: {
   const on: Way = { label: "Continue", does: out };
   const only = (key: Way): WayOn => ({ key, quiet: null, line: null });
 
-  if (p.heavy) return only(on);
+  if (p.heavy) return only({ label: "Continue", does: { do: "leave", href: p.game ? "/games" : "/" } });
   /* the day's free round of a Premium game was this one, however short: "Try again" would only take them to Games to be told so */
   if (!p.scorable && p.game?.spent) return only({ label: out.href === "/games" ? "Back to Games" : "Continue", does: out });
   if (!p.scorable) return { key: { label: "Try again", does: { do: "again" } }, quiet: { label: "Leave it", does: out }, line: null };

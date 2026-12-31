@@ -79,6 +79,14 @@ describe("the last key on a result", () => {
     }
   });
 
+  /* A skill's page opens on the number the recording just made: "That's better", a ding, and his arms up. It is never told the words, so nobody the support line came up for is sent there. */
+  it("takes nobody the support line came up for to a page that would praise the recording", () => {
+    for (const from of ["/practice/pause?done=1", "/practice/pause?done=1&from=you", "/lessons/the-landing", "/boss", "/say", "/history"]) {
+      expect(wayOn({ ...day, from }).key.does, from).toEqual({ do: "leave", href: from });
+      expect(wayOn({ ...day, heavy: true, from }).key.does, from).toEqual({ do: "leave", href: "/" });
+    }
+  });
+
   it("never blames, threatens or shouts", () => {
     const said = [day, { ...day, scorable: false }, { ...day, repair }, { ...day, close: true }, { ...day, game: { spent: true } }].flatMap((p) => { const w = wayOn(p); return [w.key.label, w.quiet?.label ?? "", w.line ?? ""]; });
     for (const s of said) expect(s).not.toMatch(/!|\.$|lose|lost|miss|last chance|don.t|\b(OK|Yes|No|Submit)\b/i);

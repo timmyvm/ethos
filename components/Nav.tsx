@@ -19,8 +19,8 @@ import { STORED_RECORDING, TAB_HREFS, tabIndexFor } from "@/lib/tabs";
  * under one rule. A tab takes you somewhere, so it is flat: it dips under a
  * finger and nothing else.
  *
- * Under the one you are on is a bar, which slides across when you change, and
- * under the others is nothing: a mark there says that something is new.
+ * Behind the one you are on is a well, which slides across when you change, and
+ * behind the others is nothing: a mark there says that something is new.
  *
  * Lessons is not a tab: today's recording is the next practice, and all fifteen
  * are under the record on Today (docs/duo/plan.md, decisions 3 and 4).

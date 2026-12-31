@@ -143,7 +143,7 @@ Anybody who has used Duolingo must not be able to say "that's theirs". No road, 
 - **Nothing is congratulated that did not go up in this recording.** "Better", "fewer", "steadier", a tick on a lesson and the green of `good` all need a number that is better than the one before it. Having talked is worth a stripe and a groove, and those need nothing more.
 - **A game is a room**: a wall in one flat colour, a ledge, and the front of it, where the line is written and the microphone sits. Its card in Games is the room's cover. Everything else is said at the desk.
 
-He is at moments, never furniture: not on a tab at rest, not in a header, not as somebody's picture. When he is there he is big (120 or more) and something happened: the day lit, a recording landed, a best was beaten, a boss is waiting, a page is empty or failed. He stands on something, or leans on the thing you press from behind it. He is never beside a price, never sad, never disappointed in anybody, and he says nothing while a mic is open.
+He is at moments, never furniture: not on a tab at rest and not in a header (the picture somebody chose for themselves on You is theirs). When he is there he is big (120 or more) and something happened: the day lit, a recording landed, a best was beaten, a boss is waiting, a page is empty or failed. He stands on something, or leans on the thing you press from behind it. He is never beside a price, never sad, never disappointed in anybody, and he says nothing while a mic is open.
 
 ## 7. When it is not going well
 

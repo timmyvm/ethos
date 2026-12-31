@@ -93,9 +93,9 @@
   --um: #51182f; --um-ink: #ff9cc4;
   --demos-dark: #9a3e29; --demos-dark-lo: #7a2b19;
 }
+/* a booth is ink in either theme, and what stands in it reads the booth's own steps. It is said here, after the dark tokens and outside the layers: said only in the kit's layer, the dark tokens above win, and a rule or a dot in a booth is drawn in the page's dark grey, which is all but the booth's own colour. --unlit is a dot nobody has said and a tick that is not lit: 3.3 to 1 on the booth, where --off (a key that is down) is 1.4 */
+.booth[data-dark] { --ground: var(--booth); --well: var(--booth-2); --edge: var(--booth-edge); --off: var(--booth-4); --unlit: var(--ink-3); }
 /* on a coloured ground a card and a key are that ground's own, with a line round them */
-/* a booth is ink in either theme, and what stands in it reads the booth's own steps. It is said here, after the dark tokens and outside the layers: said only in the kit's layer, the dark tokens above win, and a rule or a dot in a booth is drawn in the page's dark grey, which is all but the booth's own colour */
-.booth[data-dark] { --ground: var(--booth); --well: var(--booth-2); --edge: var(--booth-edge); --off: var(--booth-4); }
 .royal, [data-room] { --sleeve: var(--ground); --sleeve-lip: var(--edge); --sleeve-line: var(--edge); --sleeve-off: var(--ground); --sleeve-depth: 2px; }
 /* iPhones before 17.2 have no linear(), and keep the nearest curve above */
 @supports (transition-timing-function: linear(0, 1)) {
@@ -535,7 +535,7 @@ body {
   /* components/press/Line.tsx: a dot for what nobody has said yet, a bar for what somebody has. There is no other progress bar. */
   .line { display: flex; align-items: center; justify-content: space-between; width: 100%; }
   .line[data-stands] { align-items: flex-end; }
-  .line > i { position: relative; flex: none; width: var(--dot); height: var(--dot); border-radius: 99px; background: var(--off); transition: height 260ms var(--move) calc(var(--k) * 26ms); }
+  .line > i { position: relative; flex: none; width: var(--dot); height: var(--dot); border-radius: 99px; background: var(--unlit, var(--off)); transition: height 260ms var(--move) calc(var(--k) * 26ms); }
   .line > i[data-up] { height: max(var(--dot), calc(var(--h) * 100%)); background: var(--bar, var(--voice)); }
   .line > i[data-up][data-um] { background: var(--pink); }
   /* an um wears its number: the last one is the count */
@@ -672,13 +672,13 @@ body {
      score, a gold one at their best and a dot at their usual. It is read, so it is never orange. */
   .dial { position: relative; display: inline-grid; place-items: center; flex: none; width: var(--size, 200px); height: var(--size, 200px); color: var(--ink); }
   .dial > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-  .dial-tick { stroke: var(--off); stroke-linecap: round; fill: none; }
+  .dial-tick { stroke: var(--unlit, var(--off)); stroke-linecap: round; fill: none; }
   .dial-tick[data-on] { stroke: currentColor; }
   .dial-tick[data-best] { stroke: var(--gold); }
   .dial-usual { fill: var(--ink-2); }
   .dial-in { position: relative; display: grid; justify-items: center; }
   .dial[data-arrives] .dial-tick[data-on] { animation: dial-on 260ms calc(var(--i) * 9ms) ease-out backwards; }
-  @keyframes dial-on { from { stroke: var(--off); } }
+  @keyframes dial-on { from { stroke: var(--unlit, var(--off)); } }
 
   /* -------------------------------------------------------- the record key */
   /* Orange like everything you press. While it is listening it is red, and it is the only red key there is. */
@@ -2820,7 +2820,7 @@ button.tr-disc { --depth: 4px; --face: var(--sleeve); --on-label: var(--ink); --
   /* they stand up out of the dots from the left, all of them inside 400ms */
   .log-line .line > i { transition: height 220ms var(--move) calc(var(--k) * min(26ms, 180ms / max(1, var(--n) - 1))), background-color 160ms linear; }
   /* a dot is one nobody has made yet. It has as much room as a bar and is not as wide as one. */
-  .log-line .line > i:not([data-up]) { background: var(--off); border-radius: 0; clip-path: circle(2.8px at 50% calc(100% - 3px)); }
+  .log-line .line > i:not([data-up]) { background: var(--unlit, var(--off)); border-radius: 0; clip-path: circle(2.8px at 50% calc(100% - 3px)); }
   /* The booth's ink (app/look/log.css). The one the number is about is at full strength, and the rest are the booth's shape ink at rest: 3.3 to 1 on the panel, so they read as lit, and far enough from full strength that the one looked at still stands out. The best is gold, whether it is that one or not, in both themes; and a game that was won is green (LogTop's `hues`). */
   .log-line .line > i[data-up] { background: var(--ink-3); }
   @media (prefers-contrast: more) { .log-line .line > i[data-up] { background: var(--ink); } }
@@ -3921,7 +3921,7 @@ button.tr-disc { --depth: 4px; --face: var(--sleeve); --on-label: var(--ink); --
 }
 @layer components {
   .skeleton { position: relative; display: block; min-height: 4px; animation: skeleton-in var(--duration-fast) var(--ease-out) var(--skeleton-wait) backwards; }
-  .skeleton::before { content: ""; position: absolute; left: 0; top: calc(50% - 2px); width: 100%; width: calc(round(down, 100% + 8px, 12px) - 8px); height: 4px; background: var(--off); -webkit-mask: var(--dots) 0 0 / 12px 4px repeat-x; mask: var(--dots) 0 0 / 12px 4px repeat-x; }
+  .skeleton::before { content: ""; position: absolute; left: 0; top: calc(50% - 2px); width: 100%; width: calc(round(down, 100% + 8px, 12px) - 8px); height: 4px; background: var(--unlit, var(--off)); -webkit-mask: var(--dots) 0 0 / 12px 4px repeat-x; mask: var(--dots) 0 0 / 12px 4px repeat-x; }
   /* a picture is one plain shape */
   .skeleton[data-picture] { background: var(--well); }
   .skeleton[data-picture="disc"] { border-radius: 50%; }

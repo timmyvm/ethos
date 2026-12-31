@@ -22,7 +22,7 @@
    score is a new one (`dial-on`). Its sweep ends 45 hundredths of its width from its middle and is open at the foot, so this
    is where its ticks are as far from the pane's right edge as the figure is from the left, and from its foot as the figure's
    own top is from the pane's. */
-.today-number > .dial { --off: var(--booth-edge); position: absolute; right: calc(var(--pane-x, 16px) - var(--dial, 60px) * 0.05); bottom: calc(var(--pane-y, 10px) + var(--fig, 44px) * 0.095 - var(--dial, 60px) * 0.182); width: var(--dial, 60px); height: var(--dial, 60px); }
+.today-number > .dial { position: absolute; right: calc(var(--pane-x, 16px) - var(--dial, 60px) * 0.05); bottom: calc(var(--pane-y, 10px) + var(--fig, 44px) * 0.095 - var(--dial, 60px) * 0.182); width: var(--dial, 60px); height: var(--dial, 60px); }
 /* Home with a new score the ticks light one after another, all twenty four in the time the figure takes to roll to it (components/home/Today.tsx). */
 .today-number > .dial[data-arrives] .dial-tick[data-on] { animation-delay: calc(var(--i) * 18ms); }
 /* before there is one, our name where it will stand */

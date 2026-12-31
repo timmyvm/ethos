@@ -11,9 +11,7 @@
    copy of this screen on its way out is drawn without it (Booth, `left`; app/rep/page.tsx `leaveCopy`). */
 .rec-booth, .wait-booth, .safe-booth { background: none; }
 .booth-fill { position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit; background: var(--booth); pointer-events: none; }
-/* What is not said yet, and a tick that is not lit, are the booth's own line: its `--off` is two steps of ink apart from it, and a dot of 5 was not there. */
-.rec-booth, .wait-booth, .safe-booth { --off: var(--booth-edge); }
-/* and paper on it is its own colour with a line round it, as on every coloured ground (app/globals.css, `.royal, [data-room]`): the key of a player that has the line's place */
+/* Paper on it is its own colour with a line round it, as on every coloured ground (app/globals.css, `.royal, [data-room]`): the key of a player that has the line's place */
 .rec-booth, .wait-booth, .safe-booth { --sleeve: var(--ground); --sleeve-lip: var(--edge); --sleeve-line: var(--edge); --sleeve-off: var(--ground); --sleeve-depth: 2px; }
 /* From under the words to just over what stands under the key: 8 of it under the key's lip, and that much less over the
    words under it, which stand where they stood. The key is where it was to the pixel: 106 from the bottom of the phone. */
@@ -65,15 +63,13 @@
    (components/rep/Minute.tsx). Unlit they are the booth's line, lit they are its ink, and at and past what was asked the
    green of something earned. It is drawn on the booth and does not go down with the key. */
 .rec-ring { position: absolute; z-index: 0; left: calc(50% - var(--ring) / 2); bottom: calc(8px + var(--rec-depth) + var(--rec-w) / 2 - var(--ring) / 2); width: var(--ring); height: var(--ring); overflow: visible; pointer-events: none; }
-.rec-ring > line { fill: none; stroke: var(--off); stroke-width: 3.4; stroke-linecap: round; transition: stroke 120ms linear; }
+.rec-ring > line { fill: none; stroke: var(--unlit, var(--off)); stroke-width: 3.4; stroke-linecap: round; transition: stroke 120ms linear; }
 .rec-ring > line[data-on] { stroke: var(--ink); }
 .rec-ring > line[data-there] { stroke: var(--good-ink); }
 .rec-booth .rec { z-index: 1; }
 /* The camera's key, in the booth's top right corner: cut from white, as a key on a coloured ground is. On, its picture is filled in. */
 .rec-booth .key.cam { top: 16px; right: 16px; width: 44px; min-width: 44px; min-height: 40px; color: var(--on); color: color-mix(in srgb, var(--on) 58%, var(--face)); }
 .rec-booth .key.cam[data-on] { color: var(--on); }
-/* a key that cannot be pressed yet is a step of the booth, not the line its dots are */
-.rec-booth .rec:is(:disabled, [aria-disabled="true"]) { --off: var(--booth-4); }
 @container (max-height: 760px) { .rec-booth { --rec-w: 104px; --rec-depth: 5px; } }
 @container (max-height: 600px) { .rec-booth { --rec-w: 88px; } }
 

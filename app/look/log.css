@@ -20,8 +20,7 @@
  */
 
 /* ------------------------------------------------------------ the booth */
-/* What is not there yet (a place on the line nobody has filled, a figure still being read) is a dot in the booth's own line: on ink, the kit's step for it is a dot nobody can see. */
-.log-top.booth, .log-yet.booth { padding: 20px 16px 16px; --off: var(--booth-edge); }
+.log-top.booth, .log-yet.booth { padding: 20px 16px 16px; }
 /* The score, heavy, in Ethos Digits as every figure that is held is: its wheels stand each figure on the one advance (components/log/Roll.tsx), so 662 here is drawn as the 662 on Today. */
 .log-number { font: 800 var(--big)/0.88 var(--font-digits), var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.005em; }
 /* How far up they are since day 1, across from the score and on its line: the one green thing in the booth, and a figure, because it is what the Log is for. Under a thumb the way back to now stands there in its place. */

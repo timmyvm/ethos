@@ -2543,7 +2543,8 @@ button.tr-disc { --depth: 4px; --face: var(--sleeve); --on-label: var(--ink); --
  * and the rest move up behind it and close up. Where the crate is a small one that leaves them
  * their edges, and otherwise their names too.
  */
-.crate { position: relative; flex: 1 1 0; margin-top: 3px; min-height: calc(var(--n) * 25px + 38px); max-height: calc(var(--n) * 37px + 72px); container-type: size; --front: clamp(38px, 32cqh, 72px); }
+/* its sleeves are paper in either theme, on a page that is purple in either theme: the coloured grounds' own rule had made them the page's purple, with a line of dark grey words on it */
+.crate { --sleeve: #f7f5f2; --ink: #1c1a19; --edge: #c9c3bd; position: relative; flex: 1 1 0; margin-top: 3px; min-height: calc(var(--n) * 25px + 38px); max-height: calc(var(--n) * 37px + 72px); container-type: size; --front: clamp(38px, 32cqh, 72px); }
 .crate > ul { position: absolute; inset: 0; clip-path: inset(-24px -4px 7px); --lift: 0px; --room: calc(100cqh - var(--front) + var(--lift)); --shut: calc(var(--room) / var(--n)); --wide: var(--shut); }
 .crate[data-open] > ul { --lift: 12px; --wide: calc(33px + var(--says, 20px)); --shut: calc((var(--room) - var(--wide)) / (var(--n) - 1)); }
 .crate li { position: absolute; top: 0; left: 14px; right: 14px; height: 100cqh; transform: translate(var(--lean), calc(var(--i) * var(--shut) + var(--past) * (var(--wide) - var(--shut)) - var(--lift))); transition: transform 260ms var(--move); }
@@ -3554,28 +3555,11 @@ button.tr-disc { --depth: 4px; --face: var(--sleeve); --on-label: var(--ink); --
 /* With less room than this there is nobody: a small one is a sticker and not somebody. Out of sight and still there, because a browser asks this again at every press of the key, and one that was gone for the asking landed all over again. */
 @container (max-height: 119px) { .on-key.fills[data-over="form"] > .on-key-him > * { visibility: hidden; } .on-key.fills[data-over="form"] > .on-key-him .d-hit { pointer-events: none; } }
 @container (max-height: 95px) { .on-key.fills > .on-key-him > * { visibility: hidden; } .on-key.fills > .on-key-him .d-hit { pointer-events: none; } }
-/* a record stands in the key as it would in a rack: a little of it is behind the edge */
-.on-key.fills > .on-key-him:has(> :is(.signed, .kept-behind)) { z-index: 0; }
-.on-key-him > .signed { place-items: end center; }
-.on-key-him > .signed > .signed-record { width: min(300px, 100cqw, 100cqh - 16px); translate: 0 7px; }
 /* something they should know, over the key, and whoever stands there is beside it */
 .on-key-by { margin: 0; padding: 0 0 14px; font: 400 17px/24px var(--font-lexend), system-ui, sans-serif; color: var(--ink); text-wrap: pretty; }
 /* it was down while they waited */
 .key.comes-up { animation: comes-up var(--ready-ms) var(--ready) 60ms backwards; }
 @keyframes comes-up { from { transform: translateY(var(--depth)); box-shadow: 0 0 0 var(--lip); } }
-/* Holding up what they made (components/auth/Made.tsx HeldUp): his paws are on its rim, and the name is clear of his ears. It comes down into them, and gives a little as he takes the weight. */
-.held-up { position: relative; width: min(300px, 80cqw, calc((100cqh - 16px) / 1.34)); aspect-ratio: 1 / 1.34; }
-.held-up > .signed { position: absolute; inset: 0 0 auto; height: auto; aspect-ratio: 1; animation: lifted 480ms ease-in-out 240ms both; }
-.held-up > .signed > .signed-record { width: 100cqw; animation: none; }
-.held-up:has(> .demos[data-does="hop"]) > .signed { animation: lifted 480ms ease-in-out 240ms both; }
-.held-up > .demos { position: absolute; left: 17.3%; bottom: -2.4%; }
-/* What went wrong is his, and what they made is behind him, whole and safe (Made.tsx Kept): what is on its label is clear of him. */
-.kept-behind { position: relative; display: block; width: min(361px, 100cqw, (100cqh - 16px) * 1.28); height: 100%; }
-.kept-behind > .signed { place-items: end start; }
-.kept-behind > .signed > .signed-record { width: min(78cqw, 100cqh - 16px); translate: 0 7px; }
-.kept-him { position: absolute; right: 0; bottom: 0; width: 43%; }
-.kept-him > .demos { translate: 0 4.67%; }
-@keyframes lifted { from { transform: translateY(-15%); opacity: 0; } 45% { opacity: 1; } 62% { transform: translateY(2.4%); } }
 @keyframes auth-filled { from { opacity: 0.99; } }
 /* What a sign-in did, said once where it landed (components/AuthNote.tsx): a strip down over that page's bar, which goes back up. Its line is the page's own, so nothing floats. */
 .toast-dock[data-at="top"] { --behind: -101%; top: 0; bottom: auto; }
@@ -3670,7 +3654,6 @@ button.tr-disc { --depth: 4px; --face: var(--sleeve); --on-label: var(--ink); --
   .flow[data-wide][data-halves] > .on-key.fills:has(> .key[data-tone="quiet"]) { padding-bottom: calc(var(--floor) - 56px); }
   .flow[data-wide][data-halves] > .on-key.fills > .key[data-tone="quiet"] { position: relative; inset: auto; }
   .flow[data-wide][data-halves] > .on-key.fills > .on-key-him { position: absolute; left: var(--edges); bottom: calc(max(0px, 50dvh - 400px) + var(--floor)); width: var(--him); height: 440px; transform: none; }
-  .flow[data-halves] .on-key-him > .signed > .signed-record { width: min(360px, 100cqw); translate: 0 1px; }
 }
 /* ==== end: door ==== */
 

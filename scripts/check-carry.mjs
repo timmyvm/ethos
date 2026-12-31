@@ -13,8 +13,9 @@
  *   plain     an ordinary one has no page about its record: they are on Today, and it is cut there
  *   guest     somebody with no account is asked to put their name on it, last of all; Later, that one
  *             grows into Today's
- *   steps     from one screen to the next after a recording he is there on every frame, whole,
- *             and gets to where he is on it without a jump; so does the key at the foot; and
+ *   steps     from one screen to the next after a recording the key at the foot is there on every
+ *             frame, whole, and gets to where it is on it without a jump; so does he, between two
+ *             screens that both have him (he is only on one where something happened, #989); and
  *             their record, on the way to having a name put on it
  *   boss      he hops off his key in Games on to the floor of the page it opens, and back
  *   cover     a game's card is the cover of its room: the wall begins as that square and is the
@@ -188,6 +189,9 @@ async function stayed(page, from, what) {
   ok(`${at}: never jumps`, !jump, jump && `${Math.round(jump.d)} px in a frame, of ${Math.round(way)}, ${Math.round(jump.t)} ms in`);
 }
 
+/** Whether the screen that is up after a recording has him on it. */
+const hasHim = (page) => page.evaluate((sel) => [...document.querySelectorAll(sel)].some((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && getComputedStyle(e).visibility !== "hidden"; }), RESULTS.him);
+
 /** The last question of the first run, and it is answered: the topic is picked, the key is up, and the next thing is the microphone. */
 const LAST = { path: "/welcome", ready: ".flow .shelf .key", set: { "ethos.onboarding": JSON.stringify(WALKED), "ethos.daily": "2" }, fresh: true };
 const toLast = async (page) => { await sleep(1600); await page.locator(".choice").first().click(); await page.waitForSelector(".flow .shelf .key:not([aria-disabled])", { timeout: 20_000 }); await sleep(2200); };
@@ -273,8 +277,9 @@ const CASES = {
         await page.waitForFunction(() => { const k = document.querySelector("[data-results] .shelf .key"); return k && k.getAttribute("aria-disabled") !== "true"; }, null, { timeout: 25_000 }); await sleep(900);
         if (was === "groove") break;
         const n = await page.locator("[data-results] .shelf .key").evaluateAll((ks) => Math.max(0, ks.findIndex((k) => /^(Done for|Not now|Later|Skip)/.test(k.innerText.trim()))));
+        const had = await hasHim(page);
         await film(page); await page.locator("[data-results] .shelf .key").nth(n).click();
-        await stayed(page, was, "him"); await stayed(page, was, "key");
+        await stayed(page, was, "key"); if (had && await hasHim(page)) await stayed(page, was, "him");
       }
       ok("a day's recording, all of it", ["score", "heard", "stripe", "groove"].every((x) => seen.includes(x)), seen.join(", "));
     },

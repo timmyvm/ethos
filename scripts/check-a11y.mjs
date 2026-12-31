@@ -149,16 +149,19 @@ const heard = (el) => {
   ok("its line is one thing, named with its two ends, and says which bar it is on", /^A bar for each of your (last )?\d+ scores, from \d+ to \d+/.test(top.line) && /^\d+, .+, .+/.test(top.on), `${top.line} / ${top.on}`);
 
   // ---- 5. a Log row says every number it shows --------------------------------
-  /* A row shows what was talked about, its day and its number, and its name says
-     all three in the order they stand. The record beside them is only a picture. */
+  /* Daily is a month of days (#987): a day pressed opens its recordings. A row shows what was
+     talked about, its day where the sheet's title does not say it, and its number, and its name
+     says all of it in the order it stands. The record beside it is only a picture. */
+  await page.locator("button.log-day[data-spoken]:not([data-shut])").first().click();
+  await page.waitForSelector('[role="dialog"] a[href^="/rep/"]', { timeout: 10_000 });
   const row = await page.evaluate(() => {
-    const a = document.querySelector('main a[href^="/rep/"]');
+    const a = document.querySelector('[role="dialog"] a[href^="/rep/"]');
     if (!a) return null;
     return { label: a.getAttribute("aria-label"), title: a.querySelector(".log-title")?.textContent.trim() ?? "", day: a.querySelector("small")?.textContent.trim() ?? "", number: a.querySelector(".log-n")?.textContent.trim() ?? "", hidden: a.querySelector(".groove")?.getAttribute("aria-hidden") };
   });
   ok(
     "a Log row's name starts with its topic and carries its day and its score",
-    !!row && row.title.length > 0 && row.label.startsWith(`${row.title}, ${row.day}, `) && row.label.includes(`score ${row.number}`) && row.hidden === "true",
+    !!row && row.title.length > 0 && row.label.startsWith(`${row.title}, ${row.day ? `${row.day}, ` : ""}`) && row.label.includes(`score ${row.number}`) && row.hidden === "true",
     JSON.stringify(row)
   );
   await context.close();

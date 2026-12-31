@@ -189,6 +189,21 @@ describe("Demos on it", () => {
     for (const [name, el] of [...EVERY, ...Object.entries(PLAN)]) expect((html(el).match(/data-demos=/g) ?? []).length, name).toBeLessThanOrEqual(1);
   });
 
+  it("the crate's sleeves are paper with ink on them, on a page that is purple", () => {
+    /* A coloured ground makes its paper its own colour (`.royal, [data-room]`). From 25 to 31 Dec that reached the
+       crate too: dark grey words on purple sleeves, and "Ethos Premium" in purple on a black board. */
+    const rule = CSS.match(/\n\.crate \{([^}]*)\}/)?.[1] ?? "";
+    const hex = (name: string) => rule.match(new RegExp(`--${name}: (#[0-9a-f]{6})`))?.[1] ?? "#000000";
+    const light = (h: string) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    const against = (a: string, b: string) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+    expect(against(hex("sleeve"), hex("ink"))).toBeGreaterThan(7);
+    /* the one line of small words on a sleeve, and the words on the front board, which are the sleeves' own colour */
+    expect(CSS).toMatch(/\.sleeve small \{[^}]*color: #4b423d;/);
+    expect(against(hex("sleeve"), "#4b423d")).toBeGreaterThan(7);
+    expect(CSS).toMatch(/\.crate-front > span \{[^}]*background: #2a2523; color: var\(--sleeve\);/);
+    expect(against(hex("sleeve"), "#2a2523")).toBeGreaterThan(7);
+  });
+
   it("whoever is on the page under it steps off while “You’re in” is up", () => {
     const win = code("components/premium/YoureIn.tsx");
     expect(win).toMatch(/setAttribute\("data-premium-moment", ""\);[\s\S]*return \(\) => \{\s*document\.documentElement\.removeAttribute\("data-premium-moment"\);/);

@@ -85,7 +85,7 @@ async function run(name, w, h, theme) {
     await shot("account");
     await wake(page, "/shop?try=pose_speaking", said, "[data-look=mirror][data-item=pose_speaking]");
     await sleep(900);
-    const inShop = (await page.locator("main.shop > .key").innerText()).trim();
+    const inShop = (await page.locator("main.shop .shop-key .key").first().innerText()).trim();
     await shot("shop");
     ok(`${at}: the coin on You draws it, it is the one picked on its sheet, and Your account and the Shop say the same`,
       kind === s.kind && seen && onSheet === s.row && inAccount === s.kind && inShop === (s.row === "pose_speaking" ? "That’s you now" : "Wear it"),

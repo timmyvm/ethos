@@ -1,0 +1,47 @@
+/*
+ * The study's sheet (/workbench/demos-study). A page of its own colours, whatever the theme:
+ * one panel of white and one of the booth's ink, four columns in each.
+ * Flat: no shadow that fades, and nothing lifted but the two keys in the last row.
+ */
+.sheet {
+  min-height: 100dvh;
+  padding: 40px 48px 72px;
+  background: #f3f2f0;
+  color: #1c1a19;
+  font-family: var(--font-lexend), system-ui, sans-serif;
+}
+
+.title { font-size: 34px; line-height: 40px; font-weight: 800; letter-spacing: -0.012em; }
+.under { margin-top: 6px; max-width: 760px; font-size: 17px; line-height: 24px; color: #66605b; }
+
+.ground { margin-top: 32px; padding: 24px 32px 28px; border-radius: 28px; }
+.ground[data-ground="white"] {
+  background: #ffffff; color: #1c1a19;
+  --quiet-ink: #66605b; --ledge: #e6e3e1;
+  --sleeve: #f3f2f0; --sleeve-lip: #c2bdb8; --sleeve-line: transparent;
+  --demos-dark: #6e2518; --demos-dark-lo: #561a10;
+}
+.ground[data-ground="ink"] {
+  background: #1c1a19; color: #f3f1ef;
+  --quiet-ink: #aaa49f; --ledge: #3a3634;
+  --sleeve: #1c1a19; --sleeve-lip: #4a4542; --sleeve-line: #4a4542;
+}
+
+.grid { display: grid; grid-template-columns: 124px repeat(4, minmax(0, 1fr)); column-gap: 20px; }
+.name { padding-bottom: 8px; font-size: 20px; line-height: 26px; font-weight: 700; }
+.row { align-self: start; padding-top: 4px; font-size: 15px; line-height: 20px; font-weight: 600; color: var(--quiet-ink); }
+
+/* he stands on the cell's own bottom edge */
+.cell { display: flex; align-items: flex-end; justify-content: center; min-width: 0; border-bottom: 2px solid var(--ledge); }
+.cell[data-row="calm"], .cell[data-row="boss"] { height: 262px; }
+.cell[data-row="head"] { height: 222px; padding-bottom: 14px; border-bottom: 0; align-items: center; }
+.cell svg { display: block; flex: none; overflow: visible; }
+
+/* the last row: his head at 64 on a key of paper, and the orange key beside it */
+.keys { display: flex; align-items: center; gap: 16px; height: 112px; }
+.paper { display: grid; place-items: center; flex: none; width: 84px; height: 76px; border-radius: 16px; background: var(--sleeve); box-shadow: inset 0 0 0 2px var(--sleeve-line), 0 4px 0 var(--sleeve-lip); }
+.go { flex: none; width: 132px; }
+
+.words { padding-top: 4px; }
+.three { font-size: 17px; line-height: 24px; font-weight: 700; }
+.fact { margin-top: 2px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--quiet-ink); }

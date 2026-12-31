@@ -1,4 +1,4 @@
-# STATE.md, Ethos on one page (25 December 2026)
+# STATE.md, Ethos on one page (31 December 2026)
 
 What there is, where it lives and the rule that must hold. When a line stops being true, change it the same day, and keep the page under 25 kB: history goes in `DECISIONS.md`, what is still to do in `future.md`. The old look: `docs/archive/STATE-2026-12-22.md`.
 
@@ -6,8 +6,8 @@ What there is, where it lives and the rule that must hold. When a line stops bei
 
 - You talk for a minute. Ethos counts your ums, your pauses and your pace, shows where each one was, and gives the recording a score out of 1000. It is a website (Next.js on Vercel, Supabase behind it) and an iPhone app that is a shell around the website.
 - Demos, a red panda, does the counting.
-- **Live is the old look.** speakethos.com serves `main` (`d678a490`) to everybody. So does the iPhone app (1.0.0, App Store, Australia, since 19 December), because it loads the site.
-- **The new look is on the branch `claude/adoring-faraday-s6l31x`.** It goes to `main` when Timothy says push, and not before. A push to `main` is a release, the app included.
+- **Live is the look of 30 December.** speakethos.com serves `main` (`f8abd73`) to everybody. So does the iPhone app (1.0.0, App Store, Australia, since 19 December), because it loads the site.
+- **The fuller look of 31 December is on the branch `claude/affectionate-newton-emgvm8`** (#989 onwards). It goes to `main` when Timothy says push, and not before. A push to `main` is a release, the app included.
 - Why it is as it is: `docs/duo/plan.md`, and #852 onwards in `DECISIONS.md`. What is owed round that push: the first section of `future.md`.
 
 ## 2. The look

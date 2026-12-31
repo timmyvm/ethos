@@ -1515,16 +1515,13 @@ body {
 .room-door, .room-foot { transition: opacity 170ms ease-out; }
 .room :is(.room-door, .room-foot)[data-out] { opacity: 0; pointer-events: none; }
 /* he stands on the frame, and the end of what he says is beside his ears */
-.room-door { position: relative; flex: none; padding: min(10px, 1.2cqh) var(--gutter) min(34px, 4cqh); }
-/* what he says keeps to its side of him, however wide the column is */
-.room-door > .bub { margin-right: calc(min(112px, 27cqw) - 4px); }
-.room-him { position: absolute; right: 14px; bottom: 0; width: min(112px, 27cqw); margin-bottom: calc(min(112px, 27cqw) * -0.0476); }
+.room-door { position: relative; flex: none; padding: min(10px, 1.2cqh) var(--gutter) min(16px, 2cqh); }
+.room-door > .bub { font: 800 min(28px, 7.4cqw)/1.2 var(--font-lexend), system-ui, sans-serif; }
 .room-slot { position: relative; flex: 1 1 0; min-height: 0; margin: 0 var(--gutter); }
-.room-window { position: absolute; inset: 0; z-index: 1; overflow: hidden; border-radius: 16px; background: #5b4d86; }
+.room-window { position: absolute; inset: 0; z-index: 1; overflow: hidden; border-radius: 28px; background: #5b4d86; }
 /* In a short frame he is let down until the top of his head is in it; and whoever stands on the desk goes up with all of it until he is clear of what has come up at the foot. */
 .room-window [data-room-stage] { translate: 0 max(0px, 14px - 50cqh + 28.5%); transition: translate 620ms cubic-bezier(0.5, 0, 0.18, 1); }
 .room[data-stage="ending"] .room-window [data-room-stage] { translate: 0 min(0px, 50cqh - var(--panel) - 16.4%); }
-.room-frame { position: absolute; inset: -1px; z-index: 2; border: 3px solid var(--edge); border-radius: 17px; pointer-events: none; }
 .room:not([data-stage="door"]) .room-slot { position: static; }
 .room:not([data-stage="door"]) .room-window { border-radius: 0; }
 .room-foot { flex: none; }
@@ -1532,8 +1529,8 @@ body {
 .room-panel { position: absolute; inset: auto 0 0; z-index: 2; padding: min(20px, 2.4cqh) var(--gutter) calc(16px + var(--safe-b)); border-top: 1px solid var(--edge); background: var(--ground); color: var(--ink); animation: room-up var(--move-ms) var(--move) both; }
 .room-panel[data-out] { animation: room-down 200ms ease-in both; }
 /* the card of it, on its way to being the picture of it: the violet square grows, and what is in the room and round it comes as it lands */
-.room :is(.room-bar, .room-frame), .room-window > * { transition: opacity 180ms ease-out; }
-:root[data-crossing="cover"] .room :is(.room-bar, .room-door, .room-foot, .room-frame), :root[data-crossing="cover"] .room-window > * { opacity: 0; transition: none; }
+.room .room-bar, .room-window > * { transition: opacity 180ms ease-out; }
+:root[data-crossing="cover"] .room :is(.room-bar, .room-door, .room-foot), :root[data-crossing="cover"] .room-window > * { opacity: 0; transition: none; }
 
 /* and what was measured in there, under what he says of it */
 .room-fact { margin-top: 10px; font: 400 17px/24px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.003em; color: var(--ink-2); }
@@ -3229,12 +3226,13 @@ button.tr-disc { --depth: 4px; --face: var(--sleeve); --on-label: var(--ink); --
 }
 /* ---- one lesson (components/lessons/OneLesson.tsx) ---- */
 @layer components {
-  .lesson { --lesson-disc: min(148px, 40vw); display: flex; flex-direction: column; min-height: 100dvh; padding: 1.75rem var(--gutter) 0; }
-  .lesson-top { display: flex; align-items: center; gap: 20px; margin-top: min(24px, 2.7dvh); }
-  .lesson-number > b { display: block; font: 700 52px/1 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.005em; }
-  .lesson-number > span { display: block; margin-top: 6px; text-wrap: balance; font: 400 17px/23px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); }
+  .lesson { --lesson-disc: min(132px, 34vw); display: flex; flex-direction: column; min-height: 100dvh; padding: 1.75rem var(--gutter) 0; }
+  /* the lesson's record and what it counted stand in a booth, as every instrument does, its rings round the record */
+  .lesson-top { --at-x: calc(16px + var(--lesson-disc) / 2); --at-y: 50%; --r1: calc(var(--lesson-disc) / 2 + 14px); --w2: 34px; --w3: 40px; display: flex; align-items: center; gap: 20px; margin-top: min(20px, 2.4dvh); padding: 16px; }
+  .lesson-number > b { display: block; font: 800 56px/1 var(--font-digits), var(--font-lexend), system-ui, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: -0.005em; }
+  .lesson-number > span { display: block; margin-top: 6px; text-wrap: balance; font: 500 15px/20px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); }
   .lesson-number > span + span { margin-top: 2px; }
-  .lesson-of { font: 700 52px/1 var(--font-lexend), system-ui, sans-serif; }
+  .lesson-of { font: 800 56px/1 var(--font-digits), var(--font-lexend), system-ui, sans-serif; }
   /* its three share the room there is, and every one of them is whole */
   .lesson-three { display: grid; flex: 1 1 0; min-height: min-content; max-height: max(350px, 100dvh - 554px); grid-auto-rows: 1fr; gap: min(12px, 1.4dvh); margin-top: min(28px, 2.9dvh); padding-bottom: 14px; }
   .lesson-three > li { display: grid; }
@@ -3245,9 +3243,9 @@ button.tr-disc { --depth: 4px; --face: var(--sleeve); --on-label: var(--ink); --
   @media (max-height: 640px) {
     .lesson { --lesson-disc: 84px; }
     .lesson .large-title { font-size: min(25px, 6.9vw); line-height: 31px; }
-    .lesson-top { gap: 16px; margin-top: 10px; }
+    .lesson-top { gap: 12px; margin-top: 8px; padding: 8px 10px; }
     .lesson-number > b { font-size: 32px; }
-    .lesson-number > span { font-size: 15px; line-height: 19px; }
+    .lesson-number > span { font-size: 14px; line-height: 18px; }
     .lesson-number > span + span { margin-top: 0; }
     .lesson-groove { display: none; }
     .lesson-three { gap: 7px; margin-top: 12px; padding-bottom: 4px; }
@@ -3257,7 +3255,7 @@ button.tr-disc { --depth: 4px; --face: var(--sleeve); --on-label: var(--ink); --
   /* a finished one is its record, in all the room the words and the two keys leave */
   .lesson[data-whole] { height: 100dvh; min-height: 440px; }
   .lesson-said { margin-top: 2px; font: 400 17px/25px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); text-wrap: balance; }
-  .lesson-whole { --whole: min(326px, 100cqw, 100cqh); display: grid; flex: 1; min-height: 180px; margin: min(24px, 2.6dvh) 0 min(18px, 2dvh); place-items: center; container-type: size; }
+  .lesson-whole { --whole: min(312px, 100cqw - 24px, 100cqh - 24px); --at-y: 50%; --r1: calc(var(--whole) / 2 + 12px); --w2: 34px; --w3: 40px; display: grid; flex: 1; min-height: 180px; margin: min(24px, 2.6dvh) 0 min(18px, 2dvh); place-items: center; container-type: size; }
   /* and all fifteen are five of them */
   .all-five { display: flex; justify-content: space-between; gap: 8px; max-width: 380px; margin-top: min(20px, 2.2cqh); }
   .all-five svg { display: block; width: 100%; height: auto; }
@@ -3947,6 +3945,12 @@ main :has(.stuck) { display: flex; flex: 1 0 auto; flex-direction: column; }
 main .stuck { flex: 1 0 auto; }
 /* him, on the one key of a page that has nothing else on it (components/ui/StandsOn.tsx) */
 .stands-room { display: grid; flex: 1 1 0; min-height: 12px; place-items: end center; container-type: size; }
+.stands-room > * { grid-area: 1 / 1; }
+/* the room he stands in front of: 16 under the words and 16 over the key he is on, and none where there is not the height for one, or where the page is a room already */
+.stands-booth { display: block; place-self: stretch; margin: 16px 0; }
+.stands-booth > .booth-rings { --at-y: calc(100% - 128px); --r1: 128px; --w2: 56px; --w3: 72px; }
+@container (max-height: 200px) { .stands-booth { display: none; } }
+[data-room] .stands-booth { display: none; }
 .stands-him { display: block; width: min(318px, 100cqw, (100cqh - 16px) * 0.977); min-height: 0; aspect-ratio: 420 / 429; transition: transform var(--let-go-ms) var(--let-go); }
 .stands-room:has(+ .key:is([data-down], [aria-busy="true"], [aria-disabled="true"])) > .stands-him { transform: translateY(3px); transition: none; }
 @container (max-height: 100px) { .stands-him { display: none; } }

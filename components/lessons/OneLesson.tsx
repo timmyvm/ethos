@@ -112,11 +112,12 @@ export function OneLesson({ id }: { id: string }) {
         /* all three are on it: it is the page, and there is nothing left to choose */
         <>
           {three ? <p className="lesson-said" data-look="lesson-number">{three.says[0].toUpperCase() + three.says.slice(1)}</p> : null}
-          <div className="lesson-whole"><Three rings={rings} ticked={three?.better} hue={skill.hue} size="var(--whole)" arriving={arriving} label={ringsLabel(view)} /></div>
+          <div className="lesson-whole booth" data-dark=""><span className="booth-rings" aria-hidden="true" /><Three rings={rings} ticked={three?.better} hue={skill.hue} size="var(--whole)" arriving={arriving} label={ringsLabel(view)} /></div>
         </>
       ) : (
         <>
-          <div className="lesson-top">
+          <div className="lesson-top booth" data-dark="">
+            <span className="booth-rings" aria-hidden="true" />
             {up ? <Three rings={rings} hue={skill.hue} size="var(--lesson-disc)" arriving={arriving} label={spine ? ringsLabel(view) : "Which of them are done isn’t known"} />
               : <Skeleton shape="disc" className="size-[var(--lesson-disc)] flex-none" />}
             <div className="min-w-0 flex-1">

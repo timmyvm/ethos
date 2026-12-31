@@ -4,8 +4,8 @@
  * The practice interview (#475, app/interview): a scene, played. lib/room-script.ts
  * holds what is said and components/room/RoomArt.tsx draws where.
  *
- *   door      the room in a frame, Demos on top of it, and one key
- *   scene     the frame has opened out to the whole phone. His lines stream into
+ *   door      the room behind its glass, what he wants said over it, and one key
+ *   scene     the glass has opened out to the whole phone. His lines stream into
  *             his bubble; your turns open the mic
  *   ending    Demos stands on the edge of the desk and says how it went, and the key
  *             under him is up from his first word: pressed, he stops and it goes
@@ -515,8 +515,7 @@ export function Room() {
       <div className="room-bar"><FlowBar onClose={() => leave()} label={ROOM_COPY.out} hidden={iosAsks} /></div>
 
       <div className="room-door" data-out={door ? undefined : ""} style={door || doorGoing ? undefined : { visibility: "hidden" }}>
-        <Bubble bare say={ROOM_COPY.guide} onTalk={setTalking} />
-        <div className="room-him"><Demos pose="hello" size="100%" talking={door && talking} arrive /></div>
+        <Bubble bare say={ROOM_COPY.guide} />
       </div>
       <div className="room-slot">
         <div ref={frame} className="room-window" aria-hidden={stage === "ending" ? undefined : true}>
@@ -526,8 +525,6 @@ export function Room() {
             guest={stage === "ending" ? <Demos pose="neutral" size="100%" talking={talking} arrive /> : undefined}
           />
         </div>
-        {/* beside the picture and over its edge: inside it, the picture's own colour showed round the corners */}
-        {door ? <i className="room-frame" aria-hidden="true" /> : null}
       </div>
       <div className="room-foot" data-out={door ? undefined : ""} style={door || doorGoing ? undefined : { visibility: "hidden" }}>
         <p className="tip" style={{ fontSize: 16, lineHeight: "23px", padding: "12px var(--gutter) 0" }}>{ROOM_COPY.quiet}</p>

@@ -31,7 +31,7 @@ export function LogEmpty({ title, body, pose, line = false, children }: { title:
           </div>
         </div>
       ) : words}
-      <StandsOn pose={pose}>{children}</StandsOn>
+      <StandsOn pose={pose} room={!line}>{children}</StandsOn>
     </div>
   );
 }

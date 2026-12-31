@@ -70,14 +70,17 @@ describe("the boss says what it asks, not its clocks", () => {
     for (const week of ["done", "beaten", "standing"] as const) expect(html(week, 621)).toMatch(/<span class="key boss-go" data-tone="plain"[^>]*>See how it went</);
     /* where nobody can say how it went he is asleep on it, resting till Monday: wide-eyed, he meant nothing */
     expect(html("done", 621)).toMatch(/data-pose="asleep"[\s\S]*data-tone="plain"[\s\S]*Done this week/);
-    /* the key is as wide when what is read arrives: while the recordings are read the score to beat keeps its place beside it. Once they are read and there is none, or they did not come, nothing is kept */
+    /* the key is as wide when what is read arrives: a score to beat that this phone knows of (lib/kept-count.ts) keeps its place beside it while it is read. For everybody else nothing is kept, from the server's own first frame, nor once they did not come: it was kept for everybody, and the page's one orange key jumped 106 to the left as Games woke */
     const cold = renderToStaticMarkup(createElement(BossKey, { topic: null, week: null, last: undefined, premium: null, arrive: false, waits: true })).replace(/<svg[\s\S]*?<\/svg>/g, "");
     expect(cold).toMatch(/<span class="boss-beat" aria-hidden="true"><\/span>/);
     /* and what he asks keeps its place unseen until the phone has said the week: Games is there at once, with no row of dots on it (scripts/check-held.mjs) */
     expect(cold).toMatch(/<span class="boss-ask" data-fit="l" style="visibility:hidden">/);
     expect(cold).not.toContain("skeleton");
     for (const known of [html(null, undefined), html("open", null)]) expect(known).not.toContain("boss-beat");
-    expect(readFileSync("app/games/page.tsx", "utf8")).toMatch(/waits=\{!spine && !spineFailed\}/);
+    const games = readFileSync("app/games/page.tsx", "utf8");
+    expect(games).toMatch(/waits=\{owed && !spine && !spineFailed\}/);
+    expect(games).toMatch(/const \[owed, setOwed\] = useState\(false\);/);
+    expect(games).toMatch(/setOwed\(keptBoss\(phoneAccount\(\)\)\);/);
   });
 
   /* The stakes, and the boss's own clock is nobody's to see before Start (#486): he had a stopwatch in his paw on both. */
@@ -104,13 +107,24 @@ describe("the boss says what it asks, not its clocks", () => {
     for (const src of [first, readFileSync("components/games/BossKey.tsx", "utf8")]) { expect(src).toContain('"focused"'); expect(src).not.toMatch(/"clock"/); }
   });
 
-  /* He scowled once and was never seen again. */
-  it("is there on the reading, on the key, and goes on to the recorder as he is", () => {
-    expect(reading).toMatch(/<StandsOn pose="focused"><Go key="ready" onClick=\{takeTheFloor\}>/);
+  /* A minute and a half is the longest anybody looks at one screen in the app, and it was a white page of bullets, with the clock the
+     smallest and greyest thing on it and him 108 wide on the key though nothing had happened. */
+  it("is an instrument while they read: one booth with the clock and his points numbered in it, and he has gone with his room", () => {
+    expect(reading).toMatch(/<div className="read-booth booth" data-dark="">/);
+    expect(reading).toMatch(/<ol className="facts">[\s\S]*topic\.told\.map\(\(t, i\) => <li [^\n]*<b className="fig rise" aria-hidden="true">\{i \+ 1\}<\/b>/);
+    expect(reading).not.toMatch(/Demos|StandsOn|pose=/);
+    expect(reading).toMatch(/<Go key="ready" onClick=\{takeTheFloor\}>/);
     expect(page).toMatch(/gone\.current = true;\s*crossTo\("\/rep"\);\s*router\.push\(repHref\(\{ boss: topic\.id \}\)\);/);
   });
+  it("is all on the phone at once, because there is a clock on it: every size it can be set at is there, each smaller than the last, and none under 15", () => {
+    const css = readFileSync("app/look/games.css", "utf8"), least = Number(/const LEAST = (\d+);/.exec(page)![1]);
+    const sizes = [/\n\.boss-reads \{ --read: (\d+)px;/.exec(css)![1], ...Array.from({ length: least }, (_, i) => new RegExp(`\\.boss-reads\\[data-step="${i + 1}"\\] \\{ --read: (\\d+)px;`).exec(css)?.[1])].map(Number);
+    expect(sizes).toHaveLength(least + 1);
+    for (const [i, px] of sizes.entries()) { expect(px, `step ${i}`).toBeGreaterThanOrEqual(15); if (i) expect(px, `step ${i}`).toBeLessThan(sizes[i - 1]); }
+    expect(page).toMatch(/if \(facts\.scrollHeight <= facts\.clientHeight \+ 1\) return;/);
+  });
 
-  /* Its picture was the watch he used to hold: over the Log's list, and on Today's row, which has him twice already and now has none. What Premium gives is a crate of names, with no pictures on it. */
+  /* Its picture was the watch he used to hold: over the Log's list, and on Today's row, which has him twice already and now has none. What Premium gives is a crate with the thing itself on each sleeve, and he is on none of them: his is his points, standing in his room. */
   it("has his own face for its picture where it has one, and never a clock", () => {
     expect(readFileSync("components/log/GamesList.tsx", "utf8")).toMatch(/art\.boss\b/);
     const art = readFileSync("components/press/art.tsx", "utf8");

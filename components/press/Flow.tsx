@@ -46,7 +46,7 @@ export function FlowBar({ onBack, onClose, label, progress, progressLabel = "How
   return (
     <div ref={el} data-under={under ? "" : undefined} className="flow-bar flex items-center" style={{ position: "relative", zIndex: 2, flex: "none", gap: 18, justifyContent: "space-between", padding: `${TOP} var(--side, var(--gutter)) 0`, minHeight: 44, boxSizing: "content-box", borderBottom: `2px solid ${under ? "var(--edge)" : "transparent"}`, marginBottom: -2 }}>
       {out ? <button type="button" className="ico" aria-label={label ?? (onBack ? "Back" : "Leave")} onClick={out} inert={hidden || undefined} style={{ visibility: hidden ? "hidden" : undefined }}>{onBack ? <BackIcon /> : <CloseIcon />}</button> : <span style={{ width: 22, height: 44 }} />}
-      {progress === undefined ? null : <div className="flex-1"><Line height={26} dot={3.5} bars={SENTENCE} to={Math.max(1, Math.round(Math.min(1, progress) * SLOTS))} progress={progress} label={progressLabel} /></div>}
+      {progress === undefined ? null : <div className="flex-1"><Line height={26} dot={4} bars={SENTENCE} to={Math.max(1, Math.round(Math.min(1, progress) * SLOTS))} progress={progress} label={progressLabel} /></div>}
       {children}
     </div>
   );

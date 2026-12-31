@@ -1,9 +1,9 @@
-import { BAND, PER_RECORD, grooveOf, seeded, type Groove, type Hue } from "@/lib/record";
+import { BAND, grooveOf, seeded, type Groove, type Hue } from "@/lib/record";
 
 /**
- * What About shows people: one recording, and the forty four before it. All of
- * it is acted, and the page says so. It is in the shape a real one is kept in,
- * so it is drawn by the real parts and not by pictures of them.
+ * What About shows people: one recording, a record that is well on its way, and a tail of
+ * days in a row. All of it is acted, and the page says so. It is in the shape a real one is
+ * kept in, so it is drawn by the app's own parts and not by pictures of them.
  */
 
 /** One recording: when they said um, where they went quiet, and how loud each forty eighth of it was, 0 to 100 (lib/envelope.ts keeps the same). */
@@ -18,13 +18,17 @@ export const TAKE = {
 export const VOICE: readonly number[] = TAKE.loud.map((v) => v / 100);
 /** the slots of the line its ums fall in */
 export const UM_SLOTS: readonly number[] = TAKE.ums.map((u) => Math.floor((u / TAKE.seconds) * TAKE.loud.length));
+/** and the slot each of its pauses begins in: there are dots on the line for as long as one lasts */
+export const QUIET_SLOTS: readonly number[] = TAKE.loud.flatMap((v, i) => (!v && TAKE.loud[i - 1] ? [i] : []));
 
-const HUES: readonly Hue[] = ["pink", "blue", "amber", "teal", "violet"];
-/** A record of them, nine of each skill, with fewer ums in it as it goes. The first is the one on the line above it. */
+/** How many are on the record that is on: nine for each of three skills, and the first for the fourth. So the newest is the one ring there is in its colour, and its breaks and its white marks can be counted. */
+export const ON_IT = 28;
+const HUES: readonly Hue[] = ["pink", "blue", "amber", "violet"];
+/** They were made nine for a skill, with fewer ums in them as they go. The last one is the recording the page has just shown as a line. */
 export function aRecord(): Groove[] {
-  return Array.from({ length: PER_RECORD }, (_, i) => {
+  return Array.from({ length: ON_IT }, (_, i) => {
     const hue = HUES[Math.floor(i / BAND)];
-    if (!i) return grooveOf({ seconds: TAKE.seconds, ums: TAKE.ums, pauses: TAKE.quiet.map(([a, b]) => ({ t: a, len: b - a })), loud: VOICE }, i, hue);
+    if (i === ON_IT - 1) return grooveOf({ seconds: TAKE.seconds, ums: TAKE.ums, pauses: TAKE.quiet.map(([a, b]) => ({ t: a, len: b - a })), loud: VOICE }, 0, hue);
     const r = seeded(i + 5);
     const seconds = 42 + r() * 40;
     const phrases = 3 + Math.floor(r() * 3);
@@ -33,3 +37,6 @@ export function aRecord(): Groove[] {
     return grooveOf({ seconds, pauses, ums }, i + 101, hue);
   });
 }
+
+/** Days in a row: three bands of four weeks on his tail, and the stripes since. */
+export const DAYS = 100;

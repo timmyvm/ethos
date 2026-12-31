@@ -5,8 +5,10 @@ import { Chevron } from "@/components/press/icons";
 import { Key, KeyLink } from "@/components/press/Key";
 import { SheetPage } from "@/components/ui/SheetPage";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { resting } from "@/lib/account-gate";
 import { earnedLine, type Achievement } from "@/lib/achievements";
 import { withFrom } from "@/lib/back-from";
+import { dayKey } from "@/lib/days";
 import { haptic } from "@/lib/haptics";
 import { canDeliver, claimBadge, owedBadge, seenBadges } from "@/lib/owed-once";
 import { playSound } from "@/lib/sound";
@@ -26,12 +28,19 @@ const ONE_LINE = 13;
  * One this phone has not shown them yet is at the front, and lands when it is in front of
  * them, on its own sound, once (lib/owed-once.ts). A phone that could not sound it or be
  * felt shows it as it is, and it stays owed.
+ *
+ * In the visit in which the support line came up for what they said (lib/account-gate.ts
+ * `resting`) nothing is cheered: what that recording won is not on the shelf, nothing lands,
+ * and it stays owed for another day. Behind the heading all of them are there as ever, so the
+ * heading says no count that the shelf does not have.
  */
 export function Earned({ all, onOpen, onAll }: { all: readonly Achievement[]; onOpen: (a: Achievement) => void; onAll: () => void }) {
-  const ids = all.filter((a) => a.earned).map((a) => a.id);
-  const key = ids.join();
+  const [quiet] = useState(resting);
   const [seen] = useState(seenBadges);
-  const fresh = seen ? (ids.find((id) => !seen.includes(id)) ?? null) : null;
+  const kept = quiet ? all.filter((a) => a.won && isNew(a.won.at, a.id, seen)) : [];
+  const ids = all.filter((a) => a.earned && !kept.includes(a)).map((a) => a.id);
+  const key = ids.join();
+  const fresh = seen && !quiet ? (ids.find((id) => !seen.includes(id)) ?? null) : null;
   const [here, setHere] = useState<"waits" | "lands" | "is">(() => (fresh && canDeliver() ? "waits" : "is"));
   const mark = useRef<HTMLUListElement>(null);
   useEffect(() => { owedBadge(ids); /* the set is the key */ /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [key]);
@@ -50,12 +59,12 @@ export function Earned({ all, onOpen, onAll }: { all: readonly Achievement[]; on
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fresh, key, here]);
 
-  const have = earnedFirst(all, fresh);
+  const have = earnedFirst(all, fresh).filter((a) => !kept.includes(a));
   const [next] = stillToCome(all);
   return (
     <section aria-labelledby="earned" className="mt-8" data-look="you-earned">
       <h2 id="earned" className="section-head">
-        <button type="button" className="go-row" aria-haspopup="dialog" data-look="you-all" aria-label={`Earned, ${have.length} of ${all.length}`} onClick={onAll}><span className="min-w-0 flex-1">Earned<span className="section-head-count">{have.length} of {all.length}</span></span><Chevron className="flex-none" /></button>
+        <button type="button" className="go-row" aria-haspopup="dialog" data-look="you-all" aria-label={kept.length ? "Earned" : `Earned, ${have.length} of ${all.length}`} onClick={onAll}><span className="min-w-0 flex-1">Earned{kept.length ? null : <span className="section-head-count">{have.length} of {all.length}</span>}</span><Chevron className="flex-none" /></button>
       </h2>
       {/* it goes along under a thumb, so the tabs stay where they are (components/TabSwipe.tsx) */}
       <ul ref={mark} role="list" className="you-shelf" data-no-swipe="">
@@ -65,6 +74,9 @@ export function Earned({ all, onOpen, onAll }: { all: readonly Achievement[]; on
     </section>
   );
 }
+
+/** Whether one may be what a recording of this visit won: today's, or one this phone has not shown them. */
+const isNew = (at: string, id: string, seen: readonly string[] | null) => dayKey(new Date(at)) === dayKey(new Date()) || (seen !== null && !seen.includes(id));
 
 /** One they have: its disc, its name, and the day they got it. */
 function Won({ a, here = "is", at = false, onOpen }: { a: Achievement; here?: "waits" | "lands" | "is"; /** the one they were just looking at */ at?: boolean; onOpen: (a: Achievement) => void }) {
@@ -144,7 +156,8 @@ export function EarnedSheet({ all, one, here, wayTo, onOne, onAll, onClose }: {
   const way = of.won ? heard : <KeyLink href={wayTo(of)}>{practiseLabel(of.skill)}</KeyLink>;
   return (
     <SheetPage id={of.id} look="earned-sheet" label={of.name} title={of.name} say={of.name} onClose={onClose} foot={way || back ? <>{way}{back}</> : undefined}>
-      <span className={`you-close-up ${of.earned ? "land" : "you-not"}`} aria-hidden="true">{EARNED[of.id]}</span>
+      {/* it lands, as something that is theirs; but not in a visit in which nothing is cheered */}
+      <span className={`you-close-up ${!of.earned ? "you-not" : resting() ? "" : "land"}`} aria-hidden="true">{EARNED[of.id]}</span>
       <p className="text-lead text-balance">{of.won ? `${earnedLine(of.id, of.won)}.` : `${of.requirement}.`}</p>
       {of.won ? null : of.sofar ? <p className="mt-1 text-body text-ink-2">{of.sofar}.</p> : null}
     </SheetPage>

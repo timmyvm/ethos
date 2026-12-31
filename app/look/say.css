@@ -210,6 +210,29 @@
 .room-fact > .pane::before { content: attr(data-figure); font: 800 var(--figure, 44px)/1 var(--font-lexend), system-ui, sans-serif; letter-spacing: 0.02em; }
 .room-fact > .pane::after { content: attr(data-is); font: 600 13px/16px var(--font-lexend), system-ui, sans-serif; text-transform: lowercase; color: var(--ink-2); }
 @container (max-height: 700px) { .room-fact { --figure: 32px; } .room-fact > .pane { padding: 9px 12px; } }
+/* In a window wider than a phone the room is the window, as every other game's is, and what comes up at the foot of it keeps to the page's column. He is drawn as big as leaves two lines of his whole over his head, wherever the mouse has him (`--say` is their size, `--over` how far down that puts the top of it), and the pen whole under his hands. Once he has said his last the room draws back (`--back`), so that he and Demos are both in it over what Demos says, and never so far that the wall and the desk stop short of the window (they are 6.3 of the stage across). */
+@media (min-width: 481px) {
+  .flow.room { overflow: visible clip; }
+  /* the wall is drawn as far as the widest window (components/room/art/Scene.tsx), so a low frame has all of him and the pen in it and more of the wall; and one with no room for all of him has his face */
+  .room[data-stage="door"] .room-window [data-room-stage] { --room-w: max(56.25cqh, min(100cqw, 78cqh), 240px); translate: 0 max(0px, 14px - 50cqh + 28.5% + min(var(--room-w) * 0.0644, (var(--room-w) * 1.77778 - 100cqh) / 2)); }
+  .room:not([data-stage="door"]) .room-window { left: calc(50% - 50vw); right: calc(50% - 50vw); }
+  .room:not([data-stage="door"]) .room-window [data-room-stage] { --room-w: min(64cqh, 122cqw); --say: clamp(16px, 3cqh, 28px); --over: calc(var(--say) * 2.64 + 74px + var(--room-w) * 0.045); top: calc(var(--over) + var(--room-w) * 0.4978); transition-property: translate, scale; }
+  .room[data-stage="scene"] .room-window [data-room-stage] { translate: none; }
+  .room[data-stage="ending"] .room-window [data-room-stage] { --back: clamp(tan(atan2(100vw, var(--room-w) * 6.2)), tan(atan2(100cqh - var(--panel) - 40px, var(--room-w) * 0.7751)), 1); scale: var(--back); translate: calc((var(--back) - 1) * 50%) min(0px, 100cqh - var(--panel) - 16px - var(--over) - var(--room-w) * 0.4978 - (0.5 - 0.344 * var(--back)) * 100%); }
+  .room-bubble { max-width: 14.4em; font-size: var(--say); }
+  .room-panel { left: 50%; right: auto; width: min(100vw, 560px); margin-left: calc(min(100vw, 560px) / -2); }
+  .room-panel:not(.booth) { border-top: 0; border-radius: 28px 28px 0 0; }
+}
+
+/* ------------------------------------------------ on anything wider than a phone */
+@media (min-width: 481px) {
+  /* the rule over the list's key is as wide as the page, as every other foot's is (app/globals.css, the area `computer`) */
+  .say-foot[data-under]::before { left: -100vw; right: -100vw; }
+  /* and the one over the verdict's key is as clear of it, and the one what has gone up goes under is as wide */
+  .hq-went > .key:not([data-tone="quiet"]) { margin-top: 12px; }
+  .hq-went > .flow-stands-words[data-over] { border-top-color: transparent; }
+  .hq-went:has(> .flow-stands-words[data-over])::after { content: ""; z-index: 1; order: -1; flex: none; height: 1px; margin: 0 calc(50% - 50vw) -1px; background: var(--edge); }
+}
 
 /* ----------------------------------------------------------- on a computer */
 /* The booth is as wide as the room there (app/look/recorder.css), and so is what is in it. */

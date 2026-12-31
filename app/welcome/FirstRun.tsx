@@ -34,6 +34,7 @@ import { HisBooth, leaveBooth } from "@/components/auth/HisBooth";
 import { Sentences } from "@/components/auth/Sentences";
 import { art } from "@/components/press/art";
 import { arriveStep, crossTo, leaveAt, leaveFoot } from "@/components/press/carry";
+import { still } from "@/components/press/still";
 import { Choices, type Option } from "@/components/press/Choices";
 import { Flow } from "@/components/press/Flow";
 import { Walk, type WalkStep } from "@/components/press/Walk";
@@ -267,6 +268,8 @@ export function FirstRun() {
   useEffect(() => () => window.clearTimeout(later.current), []);
   const leave = (then: () => void) => {
     keyed.current ||= !!document.activeElement?.matches(":focus-visible");
+    /* with less motion the next one is there at once: this one is not emptied first */
+    if (still()) return then();
     setGoing(true);
     /* the second half of a double tap is the same leaving: a link hears it, grey or not */
     window.clearTimeout(later.current);

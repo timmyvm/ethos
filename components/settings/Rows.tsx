@@ -103,9 +103,10 @@ export function InfoRow({ label, value, note }: { label: ReactNode; value?: Reac
  * sentence for somebody who hears it on its own ("Download your data"). While it
  * works it is down with three dots. What came of it is said in the row's second line
  * (`note`), where the eye already is; what went wrong (`wrong`) is said there in red,
- * and the key says "Try again". Where it worked the key turns over to `done` for a moment,
- * down, and back. It is as wide from the start as the widest thing it will ever say (`or`),
- * so nothing beside it moves.
+ * and the key says "Try again", so a sentence that ends by saying it too leaves that to
+ * the key. Where it worked the key turns over to `done` for a moment, down, and back. It is
+ * as wide from the start as the widest thing it will ever say (`or`), so nothing beside it
+ * moves.
  */
 export function KeyRow({ label, note, value, action, or, name, onClick, busy = false, disabled = false, said = false, wrong, done }: {
   label: ReactNode;
@@ -127,7 +128,7 @@ export function KeyRow({ label, note, value, action, or, name, onClick, busy = f
 }) {
   return (
     <div className="go-row">
-      <Words label={label} value={value} note={wrong ? <span role="alert" className="text-bad-ink">{wrong}</span> : note ? (said ? <span role="status">{note}</span> : note) : undefined} />
+      <Words label={label} value={value} note={wrong ? <span role="alert" className="text-bad-ink">{wrong.replace(/\s+Try again\.$/, "")}</span> : note ? (said ? <span role="status">{note}</span> : note) : undefined} />
       <Key tone="plain" size="s" or={or ?? (wrong === undefined ? undefined : AGAIN)} busy={busy} disabled={disabled || !!done} wants={done ?? undefined} data-did={done ? "" : undefined} aria-label={done ? done : wrong ? `${name ?? action}, try again` : name} onClick={onClick} className="flex-none">{wrong ? AGAIN : action}</Key>
     </div>
   );

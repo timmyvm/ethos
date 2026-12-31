@@ -33,7 +33,7 @@ export function Panel({ set, w, h }: Placed) {
   return (
     <div className="panel" data-green={green ? "" : undefined}>
       <svg className="panel-draws" width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden="true">{p.pane.w ? <Window {...p.pane} /> : null}</svg>
-      <div className="panel-clock" style={{ left: x - r, top: y - r, width: r * 2, height: r * 2 }}>
+      <div className="panel-clock" data-lands="clock" style={{ left: x - r, top: y - r, width: r * 2, height: r * 2 }}>
         <Face />
         <div ref={hand} className="panel-hand"><svg viewBox="-50 -50 100 100" aria-hidden="true"><path d="M0 9V-29" stroke="#22283a" strokeWidth="7" strokeLinecap="round" /></svg></div>
         <svg viewBox="-50 -50 100 100" aria-hidden="true"><circle r="6" fill="#22283a" /></svg>
@@ -41,8 +41,8 @@ export function Panel({ set, w, h }: Placed) {
       {p.people ? (
         <svg className="panel-draws" width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
           {/* their own picture is where she sits, while the camera is on */}
-          <g transform={`translate(${62 * k} ${h}) scale(${k})`}>{set.seen ? null : <Bun looks={she} />}</g>
-          <g transform={`translate(${w - 60 * k} ${h}) scale(${k})`}><Broad looks={he} /></g>
+          <g data-lands="bun" transform={`translate(${62 * k} ${h}) scale(${k})`}>{set.seen ? null : <Bun looks={she} />}</g>
+          <g data-lands="broad" transform={`translate(${w - 60 * k} ${h}) scale(${k})`}><Broad looks={he} /></g>
         </svg>
       ) : null}
       <span className="panel-him" data-him="" style={his}><Demos pose={set.state === "ready" || set.cutIn ? "attable" : "attablelistens"} talking={set.talking} level={set.voice} size="100%" /></span>
@@ -69,7 +69,7 @@ const CardFace = () => (
 function Window({ x, y, w, h }: { x: number; y: number; w: number; h: number }) {
   const f = 8, bar = 8, pw = (w - f * 2 - bar) / 2, a = (h - f * 2 - bar) * 0.45, b = h - f * 2 - bar - a;
   return (
-    <g transform={`translate(${x} ${y})`}>
+    <g data-lands="window" transform={`translate(${x} ${y})`}>
       <path d={`M0 5Q0 0 5 0H${w - 5}Q${w} 0 ${w} 5V${h}H0Z`} fill="#333c4f" />
       {[[f, f, a], [f + pw + bar, f, a], [f, f + a + bar, b], [f + pw + bar, f + a + bar, b]].map(([px, py, ph]) => <path key={`${px} ${py}`} d={`M${px} ${py}h${pw}v${ph}h${-pw}Z`} fill={PALE} />)}
       {/* the light in two of them, the one way */}

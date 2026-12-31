@@ -6,11 +6,16 @@
  * each is ticked with what they said that did it. Then it is said what it came to, the list sorts itself,
  * and what they left out is first. A phone too short for him at his size has the points and the list.
  *
+ * One they beat is gold the moment it is said, and not only when they come back to it: the gold of his
+ * own room (app/boss/page.tsx) comes from where he sits down, and the points they got stand up in it.
+ * One he won stays in the booth's ink, and so does one with words in it that the support line came up for,
+ * which is never `beaten`.
+ *
  * Every other game's end is components/result/Round.tsx. What it came to is lib/result-boss.ts, and
  * the line under it lib/boss-page.ts.
  */
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { AiReport } from "@/components/AiReport";
 import { BossPoints } from "@/components/games/BossPoints";
 import { BossRow } from "@/components/games/BossRow";
@@ -106,6 +111,10 @@ export function BossRound({ topic, fight, of, listed, index, last, beaten, repId
   }, [down, told, listed]);
 
   const checked = fight !== null;
+  /** he is taken, and it has just been said */
+  const taken = beaten && told;
+  /* On one they beat he is a size up, and only then do the words under him give way to it. */
+  const tall = !checked ? "min(300px, 44cqh)" : beaten ? (down > 1 ? "134px" : "clamp(134px, 20cqh, 172px)") : down > 1 ? "120px" : "clamp(120px, 19cqh, 150px)";
   /* one truth, in the words Games, his own page and the Log have for it: every point, or a score over the last one. Where nobody could check them that comes first, and what the score did is the line under it. */
   const verdict = checked ? bossCameTo({ beaten, all: fight.covered === fight.points.length }) : bossVerdict({ beaten, checked });
   const line = wentLine({ covered: fight?.covered ?? null, of, index, last, beaten });
@@ -113,16 +122,18 @@ export function BossRound({ topic, fight, of, listed, index, last, beaten, repId
   const leave = () => { leaveAt("line", him.current?.querySelector<HTMLElement>(".bout-dots") ?? null); go.onClick(); };
   return (
     <>
-      <div data-round={beaten ? "won" : "lost"} data-boss="" data-step-down={down || undefined} className="bout" style={{ paddingTop: TOP }}>
+      <div data-round={beaten ? "won" : "lost"} data-boss="" data-taken={taken ? "" : undefined} data-step-down={down || undefined} className="bout" style={{ paddingTop: TOP }}>
         <p className="sr-only" role="status">{told ? `${topic}. ${verdict}. ${line}` : ""}</p>
         <h1 ref={head} tabIndex={-1} className="round-title outline-none!">
-          {told || !checked ? <span key="told" className={told && checked && !hurried ? "land" : ""} data-won={beaten && checked ? "" : undefined}>{verdict}</span> : <span key="count"><span className="figures-fixed">{stood}</span> of {of} points</span>}
+          {told || !checked ? <span key="told" className={told && checked && !hurried ? "land" : ""}>{verdict}</span> : <span key="count"><span className="figures-fixed">{stood}</span> of {of} points</span>}
         </h1>
         <p className={`round-counts ${lined && !hurried ? "rise" : ""}`} style={{ visibility: lined ? undefined : "hidden" }}>{line}</p>
         {/* From the wait to the score they are in one room: its edges set out from where the wait's booth stood, and the score's from where this one does. */}
         <Booth className="bout-booth" rings={!checked}>
+          {/* over the booth's ink and never in place of it: the score's booth sets out from this one, and that is ink */}
+          {beaten ? <span aria-hidden="true" className="bout-gold" style={{ "--of": of || 1, "--at": besideOf(show.on[all], of), "--tall": tall } as CSSProperties}><span className="booth-rings" /></span> : null}
           <div ref={him} className="bout-floor">
-            <BossRow of={checked ? of : 0} up={[...up]} at={besideOf(show.on[stood], of)} pose={!checked ? "neutral" : !told ? "focused" : beaten ? "beaten" : "smug"} tall={!checked ? "min(300px, 44cqh)" : down > 1 ? "120px" : "clamp(120px, 19cqh, 150px)"} felt={!hurried} />
+            <BossRow of={checked ? of : 0} up={[...up]} at={besideOf(show.on[stood], of)} pose={taken ? "beaten" : !checked ? "neutral" : told ? "smug" : "focused"} tall={tall} felt={!hurried} />
           </div>
         </Booth>
         {listed ? (

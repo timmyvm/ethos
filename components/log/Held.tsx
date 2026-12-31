@@ -75,7 +75,7 @@ function HeldSheet({ take, state, send, onSend, onDelete, onClose }: { take: Wai
   );
 }
 
-/** Its sound, off the phone itself, so it can be heard with no signal. */
+/** Its sound, off the phone itself, so it can be heard with no signal: in the booth a phrase is heard in (components/say/SwapSheet.tsx, app/look/say.css), its line across all of it. */
 function Hear({ take }: { take: WaitingTake }) {
   const [sound, setSound] = useState<WaitingSound | null | undefined>(undefined);
   useEffect(() => {
@@ -85,7 +85,7 @@ function Hear({ take }: { take: WaitingTake }) {
   }, [take.id, take.seconds]);
   const playable = useRecording(sound === undefined ? null : sound?.url ?? null, take.seconds ?? 1);
   if (sound === null) return null;
-  return <Player className="mt-5" sound={playable} title="Your recording" bars={sound?.bars} length={take.seconds !== null} />;
+  return <div className="say-both booth mt-5" data-dark=""><Player sound={playable} title="Your recording" bars={sound?.bars} length={take.seconds !== null} /></div>;
 }
 
 function Send({ state, send, onSend, onClose }: { state: WaitingState; send: string | null; onSend: () => void; onClose: () => void }) {

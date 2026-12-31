@@ -23,7 +23,7 @@ import { PutYourName } from "@/components/account/PutYourName";
 import { BossRound } from "@/components/games/BossRound";
 import type { PaywallAsk } from "@/components/Paywall";
 import { PresenceCard } from "@/components/PresenceCard";
-import { arriveStep, crossTo, leaveFoot, leaveStep, type Stays } from "@/components/press/carry";
+import { arriveStep, crossTo, leaveStep, type Stays } from "@/components/press/carry";
 import { Flow, Foot, Go, TOP } from "@/components/press/Flow";
 import { Key } from "@/components/press/Key";
 import { hushFloor } from "@/components/press/playing";
@@ -110,8 +110,8 @@ import { useOnSale } from "@/lib/use-on-sale";
 import { walked, wayOn, type Does } from "@/lib/way-on";
 
 const NONE: readonly number[] = [];
-/** What is on a screen goes, and the next one comes (components/press/Flow.tsx `data-going`). */
-const GOES_MS = 190;
+/** What is on a screen goes, all but the booth it stood in, and the next one comes (components/press/Flow.tsx `data-going`; app/look/result.css, `--goes-ms`). */
+const GOES_MS = 110;
 /** The screens he is on, from their first frame. He is at moments, and not on every one (DESIGN.md, section 6): not on the score, which is an instrument, nor on what he heard, nor behind the record, where he was no bigger than a sticker. */
 const HIS: readonly Beat[] = ["felt", "round", "match", "stripe", "save", "reminder"];
 /** How long a key waits for what is read back with this one in: the recordings on the record, or the days in a row. After this it goes on with what there is. */
@@ -394,15 +394,17 @@ export function Results(p: ResultsProps) {
   useEffect(() => () => window.clearTimeout(timer.current), []);
   /** Nothing of theirs sounds, and nothing is about to: between two of their ums there is no sound to stop, only the next one on its way. */
   const quiet = () => { ums.stop(); hushFloor(); };
-  /** What is here goes, and then `next`. The key stays down through it. He stays as well where the next screen has him on it (`stays`), and walks there; where it has not, he goes with the rest of this one. */
+  /** What is here goes, and then `next`. The key stays down through it, and the booth stays where it is, with nothing in it, until the next one's sets out from there. He stays as well where the next screen has him on it (`stays`), and walks there; where it has not, he goes with the rest of this one. */
   const turn = (next: () => void, stays: Stays | null = "him") => {
     quiet();
     silenceAll();
     if (still()) return next();
-    if (stays) leaveStep(flow.current, stays); else leaveFoot(flow.current);
+    leaveStep(flow.current, stays, true);
     setGoing(stays ?? "");
     timer.current = window.setTimeout(() => { next(); setGoing(null); }, GOES_MS);
   };
+  /** The recorder again, on this same page, is one of these like any other: its booth sets out from where this one's is (app/rep/page.tsx). */
+  const again = () => turn(p.onRetake, null);
   /** All that was counted comes up over this one. The recording goes on if it is sounding, because its words light there as they are said and its record stops it. The ums going by do not, and nor does the one without its um: nothing there could stop them. */
   const pull = (at: "top" | "said") => { ums.stop(); if (take.ref.current?.paused !== false) hushFloor(); setSheet(at); };
   const on = beat ?? step;
@@ -458,11 +460,9 @@ export function Results(p: ResultsProps) {
   const go = (href: string) => {
     if (out.current.gone) return;
     out.current.gone = true;
-    /* He is down behind that record, where nobody has seen him, so no face of his goes home: with one, Today has him up for a moment as it comes (components/home/Today.tsx `along`). */
-    flow.current?.querySelector('[data-him="down"] > .rc-him > .demos')?.removeAttribute("data-pose");
     /* from the record it is one move, because that is Today's; from any other of these there is nothing blank on the way */
     if (href === "/") crossTo("/");
-    if (sameRepScreen(href, searchParams)) return p.onRetake();
+    if (sameRepScreen(href, searchParams)) return again();
     /* It takes the place of the recorder it was on, so the phone's own back never opens the microphone of something that is finished. */
     if (backRetraces(href)) goBack(); else router.replace(href);
   };
@@ -500,7 +500,7 @@ export function Results(p: ResultsProps) {
     quiet();
     if (does.do === "premium") return game ? p.onUpgrade(premiumAsk(game, new Date())) : undefined;
     silenceAll();
-    if (does.do === "again") return p.onRetake();
+    if (does.do === "again") return again();
     if (does.do === "go") return go(does.href);
     /* Another round (F6a, M7): the same game at the same level, a question not answered lately. */
     if (!game) return;
@@ -549,7 +549,7 @@ export function Results(p: ResultsProps) {
   useEffect(() => { if (on === "groove" || on === "name") spendFresh(); }, [on]);
   /* a best is worth showing to somebody: the record it is on and the score, on a phone that can hand a picture over */
   const index = result.ethosIndex;
-  const sendBest = useSendIt(best && record && index !== null && !heavy ? () => aBest({ grooves: record.grooves, golds: record.golds.length, index, recordings: record.recordings }) : null);
+  const sendBest = useSendIt(best && record && index !== null && !heavy ? () => aBest({ grooves: record.grooves, golds: record.golds.length, index, before: bestBefore, recordings: record.recordings }) : null);
   const sendTail = useSendIt(owed && owed.to >= TAIL_FROM && !heavy ? () => aTail({ days: owed.to }) : null);
   /* settled as the screen comes: words that turned up under the key later would push it */
   const [offers, setOffers] = useState(false);
@@ -610,7 +610,7 @@ export function Results(p: ResultsProps) {
           : p.support ? <div key="hush" className="flex-1" />
           : <Score key="score" view={view} bars={bars} places={heavy ? NONE : places} quiets={quiets} clips={clips} take={take} ums={ums} said={said} gold={p.gold} seconds={metrics.durationS} reads={scorable && !heavy && !facts.round} plain={heavy} name={name}
               win={heavy ? { stars: 0 } : { stars: scorable ? metrics.stars : 0, best: scorable && !!best }}
-              usual={heavy ? null : heldAgainst} best={heavy ? null : bestBefore}
+              usual={heavy ? null : heldAgainst} best={heavy ? null : bestBefore} settled={p.settled || gaveUp}
               busy={!!waiting} go={goes}
               under={heavy ? null : !scorable ? alone : <Under><Door key="door" data-glance-door="" aria-haspopup="dialog" onClick={() => pull("top")}>{sheetName(result.ethosIndex)}</Door>{aside}</Under>} />}
       </Flow>

@@ -9,6 +9,9 @@
  *
  * Memory only, one place per tab. Tapping the tab you are on is the
  * other half of the convention: it goes to the top, and forgets.
+ *
+ * The Log has one more: the month it was turned to. Somebody reading three
+ * recordings from December came back to January after each of them.
  */
 
 import { TAB_HREFS } from "./tabs";
@@ -34,12 +37,27 @@ export function tabPlace(path: string, canScrollTo: number = Number.POSITIVE_INF
   return y > 0 && y <= canScrollTo + 1 ? y : 0;
 }
 
+/** The month the Log was turned to, and whose it was with what was newest on it: once either is another, they have come to see this month. */
+let turned: { of: string; year: number; month: number } | null = null;
+
+/** The Log is at this month (components/log/LogCalendar.tsx); null is this one, which is where it opens anyway. */
+export function turnLog(of: string, to: { year: number; month: number } | null): void {
+  turned = to && { of, year: to.year, month: to.month };
+}
+
+/** The month it was left at, or null for this one. */
+export function logTurnedTo(of: string): { year: number; month: number } | null {
+  return turned?.of === of ? { year: turned.year, month: turned.month } : null;
+}
+
 /** The tab was sent to its top (a tap on the tab you are on): it has no place to come back to. */
 export function forgetTab(path: string): void {
   places.delete(path);
+  if (path === "/history") turned = null;
 }
 
 /** Tests only. */
 export function resetTabPlaces(): void {
   places.clear();
+  turned = null;
 }

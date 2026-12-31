@@ -7,7 +7,7 @@ import { lifeOf, type Filed } from "./life";
 import { skillRows as resultRows } from "./numbers";
 import { computeMetrics } from "./metrics";
 import { BAND_WORD, bandOf } from "./dimension-rows";
-import { FIVE, JUDGED, LINE_BARS, ROW_BARS, WORTH, bandIn, barsOf, countIn, countThen, lessonNext, placed, placesOf, practiseHref, practiseLabel, printed, readingOf, saysOf, sinceDayOne, skillLine, skillRows, waysOf } from "./trait-sheet";
+import { FIVE, JUDGED, LINE_BARS, ROW_BARS, WORTH, bandIn, barsOf, betterIs, countIn, countThen, figureOf, gained, lessonNext, placed, placesOf, practiseHref, practiseLabel, printed, readingOf, saysOf, sinceDayOne, skillLine, skillRows, tallerIs, unitOf, waysOf } from "./trait-sheet";
 
 const SAID = "The best part of my week was a long walk by the river with my sister after work on Friday, talking about nothing much.";
 let made = 0;
@@ -130,6 +130,18 @@ describe("which way it has gone since day one", () => {
     expect(skillRows(["repairs"], [then, now], then)[0]).toMatchObject({ better: null, since: null });
     expect(skillRows(["repairs"], [first, now], first)[0].better).toMatch(/^Down from .* on day 1$/);
   });
+  /* on the sheet it is a figure, in green, across from the number: what anybody gets who takes the one that is printed from the other */
+  it("is a figure too, off the two numbers as they are printed, and nothing where it is no better", () => {
+    expect(gained("fillers", 2.8, 9.3)).toBe("\u22126.5");
+    expect(gained("fillers", 0.84, 14.4)).toBe("\u221213");
+    expect(gained("pause", 1.8, 1)).toBe("+0.8");
+    expect(gained("range", 62.4, 51.7)).toBe("+10");
+    expect(gained("pace", 150, 184)).toBe("\u221234");
+    const day1 = rep({ filler_count: 9 });
+    const at = (n: number) => skillRows(["fillers"], [day1, rep({ filler_count: n })], day1)[0];
+    expect([at(2).gain, at(2).better]).toEqual(["\u22127.0", "Down from 9.0 on day 1"]);
+    expect([at(12).gain, at(12).better]).toEqual([null, null]);
+  });
   it("nowhere says anybody got worse", () => {
     for (const key of [...FIVE, ...JUDGED]) for (const [now, then] of [[1, 90], [90, 1]]) expect(sinceDayOne(key, now, then) ?? "").not.toMatch(/worse|more than|less than|slipped/i);
   });
@@ -137,12 +149,13 @@ describe("which way it has gone since day one", () => {
 
 describe("its own line over time", () => {
   const rows = Array.from({ length: 60 }, (_, i) => rep({ filler_count: Math.max(0, 12 - Math.floor(i / 5)) }));
-  it("is a bar a recording, as many as the line has places for, and it climbs as they get better", () => {
+  /* "Under 9.3 to 2.8 the bars climb from short to tall, and the picture says the opposite of its number" (two of the last reviewers, 31 Dec, #995): a bar is how many there were, and it comes down with them */
+  it("is a bar a recording, as many as the line has places for, and the ums come down as there are fewer", () => {
     const line = skillLine("fillers", rows, rows[0])!;
     expect(line.bars).toHaveLength(LINE_BARS);
-    expect(line.first).toBe("10");
-    expect(line.last).toBe("1.0");
-    expect(line.bars[0]).toBeLessThan(line.bars[LINE_BARS - 1]);
+    expect(line.ends.map((e) => e.n)).toEqual(["10", "1.0"]);
+    expect(line.bars[0]).toBe(1);
+    expect(line.bars[LINE_BARS - 1]).toBeCloseTo(0.1, 5);
     expect(line.bars.every((b) => b > 0 && b <= 1)).toBe(true);
   });
   /* Twelve bars and thirty six dots was a page nobody had finished. */
@@ -153,36 +166,47 @@ describe("its own line over time", () => {
   });
   it("ends on the number its sheet says", () => {
     const line = skillLine("fillers", rows, rows[0])!;
-    expect(line.last).toBe(skillRows(["fillers"], rows, rows[0])[0].value);
+    expect(line.ends[1].n).toBe(skillRows(["fillers"], rows, rows[0])[0].figure);
     /* with motion off it is there at once */
     expect(readFileSync("components/you/Five.tsx", "utf8")).toMatch(/useState\(\(\) => \(still\(\) \? n : 0\)\)/);
   });
-  it("is not drawn for one recording: that is only the number again", () => {
+  /* It was not drawn for one: that was only the number again. In a booth it is the first bar and the places for the rest, so it has its day, and the number is not said twice (#995) */
+  it("is one bar and its day for one recording, and nothing where there is none", () => {
     expect(skillLine("fillers", rows.slice(0, 2), rows[0])!.bars).toHaveLength(2);
-    expect(skillLine("fillers", rows.slice(0, 1), rows[0], waysOf(rows.slice(0, 1)))).toBeNull();
+    const one = skillLine("fillers", rows.slice(0, 1), rows[0], waysOf(rows.slice(0, 1)))!;
+    expect(one.bars).toHaveLength(1);
+    expect(one.ends).toEqual([{ n: null, at: "day\u00a01" }]);
+    expect(skillLine("structure", rows, rows[0], waysOf(rows))).toBeNull();
   });
   /* The longer somebody practised the flatter it got, because only the last 48 were on it (DECISIONS #864). */
   it("is still the whole way from day one once there are more of them than places", () => {
     const line = skillLine("fillers", rows, rows[0], waysOf(rows))!;
     expect(line.bars).toHaveLength(LINE_BARS);
     expect(line.whole).toBe(true);
-    expect([line.first, line.last]).toEqual(["12", "1.0"]);
-    /* a bar that is some of them stands at their mean, so it goes up all the way */
-    for (let i = 1; i < line.bars.length; i++) expect(line.bars[i]).toBeGreaterThanOrEqual(line.bars[i - 1]);
+    expect(line.ends.map((e) => e.n)).toEqual(["12", "1.0"]);
+    /* a bar that is some of them stands at their mean, so it comes down all the way */
+    for (let i = 1; i < line.bars.length; i++) expect(line.bars[i]).toBeLessThanOrEqual(line.bars[i - 1]);
   });
-  /* Its two ends said the same two numbers as the big one and the line under it. They say when. */
-  it("says when its two ends were, and never a number that is over it already", () => {
+  /* They said only when: "day 1" and "yesterday". Somebody who read the bars the wrong way had nothing to put them right (31 Dec, #995), so each end has its number as well, and the last of them is the one over the line. */
+  it("says what its two ends were and when, so nobody has to work out what a bar is", () => {
     const at = (i: number) => new Date(rows[i].created_at);
-    const when = (some: RepRow[], now: Date, ways: ReturnType<typeof waysOf> | null = waysOf(some)) => skillLine("fillers", some, rows[0], ways, now)!.when;
-    expect(when(rows.slice(0, 9), at(8))).toEqual(["day 1", "today"]);
+    const says = (some: RepRow[], now: Date, ways: ReturnType<typeof waysOf> | null = waysOf(some)) => skillLine("fillers", some, rows[0], ways, now)!.ends.map(({ n, at }) => `${n} ${at}`.replace(/\u00a0/g, " "));
+    expect(says(rows.slice(0, 9), at(8))).toEqual(["12 on day 1", "11 today"]);
     /* the last one was not always made today */
-    expect(when(rows.slice(0, 9), at(9))).toEqual(["day 1", "yesterday"]);
-    expect(when(rows, at(59))).toEqual(["day 1", "today"]);
+    expect(says(rows.slice(0, 9), at(9))).toEqual(["12 on day 1", "11 yesterday"]);
+    expect(says(rows, at(59))).toEqual(["12 on day 1", "1.0 today"]);
     /* a skill that has only been scored since: when that was, and not day one */
-    expect(when(rows.slice(1, 9), at(59))[0]).toMatch(/^\d+ [A-Z][a-z]{2}$/);
-    /* the first of them could not be read, so it is the last of them and says so */
-    expect(when(rows, at(59), null)).toEqual(["your last 48", "today"]);
-    expect(readFileSync("components/you/Five.tsx", "utf8")).toMatch(/line\.when\.map\(\(w, i\) => <span key=\{i\}>\{w\}<\/span>\)/);
+    expect(says(rows.slice(1, 9), at(59))[0]).toMatch(/^12 on \d+ [A-Z][a-z]{2}$/);
+    /* the first of them could not be read, so it is the last of them, from the day the first of those was, and never day 1 */
+    expect(says(rows, at(59), null)[0]).toMatch(/^10 on \d+ [A-Z][a-z]{2}$/);
+    /* a share is said as the figure over it is: so many of every hundred */
+    expect(skillLine("range", rows, rows[0])!.ends.every(({ n }) => /^\d+$/.test(n!))).toBe(true);
+  });
+  it("has no number for a first one whose restarts were counted by other rules: that is not what it was then (lib/restarts.ts)", () => {
+    const was = (repairs: number, rules?: number) => rep({ dimensions: { tier1: { repairs }, anchors: {}, tier2: null, ...(rules ? { restartRules: rules } : {}) } as never });
+    const [old, first, now] = [was(0), was(0, RESTART_RULES), was(100, RESTART_RULES)];
+    expect(skillLine("repairs", [old, now], old)!.ends[0]).toEqual({ n: null, at: "on day\u00a01" });
+    expect(skillLine("repairs", [first, now], first)!.ends[0].n).toMatch(/^[\d.]+$/);
   });
 });
 
@@ -226,13 +250,23 @@ describe("its line in the row", () => {
     /* all the same is an even line, and one by itself has nothing to be held against */
     expect(new Set(barsOf("range", [60, 60, 60])).size).toBe(1);
     expect(barsOf("range", [60])).toEqual([0.5]);
-    /* and never so low that it is a dot, which is one nobody has made yet */
-    for (const key of [...FIVE, ...JUDGED]) for (const b of barsOf(key, [3, 90, 41, 0, 200])) { expect(b).toBeGreaterThan(0.05); expect(b).toBeLessThanOrEqual(1); }
+    /* and never so low that it is a dot, which is one nobody has made yet; or, of what there should be less of, one with none at all */
+    for (const key of [...FIVE, ...JUDGED]) barsOf(key, [3, 90, 41, 0, 200]).forEach((b, i) => {
+      const fewer = key === "fillers" || key === "repairs";
+      if (i === 3 && fewer) return expect(b, key).toBe(0);
+      expect(b, key).toBeGreaterThan(fewer ? 0.03 : 0.05);
+      expect(b, key).toBeLessThanOrEqual(1);
+    });
   });
-  /* "Fillers 3.8, Okay. Pausing 3.8, Okay." One was better for falling and one for rising. */
-  it("is taller for better on every one of the nine, whatever is counted", () => {
-    const worse: Record<string, number[]> = { fillers: [12, 6, 0], repairs: [3, 1, 0], pause: [0, 2, 5], range: [50, 60, 70], structure: [40, 60, 90], credibility: [40, 60, 90], engagement: [40, 60, 90], confidence: [40, 60, 90] };
-    for (const [key, n] of Object.entries(worse)) { const b = barsOf(key as never, n); expect(b[0], key).toBeLessThan(b[1]); expect(b[1], key).toBeLessThan(b[2]); }
+  /* It was taller for better on all nine (#969), so under a number that had come down the bars went up. They agree with it now, and which way is better is said beside them. */
+  it("agrees with the number: of ums and restarts a bar is how many there were, and of the rest taller is better", () => {
+    expect(barsOf("fillers", [12, 6, 3])).toEqual([1, 0.5, 0.25]);
+    expect(barsOf("repairs", [4, 2, 1])).toEqual([1, 0.5, 0.25]);
+    /* a few are drawn as a few, and never stretched into a lot: five a minute is the top until there have been more */
+    expect(barsOf("fillers", [1, 2])).toEqual([0.2, 0.4]);
+    expect([...FIVE, ...JUDGED].filter((key) => tallerIs(key) === "Fewer is shorter")).toEqual(["fillers", "repairs"]);
+    const better: Record<string, number[]> = { pause: [0, 2, 5], range: [50, 60, 70], structure: [40, 60, 90], credibility: [40, 60, 90], engagement: [40, 60, 90], confidence: [40, 60, 90] };
+    for (const [key, n] of Object.entries(better)) { const b = barsOf(key as never, n); expect(b[0], key).toBeLessThan(b[1]); expect(b[1], key).toBeLessThan(b[2]); expect(tallerIs(key as never), key).toBe("Taller is better"); }
     /* pace is how near it is to the middle of what is easy to follow, from either side: with all of that drawn as the top, somebody who always talks at a good one had a flat wall */
     const [fast, near, easy, also, slow] = barsOf("pace", [210, 170, 158, 132, 80]);
     expect(fast).toBeLessThan(near);
@@ -242,10 +276,18 @@ describe("its line in the row", () => {
     expect(easy).toBeLessThan(1);
     expect(slow).toBeLessThan(near);
   });
-  it("touches the top only where it cannot get any better: not one um, or right where it is easy to follow", () => {
-    expect(barsOf("fillers", [0, 0])).toEqual([1, 1]);
-    expect(Math.max(...barsOf("fillers", [9, 4, 2]))).toBeLessThan(0.9);
+  it("is the line's own dot where there was not one, and a bar where there was: the fewest there can be is never drawn as none", () => {
+    expect(barsOf("fillers", [0, 0])).toEqual([0, 0]);
+    expect(barsOf("repairs", [3, 0, 1])[1]).toBe(0);
+    expect(barsOf("fillers", [200, 0.1])[1]).toBeGreaterThan(0.03);
+    /* some of them put together, one of which had an um in it, had an um in it */
+    const [first, one, none, last] = barsOf("fillers", [9, 0, 0, 1, 0, 0, 0, 4], 4);
+    expect([first, none, last]).toEqual([1, 0, 4 / 9]);
+    expect(one).toBeGreaterThan(0.03);
+  });
+  it("touches the top on pace only right where it is easy to follow", () => {
     expect(barsOf("pace", [145])).toEqual([1]);
+    expect(Math.max(...barsOf("pace", [128, 170]))).toBeLessThan(0.9);
   });
   it("puts none together before they are the right way up: far too fast and far too slow are not a good one between them", () => {
     const [, middle] = barsOf("pace", [145, 80, 210, 80, 210, 145], 3);
@@ -254,7 +296,8 @@ describe("its line in the row", () => {
   it("is a bar for each recording while there is room, and then the same whole way as its sheet, in fewer steps", () => {
     expect([0, 1, 2, ROW_BARS, 60].map((n) => bars(rows.slice(0, n)).length)).toEqual([0, 1, 2, ROW_BARS, ROW_BARS]);
     expect(bars(rows.slice(0, 1))[0]).toBeGreaterThan(0);
-    expect(bars(rows).at(-1)).toBe(Math.max(...bars(rows)));
+    /* fewer and fewer ums: the last is the shortest of them */
+    expect(bars(rows).at(-1)).toBe(Math.min(...bars(rows)));
     expect(bars(rows)[0]).toBeCloseTo(skillLine("fillers", rows, rows[0], waysOf(rows))!.bars[0], 5);
     /* only the last of them where the first could not be read */
     expect(bars(rows, null)).toEqual(skillLine("fillers", rows.slice(-ROW_BARS), null)!.bars);
@@ -275,7 +318,18 @@ describe("its line in the row", () => {
     expect(five).toMatch(/useStood\(rows !== null && ways !== null\)/);
   });
   it("stands on a floor, there and on the sheet, because each bar is a recording and not a voice", () => {
-    expect(readFileSync("components/you/Five.tsx", "utf8").match(/<Line stands /g)).toHaveLength(2);
+    const five = readFileSync("components/you/Five.tsx", "utf8"), booth = readFileSync("components/press/SoFar.tsx", "utf8");
+    expect(five.match(/<Line stands /g)).toHaveLength(1);
+    /* the sheet's is in a booth, laid out as the top of the Log is, and so is Since day one's (31 Dec, #995) */
+    expect(five).toMatch(/<SoFar\s+hue=\{row\.hue\}\s+figure=\{row\.figure\}\s+of=\{unitOf\(row\.key\)\}/);
+    expect(booth.match(/<Line stands /g)).toHaveLength(1);
+    expect(booth).toMatch(/<div className="so-far booth" data-dark=""/);
+  });
+  it("tells a recording that had none from one nobody has made: the first is a dot in the skill's colour, and any other is taller than a dot", () => {
+    for (const [file, bars] of [["app/globals.css", ".skill-bars > .line > i[data-up]"], ["app/look/lessons.css", ".so-far-plot > .line > i[data-up]"]] as const) {
+      const css = readFileSync(file, "utf8"), rule = css.slice(css.indexOf(bars), css.indexOf("}", css.indexOf(bars)));
+      expect(rule, bars).toMatch(/min-height: calc\(var\(--dot\) \+ 4px \* (min\(1, var\(--h\) \* 999\)|var\(--is\))\)/);
+    }
   });
   it("says what it is and how it went, to somebody who cannot see it as well: a pane's number is said in the sentence that says which way is better, and one of the coach's four says what it is in plain words before it", () => {
     const five = readFileSync("components/you/Five.tsx", "utf8");
@@ -306,6 +360,11 @@ describe("what the sheet says about it", () => {
     expect(says("pace", 135)).toBe("135 words a minute. 130 to 160 is easy to follow.");
     expect(says("range", 63.2)).toBe("63 of every 100 words were new ones. More is better.");
     expect(says("structure", 74)).toBe("74 out of 100.");
+    /* on the sheet the figure stands with what it is a number of, and which way is better is said under them: the same words, in two places */
+    expect([figureOf("range", 63.2), unitOf("range"), betterIs("range", 63.2)]).toEqual(["63", "of every 100 words were new ones", "More is better."]);
+    expect([unitOf("structure"), betterIs("structure", 74)]).toEqual(["out of 100", null]);
+    expect(betterIs("pause", 0)).toBe("More is better.");
+    expect(betterIs("fillers", 0)).toBe("Not one um or like last time.");
     /* fewer than none is nothing to ask of anybody */
     expect(says("fillers", 0)).toBe("Not one um or like last time.");
     expect(says("repairs", 0)).toBe("Last time you finished every sentence you started.");

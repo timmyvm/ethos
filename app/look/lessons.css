@@ -1,6 +1,56 @@
 /* The skills told and played (/practice), and the sheet of lessons: how they look. What they do is in components/lessons/.
    It is imported after app/globals.css and is in no layer. */
 
+/* ------------------------------------------ a number, and every one before it
+   components/press/SoFar.tsx: the skill's sheet on You, and Since day one. A booth laid out as the top of the Log is: the
+   number in the skill's ink with what it is a number of under it, how far it has come at the right, on the same line and in
+   green, and the line of all of them on a floor. `--fig` is how big the number is, and `--plot` how tall the line. */
+.so-far.booth { --fig: 56px; --far: 32px; padding: 16px; }
+.so-far-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 8px 14px; }
+.so-far-top > .fig { font-size: var(--fig); line-height: 0.88; letter-spacing: 0.01em; }
+.so-far-top > .fig[data-gain] { grid-column: 2; font-size: var(--far); color: var(--good-ink); text-align: right; }
+.so-far-top > .cap { grid-row: 2; }
+.so-far-top > .cap[data-gain] { grid-column: 2; text-align: right; white-space: nowrap; }
+.so-far-top > .fig > .reel { --row: calc(var(--fig) * 0.88); }
+.so-far-plot { position: relative; height: var(--plot, 112px); margin-top: 20px; }
+.so-far-plot > .line { position: absolute; inset: 0; }
+/* the floor they stand on */
+.so-far-plot::after { content: ""; position: absolute; inset: auto 0 -1px; height: 1px; background: var(--edge); pointer-events: none; }
+/* A bar has a flat foot and a top that is only eased, as the Log's have. One with none in it is a dot, and the fewest there can be is still a bar: `--is` is nought for a recording that had none at all, and one for any other. */
+.so-far-plot > .line > i[data-up] { --is: min(1, var(--h) * 999); --top: calc(99px - 96px * var(--is)); --foot: calc(99px - 99px * var(--is)); min-height: calc(var(--dot) + 4px * var(--is)); border-radius: var(--top) var(--top) var(--foot) var(--foot); }
+/* what the first of them was and what the last is, each under its own bar */
+.so-far-ends { display: flex; justify-content: space-between; gap: 14px; width: calc((100% - var(--dot)) * var(--last) / var(--slots) + var(--dot)); min-width: max-content; min-height: 16px; margin-top: 8px; white-space: nowrap; }
+.so-far-ends b { font-weight: 800; color: var(--ink); }
+
+/* --------------------------------------------------------- since day one
+   components/ComparisonCard.tsx, on the way out of a recording. The same booth in all the room there is between the title and
+   the three numbers under it, so its number is the page's one thing and the line is as tall as the page lets it be. The three
+   are the kit's panes, and what each was on day 1 is on one line across them. */
+.since { display: flex; flex: 1 0 auto; flex-direction: column; }
+.since > .tip { margin-top: 2px; }
+.since > .so-far { display: flex; flex: 1 1 auto; flex-direction: column; max-height: 520px; margin-top: min(16px, 1.9cqh); }
+.since > .so-far > .so-far-plot { flex: 1 1 auto; height: auto; min-height: 56px; margin-top: min(26px, 3cqh); }
+/* (the last of them has the longest name, and is as much wider as lets it be two lines) */
+.since-rest { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.15fr); flex: none; margin-top: 8px; }
+.since-rest > .pane { justify-content: flex-start; gap: 5px; padding: 12px 11px 13px; text-wrap: wrap; }
+.since-rest > .pane > .cap:last-child { margin-top: auto; }
+.since-rest > .pane[data-hue] > .cap { color: var(--hue-ink); }
+/* the shortest phones: how many recordings goes, which the line shows, and the three step down, so that all of it is over the key */
+@container (max-height: 600px) {
+  .since > .tip { display: none; }
+  .since > .so-far { padding: 14px 16px; }
+  .since > .so-far > .so-far-plot { min-height: 46px; }
+  .since-rest > .pane { gap: 2px; padding: 8px 9px 9px; border-radius: 16px; }
+  .since-rest .fig { font-size: 24px; line-height: 26px; }
+}
+
+/* ------------------------------------------------- a skill, on its sheet
+   components/you/Five.tsx. Its name is the one thing the sheet says, in the skill's own ink; under the booth how the last
+   one went and which way is better are one line. */
+[data-look="skill-sheet"] .sheet-top h2 { font-size: 30px; }
+.skill-went { margin-top: 16px; font: 400 17px/24px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.003em; color: var(--ink); }
+.skill-went > b { font-weight: 700; }
+
 /* ------------------------------------------------ a skill, told: what it is
    components/demos/SkillScene.tsx. Its name in its own colour and what it is, and under them a booth in all the room there
    is, 16 under the words and 16 over the key, with the skill happening on the line that runs across it. He is in the booth
@@ -89,15 +139,39 @@
 }
 
 /* ------------------------------------------------------------ how to do it
-   Three answers, on paper, in all the room there is; and over the key where they are now, held in the skill's own tint: the
-   figure, and what it is beside it. */
+   Three answers, on paper, each with its own picture drawn in the line (WayMark.tsx) and as tall as its words need; and over
+   the key, in the room they give back, where they are now, held in the skill's own tint: the figure, what it is, and every
+   one of these there has been. Somebody who has none yet has the three in all the room, and their pictures bigger. */
 .skill-walk .walk-body:has(> .choices-room) { padding-top: min(8px, 0.9cqh); padding-bottom: 4px; }
-.skill-walk .choices[data-fill] { max-height: none; }
+.skill-walk .choices[data-fill] { max-height: calc(100cqh - 48px); }
+.skill-walk .choices[data-fill] > .choice { gap: 16px; padding: 10px 16px; font-size: 19px; line-height: 25px; text-wrap: pretty; }
+.skill-walk .choices[data-fill] .art { width: clamp(44px, var(--card) * 0.58, 100px); margin-block: -4px; }
+.skill-walk .choice .aside[data-his] { margin: 2px 0 0; }
+.skill-walk:has(.how-last) .choices[data-fill] { max-height: clamp(324px, 100cqh - 60px, 420px); }
+.skill-walk:has(.how-last) .choices[data-fill] > .choice { font-size: 17px; line-height: 23px; }
+.skill-walk:has(.how-last) .choices[data-fill] .art { width: 56px; }
 .skill-walk .shelf > .tip:has(> .how-last) { padding-bottom: 8px !important; }
-.how-last { flex-direction: row; align-items: center; justify-content: flex-start; gap: 14px; padding: 10px 16px 11px; }
-.how-last > .fig { flex: none; }
-.how-last > .cap { text-wrap: balance; }
-@container (max-height: 700px) { .how-last { padding-block: 6px 7px; border-radius: 16px; } .how-last > .fig { font-size: 32px; line-height: 34px; } }
+.how-last { flex-direction: row; align-items: stretch; justify-content: space-between; gap: 18px; height: clamp(116px, 100cqh - 704px, 190px); padding: 14px 16px; }
+.how-last-says { display: flex; flex: none; flex-direction: column; justify-content: space-between; max-width: 58%; }
+.how-last .fig { font-size: clamp(48px, (100cqh - 704px) * 0.44, 76px); line-height: 0.88; letter-spacing: 0.01em; }
+.how-last .cap { color: var(--hue-ink); text-wrap: balance; }
+/* the same line as the one they come back to, on a floor */
+.how-line { display: flex; flex: 0 1 auto; align-items: flex-end; gap: 3px; min-width: 0; border-bottom: 1px solid color-mix(in srgb, var(--hue-ink) 34%, transparent); }
+.how-line > i { --is: min(1, var(--h) * 999); flex: 0 1 auto; width: 9px; min-height: calc(5px + 5px * var(--is)); height: calc(var(--h) * 100%); border-radius: 3px 3px 0 0; background: var(--cut); }
+.how-line > i:last-child { background: var(--hue-ink); }
+/* A phone with less room: the picture of it gives way first, and the number stands beside its words. */
+@container (max-height: 780px) {
+  .how-last { align-items: center; justify-content: flex-start; height: auto; padding-block: 8px 9px; }
+  .how-last-says { flex: 1; flex-direction: row; align-items: center; justify-content: flex-start; gap: 14px; max-width: none; }
+  .how-last .fig { flex: none; font-size: 40px; }
+  .how-line { display: none; }
+}
+@container (max-height: 700px) { .how-last { padding-block: 6px 7px; border-radius: 16px; } .how-last .fig { font-size: 32px; } }
+/* (what the three stand in is a container of its own, as tall as the room between the words and the foot: so it is the window that is asked here) */
+@media (max-height: 700px) {
+  .skill-walk .choices[data-fill] > .choice, .skill-walk:has(.how-last) .choices[data-fill] > .choice { gap: 12px; padding: 6px 12px; font-size: 16px; line-height: 20px; }
+  .skill-walk:has(.how-last) .choices[data-fill] .art { width: 44px; }
+}
 
 /* ------------------------------------------------ the number it comes back with
    components/lessons/SkillAfter.tsx. The verdict, the number as the page's one thing, in Ethos's own digits and green only where
@@ -106,22 +180,26 @@
 .skill-title { margin-top: min(14px, 1.4cqh); font: 800 min(30px, 7.7cqw)/1.14 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; text-wrap: balance; }
 .skill-after .huge { --big: clamp(80px, 12.4cqh, 104px); margin-top: min(8px, 0.9cqh); }
 .skill-of { margin-top: min(8px, 0.9cqh); font: 400 17px/24px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.003em; color: var(--ink-2); text-wrap: balance; }
-/* The booth, with a ledge along its foot that the bars stand on, and him in front of all of it at the right: his feet over the
-   booth's foot and the end of his tail over its side. `--him` is how wide he is, `--past` how far over the side he goes, and
-   `--room` what he leaves the bars: all there is up to where he is seen to begin, which is a tenth of the way in, and at once
-   where he has his arms up (`data-up`). */
-.skill-stage.booth { --him: min(252px, 68cqw, 88cqh); --past: 8px; --begins: 0.12; --ledge: 44px; --room: calc(100cqw + var(--past) - var(--him) * (1 - var(--begins)) - 26px); --before: color-mix(in oklch, var(--cut) 58%, var(--ground)); flex: 1 1 0; min-height: 0; margin: min(20px, 2.3cqh) 0 4px; container-type: size; }
-.skill-stage.booth[data-up] { --him: min(244px, 66cqw, 88cqh); --past: 14px; --begins: 0.03; }
-@supports (color: oklch(from red l c h)) { .skill-stage.booth { --before: oklch(from var(--cut) 0.55 0.13 h); } }
+/* The booth, with a ledge along its foot that the bars stand on. They have all of its width (`--room`). Where he has come (`data-him`) he
+   is in front of all of it at the right, his feet over the booth's foot and the end of his tail over its side: `--him` is how
+   wide he is, `--past` how far over the side he goes, and what he leaves the bars is all there is up to where he is seen to
+   begin, which is a tenth of the way in, and at once where he has his arms up. */
+.skill-stage.booth { --ledge: 44px; --room: calc(100cqw - 40px); --tall: 380px; flex: 1 1 0; min-height: 0; margin: min(20px, 2.3cqh) 0 4px; container-type: size; }
+.skill-stage.booth[data-him] { --him: min(252px, 68cqw, 88cqh); --past: 8px; --begins: 0.12; --room: calc(100cqw + var(--past) - var(--him) * (1 - var(--begins)) - 26px); --tall: 300px; }
+.skill-stage.booth[data-him="up"] { --him: min(244px, 66cqw, 88cqh); --past: 14px; --begins: 0.03; }
 .skill-stage > .booth-rings { --at-x: calc(100% + var(--past) - var(--him) * 0.5); --at-y: calc(100% + 10px - var(--him) * 0.6); --r1: calc(var(--him) * 0.56); --w2: calc(var(--him) * 0.24); --w3: calc(var(--him) * 0.3); }
 .skill-him { position: absolute; z-index: 2; right: calc(var(--past) * -1); bottom: calc(-10px - var(--him) * 0.0476); width: var(--him); pointer-events: none; }
 .skill-him > .demos { width: 100% !important; }
-/* The bars: thirteen of them have all the room there is, and with fewer each is wider, up to 28. */
-.skill-bars-stand { --pitch: min(41px, var(--room) / var(--n)); --wide: calc(var(--pitch) * 0.68); position: absolute; z-index: 1; left: 20px; bottom: var(--ledge); width: calc(var(--pitch) * (var(--n) - 0.32)); height: min(100cqh - var(--ledge) - 28px, 300px); }
-.skill-bars-stand > .line > i[data-up] { border-radius: 8px 8px 0 0; }
-.skill-bars-stand > .line > i:not([data-up]) { width: min(var(--wide), 6px); height: min(var(--wide), 6px); margin: 0 calc((var(--wide) - min(var(--wide), 6px)) / 2) 8px; }
-/* the front of the ledge, as the Shop's: where they began is written on it, clear of his feet */
-.skill-ledge { position: absolute; inset: auto 0 0; display: flex; align-items: center; height: var(--ledge); padding: 0 calc(var(--him) * 0.62) 0 20px; border-top: 4px solid var(--booth-3); border-radius: 0 0 28px 28px; background: color-mix(in srgb, var(--booth) 76%, #000); text-wrap: balance; }
+/* The bars: they have all the room there is, from the first at the one end to the last at the other, and with fewer each is wider. Beside him one of them is 28 at the most, and they stand together. */
+.skill-bars-stand { --pitch: calc(var(--room) / (var(--n) - 0.32)); --wide: min(88px, var(--pitch) * 0.68); position: absolute; z-index: 1; left: 20px; bottom: var(--ledge); width: var(--room); height: min(100cqh - var(--ledge) - 28px, var(--tall)); }
+.skill-stage[data-him] > .skill-bars-stand { --pitch: min(41px, var(--room) / var(--n)); --wide: calc(var(--pitch) * 0.68); width: calc(var(--pitch) * (var(--n) - 0.32)); }
+/* a recording that had none at all is a dot, in the skill's colour and over the ledge as any other dot is, and the fewest there can be is still a bar */
+.skill-bars-stand > .line > i { --none: min(var(--wide), 6px); --is: 0; width: calc(var(--none) + (var(--wide) - var(--none)) * var(--is)); height: var(--none); margin: 0 calc((var(--wide) - var(--none)) * (1 - var(--is)) / 2) calc(8px * (1 - var(--is))); }
+.skill-bars-stand > .line > i[data-up] { --none: min(var(--wide), 10px); --is: min(1, var(--h) * 999); height: max(calc(var(--none) + 4px * var(--is)), calc(var(--h) * 100%)); border-radius: calc(99px - 95px * var(--is)) calc(99px - 95px * var(--is)) calc(99px - 99px * var(--is)) calc(99px - 99px * var(--is)); }
+/* the front of the ledge, as the Shop's: what the first of them was is written on it, and at its other end what the last is. Where he stands in front of that there is only the first, clear of his feet. */
+.skill-ledge { position: absolute; inset: auto 0 0; display: flex; align-items: center; justify-content: space-between; gap: 14px; height: var(--ledge); padding: 0 20px; border-top: 4px solid var(--booth-3); border-radius: 0 0 28px 28px; background: color-mix(in srgb, var(--booth) 76%, #000); text-wrap: balance; }
+.skill-ledge[data-few] { justify-content: flex-start; }
+.skill-stage[data-him] > .skill-ledge { padding-right: calc(var(--him) * 0.62); }
 :root[data-theme="dark"] .skill-ledge { border-top-color: var(--booth-4); background: var(--booth-2); }
 .skill-ledge b { font-weight: 800; color: var(--ink); }
 
@@ -159,7 +237,7 @@
 /* ------------------------------------------------------------ on a computer
    The same pages, a column in the middle of the window: the booth is wider there, and he and the bars go with it. */
 @media (min-width: 900px) {
-  .skill-stage.booth { --him: min(330px, 60cqw, 74cqh); }
-  .skill-stage.booth[data-up] { --him: min(320px, 58cqw, 72cqh); }
-  .skill-bars-stand { height: min(100cqh - var(--ledge) - 28px, 420px); }
+  .skill-stage.booth { --tall: 420px; }
+  .skill-stage.booth[data-him] { --him: min(330px, 60cqw, 74cqh); --tall: 420px; }
+  .skill-stage.booth[data-him="up"] { --him: min(320px, 58cqw, 72cqh); }
 }

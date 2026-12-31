@@ -115,6 +115,17 @@ function row(key: SinceKey, from: number | null, to: number | null, places: numb
   return { key, label: LABEL[key], from, to, a, b, went, better };
 }
 
+/** The colour of the skill each is about, as You draws it; a score has none of its own. */
+export const SINCE_HUE: Record<SinceKey, string | null> = { ethos: null, fillers: "pink", wpm: "teal", pause: "blue" };
+/** What a number is a number of, as it stands under its figure. */
+export const sinceOf = (r: SinceRow): string => `${r.label[0].toLowerCase()}${r.label.slice(1)}`;
+/** How far it has come, as a figure, "−5.4" or "+54", and only where it is better. It is taken off the two numbers as they are drawn, so it is what anybody gets who takes one of them from the other. */
+export function sinceGain(r: SinceRow): string | null {
+  if (r.better !== true) return null;
+  const by = Number(r.b) - Number(r.a);
+  return `${by < 0 ? "\u2212" : "+"}${Math.abs(by).toFixed(r.key === "fillers" ? 1 : 0)}`;
+}
+
 /**
  * All of it, or null under two measured recordings. `lead` is the
  * introduction's focus metric: its row goes first. With no lead, or one
@@ -251,9 +262,9 @@ export function sinceSeries(reps: RepRow[], key: SinceKey): number[] {
 const SKILL_OF: Record<Exclude<SinceKey, "ethos">, SkillKey> = { fillers: "fillers", wpm: "pace", pause: "pause" };
 
 /**
- * The numbers as the line draws them, oldest first, 0 to 1, and taller is better whatever
- * is counted, as on You: a bar a recording, and
- * past forty eight all of them in as many, as the Log has it. Day 1 is always the
+ * The numbers as the line draws them, oldest first, 0 to 1, as on You (lib/trait-sheet.ts
+ * `barsOf`: ums come down as there are fewer of them, and of the rest taller is better): a bar a
+ * recording, and past forty eight all of them in as many, as the Log has it. Day 1 is always the
  * first of them and today the last, because those two are the claim over it. What it
  * is handed is Day 1 and the newest 90 (ResultFlow.tsx `sinceReps`): past that the
  * middle of the way is not in it. Null under two.

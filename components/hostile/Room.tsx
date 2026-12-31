@@ -18,7 +18,7 @@
  */
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type Ref } from "react";
-import { comeFrom, isComing } from "@/components/press/carry";
+import { comeFrom, isComing, landIn } from "@/components/press/carry";
 import { still } from "@/components/press/still";
 import { HOOK, lampIn, SWING_MS, swings, type LampAt } from "@/lib/hostile-view";
 
@@ -55,9 +55,9 @@ function Standing({ light, gone, after, ref }: { light: Light; gone: boolean; af
   const el = useRef<HTMLDivElement | null>(null);
   const wall = useRef<HTMLDivElement>(null);
   const front = useRef<HTMLDivElement>(null);
-  /* the card they pressed is the room's cover: it grows to be the wall, and the rest of the room is in it when it is there */
+  const hangs = useRef<HTMLDivElement>(null);
+  /* the tile they pressed is this room in small: it grows to be the room, and the lamp on it goes to where the lamp hangs here */
   const [covered] = useState(() => isComing("cover") && !still());
-  useLayoutEffect(() => { if (covered) comeFrom("cover", wall.current); }, [covered]);
   /* the phone's own clock and battery stand on the wall as well, whatever theme they are in */
   useEffect(() => {
     const root = document.documentElement, bar = document.querySelector('meta[name="theme-color"]');
@@ -108,16 +108,19 @@ function Standing({ light, gone, after, ref }: { light: Light; gone: boolean; af
     changed.observe(flow, { childList: true, subtree: true });
     return () => { watch.disconnect(); changed.disconnect(); };
   }, [gone]);
-  const lamp = drawn ? lampIn(drawn) : null;
+  const lamp = drawn ? lampIn(drawn) : null, hung = !!lamp;
+  /* once the ledge is where it is, because the one on the tile goes there; and the lamp's place is known a moment after that */
+  useLayoutEffect(() => { if (covered) comeFrom("cover", wall.current); }, [covered]);
+  useLayoutEffect(() => { if (hung) landIn(hangs.current); }, [hung]);
   const how = { "data-gone": gone ? "" : undefined, "data-covered": covered ? "" : undefined, "data-after": after ? "" : undefined, "aria-hidden": true, style: { "--ledge-top": TWO_KEYS } as CSSProperties } as const;
   return (
     <>
       <div ref={(node) => { el.current = node; if (typeof ref === "function") ref(node); else if (ref) ref.current = node; }} className="game-room hq-room" data-of="hostile" {...how}>
-        <div ref={wall} className="game-wall" />
+        <div ref={wall} className="game-wall" data-grows="hostile" />
         {lamp ? <Lamp lamp={lamp} light={light} part="light" /> : null}
       </div>
-      <div className="hq-over" {...how}>{lamp ? <Lamp lamp={lamp} light={light} part="lamp" /> : null}</div>
-      <div ref={front} className="hq-front" {...how}>{lamp ? <Lamp lamp={lamp} light={light} part="ledge" /> : null}</div>
+      <div ref={hangs} className="hq-over" {...how}>{lamp ? <Lamp lamp={lamp} light={light} part="lamp" /> : null}</div>
+      <div ref={front} className="hq-front" data-front="" {...how}>{lamp ? <Lamp lamp={lamp} light={light} part="ledge" /> : null}</div>
     </>
   );
 }
@@ -169,11 +172,11 @@ const drawnIn = ([x, y, w, h]: LampAt["boxes"]["dark"]) => ({ width: w, height: 
 function Shade({ shade: { half: r, top, rim }, boxes }: LampAt) {
   const h = rim - top, k = r / 52;
   return (
-    <svg className="hq-shade" {...drawnIn(boxes.shade)}>
+    <svg className="hq-shade" data-along="" {...drawnIn(boxes.shade)}>
       <path d={`M0 ${-HOOK}V${top + 2}`} stroke="#1d0704" strokeWidth={3 * k} />
       <circle className="hq-bulb" cx="0" cy={rim - 1.5 * k} r={12.5 * k} />
       <path d={`M${-8 * k} ${top + 7 * k}V${top + 2 * k}Q${-8 * k} ${top - 2 * k} ${-4 * k} ${top - 2 * k}H${4 * k}Q${8 * k} ${top - 2 * k} ${8 * k} ${top + 2 * k}V${top + 7 * k}Z`} fill="#1d0704" />
-      <path d={`M${-r} ${rim}C${-r + 1} ${rim - h * 0.62} ${-r * 0.5} ${top + 6 * k} ${-11 * k} ${top + 6 * k}H${11 * k}C${r * 0.5} ${top + 6 * k} ${r - 1} ${rim - h * 0.62} ${r} ${rim}Z`} fill="#2f0d08" />
+      <path data-lands="lamp" d={`M${-r} ${rim}C${-r + 1} ${rim - h * 0.62} ${-r * 0.5} ${top + 6 * k} ${-11 * k} ${top + 6 * k}H${11 * k}C${r * 0.5} ${top + 6 * k} ${r - 1} ${rim - h * 0.62} ${r} ${rim}Z`} fill="#2f0d08" />
       {/* the side away from the light of the room, and the one stroke of it on the other */}
       <path d={`M${r} ${rim}C${r - 1} ${rim - h * 0.62} ${r * 0.5} ${top + 6 * k} ${11 * k} ${top + 6 * k}H${2 * k}C${r * 0.34} ${top + 12 * k} ${r * 0.62} ${rim - h * 0.44} ${r * 0.62} ${rim}Z`} fill="#1d0704" />
       <path d={`M${-r * 0.8} ${rim - 7 * k}C${-r * 0.76} ${rim - h * 0.52} ${-r * 0.5} ${top + 13 * k} ${-16 * k} ${top + 12 * k}`} fill="none" stroke="#8a4030" strokeWidth={3.5 * k} strokeLinecap="round" />

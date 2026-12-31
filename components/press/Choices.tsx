@@ -64,8 +64,9 @@ export function Choices({ options, value, onPick, multi = false, big = false, fi
         <button key={o.id} type="button" role={multi ? "checkbox" : "radio"} aria-checked={value.includes(o.id)} aria-disabled={o.off || undefined} data-no={o.off ? "" : undefined} data-why={o.off && !o.note ? "" : undefined} {...(multi ? null : getItemProps(i))} data-look={o.look} className="choice rise" data-big={big && !fill ? "" : undefined} data-apart={o.apart ? "" : undefined} style={{ "--i": i } as CSSProperties} onClick={() => { if (!o.off) onPick(o.id); }}>
           {o.art ? <span className="art" aria-hidden="true">{o.art}</span> : null}
           <span className={o.his ? "min-w-0 flex-1" : "min-w-0"}>
-            {/* what he says is on the line it is about, and the second line has the whole row */}
-            {o.his ? <span className="flex items-baseline justify-between gap-3"><span>{o.label}</span><span className="aside" data-his="">my pick</span></span> : o.label}
+            {/* what he says is on the line it is about, and the second line has the whole row. Beside a picture there is no room for both, and it is under it. */}
+            {o.his && !o.art ? <span className="flex items-baseline justify-between gap-3"><span>{o.label}</span><span className="aside" data-his="">my pick</span></span> : o.label}
+            {o.his && o.art ? <span className="aside block" data-his="">my pick</span> : null}
             {o.note ? <small data-why={o.off ? "" : undefined}>{o.note}</small> : null}
           </span>
           {o.aside && !o.his ? <span className="aside">{o.aside}</span> : null}

@@ -54,13 +54,17 @@ describe("priceHere: what About says Premium costs", () => {
     expect(priceHere(false, false)).toBe("shut");
     for (const flag of [true, false]) expect(priceHere(true, flag)).toBe(PREMIUM_IN_APP ? "app" : "none");
   });
-  it("is what the page asks, and while nothing is on sale About has one column, and no word about another", () => {
+  it("is what the page asks, and while nothing is on sale About says what you get, and has no word about more", () => {
     const page = readFileSync("app/(marketing)/about/Price.tsx", "utf8"), plans = readFileSync("app/(marketing)/about/Plans.tsx", "utf8");
     expect(page).toMatch(/setHere\(priceHere\(isNativeApp\(\), process\.env\.NEXT_PUBLIC_CHECKOUT_OPEN === "1"\)\)/);
     expect(page).not.toMatch(/invite code|isn’t on sale/);
     expect(plans).toMatch(/const sells = useOnSale\(\);/);
-    expect(plans).toMatch(/\{sells \? <Price \/> : null\}/);
-    expect(plans).toMatch(/\{sells \? <td>\{premium\}<\/td> : null\}/);
+    /* one panel has all there is about it, the price with it, and it is there only where it is sold */
+    const [free, sold] = plans.split("const Premium = ");
+    expect(free).toMatch(/\{sells \? <Premium adds=\{adds\} \/> : null\}/);
+    expect(free.slice(free.indexOf("return (")).replace("<Premium adds={adds} />", "")).not.toMatch(/Premium|premium|<Price/);
+    expect(sold.match(/<Price \/>/g)).toHaveLength(1);
+    expect(sold).toContain("<dd>{premium}</dd>");
     expect(page.match(/formatAud\((FIRST|FLOOR)_PRICE_CENTS\)/g)).toHaveLength(2);
     expect(page.slice(page.indexOf('here === "web"'), page.indexOf('here === "app"'))).toMatch(/FIRST_PRICE_CENTS[\s\S]*FLOOR_PRICE_CENTS/);
   });

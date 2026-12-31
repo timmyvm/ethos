@@ -76,7 +76,7 @@ export function Kept({ outcome: came, levels, seconds, audioUrl, asks = false, b
           <div ref={here} className="safe-line">
             {audioUrl
               ? <Player sound={sound} name="your recording" bars={levels.length ? levels : null} />
-              : <Line bars={lineOf(levels)} to={levels.length ? undefined : 0} height={40} dot={3.5} label={`Your recording, ${takeClock(seconds)}`} />}
+              : <Line bars={lineOf(levels)} to={levels.length ? undefined : 0} height={40} dot={4} label={`Your recording, ${takeClock(seconds)}`} />}
           </div>
         </Booth>
         {tap.disabled ? <News data-take-tap="">{tap.label}</News>

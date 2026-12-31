@@ -116,6 +116,13 @@ export interface Played extends Went {
   best: boolean;
 }
 
+/**
+ * The same time they played with nothing won and no best on it: how it went is still said, in words, and its
+ * number is its own. For the visit in which the support line came up for what they said (lib/account-gate.ts
+ * `resting`), where nothing is held up as won.
+ */
+export const unsung = (r: Played): Played => ({ ...r, won: false, best: false });
+
 const time = (r: { created_at: string }) => Date.parse(r.created_at);
 const newestFirst = (rows: readonly GameTake[]) => [...rows].sort((a, b) => time(b) - time(a));
 

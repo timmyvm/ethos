@@ -11,6 +11,8 @@
    copy of this screen on its way out is drawn without it (Booth, `left`; app/rep/page.tsx `leaveCopy`). */
 .rec-booth, .wait-booth, .safe-booth { background: none; }
 .booth-fill { position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit; background: var(--booth); pointer-events: none; }
+/* the ink of a screen whose next one has no booth, for the moment it takes to go from under that one (components/press/carry.ts `goesOut`) */
+.last-ink { position: absolute; z-index: -1; border-radius: 28px; background: var(--booth); pointer-events: none; }
 /* A second key on it is cut from white, as every key on a coloured ground is: the camera's (`card`), and the one that plays what was said. Down, it is the booth's grey, as any key is. */
 :is(.rec-booth, .safe-booth) .play-key { --face: #fff; --lip: rgb(255 255 255 / 0.62); --line: #fff; --on: #1c1a19; }
 :is(.rec-booth, .safe-booth) .play-key:is(:disabled, [aria-disabled="true"]) { --face: var(--off); --line: var(--off); --on: var(--off-ink); }
@@ -20,8 +22,12 @@
 /* Three flat rings of the booth's own steps round the key, as the record has on Today: light drawn as shapes. They stop short of the line. And in the middle of them a well of the booth's own ink, which the key and its ticks sit in: a tick that is not lit is read against the darkest thing there is. It is the fill's, so the booth's foot cuts it. */
 .rec-booth > .booth-fill::after { content: ""; position: absolute; left: var(--at-x); top: var(--at-y); width: calc(var(--ring) * 1.05); height: calc(var(--ring) * 1.05); margin: calc(var(--ring) * -0.525) 0 0 calc(var(--ring) * -0.525); border-radius: 50%; background: var(--booth); }
 .rec-booth > .booth-rings { --at-x: 50%; --at-y: calc(100% - 8px - var(--rec-depth) - var(--rec-w) / 2); --r1: calc(var(--ring) * 0.525 + 10px); --w2: calc(var(--rec-w) * 0.3); --w3: calc(var(--rec-w) * 0.355); }
-/* From Today the booth is there in the first frame, under the one the record stood in as that goes: ink to ink, and never a white page between two booths. What is only here (the ticks and the scale, as the clock and the line do) comes once what was only there has gone. */
+/* It is one panel from Today, and out of the key at the end of the first run (components/press/carry.ts `panelGoes`): its edges are on their way from the first frame, and never a white page between two booths. What is only here (the ticks and the scale, as the clock and the line do) comes once what was only there has gone. The page that goes stands over this one, so for as long as it does the booth is no room of its own, and the key that was pressed is over that page and never dims. */
 :root:is([data-crossing="in"], [data-crossing="first"]) :is(.rec-ring, .stage-scale) { animation: comes 200ms ease-out 120ms backwards; }
+/* The camera's key is only drawn once the phone has said that it has a camera, a moment after the page, so nobody takes it along with the corner it stands in: it comes when that is where it will be. */
+:root:is([data-crossing="in"], [data-crossing="first"]) .rec-booth .key.cam { animation: comes 160ms ease-out 240ms backwards; }
+:root[data-crossing="in"] .rec-booth { isolation: auto; }
+:root[data-crossing="in"] .rec-booth .rec { z-index: 3; }
 
 /* ---------------------------------------------------------------- the words */
 /* What they will talk about is Today's block, as big as it is there, so it comes over without changing size: on a computer as on a phone, where it is never the smaller of the two. The line under it is one step down from a paragraph. */
@@ -151,6 +157,14 @@
 .safe-room[data-gone] > .safe-him { animation: safe-goes 180ms cubic-bezier(0.5, 0, 0.9, 0.5) both; }
 @keyframes safe-comes { from { transform: translateY(42%); opacity: 0; } 30% { opacity: 1; } }
 @keyframes safe-goes { 60% { opacity: 1; } to { transform: translateY(42%); opacity: 0; } }
+
+/* ------------------------------------------------- an iPad, held upright */
+/* The booth is twice as tall as a phone's there and half as wide again, so what is in it is too: the line stands up to most of the room between the clock and the key, with that much over its dots and under them until it does, and the key and its ticks are as big as the clock. */
+@media (min-width: 700px) and (max-width: 899.98px) and (min-height: 700px) {
+  .flow > .rec-booth { --rec-w: 176px; --rec-depth: 7px; }
+  .rec-booth > .stage:not([data-shape], [data-thinks], [data-self]) { --bars: min(560px, 100cqh - var(--head) - 40px); }
+  .rec-booth .line { --dot: 7px !important; }
+}
 
 /* ----------------------------------------------------------- on a computer */
 /* The recorder uses the window, as a result and the boss do: its column is the room, and the booth is as wide as that. */

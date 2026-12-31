@@ -12,6 +12,10 @@
  *             first one with a score is asked about
  *   heavy     the support line came up: the way home asks for nothing, and nothing says why
  *             on the phone; the next time Ethos opens it asks as it does everybody
+ *   praise    the same, on an account with nine days behind it, where the recording is their best
+ *             by far: on the Log and on You nothing is gold for it, nothing went up, no medal lands
+ *             or sounds, and on the Log its score is there, plainly; and an ordinary one has all of
+ *             those
  *   refused   the sign-in server will not give a guest a session: nothing is sent that could
  *             not be kept, the recording waits here and says so, and goes once there is one
  *   late      the answer to "have they spoken?" comes while they are talking: nobody is moved
@@ -83,7 +87,7 @@ async function stage({ who = null, rows = [], row = null, set = {}, slow = 0, sl
     await sleep(300);
     const over = says(sent.length);
     sent.push(r.request().headers().authorization ? "theirs" : "nobody's");
-    rows.push({ ...FIRST, id: `r${sent.length}`, created_at: new Date().toISOString(), scorable: over.scorable !== false, ethos_index: over.scorable === false ? null : 612, ...(over.transcript ? { transcript: over.transcript } : {}) });
+    rows.push({ ...FIRST, id: `r${sent.length}`, created_at: new Date().toISOString(), scorable: over.scorable !== false, ethos_index: over.scorable === false ? null : over.ethosIndex ?? 612, ...(over.metrics ? { fillers: over.metrics.fillers, filler_count: over.metrics.fillerCount, stars: over.metrics.stars, duration_s: over.metrics.durationS } : {}), ...(over.transcript ? { transcript: over.transcript } : {}) });
     return r.fulfill(json({ ...analyzeBody, repId: `r${sent.length}`, ethosIndex: 612, ...over }));
   });
   await context.addInitScript((keep) => { if (localStorage.getItem("gate.seeded")) return; localStorage.setItem("gate.seeded", "1"); for (const [k, v] of Object.entries(keep)) localStorage.setItem(k, v); }, { ...(who ? { "sb-supabase-auth-token": JSON.stringify(sessionOf(who)) } : {}), ...set });
@@ -179,6 +183,57 @@ if (want("heavy")) {
   await wake(s.page, "/", s.said, "main");
   const next = await trail(s.page);
   ok("the next time Ethos opens it asks, as it asks everybody", next.at(-1) === "/welcome/name", next.join(" > "));
+  await s.close();
+}
+
+/* ------------------------------------------------------------------ praise */
+/* What is said on the Log or on You that holds a recording up as a good one. The gold of a coin, of the days in a row and of a day the free plan holds back is about none of them. */
+const PRAISE = "[data-ink], .log-page [data-hue='gold'], .log-news, .log-up, .log-line [data-best], .land, [data-look=log-day] b";
+const FINE = "One thing I would change about my school is the bell because it cuts everybody off in the middle of a sentence and nobody ever goes back to what they were saying before it rang";
+if (want("praise")) for (const heavy of [true, false]) {
+  const is = heavy ? "after the support line" : "after an ordinary one";
+  const week = [600, 637, 674, 621, 658, 605, 642, 679, 626].map((n, i) => ({ ...reps.at(-1), id: `week-${i}`, client_id: `week-${i}`, created_at: dayIso(9 - i, 9), ethos_index: n, lesson_id: "lesson:the-cold-open:1", fillers: [{ word: "um", t: 4 }, { word: "like", t: 9 }, { word: "um", t: 20 }, { word: "um", t: 31 }], filler_count: 4, stars: 2, scorable: true }));
+  const words = heavy ? HEAVY : FINE;
+  const s = await stage({ who: OLD, rows: week, row: AGED("18_24"), set: { ...walked(["old"]), "ethos.badges.seen": JSON.stringify({ uid: "old", value: [] }) }, says: () => ({ transcript: words, words: words.split(" ").map((w, i) => ({ word: w, start: i * 0.4, end: i * 0.4 + 0.3 })), ethosIndex: 905, metrics: { ...analyzeBody.metrics, stars: 3, fillerCount: 0, fillers: [], fillerCounts: {}, durationS: 62, wordCount: 120 } }) });
+  /* every sound that starts, from here on */
+  await s.context.addInitScript(() => { window.__heard = 0; for (const P of [AudioBufferSourceNode.prototype, OscillatorNode.prototype]) { const own = P.start; P.start = function (...a) { window.__heard++; return own.apply(this, a); }; } });
+  await wake(s.page, "/rep?lesson=the-cold-open&q=1&topic=t95&goal=30", s.said, "main button");
+  await record(s.page);
+  if (heavy) {
+    await s.page.getByRole("dialog").getByText("If things feel heavy right now").waitFor({ timeout: 25000 }).catch(() => {});
+    ok(`${is}: it is up`, (await s.page.getByText("If things feel heavy right now").count()) > 0, (await text(s.page)).slice(0, 160));
+    await s.page.keyboard.press("Escape");
+  } else await sleep(3000);
+  await sleep(900);
+  /* an ordinary one has more to say on the way home */
+  for (let i = 0; i < 3 && (await path(s.page)) === "/rep"; i++) await onward(s.page);
+  await trail(s.page, 3000);
+  const tab = async (href) => { await s.page.locator(`nav.tabs a[href="${href}"]`).click({ timeout: 9000 }); await s.page.waitForURL((u) => u.pathname === href, { timeout: 40000 }); await sleep(1800); };
+  await tab("/history");
+  await s.page.locator(".log-line[role=slider]").waitFor({ timeout: 15000 }).catch(() => {});
+  await sleep(700);
+  const praised = () => s.page.evaluate((sel) => [...document.querySelectorAll(sel)].map((e) => `${e.className?.baseVal ?? e.className} ${e.textContent}`.trim().slice(0, 40)), PRAISE);
+  const log = { number: await s.page.evaluate(() => document.querySelector(".log-wheels")?.textContent), says: await text(s.page), praise: await praised() };
+  await s.page.locator(".log-cell[data-today] button.log-day[data-spoken]").click({ timeout: 9000 }).catch(() => {});
+  await s.page.locator("[data-look=log-day] a.log-row").first().waitFor({ timeout: 9000 }).catch(() => {});
+  await sleep(600);
+  const day = { says: await s.page.evaluate(() => document.querySelector("[data-look=log-day]")?.innerText.replace(/\s+/g, " ") ?? ""), praise: await praised() };
+  await s.page.keyboard.press("Escape");
+  await sleep(600);
+  ok(`${is}: the score is on the Log, and on its day`, log.number === "905" && /your last score/.test(log.says) && /905/.test(day.says), `${log.number} ${day.says}`);
+  const good = [...log.praise, ...day.praise].join(" | "), said = /your best|old best|best score|since day.1/i.test(`${log.says} ${day.says}`);
+  if (heavy) ok(`${is}: and nothing on the Log is gold, went up, or says it was their best`, good === "" && !said, good || log.says.slice(0, 200));
+  else ok(`${is}: it is gold, how far up they are is green, and it says so`, /log-up/.test(good) && /Your best/.test(good) && said, good);
+  await tab("/you");
+  await s.page.evaluate(() => { window.__heard = 0; window.__lands = []; new MutationObserver(() => { for (const e of document.querySelectorAll("[data-look=you-earned] .land")) window.__lands.push(e.closest("li")?.innerText.replace(/\s+/g, " ")); }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] }); document.querySelector("[data-look=you-earned]")?.scrollIntoView({ block: "center" }); });
+  await sleep(2500);
+  const you = await s.page.evaluate(() => ({ lands: window.__lands, heard: window.__heard, shelf: [...document.querySelectorAll("[data-look=you-earned] .you-thing:not([data-not])")].map((e) => e.innerText.replace(/\s+/g, " ")), owed: localStorage.getItem("ethos.badges.seen") }));
+  const today = new Date().toLocaleDateString("en-AU", { timeZone: "Australia/Melbourne", day: "numeric", month: "short" });
+  if (heavy) ok(`${is}: on You nothing it won is on the shelf, nothing lands and nothing sounds, and it stays owed`, !you.shelf.some((x) => x.endsWith(today)) && you.lands.length === 0 && you.heard === 0 && JSON.parse(you.owed).value.length === 0, JSON.stringify(you));
+  else ok(`${is}: on You what it won is first on the shelf, and lands`, you.shelf[0]?.endsWith(today) && you.lands.length > 0, JSON.stringify(you));
+  /* and the number held there, which is this recording's as long as it is their best (app/you/page.tsx) */
+  const held = await s.page.evaluate(() => [...document.querySelectorAll("[data-look=you-held] .pane")].map((e) => `${e.dataset.hue ?? "plain"} ${e.innerText.replace(/\s+/g, " ").trim()}`));
+  ok(heavy ? `${is}: nor is its score held up on You as their best` : `${is}: and its score is held on You as their best, in gold`, held.some((x) => /^gold 905 best score$/.test(x)) === !heavy, held.join(" | "));
   await s.close();
 }
 

@@ -140,6 +140,12 @@ const STATES = [
   ["you-one", "/you", { rows: F.reps.slice(0, 1), context: all(xp(10), coins(1), table("lexicon", [])), then: ready }],
   ["you-one-end", "/you", { rows: F.reps.slice(0, 1), context: all(xp(10), coins(1), table("lexicon", [])), then: does(ready, foot) }],
   ["you-two", "/you", { rows: F.reps.slice(0, 2), context: all(xp(20), coins(2)), then: ready }],
+  /* a hundred days and then four with nothing, on the page and in the sheet his tail opens; and one recording some days ago, with no account to make the next */
+  ["you-ended", "/you", { rows: F.lifeRows(100, "4"), then: ready }],
+  ["you-ended-tail", "/you", { rows: F.lifeRows(100, "4"), then: does(ready, press("[data-look=you-tail]")) }],
+  ["you-guest-ended", "/you", { set: guest(), rows: F.lifeRows(1, "4"), context: named(null), then: does(ready, see("text=The next one needs an account")) }],
+  /* as many coins as have a comma in them */
+  ["you-coins", "/you", { context: table("coin_ledger", [{ ...earned(1)[0], amount: 9999 }]), then: ready }],
   ["you-ninety", "/you", { rows: long(90), context: xp(5200), then: ready }],
   ["you-older-coming", "/you", { rows: long(96), context: older(() => {}), then: does(ready, foot) }],
   ["you-older-failed", "/you", { rows: long(96), context: older((r) => r.fulfill(json({ message: "look" }, 500))), then: does(ready, see("text=Some of this didn")) }],
@@ -154,10 +160,10 @@ const STATES = [
   ["you-guest-not-sent", "/you", { set: { ...guest({}, { new_email: "sam@example.com" }), ...letter("sam@example.com", 9 * 60_000) }, rows: F.reps.slice(0, 3), context: all(named(null), broken("**/auth/v1/user**")), then: does(ready, press("button:has-text('Send it again')", 1200)) }],
   ["you-loading", "/you", { quick: true, context: all(never("**/rest/v1/reps**"), never("**/rest/v1/profiles**"), never("**/rest/v1/xp_events**"), never("**/rest/v1/coin_ledger**"), never("**/rest/v1/billing**")), then: async () => sleep(1200) }],
   ["you-loading-end", "/you", { quick: true, context: all(never("**/rest/v1/reps**"), never("**/rest/v1/profiles**"), never("**/rest/v1/xp_events**"), never("**/rest/v1/coin_ledger**"), never("**/rest/v1/billing**")), then: foot }],
-  ["you-failed", "/you", { context: broken("**/rest/v1/reps**"), then: see("text=Some of this didn") }],
-  ["you-all-failed", "/you", { context: all(broken("**/rest/v1/reps**"), broken("**/rest/v1/profiles**"), broken("**/rest/v1/xp_events**"), broken("**/rest/v1/billing**"), broken("**/rest/v1/lexicon**")), then: see("text=Some of this didn") }],
-  ["you-all-failed-end", "/you", { context: all(broken("**/rest/v1/reps**"), broken("**/rest/v1/profiles**"), broken("**/rest/v1/xp_events**"), broken("**/rest/v1/billing**"), broken("**/rest/v1/lexicon**")), then: does(see("text=Some of this didn"), foot) }],
-  ["you-failed-twice", "/you", { context: broken("**/rest/v1/reps**"), then: does(see("text=Some of this didn"), press("text=Try again", 2600)) }],
+  ["you-failed", "/you", { context: broken("**/rest/v1/reps**"), then: see("text=Your days didn") }],
+  ["you-all-failed", "/you", { context: all(broken("**/rest/v1/reps**"), broken("**/rest/v1/profiles**"), broken("**/rest/v1/xp_events**"), broken("**/rest/v1/billing**"), broken("**/rest/v1/lexicon**")), then: see("text=Your days didn") }],
+  ["you-all-failed-end", "/you", { context: all(broken("**/rest/v1/reps**"), broken("**/rest/v1/profiles**"), broken("**/rest/v1/xp_events**"), broken("**/rest/v1/billing**"), broken("**/rest/v1/lexicon**")), then: does(see("text=Your days didn"), foot) }],
+  ["you-failed-twice", "/you", { context: broken("**/rest/v1/reps**"), then: does(see("text=Your days didn"), press("text=Try again", 2600)) }],
   ["you-offline", "/you", { then: does(ready, offline) }],
   /* two to work on, one of them the lowest it has ever been */
   ["you-work", "/you", { rows: worst(), then: does(ready, async (page) => { await page.evaluate(() => scrollTo(0, 330)); await sleep(300); }) }],

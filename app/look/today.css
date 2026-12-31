@@ -25,7 +25,7 @@
 .today-number > .dial { position: absolute; right: calc(var(--pane-x, 16px) - var(--dial, 60px) * 0.05); bottom: calc(var(--pane-y, 10px) + var(--fig, 44px) * 0.095 - var(--dial, 60px) * 0.182); width: var(--dial, 60px); height: var(--dial, 60px); }
 /* Home with a new score the ticks light one after another, all twenty four in the time the figure takes to roll to it (components/home/Today.tsx). */
 .today-number > .dial[data-arrives] .dial-tick[data-on] { animation-delay: calc(var(--i) * 18ms); }
-/* before there is one, our name where it will stand */
+/* before there is one, our name where it will stand, and nothing lit on the dial */
 .today-number > b[data-name] { font: 800 calc(var(--fig, 44px) * 0.76)/calc(var(--fig, 44px) * 0.88) var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; }
 /* The days in a row are earned, so their pane is gold (`data-hue`), over the last seven of them in his tail's language: a gold
    stripe for a day they spoke on, only its gold edge for one a day off got them over, a faint one for one that was missed,
@@ -39,6 +39,8 @@
 .today-week i[data-today]:not([data-spoken]) { background: none; }
 /* Not read yet, or it could not be: a day nobody knows about is an outline, never the drawing of one that was missed. Today's has its ring, which the phone knows. */
 .today-week[data-unread] i:not([data-today]) { background: none; box-shadow: inset 0 0 0 2px var(--off); }
+/* and where nothing is on its way, on somebody's first day, the week is there with nothing on it yet: seven that can be seen, as the ticks on the dial beside them can */
+.today-seven .today-week[data-unread] i:not([data-today]) { box-shadow: inset 0 0 0 2px var(--unlit); }
 /* under a number they are his tail's own: taller than wide, and close, in a group under what they count. On the smallest phone they are in the pane's corner, across what room that has (`--week-set`, below) */
 .today-days > .today-week { justify-content: var(--week-set, flex-start); gap: var(--week-gap, 8px); }
 /* Today's lands as they come home with it: only what was not there a moment ago bounces. That is the gold, and not the ring it lands in, which was there all along: so the gold is a layer of its own over the ring. */
@@ -66,15 +68,19 @@
    that coming home it can come in behind a record that is already on its way there (components/press/carry.ts). */
 .today > .rc-deck.booth { background: none; }
 .today .booth-rings { background: var(--booth); --at-x: 50%; --at-y: calc(var(--rc-top) + var(--rw) / 2); --r1: calc(var(--rw) / 2 + 16px); --w2: 30px; --w3: 38px; }
-:root:is([data-crossing="back"], [data-crossing="on"]) .today .booth-rings, :root:is([data-crossing="back"], [data-crossing="on"]) .today-full { animation: comes 180ms ease-out 120ms backwards; }
+/* what is dark under the vinyl, as big as that is: coming home the light goes along with the key from the recorder, and so does this in the middle of it, as it does there round the key (app/look/recorder.css) */
+.today .booth-rings::after { content: ""; position: absolute; left: var(--at-x); top: var(--at-y); width: calc(var(--rw) * 0.95); height: calc(var(--rw) * 0.95); margin: calc(var(--rw) * -0.475) 0 0 calc(var(--rw) * -0.475); border-radius: 50%; background: var(--booth); }
+/* The page they come from stands behind what is on this one and in front of its ink: so the booth is no room of its own for as long as that is there. */
+:root:is([data-crossing="back"], [data-crossing="on"]) .today > .rc-deck.booth { isolation: auto; }
+:root:is([data-crossing="back"], [data-crossing="on"]) .today-full { animation: comes 180ms ease-out 120ms backwards; }
 /* How full the record is, in the other corner from the arrows, as far from the booth's side as they are and on their line:
    the count in ink, and what it counts. Where the record needs that room it is two short lines, the count over what it
    counts (`--full-part`, below). */
 .today-full { position: absolute; z-index: 1; right: var(--full-r, 16px); bottom: var(--full-b, 26px); display: var(--full, block); text-align: right; white-space: nowrap; pointer-events: none; }
 .today-full > * { display: var(--full-part, inline); }
 .today-full > b { font: inherit; color: var(--ink); font-variant-numeric: tabular-nums; }
-/* The arrows on the booth: a key cut from white, as every key on a coloured ground is, and smaller than one on the page. */
-.today-swap > .key.swap-key { --face: #fff; --lip: rgb(255 255 255 / 0.62); --line: #fff; --on: #1c1a19; --depth: 4px; width: 44px; min-width: 44px; min-height: 40px; }
+/* The arrows on the booth: a key cut from white, as every key on a coloured ground is, and as big as this key is everywhere. */
+.today-swap > .key.swap-key { --face: #fff; --lip: rgb(255 255 255 / 0.62); --line: #fff; --on: #1c1a19; }
 .today-swap > .key.swap-key:is(:disabled, [aria-disabled="true"]) { --face: var(--off); --line: var(--off); --on: var(--off-ink); }
 /* and while it is down and grey its word is as grey: a dead key's word is not drawn live */
 .today-swap:has(> .swap-key:is(:disabled, [aria-disabled="true"])) > small { color: var(--off-ink); }
@@ -85,8 +91,7 @@
 
 /* --------------------------------------------------------------- the row */
 /* The week's boss: a key of its own (a sleeve, components/press/PictureKey.tsx), as tall as the row's room, with his face to
-   the edges of its cover and what it is said over what it is about. Two lines of a long one, and then the line under it
-   has no room and is not there (components/home/Row.tsx, `data-full`). */
+   the edges of its cover and what it is said over what it is about. */
 .today-foot:has(> .boss-key) { padding-block: min(8px, 1.1cqh) 0; }
 .boss-key.choice { --cover: var(--booth); min-height: var(--boss, 56px); gap: 12px; padding: 0 14px 0 0; border-radius: 10px; }
 /* One lip under the whole of it, the paper's own: the cover's was ink on ink, so the key's lip began where the cover ended. */
@@ -97,13 +102,13 @@
    an ear is left in a corner. */
 .boss-key > .pk-cover > span > svg { top: -52%; height: 206%; }
 .boss-key > .pk-words { display: flex; flex-direction: column; justify-content: center; height: var(--boss, 56px); padding-block: 0 2px; }
-.boss-key > .pk-words > .cap { line-height: 15px; }
-.boss-key > .pk-words > b { font: 700 17px/20px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.008em; text-wrap: balance; }
-.boss-key > .pk-words > small { margin-top: 0; font-size: 15px; line-height: 18px; }
-.boss-key > .pk-words[data-full] > small { display: none; }
-/* a name of two lines is a step down, and what it is stands closer over it: so both are clear of the key's top and of its lip */
-.boss-key > .pk-words[data-full="name"] > .cap { line-height: 14px; }
-.boss-key > .pk-words[data-full="name"] > b { font-size: 16px; line-height: 18px; }
+.boss-key > .pk-words > b { font: 700 17px/21px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.008em; text-wrap: balance; }
+/* a long name steps down to stay on its line (components/home/Row.tsx): three lines were on the key's top and on its lip */
+.boss-key > .pk-words[data-step="1"] > b { font-size: 15.500px; }
+.boss-key > .pk-words[data-step="2"] > b { font-size: 14px; line-height: 20px; }
+/* and the few that turn all the same are as close as they can be, and still clear of both */
+.boss-key > .pk-words[data-step="two"] > .cap { line-height: 14px; }
+.boss-key > .pk-words[data-step="two"] > b { font-size: 15px; line-height: 17px; }
 
 /* ------------------------------------------------- a phone, and a phone's column */
 @media (max-width: 1079.98px) {
@@ -120,7 +125,7 @@
   .today-over { transition: opacity 160ms ease-out; }
   .today-ask[data-reels] .today-over { opacity: 0; transition: none; }
   /* The arrows are as far from the booth's side as how full it is, is from the other, and their lip is 12 from its foot. Where the record needs the corner they are tucked into it (`--swap-l`, below). */
-  .today-swap { left: var(--swap-l, 16px); bottom: var(--swap-b, 12px); }
+  .today-swap { left: var(--swap-l, 16px); bottom: var(--swap-b, 12px); gap: 6px; }
 }
 
 /* a tablet, where the booth is far taller than the record: what is left over is above it and under it, as the page's own rule has it (app/globals.css) */
@@ -142,11 +147,10 @@
   /* and the record has the room the arrows' word had under it, as on a narrow phone (below) */
   .today > *, .flow > :is(.over-record, .over-record + .rc-deck) { --pane: 80px; --rc-foot: 16px; --rc-side: 22px; --swap-word: none; --swap-reach: -6px; --swap-l: 10px; --swap-b: 10px; --full-part: block; --full-r: 14px; --full-b: 12px; }
   .today-top { --fig: 32px; --dial: 52px; --seven-h: 20px; }
-  /* the boss's key gives up its line and four of its height, so there is air over it and its lip stands clear of the bar's rule */
+  /* the boss's key gives up four of its height, so there is air over it and its lip stands clear of the bar's rule */
   .boss-key { --boss: 52px; }
-  .boss-key small { display: none; }
-  /* and a name of two lines is one more step down there, so that it and what it is still stand clear of the key's edges */
-  .boss-key > .pk-words[data-full="name"] > b { font-size: 15px; line-height: 17px; }
+  /* and a name that turns has a line less tall there, so that it and what it is still stand clear of the key's edges */
+  .boss-key > .pk-words[data-step="two"] > b { font-size: 14px; line-height: 16px; }
 }
 @container (max-height: 526px) {
   .today > *, .flow > :is(.over-record, .over-record + .rc-deck) { --pane: 64px; --rc-foot: 8px; }
@@ -164,7 +168,7 @@
   .today-ask[data-words] .tip { font-size: 15px; line-height: 21px; }
 }
 @container (max-width: 350px) and (max-height: 526px) {
-  .today > *, .flow > :is(.over-record, .over-record + .rc-deck) { --topic: 78px; }
+  .today > *, .flow > :is(.over-record, .over-record + .rc-deck) { --topic: 78px; --swap-l: 7px; --swap-b: 7px; }
   .today-top { --dial: 46px; }
   .today-ask .head { font-size: 22px; line-height: 26px; }
   .today-topic .head[data-long] { font-size: 19px; line-height: 23px; }

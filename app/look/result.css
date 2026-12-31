@@ -3,6 +3,9 @@
    and how it arrives is still in that file's own area (`results`); here is how the new parts are drawn. Rules that size or
    place things for a phone are inside a width, so the computer keeps its own. */
 
+/* From one of these to the next what stood in the booth goes in this long, and the next one is there as soon as it has (components/result/ResultFlow.tsx, GOES_MS). */
+.flow[data-results] { --goes-ms: 110ms; }
+
 /* ================================================================== the score
    components/result/Score.tsx. The number in its instrument: a booth with the stars in its corner, the dial with the score in
    the middle of it, and the line they made across its foot. Under the booth, what it is held against, and then what was
@@ -19,8 +22,8 @@
    app/look/recorder.css), which sets out from where the wait's booth stood and comes up round the line.
    It measures itself (a container), so what is in it can give way by how tall the booth is, whatever phone it is on. Three rows:
    the stars and their line, the dial, and the line they made. Everything in it that has a left edge has the one the panes
-   under it have, 14 in (`--side`). */
-.score-booth { --pad: 16px; --side: 14px; --foot: 12px; z-index: 1; background: none; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) auto; flex: 1 1 0; min-height: 0; padding: var(--pad) var(--side) var(--foot); container: score-booth / size; }
+   under it have, 16 in (`--side`), as what is in any booth has. */
+.score-booth { --pad: 16px; --side: 16px; --foot: 12px; z-index: 1; background: none; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) auto; flex: 1 1 0; min-height: 0; padding: var(--pad) var(--side) var(--foot); container: score-booth / size; }
 /* how tall the line they made is, of the booth's own height: said to what is in it, because nothing in a container can measure itself */
 .score-booth > * { --tall-line: min(56px, 16cqh); }
 
@@ -61,7 +64,15 @@
 .score-line .take-line[data-sounds] .line > i[data-up]:not([data-heard], [data-um]) { background: var(--voice-2); }
 /* gone through once, where the stars and the dial will be: their words in the booth's ink, over the line */
 .score-booth > .once-more { inset: var(--pad) var(--side) calc(var(--tall-line) + var(--foot) + 14px); }
-.score-booth > .once-more > .topic { font-weight: 800; }
+/* They are as big here as they were on the wait, line for line, because the booth comes up over that page of them and they go on in its ink (components/press/carry.ts `wordsGoUnder`). How big that is goes by the phone and not by the booth, so it is said outside it. The words over them have two margins less room, and are that much smaller on a line as tall. */
+.score { --words: 18px; --words-line: 29px; --over: 27px; --over-line: 34px; }
+@container (max-height: 700px) { .score { --words: 17px; --words-line: 26px; } }
+@container (max-height: 600px) { .score { --words: 16px; --words-line: 24px; } }
+@container (max-width: 350px) { .score { --over: 23px; --over-line: 30px; } }
+@container (max-width: 350px) and (max-height: 600px) { .score { --over: 20px; --over-line: 26px; } }
+.score-booth > .once-more > .topic[data-size="m"] { font-weight: 800; font-size: var(--over); line-height: var(--over-line); }
+.score-booth > .once-more > .wait-words > p { font-size: var(--words); line-height: var(--words-line); }
+.score-booth > .once-more > .wait-words[data-pass] { clip-path: inset(0 0 calc(100% - round(down, 100%, var(--words-line)))); }
 
 /* What a booth gives way by is the room inside it, without its own padding. On a phone 375 wide that is 315, and what the next star
    takes still has its two lines beside the stars, a size smaller. */
@@ -130,10 +141,8 @@
    skill's ink with what it is of beside it on one line, and, where there is room, what that means. They are read, so there is
    no lip on them and no line. */
 .score-panes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.score-panes > .pane { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; align-items: end; gap: 1px 9px; padding: 10px 14px 10px; border-radius: 20px; }
+.score-panes > .pane { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; align-items: end; gap: 1px 9px; padding: 10px 16px; border-radius: 20px; }
 .score-panes > .pane > .cap { grid-column: 1 / -1; }
-/* a figure has a little air at its own left side, and what is over it has none: it stands that much out, so that they begin at one edge */
-.score-panes > .pane > .fig, .score .score-fact > span > .fig { margin-left: -1px; font-variant-numeric: normal; }
 .score-panes > .pane > .cap:first-child { font-weight: 700; color: var(--hue-ink); }
 .score-panes > .pane > p { margin: 0; font: 500 15px/20px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.003em; color: var(--ink); text-wrap: pretty; }
 /* a figure and what it is of are one thing, and are never parted */
@@ -152,7 +161,7 @@
 
 /* One thing more. Where nothing went up it is what the recording was for, where none of those is about it, held as they are: its
    skill, its figure and what that is of; and at the end of the skill's own line, what it means. */
-.score .score-fact { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1px 12px; padding: 10px 14px; border-radius: 20px; }
+.score .score-fact { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1px 12px; padding: 10px 16px; border-radius: 20px; }
 .score .score-fact > .cap { font-weight: 700; color: var(--hue-ink); }
 .score .score-fact > span:not(.cap) { grid-area: 2 / 1 / 3 / 3; font: 500 15px/20px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.003em; color: var(--ink); }
 .score .score-fact > span > .fig { display: inline; margin-right: 5px; }
@@ -182,7 +191,7 @@
    game's own number in its corner, him on the end of the line as big as that leaves him room to be, with the rings round him,
    and under the line the name of the place on it that decided it. What opens next is the one thing under the booth. */
 .round > .round-title { margin-top: min(14px, 1.6cqh); }
-.round-booth { --tall-line: min(72px, 8.6cqh); --at-x: calc(100% - 128px); --at-y: calc(100% - 200px); --r1: 124px; --w2: 46px; --w3: 54px; display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; margin-top: min(16px, 1.9cqh); padding: 16px 14px 42px; background: none; }
+.round-booth { --tall-line: min(72px, 8.6cqh); --at-x: calc(100% - 128px); --at-y: calc(100% - 200px); --r1: 124px; --w2: 46px; --w3: 54px; display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; margin-top: min(16px, 1.9cqh); padding: 16px 16px 42px; background: none; }
 .round-booth .score-words > .huge { --big: min(88px, 10.6cqh, 25cqw); margin: 0; color: var(--ink); }
 /* won, it is green, and so is what was left of a clock on the line under it: they are one thing */
 .round[data-round="won"] .round-booth .huge { color: var(--good-ink); }
@@ -192,23 +201,42 @@
 .round-line .cut-print { background: none; }
 .round-line .cut-print > svg { fill: #f7c98b; }
 .round-next { flex: none; min-height: 24px; margin: min(14px, 1.7cqh) 0 10px; font: 400 17px/24px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); text-wrap: balance; }
-@container (max-height: 700px) { .round-booth { --at-y: calc(100% - 150px); --r1: 96px; --w2: 36px; --w3: 42px; padding: 12px 14px 38px; } .round-booth .round-counts { font-size: 15px; line-height: 20px; } .round-next { font-size: 15px; line-height: 20px; margin-bottom: 6px; } }
+@container (max-height: 700px) { .round-booth { --at-y: calc(100% - 150px); --r1: 96px; --w2: 36px; --w3: 42px; padding: 12px 16px 38px; } .round-booth .round-counts { font-size: 15px; line-height: 20px; } .round-next { font-size: 15px; line-height: 20px; margin-bottom: 6px; } }
 
 /* The weekly boss has a page of his own (components/games/BossRound.tsx): under who won, his points in the booth, the ones they
-   covered stood up in green and the rest unlit, with him beside the one that decided it; and under that the points themselves,
-   what was left out first. */
+   covered stood up in green and the rest unlit, with him beside the one that decided it, all of them on a ledge as he is in his
+   own room; and under that the points themselves, what was left out first. */
+.bout > .round-title > span { display: block; transform-origin: 0 50%; }
 .bout > .round-counts { margin-top: 4px; font-size: 17px; line-height: 24px; letter-spacing: -0.003em; }
-.bout-booth { flex: none; margin-top: 12px; padding: 12px 14px; background: none; }
+.bout-booth { --ledge: 16px; flex: none; margin-top: 12px; padding: 12px 16px calc(var(--ledge) - 2px); background: none; }
+/* it is the fill's, so it goes where the booth's foot goes */
+.bout-booth > .booth-fill::after, .bout-gold::after { content: ""; position: absolute; inset: auto 0 0; height: var(--ledge); border-top: 4px solid var(--booth-3); background: color-mix(in srgb, var(--booth) 76%, #000); }
+:root[data-theme="dark"] .bout-booth > .booth-fill::after { border-top-color: var(--booth-4); background: var(--booth-2); }
+/* One they beat is gold the moment it is said, as his own room is until Monday (app/look/games.css `.boss-den[data-won]`): it
+   comes from where he sits, with the light behind him in three steps of it, and the points they got stand up as tall as his
+   arms in the dark of all that is on gold. What they left out is a dot, and 3 to 1. */
+.bout-gold { --booth-4: #ffd24d; --booth-3: #ffc726; --booth-2: #ffbf12; --wide: calc(var(--tall) * 0.979); --at-x: calc(16px + (var(--at) + 1) * (100% - 32px - var(--wide)) / var(--of) + var(--wide) * 0.495); --at-y: calc(100% - var(--ledge) - var(--tall) * 0.46); position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit; background: var(--gold); clip-path: circle(0px at var(--at-x) var(--at-y)); }
+.bout-gold > .booth-rings { --r1: calc(var(--tall) * 0.57); --w2: calc(var(--tall) * 0.25); --w3: calc(var(--tall) * 0.29); }
+.bout-gold::after { border-top-color: #a87400; background: var(--gold-lip); }
+.bout[data-taken] .bout-gold { clip-path: circle(130% at var(--at-x) var(--at-y)); transition: clip-path 360ms var(--move); }
+.bout[data-taken] .bout-dots > i { background: #8f6100; }
+.bout[data-taken] .bout-dots > i[data-up] { width: 18px; height: calc(var(--tall) * 0.6); background: #3d2700; }
+/* and on the way to the score it is the booth's ink again */
+.flow[data-going] > .bout .bout-gold { opacity: 0; transition: opacity var(--goes-ms, 170ms) ease-out; }
 .bout-booth + .bout-words { margin-top: 2px; padding-top: 12px; }
 /* the wait's booth goes up past where the list stands on its way here, so what is only on this page comes once it has gone by */
 .bout-words, .bout-floor { animation: comes 140ms ease-out 110ms backwards; }
 /* nobody checked them: there is no list and nothing to count, so he has all of it */
 .bout-booth:last-child { --at-x: 50%; --at-y: 62%; display: flex; flex: 1 1 0; flex-direction: column; justify-content: flex-end; }
+.bout-booth:last-child > .bout-gold { --at-x: 50%; --at-y: calc(100% - var(--ledge) - var(--tall) * 0.46); }
 /* A phone too short for him to be as big as he is anywhere has the points without him, and that much more of what they were. */
 @container (max-height: 700px) {
-  .bout-booth:not(:last-child) { padding-block: 14px; }
-  .bout-booth:not(:last-child) .bout-row { --wide: 0px; height: 44px; }
+  .bout-booth:not(:last-child) { padding-top: 14px; }
+  .bout-booth:not(:last-child) .bout-row { --wide: 0px; height: 46px; }
   .bout-booth:not(:last-child) .bout-him { display: none; }
+  .bout-booth:not(:last-child) > .bout-gold { --at-x: 50%; --at-y: 50%; }
+  .bout-booth:not(:last-child) > .bout-gold > .booth-rings { display: none; }
+  .bout[data-taken] .bout-booth:not(:last-child) .bout-dots > i[data-up] { height: 44px; }
 }
 
 /* ============================================================ what he heard
@@ -226,7 +254,12 @@
 
 /* The booth: each sound is its key and its name with how long it is, then its line, as tall as the booth has room for, and
    under that the words of it, which light as they are said. Two of them share the booth's height. */
-.heard-sounds.booth { display: flex; flex: 1 1 auto; flex-direction: column; gap: min(18px, 2cqh); min-height: min-content; margin: min(20px, 2.4cqh) 0 8px; padding: 16px; }
+.heard-sounds.booth { display: flex; flex: 1 1 auto; flex-direction: column; gap: min(18px, 2cqh); min-height: min-content; margin: min(20px, 2.4cqh) 0 8px; padding: 16px; background: none; }
+/* What is on it comes as its ink gets there: from the score the booth is the same one, with its edges on their way (components/rep/Room.tsx), and never an empty one (components/press/carry.ts, IN_TURN). It comes up 10: from further down it reached past the end of the page on the smallest phone, and the line that says there is more was over the key for as long. */
+.heard-sounds > :not(.booth-fill) { animation: in-turn 200ms var(--move) backwards; }
+@keyframes in-turn { from { opacity: 0.9; translate: 0 10px; } }
+/* where they said the better words, green in the sentence as it is on the line (app/look/say.css, `.say-now`) */
+.heard-sounds .play-words [data-kind="point"]:not([data-later]) { color: var(--good-ink); }
 .heard-sounds > .player { display: grid; flex: 1 1 auto; grid-template: auto minmax(44px, 1fr) auto / auto minmax(0, 1fr); align-items: center; column-gap: 12px; }
 .heard-sounds > .player > .play-key { grid-area: 1 / 1; margin-bottom: 3px; }
 .heard-sounds > .player > div { display: contents; }
@@ -248,22 +281,63 @@
 .heard[data-alone] .heard-him { width: min(220px, 78cqh); }
 
 /* ========================================================= the days in a row
-   components/StreakMoment.tsx. The count as big as the page has room for, and his tail leaving it: how they lie is that file's
-   and components/demos. Here is what the count is of, and the stretch to the next mark. */
-.streak-unit { font-weight: 800; font-size: min(32px, 4.1cqh); line-height: 1.12; }
+   components/StreakMoment.tsx, and what a guest is asked to keep (components/result/Asks.tsx). One booth, from where the score's
+   begins to 16 over the key. At the top of it the count, as big as the booth allows, what it is of, the stretch to the next mark
+   and one line; at its foot him, as tall as the room that leaves; and his tail out from behind him, up the edge of the phone and
+   back over the top of all that is said (components/you/tail-hero.ts). Everything in it is measured by the booth. */
+.days-booth { flex: 1 1 0; min-height: 0; margin: calc(var(--safe-t) + 8px) var(--gutter) 2px; container: days-booth / size; }
+/* The light off today's stripe, from where it landed. Until it has there is none: it comes out from there as a ring does in water, and is over with the note. */
+.days-booth > .booth-rings { --r1: calc(var(--band) * 1.25); --w2: var(--band); --w3: calc(var(--band) * 1.35); }
+.days-booth > .booth-rings::before { transition: transform 420ms var(--pop); }
+.days-booth:not([data-lit]) > .booth-rings::before { transform: scale(0); }
+.days-tail { position: absolute; inset: 0 calc(var(--gutter) * -1) 0 0; clip-path: inset(0 -96px 0 0 round 28px 0 0 28px); }
+.days-him { position: absolute; z-index: 2; }
+/* what is said keeps clear of the tail up its right hand side; and where that has come back over the top, it begins under it */
+.days-said { position: absolute; z-index: 1; left: 16px; right: calc(var(--band) * 0.8); top: min(24px, 4.2cqh); pointer-events: none; }
+.days-booth[data-over] > .days-said { top: calc(8px + var(--band) + min(20px, 3cqh)); }
+/* It is measured in the same breath as it is told how big to be, and so is what the day paid (components/StreakMoment.tsx `useRoom`). With less motion everything there is has a transition of a millisecond, and what is in one is still as big as it was: so these have none. */
+.days-booth > :is(.days-said, .days-beside, .days-him), .days-booth > :is(.days-said, .days-beside) * { transition: none; }
+/* the days that were saved have their names under them there, and what is said begins under those */
+.days-booth[data-over][data-saved] > .days-said { top: calc(8px + var(--band) + 34px); }
+/* On the shortest phones there is not the room for a row of those: the stripe with nothing in it says it, and the title. On a short one there is none for a line under the count as well as the title, on the day four weeks were woven and saved at once: the band says it. On the narrowest a name beside his tail was on the end of the words, or of the mark's number ("7 Thu"), and there are none. */
+@container days-booth (max-width: 320px) { .stripe-day { display: none; } }
+@container days-booth (max-height: 470px) { .days-booth[data-over] .stripe-day { display: none; } .days-booth[data-over][data-saved] > .days-said { top: calc(8px + var(--band) + min(20px, 3cqh)); } }
+@container days-booth (max-height: 540px) { .days-booth[data-saved] .days-said .tip { display: none; } }
+/* One figure is as tall as two fifths of the booth. Two and three are as wide as the room they have, and a quarter of it tall. */
+.days-booth { --count: min(41cqh, 88cqw); }
+.days-booth[data-places="2"] { --count: min(30cqh, 47cqw); }
+.days-booth[data-places="3"] { --count: min(26cqh, 39cqw); }
+.days-booth[data-places="4"] { --count: min(22cqh, 28cqw); }
+.days-booth[data-over][data-places="1"] { --count: min(30cqh, 60cqw); }
+.days-booth[data-over][data-places="2"] { --count: min(27cqh, 47cqw); }
+/* and never wider than the room between the booth's edge and the tail: `--wide` is how wide this number is, figure by figure (lib/you.ts `wideAt`) */
+.days-said .huge { --big: max(56px, min(var(--count), (100cqw - var(--band) - 9px) / var(--wide)) - var(--less, 0px)); --row: calc(var(--big) * 0.76); letter-spacing: 0; }
+.streak-unit { margin-top: min(12px, 2cqh); font-size: min(30px, 6.4cqh); line-height: 1.18; }
+.days-said .tip { margin-top: min(10px, 1.6cqh); font-size: min(17px, 3.8cqh, 5.5cqw); line-height: 1.4; text-wrap: balance; }
+/* What the day paid, once: beside him, in the bend of his tail and standing over it, as things and not as words with a speck before them. */
+.days-beside { position: absolute; z-index: 1; right: calc(var(--band) + 3px); display: grid; justify-items: center; align-content: end; gap: min(12px, 2cqh); padding-bottom: min(28px, 4.6cqh); pointer-events: none; }
+.days-paid { display: grid; justify-items: center; gap: 3px; font: 700 15px/19px var(--font-lexend), system-ui, sans-serif; white-space: nowrap; }
+.days-paid > span { width: min(34px, 5.4cqh); aspect-ratio: 1; }
+/* two of them have no room to stand over one another beside him where he is small: each lies down there */
+.days-beside[data-low]:has(> :nth-child(2)) { justify-items: start; gap: 5px; }
+.days-beside[data-low] > .days-paid:not(:only-child) { display: flex; align-items: center; gap: 6px; }
+.days-beside[data-low] > .days-paid:not(:only-child) > span { width: 22px; }
+/* on a day that was saved, what saved it is the title. It turns early: the end of his tail, or the name of the day, is up beside it */
+.days-said > * > .topic { max-width: 58cqw; margin-bottom: min(16px, 2.6cqh); font-size: min(28px, 5.6cqh); line-height: 1.24; }
 /* A row of capsules the shape of a stripe, as a day is drawn on Today and on You: gold for a day they talked, only its gold
    edge for one a day off saved, an outline for one to come. At its end, the mark it is on its way to, and a gold tick there
    the day it is reached. One mark, so it is a meter. */
-.streak-meter { display: flex; align-items: center; gap: var(--meter-gap, 5px); margin-top: min(14px, 1.7cqh); }
-.streak-meter > i { flex: 0 1 16px; min-width: 2px; height: min(30px, 3.8cqh); border-radius: 5px; box-shadow: inset 0 0 0 2px var(--off); }
+.streak-meter { display: flex; align-items: center; gap: var(--meter-gap, 5px); margin-top: min(12px, 2cqh); }
+/* with the name of a day beside his tail at the height of it, the row ends well short of that, or the two of them are read as one: "7 Thu" */
+.days-booth[data-saved]:not([data-over]) .streak-meter { max-width: calc(100% - 60px); }
+.streak-meter > i { flex: 0 1 16px; min-width: 2px; height: min(30px, 5.2cqh); border-radius: 5px; box-shadow: inset 0 0 0 2px var(--unlit); }
 .streak-meter > i[data-day="spoken"] { background: var(--gold); box-shadow: none; }
 .streak-meter > i[data-day="saved"] { box-shadow: inset 0 0 0 2px var(--gold); }
-.streak-meter > b { flex: none; margin-left: 5px; font: 800 22px/30px var(--font-lexend), system-ui, sans-serif; letter-spacing: 0.02em; color: var(--ink-2); }
-.streak-meter > b[data-there] { display: grid; place-items: center; width: 26px; height: 26px; margin-block: 2px; border-radius: 50%; background: var(--gold); color: #1c1a19; }
-/* on the narrowest phone the name of a day off saved, beside its stripe, would stand right under the mark */
+.streak-meter > b { flex: none; margin-left: 5px; font: 800 22px/26px var(--font-lexend), system-ui, sans-serif; letter-spacing: 0.02em; color: var(--ink-2); }
+.streak-meter > b[data-there] { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--gold); color: #1c1a19; }
 @media (max-width: 350px) { .streak-meter > i { flex-basis: 13px; } }
 /* four weeks of them are close: a stripe is still taller than it is wide */
-.streak-meter:has(> i:nth-child(15)) { --meter-gap: 3px; }
+.streak-meter:has(> i:nth-child(12)) { --meter-gap: 3px; }
 
 /* ================================================= the record, where something was won
    components/result/Groove.tsx. The record stands where it stands on Today, by the same numbers (app/globals.css `today`,
@@ -275,22 +349,31 @@
   /* What it won is on the sleeve the record is in: here the booth goes on up to the top of the page, and the words are the first
      thing on it, in its own ink. On the way home that part of it goes with them, and what is left is Today's booth. The rings go
      on up as well, and are cut half a pixel inside its foot, so that its edge is one edge and not the fill's and a ring's. */
-  .over-record > .over-words { margin-bottom: -28px; padding: 18px 18px 28px; border-radius: 28px 28px 0 0; background: var(--booth); color: var(--ink); }
+  .over-record > .over-words { display: flex; flex-direction: column; margin-bottom: -28px; padding: 16px 16px 28px; border-radius: 28px 28px 0 0; background: var(--booth); color: var(--ink); }
   .over-record > .over-words > div { position: relative; z-index: 1; }
   .over-record + .rc-deck > .booth-rings { overflow: visible; border-radius: 0 0 28px 28px; clip-path: inset(-100vh 0 0.5px round 28px); }
   /* the line they made comes down on to it from where the words will be, in the booth's own ink, as it was on the score */
   .over-record + .rc-deck .rc[data-phase="flat"] .rc-talk { stroke: var(--voice); }
 }
 @media (max-width: 1079.98px) and (min-height: 1000px) { .over-record + .rc-deck > .booth-rings { --at-y: 50%; } }
-/* Home from here (components/press/carry.ts, data-crossing="on"): Today's booth is this one, so it is simply there. It comes in
-   only where the page before it had none: the one a name is put on. */
-:root[data-crossing="on"] [data-page]:has(> .last-page [data-groove]) .today .booth-rings { animation: none; }
+/* A badge, in the ink between the words and the record. The figure it was won with is the biggest thing on the page and gold,
+   because it is what they earned, with what it is a figure of under it; and at the right the mark of it, as big as a medal, in
+   a rim of the same gold. The two of them share whatever the record leaves them, and it does not move for them: but for the
+   microphone, whose head is up to 11 over the foot of this, and which they stay clear of. */
+.over-won { display: flex; flex: 1 0 84px; align-items: center; justify-content: space-between; min-height: 0; margin-top: 6px; padding-bottom: 18px; container-type: size; }
+.over-won > * { --mark: min(132px, 100cqh); }
+.over-won > p { margin: 0; transform-origin: 0 60%; }
+.over-won .huge { --big: min(96px, 60cqh, (100cqw - var(--mark) - 14px) / (var(--chars) * 0.65)); margin: 0; color: var(--gold); }
+.over-won .cap { display: block; margin-top: 4px; }
+.over-mark { --disc-rim: var(--gold); flex: none; width: var(--mark); height: var(--mark); margin-left: auto; }
+/* on a computer the words stand on the page, over the booth: the figure is the gold that can be read on it, and nothing else says how tall it is */
+@media (min-width: 1080px) { .over-won { flex: none; height: 132px; margin-top: 16px; padding-bottom: 0; } .over-won .huge { color: var(--gold-ink); } }
 
 /* ====================================== a stored recording, and what made a score
    components/RepResult.tsx, on its own page (app/rep/[id]) and pulled up over a score as the sheet behind "What made 665".
    Their structure is that file's and app/globals.css's; here they speak the score's language: the number in a booth, in its
    dial; the record that plays, beside it; and each of the five counted skills in its own colour. */
-.take-booth { margin-top: 18px; padding: 16px 14px 16px; }
+.take-booth { margin-top: 18px; padding: 16px; }
 .take-booth > .take-top { row-gap: 10px; margin-top: 0; align-items: center; }
 /* its stars are gold where they were earned, as on the score */
 .take-booth .stars { gap: 5px; margin: 0 0 8px -2px; }
@@ -305,10 +388,12 @@
 .take-booth .dial ~ .take-under ~ .take-under { grid-row: 5 / 6; }
 .take-booth > .take-top:has(> div > .dial) .tr-disc { grid-row: 2; }
 .take-booth > .take-top:has(> div > .dial) .tr-none { grid-row: 6; margin-top: 2px; }
-.take-booth .dial { --d: min(168px, 51cqw); width: var(--d); height: var(--d); margin-left: -4px; }
+/* its ticks begin a twentieth inside it, so it stands that much out: they and the words under it have one left edge */
+.take-booth .dial { --d: min(168px, 51cqw); width: var(--d); height: var(--d); margin-left: calc(var(--d) * -0.05); }
 .take-booth .dial::before { content: ""; position: absolute; z-index: -1; inset: 14.5%; border-radius: 50%; background: var(--booth-3); }
 .take-booth .take-top .huge { --big: calc(var(--d) * 0.33); margin: 0; color: var(--ink); }
-.take-booth .take-top .huge[data-long] { --big: calc(var(--d) * 0.25); }
+/* the best there can be is four figures, and has as much air between them and the ticks as three have: a quarter of the dial, as on the score, left it 3 */
+.take-booth .take-top .huge[data-long] { --big: calc(var(--d) * 0.225); }
 .take-booth .take-under { margin-top: 2px; font: 500 15px/20px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.003em; color: var(--ink-2); }
 .take-booth .take-earned { margin-top: 0; font: 700 15px/20px var(--font-lexend), system-ui, sans-serif; color: var(--gold-ink); }
 .take-booth .take-says { margin: 0 0 12px; font: 800 23px/28px var(--font-lexend), system-ui, sans-serif; color: var(--ink); }
@@ -327,11 +412,29 @@
 .tr-disc > .tr-needle { visibility: hidden; }
 .take-record[data-needle] .tr-needle { visibility: visible; }
 
-/* What made it, a row each: the name, its number, one word for how it went. A counted skill's number is in that skill's own
-   colour whether it went well or not, and what a row opens to say is held: in the skill's tint, or in the well's grey. */
+/* What made it, a row each: the name, and what was counted, in that skill's own colour whether it went well or not. What a row
+   opens to say is held: in the skill's tint, or in the well's grey. */
 .num-fold > b { font: 800 20px/24px var(--font-lexend), system-ui, sans-serif; letter-spacing: 0.02em; }
 .num-fold > b > small { font-family: var(--font-lexend), system-ui, sans-serif; }
-.num-inside.pane { display: block; margin: 0 0 14px; padding: 12px 14px 13px; border-radius: 18px; color: var(--ink-2); }
+/* Under them, how much of the score it brought: a bar on a track as long as what it can bring, and the two of them said at its
+   end. The whole width is the most that any of them can (150), so a bar is as long as its points are many in every row. */
+.num-fold[data-shares] { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 3px 10px; padding-block: 11px 13px; }
+.num-fold[data-shares] > [data-row-name] { grid-area: 1 / 1; }
+/* the two ends of how it went stand with the figures, or the name ran on into them ("Restarts Work on this") */
+.num-rows > * > .num-fold[data-shares] > [data-band-word] { grid-area: 1 / 2; justify-self: end; width: auto; font-size: 15px; }
+.num-rows > * > .num-fold[data-shares]:not(:has(> b)) > [data-band-word] { grid-column: 2 / 4; }
+.num-fold[data-shares] > b { grid-area: 1 / 3; }
+.num-fold[data-shares] > .unfold { grid-area: 1 / 4 / 3 / 5; margin-left: 6px; }
+.num-share { grid-area: 2 / 1 / 3 / 4; display: flex; align-items: center; gap: 12px; }
+.num-share > i { position: relative; flex: 1; height: 12px; }
+.num-share > i::before, .num-share > i::after { content: ""; position: absolute; inset: 0 auto 0 0; border-radius: 6px; }
+.num-share > i::before { width: calc(100% * var(--can)); background: var(--off); }
+.num-share > i::after { width: calc(100% * var(--got)); background: var(--bar); }
+.num-share > span { flex: none; min-width: 74px; font: 600 13px/18px var(--font-lexend), system-ui, sans-serif; letter-spacing: 0; color: var(--ink-2); text-align: right; white-space: nowrap; }
+.num-share b { font-size: 15px; font-weight: 800; color: var(--ink); }
+/* where a phone's text is turned up as far as it goes, the word has a line of its own between the two */
+@container (max-width: 270px) { .num-fold[data-shares] { grid-template-columns: minmax(0, 1fr) auto auto; } .num-fold[data-shares] > b { grid-area: 1 / 2; } .num-rows > * > .num-fold[data-shares] > [data-band-word] { grid-area: 2 / 1 / 3 / 3; justify-self: start; } .num-share { grid-area: 3 / 1 / 4 / 3; } .num-fold[data-shares] > .unfold { grid-area: 1 / 3 / 4 / 4; } }
+.num-inside.pane { display: block; margin: 0 0 14px; padding: 12px 16px 13px; border-radius: 18px; color: var(--ink-2); }
 .num-inside.pane > b { color: var(--hue-ink, var(--ink)); }
 
 /* ------------------------------------------------ a shorter phone, a narrower one
@@ -345,11 +448,11 @@
     .score-says > .score-more { font-size: 14px; line-height: 19px; }
     .score .score-facts > div > div { gap: 6px; padding: min(12px, 1.9cqh) 0 4px; }
     .score-panes { gap: 6px; }
-    .score-panes > .pane { gap: 0 8px; padding: 8px 14px 9px; border-radius: 18px; }
+    .score-panes > .pane { gap: 0 8px; padding: 8px 16px 9px; border-radius: 18px; }
     .score-panes > .pane > .fig, .score .score-fact > span > .fig { font-size: 28px; line-height: 30px; }
     /* what the two of them mean gives way before the dial does */
     .score-panes > .pane > [data-means] { display: none; }
-    .score .score-fact { padding: 8px 14px 9px; border-radius: 18px; }
+    .score .score-fact { padding: 8px 16px 9px; border-radius: 18px; }
     .score .score-fact[data-better] > span { font-size: 16px; line-height: 22px; }
     .score .score-fact[data-better][data-two] .fig { font-size: 24px; line-height: 26px; }
   }
@@ -417,4 +520,30 @@
   .flow > .over-record + .rc-deck.booth { --rc-top: 16px; --rc-side: 40px; --rc-foot: 24px; padding-top: var(--rc-top); place-items: start center; }
   .over-record + .rc-deck > * { --rw: min(100cqw - 2 * var(--rc-side), 100cqh - var(--rc-foot) - 8px); }
   .over-record + .rc-deck > .rc { --w: var(--rw); }
+  /* What was won stands on the page here, and not on the booth as it does under this width: it reads the page's own ink again, or their number was the dark theme's grey on white. */
+  .over-record > .over-words { --ink: inherit; --ink-2: inherit; --gold-ink: inherit; }
+
+  /* A stored recording is one step in from the Log and has the Log's halves: what it came to and the record that plays stay at the left, and what they said, with what made it, goes by beside them, on lines that can be read. The last row has whatever the booth is taller than the words by. */
+  main[data-stored] { display: grid; grid-template: repeat(15, auto) minmax(0, 1fr) / min(440px, 45%) minmax(0, 1fr); column-gap: 56px; align-content: start; }
+  main[data-stored] > * { grid-column: 2; }
+  main[data-stored] > :is(.screen-bar, .large-title-eyebrow, .large-title-row) { grid-column: 1 / -1; }
+  main[data-stored] > .take-booth { grid-area: 4 / 1 / -1 / 2; position: sticky; top: calc(var(--safe-t) + 64px); align-self: start; max-width: none; margin-top: 24px; padding: 24px; }
+  main[data-stored] > .take-said { margin-top: 24px; }
+  /* Its dial is in the middle of the booth, as it was on the score. Under it, along the booth's foot, are what the number is and the record, one at either side. */
+  main[data-stored] .take-top:has(> div > .dial) { grid-template-rows: auto auto minmax(0, 1fr); }
+  main[data-stored] .take-top .dial { --d: clamp(200px, 100dvh - 410px, 340px); grid-column: 1 / -1; justify-self: center; margin: 0; }
+  main[data-stored] .take-top:has(> div > .dial) .tr-disc { grid-area: 3 / 2 / 8 / 3; align-self: end; width: 140px; }
+  main[data-stored] .take-top .dial ~ .take-under { grid-area: 4 / 1; align-self: end; }
+  main[data-stored] .take-top .dial ~ .take-earned { grid-area: 5 / 1; }
+  main[data-stored] .take-top .dial ~ .take-under ~ .take-under { grid-area: 6 / 1; }
+  main[data-stored] .take-top:has(> div > .dial) .tr-none { grid-area: 7 / 1; }
+  /* While the phone knows nothing of it but that it is there, it waits as it will be: a booth at the left with its number and its record on their way in it, and the words beside that. */
+  main[data-stored="waits"] > div:has(> .take-top) { grid-column: 1 / -1; display: grid; grid-template: auto minmax(0, 1fr) / min(440px, 45%) minmax(0, 1fr); column-gap: 56px; }
+  main[data-stored="waits"] > div > .take-top { --bone: #77716c; --well: var(--booth-4); --ink-2: #aaa49f; grid-area: 1 / 1 / 3 / 2; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) auto; align-self: start; height: min(560px, 100dvh - 190px); margin-top: 24px; padding: 24px; border-radius: 28px; background: var(--booth); }
+  main[data-stored="waits"] > div > .take-top > .min-w-0 { display: contents; }
+  main[data-stored="waits"] > div > .take-top > .min-w-0 > :first-child { grid-area: 1 / 1 / 2 / -1; place-self: center; width: 8.5rem; }
+  main[data-stored="waits"] > div > .take-top > .min-w-0 > :last-child { grid-area: 2 / 1; align-self: end; }
+  main[data-stored="waits"] > div > .take-top > .take-record { grid-area: 2 / 2; width: 140px; }
+  main[data-stored="waits"] > div > :is(.take-said, .take-rows) { grid-column: 2; }
+  main[data-stored="waits"] > div > .take-said { margin-top: 24px; }
 }

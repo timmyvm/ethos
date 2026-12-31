@@ -7,7 +7,11 @@
  * friend, where the phone has a sheet for that (./use-without.ts). Nothing plays by itself.
  *
  * Where they said a phrase they had saved, what they used to say is first, struck through, and the
- * better one is under it in green, as big as the page has room for. Nothing else is on it.
+ * better one is under it in green, as big as the page has room for; and where they said it is green
+ * on the line and in the sentence, as on that phrase's own sheet (components/say/SwapSheet.tsx).
+ *
+ * The booth is the score's own (components/rep/Room.tsx `Booth`): its edges set out from where that
+ * one's were, and what is in this one is seen as they open.
  *
  * He is not on this page: the booth has the room. Only where there is nothing to hear is he the
  * page, as big as it lets him be, on the key.
@@ -21,12 +25,14 @@ import { Demos, type DemosHandle } from "@/components/demos/Demos";
 import { Foot, Go } from "@/components/press/Flow";
 import { Key } from "@/components/press/Key";
 import { Player, useRecording, useTakeSound } from "@/components/press/Player";
+import { Booth } from "@/components/rep/Room";
 import type { TakeAudio } from "@/components/TakeAudio";
 import { hapticAt } from "@/lib/haptics";
 import { youAt, type Heard as Says, type HeardPart } from "@/lib/heard";
 import { partOf, type PlayedWord } from "@/lib/player-line";
 import { QUIET_S, type Stretch } from "@/lib/result-cut";
 import type { SaidPiece } from "@/lib/said";
+import { unheard } from "@/lib/say-moment";
 import { playSound } from "@/lib/sound";
 import { curly } from "@/lib/typeset";
 import { sendFile } from "./send-it";
@@ -46,6 +52,14 @@ function cutOut(words: readonly PlayedWord[]): PlayedWord[] {
     const from = i === 0 && /^\p{Ll}/u.test(w.text) ? "…" : "", to = i === last && !/[.!?…]["”’)]*$/.test(w.text) ? "…" : "";
     return from || to ? { ...w, text: `${from}${to ? w.text.replace(/[,;:]+$/, "") : w.text}${to}` } : w;
   });
+}
+
+/** Their better words, where they said them. Each word keeps the second it was said at: only which of them they are is asked. */
+function withPoint(words: readonly PlayedWord[], phrase: string | null): PlayedWord[] {
+  const said = words.filter((w) => w.kind !== "quiet"), marks = phrase ? unheard(said.map((w) => w.text).join(" "), { phrase }) : [];
+  if (marks.length !== said.length) return [...words];
+  const theirs = new Set(said.filter((w, i) => marks[i].kind === "point" && w.kind !== "um"));
+  return words.map((w) => (theirs.has(w) ? { ...w, kind: "point" } : w));
 }
 
 /** Shorter than this is no pause: the sentence runs on. */
@@ -102,7 +116,7 @@ export function Heard({ heard, take, pieces, fillers, pauses, without, onSeen, b
           {better ? <p className="heard-better rise">{curly(better)}</p> : null}
           {heard.under ? <p className="heard-under">{curly(heard.under)}</p> : null}
         </div>
-        {plays ? <Sounds part={part} other={without.off ? null : other} take={take} pieces={pieces} fillers={fillers} pauses={pauses} without={without} onHeard={() => him.current?.beat("nod")} />
+        {plays ? <Sounds part={part} better={better} other={without.off ? null : other} take={take} pieces={pieces} fillers={fillers} pauses={pauses} without={without} onHeard={() => him.current?.beat("nod")} />
           /* nothing to hear: he is the page */
           : <div className="heard-room"><span className="heard-him"><Demos ref={him} pose={kind === "said" || kind === "well" ? "pleased" : "listen"} size="100%" /></span></div>}
       </div>
@@ -111,9 +125,9 @@ export function Heard({ heard, take, pieces, fillers, pauses, without, onSeen, b
   );
 }
 
-function Sounds({ part, other, take, pieces, fillers, pauses, without, onHeard }: { part: HeardPart; other: string | null; take: TakeAudio; pieces: readonly SaidPiece[]; fillers: readonly { t: number }[]; pauses: readonly { t: number; len: number }[]; without: Without; /** they have heard the second of them to its end */ onHeard: () => void }) {
+function Sounds({ part, better, other, take, pieces, fillers, pauses, without, onHeard }: { part: HeardPart; /** the phrase they had saved, where this is them saying it */ better: string | null; other: string | null; take: TakeAudio; pieces: readonly SaidPiece[]; fillers: readonly { t: number }[]; pauses: readonly { t: number; len: number }[]; without: Without; /** they have heard the second of them to its end */ onHeard: () => void }) {
   /* a pause that is still going as it stops is not between two of the words they can read */
-  const first = useMemo(() => { const whole = (p: { t: number; len: number }) => p.t + p.len < part.until; const all = partOf({ from: part.from, until: part.until, pieces, fillers, pauses: pauses.filter(whole), chips: whole }); return { ...all, words: cutOut(all.words) }; }, [part, pieces, fillers, pauses]);
+  const first = useMemo(() => { const whole = (p: { t: number; len: number }) => p.t + p.len < part.until; const all = partOf({ from: part.from, until: part.until, pieces, fillers, pauses: pauses.filter(whole), chips: whole }); return { ...all, words: withPoint(cutOut(all.words), better) }; }, [part, better, pieces, fillers, pauses]);
   const { cut } = part, out = without.cut ?? cut;
   const second = useMemo(() => { const here = (s: Stretch) => ({ from: s.from - part.from, until: s.until - part.from }); return cut && out ? quietThere(first, here(cut), here(out), part.quiet ?? QUIET_S) : null; }, [first, cut, out, part]);
   const mine = useTakeSound(take, first.seconds, { from: part.from, until: part.until });
@@ -126,10 +140,10 @@ function Sounds({ part, other, take, pieces, fillers, pauses, without, onHeard }
   const [sends] = useState(sendsSound);
   /* The booth they stand in: a line each, with how long it is, and its words under it. */
   return (
-    <div className="heard-sounds booth" data-dark="" data-two={other && second ? "" : undefined}>
-      <Player sound={mine} title={youAt(part)} words={first.words} ums={first.ums} quiets={first.quiets} over={long} length />
+    <Booth className="heard-sounds" holds data-two={other && second ? "" : undefined}>
+      <Player className={better ? "say-now" : ""} sound={mine} title={youAt(part)} words={first.words} ums={first.ums} quiets={first.quiets} over={long} length />
       {other && second ? <Player sound={then} title={other} words={second.words} ums={second.ums} quiets={second.quiets} over={long} length /> : null}
       {sends && other && second ? <Key tone="plain" size="s" className="heard-send" busy={!without.both} data-send-both="" onClick={() => { if (without.both) sendFile(without.both); }}>Send both</Key> : null}
-    </div>
+    </Booth>
   );
 }

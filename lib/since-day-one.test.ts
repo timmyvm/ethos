@@ -10,7 +10,9 @@ import {
   PACE_AIM,
   sinceDayOneCard,
   sinceBars,
+  sinceGain,
   sinceName,
+  sinceOf,
   sinceSeries,
   saveWallLine,
   sinceShows,
@@ -188,6 +190,20 @@ describe("sinceName: every number in the row's name, and the way it went in word
   });
 });
 
+describe("sinceGain: how far the claim has come, across from it in green", () => {
+  const card = sinceDayOneCard([day1, day26])!;
+  const row = (key: string) => card.rows.find((r) => r.key === key)!;
+  it("is what is between the two numbers that are drawn, with the way it went", () => {
+    expect(["ethos", "fillers", "wpm", "pause"].map((k) => sinceGain(row(k)))).toEqual(["+51", "\u22126.5", "+27", "+1"]);
+  });
+  it("is nothing where it is no better, or cannot be told: a green figure is only ever good news", () => {
+    for (const better of [false, null]) expect(sinceGain({ ...row("fillers"), better })).toBeNull();
+  });
+  it("says under each figure what it is a number of, in the row's own words", () => {
+    expect(card.rows.map(sinceOf)).toEqual(["your score", "ums and likes a minute", "words a minute", "pauses between sentences"]);
+  });
+});
+
 describe("boardLine: the save wall's title", () => {
   it("is a title, with no full stop (#454), and never says 1 days", () => {
     expect(boardLine(3)).toBe("3 days in a row");
@@ -257,9 +273,8 @@ describe("sinceBars: a bar a recording, as the Log and You draw theirs", () => {
     expect(sinceBars([3], "fillers")).toBeNull();
   });
 
-  it("is taller where it is better, whatever is counted, as You draws the same skill", () => {
-    const [a, b] = sinceBars([6, 3], "fillers")!;
-    expect(b).toBeGreaterThan(a * 2);
+  it("agrees with the number over it, as You draws the same skill: half the ums is half as tall", () => {
+    expect(sinceBars([6, 3], "fillers")).toEqual([1, 0.5]);
     expect(sinceBars([6, 3], "fillers")).toEqual(barsOf("fillers", [6, 3]));
     /* a pace that came down to where people follow it is a line that went up */
     const [fast, good] = sinceBars([210, 145], "wpm")!;
@@ -270,8 +285,8 @@ describe("sinceBars: a bar a recording, as the Log and You draw theirs", () => {
 
   it("draws a small change small, and never past its room", () => {
     const [a, b] = sinceBars([5, 5.2], "fillers")!;
-    expect(a - b).toBeGreaterThan(0);
-    expect(a - b).toBeLessThan(0.06);
+    expect(b - a).toBeGreaterThan(0);
+    expect(b - a).toBeLessThan(0.06);
     for (const v of sinceBars([40, 250, 130], "wpm")!) { expect(v).toBeGreaterThanOrEqual(0); expect(v).toBeLessThanOrEqual(1); }
     const flat = sinceBars([640, 640, 640], "ethos")!;
     expect(new Set(flat).size).toBe(1);
@@ -281,9 +296,10 @@ describe("sinceBars: a bar a recording, as the Log and You draw theirs", () => {
     const v = Array.from({ length: 200 }, (_, i) => (i === 0 ? 6 : i === 199 ? 1.5 : 3));
     const l = sinceBars(v, "fillers")!;
     expect(l).toHaveLength(48);
-    expect(l[0]).toBe(Math.min(...l));
-    expect(l[47]).toBe(Math.max(...l));
-    expect(l[47]).toBeGreaterThan(l[24]);
+    /* from the most ums to the fewest */
+    expect(l[0]).toBe(Math.max(...l));
+    expect(l[47]).toBe(Math.min(...l));
+    expect(l[47]).toBeLessThan(l[24]);
   });
 
   it("is the whole way between them, and not day 1 and then only the newest", () => {

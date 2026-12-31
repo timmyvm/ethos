@@ -61,6 +61,8 @@ function OneLine({ children, end }: { children: string; /** what stands after it
   useLayoutEffect(() => {
     const it = el.current;
     if (!it) return;
+    /* a size read inside a transition is the size before it, and with less motion every change is one (lib/topic-lines.ts) */
+    it.style.setProperty("transition", "none", "important");
     /* there is more of it than its one line shows, or, once it may turn, one of its lines is wider than what it is in */
     const over = () => { const room = it.parentElement?.clientWidth ?? 0; return it.scrollWidth > it.clientWidth + 1 || [...it.getClientRects()].some((r) => r.width > room + 1); };
     const fit = () => {

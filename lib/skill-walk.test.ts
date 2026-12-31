@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { LESSONS, lessonById } from "@/content/lessons";
 import { TRAITS, TRAIT, type TraitId } from "@/content/traits";
@@ -27,6 +28,24 @@ describe("what he says", () => {
   });
   it("says it in few enough words, over what there is to hear or to pick, to be three lines at the most", () => {
     for (const t of TRAITS) for (const step of ["ways", "how"] as const) expect(saysOf(t.id, step).length, `${t.id} ${step}`).toBeLessThanOrEqual(52);
+  });
+  /* Three grey slabs with two lines of words in each (the last review, 31 Dec): each way has its picture, drawn in the line as the answers of the first run are */
+  it("has a picture for each of the three ways, in the line, on its square, and no two of the fifteen alike", () => {
+    const all = TRAITS.flatMap((t) => { expect(t.marks, t.id).toHaveLength(t.howTo.length); return t.marks.map((m, i) => ({ at: `${t.id} ${i + 1}`, m })); });
+    for (const { at, m } of all) {
+      /* something of the skill's own, or the quiet or the um it is about, beside what anybody says */
+      expect(m.some(([, , is]) => is === "skill" || is === "quiet"), at).toBe(true);
+      for (const [x, tall, is, wide = 5, down = 24] of m) {
+        const [half, high] = is === "no" ? [7.4, 9.2] : [wide / 2, tall / 2];
+        expect(x - half, `${at}: past the left`).toBeGreaterThanOrEqual(0);
+        expect(x + half, `${at}: past the right`).toBeLessThanOrEqual(48);
+        expect(down - high, `${at}: over the top`).toBeGreaterThanOrEqual(0);
+        expect(down + high, `${at}: under the foot`).toBeLessThanOrEqual(48);
+      }
+    }
+    expect(new Set(all.map(({ m }) => JSON.stringify(m))).size).toBe(15);
+    /* a picture, and never words in one: the key has its own */
+    expect(readFileSync("components/lessons/WayMark.tsx", "utf8")).not.toMatch(/<text/);
   });
   it("says on the key what the key does, and the last of them talks", () => {
     expect(SKILL_STEPS.map((s) => CTA[s])).toEqual(["Show me", "How to do it", "Talk for a minute"]);
@@ -157,8 +176,8 @@ describe("every one of these there has been", () => {
     const line = soFar("fillers", many, true)!;
     expect(line.bars).toHaveLength(13);
     expect(line).toMatchObject({ of: 88, first: "90", last: "3" });
-    /* fewer ums every time, and up is good on every line */
-    line.bars.forEach((b, i) => { if (i) expect(b).toBeGreaterThan(line.bars[i - 1]); });
+    /* fewer ums every time, and each bar is how many there were */
+    line.bars.forEach((b, i) => { if (i) expect(b).toBeLessThan(line.bars[i - 1]); });
   });
   it("says when the first of them was, and calls it day 1 only when it is", () => {
     const rows = [ums(6), ums(4)];
@@ -166,6 +185,17 @@ describe("every one of these there has been", () => {
     /* the newest ninety of more than that, and a first one from before restarts were counted */
     expect(soFar("fillers", rows, false, new Date(rows[0].created_at))!.when).toBe("in\u00a060 seconds today");
     expect(soFar("repairs", [row({ dimensions: null }), row({ created_at: "2026-11-02T09:00:00Z" }), row()], true, new Date("2026-12-23T09:00:00Z"))!.when).toMatch(/^in\u00a060 seconds on 2.Nov$/);
+  });
+  /* "Where nothing has happened he is still the biggest thing there: 189 wide beside a chart squeezed into a third of its booth" (the last review, 31 Dec) */
+  it("has him beside it for good news and for nothing else, and otherwise the bars have the booth, with both of its numbers said", () => {
+    const after = readFileSync("components/lessons/SkillAfter.tsx", "utf8");
+    expect(after).toMatch(/const COMES: [^=]*= \{ better: "celebrate", none: "celebrate", first: "pleased" \};/);
+    /* a count that did not come is something that did not reach him, as it is on every other page */
+    expect(after).toMatch(/const him = after\?\.went \? COMES\[after\.went\] : !after && failed \? UNPLUGGED : undefined;/);
+    expect(after).toMatch(/\{him \? <div className="skill-him"><Demos pose=\{him\} arrive \/><\/div> : null\}/);
+    expect(after).toMatch(/\{line && alone && line\.of > 1 \? <span><b>\{line\.last\}<\/b> \{fresh \? "now" : "last time"\}<\/span> : null\}/);
+    /* and somebody who hears it is told which way the bars go */
+    expect(after).toMatch(/from \$\{line\.first\} to \$\{line\.last\}\. \$\{tallerIs\(skill\)\}/);
   });
   it("leaves out one too short to count, and the last of it is still the last that did", () => {
     expect(soFar("pace", [row({ wpm: 150 }), row({ wpm: 60, scorable: false, word_count: 5 })], true)).toMatchObject({ of: 1, last: "150" });

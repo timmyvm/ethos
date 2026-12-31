@@ -25,8 +25,9 @@ const SHOWS_MS = 560;
 
 /**
  * Every record that went gold, each with its own grooves and when it was made, in
- * the order they were made. It opens at the newest. Press one and it turns over to
- * the colours it was in before, and says which recordings those are.
+ * the order they were made, in a booth as every record in the app is. It opens at the
+ * newest. Press one and it turns over to the colours it was in before, and says which
+ * recordings those are.
  *
  * The older ones are read here and not on the front page, the newest first, so what
  * they are looking at fills in first. Until one has, and if it does not, it is gold
@@ -74,7 +75,8 @@ export function ShelfSheet({ golds, recordings, now, rows, onClose }: { golds: r
   };
   return (
     <SheetPage id="shelf" look="shelf" label="Your gold records" title={`${golds.length} gold`} aside={`${recordings} recordings`} cross={false} toEnd onClose={onClose} foot={<Done onClose={onClose} />}>
-      <div className="today-shelf" data-n={Math.min(2, golds.length)}>
+      <div className="today-shelf booth" data-dark="" data-n={Math.min(2, golds.length)}>
+        {golds.length === 1 ? <span className="booth-rings" aria-hidden="true" /> : null}
         {golds.map((g, i) => {
           const was = over.has(i), first = i * PER_RECORD + 1, when = whenOf(g.from, g.to, now);
           const no = <text x="200" y="226" textAnchor="middle" fill="var(--paper-ink)">{i + 1}</text>;

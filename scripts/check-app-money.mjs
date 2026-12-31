@@ -765,8 +765,9 @@ if (want("offers")) for (const intro of ["trial", "used", "unknown", "none", "pa
       ok(`${what}: "How do I cancel?" is asked`, (await has(page, at("paywall-q-cancel"))) && !(await has(page, at("paywall-q-forget"))));
     }
     ok(`${what}: what it opens, four of them, and none of them video`, (await count(page, `${at("paywall-benefits")} > li`)) === 4 && !/video|camera/i.test(words));
-    /* a sleeve is pressed, and says the rest of itself */
-    await press(page, `${at("paywall-crate")} [data-give="games"] button`);
+    /* a sleeve is pressed, and says the rest of itself. Where Games is the first of them it has come up by itself already, and a press would put it away */
+    await page.locator(`${at("paywall-crate")} [aria-expanded="true"]`).first().waitFor({ timeout: 3000 }).catch(() => {});
+    if (await count(page, `${at("paywall-crate")} [data-give="games"] [aria-expanded="false"]`)) await press(page, `${at("paywall-crate")} [data-give="games"] button`);
     await sleep(500);
     ok(`${what}: and a sleeve that is pressed says what is in it`, (await read(page, `${at("paywall-crate")} [data-give="games"]`)) === "Every game, every day Speed rush, Interview, and more Hostile Q&A" && (await count(page, `${at("paywall-crate")} [aria-expanded="true"]`)) === 1, await read(page, `${at("paywall-crate")} [data-give="games"]`));
     ok(`${what}: one key that is white, and Not now under it`, m.keys.length === 1 && "Not now" in m.whole, m.keys.join());

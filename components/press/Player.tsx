@@ -186,7 +186,7 @@ export function Player({ sound, title, name, bars, words, ums, quiets, over, len
           <p className="play-lost" role="status">{sound.failed > 1 ? "Still nothing. Look again later." : <>The sound didn’t load. <button type="button" className="text-link" onClick={() => sound.play()}>Try again</button></>}</p>
         ) : (
           <div ref={track} className="play-line" role="slider" tabIndex={sound.none ? -1 : 0} aria-label={`Where in ${called}`} aria-valuemin={0} aria-valuemax={Number(seconds.toFixed(1))} aria-valuenow={0} aria-disabled={sound.none || undefined} data-no-swipe="" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onKeyDown={onKeyDown}>
-            <Line ref={places} bars={line.bars} to={Math.round((seconds / long) * SLOTS)} ums={line.ums} hues={hues} height={40} dot={3.5} />
+            <Line ref={places} bars={line.bars} to={Math.round((seconds / long) * SLOTS)} ums={line.ums} hues={hues} height={40} dot={4} />
             <i ref={needle} aria-hidden="true" />
           </div>
         )}

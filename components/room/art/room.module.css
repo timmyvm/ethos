@@ -42,6 +42,17 @@
   display: block;
 }
 
+/* What of the room is further along than a phone ever sees (Scene.tsx). */
+.wide {
+  display: none;
+}
+
+@media (min-width: 481px) {
+  .wide {
+    display: inline;
+  }
+}
+
 /* The pen's layer rolls about the pen, not the stage's middle. */
 .roll {
   transform-origin: 64.5% 79.5%;
@@ -85,6 +96,13 @@
   width: min(140px, 40cqw);
   transform: translate(-50%, 4.7%);
   pointer-events: auto;
+}
+
+/* and as big beside him in a window that is wider than a phone */
+@media (min-width: 481px) {
+  .guest {
+    width: max(152px, 32%);
+  }
 }
 
 /* ---- his parts: a pose is there from one frame to the next, at the bottom of his shifting in his chair (Man.tsx), and moves glide ---- */

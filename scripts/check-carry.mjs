@@ -19,13 +19,19 @@
  *             their record, on the way to having a name put on it
  *   boss      he hops off his key in Games on to the floor of the page it opens, and back
  *   cover     a game's card is the cover of its room: the wall begins as that square and is the
- *             whole phone a third of a second on, with Games standing behind it until then
- *   lamp      the same for Hostile Q&A, whose room is its own page: and once it is there the lamp
- *             is let down and lit, with him behind the ledge and the two keys on the front of it
+ *             whole phone a third of a second on, with Games standing behind it until then. What
+ *             stands on the card ends on the same thing in the room, within 3 px. And the cross:
+ *             the same the other way about, in 280 ms
+ *   lamp      the same for Hostile Q&A, whose room is its own page: and once the lamp is where it
+ *             hangs its light falls on him, behind the ledge, with the two keys on the front of it
  *   reads     "I'm ready", on the boss's reading: the key draws in to the round one, and what is
  *             left of the time comes down to be the line. He goes with the reading
- *   hostile   and after a round he goes from the verdict to his notes, and from them to the
- *             next claim, and is there on every frame of both
+ *   booth     from the wait to the score, and on from page to page to the record a groove is cut in, and
+ *             from an ordinary day's last page to Today; and back to the recorder to say it again:
+ *             every one of them has a booth, and it is one panel all the way
+ *   hostile   and after a round of it, another claim: half of him is behind the ledge in his own
+ *             room, so he does not walk back into it. He goes with the verdict, from where he
+ *             stands, and comes up from behind that, whole
  *   first     the end of the first run, where he stands on the key: the dots on the topic they picked
  *             are the recorder's line, the key draws in to the round one, and he goes with the page
  *   browser   the phone's own back: it is simply there, and nothing moves
@@ -41,11 +47,15 @@
  *             shapes are there at once under the page that is going, never a blank one
  *
  * On every frame of every move there is one of him, one key and never two records, none of
- * them jumps, and at the end nothing of the last page is left.
+ * them jumps, and at the end nothing of the last page is left. And where both pages have a booth it
+ * is the same one: the picture is never more than 15 of 255 brighter or darker on the way than it is
+ * at either end. Boxes are not enough to say so: a booth that went out and came on again as the next
+ * one, a white blink between two black panels, was in its place on every frame it could be seen on.
  *
  *   node scripts/check-carry.mjs [name...]  --size 393x852,768x1024  --theme light,dark  --lite
  *   node scripts/check-carry.mjs talk back first browser --webkit      as Safari does it (it has no mic to record with)
  */
+import sharp from "sharp";
 import { apart, at, crossed, drawn, hold, holdable, left, letGo, THERE_MS } from "./carried.mjs";
 import { answers as round } from "./hostile-fixtures.mjs";
 import { BASE, IPHONE, LAUNCH, phone, playwright, sleep, wake } from "./phone.mjs";
@@ -69,13 +79,29 @@ const ok = (what, pass, detail = "") => heard.push([what, !!pass, detail]);
 const DISC = "button.rc-disc:not([aria-disabled])", CROSS = ".flow-bar button, .flow-bar a", FRAME = 1000 / 60;
 const WALKED = { answers: { ageBand: "18_24", goal: "sharper", pains: ["fillers"], level: "some" }, step: 8, done: false, start: null, walk: 5 };
 
+/** How bright the whole picture is, from 0 to 255; and whether what is on it has a booth that can be seen. */
+const bright = async (page) => { const { channels } = await sharp(await page.screenshot()).stats(), [r, g, b] = channels; return Math.round((r.mean + g.mean + b.mean) / 3); };
+const hasBooth = (page) => page.evaluate(() => [...document.querySelectorAll(".flow .booth:not(.pane)")].some((e) => { const b = e.getBoundingClientRect(); return !e.closest(".last-page") && b.width > 0 && getComputedStyle(e).visibility !== "hidden"; }));
+/** From one booth to another it is one panel, and so the picture is as bright on the way as it is at its two ends, or somewhere between them. The one end is the page before; the other is the next one as the move ends, and once whatever is only on it has come (`rest`). */
+const BLINK = 15;
+function onePanel(what, [from, ...way], rest) {
+  const ends = [from, way.at(-1), rest], [dark, light] = [Math.min(...ends) - BLINK, Math.max(...ends) + BLINK], out = way.findIndex((b) => b < dark || b > light);
+  ok(`${what}: one booth, and no blink on the way`, out < 0, `${way[out]} of 255 ${Math.round(out * FRAME)} ms in, from ${from} to ${way.at(-1)} and ${rest}: ${way.join(" ")}`);
+}
+
+/** Held from here, where the address is the same on both sides of it: one screen of the recorder into the next. */
+const holdHere = async (page) => { await hold(page); await page.evaluate(() => { document.documentElement.dataset.crossing = "step"; }); };
+const letGoHere = async (page) => { await letGo(page); await page.evaluate(() => { if (document.documentElement.dataset.crossing === "step") delete document.documentElement.dataset.crossing; }); };
+/** How bright it is on every frame of so many ms, from this one on. */
+async function filmed(page, ms) { const all = []; for (let t = 0; t <= ms; t += FRAME) { await at(page, t); all.push(await bright(page)); } return all; }
+
 /** Down with the finger, and what is on the page as it lifts. */
 async function press(page, sel) {
   const b = await page.locator(sel).first().boundingBox();
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
   await page.mouse.down();
   await sleep(320);
-  const was = await drawn(page);
+  const was = { ...(await drawn(page)), booth: await hasBooth(page), bright: await bright(page) };
   await page.mouse.up();
   return was;
 }
@@ -84,6 +110,8 @@ async function press(page, sel) {
 async function through(page, was, path, kind, stands = [], late = []) {
   const since = Date.now(), how = await crossed(page, path);
   if (!how && Date.now() - since > 7000) throw new Error("Timeout: the server took longer over the page than a move waits");
+  /* and before that the key comes up again, because nobody is left holding one down for a page that may never come (components/home/Today.tsx) */
+  if (Date.now() - since > 5500) throw new Error("Timeout: the server took longer over the page than a key is held down for it");
   ok("it is one page into the other", how === kind, `${how || "a plain change of page"}`);
   if (how !== kind) return;
   await at(page, 0);
@@ -94,11 +122,12 @@ async function through(page, was, path, kind, stands = [], late = []) {
     const [a, b] = what === "wide key" ? [was.wide[0]?.box, first.key[0]?.box] : [was[what][0]?.box, first[what][0]?.box];
     ok(`${what}: the first frame has it where the last one did`, apart(a, b) < 1, `${JSON.stringify(a)} then ${JSON.stringify(b)}`);
   }
-  const frames = [first];
-  for (let t = FRAME; t < THERE_MS - 1; t += FRAME) { await at(page, t); frames.push(await drawn(page)); }
+  const frames = [first], lights = [was.bright, await bright(page)];
+  for (let t = FRAME; t < THERE_MS - 1; t += FRAME) { await at(page, t); frames.push(await drawn(page)); lights.push(await bright(page)); }
   await at(page, THERE_MS - 1); frames.push(await drawn(page));
   await letGo(page); await sleep(900);
   const rest = await drawn(page);
+  if (was.booth && await hasBooth(page)) onePanel(`to ${path}`, lights, await bright(page));
   const most = (what) => Math.max(...frames.map((f) => f[what].length));
   for (const what of late) ok(`${what}: never two of it, and there at the end`, most(what) <= 1 && frames.at(-1)[what][0]?.o > 0.98, JSON.stringify(frames.map((f) => f[what].map((x) => x.o))));
   for (const what of ["him", "key"].filter((x) => !late.includes(x) && !(x === "him" && (kind === "in" || kind === "back" || kind === "first")))) ok(`${what}: one of it on every frame`, frames.every((f) => f[what].length === 1 && f[what][0].o > 0.98), JSON.stringify(frames.map((f) => f[what].map((x) => x.o)).find((x) => x.length !== 1 || x[0] <= 0.98)));
@@ -187,9 +216,18 @@ async function stayed(page, from, what) {
   const jump = on.slice(1).map((f, i) => ({ t: f.t, d: far(f[what], on[i][what]), may: Math.max(8, way * 0.24 * Math.max(1, Math.ceil((f.t - on[i].t) / FRAME - 0.4))) })).find((j) => j.d > j.may);
   ok(`${at}: never jumps`, !jump, jump && `${Math.round(jump.d)} px in a frame, of ${Math.round(way)}, ${Math.round(jump.t)} ms in`);
 }
+/** What was filmed, where he does not go from the one to the other: he is on the first until it has gone, and comes straight up on the next. */
+async function comesUp(page, from) {
+  await sleep(1150);
+  const all = await page.evaluate(() => window.__film), next = all.find((f) => f.step !== from);
+  if (!next) return ok(`${from}: something comes after it`, false);
+  const [here, there] = [all.filter((f) => f.step === from && f.him), all.filter((f) => f.step === next.step && f.him)].map((f) => f.map((x) => x.him)), at = `${from} to ${next.step}, him`, told = (f) => f.map((x) => `${Math.round(x.x)},${Math.round(x.y)} ${x.o}`).join(" | ");
+  ok(`${at}: he goes with the page, from where he stands`, here.length > 0 && here.every((x) => Math.hypot(x.x - here[0].x, x.y - here[0].y) < 3) && here.at(-1).o < 0.5, told(here));
+  ok(`${at}: and comes straight up on the next, whole`, there.length > 0 && there.every((x, i) => x.o > 0.98 && Math.abs(x.x - there[0].x) < 3 && (!i || x.y < there[i - 1].y + 3)), told(there));
+}
 
 /** Whether the screen that is up after a recording has him on it. */
-const hasHim = (page) => page.evaluate((sel) => [...document.querySelectorAll(sel)].some((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && getComputedStyle(e).visibility !== "hidden"; }), RESULTS.him);
+const hasHim = (page) => page.evaluate((sel) => [...document.querySelectorAll(sel)].some((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && getComputedStyle(e).visibility !== "hidden" && !e.closest('[data-him="down"]'); }), RESULTS.him);
 
 /** The last question of the first run, and it is answered: the topic is picked, the key is up, and the next thing is the microphone. */
 const LAST = { path: "/welcome", ready: ".flow .shelf .key", set: { "ethos.onboarding": JSON.stringify(WALKED), "ethos.daily": "2" }, fresh: true };
@@ -200,8 +238,11 @@ async function intoRoom(page, { w, h, card, to }) {
   const b = await page.locator(`${card} .pk-cover`).first().boundingBox();
   const wall = () => page.evaluate(() => { const r = document.querySelector(".game-wall")?.getBoundingClientRect(); return { box: r ? [r.left, r.top, r.width, r.height].map(Math.round) : null, games: !!document.querySelector(".last-page .last-place h1") }; });
   await hold(page);
+  const since = Date.now();
   await page.locator(card).first().click();
   const how = await crossed(page, to);
+  /* a page that took this long to come is a new page (components/press/carry.ts), and says nothing about the move: it is taken again */
+  if (!how && Date.now() - since > 7000) throw new Error("Timeout: the server took longer over the page than a move waits");
   ok("the card’s cover goes over into the room", how === "cover", `${how || "a plain change of page"}`);
   if (how !== "cover") return;
   await at(page, 0);
@@ -213,8 +254,35 @@ async function intoRoom(page, { w, h, card, to }) {
   await at(page, 319);
   const last = await wall();
   ok("and is the whole window a third of a second on", apart(last.box, [0, 0, w, h]) < 6 || last.box[2] >= w - 6, JSON.stringify(last.box));
+  const lands = await landed(page, ".flow");
+  ok("what was on the card is on the same thing in the room: one of each, and never two", lands.length > 0 && lands.every(([, far]) => far !== null && far < 3), JSON.stringify(lands));
   await letGo(page); await sleep(700);
   ok("nothing is left behind", (await left(page)).length === 0 && !(await wall()).games, (await left(page)).join(", "));
+}
+/** A door, a lamp: one thing with one name on a card and in its room (`data-lands`). How far each that is on its way is from the one `there` that it goes to, at whichever side is furthest. */
+const landed = (page, there) => page.evaluate((there) => [...document.querySelectorAll(".cover-art [data-lands]")].map((is) => {
+  const name = is.getAttribute("data-lands"), to = [...document.querySelectorAll(`${there} [data-lands="${name}"]`)].find((e) => !e.closest(".cover-art"));
+  const [a, b] = [is, to].map((e) => e?.getBoundingClientRect());
+  return [name, a && b ? Math.round(Math.max(Math.abs(a.left - b.left), Math.abs(a.top - b.top), Math.abs(a.right - b.right), Math.abs(a.bottom - b.bottom)) * 10) / 10 : null];
+}), there);
+/** The room's own cross: it is the way in the other way about, and at the end of it the room is its card again. */
+async function outOfRoom(page, { w, h, card }) {
+  const wall = () => page.evaluate(() => { const r = document.querySelector(".last-page .game-wall")?.getBoundingClientRect(); return r ? [r.left, r.top, r.width, r.height].map(Math.round) : null; });
+  await hold(page);
+  await page.locator(CROSS).first().click();
+  const how = await page.waitForFunction(() => location.pathname === "/games" && document.querySelector(".pk[data-cover]") && (window.__carried || "a plain change of page"), null, { timeout: 40_000 }).then((r) => r.jsonValue());
+  ok("out of it by the cross is one move too", how === "out", how);
+  if (how !== "out") return;
+  await sleep(80); await at(page, 0);
+  const first = await wall();
+  ok("it begins as the whole window", apart(first, [0, 0, w, h]) < 6 || first?.[2] >= w - 6, JSON.stringify(first));
+  await at(page, 279);
+  const b = await page.locator(`${card} .pk-cover`).first().boundingBox(), last = await wall(), lands = await landed(page, `${card} .pk-cover`);
+  ok("and is the square on its card in 280", apart(last, [b.x, b.y, b.width, b.height]) < 3, `${JSON.stringify(last)} on ${JSON.stringify([b.x, b.y, b.width, b.height].map(Math.round))}`);
+  ok("with what stood in it on what stands on that", lands.length > 0 && lands.every(([, far]) => far !== null && far < 3), JSON.stringify(lands));
+  await letGo(page); await sleep(700);
+  const rest = await page.evaluate((card) => ({ crossing: document.documentElement.dataset.crossing ?? null, over: !!document.querySelector(".last-page, .cover-art"), picture: getComputedStyle(document.querySelector(`${card} svg`)).visibility }), card);
+  ok("and then it is Games, with its picture on the card and nothing over it", !rest.crossing && !rest.over && rest.picture === "visible", JSON.stringify(rest));
 }
 
 const CASES = {
@@ -241,7 +309,12 @@ const CASES = {
       await talk(page); await record(page);
       const seen = await onTo(page, "stripe", w);
       ok("after an ordinary one there is no page about its record", !seen.includes("groove"), seen.join(", "));
-      await page.locator("[data-results] .shelf .key").first().click(); await there(page, "/"); await sleep(3400);
+      const had = await hasBooth(page), from = await bright(page);
+      await hold(page); await page.locator("[data-results] .shelf .key").first().click(); await there(page, "/");
+      const lights = await filmed(page, THERE_MS);
+      await letGo(page); await sleep(900);
+      if (had) onePanel("the days in a row to Today", [from, ...lights], await bright(page));
+      await sleep(2500);
       const now = await grooves(page);
       ok("it is on the one on Today", now.length > before.length, `${before.length} lines before, ${now.length} now`);
       await whole(page, "/");
@@ -287,10 +360,52 @@ const CASES = {
       ok("a day's recording, all of it", ["score", "heard", "stripe", "groove"].every((x) => seen.includes(x)), seen.join(", "));
     },
   },
+  booth: {
+    mic: true, wins: true, waits: 2200,
+    run: async (page, { w }) => {
+      await talk(page);
+      await page.waitForSelector("[data-record=start]", { timeout: 40_000 });
+      for (let i = 0; i < 9 && !(await page.$("[data-record=stop]")); i++) { await page.evaluate(() => document.querySelector("[data-record=start]")?.click()); await sleep(900); }
+      await sleep(2600);
+      await page.evaluate(() => document.querySelector("[data-record=stop]").click());
+      await page.waitForSelector(".wait-booth", { timeout: 40_000 }); await sleep(900);
+      const wait = await bright(page);
+      await holdHere(page); await page.waitForSelector("[data-results]", { timeout: 40_000 });
+      const comes = await filmed(page, THERE_MS);
+      await letGoHere(page); await sleep(300);
+      onePanel("the wait to the score", [wait, ...comes], await bright(page));
+      const seen = [];
+      for (let i = 0; i < 6; i++) {
+        const was = await step(page);
+        seen.push(was);
+        await sleep(600); await page.mouse.click(w / 2, 14);
+        await page.waitForFunction(() => { const k = document.querySelector("[data-results] .shelf .key"); return k && k.getAttribute("aria-disabled") !== "true"; }, null, { timeout: 25_000 }); await sleep(900);
+        if (was === "groove") break;
+        const n = await page.locator("[data-results] .shelf .key").evaluateAll((ks) => Math.max(0, ks.findIndex((k) => /^(Done for|Not now|Later|Skip)/.test(k.innerText.trim()))));
+        const had = await hasBooth(page), from = await bright(page);
+        await holdHere(page); await page.locator("[data-results] .shelf .key").nth(n).click();
+        const lights = await filmed(page, THERE_MS + 120);
+        await letGoHere(page); await sleep(700);
+        ok(`${was}: it stands in a booth, and so does what comes after it`, had && await hasBooth(page), await step(page));
+        onePanel(`${was} to ${await step(page)}`, [from, ...lights], await bright(page));
+      }
+      /* and out of the last of them to say it again, on the same page: the recorder's is that one too, and its key is whole from the first frame */
+      const again = page.locator("[data-results] .shelf .key").filter({ hasText: /again/i }), last = await bright(page);
+      await holdHere(page); await again.first().click();
+      const back = await filmed(page, 117), key = (await drawn(page)).key;
+      for (let t = 117 + FRAME; t <= THERE_MS + 120; t += FRAME) { await at(page, t); back.push(await bright(page)); }
+      await letGoHere(page); await sleep(900);
+      ok("the recorder again: its key is there, whole, as it is", key.length === 1 && key[0].o > 0.88 && apart(key[0].box, (await drawn(page)).key[0]?.box) < 18, JSON.stringify([key, (await drawn(page)).key]));
+      onePanel("the last of them to the recorder again", [last, ...back], await bright(page));
+      ok("a day's recording, all of it", ["score", "heard", "stripe", "groove"].every((x) => seen.includes(x)), seen.join(", "));
+    },
+  },
   boss: {
     path: "/games", ready: 'a[href="/boss"]',
     run: async (page) => {
       const HIM = { him: ".boss-him .demos, .boss-room .demos" };
+      /* the page he goes to, built: it is the move that is looked at, and not how long this server takes over a page */
+      await fetch(`${BASE}/boss`).then((r) => r.text()).catch(() => {});
       await film(page, HIM); await page.locator('a[href="/boss"]').first().click(); await stayed(page, "/games", "him");
       await sleep(900);
       await film(page, HIM); await page.locator(".flow-bar button, .flow-bar a").first().click(); await stayed(page, "/boss", "him");
@@ -300,7 +415,7 @@ const CASES = {
       ok("back on it: one of him, behind it, and his paw on it", is.one === 1 && !is.over && is.paw === 1, JSON.stringify(is));
     },
   },
-  cover: { path: "/games", ready: ".pk[data-cover]:not([aria-disabled])", run: (page, { w, h }) => intoRoom(page, { w, h, card: ".pk[data-cover]:not([aria-disabled])", to: "/rep" }) },
+  cover: { path: "/games", ready: ".pk[data-cover]:not([aria-disabled])", run: async (page, { w, h }) => { const card = ".pk[data-cover]:not([aria-disabled])"; await intoRoom(page, { w, h, card, to: "/rep" }); await outOfRoom(page, { w, h, card }); } },
   /* Hostile Q&A has a room of its own, on a page of its own (components/hostile/Room.tsx) */
   lamp: {
     path: "/games", ready: 'a.pk[href="/hostile"]',
@@ -310,6 +425,7 @@ const CASES = {
       /* it is let down, and only then is it lit; and the page is all there under it */
       const is = await page.evaluate(() => { const o = (s) => { const e = document.querySelector(s); return e ? Number(getComputedStyle(e).opacity) : null; }; const r = (s) => document.querySelector(s)?.getBoundingClientRect(); const [ledge, him, keys] = [r(".hq-front"), r(".hq-him"), r(".hq-pair .key")]; return { lit: !!document.querySelector('.hq-lamp[data-part="light"][data-on]') && o('.hq-lamp[data-part="light"] > svg') === 1, him: him.top < ledge.top && him.bottom > ledge.top, keys: keys.top > ledge.top }; });
       ok("and then the lamp is on him, behind the ledge, with the two keys on the front of it", is.lit && is.him && is.keys, JSON.stringify(is));
+      await outOfRoom(page, { w, h, card: 'a.pk[href="/hostile"]' });
     },
   },
   reads: {
@@ -325,14 +441,13 @@ const CASES = {
     mic: true, path: "/hostile", ready: 'main [data-pair="a"]',
     run: async (page, { context }) => {
       const RECORD = 'main button[data-record="start"]:not([aria-disabled])', STOP = 'main button[data-record="stop"]', NEXT = '[data-verdict][data-told] > .key:not([aria-disabled="true"])';
-      /* from the line on to the key, on the one page, and from there to the next claim */
       const HIM = { him: ".flow .demos" }, SCREENS = ["[data-verdict]", ".hq"];
       await round(context);
       await page.locator('main [data-pair="a"]').click();
       for (let i = 0; i < 3; i++) { await page.waitForSelector(RECORD, { timeout: 40_000 }); await sleep(900); await page.click(RECORD); await page.waitForSelector(STOP, { timeout: 40_000 }); await sleep(3300); await page.click(STOP); }
       await page.waitForSelector("[data-verdict]", { timeout: 40_000 });
       await page.waitForSelector(NEXT, { timeout: 40_000 }); await sleep(1500);
-      await film(page, HIM, SCREENS); await page.click(NEXT); await stayed(page, "[data-verdict]", "him");
+      await film(page, HIM, SCREENS); await page.click(NEXT); await comesUp(page, "[data-verdict]");
     },
   },
   first: {
@@ -340,7 +455,7 @@ const CASES = {
     run: async (page, { w }) => {
       await toLast(page);
       const place = await page.getAttribute(".walk-him", "data-place");
-      /* on a computer he stands beside them, whole, on the floor that runs across the window. The first run is wider than the recorder there, and it is a page like any other */
+      /* on a computer he stands beside them, whole, in the booth at the left. The first run is wider than the recorder there, and it is a page like any other */
       if (w >= 900) return ok("he stands beside the two topics", place === "beside", place);
       /* on a phone he stands on the key, at its right, beside what there is to know before anybody talks (app/look/front.css) */
       const on = await page.evaluate(() => { const him = document.querySelector(".walk-him .demos").getBoundingClientRect(), key = document.querySelector(".flow .shelf > .key").getBoundingClientRect(); return { seen: Number(getComputedStyle(document.querySelector(".walk-him")).opacity), wide: Math.round(him.width), feet: Math.round(him.bottom - him.width * 0.0476 - key.top), right: Math.round(key.right - him.right) }; });
@@ -435,7 +550,7 @@ async function one(name, [w, h], theme) {
   /* the row is about what they were asked to talk about */
   const lesson = async () => { const q = new URL(page.url()).searchParams; return `lesson:${q.get("lesson")}:${q.get("q")}`; };
   await context.route("**/api/analyze", async (r) => {
-    await sleep(400);
+    await sleep(c.waits ?? 400);
     /* one that wins something has a page about its record: here the badge for 800 */
     const body = { ...F.analyzeBody, repId: "rep-live", ...(c.wins ? { ethosIndex: 905 } : null) }, m = body.metrics;
     if (!sent) { sent = true; F.repsMode.rows = [...F.repsMode.rows, { ...F.reps.at(-1), id: "rep-live", client_id: null, lesson_id: await lesson(), created_at: new Date().toISOString(), duration_s: m.durationS, transcript: body.transcript, filler_count: m.fillerCount, fillers: m.fillers, pauses: m.pauses, stars: m.stars, ethos_index: body.ethosIndex, scorable: true, voice: null }]; }

@@ -4,12 +4,17 @@
  * The last screen of a skill's walk: the number the recording they have just made has,
  * and which way that is. The verdict, the number as the screen, and what it is of; and under
  * them, in a booth, every one of these there has been, a bar each on the booth's ledge, with
- * where they began written on the front of it. Demos is in front of the booth at its right, past
- * the last of them, so the new one stands up beside him and never behind him. The fewer there
- * are the wider they are: a first number is one bar, and there is nothing to hold it against.
+ * what the first was and what the last is written on the front of it. The fewer there are the
+ * wider they are: a first number is one bar, and there is nothing to hold it against.
  *
- * He is there from the first frame, whatever the read does. Every word and every number
- * is lib/skill-walk.ts.
+ * Demos is there for good news and for nothing else: a better one, not one at all, and a first
+ * one. He comes with it, in front of the booth at its right, past the last of the bars, so the new
+ * one stands up beside him and never behind him. Any other time the page is about the number, and
+ * the bars have the booth's whole width. (He was the biggest thing on "A few more than last time",
+ * beside a chart in a third of its booth.) Where the count did not come he is unplugged, as he is on
+ * every page that something did not reach (DESIGN.md, section 7).
+ *
+ * Every word and every number is lib/skill-walk.ts.
  */
 
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
@@ -27,11 +32,12 @@ import { claimTrait, seedTraits } from "@/lib/owed-once";
 import { afterOf, soFar, type After, type LineSoFar } from "@/lib/skill-walk";
 import { playSound } from "@/lib/sound";
 import { measured, readTraitsFromRow } from "@/lib/trait-readings";
+import { tallerIs } from "@/lib/trait-sheet";
 
 /** ms after the number: the bar it is stands up, and a rise is heard on it */
 const LANDS_MS = 900;
-/** He throws his arms up for a better one and for none at all. Nobody is looked at sadly for any other. */
-const POSE: Record<NonNullable<After["went"]>, DemosPose> = { better: "celebrate", none: "celebrate", same: "pleased", first: "pleased", other: "neutral" };
+/** What he has come for: he throws his arms up for a better one and for none at all. For any other he is not there, and nobody is ever looked at sadly. */
+const COMES: Partial<Record<NonNullable<After["went"]>, DemosPose>> = { better: "celebrate", none: "celebrate", first: "pleased" };
 
 export function SkillAfter({ skill, rows, whole, failed, online, going, onRetry, onDone, onMore, style }: {
   skill: TraitId;
@@ -74,6 +80,7 @@ export function SkillAfter({ skill, rows, whole, failed, online, going, onRetry,
   }, [rows, after, skill]);
 
   const ready = after !== null || failed;
+  const him = after?.went ? COMES[after.went] : !after && failed ? UNPLUGGED : undefined;
   return (
     <Flow className="skill-walk" data-skill-step="after" style={style}>
       <div className="skill-after" style={{ paddingTop: TOP }}>
@@ -89,10 +96,10 @@ export function SkillAfter({ skill, rows, whole, failed, online, going, onRetry,
           ) : <><Skeleton type="huge" lines={[132]} /><Skeleton type="skill-of" lines={[236]} /></>}
         </div>
         {/* the skill's colours are said again on the booth, where they are the light ones */}
-        <div className="skill-stage booth" data-dark="" data-up={good ? "" : undefined} style={style}>
-          <span className="booth-rings" aria-hidden="true" />
-          <Bars line={line} to={here && !landed ? -1 : 0} fresh={here} />
-          <div className="skill-him"><Demos pose={after?.went ? POSE[after.went] : after ? "neutral" : failed ? UNPLUGGED : "listen"} arrive /></div>
+        <div className="skill-stage booth" data-dark="" data-him={him ? (good ? "up" : "") : undefined} style={style}>
+          {him ? <span className="booth-rings" aria-hidden="true" /> : null}
+          <Bars skill={skill} line={line} to={here && !landed ? -1 : 0} fresh={here} alone={!him} />
+          {him ? <div className="skill-him"><Demos pose={him} arrive /></div> : null}
         </div>
       </div>
       <Foot>
@@ -104,21 +111,29 @@ export function SkillAfter({ skill, rows, whole, failed, online, going, onRetry,
 }
 
 /**
- * The ones before are at half strength, and the one they have just made is at its whole. On the ledge under them, where they
- * began: what it is now is the number on the page. No number is there twice, so where the first is the only one, or was also
- * the time before, only its day is said. With none to draw there is a place for each, and no bar.
+ * The ones before are in the skill's own colour, and the one they have just made is in its light one, as on that skill's sheet
+ * (components/press/SoFar.tsx). On the ledge under them where they began, and at its other end, where he is not standing in front
+ * of it, the last of them: nobody is left to work out whether a tall one is a good one. Where the first is the only one, or he
+ * is there and it was also the time before, only its day is said, because its number is on the page. With only a few and the booth
+ * to themselves there are dots for the next of them, and with none to draw there is a place for each, and no bar.
  */
-function Bars({ line, to, fresh }: { line: LineSoFar | null; /** minus one while the newest has still to stand up */ to: number; /** the last of them is the one they have just made */ fresh: boolean }) {
+function Bars({ skill, line, to, fresh, alone }: { skill: TraitId; line: LineSoFar | null; /** minus one while the newest has still to stand up */ to: number; /** the last of them is the one they have just made */ fresh: boolean; /** they have the booth to themselves */ alone: boolean }) {
   const n = line?.bars.length ?? 0;
+  const places = n ? (alone ? Math.max(n, AT_FIRST) : n) : PLACES;
   const newest = useMemo(() => new Map(fresh && n ? [[n - 1, "var(--skill-ink)"]] : []), [n, fresh]);
+  /* the tallest is as tall as there is room for, but where all of them are only a few, or as good as each other: a few are drawn as a few (lib/trait-sheet.ts barsOf) */
+  const tall = Math.max(0.7, ...(line?.bars ?? []));
   return (
     <>
-      <div className="skill-bars-stand" style={{ "--n": n || PLACES } as CSSProperties}><Line stands bars={line?.bars ?? []} to={Math.max(0, n + to)} height="100%" dot="var(--wide)" slots={n || PLACES} tone="var(--before)" hues={newest} label={line && line.of > 1 ? `Your last ${line.of}, from ${line.first} to ${line.last}` : undefined} /></div>
-      <p className="skill-ledge cap" aria-hidden="true">{!line ? null : line.of < 3 && fresh ? dayOf(line.when) : <span><b>{line.first}</b> {line.when}</span>}</p>
+      <div className="skill-bars-stand" style={{ "--n": places } as CSSProperties}><Line stands bars={line?.bars.map((b) => b / tall) ?? []} to={Math.max(0, n + to)} height="100%" dot="var(--wide)" slots={places} tone="var(--cut)" hues={newest} label={line && line.of > 1 ? `Your last ${line.of}, from ${line.first} to ${line.last}. ${tallerIs(skill)}` : undefined} /></div>
+      <p className="skill-ledge cap" data-few={n < places ? "" : undefined} aria-hidden="true">
+        {!line ? null : line.of < (alone ? 2 : 3) && fresh ? <span>{dayOf(line.when)}</span> : <span><b>{line.first}</b> {line.when}</span>}
+        {line && alone && line.of > 1 ? <span><b>{line.last}</b> {fresh ? "now" : "last time"}</span> : null}
+      </p>
     </>
   );
 }
-/** as many as are ever drawn, for the page that is still to know how many there are (lib/skill-walk.ts SO_FAR) */
-const PLACES = 13;
+/** as many as are ever drawn, for the page that is still to know how many there are (lib/skill-walk.ts SO_FAR), and as many places as there are to begin with, as the Log has */
+const PLACES = 13, AT_FIRST = 7;
 /** "in 58 seconds on day 1", as the name of a bar: "Day 1" */
 const dayOf = (when: string) => { const day = when.replace(/^in\u00a0\d+ seconds /, "").replace(/^on /, ""); return day[0].toUpperCase() + day.slice(1); };

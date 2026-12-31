@@ -33,7 +33,7 @@ const SEEN_MS = 180;
  * camera is not offered (lib/graphics.ts). It is on by itself after Ethos has
  * closed on this phone, and says so. What it does is Demos, under it, in a booth that has
  * all the room there is: turn it on and he stops, and turned off again he waves. Where
- * there is not the room for him as large as that, he is not there.
+ * there is not the room for all of him the booth's foot cuts him, and he is never small.
  */
 export default function AppearancePage() {
   const [prefs, setPrefs] = useState<Prefs | null>(null);

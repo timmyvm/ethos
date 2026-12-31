@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { achievements, goesOn, tallyOf } from "./achievements";
 import type { RepNumbers } from "./client-data";
 import { clearPhone } from "./clear-phone";
-import { COUNT_KEY, countAgain, countOf, forgetCount, keepCount, keptCount, type Count } from "./kept-count";
+import { COUNT_KEY, countAgain, countOf, forgetCount, keepBoss, keepCount, keptBoss, keptCount, type Count } from "./kept-count";
 
 /*
  * What this phone has counted of somebody's recordings: for one account, in exactly its
@@ -64,6 +64,34 @@ describe("what this phone has counted", () => {
       clearPhone(way);
       expect(store.has(COUNT_KEY), way).toBe(false);
       expect(keptCount("me"), way).toBeNull();
+    }
+  });
+
+  /* The poster in Games keeps a place for a score to beat only where there is one, so its key does not jump for anybody else. */
+  it("knows whether there is a boss's score to beat, with its counts or without them, and never the score", () => {
+    expect(keptBoss("me")).toBe(false);
+    keepBoss("me", true);
+    opened();
+    expect([keptBoss("me"), keptBoss("somebody-else"), keptBoss(null)]).toEqual([true, false, false]);
+    /* it is no count, so nothing is counted from it */
+    expect(keptCount("me")).toBeNull();
+    keepCount("me", COUNT);
+    expect(JSON.parse(store.get(COUNT_KEY)!)).toEqual({ v: 1, uid: "me", ...COUNT, boss: true });
+    opened();
+    expect([keptBoss("me"), keptCount("me")]).toEqual([true, COUNT]);
+    /* the one there was is deleted, and the next time they are read there is none */
+    keepBoss("me", false);
+    opened();
+    expect([keptBoss("me"), keptCount("me")]).toEqual([false, COUNT]);
+    expect(store.get(COUNT_KEY)).not.toContain("boss");
+    /* nobody is signed in: nothing is written for them */
+    forgetCount();
+    keepBoss(null, true);
+    expect(store.has(COUNT_KEY)).toBe(false);
+    for (const way of ["signOut", "recordings", "replaced", "account"] as const) {
+      keepBoss("me", true);
+      clearPhone(way);
+      expect([way, store.has(COUNT_KEY), keptBoss("me")]).toEqual([way, false, false]);
     }
   });
 

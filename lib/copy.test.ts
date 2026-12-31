@@ -276,11 +276,9 @@ describe("the two headlines", () => {
    * naming one to stand beside is the same argument. About says what Ethos does.
    */
   it("names no other product, and never says what no one else does", () => {
-    const shown = ["app/(marketing)/about/page.tsx", "app/(marketing)/about/Shown.tsx", "app/(marketing)/about/Plans.tsx", "app/(marketing)/about/Price.tsx"].map((f) => readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\//g, "")).join("\n");
+    const shown = ["app/(marketing)/about/page.tsx", "app/(marketing)/about/Shown.tsx", "app/(marketing)/about/Plays.tsx", "app/(marketing)/about/Plans.tsx", "app/(marketing)/about/Price.tsx"].map((f) => readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\//g, "")).join("\n");
     expect(shown).not.toMatch(/Yoodli|Toastmasters|Duolingo|Orai|Speeko/i);
-    expect(shown).not.toMatch(/\b(No one|no other app|the only|unlike)\b/i);
-    /* "a minute nobody's said yet" is about the minute. */
-    expect(shown.match(/\bnobody\b/gi) ?? []).toHaveLength(1);
+    expect(shown).not.toMatch(/\b(No one|nobody|no other app|the only|unlike)\b/i);
   });
 });
 

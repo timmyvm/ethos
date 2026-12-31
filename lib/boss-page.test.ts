@@ -1,4 +1,8 @@
+import { readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { BossRound } from "@/components/games/BossRound";
 import { asRead, BOSS_RULE, noCheck, spinsSay, takenLine, wentLine } from "./boss-page";
 import { COLD_TOPICS } from "./cold-topics";
 
@@ -35,6 +39,24 @@ describe("under the verdict", () => {
     expect(went({ covered: null, index: 648 })).toBe("Your 648 counts, and beats last time’s 621.");
     expect(went({ covered: null, index: 602, beaten: false })).toBe("Your 602 counts.");
     expect(went({ covered: null, index: null, beaten: false })).toBe("What you said is kept.");
+  });
+});
+
+/* His room was gold only when they came back to it: the moment he was taken stood in ink, with green pills in it (31 Dec). */
+describe("the page that says so", () => {
+  const page = (beaten: boolean, checked = true) => renderToStaticMarkup(createElement(BossRound, { topic: "El Niño", fight: checked ? { points: [true, true, true, false, true].map((covered) => ({ covered, at: null })), covered: 4 } : null, of: 5, listed: null, index: 648, last: 621, beaten, repId: null, go: { label: "Continue", onClick: () => {} } }));
+  const css = readFileSync("app/look/result.css", "utf8");
+  it("has the gold of his own room under him where they beat him, checked or not, and nowhere else", () => {
+    for (const checked of [true, false]) { expect(page(true, checked)).toContain('class="bout-gold"'); expect(page(false, checked)).not.toContain("bout-gold"); }
+    /* after words the support line came up for nobody has beaten anybody (components/result/ResultFlow.tsx) */
+    expect(readFileSync("components/result/ResultFlow.tsx", "utf8")).toMatch(/const bossWon = boss && scorable && !heavy && bossBeaten\(/);
+  });
+  it("shows none of it before the verdict is said, so the count gives nothing away", () => {
+    expect(page(true)).toMatch(/<span class="figures-fixed">0<\/span> of 5 points/);
+    expect(page(true)).not.toContain("data-taken");
+    expect(readFileSync("components/games/BossRound.tsx", "utf8")).toMatch(/const taken = beaten && told;/);
+    expect(css).toMatch(/\n\.bout-gold \{[^}]*clip-path: circle\(0px at /);
+    expect(css).toMatch(/\n\.bout\[data-taken\] \.bout-gold \{ clip-path: circle\(130% at /);
   });
 });
 

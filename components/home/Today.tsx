@@ -10,7 +10,7 @@ import { LessonsSheet } from "@/components/lessons/LessonsSheet";
 import { Roll } from "@/components/log/Roll";
 import { OutboxLandedToast, useUnheard } from "@/components/OutboxRetry";
 import { Reel, useReel } from "@/components/Reel";
-import { crossTo, isCrossing, leaveStep, poseWas } from "@/components/press/carry";
+import { crossTo, isCrossing, leaveStep } from "@/components/press/carry";
 import { Flow } from "@/components/press/Flow";
 import { SwapKey } from "@/components/press/SwapKey";
 import { Mic } from "@/components/press/brand";
@@ -61,8 +61,7 @@ import { useToday } from "./useToday";
  * last score with its dial, and the days in a row over a week of stripes); what to talk
  * about, the biggest words on the page; the record in its booth, with the microphone over
  * the booth's edge; and one row. He is not on it: behind a record he is too small to be a
- * moment, so he is down behind it, and up only for as long as he takes to arrive with them
- * from the page before. What happens here is the instrument's: the day is lit, today's stripe
+ * moment, so he is down behind it, and nobody sees him there. What happens here is the instrument's: the day is lit, today's stripe
  * lands, and home with a new score the figure rolls to it and the dial's ticks light in order.
  *
  * While there is something left to say today the record is lit, and it is the only orange
@@ -83,8 +82,6 @@ let seen: string | null = null;
 /** They went from here to record. */
 let went = false;
 const JUST_NOW_MS = 5 * 60_000;
-/** How long he is still up for, having come with them from the page before: as long as the move from it takes (components/press/carry.ts, 440), and then he goes down behind the record. */
-const CAME_MS = 450;
 /** Today's stripe lands this long after they are home with it, and takes this long over it (app/look/today.css, `land`). A new score rolls once it has, one thing after the other, in this long. */
 const ROLLS_AFTER_MS = 260 + 215, ROLLS_MS = 420;
 /** And whatever becomes of the groove that is being cut, the pane is not left standing on the score before: after this long it says the new one. */
@@ -205,9 +202,6 @@ export function Today() {
   useEffect(() => { if (newest) seen = newest; }, [newest]);
   /* From the recorder, or from the record they have just seen it cut into: this is that one, still where it was (components/press/carry.ts). */
   const [carried] = useState(() => isCrossing("/"));
-  /* He was on the page they have come from, so he comes with them: he is up as this one arrives, for as long as that takes, and then goes down behind the record, where he stays. Not where the groove is cut as they look: that is the record's moment, and the one of him on the page before went with it. */
-  const [along, setAlong] = useState(() => poseWas() !== null);
-  useEffect(() => { if (!along) return; const id = window.setTimeout(() => setAlong(false), CAME_MS); return () => window.clearTimeout(id); }, [along]);
   /* Straight from what came of a recording there has been no page about the record: it is cut into this one as they look (components/record/Disc.tsx, lib/result-fresh.ts), and only then is it said which it is. After words the support line came up for nothing is made of it. */
   const [made] = useState(isFresh);
   const fresh = newest !== null && newest === made && !quiet ? newest : null;
@@ -277,8 +271,8 @@ export function Today() {
   const go = () => {
     setGoing(true);
     heard.ums.stop();
-    /* it is the record they are going to sign, so it goes with them, and all that is round it stays here */
-    if (left === "sign") { leaveStep(flow.current, "record"); crossTo(NAME_PAGE); router.push(href); return; }
+    /* it is the record they are going to sign, so it goes with them, and the booth it stands in; all that is round it stays here */
+    if (left === "sign") { leaveStep(flow.current, "record", true); crossTo(NAME_PAGE); router.push(href); return; }
     went = true;
     crossTo("/rep"); router.push(href);
   };
@@ -336,7 +330,7 @@ export function Today() {
     }
   };
 
-  /* The face he has for the moment he is seen, as he arrives with them: he was dancing over this one a moment ago, and looks up. Nobody dances after words the support line came up for. */
+  /* The face he has, down behind it. Nobody dances after words the support line came up for. */
   const pose = cuts ? "waiting" : resting() ? "neutral" : none || day === "back" || left === "sign" || lights ? "hello" : deck === "done" ? "pleased" : justNow && carried ? "hello" : justNow || full ? "pleased" : (["listen", "neutral", "hello"] as const)[(life?.recordings ?? 1) % 3];
   const shelf = (): GoldRecord[] => {
     const at = new Map(spine!.map((r) => [r.id, r.created_at]));
@@ -365,8 +359,8 @@ export function Today() {
           ) : t.reading ? (
             <div className="today-number pane booth" data-dark=""><span className="today-reads"><Skeleton type="fig" lines={[76]} /><Skeleton type="cap" lines={[62]} /></span></div>
           ) : (
-            /* nothing has a score yet, or it could not be read: our name where it will stand, and no dial until there is something to light on it */
-            <p className="today-number pane booth" data-dark=""><b data-name="">ethos</b></p>
+            /* nothing has a score yet, or it could not be read: our name where it will stand, and the dial in its place with nothing lit on it. An instrument is there before there is anything to read on it */
+            <p className="today-number pane booth" data-dark=""><b data-name="">ethos</b><Dial value={null} size={60} /></p>
           )}
           {t.streak && run >= 1 ? (
             <button type="button" data-press="" data-hue="gold" aria-haspopup="dialog" className="today-days pane" data-today={spokeToday ? "" : undefined} data-many={run > 99 ? "" : undefined} aria-label={daysWords(run, spokeToday, !!heldToday)} onClick={() => setSheet("tail")}>
@@ -378,8 +372,8 @@ export function Today() {
             /* not read yet: the pane as it will be, with dots where its number and its words will stand, and the week at its foot as outlines, the ring round today's */
             <div className="today-days pane" aria-hidden="true"><span className="today-reads"><Skeleton type="fig" lines={[30]} /><Skeleton type="cap" lines={[84]} /></span><span className="today-week" data-unread="">{week.map((d) => <i key={d.key} {...stripe(d, false)} />)}</span></div>
           ) : (
-            /* none in a row, or it could not be read: the week as it is, and no number at all. A day nobody could read is an outline, never the drawing of one that was missed */
-            <div className="today-seven pane"><ol className="today-week" data-unread={spine ? undefined : ""} aria-label="The last seven days">{week.map((d) => <li key={d.key}><i aria-hidden="true" {...stripe(d, false)} /><span>{d.label}</span></li>)}</ol></div>
+            /* none in a row, or it could not be read: the week as it is, and no number at all. A day nobody could read is an outline, and so is every one before there is anything of theirs to read: neither is ever the drawing of a day that was missed */
+            <div className="today-seven pane"><ol className="today-week" data-unread={spine?.length ? undefined : ""} aria-label="The last seven days">{week.map((d) => <li key={d.key}><i aria-hidden="true" {...stripe(d, false)} /><span>{d.label}</span></li>)}</ol></div>
           )}
         </header>
         {/* What to talk about, in the room three lines of it have, and standing on the foot of that room: so it is the booth's own heading whatever it says, and the air is over it. */}
@@ -401,14 +395,14 @@ export function Today() {
         {/* The booth: what the record stands in, with the microphone over its top edge. Its arrows are a key on the booth, as a deck has, and the other corner says how full the record is. */}
         <div className="rc-deck booth" data-dark="" data-gap-stage="" data-talk={t.reading ? undefined : href}>
           <span className="booth-rings" aria-hidden="true" />
-          <Disc shy up={along && !fresh} grooves={grooves} gold={golds} pose={pose} deck={deck} lights={lights} rise={fresh ? 0 : carried ? 150 : rise ? 320 : 0} fresh={fresh} onCut={isOn} whose={known ? whose : undefined} unread={unread} going={going} onPress={go} onGold={() => { if (known) setSheet("shelf"); }}
+          <Disc shy grooves={grooves} gold={golds} pose={pose} deck={deck} lights={lights} rise={fresh ? 0 : carried ? 150 : rise ? 320 : 0} fresh={fresh} onCut={isOn} whose={known ? whose : undefined} unread={unread} going={going} onPress={go} onGold={() => { if (known) setSheet("shelf"); }}
             label={left === "sign" ? signLabel() : t.reading ? "Talk for a minute" : deck === "done" ? againLabel(subject, next.topic.shape) : talkLabel(subject, next.topic.shape, next.seconds)}>
             {left === "sign" ? <Label picture={<PencilIcon size={28} />}>Sign up</Label> : <Label picture={<Mic />}>{deck === "done" && !quiet ? "One more" : "Talk"}</Label>}
           </Disc>
           {instead ? null : (
             <div className="today-swap">
               <SwapKey label="Another topic" disabled={t.reading} onClick={another} />
-              <small aria-hidden="true">Another</small>
+              <small className="cap" aria-hidden="true">Another</small>
             </div>
           )}
           {filled === null ? null : <p className="today-full cap"><b>{fullWords(filled).count}</b> <span>{fullWords(filled).what}</span></p>}

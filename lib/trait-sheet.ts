@@ -1,11 +1,12 @@
 /**
  * A skill on You: its row, and the sheet behind it (components/you/Five.tsx).
  *
- * The row says what the skill is (lib/numbers.ts `WHAT_IT_IS`), how the last one went, and
- * how far they have come, as a line. It has no number on it: "3.8 a minute" stood on two
- * rows, one better for falling and one for rising. So on the line up is good, whatever is
- * counted (`barsOf`), and the number is in one sentence on the sheet, which says which way
- * is better (`saysOf`).
+ * The row is its number and how far they have come, as a line, and the line agrees with the
+ * number (`barsOf`): of ums and restarts a bar is how many there were, so it comes down as
+ * there are fewer, and of the rest taller is better. On the sheet the number stands with what
+ * it is a number of (`unitOf`), and which way is better is said beside it (`betterIs`), because
+ * nobody can tell that from a number. The two together are one sentence for a screen reader
+ * (`saysOf`).
  *
  * That number is off the newest recording that measured anything, by the minute: fillers,
  * good pauses and restarts a minute, words a minute, and the share of their words that were
@@ -77,6 +78,8 @@ export function printed(key: SkillKey, v: number): string {
   if (key === "range") return `${Math.round(v)}%`;
   return key === "fillers" || key === "pause" || key === "repairs" ? fmtRaw(v) : String(Math.round(v));
 }
+/** The same as a figure, with what it is a number of said under it (`unitOf`): a share is so many of every 100. */
+export const figureOf = (key: SkillKey, v: number): string => printed(key, v).replace(/%$/, "");
 
 /**
  * What one recording had of a skill, as it was counted in it: "4", "ums and likes in 63 seconds".
@@ -98,17 +101,34 @@ export function countIn(key: TraitId, r: RepRow): { n: string; of: string; secon
 /** The same of an earlier one, after it: "9 in 58". */
 export const countThen = ({ n, seconds }: { n: string; seconds: number | null }): string => (seconds === null ? n : `${n} in\u00a0${seconds}`);
 
-/** The number in one sentence, and which way is better, because nobody can tell that from the number. One that cannot get any better says what that was. */
-export function saysOf(key: SkillKey, v: number): string {
-  const n = printed(key, v);
+/** What is counted because there should be less of it: the count itself is what is drawn, and it is better as it comes down. */
+const FEWER: ReadonlySet<SkillKey> = new Set<SkillKey>(["fillers", "repairs"]);
+/** What the number is a number of, as it stands under the figure on its sheet. */
+const UNIT: Record<TraitId, string> = {
+  fillers: "ums and likes a\u00a0minute",
+  pause: "clean pauses a\u00a0minute",
+  repairs: "restarts a\u00a0minute",
+  pace: "words a\u00a0minute",
+  range: "of every 100 words were new ones",
+};
+export const unitOf = (key: SkillKey): string => (isCounted(key) ? UNIT[key] : "out of 100");
+/** Which way is better, because nobody can tell that from the number. One that cannot get any better says what that was, and one out of 100 says it itself. */
+export function betterIs(key: SkillKey, v: number): string | null {
+  const none = printed(key, v) === "0";
   switch (key) {
-    case "fillers": return n === "0" ? "Not one um or like last time." : `${n} ums and likes a\u00a0minute. Fewer is better.`;
-    case "repairs": return n === "0" ? "Last time you finished every sentence you started." : `${n} restarts a\u00a0minute. Fewer is better.`;
-    case "pause": return n === "0" ? "No clean pauses last time. More is better." : `${n} clean pauses a\u00a0minute. More is better.`;
-    case "pace": return `${n} words a\u00a0minute. ${PACE_ZONE.lo} to ${PACE_ZONE.hi} is easy to follow.`;
-    case "range": return `${Math.round(v)} of every 100 words were new ones. More is better.`;
-    default: return `${n} out of 100.`;
+    case "fillers": return none ? "Not one um or like last time." : "Fewer is better.";
+    case "repairs": return none ? "Last time you finished every sentence you started." : "Fewer is better.";
+    case "pace": return `${PACE_ZONE.lo} to ${PACE_ZONE.hi} is easy to follow.`;
+    case "pause": case "range": return "More is better.";
+    default: return null;
   }
+}
+/** The two together as one sentence, which is what the skill is to somebody who hears the page. */
+export function saysOf(key: SkillKey, v: number): string {
+  const n = printed(key, v), way = betterIs(key, v);
+  if (n === "0" && FEWER.has(key)) return way!;
+  if (n === "0" && key === "pause") return `No clean pauses last time. ${way}`;
+  return [`${figureOf(key, v)} ${unitOf(key)}.`, way].filter(Boolean).join(" ");
 }
 
 const outOfZone = (wpm: number) => (wpm < PACE_ZONE.lo ? PACE_ZONE.lo - wpm : wpm > PACE_ZONE.hi ? wpm - PACE_ZONE.hi : 0);
@@ -118,10 +138,15 @@ const outOfZone = (wpm: number) => (wpm < PACE_ZONE.lo ? PACE_ZONE.lo - wpm : wp
  */
 const ENOUGH: Record<SkillKey, number> = { fillers: 0.5, pause: 0.5, repairs: 0.5, pace: 3, range: 2, structure: 3, credibility: 3, engagement: 3, confidence: 3 };
 /** The same number as one that only ever gets better by going up: how far it is under none at all, and for pace how far out of the stretch that is easy to follow. */
-const upOf = (key: SkillKey, v: number): number => (key === "fillers" || key === "repairs" ? -v : key === "pace" ? -outOfZone(v) : v);
+const upOf = (key: SkillKey, v: number): number => (FEWER.has(key) ? -v : key === "pace" ? -outOfZone(v) : v);
 /** How much better `now` is than `then`, in the skill's own unit. */
 const gain = (key: SkillKey, now: number, then: number): number => upOf(key, now) - upOf(key, then);
 
+/** How far that is, as a figure: "−6.5", "+0.8". It is taken off the two numbers as they are printed, so it is what anybody gets who takes one of them from the other. */
+export function gained(key: SkillKey, now: number, then: number): string {
+  const by = parseFloat(figureOf(key, now)) - parseFloat(figureOf(key, then));
+  return `${by < 0 ? "\u2212" : "+"}${figureOf(key, Math.abs(by))}`;
+}
 /** "Down from 9.2 on day 1", and nothing at all where it is no better. */
 export function sinceDayOne(key: SkillKey, now: number, then: number): string | null {
   return gain(key, now, then) >= ENOUGH[key] ? `${now < then ? "Down" : "Up"} from ${printed(key, then)} on day 1` : null;
@@ -138,17 +163,21 @@ export interface SkillRow {
   name: string;
   /** its colour, or null for one of the coach's four */
   hue: Hue | null;
-  /** its last number as it is printed, or null where no recording has one */
+  /** its last number as it is printed, and as a figure over what it is a number of, or null where no recording has one */
   value: string | null;
+  figure: string | null;
   /** and in a sentence, with which way is better */
   says: string | null;
   /** how that one went, or null where it was not scored for it */
   band: Band | null;
   /** what it was on day one, and whether it has gone the right way since; null until there is another one to hold against it */
   since: { says: string; good: boolean } | null;
-  /** the same as one sentence, and only when it is better */
+  /** which way is better, in the words that stand beside it on its sheet */
+  way: string | null;
+  /** what it was on day one as one sentence, and only when it is better; and how far that is, as a figure */
   better: string | null;
-  /** its line on the page: how tall each one is, the oldest first, and taller is always better */
+  gain: string | null;
+  /** its line on the page: how tall each one is, the oldest first. What a tall one means is `tallerIs` */
   bars: number[];
 }
 
@@ -164,12 +193,12 @@ export function skillRows(keys: readonly SkillKey[], rows: readonly RepRow[], da
     const said = { key, name: skillName(key), hue: skillHue(key) };
     const read = readingsOf(key, kept);
     const last = read.at(-1);
-    if (!last) return { ...said, value: null, says: null, band: null, since: null, better: null, bars: [] };
+    if (!last) return { ...said, value: null, figure: null, says: null, way: null, band: null, since: null, better: null, gain: null, bars: [] };
     /* one counted by other rules is not what it was on day one (lib/restarts.ts) */
     const alike = !!dayOne && (key !== "repairs" || restartRulesOf(dayOne.dimensions) === restartRulesOf(kept.find((r) => r.id === last.id)?.dimensions));
     const then = dayOne && alike && dayOne.id !== last.id ? readingOf(key, dayOne) : null;
     const better = then === null ? null : sinceDayOne(key, last.v, then);
-    return { ...said, value: printed(key, last.v), says: saysOf(key, last.v), band: bandIn(key, kept.find((r) => r.id === last.id)!), since: then === null ? null : { says: `${printed(key, then)} on day 1`, good: better !== null }, better, bars: barsOf(key, ways?.[key]?.n ?? read.slice(-ROW_BARS).map((r) => r.v), ROW_BARS) };
+    return { ...said, value: printed(key, last.v), figure: figureOf(key, last.v), says: saysOf(key, last.v), way: betterIs(key, last.v), band: bandIn(key, kept.find((r) => r.id === last.id)!), since: then === null ? null : { says: `${printed(key, then)} on day 1`, good: better !== null }, better, gain: better === null ? null : gained(key, last.v, then!), bars: barsOf(key, ways?.[key]?.n ?? read.slice(-ROW_BARS).map((r) => r.v), ROW_BARS) };
   });
 }
 
@@ -182,15 +211,15 @@ export const LINE_BARS = 48;
 export const ROW_BARS = 14;
 export const placesOf = (n: number): number => (n > LINE_BARS / 2 ? LINE_BARS : LINE_BARS / 2);
 /**
- * How much of a change is as tall as the whole line, in the skill's own unit: less than
- * that is drawn as the small change it is, and never stretched into a big one.
+ * How much is as tall as the whole line, in the skill's own unit: that many of what there
+ * should be less of, and of the rest that much of a change. Less than that is drawn as the
+ * little it is, and never stretched into a lot.
  */
 const REACH: Record<SkillKey, number> = { fillers: 5, pause: 4, repairs: 2.5, pace: 40, range: 20, structure: 40, credibility: 40, engagement: 40, confidence: 40 };
-/** The three there is a best of: none at all, and right where a talk is easy to follow. */
-const HAS_BEST = new Set<SkillKey>(["fillers", "repairs", "pace"]);
-/** How far under the lowest of them the floor is, and how low a bar may be before it is a dot again. */
+/** How far under the lowest of them the floor is, and how low a bar may be before it is a dot again. One that is a count may be lower, because it is never drawn as more than there were: wherever it stands it is still taller than the dot of one with none (app/look/lessons.css). */
 const UNDER = 0.35;
 const LEAST = 0.09;
+const A_FEW = 0.04;
 /** Where a line that has no best stands, and half as much over it and under it as there is. */
 const MIDDLE = (1 + LEAST) / 2;
 /** Words a minute, right in the middle of what is easy to follow. */
@@ -200,33 +229,46 @@ interface Reading { id: string; at: string; v: number }
 /** What each recording says of a skill, leaving out the ones that cannot. `kept` measured something, all of it. */
 const readingsOf = (key: SkillKey, kept: readonly RepNumbers[]): Reading[] => kept.flatMap((r) => { const v = readingOf(key, r); return v === null ? [] : [{ id: r.id, at: r.created_at, v }]; });
 /**
- * How tall each is, 0 to 1, and taller is better whatever is counted: ums and restarts are
- * the other way up, and pace is how near it is to the middle of what is easy to follow. So every
- * line in the app climbs as somebody gets better. Past `places` it is all of them in as many
- * steps, as the Log has it (lib/log.ts `shareOut`): the longer somebody has practised, the
- * more of how far they have come is in each.
+ * How tall each is, 0 to 1. The bars agree with their number.
  *
- * Where there is a best, the top is that: a bar that touches it is a recording without one
- * um. (Anywhere from 130 to 160 words a minute is as good as another and scores the same; but
- * drawn so, somebody whose pace is always good had a flat wall for a line, and nothing of theirs
- * in it. So the bars say how near each was to the middle of that.) Where there is none, they
- * stand round the middle of the line, so what is seen is what changed: twenty two recordings
- * at 60 to 64 new words in a hundred were one block of the same bar, and then a row of stubs.
- * One of those by itself has nothing to be held against, and is half way up.
+ * Of ums and restarts there should be fewer, so a bar is how many there were in that minute and
+ * a line of them comes down as somebody gets better: pink is an um, and what they see is less and
+ * less of it. (For a week it was the other way up, so that every line in the app climbed, #969:
+ * under "9.3 to 2.8" the bars went up, and whoever was not told that taller was better read more
+ * ums every week.) None at all is the line's own dot, which is nothing said, and never a bar that
+ * is missing; the fewest there can be is still a bar.
+ *
+ * Of the rest taller is better. Pace is how near it is to the middle of what is easy to follow,
+ * and a bar that touches the top is right there. (Anywhere from 130 to 160 words a minute is as
+ * good as another and scores the same; but drawn so, somebody whose pace is always good had a flat
+ * wall for a line, and nothing of theirs in it.) Pauses, new words and the coach's four have no
+ * best, so they stand round the middle of the line, and what is seen is what changed: twenty two
+ * recordings at 60 to 64 new words in a hundred were one block of the same bar, and then a row of
+ * stubs. One of those by itself has nothing to be held against, and is half way up.
+ *
+ * Past `places` it is all of them in as many steps, as the Log has it (lib/log.ts `shareOut`):
+ * the longer somebody has practised, the more of how far they have come is in each.
  */
 export function barsOf(key: SkillKey, all: readonly number[], places = Math.max(all.length, 2)): number[] {
+  if (FEWER.has(key)) {
+    const each = shareOut(all, places).map(mean);
+    const top = Math.max(REACH[key], ...each);
+    return each.map((n) => (n > 0 ? Math.max(A_FEW, n / top) : 0));
+  }
   /* each is turned the right way up before some of them are put together: one far too fast and one far too slow are not a good one between them */
-  const ups = shareOut(all.map((v) => (key === "pace" ? -Math.abs(v - EASIEST) : upOf(key, v))), places).map(mean);
+  const ups = shareOut(all.map((v) => (key === "pace" ? -Math.abs(v - EASIEST) : v)), places).map(mean);
   if (!ups.length) return [];
   const lo = Math.min(...ups), hi = Math.max(...ups);
   const span = Math.max(REACH[key], hi - lo);
-  if (HAS_BEST.has(key)) {
+  if (key === "pace") {
     const floor = Math.min(lo - span * UNDER, -REACH[key] * (1 + UNDER));
     return ups.map((u) => Math.max(LEAST, 1 - u / floor));
   }
   if (ups.length < 2) return [0.5];
   return ups.map((u) => MIDDLE + ((u - (lo + hi) / 2) / span) * (1 - LEAST));
 }
+/** What the bars say, for somebody who hears them. */
+export const tallerIs = (key: SkillKey): string => (FEWER.has(key) ? "Fewer is shorter" : "Taller is better");
 
 /** One skill all the way: what every recording there has been says of it, the oldest first, and when the first of those was. */
 export interface Way { at: string; n: number[] }
@@ -244,37 +286,44 @@ export function waysOf(rows: readonly RepNumbers[], was: Ways = {}): Ways {
 }
 
 export interface SkillLine {
-  /** how tall each one is, 0 to 1, the oldest first: taller is better */
+  /** how tall each one is, 0 to 1, the oldest first (`barsOf`) */
   bars: number[];
   /** how many places it has */
   places: number;
-  /** the numbers at its two ends, for somebody who cannot see it, and whether every recording is on it */
-  first: string;
-  last: string;
+  /** whether every recording is on it */
   whole: boolean;
-  /** and when they were, which is what is under them: "day 1" and "today" */
-  when: readonly [string, string];
+  /** what stands under its two ends, so nobody has to work it out: "9.3 on day 1", "2.8 yesterday". With one bar there is only its day: its number is the one over the line. */
+  ends: readonly LineEnd[];
 }
+/** One end of it: its number, and when it was. No number where there is none that can be held against the last. */
+export interface LineEnd { n: string | null; at: string }
 
+/** "yesterday", "on Monday", "on 12 Nov", and the day never parts from its month */
+const onThat = (at: string, now: Date): string => { const day = saidOn(at, now).replace(" ", "\u00a0"); return /^(today|yesterday)$/.test(day) ? day : `on ${day}`; };
 /**
  * A bar a recording, and past forty eight the whole way in as many steps, as at the top of
  * the Log. Without `ways` the first of them could not be read, so it is the last forty
- * eight, and says so. Null under two: a line of one is only the number again.
+ * eight, and it begins on the day the first of those was. A first one whose restarts were
+ * counted by other rules has its day and no number (lib/restarts.ts). Null where none has one.
  */
 export function skillLine(key: SkillKey, rows: readonly RepRow[], dayOne: RepRow | null, ways: Ways | null = null, now: Date = new Date()): SkillLine | null {
   const read = readingsOf(key, rows.filter(measured));
   const last = read.at(-1);
   const way = ways?.[key];
   const shown = way?.n ?? read.slice(-LINE_BARS).map((r) => r.v);
-  if (!last || shown.length < 2) return null;
+  if (!last) return null;
   const from = way?.at ?? read[read.length - shown.length].at;
+  const theirs = from === dayOne?.created_at;
+  const rulesOf = (r: RepRow | null | undefined) => (r ? restartRulesOf(r.dimensions) : null);
+  const alike = key !== "repairs" || rulesOf(theirs ? dayOne : rows.find((r) => r.created_at === from)) === rulesOf(rows.find((r) => r.id === last.id));
   return {
     bars: barsOf(key, shown, LINE_BARS),
     places: placesOf(shown.length),
-    first: printed(key, shown[0]),
-    last: printed(key, last.v),
     whole: !!way,
-    when: [from === dayOne?.created_at ? "day 1" : way || shown.length < LINE_BARS ? saidOn(from, now) : `your last ${LINE_BARS}`, saidOn(last.at, now)],
+    ends: shown.length < 2 ? [{ n: null, at: theirs ? "day\u00a01" : onThat(from, now).replace(/^on /, "") }] : [
+      { n: alike ? figureOf(key, shown[0]) : null, at: theirs ? "on day\u00a01" : onThat(from, now) },
+      { n: figureOf(key, last.v), at: onThat(last.at, now) },
+    ],
   };
 }
 

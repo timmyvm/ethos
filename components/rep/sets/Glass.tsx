@@ -53,7 +53,7 @@ export function Glass({ set, w, h }: Placed) {
   const all = { width: w, height: h } as const;
   const past = set.seen ? pastThem(h) : null;
   return (
-    <div className="glass" data-runs={runs ? "" : undefined} data-last={last ? "" : undefined} data-out-of-time={live && left === 0 ? "" : undefined}>
+    <div className="glass" data-along="" data-runs={runs ? "" : undefined} data-last={last ? "" : undefined} data-out-of-time={live && left === 0 ? "" : undefined}>
       <Behind g={g} w={w} h={h} top={top} floor={floor} shape={shape} />
       {g.up ? (
         <div className="glass-in" style={{ ...all, clipPath: `path("${shape.up}")` }}>
@@ -113,7 +113,8 @@ function Before({ g, w, h, top, neck, floor }: Drawn & { neck: number }) {
       <g fill="none" stroke="#fff" strokeOpacity=".5" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round">
         {g.up ? <path d={light(neck, g.up, -1, 0.84, 0.46)} /> : null}<path d={light(neck, g.low, 1, 0.36, 0.68)} /><path d={light(neck, g.low, 1, 0.8, 0.82)} />
       </g>
-      {g.up ? plate(top - g.plate) : null}{plate(floor)}
+      {/* from the one plate to the other is all of it: the one on its tile is whole, and where there is only room for the half he is in that is another thing */}
+      <g data-lands={g.up ? "glass" : undefined}>{g.up ? plate(top - g.plate) : null}{plate(floor)}</g>
     </svg>
   );
 }

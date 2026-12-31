@@ -12,7 +12,8 @@ vi.mock("next/navigation", () => ({ usePathname: () => "/history", useRouter: ()
 const { LogTop } = await import("@/components/log/LogTop");
 const { LogRow, mid } = await import("@/components/log/LogRow");
 const { LogList } = await import("@/components/log/LogList");
-const { LogEmpty } = await import("@/components/log/LogEmpty");
+const { LogEmpty, LogYet } = await import("@/components/log/LogEmpty");
+const { LogCalendar, LogCalendarGhost } = await import("@/components/log/LogCalendar");
 const { wentSays } = await import("@/components/log/GamesList");
 const { Roll } = await import("@/components/log/Roll");
 const { noteFor } = await import("@/components/log/notes");
@@ -88,7 +89,7 @@ describe("the top of the Log", () => {
     expect(reading).not.toMatch(/<button|role="slider"|log-up/);
     /* and the three numbers under it are there at their size from the same frame */
     const sides = readFileSync("components/log/LogSides.tsx", "utf8");
-    expect(sides).toContain("<LogSummary sum={null} now={now} />");
+    expect(sides).toContain("<LogSummary sum={null} quiet={quiet} now={now} />");
     expect(sides).toMatch(/caption: was\?\.caption \?\? READING, line: null, meant: READING_MEANT/);
   });
 
@@ -290,11 +291,99 @@ describe("a row", () => {
   });
 });
 
+/** The month of days (components/log/LogCalendar.tsx): what each of them is, to somebody who sees it and to somebody who hears it. */
+describe("the month", () => {
+  const look = () => readFileSync("app/look/log.css", "utf8");
+  const on = (y: number, m: number, d: number, i: number, over: Partial<RepSpine> = {}) => row(i, { id: `d${i}`, created_at: new Date(y, m, d, 18).toISOString(), ...over });
+  const month = (every: RepSpine[], now: Date, over: Partial<ComponentProps<typeof LogCalendar>> = {}) => renderToStaticMarkup(createElement(LogCalendar, { every, rows: every, dayOne: every[0]?.id ?? null, now, pool: undefined, said: new Map(), best: null, beaten: new Set<string>(), landed: null, talk: "/rep", onOpen: () => {}, ...over }));
+  /** Each day that is drawn: its date as it reads, and what its key is called. */
+  const cells = (html: string) => html.split('<div class="log-cell"').slice(1).map((c) => ({ date: /class="log-date"[^>]*>([^<]*)</.exec(c)?.[1], says: /aria-label="([^"]*)"/.exec(c)?.[1] ?? null, talk: c.includes("data-talk") }));
+
+  /* Everybody who opened the Log on 1 January met a sheet of grey dates (31 Dec, the last review). */
+  it("has the last two weeks in it on the first of the next, each day a key as it was, and says whose day it is", () => {
+    const every = Array.from({ length: 40 }, (_, i) => on(2026, 10, 22 + i, i)), now = new Date(2027, 0, 1, 9);
+    const html = month(every, now), here = cells(html);
+    expect(html).toContain("<h2>January</h2>");
+    expect(here).toHaveLength(21);
+    expect(here.filter((c) => c.says?.includes(", 6"))).toHaveLength(18);
+    /* the heading over them is January, so a day of December says that it is one, and one of January only its number */
+    expect(here[17].says).toMatch(/^31 December, 639/);
+    expect(here[18]).toMatchObject({ talk: true, says: "Talk for a minute" });
+    expect(month([...every, on(2027, 0, 1, 40)], now)).toMatch(/aria-label="1, 640/);
+    /* and while it is read it has the same days in the same places */
+    const ghost = renderToStaticMarkup(createElement(LogCalendarGhost, { now }));
+    expect(ghost).toMatch(/^<section class="log-cal" aria-hidden="true">/);
+    expect(cells(ghost).map((c) => c.date)).toEqual(here.map((c) => c.date));
+    expect(here.map((c) => c.date).filter((d) => /[A-Z]/.test(d!))).toEqual(["14 Dec", "1 Jan"]);
+    /* a week is as tall with nothing in it as with a key, so nothing moves when the keys land, whichever weeks they were away */
+    expect(look()).toMatch(/\n\.log-cell:not\(\[data-ahead\]\) > \.log-none \{ flex: none; height: calc\(var\(--disc\) \+ 3px\); \}/);
+  });
+
+  it("has no week there is nothing to see in", () => {
+    const html = month([on(2026, 11, 29, 0), on(2026, 11, 30, 1), on(2026, 11, 31, 2)], new Date(2027, 0, 1, 9)), here = cells(html);
+    expect(here).toHaveLength(7);
+    expect(here.map((c) => c.says).filter(Boolean)).toEqual(["29 December, 600", "30 December, 601, up on the one before", "31 December, 602, up on the one before", "Talk for a minute"]);
+  });
+
+  /*
+   * Fifteen of the twenty two days somebody practised were flat grey discs, so a month of showing up was drawn as if it were
+   * switched off (31 Dec, the last review). A day practised is gold on Today, on You and in his tail, and it is gold here.
+   * That it does not open is said by its having no ring and no lip, and by its answer.
+   */
+  it("draws a day the free plan holds back in gold's own tint, flat, and the day of their best in gold", () => {
+    const every = [on(2026, 11, 7, 0, { ethos_index: 700 }), on(2026, 11, 8, 1), on(2026, 11, 9, 2, { ethos_index: null, scorable: false }), on(2026, 11, 28, 3)];
+    const html = month(every, new Date(2026, 11, 30, 9), { rows: [every[3]], best: "d0" });
+    expect(html).toMatch(/<button type="button" class="log-day" data-spoken="" data-shut="" data-ink="gold" data-no="" data-why="" aria-disabled="true" aria-label="7, 700, your best, kept safe">/);
+    expect(html).toMatch(/<button type="button" class="log-day" data-spoken="" data-shut="" data-no="" data-why="" aria-disabled="true" aria-label="8, 601, kept safe">/);
+    expect(html).toMatch(/<button type="button" class="log-day" data-short="" data-shut=""/);
+    const css = look();
+    expect(css).toMatch(/button\.log-day\[data-shut\]\[data-spoken\] \{ background: var\(--gold-tint\); color: var\(--gold-ink\); \}/);
+    expect(css).toMatch(/button\.log-day\[data-shut\]\[data-ink="gold"\] \{ background: var\(--gold\); color: #3d2700; \}/);
+    /* the row that says how many there are is the key to them, so its disc is one of them */
+    expect(css).toMatch(/\.log-kept \{[^}]*background: var\(--gold-tint\); color: var\(--gold-ink\)/);
+    /* no ring and no lip on any of them */
+    expect(css.match(/button\.log-day\[data-shut\][^{]*\{[^}]*\}/g)!.join()).not.toMatch(/box-shadow|--depth|outline/);
+    for (const shut of html.split('data-shut=""').slice(1)) expect(shut.slice(0, shut.indexOf("</button>"))).not.toContain("log-ring");
+  });
+
+  /* The tabs cut the month's first row through its keys at the sizes of most iPhones (31 Dec, the last review; DESIGN.md, section 2). How it stands at each size is measured by scripts/check-log.mjs. */
+  it("has the line give way for a whole row over the tabs, and what the dashes mean in one row with the two days", () => {
+    const css = look();
+    expect(css).toMatch(/@supports \(height: mod\(100px, 77px\)\)/);
+    expect(css).toMatch(/\.log-top\[data-look="daily"\] \.log-ends \{ display: contents; \}/);
+    /* the window as it opens, and not as a browser's bars come and go: nothing on the page may move with a scroll */
+    expect(css.slice(css.indexOf("@supports (height: mod")).replace(/\/\*[\s\S]*?\*\//g, "")).not.toMatch(/dvh/);
+  });
+});
+
 const sides = () => readFileSync("components/log/LogSides.tsx", "utf8");
 describe("a side with nothing on it", () => {
-  it("says what will be there, has Demos on the key, and only the one key", () => {
-    const html = renderToStaticMarkup(createElement(LogEmpty, { title: "T", body: "B", pose: "asleep", children: createElement("a", { className: "key" }, "Talk for a minute") }));
+  const key = createElement("a", { className: "key" }, "Talk for a minute");
+  /* He was as wide as the phone, asleep on a white page under an empty booth: a cartoon on the page a number is about (31 Dec, the last review). */
+  it("is the instrument it will be, in one booth: what will be there, its rules and its dots, him asleep among them, and the one key", () => {
+    const html = renderToStaticMarkup(createElement(LogYet, { title: "T", body: "B", scored: true, children: key }));
+    expect(html).toMatch(/^<section class="log-top log-yet booth" data-look="log-empty" data-dark="" data-scored="">/);
+    expect(html.match(/ booth"/g)).toHaveLength(1);
     expect(html).toContain('data-pose="asleep"');
+    expect(html.match(/class="key"/g)).toHaveLength(1);
+    /* a place for each of the first seven, and nothing on any of them; and what a score is out of, which is known of anybody's */
+    expect(html).not.toContain("data-up");
+    expect(text(html.slice(html.indexOf('<div class="log-scale"'), html.indexOf('<div class="log-line"')))).toBe("1000 750 500 250");
+    /* a game's bar is how close it came, and has no figure */
+    const games = renderToStaticMarkup(createElement(LogYet, { title: "T", body: "B", wide: true, children: key }));
+    expect(text(games.slice(games.indexOf('<div class="log-scale"')))).toBe("Talk for a minute");
+    /* he lies on its floor, about as wide as half of a phone */
+    expect(readFileSync("app/look/log.css", "utf8")).toMatch(/\.log-yet-him \{ --him: 200px;/);
+  });
+  it("stands the month beside it in half a window, with today in it the one orange key, and has the key itself anywhere else", () => {
+    expect(sides()).toMatch(/const month = half && talk !== null;/);
+    expect(sides()).toMatch(/\{month \? null : <KeyLink href="\/">Talk for a minute<\/KeyLink>\}/);
+    expect(sides()).toMatch(/if \(month\) body = recordings\(talk\);/);
+  });
+  it("has Demos on the key where one recording waits and is all there is", () => {
+    const html = renderToStaticMarkup(createElement(LogEmpty, { title: "T", body: "B", pose: "waiting", children: key }));
+    expect(html).toContain('data-pose="waiting"');
+    expect(html).toContain('class="stands-room"');
     expect(html.match(/class="key"/g)).toHaveLength(1);
   });
   it("is never what somebody with recordings sees because a read failed", () => {

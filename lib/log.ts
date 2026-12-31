@@ -319,8 +319,8 @@ export interface LineScale { lines: { v: number; at: number }[]; usual: { v: num
 const STEPS = [10, 20, 25, 50, 100, 200, 250, 500, 1000] as const;
 /** How far up a rule may stand: clear of the floor, and no further over the best than the room over the line. */
 const RULED = [0.14, 1.1] as const;
-/** Two figures nearer than this would touch. */
-const APART = 0.1;
+/** Two figures nearer than this would touch, on the shortest line there is (app/look/log.css): a figure is 13. */
+const APART = 0.14;
 export function lineScale(bars: readonly { n: number }[], usual: number | null = null): LineScale {
   if (!bars.length) return { lines: [], usual: null };
   const n = bars.map((b) => b.n);
@@ -359,18 +359,21 @@ export function lineScale(bars: readonly { n: number }[], usual: number | null =
  *
  * A nought is never said (as on the games' side, lib/log-games.ts `gamesCaption`): in a week with
  * nothing in it yet, `made` is this month's, then this year's, then all there are.
+ *
+ * With `quiet` there is no best: the support line came up in this visit (lib/account-gate.ts `resting`),
+ * and nothing is held up as won. Their first score and what they have made are facts, and stay.
  */
 export interface LogSum { best: { score: number; at: string; old: boolean } | null; first: { score: number; at: string; dayOne: boolean } | null; made: { n: number; when: "this week" | "this month" | "this year" | "so far" } }
-export function logSum<T extends { created_at: string; ethos_index: number | null; scorable?: boolean | null; lesson_id?: string | null; mode?: string | null }>(oldestFirst: readonly T[], now: Date): LogSum | null {
+export function logSum<T extends { created_at: string; ethos_index: number | null; scorable?: boolean | null; lesson_id?: string | null; mode?: string | null }>(oldestFirst: readonly T[], now: Date, quiet = false): LogSum | null {
   const top = bestRecording(oldestFirst);
   if (!top) return null;
   const scored = oldestFirst.filter((r) => r.ethos_index !== null);
   const last = theLast(scored), over = last.ethos_index as number, day1 = scored[0];
   /* what the gold pane holds: their best, or the best there was before the one that is over the line, the first to get that far where two did */
   const isNew = top === last, peak = isNew ? scored.filter((r) => r !== last).reduce((a, b) => ((b.ethos_index as number) > (a.ethos_index as number) ? b : a)) : top;
-  const best = peak.ethos_index === over || (isNew && peak === day1) ? null : { score: peak.ethos_index as number, at: peak.created_at, old: isNew };
+  const best = quiet || peak.ethos_index === over || (isNew && peak === day1) ? null : { score: peak.ethos_index as number, at: peak.created_at, old: isNew };
   const on = oldestFirst.filter(isOnRecord);
-  const first = day1.ethos_index === over || (!isNew && peak === day1) ? null : { score: day1.ethos_index as number, at: day1.created_at, dayOne: dayKey(new Date(day1.created_at)) === dayKey(new Date((on[0] ?? day1).created_at)) };
+  const first = day1.ethos_index === over || (best !== null && peak === day1) ? null : { score: day1.ethos_index as number, at: day1.created_at, dayOne: dayKey(new Date(day1.created_at)) === dayKey(new Date((on[0] ?? day1).created_at)) };
   const made = on.map((r) => new Date(r.created_at).getTime());
   const [y, m, d] = [now.getFullYear(), now.getMonth(), now.getDate()];
   const since = (from: Date) => made.filter((t) => t >= from.getTime()).length;
@@ -392,10 +395,14 @@ export interface Caption { is: string; news: string | null; gold?: boolean; up?:
  * that they are down. Their best has a pane of its own under the line (`logSum`), so it is not
  * said here as well; what stands in its place is the day of this score and what it was for,
  * which whoever draws it knows (components/log/LogTop.tsx).
+ *
+ * With `quiet` it only says what the number is: there is no news, no gold and nothing that went up
+ * in the visit in which the support line came up for what they said (lib/account-gate.ts `resting`).
  */
-export function logCaption({ first, last, top }: Pick<LogLine<unknown>, "first" | "last" | "top">): Caption {
-  if (top === null) return { is: "your first score, out of 1000", news: "This is the one to beat" };
-  const is = "your last score, out of 1000";
+export function logCaption({ first, last, top }: Pick<LogLine<unknown>, "first" | "last" | "top">, quiet = false): Caption {
+  const is = top === null ? "your first score, out of 1000" : "your last score, out of 1000";
+  if (quiet) return { is, news: null };
+  if (top === null) return { is, news: "This is the one to beat" };
   /* a score of four places has no room beside it for a second figure, so there how far up they are is said in the sentence, as it was */
   if (last === top) return last <= first ? { is, news: "That’s your best", gold: true } : last > 999 ? { is, news: `Your best, ${upSaid(last - first)}`, gold: true } : { is, news: "Your best", gold: true, up: last - first };
   return last > first && last - first >= top - last ? { is, news: null, up: last - first } : { is, news: null };
@@ -403,12 +410,12 @@ export function logCaption({ first, last, top }: Pick<LogLine<unknown>, "first" 
 /** How far up they are, for somebody who cannot see the figure: "up 51 since day 1". */
 export function upSaid(by: number): string { return `up ${by} since day\u00a01`; }
 
-/** All of it in one line, for somebody who cannot see it. */
-export function lineSaid({ bars, of, first, last, top }: LogLine<unknown>): string {
+/** All of it in one line, for somebody who cannot see it. With `quiet` it does not name the best (`logCaption`). */
+export function lineSaid({ bars, of, first, last, top }: LogLine<unknown>, quiet = false): string {
   const n = bars.length;
   if (n === 1) return "One bar, for your first score";
   const what = of === n ? `A bar for each of your ${n} scores` : `${of} scores in ${n} bars, day 1 to now`;
-  return `${what}, from ${first} to ${last}${top === null ? "" : `. The best is ${top}`}`;
+  return `${what}, from ${first} to ${last}${quiet || top === null ? "" : `. The best is ${top}`}`;
 }
 
 /** What one was made for, after its day: "Yesterday, Pausing". The skill, or else which game, or that it was a topic for none. */
@@ -523,10 +530,16 @@ export function byMonth<T extends { created_at: string }>(newestFirst: readonly 
   return out;
 }
 
-/** A day as it stands under the line, at one of its two ends: "5 Dec", and with its year where that is not this one. */
+/** From here back a day and its month could be another year's: as on their plan (lib/plan-view.ts). */
+const YEAR_AFTER_DAYS = 300;
+/**
+ * A day as it stands under the line, at one of its two ends, and under a number: "5 Dec", and with its year
+ * once it is so far back that it could be another one's. On 1 January everything of the week before wore its
+ * year, and three of them took all the room there is under the line.
+ */
 export function shortDay(iso: string, now: Date = new Date()): string {
   const d = new Date(iso);
-  return write(d, { day: "numeric", month: "short", ...(d.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) });
+  return write(d, { day: "numeric", month: "short", ...(now.getTime() - d.getTime() > YEAR_AFTER_DAYS * 86_400_000 ? { year: "numeric" } : {}) });
 }
 
 /**

@@ -35,10 +35,10 @@ export function Door({ set, w, h }: Placed) {
   const look = set.cutIn ? "open" : set.state === "ready" ? "ajar" : "shut";
   const box = { left: d.x, width: d.w, height: d.h } as const;
   return (
-    <div className="door" data-door={look} data-out={out ? "" : undefined} style={{ "--ajar": `${-d.ajar}deg`, "--far": `${d.far}px`, "--eye": `${w / 2 - d.x}px` } as CSSProperties}>
+    <div className="door" data-along="" data-door={look} data-out={out ? "" : undefined} style={{ "--ajar": `${-d.ajar}deg`, "--far": `${d.far}px`, "--eye": `${w / 2 - d.x}px` } as CSSProperties}>
       {/* the light that falls out of it, across the wall and as far as there is any */}
       <svg className="door-beam" width={d.x + d.w} height={d.h} viewBox={`0 0 ${d.x + d.w} ${d.h}`} aria-hidden="true"><path d={`M${d.x + d.w} 0H${d.x}V${d.h * 0.16}L${-0.06 * w} ${d.h}H${d.x + d.w}Z`} fill={WAY.light} /></svg>
-      <svg className="door-frame" style={{ left: d.x - FRAME, width: d.w + FRAME * 2, height: d.h + FRAME }} viewBox={`0 0 ${d.w + FRAME * 2} ${d.h + FRAME}`} aria-hidden="true">
+      <svg className="door-frame" data-lands="door" style={{ left: d.x - FRAME, width: d.w + FRAME * 2, height: d.h + FRAME }} viewBox={`0 0 ${d.w + FRAME * 2} ${d.h + FRAME}`} aria-hidden="true">
         <path d={`M0 ${d.h + FRAME}V7Q0 0 7 0H${d.w + FRAME * 2 - 7}Q${d.w + FRAME * 2} 0 ${d.w + FRAME * 2} 7V${d.h + FRAME}Z`} fill="#114038" />
         <path d={`M3 ${d.h + FRAME}V8Q3 3 8 3H${d.w + FRAME * 2 - 10}`} fill="none" stroke="#1f6f62" strokeWidth="2.5" strokeLinecap="round" />
       </svg>

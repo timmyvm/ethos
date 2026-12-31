@@ -9,6 +9,7 @@ import { PriceLine, TALL, monthForKey, stepHeight } from "@/components/premium/P
 import { Steps } from "@/components/premium/Steps";
 import { StandsOn } from "@/components/ui/StandsOn";
 import { planSays, planView } from "./plan-view";
+import { MENU } from "./games-menu";
 import { FIRST_PRICE_CENTS, LADDER_CENTS } from "./pricing";
 import { webGives } from "./paywall-gives";
 import { ACTS, APP, PLAN, TODAY, WEB, apple, html, read, row } from "./test-stubs/premium-sheets";
@@ -197,11 +198,29 @@ describe("Demos on it", () => {
     const light = (h: string) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
     const against = (a: string, b: string) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
     expect(against(hex("sleeve"), hex("ink"))).toBeGreaterThan(7);
-    /* the one line of small words on a sleeve, and the words on the front board, which are the sleeves' own colour */
+    /* the one line of small words on a sleeve, and the words on the front board, which are the sleeves' own colour on the booth's ink, in either theme */
     expect(CSS).toMatch(/\.sleeve small \{[^}]*color: #4b423d;/);
     expect(against(hex("sleeve"), "#4b423d")).toBeGreaterThan(7);
-    expect(CSS).toMatch(/\.crate-front > span \{[^}]*background: #2a2523; color: var\(--sleeve\);/);
-    expect(against(hex("sleeve"), "#2a2523")).toBeGreaterThan(7);
+    expect(CSS).toMatch(/\n\.crate-front \{[^}]*background: var\(--booth\); color: var\(--sleeve\);/);
+    const booths = [...CSS.matchAll(/--booth: (#[0-9a-f]{6});/g)].map((m) => m[1]);
+    expect(booths).toHaveLength(2);
+    for (const ink of booths) expect(against(hex("sleeve"), ink), ink).toBeGreaterThan(7);
+  });
+
+  /* Four strips of plain paper that leaned each its own way were the only picture on the sheet that asks for money. */
+  it("each sleeve has what it opens at its left, on one edge, and a picture of it is only that", () => {
+    const all = webGives(true);
+    const every = html(createElement(Crate, { rows: [...all.crate, ...all.rest], title: "Ethos Premium", id: "crate" }));
+    const art = [...every.matchAll(/<span class="sleeve-art" data-of="(\w+)" aria-hidden="true">(.*?)<\/span><span class="sleeve-name"/g)];
+    expect(art.map((m) => m[1])).toEqual([...all.crate, ...all.rest].map((g) => g.id));
+    for (const [, of, drawn] of art) {
+      expect(drawn, of).toMatch(/^<svg /);
+      /* nobody reads a number of his or theirs off it, and he is not on it */
+      expect(drawn, of).not.toMatch(/<text|data-demos/);
+    }
+    /* the game is on the wall of its own room */
+    expect(CSS).toMatch(new RegExp(`\\.sleeve-art\\[data-of="games"\\] \\{ background: ${MENU.rush.cover.toLowerCase()}; \\}`));
+    expect(CSS).toMatch(/\n\.crate li \{ position: absolute; top: 0; left: 0; right: 0;/);
   });
 
   it("whoever is on the page under it steps off while “You’re in” is up", () => {

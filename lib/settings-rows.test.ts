@@ -76,6 +76,8 @@ describe("a row", () => {
     expect(html).toMatch(/role="alert"[^>]*>Apple didn’t answer\./);
     expect(html).not.toContain("Not linked");
     expect(html).toMatch(/aria-label="Link Apple, try again"/);
+    // The words are shared with where somebody signs in (lib/auth.ts), and end in what the key beside them says here: it is said once.
+    expect(draw(Rows.KeyRow, { label: "Google", action: "Link", name: "Link Google", wrong: "Google didn’t open. Try again.", onClick: () => {} })).toMatch(/role="alert"[^>]*>Google didn’t open\.</);
   });
 });
 

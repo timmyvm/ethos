@@ -42,6 +42,8 @@ export function OneLine({ children, sizes, className = "", as: Tag = "p", focusR
   useLayoutEffect(() => {
     const node = el.current;
     if (!node) return;
+    /* a size read inside a transition is the size before it, and with less motion every change is one (lib/topic-lines.ts) */
+    node.style.setProperty("transition", "none", "important");
     const fit = () => { for (const px of sizes) { node.style.fontSize = `${px}px`; if (node.scrollWidth <= node.clientWidth + 0.5) return; } };
     fit();
     const watch = new ResizeObserver(fit);

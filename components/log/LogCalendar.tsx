@@ -1,15 +1,17 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { LogRow } from "@/components/log/LogRow";
 import type { LogRep } from "@/components/log/LogList";
 import { Mic } from "@/components/press/brand";
 import { Key, KeyLink } from "@/components/press/Key";
 import { SheetPage } from "@/components/ui/SheetPage";
 import { dayKey } from "@/lib/days";
+import { phoneAccount } from "@/lib/held";
 import { dayWords, madeFor, recordingTopic } from "@/lib/log";
-import { daysOf, daysUp, monthGrid, monthName, monthWeeks, shiftMonth, WEEKDAYS, type DayCell, type DayOf } from "@/lib/log-calendar";
+import { daysOf, daysUp, firstDays, monthDay, monthDrawn, monthName, shiftMonth, WEEKDAYS, type DayCell, type DayOf } from "@/lib/log-calendar";
 import { recordingHref } from "@/lib/late-show";
+import { logTurnedTo, turnLog } from "@/lib/tab-places";
 import { curly } from "@/lib/typeset";
 import type { Pool } from "@/content/portfolio";
 import type { Said } from "@/lib/life";
@@ -17,6 +19,11 @@ import type { Said } from "@/lib/life";
 interface Month { year: number; month: number }
 const monthOf = (d: Date): Month => ({ year: d.getFullYear(), month: d.getMonth() });
 const isBefore = (a: Month, b: Month) => a.year < b.year || (a.year === b.year && a.month < b.month);
+
+/** Whether the month has half a window to itself (DESIGN.md, section 5): it has more weeks there. */
+const HALF = "(min-width: 1080px)";
+const onHalf = (on: () => void) => { const half = window.matchMedia(HALF); half.addEventListener("change", on); return () => half.removeEventListener("change", on); };
+export const useHalf = () => useSyncExternalStore(onHalf, () => window.matchMedia(HALF).matches, () => false);
 
 /** The two ways along the months, as marks on their keys. */
 const ARROW = (to: "back" | "on") => (
@@ -43,16 +50,19 @@ const SAID = (
  * Daily's Log: a month of days (Timothy, 30 Dec, #987).
  *
  * A day with nothing on it is its date over a dot, which is what nobody has said yet, and a day of
- * another month is not drawn. A practised day is a round key of paper with its date over it: a ring
- * round it whose arc is that day's score out of 1000, and the score inside. The ring is ink; green
- * where the day beat the practised day before it, because green is what went up; and gold on the day
- * of their best. Pressed, it opens that day's recordings.
+ * another month is not drawn, but in the first two weeks of this one, which begins two weeks earlier
+ * for as long as it has less than that of its own (lib/log-calendar.ts `monthDrawn`): there the days
+ * of two months stand in one grid, and where each of them begins it says which it is ("14 Dec",
+ * "1 Jan"). A practised day is a round key of paper with its date over it: a ring round it whose arc
+ * is that day's score out of 1000, and the score inside. The ring is ink; green where the day beat
+ * the practised day before it, because green is what went up; and gold on the day of their best.
+ * Pressed, it opens that day's recordings.
  *
  * Every day they have spoken on is marked, whatever the plan opens: one whose recordings the free
- * plan holds back is the same disc, flat and with no arc, in the grey of what cannot be opened and
- * with its score as readable as any other, because it is theirs (the day of their best keeps its
- * gold). Where Premium is sold it opens that sheet; where it is not, it says no, and the row under
- * the month says why.
+ * plan holds back is the same disc, flat and with no arc, in gold's own tint, because a day they
+ * practised is gold and they did practise it (the day of their best is the stronger gold). Where
+ * Premium is sold it opens that sheet; where it is not, it says no, and the row under the month
+ * says why.
  *
  * A day on which all they made was too short to score has a key too, with the bars of something
  * said and no ring: those recordings are theirs, and this is the only way to them.
@@ -61,7 +71,7 @@ const SAID = (
  * (`talk` is where it goes: where the record on Today goes). Once there is a recording it is a day
  * like any other, and the Log has no orange left.
  */
-export function LogCalendar({ every, rows, dayOne, now, pool, said, best, beaten, landed, startAt, chosen = null, talk = null, older, onOpen, onShut = null }: {
+export function LogCalendar({ every, rows, dayOne, now, pool, said, best, quiet = false, beaten, landed, startAt, chosen = null, home = 0, talk = null, older, onOpen, onShut = null }: {
   /** every recording the account holds: the month marks all of them */
   every: readonly LogRep[];
   /** the ones the plan opens, day one among them: a day's sheet lists these */
@@ -71,12 +81,16 @@ export function LogCalendar({ every, rows, dayOne, now, pool, said, best, beaten
   pool: Pool | undefined;
   said: ReadonlyMap<string, Said>;
   best: string | null;
+  /** nothing is praised in this visit (./useLog.ts): every ring is ink, whichever days went up */
+  quiet?: boolean;
   beaten: ReadonlySet<string>;
   landed: string | null;
   /** a recording the address asked to open at: its day comes up */
   startAt?: string | null;
   /** the recording that was left chosen on the line: the month turns to its day, and that day has the ring */
   chosen?: string | null;
+  /** how many times the tab they are on has been pressed: each is this month again */
+  home?: number;
   /** where today's key goes, where today is the one orange key; null where it is a day like any other */
   talk?: string | null;
   older?: ReactNode;
@@ -85,30 +99,40 @@ export function LogCalendar({ every, rows, dayOne, now, pool, said, best, beaten
   onShut?: (() => void) | null;
 }) {
   const byDay = useMemo(() => daysOf(every), [every]);
-  const up = useMemo(() => daysUp(byDay), [byDay]);
+  const up = useMemo(() => (quiet ? NONE_UP : daysUp(byDay)), [byDay, quiet]);
   const dayOf = (id: string | null | undefined) => { const r = id ? every.find((x) => x.id === id) ?? rows.find((x) => x.id === id) : undefined; return r ? new Date(r.created_at) : null; };
   const openDays = useMemo(() => new Set(rows.map((r) => dayKey(new Date(r.created_at)))), [rows]);
   const bestOn = useMemo(() => { const r = best ? every.find((x) => x.id === best) : undefined; return r ? dayKey(new Date(r.created_at)) : null; }, [every, best]);
   /* one that went by itself while they were looking: its day's key lands, as its row does in the day's own sheet */
   const landedAt = dayOf(landed), landedOn = landedAt ? dayKey(landedAt) : null;
-  const start = dayOf(startAt);
-  const [cursor, setCursor] = useState<Month>(() => monthOf(start ?? now));
+  const start = dayOf(startAt), lit = dayOf(chosen), litDay = lit ? dayKey(lit) : null;
+  /* the day they began: with nothing recorded it is this one, and there is nothing behind it */
+  const since = dayKey(every.length ? new Date(every[0].created_at) : now);
+  const half = useHalf();
+  const drawn = (of: Month) => monthDrawn({ ...of, now, byDay, since, half });
+  /** the month a day is seen in: its own, or this one where it is among the days this one begins with */
+  const monthWith = (d: Date): Month => monthOf(firstDays(now.getFullYear(), now.getMonth(), now) && drawn(monthOf(now)).some((c) => c.key === dayKey(d)) ? now : d);
+  /* What they had turned to is there still when they come back to it, from a recording or from another tab. */
+  const whose = `${phoneAccount() ?? ""} ${every.at(-1)?.id ?? ""}`;
+  const [cursor, setCursor] = useState<Month>(() => (start ? monthWith(start) : logTurnedTo(whose) ?? monthWith(lit ?? now)));
+  const isThis = !isBefore(cursor, monthOf(now));
+  useEffect(() => turnLog(whose, isThis ? null : cursor), [whose, isThis, cursor]);
   const [day, setDay] = useState<string | null>(() => (start && rows.some((r) => r.id === startAt) ? dayKey(start) : null));
   /* The address can name one before the plan is known, and the plan says whether it may be opened: it is asked for again once it is. */
   const [asked, setAsked] = useState(startAt ?? null);
-  if (asked !== (startAt ?? null)) { setAsked(startAt ?? null); if (start) { setCursor(monthOf(start)); if (rows.some((r) => r.id === startAt)) setDay(dayKey(start)); } }
-  /* A thumb on the line was let go of on one of them: the month turns to its day. Back at now, it is this month again. */
-  const lit = dayOf(chosen), litDay = lit ? dayKey(lit) : null;
-  const [was, setWas] = useState(litDay);
-  if (was !== litDay) { setWas(litDay); setCursor(monthOf(lit ?? now)); }
+  if (asked !== (startAt ?? null)) { setAsked(startAt ?? null); if (start) { setCursor(monthWith(start)); if (rows.some((r) => r.id === startAt)) setDay(dayKey(start)); } }
+  /* A thumb on the line was let go of on one of them: the month turns to its day. Back at now, or with one that has just landed, or with the tab pressed again, it is this month. */
+  const turn = `${litDay} ${landed} ${home}`;
+  const [was, setWas] = useState(turn);
+  if (was !== turn) { setWas(turn); setCursor(monthWith(lit ?? now)); }
 
-  const grid = monthWeeks(monthGrid(cursor.year, cursor.month, now, byDay));
+  const grid = drawn(cursor), both = firstDays(cursor.year, cursor.month, now);
   const takes = day ? rows.filter((r) => dayKey(new Date(r.created_at)) === day) : [];
   const title = day ? dayWords(`${day}T12:00:00`, now) : "";
 
   const move = (by: number) => setCursor((c) => shiftMonth(c.year, c.month, by));
   /* there is nothing after this month, and nothing before the month of their first recording */
-  const ahead = !isBefore(cursor, monthOf(now));
+  const ahead = isThis;
   const behind = !every.length || !isBefore(monthOf(new Date(every[0].created_at)), cursor);
 
   return (
@@ -125,7 +149,7 @@ export function LogCalendar({ every, rows, dayOne, now, pool, said, best, beaten
       </div>
       <div className="log-cal-week" aria-hidden="true">{WEEKDAYS.map((d) => <span key={d}>{d}</span>)}</div>
       <div className="log-cal-grid">
-        {grid.map((cell) => (cell.inMonth
+        {grid.map((cell) => (cell.inMonth || both
           ? <Day key={cell.key} cell={cell} open={openDays.has(cell.key)} ink={cell.key === bestOn ? "gold" : up.has(cell.key) ? "good" : undefined} lit={cell.key === litDay} arriving={cell.key === landedOn} talk={talk} onOpen={() => setDay(cell.key)} onShut={onShut} />
           : <span key={cell.key} className="log-cell" aria-hidden="true" />))}
       </div>
@@ -171,25 +195,31 @@ export function LogCalendar({ every, rows, dayOne, now, pool, said, best, beaten
 
 /**
  * The month while it is read: its name, its seven days and its dates are known without asking anybody, so
- * they are there on the first frame, and each day is the dot of what is still coming. A week grows where a
- * key lands in it. Before the phone's own clock has been read there is no month to name, and nothing is drawn.
+ * they are there on the first frame, and each day is the dot of what is still coming. A week is as tall
+ * with a key in it as without (app/look/log.css), so nothing moves when the keys land. Before the phone's
+ * own clock has been read there is no month to name, and nothing is drawn.
  */
 export function LogCalendarGhost({ now }: { now: Date }) {
+  const half = useHalf();
   if (now.getTime() <= 0) return null;
-  const { year, month } = monthOf(now);
+  const { year, month } = monthOf(now), both = firstDays(year, month, now);
   return (
     <section className="log-cal" aria-hidden="true">
       <div className="log-cal-nav"><h2>{monthName(year, month, now)}</h2></div>
       <div className="log-cal-week">{WEEKDAYS.map((d) => <span key={d}>{d}</span>)}</div>
       <div className="log-cal-grid">
-        {monthWeeks(monthGrid(year, month, now, NO_DAYS)).map((cell) => (cell.inMonth
-          ? <div key={cell.key} className="log-cell" data-today={cell.today ? "" : undefined} data-ahead={cell.ahead ? "" : undefined}><span className="log-date">{cell.day}</span><i className="log-none" /></div>
+        {monthDrawn({ year, month, now, byDay: NO_DAYS, since: null, half }).map((cell) => (cell.inMonth || both
+          ? <div key={cell.key} className="log-cell" data-today={cell.today ? "" : undefined} data-ahead={cell.ahead ? "" : undefined}><DateOf cell={cell} /><i className="log-none" /></div>
           : <span key={cell.key} className="log-cell" />))}
       </div>
     </section>
   );
 }
 const NO_DAYS: ReadonlyMap<string, DayOf> = new Map();
+const NONE_UP: ReadonlySet<string> = new Set();
+
+/** Its date, with its month where the days of two stand in one grid. */
+const DateOf = ({ cell: { day, of }, hidden = false }: { cell: DayCell; hidden?: boolean }) => <span className="log-date" aria-hidden={hidden || undefined}>{day}{of ? ` ${of}` : null}</span>;
 
 /** One day of the month: its date, and under it a dot, a key, or today's microphone. */
 function Day({ cell, open, ink, lit, arriving, talk, onOpen, onShut }: { cell: DayCell; /** the plan opens its recordings */ open: boolean; /** what its ring is drawn in, where that is not ink */ ink: "gold" | "good" | undefined; /** it is the day of the bar that was left chosen on the line */ lit: boolean; /** a recording has just landed on it */ arriving: boolean; talk: string | null; onOpen: () => void; onShut: (() => void) | null }) {
@@ -199,20 +229,21 @@ function Day({ cell, open, ink, lit, arriving, talk, onOpen, onShut }: { cell: D
   if (talks || (!cell.spoken && !cell.short)) {
     return (
       <div className="log-cell" data-today={today} data-ahead={ahead}>
-        <span className="log-date">{cell.day}</span>
+        <DateOf cell={cell} />
         {talks ? <KeyLink href={talks} className="log-day" data-talk="" aria-label="Talk for a minute"><Mic size={20} /></KeyLink> : <i className="log-none" />}
       </div>
     );
   }
   const many = cell.spoken ? cell.takes : cell.short;
-  const name = `${cell.day}, ${cell.score ?? (cell.spoken ? "not scored" : "too short to score")}${many > 1 ? `, ${many} recordings` : ""}`;
+  /* a day of the month before says so: the heading over it is this one's */
+  const name = `${cell.inMonth ? cell.day : monthDay(cell.key)}, ${cell.score ?? (cell.spoken ? "not scored" : "too short to score")}${many > 1 ? `, ${many} recordings` : ""}`;
   const inside = cell.score === null ? SAID : <b data-wide={cell.score > 999 ? "" : undefined}>{cell.score}</b>;
   /* which kind of day it is, for whoever counts them: one they practised on, or one with only what was too short */
   const kind = cell.spoken ? { "data-spoken": "" } : { "data-short": "" };
   return (
     <div className="log-cell" data-today={today} data-wide={cell.score !== null && cell.score > 999 ? "" : undefined}>
       {/* the key under it says the date with its score */}
-      <span className="log-date" aria-hidden="true">{cell.day}</span>
+      <DateOf cell={cell} hidden />
       {open ? (
         <Key tone="plain" className="log-day" {...kind} data-ink={ink} data-lit={lit ? "" : undefined} data-arriving={arriving ? "" : undefined} aria-label={`${name}${ink === "gold" ? ", your best" : ink === "good" ? ", up on the one before" : ""}`} onClick={onOpen}><Ring score={cell.score} />{inside}</Key>
       ) : onShut ? (

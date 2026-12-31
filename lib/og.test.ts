@@ -51,10 +51,11 @@ describe("the card's address and the crawl files (site audit F6, F8, review R2-2
   const DRAWINGS: Record<string, string> = {
     "2": "cae74c9969e0cc021edfd9dd6389f168d6f62d01c57d23e51d8da1343913cb77",
     "3": "ad7c84f35cb0c47d281c8f4cd0541538a6e1e5444e6ea122a75331b688bde48c",
+    "4": "2bf4fd60055d8fe423d35086d06d42f9266121d7e744edb70cce697153d99cd4",
   };
 
-  it("names the drawing it is: /og.png?v=3 is this file, and a new file needs a new v", () => {
-    expect(OG_IMAGE.url).toBe("/og.png?v=3");
+  it("names the drawing it is: /og.png?v=4 is this file, and a new file needs a new v", () => {
+    expect(OG_IMAGE.url).toBe("/og.png?v=4");
     const v = /^\/og\.png\?v=(\d+)$/.exec(OG_IMAGE.url)?.[1] ?? "";
     const sha = createHash("sha256").update(readFileSync(path.join(root, "public/og.png"))).digest("hex");
     expect(DRAWINGS[v], `public/og.png changed: draw it with scripts/og-card.mjs, raise v in lib/og.ts and add its sha here`).toBe(sha);

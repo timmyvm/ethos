@@ -4,8 +4,10 @@ import Link from "next/link";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { Overlay } from "@/components/ui/Overlay";
 import { SheetHead } from "@/components/ui/SheetHead";
+import { resting } from "@/lib/account-gate";
 import { withFrom, type From } from "@/lib/back-from";
 import { haptic } from "@/lib/haptics";
+import type { Needs } from "@/lib/you";
 import { useWidth } from "./use-width";
 import { Demos, type DemosHandle } from "./Demos";
 import { daySays, heldTail, type TailRun } from "./tail-days";
@@ -48,15 +50,19 @@ export function TailStrip({ run, height = 128, him = 88 }: { /** left out: what 
  *
  *   {tail ? <TailSheet onClose={() => setTail(false)} /> : null}
  */
-export function TailSheet({ run, from, onClose }: { /** left out: what this phone last read */ run?: TailRun; /** the tab a recording's way back goes to */ from?: From; onClose: () => void }) {
+export function TailSheet({ run, from, needs = null, onClose }: { /** left out: what this phone last read */ run?: TailRun; /** the tab a recording's way back goes to */ from?: From; /** what a guest who has had their one recording does before the next (lib/you.ts `tailSays`) */ needs?: Needs; onClose: () => void }) {
   const [tail] = useState(() => run ?? heldTail() ?? NONE);
   const n = tail.all.length;
-  const title = tail.days === 0 ? "No stripes yet" : tail.days === 1 ? "1 day" : `${tail.days} days in a row`;
+  /* a run that has ended is not nothing: what it came to is the title, and a new one is what is next */
+  const before = tail.days === 0 && tail.best > 0;
+  const title = before ? `Best run, ${tail.best === 1 ? "1 day" : `${tail.best} days`}` : tail.days === 0 ? "No stripes yet" : tail.days === 1 ? "1 day" : `${tail.days} days in a row`;
+  /* said in gold, and so not in the visit in which the support line came up (lib/account-gate.ts) */
+  const longest = tail.days > 1 && tail.days >= tail.best;
   return (
     <Overlay label={title} onClose={onClose} className="w-full max-w-[var(--app)]">
       <div className="tail-sheet">
         <SheetHead onClose={onClose} title={<span className="large-title">{title}</span>} />
-        <p className="tip">{n === 0 ? "Talk today and the first one goes on." : tail.days < tail.best ? `Best ${tail.best}` : tail.days > 1 ? <b className="tail-best">Your longest yet</b> : "Talk tomorrow and there are two."}</p>
+        {longest && resting() ? null : <p className="tip">{!n && before ? (needs ? `${needs}, talk, and a new one starts.` : "Talk today and a new one starts.") : n === 0 ? "Talk today and the first one goes on." : tail.days < tail.best ? `Best ${tail.best}` : longest ? <b className="tail-best">Your longest yet</b> : "Talk tomorrow and there are two."}</p>}
         <Whole tail={tail} from={from} />
       </div>
     </Overlay>
@@ -123,7 +129,7 @@ function Whole({ tail, from }: { tail: TailRun; from?: From }) {
 
   return (
     <>
-      <div ref={box} className="tail-lies tail-whole" style={{ height: lies.h }} data-no-swipe="" onPointerDown={n ? down : undefined} onPointerMove={n ? move : undefined} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}
+      <div ref={box} className="tail-lies tail-whole booth" data-dark="" style={{ height: lies.h }} data-no-swipe="" onPointerDown={n ? down : undefined} onPointerMove={n ? move : undefined} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}
         {...(n ? { role: "slider", tabIndex: 0, "aria-label": "Your days", "aria-valuemin": 1, "aria-valuemax": n, "aria-valuenow": at + 1, "aria-valuetext": daySays(day), onKeyDown: key } : { "aria-hidden": true })}>
         <svg className="tail-all" data-back={pressed ? "" : undefined} width={lies.w} height={lies.h} aria-hidden="true" dangerouslySetInnerHTML={svg} />
         <span style={{ left: lies.him.x, top: lies.him.y }}><Demos ref={him} pose={day && day.how !== "open" ? "pleased" : "neutral"} days={-1} size={lies.him.size} /></span>

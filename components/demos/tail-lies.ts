@@ -9,11 +9,12 @@
  *           strip is full, and then it closes up: the days first, then the bands. There are
  *           thirteen of those on it at the most, a year of them, and the older ones have gone
  *           in behind him.
- *   sheet   the same as on the day itself (components/StreakMoment.tsx): along the floor and
- *           up the side, as tall as it has got; past twelve days' worth it goes round him.
+ *   sheet   in a booth, as on the day itself: out from behind him, along the foot, up the side
+ *           and back over the top, in a booth that is taller by the day until it is full.
  */
 
-import { COILED, DAY, at, fits, half, longOf, on, side, tailMarkup, through, weave, worth, wound, type Shape } from "./tail";
+import { heroLies } from "@/components/you/tail-hero";
+import { DAY, at, fits, half, longOf, on, tailMarkup, through, weave, type Shape } from "./tail";
 
 /** him standing: how much of his drawing is him, and where the middle of him and his feet are in it, of 420 by 450 */
 const HIM = { wide: 420, tall: 450, middle: 208, feet: 430, left: 50 } as const;
@@ -49,41 +50,17 @@ export function strip(days: number, w: number, h: number, tall: number, hollow: 
   return { shape: { way, ...fits(days, cuts, room, 68 * k * DAY), cuts, root, tip, wide: 68 * k, lift: 7 * k }, w, h, him: { size, x, y: floor - (HIM.feet / HIM.wide) * size } };
 }
 
-/** Everything a tail takes up on the way to the far end of it. */
-function takes(s: Shape, days: number) {
-  const to = at(s, days) + s.tip;
-  let guard = 0;
-  while (s.way.on && s.way.s[s.way.s.length - 1] < to && guard++ < 9000) s.way.on(s.way);
-  const box = { l: Infinity, t: Infinity, r: -Infinity, b: -Infinity };
-  for (let i = 0; i < s.way.s.length && s.way.s[i] <= to; i++) {
-    const [x, y] = s.way.pts[i];
-    box.l = Math.min(box.l, x); box.r = Math.max(box.r, x); box.t = Math.min(box.t, y); box.b = Math.max(box.b, y);
-  }
-  const h = s.wide / 2;
-  return { l: box.l - h, t: box.t - h, r: box.r + h, b: box.b + h };
-}
-
-/** All of it in a sheet `w` wide and no taller than `most`. */
+/** what the sheet's booth keeps round what is in it */
+const INSET = 10;
+/** All of it in the booth of the sheet, `w` wide and no taller than `most`: as it lies on the day itself (components/you/tail-hero.ts), with him at the root of it, and none of it past the booth's edge, because a finger goes along all of it. The booth is as tall as the days ask for: no shorter than he is, taller by the day until they have the way they need at their own size, and clear of his ears once it has come back over them. */
 export function whole(days: number, w: number, most: number, hollow: readonly number[] = []): Lies {
-  const cuts = weave(days, hollow);
-  if (worth(days, cuts) <= COILED) {
-    /* as big as on the day itself where there is room, and smaller where the end of it would not be on the sheet */
-    for (let k = 0.74; ; k -= 0.02) {
-      const size = 186 * k;
-      const x = -(HIM.left / HIM.wide) * size;
-      /* a day is as wide against the tail as it is on You, which this was opened from: one drawing of a day */
-      const lie = (feet: number) => side(w, feet, k, x + (HIM.middle / HIM.wide) * size, 0, cuts, 68 * DAY);
-      const up = Math.max(-takes(lie(0), days).t, (HIM.feet / HIM.wide) * size + 13 * k);
-      if (up + 22 * k > most && k > 0.4) continue;
-      const floor = Math.ceil(up + 21 * k);
-      return { shape: lie(floor - 13 * k), w, h: floor + 2, him: { size, x, y: floor - (HIM.feet / HIM.wide) * size } };
-    }
-  }
-  /* round him, on the floor with him, as it lies on the day itself */
-  const floor = Math.min(most, w - 8) + 2;
-  const { shape, cx, him } = wound(days, w, floor, floor - 2, hollow);
-  const size = (him / 428) * HIM.wide;
-  return { shape, w, h: floor + 2, him: { size, x: cx - (HIM.middle / HIM.wide) * size, y: floor - (HIM.feet / HIM.wide) * size } };
+  const tallest = Math.min(most, Math.round(w * 1.12)), band = Math.round(Math.min(60, tallest * 0.155));
+  const size = Math.round(Math.min(w * 0.5, tallest * 0.47)), x = 2, tall = (HIM.feet / HIM.wide) * size;
+  const lie = (h: number) => heroLies(days, w, h, band, hollow, { past: -INSET, inset: INSET, bend: band * 1.7, end: band * 0.9, him: x + (HIM.middle / HIM.wide) * size });
+  /* once there is a band on it it goes all the way, and the booth is as tall as it gets: it never lies shorter than it did */
+  let h = weave(days, hollow).length ? tallest : Math.ceil(tall + 2 * INSET + 12), lies = lie(h);
+  while (h < tallest && (lies.shape.pitch < band * DAY - 0.01 || (lies.back < x + size + band * 0.4 && h < 2 * INSET + band + 14 + tall))) lies = lie(h = Math.min(tallest, h + 4));
+  return { shape: lies.shape, w, h, him: { size, x, y: h - INSET - tall } };
 }
 
 /** The day a finger is nearest to, or null when it is nowhere near the gold of it. Four weeks that are woven are gone through a day at a time, like any others. */

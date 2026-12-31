@@ -11,9 +11,14 @@
  *
  * Each one is drawn in the phone's own points for the room there is (lib/game-sets.ts), so a
  * line is as thick on a small phone as on a big one, and nothing in it is squashed.
+ *
+ * What stands on its tile in Games as well has the name it has there (`data-lands`), and what
+ * goes with it is in one group with it (`data-along`): components/press/carry.ts takes the one
+ * to the other, and back.
  */
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { landIn } from "@/components/press/carry";
 import type { LevelN } from "@/lib/games";
 import { Door } from "./Door";
 import { Glass } from "./Glass";
@@ -58,6 +63,8 @@ export function GameSet(set: StageSet): ReactNode {
     watch.observe(el);
     return () => watch.disconnect();
   }, []);
-  const Set = SETS[set.game];
-  return <div ref={box} className="set" data-of={set.game} data-state={set.state} data-held={set.held ? "" : undefined}>{room && room.h > 40 ? <Set set={set} w={room.w} h={room.h} /> : null}</div>;
+  const Set = SETS[set.game], stands = !!room && room.h > 40;
+  /* it is there, and what was on the tile they pressed may go to it */
+  useLayoutEffect(() => { if (stands) landIn(box.current); }, [stands]);
+  return <div ref={box} className="set" data-of={set.game} data-state={set.state} data-held={set.held ? "" : undefined}>{room && stands ? <Set set={set} w={room.w} h={room.h} /> : null}</div>;
 }

@@ -23,7 +23,7 @@ describe("what a recording won, over its record", () => {
     expect(grooveNote(life(PER_RECORD, 2, 8))!.line).toBe("45 recordings, and every groove on it is you.");
   });
   const at = life(12);
-  const badge = { id: "seven", name: "Ethos 700", line: "A score of 700 or more. You got 706." };
+  const badge = { id: "seven", name: "Ethos 700", line: "A score of 700 or more." };
   const lesson = (counts: (number | null)[], trait: "fillers" | "pause" = "fillers") => ({ title: "The crutch", hue: "pink" as const, counts: lessonCounts(trait, counts) });
   const gold = { title: "That one’s gold", line: "A boss you beat is cut in gold. That’s your first." };
   it("puts why there is one more to do today before anything they won", () => {
@@ -34,6 +34,9 @@ describe("what a recording won, over its record", () => {
     const won = { badge, mastered: { id: "qa", name: "Q&A" }, lesson: lesson([7, 7, 4]), gold };
     expect(grooveNote({ ...at, ...won })).toEqual({ title: "Ethos 700", line: `${badge.line} And “The crutch” is done.`, turned: { kind: "badge", id: "seven" } });
     expect(grooveNote({ ...at, badge })!.line).toBe(badge.line);
+    /* and the figure it was won with goes along, for the page to say it big */
+    expect(grooveNote({ ...at, badge: { ...badge, won: { n: "706", is: "your score" } } })!.won).toEqual({ n: "706", is: "your score" });
+    expect(grooveNote({ ...at, badge: { ...badge, won: null } })).not.toHaveProperty("won");
     expect(grooveNote({ ...life(PER_RECORD, 8, 2), lesson: lesson([7, 7, 4]) })!.line).toMatch(/ And “The crutch” is done\.$/);
     expect(grooveNote({ ...at, ...won, badge: null })).toEqual({ title: "Q&A, mastered", line: "Three days at level 3, three stars every time.", turned: { kind: "game", id: "qa" } });
     expect(grooveNote({ ...at, lesson: lesson([7, 7, 4]), gold })).toEqual({ title: "That’s a lesson done", line: "“The crutch”, all three: 7, then 7, then 4 ums and likes.", turned: { kind: "lesson", better: true, hue: "pink" } });

@@ -26,9 +26,26 @@ describe("his tail", () => {
   });
   it("with none on it says what puts the first one on, and never a nought", () => {
     expect(tailSays({ days: 0, best: 0 })).toEqual({ says: "Talk today and the first stripe goes on.", aside: null });
-    /* a run that has ended is not said to have; what it came to still is, once it was a week */
-    expect(tailSays({ days: 0, best: 40 })).toEqual({ says: "Talk today and the first stripe goes on.", aside: "Best 40" });
-    expect([1, 2, 6, 7].map((best) => tailSays({ days: 0, best }).aside)).toEqual([null, null, null, "Best 7"]);
+    /* somebody whose hundred days have ended was told how to get their first stripe. A run that has ended is not said to have; what it came to is, from two days up, and what is next is a new one */
+    expect(tailSays({ days: 0, best: 100 })).toEqual({ says: "Talk today and a new run starts.", aside: "Best 100" });
+    expect([1, 2, 6, 7].map((best) => tailSays({ days: 0, best }).aside)).toEqual([null, "Best 2", "Best 6", "Best 7"]);
+    for (const best of [1, 2, 40]) expect(tailSays({ days: 0, best }).says).not.toMatch(/first|lost|broke|ended|missed/i);
+  });
+  it("never tells somebody who has to sign up before the next one to talk today, nor to sign up where the link is on its way", () => {
+    expect(tailSays({ days: 0, best: 1 }, "Sign up")).toEqual({ says: "Sign up, talk, and a new run starts.", aside: null });
+    expect(tailSays({ days: 0, best: 3 }, "Open the link")).toEqual({ says: "Open the link, talk, and a new run starts.", aside: "Best 3" });
+    /* and with one on it there is nothing to say but how many */
+    expect(tailSays({ days: 1, best: 1 }, "Sign up")).toEqual({ says: "1 day", aside: null });
+    const page = src("app/you/page.tsx");
+    expect(page).toMatch(/const needs = !nobodys \? null : you\.asked \? "Open the link" : "Sign up";/);
+    expect(page).toMatch(/<Tail run=\{you\.tail\}.* needs=\{needs\} onOpen/);
+    expect(page).toMatch(/<TailSheet run=\{you\.tail\} from="you" needs=\{needs\}/);
+  });
+  it("opens on the best run once one has ended, and on no stripes only where there has never been one", () => {
+    const sheet = src("components/demos/TailSheet.tsx");
+    expect(sheet).toMatch(/const before = tail\.days === 0 && tail\.best > 0;/);
+    expect(sheet).toMatch(/before \? `Best run, \$\{tail\.best === 1 \? "1 day" : `\$\{tail\.best\} days`\}` : tail\.days === 0 \? "No stripes yet"/);
+    expect(sheet).toContain("Talk today and a new one starts.");
   });
   it("is the days the recordings came to, and not before it is known which of them something covered", () => {
     const now = new Date(2026, 11, 25, 12);
@@ -46,12 +63,14 @@ describe("his tail", () => {
     for (const days of [1, 2, 6, 40]) { const f = tailFigure({ days })!; expect(`${f.n} ${f.of}`).toBe(tailSays({ days, best: days }).says); }
   });
   it("is as tall as it will be in the first frame of a tab that comes in under a thumb", () => {
-    expect(src("components/you/Tail.tsx")).toMatch(/useState<Size>\(\(\) => \(warm \? sizeHere\(\) : TALL\)\)/);
+    expect(src("components/you/Tail.tsx")).toMatch(/useState<Size>\(\(\) => \(warm \? sizeHere\(\) : FIRST_FRAME\)\)/);
+    /* and in the server's own drawing of it, on a phone of 393 by 852: the tabs cut nothing there either */
+    expect(src("components/you/Tail.tsx")).toMatch(/const FIRST_FRAME = sized\(fitted\(745 - 59 - OVER\)\);/);
   });
   it("is one thing to press and opens whole; one that is not known is dots, and never a tail with nothing on it", () => {
     const tail = src("components/you/Tail.tsx");
     expect(tail.match(/<button\b/g)).toHaveLength(1);
-    expect(tail).toMatch(/if \(!run\) \{/);
+    expect(tail).toMatch(/if \(!run && failed\) \{/);
     expect(tail).toMatch(/<Skeleton className="you-tail-dots" \/>/);
     expect(src("app/you/page.tsx")).toMatch(/<TailSheet run=\{you\.tail\} from="you"/);
     /* what a screen reader is told is the count once, in its words, and their best: the rim round the figure is a second drawing of it, and is not read out */
@@ -60,10 +79,12 @@ describe("his tail", () => {
   /* "Demos appears at moments, never as furniture" (CLAUDE.md), and a tab at rest is not a moment (DESIGN.md, section 6) */
   it("has him on it only where something happened: where it did not come, and asleep on the one key where nothing is recorded yet", () => {
     const tail = src("components/you/Tail.tsx");
-    /* where it could not be read he holds the end of his own headphones, and while it is only on its way he is not there */
+    /* where it could not be read he holds the end of his own headphones, half as big again as he is anywhere, with what did not load beside him in the booth and the way to try again; and while it is only on its way he is not there */
     expect(tail.match(/<Demos\b/g)).toHaveLength(1);
-    expect(tail).toMatch(/\{failed \? <span className="you-tail-him"><Demos pose="unplugged" size=\{\(HIM \/ 430\) \* 420\} days=\{-1\} \/><\/span> : null\}/);
-    expect(tail).toMatch(/const HIM = 120;/);
+    expect(tail).toMatch(/<span className="you-tail-him" aria-hidden="true"><Demos pose=\{UNPLUGGED\} size="100%" days=\{-1\} \/><\/span>\s*<ErrorLine className="you-tail-lost" onRetry=\{onRetry\}>Your days didn’t load\.<\/ErrorLine>/);
+    expect(tail).toMatch(/const HIM = 154;/);
+    /* said once: the line under the booth is for what is missing and is not the days */
+    expect(src("app/you/page.tsx")).toMatch(/\{you\.missing && !you\.nothing \? <ErrorLine/);
     /* a run that has ended is the tail without him: his own four and the place the first stripe goes, which is today's. A small panda beside a bare tail was the page a new or lapsed person met first */
     expect(tail).not.toMatch(/TailStrip/);
     expect(tail).toMatch(/const FIRST = \[0\] as const;/);
@@ -76,7 +97,8 @@ describe("his tail", () => {
   });
   it("stands in the page's one booth, and what is on it reads the booth's own ink", () => {
     const tail = src("components/you/Tail.tsx");
-    expect(tail.match(/className="you-tail booth" data-dark=""/g)).toHaveLength(3);
+    /* once in each of the four ways it is drawn: on its way, not come, nothing recorded yet, and his tail */
+    expect(tail.match(/className="you-tail booth" data-dark=""/g)).toHaveLength(4);
     /* the count is the page's ink on ink: no rim round it, and nothing of it sunk into the band */
     const look = readFileSync("app/look/you.css", "utf8");
     expect(look.match(/\.you-tail-n \{([^}]*)\}/)?.[1]).toMatch(/color: var\(--voice\)/);
@@ -461,13 +483,13 @@ describe("You", () => {
     expect(page).toMatch(/const coins = typeof you\.coins === "number" \? coinsHeld\(you\.coins\) : null;/);
     /* a figure that is not known is dots where it will be */
     expect(page).toMatch(/\{of \? of\.n : <Skeleton type="" lines=\{\[big \? 72 : 40\]\} \/>\}/);
-    expect(page).toMatch(/const best = you\.spine \? bestScore\(you\.spine\) : undefined;/);
+    expect(page).toMatch(/const best = resting\(\) \? null : you\.spine \? bestScore\(you\.spine\) : undefined;/);
     expect(page).toMatch(/const made = you\.spine \? recordingsHeld\(you\.spine\) : null;/);
   });
 
-  it("says it once, under his tail, and one press asks for all of it again and stays until it has answered", () => {
+  it("says it once, in his tail’s booth where the days are what is missing and under it where they are not, and one press asks for all of it again and stays until it has answered", () => {
     expect(page.match(/didn’t load/g)).toHaveLength(1);
-    expect(page).toMatch(/\{you\.missing \? <ErrorLine className="mt-3" onRetry=\{you\.retry\}>Some of this didn’t load\.<\/ErrorLine> : null\}/);
+    expect(page).toMatch(/\{you\.missing && !you\.nothing \? <ErrorLine className="mt-3" onRetry=\{you\.retry\}>Some of this didn’t load\.<\/ErrorLine> : null\}/);
     expect(hook).toMatch(/const retry = \(\) => Promise\.all\(\[/);
     /* nothing says it has loaded because it is being tried again: the line fell off the page and climbed back */
     expect(hook).not.toMatch(/was === "failed" \? (null|"loading") : was/);

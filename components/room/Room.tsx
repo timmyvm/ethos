@@ -518,7 +518,7 @@ export function Room() {
         <Bubble bare say={ROOM_COPY.guide} />
       </div>
       <div className="room-slot">
-        <div ref={frame} className="room-window" aria-hidden={stage === "ending" ? undefined : true}>
+        <div ref={frame} className="room-window" data-grows="room" aria-hidden={stage === "ending" ? undefined : true}>
           <TiltedArt
             store={store} who={who} mood={mood} reduceMotion={reduced}
             bubble={his && stage === "scene" ? <HisBubble key={his.key} line={his} /> : undefined}

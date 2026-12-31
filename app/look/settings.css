@@ -15,6 +15,8 @@
 .held > :is(.go-row, div:has(> .go-row), p) { background: var(--slab); }
 .held :is(.go-row, .folds) { width: 100%; margin-inline: 0; }
 .held .go-row[data-down] { background: var(--dip); }
+/* a name of two lines is two of them, and not a line and the word that was left */
+.held .go-words > span:first-child { text-wrap: balance; }
 /* a key on a slab is cut from white, or in the dark from a step over it: paper on paper was a word and a shadow. Pressed and done with, it is the slab's own dip. */
 :is(.held, .plan-page .plan-rows) { --sleeve: #fff; --sleeve-off: var(--dip); }
 :root[data-theme="dark"] :is(.held, .plan-page .plan-rows) { --sleeve: #35322f; --sleeve-lip: #5a5550; }
@@ -29,6 +31,11 @@
 .held-apart { margin-top: 12px; }
 .held-name { padding-bottom: 9px; font: 700 20px/26px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.008em; color: var(--ink); }
 @media (hover: hover) { :is(.held, .plan-page) :is(a, button).go-row:hover:not([aria-disabled="true"], [data-down]) { background: color-mix(in srgb, var(--ink) 3%, var(--slab)); } }
+/* A row with a line under its name and a key of its own has the key under the two of them on a narrow phone: beside it they had 110px on the narrowest, and one sentence was six lines. Not where they sign in: a line comes there only when a key did not work, and the key may not move under the finger that pressed it. */
+@media (max-width: 389.98px) {
+  .held-part:not([data-look="settings-ways"]) > .held > .go-row:has(> .key):has(> .go-words > small) { flex-wrap: wrap; row-gap: 12px; padding-bottom: 14px; }
+  .held-part:not([data-look="settings-ways"]) > .held > .go-row:has(> .key) > .go-words:has(> small) { flex: 1 0 100%; }
+}
 /* somebody who asked their phone for more contrast has a line there after all, and one round the whole of it */
 @media (prefers-contrast: more) { .held { border: 1px solid var(--edge); background: var(--edge); } }
 /* a rail that is off is the quiet half of the page's ink: the grey it has on the ground was the slab's own here */
@@ -52,10 +59,19 @@
    name is at its foot; and at its right is its picture, which is one of the app's own instruments, big and cut by the key's
    corner: the line for a goal, a ring of ticks for each minute, the skill's record, and the watch he holds. */
 .settings-four { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 8px; margin-top: 12px; }
-.choice.setting { display: grid; grid-template: minmax(44px, 1fr) auto / minmax(0, 1fr); gap: 4px; min-height: 116px; padding: 13px 14px 12px 16px; border-radius: 20px; }
+.choice.setting { display: grid; grid-template: minmax(44px, 1fr) auto / minmax(0, 1fr); gap: 4px; min-height: 116px; padding: 13px 14px 12px 15px; border-radius: 20px; }
+/* The first screen ends on a whole row (DESIGN.md, section 2). A row is 58 under the one before it, and the words of the first are 637 under the phone's clock. Where the tabs would go through the words of one, theirs and these are as much as 4 taller, all alike, and it is under the tabs; and where that is not enough these are a little shorter, and it is clear of them. The small height, so that nothing gives way while a browser's own bars do. */
+@supports (width: mod(9px, 4px)) {
+  @media (min-width: 351px) and (max-width: 899.98px) {
+    .choice:is(.them, .setting) { --over: mod(100svh - var(--safe-t) - var(--safe-b) - var(--nav-h) - 653px, 58px); --more: clamp(0px, var(--over) - 44px, 12px); }
+    .choice.them { --tall: calc(92px + var(--more) / 3); }
+    .choice.setting { min-height: calc(116px + var(--more) / 3 - max(0px, 17px - var(--over)) / 2); }
+  }
+}
 .setting-name, .setting-is { position: relative; z-index: 1; min-width: 0; }
 .setting-name { grid-row: 2; }
-.setting-is { grid-row: 1; align-self: start; font: 700 17px/21px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.008em; text-wrap: balance; }
+/* as big as lets the longest line of any goal ("feet when asked", 8.2 of its own size) stand on one, so a goal is two lines and never on its picture */
+.setting-is { grid-row: 1; align-self: start; font: 700 clamp(15px, (50vw - 52px) / 8.2, 17px)/1.24 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.008em; text-wrap: balance; }
 .setting-is:has(> .fig) { white-space: nowrap; }
 .setting-is > .fig { display: inline-block; margin-left: -0.03em; }
 .setting-unit { font-size: 17px; line-height: 24px; }
@@ -67,16 +83,17 @@
 .setting-skill[data-hue="violet"] { color: var(--violet-ink); }
 /* a layer of its own, as big as the key's face, so that its corners cut what is in it and not what a finger reaches */
 .setting-pic { position: absolute; inset: -1px; border-radius: inherit; overflow: hidden; pointer-events: none; }
-.setting-pic > * { position: absolute; display: block; right: var(--in-r, -16px); bottom: var(--in-b, -28px); width: var(--wide, 92px); height: var(--wide, 92px); }
-.setting-pic > svg:not([class]) { --wide: 50px; --in-r: 14px; --in-b: 11px; }
+/* 92 where there is the room, and on a narrower phone as much less as keeps it 8 clear of the longest of the names, "Working on" */
+.setting-pic > * { --wide: min(92px, 60.5vw - 145px); position: absolute; display: block; right: var(--in-r, calc(var(--wide) * -0.174)); bottom: var(--in-b, calc(var(--wide) * -0.304)); width: var(--wide); height: var(--wide); }
+.setting-pic > svg:not([class]) { --wide: 47px; --in-r: 14px; --in-b: 9px; }
 .setting-record > svg { width: 100%; height: 100%; }
 /* in the dark a record is all but the key's own colour, so it has a rim there, as the lessons' have */
 :root[data-theme="dark"] .setting-record > svg > circle:first-child { stroke: var(--sleeve-lip); stroke-width: 0.8; }
 /* a little lower than the others: "minutes" is the longest word there is over any of them */
-.setting-pic > .setting-rings { --in-b: -33px; }
+.setting-pic > .setting-rings { --in-b: calc(var(--wide) * -0.359); }
 .setting-rings { stroke: var(--voice-2); }
 .setting-rings > [data-on] { stroke: var(--voice); }
-.setting-pic > .setting-watch { --wide: 88px; --in-r: -10px; --in-b: -17px; }
+.setting-pic > .setting-watch { --wide: min(88px, 57.9vw - 139px); --in-r: calc(var(--wide) * -0.114); --in-b: calc(var(--wide) * -0.193); }
 .setting-watch-case { fill: #3a3633; }
 :root[data-theme="dark"] .setting-watch:not([data-off]) > .setting-watch-case { fill: #5a5550; }
 .setting-watch-face { fill: #fff; }
@@ -108,6 +125,8 @@
 /* Their picture is in ink here too, as it is on the key it came from (components/settings/Them.tsx), so it is one picture going from the one to the other. In the dark the page is the ink, and it keeps the lighter ground it has everywhere. */
 :root:not([data-theme="dark"]) .me .coin-key { --lip: var(--sleeve-lip) !important; }
 :root:not([data-theme="dark"]) .me .picture-coin[data-picture="pose"] { --demos-dark: #9a3e29; --demos-dark-lo: #7a2b19; background: color-mix(in srgb, var(--booth) 76%, #000) !important; box-shadow: none; }
+/* "That didn't save. Try again" is one line on the narrowest phone too: on two it lay against the group under it, and their name moved up as it was said */
+@media (max-width: 350px) { .me-line, .me-line .text-link { font-size: 14px; letter-spacing: -0.006em; } }
 /* a new address on its way is a slab among the others */
 .me ~ .on-its-way { border-radius: 22px; }
 
@@ -115,7 +134,7 @@
 /* components/settings/AnswerPicker.tsx, and the first run's own look (app/look/front.css): the question is the one thing its page says, as big as it is there and from one side of the page to the other. */
 .asks { flex: none; padding: 6px 0 14px; }
 .asks ~ * { position: relative; }
-.asks .walk-says .bub[data-bare][data-tail="left"], .asks .walk-says .bub[data-bare][data-tail="left"] b { font-size: min(29px, 7.4vw); line-height: 1.19; font-weight: 800; }
+.asks .walk-says .bub[data-bare][data-tail="left"], .asks .walk-says .bub[data-bare][data-tail="left"] b { margin-right: 0; font-size: min(29px, 7.4vw); line-height: 1.19; font-weight: 800; }
 /* a page of Settings is simply there: the answers do not come up one after another, as they do the first time they are asked */
 .asks ~ * .rise { animation: none; }
 /* what the one they press comes to, right under what he says, with the room for two lines of it there from the start */
@@ -129,6 +148,8 @@
 .asks ~ .choices-room .choices[data-fill] .art { width: clamp(30px, var(--card) * 0.68, 72px); }
 .asks ~ .choices-room .choices[data-fill]:has(> :nth-child(6)) .art { width: clamp(28px, var(--card) * 0.84, 46px); }
 @media (max-width: 350px) { .asks-line { font-size: 15px; line-height: 21px; } .asks .walk-room[data-line] > * { padding-bottom: 49px; } }
+/* on a computer the longest it can be (lib/working-on.ts) is one line */
+@media (min-width: 1000px) { .asks .walk-room[data-line] > * { padding-bottom: 31px; } }
 
 /* ------------------------------------------------------------------ the reminder */
 /* app/settings/notifications. The message as it will arrive, the switch with what it does on one slab, and then the booth, which has all the room that is left: it is there on or off, and as big, so nothing moves when the switch is thrown. */
@@ -153,6 +174,8 @@
 /* On, he stands at the right of it, his ears under the widest hour there is and all of his watch in sight, and its side cuts only the end of his tail. The hour is at the left, the one thing this page says: over its two keys, and the last key of the page at the foot under them. */
 .ring-room[data-on] { --him: min(100cqh * 0.725, 73cqw); --at-x: calc(100% - var(--him) * 0.43); --at-y: calc(100% - var(--him) * 0.62); }
 .ring-room[data-on] .ring-him { left: auto; right: calc(var(--him) * -0.085); width: var(--him); translate: 0 4.6%; }
+/* on a computer the hour ends well before him, so he is nearly as tall as the booth */
+@media (min-width: 700px) { .ring-room[data-on] { --him: min(100cqh * 0.88, 73cqw); } }
 .ring-hour { position: absolute; top: 12px; left: 18px; }
 .hour-pick { --big: min(84px, 22.4cqw); --wide: 60px; display: grid; grid-template: "drum drum drum" auto "less more ." auto / auto auto minmax(0, 1fr); gap: 8px 12px; }
 .key.hour-key { grid-area: less; width: var(--wide); height: var(--wide); min-height: 0; padding: 0; border-radius: 50%; touch-action: none; }
@@ -163,8 +186,8 @@
 /* each hour has a row of its own, tall enough that nothing of the one over it hangs into it */
 .hour-drum { --row: calc(var(--big) * 1.1); grid-area: drum; min-width: 0; height: var(--row); overflow: hidden; color: var(--ink); text-align: left; border-radius: 12px; }
 .hour-drum > span { display: block; transform: translateY(calc(var(--at) * var(--row) * -1)); transition: transform 90ms var(--out); }
-.hour-drum b { display: block; height: var(--row); font: 800 var(--big)/var(--row) var(--font-digits), var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.005em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.hour-drum small { margin-left: 0.12em; font: 800 0.38em/1 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; }
+.hour-drum b { display: block; height: var(--row); font: 800 var(--big)/var(--row) var(--font-lexend), system-ui, sans-serif; letter-spacing: 0.03em; font-variant-numeric: normal; white-space: nowrap; }
+.hour-drum small { margin-left: 0.18em; font: 800 0.38em/1 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; }
 .ring-test { position: absolute; left: 18px; bottom: 14px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .ring-test > .key { flex: none; width: auto; white-space: nowrap; }
 .ring-came { display: inline-flex; align-items: center; gap: 7px; min-height: 21px; font: 600 15px/21px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); }
@@ -172,7 +195,7 @@
 .ring-came[data-how="wrong"] { color: var(--bad-ink); }
 /* A bigger phone has a bigger hour, and a smaller one a smaller; and where there is no height for him beside it, there is only the hour, between its two keys, and the key under it with what came of it at its side. */
 @container (min-height: 390px) { .hour-pick { --big: min(96px, 22.4cqw); --wide: 64px; } }
-@container (max-height: 299.98px) { .hour-pick { --big: 68px; --wide: 54px; } .ring-hour { top: 8px; } }
+@container (max-height: 299.98px) { .hour-pick { --big: 72px; --wide: 54px; } .ring-hour { top: 8px; } }
 @container (max-height: 235.98px) {
   .ring-room[data-on] .ring-wall { display: none; }
   .ring-hour { top: 9px; right: 14px; left: 14px; }
@@ -185,12 +208,14 @@
 .ring-test[data-woke] { animation: fade-in 200ms ease-out 420ms backwards; }
 
 /* ------------------------------------------------------------------ how it looks */
-/* app/settings/appearance. A theme is an answer with Today in it, and what Fewer moving things does is Demos under its switch: in a booth in all the room there is, as tall as it is, and nowhere at all where that is not 160. */
+/* app/settings/appearance. A theme is an answer with Today in it, and what Fewer moving things does is Demos under its switch: in a booth in all the room there is, and as tall as it is. */
 .looks > .segmented-option { border-radius: 16px; }
 .shows { flex: 1 1 0; min-height: 0; margin-top: 12px; container-type: size; }
 .shows-room { --at-y: calc(100% - var(--him) * 0.56); --r1: 112px; --w2: 52px; --w3: 64px; --him: min(100cqh * 0.97, 92cqw, 400px); height: 100%; overflow: hidden; }
 .shows-him { position: absolute; bottom: 0; left: 50%; width: calc(var(--him) * 0.98); translate: -50% 4.6%; }
-@container (max-height: 159.98px) { .shows-room { display: none; } }
+/* Under 160 he is not made small enough to fit in it: its foot cuts him, clear of his mouth and the hand he waves. And where there is not the room for those he is not there. */
+@container (max-height: 159.98px) { .shows-room { --him: min(100cqh * 1.44, 170px); --at-y: 52%; } .shows-him { top: 4px; bottom: auto; width: var(--him); translate: -50% 0; } }
+@container (max-height: 78.98px) { .shows-room { display: none; } }
 
 /* ------------------------------------------------------------------ their plan */
 /* app/settings/plan. What the plan is, and what it says, are the plan's own (components/premium/PlanBody.tsx, which the sheet on You has too). What can be done about it is slabs here, like every list of Settings, and cancelling it stands by itself under the rest. */
@@ -207,3 +232,5 @@
 .plan-page .plan-rows > :is(:last-child, :has(+ [data-danger])) { border-bottom-left-radius: 22px; border-bottom-right-radius: 22px; }
 .plan-page .plan-rows > [data-danger]:not(:first-child) { margin-top: 10px; }
 .plan-page > .go-row { margin-top: 12px; border-radius: 22px; }
+/* a card that was declined on the smallest phone: the kit has no booth in so little room (app/globals.css .stands-booth), and he was a small drawing on a white page */
+@container (min-height: 120px) and (max-height: 200px) { .plan-page .stands-booth { display: block; margin-top: 12px; } }

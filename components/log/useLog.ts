@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { LogRep } from "@/components/log/LogList";
 import { fetchProfile, fetchRepSpine, fetchReps, heldPremium, heldReps, heldSpine, type RepRow, type RepSpine } from "@/lib/client-data";
+import { resting } from "@/lib/account-gate";
 import { FREE_DAYS } from "@/lib/allowance-copy";
 import { beatenBosses } from "@/lib/boss-fight";
 import { limit } from "@/lib/entitlement";
@@ -26,6 +27,7 @@ import { yourLine } from "@/lib/your-line";
 
 const NONE: readonly RepRow[] = [];
 const NOBODY: readonly RepSpine[] = [];
+const NONE_BEATEN: ReadonlySet<string> = new Set();
 
 export function useLog() {
   /* Never while the server's page wakes up: that was drawn without any of it, and the two have to agree. */
@@ -103,11 +105,17 @@ export function useLog() {
   const cutoff = days === null || !now ? -Infinity : now.getTime() - days * 86_400_000;
   const list = useMemo(() => logList<LogRep>(spine ?? [], whole, cutoff), [spine, whole, cutoff]);
   const line = useMemo(() => logLine(spine ?? []), [spine]);
-  const best = useMemo(() => bestRecording(spine ?? [])?.id ?? null, [spine]);
+  /*
+   * The support line came up in this visit for what they said (lib/account-gate.ts), and nothing on the
+   * Log is held up as won: no best, nothing gold, nothing that went up. What they made and what it scored
+   * are all there, plainly, for somebody who looks. It is read once: it cannot begin while the Log is up.
+   */
+  const [quiet] = useState(resting);
+  const best = useMemo(() => (quiet ? null : bestRecording(spine ?? [])?.id ?? null), [spine, quiet]);
   /* what the line is held against, and the numbers held under it: from every recording there is, as the line is, so the page says one thing once */
   const usual = useMemo(() => yourLine(spine ?? []), [spine]);
-  const sum = useMemo(() => (now ? logSum(spine ?? [], now) : null), [spine, now]);
-  const beaten = useMemo(() => beatenBosses(spine ?? []), [spine]);
+  const sum = useMemo(() => (now ? logSum(spine ?? [], now, quiet) : null), [spine, now, quiet]);
+  const beaten = useMemo(() => (quiet ? NONE_BEATEN : beatenBosses(spine ?? [])), [spine, quiet]);
   const said = useMemo(() => new Map<string, Said>([...kept, ...whole].map((r) => [r.id, r])), [kept, whole]);
 
   return {
@@ -126,6 +134,8 @@ export function useLog() {
     /** every recording the account holds, the oldest first: the month marks all of them, whatever the plan opens */
     every: spine ?? NOBODY,
     list, line, best, usual, sum, beaten, said, landed,
+    /** nothing on the page is praised, in this visit */
+    quiet,
   };
 }
 /** Never seen: there is no list before there is a clock. */

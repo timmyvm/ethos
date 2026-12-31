@@ -11,6 +11,7 @@ import type { Playable } from "@/components/press/Player";
 import type { TakeAudio } from "@/components/TakeAudio";
 import { Ask } from "@/components/press/Bubble";
 import { heardOf, type Heard as Says } from "./heard";
+import { INDEX_WEIGHTS } from "./index-score";
 import { grooveFor } from "./life";
 import type { RepMetrics, Word } from "./metrics";
 import type { DeliveryMetrics, DeliveryMoment } from "./presence";
@@ -106,11 +107,26 @@ describe("a stored recording, coached", () => {
     expect(html).toContain('aria-label="2 of 3 stars"');
     expect(words(page(that, { best: true }))).toMatch(/^665 Score that day, out of 1000 Your best yet/);
   });
-  it("has every number it had, one to a row: what was counted, and one word for how it went", () => {
-    for (const [name, value, went] of [["Fillers", "4", "Okay"], ["Restarts", "1", "Okay"], ["Pausing", "1 of 2", "Strong"], ["Pace", "145", "Strong"], ["Variety", "62%", "Okay"]]) expect(row(html, name).shut).toBe(`${name} ${value} ${went}`);
-    /* what is judged is a mark, and says what it is out of */
-    for (const [name, mark, went] of [["Structure", "64", "Okay"], ["Credibility", "58", "Okay"], ["Engagement", "61", "Okay"], ["Steadiness", "66", "Okay"]]) expect(row(html, name).shut).toBe(`${name} ${mark} / 100 ${went}`);
+  it("has every number it had, one to a row: what was counted, and how much of the score it brought of how much it can", () => {
+    /* seven of the nine said "Okay", and nobody could see where the 665 came from: only the two ends of how it went are words now */
+    for (const [name, value, brought] of [["Fillers", "4", "55 of 100"], ["Restarts", "1", "33 of 50"], ["Pausing", "1 of 2 Strong", "108 of 150"], ["Pace", "145 Strong", "93 of 100"], ["Variety", "62%", "66 of 100"]]) expect(row(html, name).shut).toBe(`${name} ${value} ${brought}`);
+    /* what is judged is its mark and nothing else, so its share is that mark, said once */
+    for (const [name, brought] of [["Structure", "96 of 150"], ["Credibility", "87 of 150"], ["Engagement", "61 of 100"], ["Steadiness", "66 of 100"]]) expect(row(html, name).shut).toBe(`${name} ${brought}`);
     expect(count(html, /data-row-name/g)).toBe(9);
+  });
+  it("draws each as a bar as long as its points, on one scale for all nine, and together they are the score", () => {
+    const bars = [...html.matchAll(/class="num-share" style="--got:([\d.]+);--can:([\d.]+);--bar:([^"]+)"><i aria-hidden="true"><\/i><span><b>(\d+)<\/b> of (\d+)</g)].map(([, got, can, bar, n, of]) => ({ got: Number(got), can: Number(can), bar, n: Number(n), of: Number(of) }));
+    expect(bars).toHaveLength(9);
+    expect(bars.reduce((sum, b) => sum + b.n, 0)).toBe(665);
+    expect(bars.reduce((sum, b) => sum + b.of, 0)).toBe(1000);
+    const most = Math.max(...Object.values(INDEX_WEIGHTS));
+    /* a bar never says more than its number does */
+    for (const b of bars) { expect(b.got).toBeCloseTo(b.n / most, 5); expect(b.can).toBeCloseTo(b.of / most, 5); expect(b.got).toBeLessThanOrEqual(b.can); }
+    expect(bars.map((b) => b.bar)).toEqual(expect.arrayContaining(["var(--dot-pink)", "var(--dot-amber)", "var(--dot-blue)", "var(--dot-teal)", "var(--dot-violet)", "var(--ink)"]));
+  });
+  it("has no bar and no share where there is no score, or where the parts of an old one do not add up to it; then the word is there, whichever it is", () => {
+    for (const v of [{ ...that, coach: null, ethosIndex: null }, { ...that, ethosIndex: 700 }]) { const h = page(v); expect(h).not.toContain("num-share"); expect(row(h, "Fillers").shut).toBe("Fillers 4 Okay"); expect(row(h, "Pace").shut).toBe("Pace 145 Strong"); }
+    expect(row(page({ ...that, ethosIndex: 700 }), "Structure").shut).toBe("Structure 64 / 100 Okay");
   });
   it("opens each under itself: what it is, what was heard, what to do about it once, and what it was of the score", () => {
     expect(row(html, "Pace").open).toBe("How fast you talk. 145 words a minute. 130 to 160 is easy to follow. 93 of your 665 came from this.");

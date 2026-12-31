@@ -89,6 +89,10 @@ const Ink = ({ children }: { children: ReactNode }) => <S><g fill="none" stroke=
  * and one light in each: what falls out of the door, the lamp's, the window's, the sand, the day in the panes. He is not
  * in any of them: he is on the boss's poster. What is wider than the square is only there where a card is (`overflow`),
  * and is what the card may cut.
+ *
+ * What stands in the room as well has the name it has there (`data-lands`): pressed, the tile's own goes to where the
+ * room's is, and lies on it, and back again when they come out (components/press/carry.ts, which measures both). What goes
+ * with it is in one group with it (`data-along`), and light that is only on the tile goes out on the way (`data-fades`).
  */
 const Room = ({ children }: { children: ReactNode }) => <svg viewBox="0 0 120 120" width="100%" height="100%" aria-hidden="true">{children}</svg>;
 /** The sole of one of his shoes, up on the desk, and the end of the trouser leg behind it. Its welt is the shade its heel is, a unit and a half of it: three of a dark brown was a line drawn round it, and nothing else in any of the rooms has one. */
@@ -105,24 +109,24 @@ const Sole = ({ x, turn }: { x: number; turn: number }) => (
 const SAT = "#1D2946", COLLAR = "#34476F", DAY = "#CFE0EF";
 export const cover = {
   /** Interrupted: the door is ajar, and the light in there falls out across the wall */
-  qa: <Room>
-    <path d="M57 26V120H-26Z" fill="#2C7A66" />
-    <path d="M49 120V22a6 6 0 0 1 6-6h48a6 6 0 0 1 6 6v98z" fill="#0C3832" />
+  qa: <Room><g data-along="">
+    <path data-fades="" d="M57 26V120H-26Z" fill="#2C7A66" />
+    <path data-lands="door" d="M49 120V22a6 6 0 0 1 6-6h48a6 6 0 0 1 6 6v98z" fill="#0C3832" />
     <path d="M55 22h48v98H55z" fill="#F7C98B" /><path d="M55 99h48v21H55z" fill="#E2A765" /><path d="M55 22h17L55 66z" fill="#FBDCAE" />
     <path d="M103 22v98L80 111V30z" fill="#2C8975" /><path d="M80 30l2.600-.800v82.700L80 111z" fill="#4BA892" />
     <path d="M86 35 98 31.200v33H86zM86 70h12v42.300l-12-4.200z" fill="#1F6C5C" />
     <path d="M73.500 66.200h11a2.300 2.300 0 0 1 0 4.600h-11a2.300 2.300 0 0 1 0-4.600z" fill="#FFC53D" /><path d="M71.500 68.800h15a2.300 2.300 0 0 1-2 2h-11a2.300 2.300 0 0 1-2-2z" fill="#E09E00" />
     <circle cx="85" cy="68.500" r="4.200" fill="#E09E00" /><circle cx="84.600" cy="68" r="3.500" fill="#FFC53D" />
-  </Room>,
+  </g></Room>,
   /** Hostile Q&A: one lamp, and its light on whoever has to answer */
-  hostile: <Room>
-    <path d="M39 45H81L128 120H-8Z" fill="#A04A2B" /><path d="M-5.500 116H125.500L128 120H-8Z" fill="#DC9C66" />
-    <path d="M59-4h2v29h-2z" fill="#230803" /><path d="M54 27v-3.500a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2V27z" fill="#230803" />
+  hostile: <Room><g data-along="">
+    <g data-fades=""><path d="M39 45H81L128 120H-8Z" fill="#A04A2B" /><path d="M-5.500 116H125.500L128 120H-8Z" fill="#DC9C66" /></g>
+    <path d="M59 0h2v25h-2z" fill="#230803" /><path d="M54 27v-3.500a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2V27z" fill="#230803" />
     <circle cx="60" cy="45.500" r="7" fill="#FFE9BD" />
-    <path d="M37 45C38 32 46 26 53 26h14c7 0 15 6 16 19z" fill="#34100A" /><path d="M83 45C82 32 74 26 67 26h-5c6.500 3 10.500 9.500 11 19z" fill="#230803" />
+    <path data-lands="lamp" d="M37 45C38 32 46 26 53 26h14c7 0 15 6 16 19z" fill="#34100A" /><path d="M83 45C82 32 74 26 67 26h-5c6.500 3 10.500 9.500 11 19z" fill="#230803" />
     <path d="M41.500 41C43 33.500 48 29.300 54.500 28.600l-.300 2.300C49.500 31.600 45.800 35 44.300 41z" fill="#8A4030" />
     <path d="M35.800 43h48.400a2.200 2.200 0 0 1 0 4.400H35.800a2.200 2.200 0 0 1 0-4.400z" fill="#F2C489" />
-  </Room>,
+  </g></Room>,
   /** Sell me this pen: his feet are up on the desk, and the pen is on it. The desk is as wide as the square here, where there is no tile round it (a row of the Log). On a tile in Games there is none: his feet and the pen are on the tile's own ledge, as what is in every other room is (`cover-desk`, `cover-feet`, `cover-pen`, app/look/games.css). */
   room: <Room>
     <g className="cover-desk"><path d="M0 84h120v36H0z" fill="#33265F" /><path d="M0 84h120v3H0z" fill="#7B68C2" /></g>
@@ -130,7 +134,7 @@ export const cover = {
     <path d="M0 17h14v19H0z" fill="#9C8BE3" /><path d="M18 17h14v19H18z" fill="#AC95E6" /><path d="M0 40h14v21H0z" fill="#CC9EDE" /><path d="M18 40h14v21H18z" fill="#E3ACD4" />
     <path d="M-7 61h46v3a2 2 0 0 1-2 2H-5a2 2 0 0 1-2-2z" fill="#2F2367" />
     <g className="cover-feet"><Sole x={50} turn={-9} /><Sole x={80} turn={9} /></g>
-    <g className="cover-pen" transform="translate(98 103) rotate(-13) scale(.205)">
+    <g className="cover-pen" data-lands="pen" transform="translate(98 103) rotate(-13) scale(.205)">
       <path d="M-196 40H214Q226 40 226 50 226 62 206 62H-150Q-196 62-196 40Z" fill="#251A4A" />
       <path d="M-244 0L-164-27V27Z" fill="#E8EDF4" /><path d="M-244 0L-164 8V27Z" fill="#B9C3D1" /><path d="M-252 0L-222-9V9Z" fill="#6D7988" />
       <path d="M-166-34H-132V34H-166Z" fill="#FFC21A" /><path d="M-166 12H-132V34H-166Z" fill="#D18F00" />
@@ -143,18 +147,22 @@ export const cover = {
   </Room>,
   /** Interview: the two who sit across the table, the day in the window behind them, and the clock with a third of its face green */
   interview: <Room>
+    <g data-lands="window">
     <path d="M38 15a4 4 0 0 1 4-4h36a4 4 0 0 1 4 4v52H38z" fill="#2A3A5C" />
     <path d="M42 15h16v21H42zM62 15h16v21H62zM42 40h16v24H42zM62 40h16v24H62z" fill={DAY} /><path d="M50 15h5l-6 21h-5zM72 40h4l-7 24h-4z" fill="#EAF3FA" />
     <path d="M34 65h52v3a2 2 0 0 1-2 2H36a2 2 0 0 1-2-2z" fill="#22304E" />
+    </g>
+    <g data-lands="clock">
     <circle cx="105" cy="27" r="14" fill="#1A2440" /><circle cx="105" cy="27" r="11.500" fill="#fff" /><path d="M105 27 95.040 32.750A11.500 11.500 0 0 1 105 15.500Z" fill="#2FB765" />
     <path d="M104 27.600 110.300 35.400a1.300 1.300 0 0 0 2-1.600L106 26z" fill="#1A2440" /><circle cx="105" cy="27" r="2.200" fill="#1A2440" />
-    <g transform="translate(13 120) scale(.37)">
+    </g>
+    <g data-lands="bun" transform="translate(13 120) scale(.37)">
       <path d="M-76 8C-76-44-58-66-28-74-14-78 14-78 28-74 58-66 74-44 74 8Z" fill={SAT} /><path d="M-11-104H11V-70H-11Z" fill={SAT} /><circle cx="3" cy="-179" r="17" fill={SAT} />
       <path d="M0-166C23-166 35-148 34-124 33-101 18-86 0-86-18-86-33-101-34-124-35-148-23-166 0-166Z" fill={SAT} />
       <path d="M-21-126.500h13a2.500 2.500 0 0 1 0 5h-13a2.500 2.500 0 0 1 0-5zM8-126.500h13a2.500 2.500 0 0 1 0 5H8a2.500 2.500 0 0 1 0-5z" fill={DAY} />
       <path d="M-17-79Q0-68 17-79V-70Q0-58-17-70Z" fill={COLLAR} /><path d="M-30-3H34L30-9H-26Z" fill="#DFE8F1" />
     </g>
-    <g transform="translate(107 120) scale(.37)">
+    <g data-lands="broad" transform="translate(107 120) scale(.37)">
       <path d="M-86 8C-86-42-70-70-34-76H34C70-70 88-42 88 8Z" fill={SAT} /><path d="M-17-100H17V-70H-17Z" fill={SAT} />
       <path d="M0-160C24-160 37-147 37-126V-110C37-90 22-78 0-78-22-78-37-90-37-110V-126C-37-147-24-160 0-160Z" fill={SAT} />
       <path d="M-35-123Q-46-124-45-112-44-102-35-104ZM35-123Q46-124 45-112 44-102 35-104Z" fill={SAT} />
@@ -165,6 +173,7 @@ export const cover = {
   /** Speed rush: the glass, with half its sand down, and the light it stands in */
   rush: <Room>
     <circle cx="60" cy="64" r="52" fill="#fff" fillOpacity=".06" />
+    <g data-lands="glass">
     <path d="M90 16C90 47 65.500 55.500 65.500 64S90 81 90 112H30C30 81 54.500 72.500 54.500 64S30 47 30 16Z" fill="#5670C8" />
     <path d="M87.500 16C87.500 46 63 55 63 64S87.500 82 87.500 112H32.500C32.500 82 57 73 57 64S32.500 46 32.500 16Z" fill="#2C4396" />
     <path d="M35.500 35Q60 41 84.500 35C82.500 48 63 56 63 64H57C57 56 37.500 48 35.500 35Z" fill="#F3D9A4" /><path d="M60 38.300Q73 38 84.500 35C82.500 48 63 56 63 64H60Z" fill="#DCB876" />
@@ -173,6 +182,7 @@ export const cover = {
     <path d="M38.500 21c.300 8.500 3.600 15 8.500 20l-2.300 2C39.500 37.500 36 30 35.800 21zM38 108c.800-7 3.800-12.500 8-16.500l2 2c-3.800 3.700-6.300 8.500-7 14.500z" fill="#8CA3F0" />
     <path d="M28 8h64a4 4 0 0 1 4 4v1a4 4 0 0 1-4 4H28a4 4 0 0 1-4-4v-1a4 4 0 0 1 4-4zM28 111h64a4 4 0 0 1 4 4v5H24v-5a4 4 0 0 1 4-4z" fill="#1C49C4" />
     <path d="M28 8h64a4 4 0 0 1 4 4v1.500H24V12a4 4 0 0 1 4-4zM28 111h64a4 4 0 0 1 4 4v1.500H24V115a4 4 0 0 1 4-4z" fill="#2B66FF" />
+    </g>
   </Room>,
 };
 /** The same on its own wall, where there is no card round it: a row of the Log, the label of a record. */

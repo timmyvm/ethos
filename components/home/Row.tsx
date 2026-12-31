@@ -60,18 +60,18 @@ export function Row({ title, line, picture, plays, tall = false, href, onGo, onP
  * The week's boss, on the first day they are here in his week. The week has one event, and this is it: so it is
  * a key of its own, paper with a lip, and the only thing on the page with one but the record. His face is to the
  * edges of its cover, as a game's room is on its sleeve (components/press/PictureKey.tsx), and what it is stands
- * over what it is about. The line under them is there where there is room for it: a name of two lines has the key
- * to itself, and nothing on it is ever cut.
+ * over what it is about, and nothing else: with what to do under them as well the words were on the key's top and on
+ * its lip, and that is the first thing his own page says. Nothing on it is ever cut.
  */
 export function BossKey({ topic }: { topic: string }) {
   const words = bossWords(topic);
   const says = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
-    const box = says.current, name = box?.querySelector("b"), line = box?.querySelector("small");
-    if (!box || !name || !line) return;
-    const lines = (el: Element) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight));
-    /* measured as it is at rest, every time: a name of two lines says so, and is set a step smaller for it (app/look/today.css) */
-    const fit = () => { box.removeAttribute("data-full"); const two = lines(name) > 1; if (two || lines(line) > 1) box.setAttribute("data-full", two ? "name" : ""); };
+    const box = says.current, name = box?.querySelector("b");
+    if (!box || !name) return;
+    /* Measured as it is at rest, every time: a long name steps down until it is on one line, so the key has two whichever week it is. The longest there are, on the narrowest phone, take two of their own at the least there is (app/look/today.css). */
+    const turns = () => name.getBoundingClientRect().height > parseFloat(getComputedStyle(name).lineHeight) * 1.5;
+    const fit = () => { box.removeAttribute("data-step"); for (const step of ["1", "2", "two"]) { if (!turns()) return; box.setAttribute("data-step", step); } };
     fit();
     /* and again in its own letters, if they come after it does */
     document.fonts?.addEventListener("loadingdone", fit);
@@ -82,7 +82,7 @@ export function BossKey({ topic }: { topic: string }) {
   return (
     <Link href="/boss?from=today" prefetch={false} data-press="" data-look="today-row" data-row="boss" data-cover="" className="choice pk boss-key" aria-label={`${words.title}. ${words.line}`}>
       <span className="pk-cover" aria-hidden="true"><span><Face mean size="100%" /></span></span>
-      <span ref={says} className="pk-words min-w-0 flex-1"><span className="cap">{BOSS_IS}</span><b>{bossName(topic)}</b><small>{words.line}</small></span>
+      <span ref={says} className="pk-words min-w-0 flex-1"><span className="cap">{BOSS_IS}</span><b>{bossName(topic)}</b></span>
     </Link>
   );
 }

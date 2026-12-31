@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { crossOff, crossTo, isComing, isCrossing, leaveAt, partners, poseWas, sameLines, within, wordsIn, type Box } from "@/components/press/carry";
+import { cover } from "@/components/press/art";
+import { crossOff, crossTo, inkGoes, isComing, isCrossing, leaveAt, partners, poseWas, sameLines, within, wordsIn, type Box } from "@/components/press/carry";
 
 /*
  * Today, the recorder and the record are the same few things in other places
@@ -66,6 +68,52 @@ describe("the cover of a card", () => {
     leaveAt("cover", card);
     crossOff();
     expect(isComing("cover")).toBe(false);
+  });
+});
+
+/* A tile is its room in small: a door, a lamp, two people and a clock, a pen. They were thrown to places somebody had typed, and in all four rooms there were two of them for a third of a second (31 Dec). */
+describe("what stands on a tile, and in its room", () => {
+  const names = (html: string) => [...html.matchAll(/data-lands="([a-z]+)"/g)].map((m) => m[1]);
+  const ROOMS = { qa: "components/rep/sets/Door.tsx", rush: "components/rep/sets/Glass.tsx", interview: "components/rep/sets/Panel.tsx", hostile: "components/hostile/Room.tsx", room: "components/room/art/Scene.tsx" } as const;
+  it("goes by one name in both of them, and is the one thing on the tile that anybody would look for", () => {
+    const on = Object.fromEntries(Object.entries(cover).map(([id, art]) => [id, names(renderToStaticMarkup(art))]));
+    expect(on).toEqual({ qa: ["door"], hostile: ["lamp"], room: ["pen"], interview: ["window", "clock", "bun", "broad"], rush: ["glass"] });
+    for (const [id, file] of Object.entries(ROOMS)) for (const name of on[id]) expect(read(file), `${name} in ${file}`).toMatch(new RegExp(`data-lands=(?:"${name}"|\\{[^}]*"${name}"[^}]*\\})`));
+  });
+  it("ends where the room's is measured to be: no place is typed, in the stylesheet or in the code", () => {
+    expect(read("app/globals.css") + read("app/look/games.css")).not.toMatch(/--lands|\.game-room\[data-of="[a-z]+"\] \{ --/);
+    for (const file of [ROOMS.hostile, "components/rep/sets/index.tsx"]) expect(read(file), file).toMatch(/landIn\(\w+\.current\)/);
+  });
+  it("and every wall that grows out of a tile says which, so that it goes back into that one", () => {
+    for (const [file, id] of [["components/rep/Room.tsx", "{set.game}"], [ROOMS.hostile, '"hostile"'], ["components/room/Room.tsx", '"room"']]) expect(read(file), file).toContain(`data-grows=${id}`);
+  });
+  /* the door was a third of its size for two frames: it was drawn before anybody had measured its room */
+  it("is drawn once the ledge it stands on has its place", () => {
+    const room = read("components/rep/Room.tsx");
+    expect(room).toMatch(/\{placed \? <GameSet \{\.\.\.set\} free=\{free\} \/> : null\}/);
+    expect(room.indexOf("setPlaced(true)")).toBeGreaterThan(room.indexOf('room.style.setProperty("--ledge-top"'));
+    expect(read("app/globals.css")).toMatch(/:is\(\.game-set, \.game-front, \.hq-front\) \{ transition: none; \}/);
+  });
+});
+
+describe("out of a room again", () => {
+  const up = (is: boolean) => {
+    vi.stubGlobal("window", { matchMedia: () => ({ matches: false }) });
+    vi.stubGlobal("document", { documentElement: { dataset: {} }, querySelector: (what: string) => (is && what.startsWith("[data-grows]") ? {} : null) });
+    crossOff();
+  };
+  afterEach(() => vi.unstubAllGlobals());
+  it("goes back into its tile on Games, and nowhere else, and only a room that is up does", () => {
+    up(true);
+    expect(isCrossing("/games")).toBe(true);
+    for (const page of ["/", "/history", "/you", "/rep", "/boss"]) expect(isCrossing(page), page).toBe(false);
+    up(false);
+    expect(isCrossing("/games")).toBe(false);
+  });
+  it("and is a cut for somebody who asked for less motion", () => {
+    up(true);
+    vi.stubGlobal("window", { matchMedia: () => ({ matches: true }) });
+    expect(isCrossing("/games")).toBe(false);
   });
 });
 
@@ -148,6 +196,72 @@ describe("a move is only carried where somebody said so", () => {
     expect(page).toMatch(/const crosses = !cold && \(move === null \|\| move\.own\) && isCrossing\(path\);/);
     expect(page).toMatch(/still: cold \|\| next === "swap" \|\| .*\|\| crosses \|\| lessMotion\(\), crosses \}/);
     expect(page).toMatch(/if \(!was \|\| !is \|\| !arrived\.current\?\.crosses\) return crossOff\(\);[^;]*return cross\(was, is\) \?\? undefined;/);
+  });
+});
+
+/* A white blink between two black panels, at nearly every step of the daily loop (31 Dec). That it does not is filmed: scripts/check-carry.mjs, `booth` and every crossing. */
+describe("one booth, from Today to the last page", () => {
+  const moves: { frames: Keyframe[]; of?: string }[] = [];
+  const layer = (box: Box, light: Record<string, string> | null) => {
+    vi.stubGlobal("window", { matchMedia: () => ({ matches: false }) });
+    vi.stubGlobal("document", { documentElement: { dataset: {} } });
+    vi.stubGlobal("getComputedStyle", (_: unknown, which?: string) => (which ? { content: which === "::before" && light ? '""' : "none", ...light } : { top: "0px", right: "0px", bottom: "0px", left: "0px", borderTopLeftRadius: "28px", getPropertyValue: () => "linear" }));
+    return { offsetWidth: box.width, getBoundingClientRect: () => box, animate: (frames: Keyframe[], how: KeyframeAnimationOptions) => { moves.push({ frames, of: how.pseudoElement ?? undefined }); return {}; } } as unknown as HTMLElement;
+  };
+  beforeEach(() => { moves.length = 0; });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("goes by its four edges, and is never scaled: from Today's to the recorder's, and out of a key", () => {
+    inkGoes(layer(at(16, 236, 361, 525), null), at(16, 341, 361, 328));
+    expect(moves).toEqual([{ frames: [{ top: "105px", right: "0px", bottom: "92px", left: "0px" }, { top: "0px", right: "0px", bottom: "0px", left: "0px" }], of: undefined }]);
+    moves.length = 0;
+    inkGoes(layer(at(16, 236, 361, 525), null), at(20, 748, 353, 54), { corners: "14px" });
+    expect(moves[0].frames[0]).toEqual({ top: "512px", right: "4px", bottom: "-41px", left: "4px", borderRadius: "14px" });
+    expect(JSON.stringify(moves)).not.toMatch(/scale|transform/);
+  });
+  it("has nothing to do where it is in the very same place", () => {
+    inkGoes(layer(at(16, 68, 361, 670), null), at(16, 68, 361, 670));
+    expect(moves).toEqual([]);
+  });
+  it("takes the light along where it is round the same thing, and otherwise has it where it will be, for the edges to open over", () => {
+    const [was, is] = [{ left: "180px", top: "148px", width: "306px" }, { left: "180px", top: "450px", width: "193px" }];
+    inkGoes(layer(at(16, 236, 361, 525), is), at(16, 341, 361, 328), { lights: [was, null] });
+    expect(moves[1]).toMatchObject({ of: "::before", frames: [was, is] });
+    moves.length = 0;
+    inkGoes(layer(at(16, 236, 361, 525), is), at(16, 341, 361, 328));
+    /* its ink begins 105 lower, so the light begins 105 higher in it: on the page it does not move */
+    expect(moves[1]).toMatchObject({ of: "::before", frames: [{ ...is, top: "345px" }, is] });
+  });
+  it("stays while what stood in it goes, and the next page is there as soon as that has gone", () => {
+    const flow = read("components/result/ResultFlow.tsx"), css = read("app/look/result.css");
+    expect(flow).toContain("leaveStep(flow.current, stays, true);");
+    expect(css).toContain(`.flow[data-results] { --goes-ms: ${/const GOES_MS = (\d+);/.exec(flow)![1]}ms; }`);
+  });
+  it("is what the wait, the score, what he heard and a round each stand in, and tell the next one where it was", () => {
+    for (const file of ["app/rep/page.tsx", "components/rep/Wait.tsx", "components/result/Score.tsx", "components/result/Heard.tsx", "components/result/Round.tsx", "components/games/BossRound.tsx"]) expect(read(file), file).toMatch(/<Booth (on=\{!game\} ref=\{roomEl\} )?className=/);
+    /* and in the two whose page is not the ink's colour, what is on it is white and only ever seen on it */
+    for (const file of ["components/result/Score.tsx", "components/result/Heard.tsx"]) expect(read(file), file).toMatch(/<Booth className="[a-z-]+" holds/);
+  });
+  it("is the recorder's again too: nobody is put back in front of the microphone by a cut", () => {
+    const flow = read("components/result/ResultFlow.tsx"), rep = read("app/rep/page.tsx");
+    expect(flow).toContain("const again = () => turn(p.onRetake, null);");
+    expect(flow.match(/onRetake/g)).toHaveLength(2);
+    expect(rep).toContain('if (phase === "idle") queueMicrotask(() => arriveStep(roomEl.current?.closest<HTMLElement>(".flow") ?? null));');
+    /* what is white on it is only seen on it there as well, and the key is as good on the page */
+    expect(rep).toMatch(/<Booth on=\{!game\} ref=\{roomEl\} [^>]* rings holds>/);
+  });
+  it("comes to the page a name goes on by itself, with nothing on the label until that has opened", () => {
+    const carry = read("components/press/carry.ts"), print = /face\.querySelector\(":scope > \.([\w-]+)"\)\?\.animate\(\[\{ opacity: 0 \}/.exec(carry)?.[1];
+    expect(read("components/account/PutYourName.tsx")).toContain(`<span className="${print}"`);
+    /* that page is laid out in one of two ways, and says which only once it has been drawn: so it is not measured before that */
+    expect(carry).toContain('if (booth && next && !(left && is.querySelector("[data-carries]"))) {');
+    expect(read("app/welcome/name/page.tsx")).toContain("queueMicrotask(() => arriveStep(flow.current));");
+  });
+  it("is never faded in or out by a stylesheet on the way", () => {
+    for (const file of ["app/globals.css", "app/look/today.css", "app/look/recorder.css", "app/look/result.css"]) {
+      const css = read(file).replace(/\/\*[\s\S]*?\*\//g, "");
+      for (const [rule] of css.matchAll(/[^{}]*data-crossing[^{}]*\{[^{}]*\}/g)) if (/booth-(rings|fill)/.test(rule)) expect(rule, file).not.toMatch(/animation|opacity/);
+    }
   });
 });
 

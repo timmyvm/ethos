@@ -1,19 +1,17 @@
 import type { CSSProperties } from "react";
-import { Line } from "@/components/press/Line";
 import { Reel } from "@/components/press/Reel";
+import { SoFar } from "@/components/press/SoFar";
 import type { RepRow } from "@/lib/client-data";
-import { sinceBars, sinceDayOneCard, sinceName, sinceSeries, type SinceRow } from "@/lib/since-day-one";
-
-/** From one number to the other. Drawn, so it stands on the middle of the figures at any size. */
-const Arrow = ({ size = 22 }: { size?: number }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flex: "none", color: "var(--ink-3)" }}><path d="M3 12h17M14 5.5 20.5 12 14 18.5" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></svg>;
-/** Better is green. Worse, or the same, is only a number: it is in the row's name, and it is not told off. How fast they go is neither better nor worse, so it has its skill's own colour whichever way it went. */
-const inkOf = (r: SinceRow) => (r.key === "wpm" && r.went !== "held" ? "var(--teal-ink)" : r.better ? "var(--good-ink)" : "var(--ink)");
+import { DASH, SINCE_HUE, sinceBars, sinceDayOneCard, sinceGain, sinceName, sinceOf, sinceSeries } from "@/lib/since-day-one";
 
 /**
- * Since day one (#526): the number they said they would watch, on the first day
- * and now, as big as it goes, over the line of every recording between the two, as
- * the Log draws its own. The rest of it is one row each. Every figure is read off two stored recordings
- * (lib/since-day-one.ts); one a recording does not have is a dash, never a zero.
+ * Since day one (#526): the number they said they would watch, in the booth its skill's own sheet
+ * has on You (components/press/SoFar.tsx) and as big as it goes, because it is the one thing the
+ * page says. Across from it how far it has come, in green, where that is better, and under it the
+ * line of every recording from the first day to now, with both of its numbers at its two ends.
+ * The rest are three numbers, held, each in its skill's own colour with what it was on day 1. Every
+ * figure is read off two stored recordings (lib/since-day-one.ts); one a recording does not have
+ * is a dash, never a zero. Worse, or the same, is only a number: it is not told off.
  */
 export function ComparisonCard({ reps, lead, total }: { reps: RepRow[]; /** every recording, from the spine (#545); the list's own length without it */ total?: number; /** what the introduction's answers point at (#232) */ lead?: string }) {
   const card = sinceDayOneCard(reps, lead, total);
@@ -21,28 +19,32 @@ export function ComparisonCard({ reps, lead, total }: { reps: RepRow[]; /** ever
   const [claim, ...rest] = card.rows;
   /* only where the claim has both its ends: then the first and last of the line are its own two numbers */
   const line = claim.from !== null && claim.to !== null ? sinceBars(sinceSeries(reps, claim.key), claim.key) : null;
-  const long = claim.a.length + claim.b.length > 7;
-  const whole = /^\d+$/.test(claim.b);
+  /* the tallest of them is as tall as the booth has room for, but where all of them are only a few: a few are drawn as a few (lib/trait-sheet.ts) */
+  const tall = Math.max(0.5, ...(line ?? []));
+  const gain = sinceGain(claim);
+  const long = claim.b.length + (gain?.length ?? 0) > 7;
   return (
-    <div data-since-claim="" style={{ marginTop: "min(22px, 2.6cqh)" }}>
-      <p className="sr-only">{sinceName(claim, card.days)}</p>
-      <div aria-hidden="true">
-        <p className="tip">{claim.label}</p>
-        <div className="flex items-end" style={{ gap: 12, marginTop: 6 }}>
-          <span style={{ font: `700 ${long ? "min(40px, 11cqw)" : "min(52px, 13cqw)"}/0.9 var(--font-lexend)`, letterSpacing: "-0.005em", color: "var(--ink-3)" }}>{claim.a}</span>
-          <span style={{ paddingBottom: 6 }}><Arrow size={26} /></span>
-          <span className="huge" style={{ "--big": long ? "min(84px, 21cqw)" : "min(112px, 27cqw, 14cqh)", color: inkOf(claim), "--hue-ink": inkOf(claim) } as CSSProperties}>{whole ? <Reel to={Number(claim.b)} /> : claim.b}</span>
-        </div>
-        <p className="flex" style={{ gap: 8, marginTop: 8, font: "700 16px/22px var(--font-lexend)", color: "var(--ink-2)" }}>Day 1 to day {card.days}, {card.recordings} recordings</p>
-      </div>
-      {/* from day 1 at the one edge of the page to now at the other, as the Log has them */}
-      {line ? <Line stands bars={line} slots={line.length} to={line.length} dot={`min(20px, ${(62 / line.length).toFixed(2)}cqw)`} height="min(132px, 15.5cqh, max(40px, 100cqh - 506px))" tone={inkOf(claim) === "var(--ink)" ? undefined : inkOf(claim)} className="mt-5" /> : null}
-      <ul style={{ marginTop: 12 }}>
+    <div data-since-claim="" className="since">
+      <p className="tip">{`Day 1 to day ${card.days}, ${card.recordings} recordings`}</p>
+      <SoFar
+        hue={SINCE_HUE[claim.key]}
+        figure={/^\d+$/.test(claim.b) ? <Reel to={Number(claim.b)} /> : claim.b}
+        of={claim.key === "ethos" ? `${sinceOf(claim)}, out of 1000` : sinceOf(claim)}
+        gain={gain}
+        said={sinceName(claim, card.days)}
+        bars={line?.map((b) => b / tall) ?? null}
+        slots={line?.length ?? 24}
+        dot={`min(14px, ${(62 / (line?.length ?? 24)).toFixed(2)}cqw)`}
+        ends={line ? [{ n: claim.a, at: "on day\u00a01" }, { n: claim.b, at: "now" }] : null}
+        style={{ "--fig": long ? "min(72px, 18.5cqw, 10cqh)" : "min(96px, 25cqw, 11.2cqh)", "--far": long ? "min(36px, 9.5cqw)" : "min(44px, 11.5cqw, 6cqh)" } as CSSProperties}
+      />
+      <ul className="bento since-rest">
         {rest.map((r) => (
-          <li key={r.key} className="since-row">
+          <li key={r.key} className="pane" data-hue={SINCE_HUE[r.key] ?? undefined}>
             <span className="sr-only">{sinceName(r, card.days)}</span>
-            <b aria-hidden="true" className="min-w-0 flex-1">{r.label}</b>
-            <span aria-hidden="true" className="flex items-center" style={{ gap: 8, font: "700 23px/28px var(--font-lexend)", letterSpacing: "-0.005em" }}><span style={{ color: "var(--ink-3)" }}>{r.a}</span><Arrow size={16} /><span style={{ color: inkOf(r) }}>{r.b}</span></span>
+            <b aria-hidden="true" className="fig" data-size="m">{r.b}</b>
+            <span aria-hidden="true" className="cap">{sinceOf(r)}</span>
+            {r.a === DASH ? null : <span aria-hidden="true" className="cap">{r.a} on day{"\u00a0"}1</span>}
           </li>
         ))}
       </ul>

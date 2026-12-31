@@ -11,15 +11,19 @@
  * the top of the page, as the sleeve of a record does, and what was won is on it. He is not on the page
  * (`shy`): behind a record he is a head no bigger than a sticker, and he has just been on the one before.
  *
- * Its label says how many are on it of how many it holds, in the words Today's has as one is cut. Where
- * what was won has a picture of its own (a badge, a game's last level, a lesson) the label turns over,
- * and that is the other side of it.
+ * A badge has the ink between the words and the record. The figure it was won with is the biggest thing
+ * on the page, in the gold of what is earned, and beside it is the mark they will have on You, as big as
+ * a medal is. ("You got 905" was the end of a grey sentence, and the mark was turned up on the label, 83
+ * across, under 190 of nothing.)
+ *
+ * The label says how many are on the record of how many it holds, in the words Today's has as one is cut.
+ * For a game's last level and for a lesson it turns over, and what was won is the other side of it.
  *
  * Nobody waits for it: the way on is up from the first frame. An ordinary recording has no such
  * page, and its groove is cut on Today.
  */
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Tick } from "@/components/press/icons";
 import { art, Coin } from "@/components/press/art";
 import { Foot, TOP } from "@/components/press/Flow";
@@ -47,12 +51,14 @@ const HALF_MS = 120;
 
 /** the game's own picture, as Games has it */
 const GAME: Record<string, ReactNode> = { qa: art.qa, rush: art.sand, interview: art.brief };
+/** What was won that the label has on its other side. */
+type Other = Exclude<Turned, { kind: "badge" }>;
 /** All three of a lesson, lit, in the colour of its skill: the small record of it (components/record/Three.tsx), and no tick, because the last was no better than the first. */
-const Rings = ({ hue }: { hue: Extract<Turned, { kind: "lesson" }>["hue"] }) => (
+const Rings = ({ hue }: { hue: Extract<Other, { kind: "lesson" }>["hue"] }) => (
   <svg viewBox="0 0 400 400" fill="none" aria-hidden="true"><circle cx="200" cy="200" r="199" fill={pressedFor(0)[0]} />{[163, 122, 81].map((r) => <circle key={r} cx="200" cy="200" r={r} stroke={CUT[hue]} strokeWidth="17" />)}<circle cx="200" cy="200" r="46" fill="var(--paper)" /></svg>
 );
 /** The other side of the label. */
-const Other = ({ of }: { of: Turned }) => <span className="cut-other" data-kind={of.kind} data-ticked={of.kind === "lesson" && of.better ? "" : undefined}>{of.kind === "badge" ? EARNED[of.id] : of.kind === "game" ? GAME[of.id] : of.better ? <Tick size={46} /> : <Rings hue={of.hue} />}</span>;
+const OtherSide = ({ of }: { of: Other }) => <span className="cut-other" data-kind={of.kind} data-ticked={of.kind === "lesson" && of.better ? "" : undefined}>{of.kind === "game" ? GAME[of.id] : of.better ? <Tick size={46} /> : <Rings hue={of.hue} />}</span>;
 
 export function Groove({ go, under = null, ...as }: {
   /** how many there are, this one with them */
@@ -75,8 +81,9 @@ export function Groove({ go, under = null, ...as }: {
   const full = grooves.length === PER_RECORD;
   useEffect(() => { if (cut) head.current?.focus({ preventScroll: true }); }, [cut]);
   const says = (what: Lands | "gold") => { setCut(true); const [sound, felt] = HEARD[what]; playSound(sound); haptic(felt); };
-  /* on, with its own small sound; and then the gold, or the other side of the label, and what it is all for. A tap has it at once. */
-  const other = full ? null : (note.turned ?? null);
+  /* on, with its own small sound; and then the gold, or the mark of what was won, and what it is all for. A tap has it at once. */
+  const turned = full ? null : (note.turned ?? null);
+  const mark = turned?.kind === "badge" ? EARNED[turned.id] : null, other = turned && turned.kind !== "badge" ? turned : null;
   const [over, setOver] = useState(false);
   const [waits, setWaits] = useState<number | null>(null);
   const win = useRef(() => {});
@@ -88,7 +95,7 @@ export function Groove({ go, under = null, ...as }: {
     return () => { window.clearTimeout(id); window.clearTimeout(turns); document.removeEventListener("pointerdown", now, true); };
   }, [waits, other]);
   const isOn = (hurried: boolean) => {
-    if (!full && !other) return says(lands);
+    if (!full && !turned) return says(lands);
     if (hurried || still()) { setOver(true); return says(full ? "gold" : lands); }
     const [sound, felt] = HEARD.groove;
     playSound(sound); haptic(felt);
@@ -104,6 +111,12 @@ export function Groove({ go, under = null, ...as }: {
             <p className="tip" style={{ marginTop: 6, textWrap: "balance" }}>{curly(note.line)}</p>
             {coins ? <p className="flex items-center" style={{ gap: 7, marginTop: 8, font: "700 16px/22px var(--font-lexend)", color: "var(--gold-ink)" }}><Coin size={20} />{coins}</p> : null}
           </div>
+          {mark ? (
+            <div key={cut ? "won" : "to-win"} className="over-won" aria-hidden={!cut || undefined} style={{ visibility: cut ? undefined : "hidden" }}>
+              {note.won ? <p className={cut ? "land" : ""} style={{ "--chars": note.won.n.length } as CSSProperties}><b className="huge">{note.won.n}</b> <span className="cap">{note.won.is}</span></p> : null}
+              <span aria-hidden="true" className={cut ? "over-mark land" : "over-mark"}>{mark}</span>
+            </div>
+          ) : null}
         </div>
       </div>
       {/* the booth Today's record stands in, in the same place: going home, nothing moves (app/look/result.css, app/look/today.css) */}
@@ -113,7 +126,7 @@ export function Groove({ go, under = null, ...as }: {
           {/* a `b`, straight on the label: it goes along to Today with the record and is what the label there turns over from (components/press/carry.ts) */}
           <b className="cut-label" data-over={over && other ? "" : undefined}>
             <span className="cut-count"><span className="figures-fixed">{grooves.length}</span><small>of {PER_RECORD}</small></span>
-            {other ? <Other of={other} /> : null}
+            {other ? <OtherSide of={other} /> : null}
           </b>
         </Disc>
       </div>

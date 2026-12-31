@@ -6,8 +6,8 @@ import { Paywall } from "@/components/LazyPaywall";
 import type { PaywallAsk } from "@/components/Paywall";
 import { GamesGhost, GamesList } from "@/components/log/GamesList";
 import { Held } from "@/components/log/Held";
-import { LogEmpty } from "@/components/log/LogEmpty";
-import { LogCalendar, LogCalendarGhost } from "@/components/log/LogCalendar";
+import { LogEmpty, LogYet } from "@/components/log/LogEmpty";
+import { LogCalendar, LogCalendarGhost, useHalf } from "@/components/log/LogCalendar";
 import type { LogRep } from "@/components/log/LogList";
 import { LogTop, type Meant, type Told } from "@/components/log/LogTop";
 import { useGames } from "@/components/log/useGames";
@@ -27,7 +27,7 @@ import { resting } from "@/lib/account-gate";
 import { wallAt } from "@/lib/games-wall";
 import { isOnRecord } from "@/lib/life";
 import { dayWords, lineSaid, lineScale, logCaption, madeFor, shortDay, type Caption, type Listed, type LogSum } from "@/lib/log";
-import { gamesCaption, gamesLine } from "@/lib/log-games";
+import { gamesCaption, gamesLine, unsung } from "@/lib/log-games";
 import { wentWrong } from "@/lib/log-held";
 import { holdLast, lastInLog } from "@/lib/log-last";
 import type { LogView } from "@/lib/log-view";
@@ -129,7 +129,7 @@ export const LogSides = memo(function LogSides({ view, at, onMonth }: { view: Lo
   /* What the free plan holds back can be seen on the line, and its score and its day are said: it is theirs. What it was about is behind the same door as its row. */
   const open = useMemo(() => new Set([...list.rows, ...(list.first ? [list.first] : [])].map((r) => r.id)), [list]);
   const older = useCallback(() => setPaywall({ reason: "Full history · premium", headline: list.hidden === 1 ? "It’s still here" : `All ${list.hidden} are still here`, first: "log" }), [list.hidden]);
-  const { best } = log, { dayOne } = list;
+  const { best, quiet } = log, { dayOne } = list;
   const tellDaily = useCallback((i: number): Told => {
     const { r, n } = line!.bars[i], isBest = r.id === best;
     const more: Told["more"] = !open.has(r.id)
@@ -137,14 +137,15 @@ export const LogSides = memo(function LogSides({ view, at, onMonth }: { view: Lo
       : isBest ? { says: "Your best", tone: "gold" } : r.id === dayOne ? { says: "Day 1" } : undefined;
     return { number: String(n), when: `${dayWords(r.created_at, now)}, ${madeFor(r)}`, more };
   }, [line, now, open, best, dayOne, onSale, older]);
-  const { played } = games;
-  const gone = useMemo(() => gamesLine(played), [played]);
+  /* and in a visit in which nothing is praised (./useLog.ts `quiet`) no game of theirs was won: how it went is said, and it stands as tall, and that is all */
+  const played = useMemo(() => (quiet ? games.played.map(unsung) : games.played), [games.played, quiet]);
+  const gone = useMemo(() => { const { bars, places } = gamesLine(games.played); return { places, bars: quiet ? bars.map(({ r, h }) => ({ r: unsung(r), h })) : bars }; }, [games.played, quiet]);
   const tellGames = useCallback((i: number): Told => {
     const { r } = gone.bars[i];
     return { number: r.number ?? NONE, when: `${dayWords(r.created_at, now)}, ${r.game === "boss" ? "the boss" : r.name}`, more: r.verdict ? { says: curly(r.verdict), tone: r.won ? "good" : undefined } : undefined };
   }, [gone, now]);
   /* the same bars until there are others: they are only stood up once */
-  const dailyBars = useMemo(() => line && { bars: line.bars.map((b) => ({ id: b.r.id, h: b.h })), places: line.places, now: line.now, best: line.best }, [line]);
+  const dailyBars = useMemo(() => line && { bars: line.bars.map((b) => ({ id: b.r.id, h: b.h })), places: line.places, now: line.now, best: quiet ? null : line.best }, [line, quiet]);
   const gamesBars = useMemo(() => ({ bars: gone.bars.map(({ r, h }) => ({ id: r.id, h, won: r.won })), places: gone.places, now: null, best: null }), [gone]);
   /* what the line is read against, the days at its two ends, and what its marks mean: only the marks that are on it */
   const { usual } = log;
@@ -157,7 +158,7 @@ export const LogSides = memo(function LogSides({ view, at, onMonth }: { view: Lo
     ...(gone.bars.some((b) => b.r.won) ? [{ mark: "good", says: "won" } as const] : []),
     ...(gone.bars.length > 1 ? [{ mark: "tall", says: "the taller, the closer" } as const] : []),
   ], [gone]);
-  useEffect(() => { if (line) holdLast({ id: line.bars[line.now].r.id, number: String(line.last), caption: logCaption(line) }); }, [line]);
+  useEffect(() => { if (line) holdLast({ id: line.bars[line.now].r.id, number: String(line.last), caption: logCaption(line, quiet) }); }, [line, quiet]);
   const under = useRef<HTMLElement>(null);
   /** The games' list has gone somewhere else, and is seen to: it comes up under the line, as a page that was turned to. The month only turns to the day, which is seen by itself. */
   const goTo = useCallback((id: string | null) => {
@@ -183,9 +184,10 @@ export const LogSides = memo(function LogSides({ view, at, onMonth }: { view: Lo
     queueMicrotask(() => bring(60));
     return () => cancelAnimationFrame(frame);
   }, [opens]);
-  /* The tab they are on, pressed again, is the top of it, and now. */
+  /* The tab they are on, pressed again, is the top of it, and now: the line, and the month with it. */
+  const [home, setHome] = useState(0);
   useEffect(() => {
-    const on = (e: MouseEvent) => { if ((e.target as Element).closest?.('nav.tabs a[href="/history"][aria-current]')) goTo(null); };
+    const on = (e: MouseEvent) => { if ((e.target as Element).closest?.('nav.tabs a[href="/history"][aria-current]')) { goTo(null); setHome((n) => n + 1); } };
     document.addEventListener("click", on);
     return () => document.removeEventListener("click", on);
   }, [goTo]);
@@ -205,13 +207,16 @@ export const LogSides = memo(function LogSides({ view, at, onMonth }: { view: Lo
   const alone = view === "daily" && log.empty && box !== null;
   const waitingBox = box ? <Held key={box.id} take={box} state={waits} alone={alone} here={before.some((b) => b.id === box.id)} gone={!take} onGone={() => setBox(null)} onSend={() => void send.send(box)} onDelete={() => void remove.remove(box)} /> : null;
 
+  const half = useHalf();
   /* one and the same on both halves, so that turning from one to the other rolls the number over */
   let top: ComponentProps<typeof LogTop> | null = null;
-  let body: ReactNode;
+  let body: ReactNode = null;
+  /** or, with nothing on this side yet, what stands in its place */
+  let yet: ReactNode = null;
   if (view === "games") {
     if (stuckGames) body = <ErrorState className="log-stuck" {...stuckGames} {...wentWrong("Your games")} where="the Log’s games" onRetry={games.retry} />;
     else if (games.reading) { top = { look: "games", number: null, caption: null, line: null, tell: NOTHING }; body = <GamesGhost />; }
-    else if (!played.length) body = <LogEmpty line title="No games yet" body="How each one went ends up here." pose="asleep"><KeyLink href="/games">Go to Games</KeyLink></LogEmpty>;
+    else if (!played.length) yet = <LogYet wide title="No games yet" body="How each one went ends up here."><KeyLink href="/games">Go to Games</KeyLink></LogYet>;
     else {
       const { number, is, back } = gamesCaption(played);
       top = { look: "games", number, caption: { is, news: null }, back, line: gamesBars, ends: gamesEnds, meant: gamesMeant, said: `${played.length === 1 ? "One bar, for your first game" : `A bar for each of your ${played.length} games`}. ${number} ${is}`, tell: tellGames, chosen: from, onChoose: goTo };
@@ -225,7 +230,8 @@ export const LogSides = memo(function LogSides({ view, at, onMonth }: { view: Lo
   } else if (stuck) body = <ErrorState className="log-stuck" {...stuck} {...wentWrong("Your Log")} where="the Log" onRetry={log.retry} />;
   else if (reading) {
     /* What the number is and what the dashes mean are known without asking anybody, so they are there on the first frame (DESIGN.md, section 7); the rest is dots where it will be. */
-    const was = warm ? lastInLog() : null;
+    /* (not in a visit that has gone quiet: what stood there may be good news from before it) */
+    const was = warm && !quiet ? lastInLog() : null;
     top = { look: "daily", number: was?.number ?? null, caption: was?.caption ?? READING, line: null, meant: READING_MEANT, tell: NOTHING };
     body = <SkeletonRegion label="Loading your Log" className="log-list"><LogCalendarGhost now={now} /></SkeletonRegion>;
   } else if (alone) {
@@ -235,8 +241,12 @@ export const LogSides = memo(function LogSides({ view, at, onMonth }: { view: Lo
         {waits === "sending" ? <Key busy>Send it</Key> : key ? <Key onClick={() => void send.send(box)}>{key}</Key> : <KeyLink href="/">Talk for a minute</KeyLink>}
       </LogEmpty>
     );
-  } else if (log.empty) body = <LogEmpty line title="Nothing here yet" body="Every recording you make is kept here." pose="asleep"><KeyLink href="/">Talk for a minute</KeyLink></LogEmpty>;
-  else if (!line) {
+  } else if (log.empty) {
+    /* in half a window the month stands at the other side, as on any other day, and today in it is the one orange key */
+    const month = half && talk !== null;
+    yet = <LogYet scored title="Nothing here yet" body="Every recording you make is kept here." wide={half && !month}>{month ? null : <KeyLink href="/">Talk for a minute</KeyLink>}</LogYet>;
+    if (month) body = recordings(talk);
+  } else if (!line) {
     body = (
       <div className="log-short">
         <h2 className="text-title">{MIN_WORDS_TO_SCORE} words make a score</h2>
@@ -246,7 +256,7 @@ export const LogSides = memo(function LogSides({ view, at, onMonth }: { view: Lo
       </div>
     );
   } else {
-    top = { look: "daily", number: String(line.last), caption: logCaption(line), back: `${line.last} now`, line: dailyBars, scale: dailyScale, ends: dailyEnds, meant: dailyMeant, said: lineSaid(line), tell: tellDaily, chosen: from, onChoose: goTo };
+    top = { look: "daily", number: String(line.last), caption: logCaption(line, quiet), back: `${line.last} now`, line: dailyBars, scale: dailyScale, ends: dailyEnds, meant: dailyMeant, said: lineSaid(line, quiet), tell: tellDaily, chosen: from, onChoose: goTo };
     body = recordings(talk);
   }
 
@@ -256,9 +266,9 @@ export const LogSides = memo(function LogSides({ view, at, onMonth }: { view: Lo
       <div className="log-two">
         <div className="log-left">
           {alone ? null : waitingBox}
-          {top ? <LogTop {...top} /> : null}
+          {top ? <LogTop {...top} /> : yet}
           {/* while it is read they are there at their size, so the month under them does not drop when the scores land */}
-          {view !== "daily" || !top ? null : line && log.sum ? <LogSummary sum={log.sum} now={now} /> : line ? null : <LogSummary sum={null} now={now} />}
+          {view !== "daily" || !top ? null : line && log.sum ? <LogSummary sum={log.sum} now={now} /> : line ? null : <LogSummary sum={null} quiet={quiet} now={now} />}
         </div>
         <div className="log-right">{body}</div>
       </div>
@@ -285,10 +295,12 @@ export const LogSides = memo(function LogSides({ view, at, onMonth }: { view: Lo
           pool={pool}
           said={log.said}
           best={log.best}
+          quiet={quiet}
           beaten={log.beaten}
           landed={log.landed}
           startAt={opens}
           chosen={from}
+          home={home}
           talk={talk}
           onOpen={keepPlace}
           onShut={held && onSale ? older : null}
@@ -338,13 +350,13 @@ function Older({ list, onPress }: { list: Listed<LogRep>; onPress: (() => void) 
  * not drawn, so they are three, or two.
  *
  * With no `sum` they are still being read: each is there at its size with what it is, and dots where
- * its figure and its day will be.
+ * its figure and its day will be (and no best in a visit in which nothing is praised, as `logSum`).
  */
-function LogSummary({ sum, now }: { sum: LogSum | null; now: Date }) {
+function LogSummary({ sum, quiet = false, now }: { sum: LogSum | null; quiet?: boolean; now: Date }) {
   if (!sum) {
     return (
       <div className="log-sum bento" aria-hidden="true">
-        {[["best score", "gold"], ["first score", undefined], ["recordings", undefined]].map(([is, hue]) => (
+        {[["best score", "gold"], ["first score", undefined], ["recordings", undefined]].slice(quiet ? 1 : 0).map(([is, hue]) => (
           <div key={is} className="pane" data-hue={hue}><b className="fig" data-size="m"><Skeleton type="" lines={[44]} /></b><span className="cap">{is}<Skeleton type="" lines={[40]} /></span></div>
         ))}
       </div>

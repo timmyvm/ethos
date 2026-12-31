@@ -11,16 +11,35 @@ const WALL = "#5a45a0";
 const FRAME = "#443380";
 const SHADE = "#38296b";
 
-/** The wall, and the window in it: the end of the day, in four panes. */
+/** One of its windows: the end of the day, in four panes. */
+const Pane = () => (
+  <>
+    <rect x="94" y="430" width="156" height="232" rx="10" fill={FRAME} />
+    <path d="M108 444H165V540H108Z" fill="#8f7fc0" /><path d="M179 444H236V540H179Z" fill="#9b87c4" />
+    <path d="M108 554H165V648H108Z" fill="#b48fc0" /><path d="M179 554H236V648H179Z" fill="#c79bbd" />
+    <path d="M80 660H264V674Q264 682 256 682H88Q80 682 80 674Z" fill={SHADE} />
+  </>
+);
+
+/**
+ * The wall, and the window in it. What is `wide` is only drawn where the window they look at it in is wider than a
+ * phone (room.module.css): the skirting going on past both edges of it, the rest of the row of windows, and beyond the
+ * door what he has sold, in a frame. No phone ever sees that far along the wall.
+ */
 export function Wall() {
   return (
     <svg viewBox={VIEW_BOX} aria-hidden="true" focusable="false">
       <rect x="-400" y="-200" width="1700" height="2000" fill={WALL} />
       <path d="M-400 1000V930H1300V1000Z" fill={FRAME} />
-      <rect x="94" y="430" width="156" height="232" rx="10" fill={FRAME} />
-      <path d="M108 444H165V540H108Z" fill="#8f7fc0" /><path d="M179 444H236V540H179Z" fill="#9b87c4" />
-      <path d="M108 554H165V648H108Z" fill="#b48fc0" /><path d="M179 554H236V648H179Z" fill="#c79bbd" />
-      <path d="M80 660H264V674Q264 682 256 682H88Q80 682 80 674Z" fill={SHADE} />
+      <Pane />
+      <g className={s.wide}>
+        <path d="M-2400 1000V930H3300V1000Z" fill={FRAME} />
+        {[-1752, -1168, -584].map((x) => <g key={x} transform={`translate(${x} 0)`}><Pane /></g>)}
+        <rect x="1096" y="452" width="292" height="208" rx="10" fill={FRAME} />
+        <path d="M1112 468H1372V644H1112Z" fill={SHADE} />
+        <path d="M1136 620V588H1160V620ZM1176 620V566H1200V620ZM1216 620V574H1240V620ZM1256 620V540H1280V620ZM1296 620V516H1320V620Z" fill="#6b57b3" />
+        <path d="M1332 620V492H1352V620Z" fill="#9b87c4" />
+      </g>
     </svg>
   );
 }
@@ -47,6 +66,11 @@ export function Desk() {
       <rect x="-400" y={DESK_EDGE} width="1700" height="800" fill="#392a5e" />
       <rect x="-400" y={DESK_EDGE} width="1700" height="12" fill="#5c4791" />
       <rect x="-400" y={DESK_EDGE + 430} width="1700" height="400" fill="#2e214c" />
+      <g className={s.wide}>
+        <rect x="-2400" y={DESK_EDGE} width="5700" height="2600" fill="#392a5e" />
+        <rect x="-2400" y={DESK_EDGE} width="5700" height="12" fill="#5c4791" />
+        <rect x="-2400" y={DESK_EDGE + 430} width="5700" height="2170" fill="#2e214c" />
+      </g>
     </svg>
   );
 }
@@ -55,7 +79,7 @@ export function Desk() {
 export function Pen() {
   return (
     <svg viewBox={VIEW_BOX} aria-hidden="true" focusable="false">
-      <g transform="translate(580 1272) rotate(-16)">
+      <g data-lands="pen" transform="translate(580 1272) rotate(-16)">
         <path d="M-196 40H214Q226 40 226 50 226 62 206 62H-150Q-196 62-196 40Z" fill="#2c2138" />
         <path d="M-244 0L-164-27V27Z" fill="#e8edf4" /><path d="M-244 0L-164 8V27Z" fill="#b9c3d1" /><path d="M-252 0L-222-9V9Z" fill="#6d7988" />
         <path d="M-166-34H-132V34H-166Z" fill="#ffc21a" /><path d="M-166 12H-132V34H-166Z" fill="#d18f00" />

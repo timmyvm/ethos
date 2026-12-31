@@ -62,15 +62,23 @@ export const toWorkOn = (n: number): string | null => (n > 0 ? `${n} to work on`
 
 /* ---------------------------------------------------------------- his tail */
 
-/** On it: how many days it is, and the most it has been, or that this is the most. With none on it, what puts the first one on. */
-export function tailSays({ days, best }: Pick<TailRun, "days" | "best">): { says: string; aside: string | null } {
+/** On it: how many days it is, and the most it has been, or that this is the most. With none on it, what puts one on: the first of all, or, for somebody who has had a run before this, the first of a new one, with the best of them beside it. `needs` is what comes before that: a guest who has had their one recording signs up before the next, or opens the link that is on its way, and is not told to do what they cannot. `quiet` is the visit in which the support line came up (lib/account-gate.ts `resting`): the count is there, and nothing calls it their longest. */
+export type Needs = "Sign up" | "Open the link" | null;
+export function tailSays({ days, best }: Pick<TailRun, "days" | "best">, needs: Needs = null, quiet = false): { says: string; aside: string | null } {
   const was = best > 1 ? `Best ${best}` : null;
-  /* with none on it, a week or more is worth remembering, and two days are not */
-  if (days === 0) return { says: "Talk today and the first stripe goes on.", aside: best >= 7 ? was : null };
-  return { says: days === 1 ? "1 day" : `${days} days in a row`, aside: days < best ? was : days > 1 ? "Your longest yet" : null };
+  if (days === 0) return { says: needs ? `${needs}, talk, and a new run starts.` : best > 0 ? "Talk today and a new run starts." : "Talk today and the first stripe goes on.", aside: was };
+  return { says: days === 1 ? "1 day" : `${days} days in a row`, aside: days < best ? was : days > 1 && !quiet ? "Your longest yet" : null };
 }
 /** The same count as a figure set on his tail, and the words beside it: "6", "days in a row". Null with none on it: there is no nought to set. */
 export const tailFigure = ({ days }: Pick<TailRun, "days">): Held | null => (days === 0 ? null : { n: String(days), of: days === 1 ? "day" : "days in a row" });
+
+/** How far in from its own left edge the ink of each figure begins, of how big it is set (Lexend at 800, read off the face). At the size of a caption it is nothing; at 280px a 1 stood 17 to the right of the words under it, and a 2 did not. */
+const INK = [0.036, 0.061, 0.01, 0.025, 0.014, 0.029, 0.031, 0.039, 0.034, 0.03] as const;
+/** What a number as big as the screen is moved left by, so that its ink begins where the words under it begin: they are set in the same face, and theirs begins a pixel in. */
+export const inkAt = (n: number): number => INK[Number(String(n)[0])] - 0.004;
+/** And how wide each of them is, off the same face, so a 400 is as big as its room allows and no bigger: it is a sixth wider than an 888. */
+const WIDE = [0.705, 0.589, 0.548, 0.619, 0.681, 0.609, 0.589, 0.558, 0.607, 0.588] as const;
+export const wideAt = (n: number): number => [...String(n)].reduce((sum, c) => sum + WIDE[Number(c)], 0);
 
 /* ------------------------------------------------------------------ earned */
 

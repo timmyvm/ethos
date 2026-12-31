@@ -415,6 +415,21 @@ describe("the page", () => {
     expect(draw(false)).not.toContain("data-across");
     const look = readFileSync("app/look/games.css", "utf8");
     expect(look).toMatch(/\.game-keys > :is\(\[data-across\], \[data-error-line\]\) \{ grid-column: 1 \/ -1; \}/);
+    /* and two beside each other end on one line: the ones in a box of their own were a lip taller */
+    expect(look).toMatch(/\.game-keys > div > \.pk \{ height: calc\(100% - var\(--depth\)\); \}/);
+  });
+  it("has their best score in gold on one that can be played, as a best is everywhere, and in grey on one that is shut", () => {
+    const look = readFileSync("app/look/games.css", "utf8");
+    expect(look).toMatch(/\n\.pk-best > \.fig \{ color: #ffd062; \}/);
+    expect(look).toMatch(/\[aria-disabled="true"\] \.pk-best > :is\(\.fig, \.cap\) \{ color: var\(--ink-2\); \}/);
+  });
+  /* The tabs cut "clock is green" in two on a phone of 430, and the games' names on an iPhone 11. It was measured on 23 sizes of phone (31 Dec), and on none of them do they cut a line now. Here is who gives way, and that it is never by more than a line. */
+  it("ends its first screen on a whole line: the poster gives way by what one line needs, and no picture on a tile does", () => {
+    const look = readFileSync("app/look/games.css", "utf8");
+    expect(look).toMatch(/\.boss-key:not\(\.pk\) \{ --him: calc\(53cqw - var\(--give, 0px\)\);[^}]*--room: calc\(38\.830cqw \+ 22px - var\(--give, 0px\)\);/);
+    const gives = [...look.matchAll(/--give: calc\((.*)\);/g)].map((m) => [...m[1].matchAll(/min\(([\d.]+)px - var\(--at\), 99 \* \(var\(--at\) - ([\d.]+)px\)\)/g)].map(([, foot, top]) => Number(foot) - Number(top)));
+    expect(gives.map((g) => g.length)).toEqual([3, 3]);
+    for (const most of gives.flat()) { expect(most).toBeGreaterThan(0); expect(most).toBeLessThanOrEqual(20); }
   });
   it("has each of them in the sleeve of its own room, in the colour its wall is", () => {
     const walls = readFileSync("app/globals.css", "utf8") + ["index", "Door", "Glass", "Panel"].map((f) => { try { return readFileSync(`components/rep/sets/${f}.tsx`, "utf8"); } catch { return ""; } }).join("") + readFileSync("lib/game-sets.ts", "utf8");

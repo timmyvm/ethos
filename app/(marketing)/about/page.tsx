@@ -1,19 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { MarketingBack, MarketingLink, StrangerOnly } from "@/components/MarketingBack";
 import { KeyLink } from "@/components/press/Key";
 import { Line } from "@/components/press/Line";
 import { Caught, Opening, PITCHED } from "@/components/press/Pitch";
-import { Wordmark } from "@/components/press/brand";
-import { LESSONS } from "@/content/lessons";
-import { FREE_DAYS } from "@/lib/allowance-copy";
-import { HOSTILE_FREE_ROUNDS } from "@/lib/hostile";
-import { DAILY_GRANT } from "@/lib/metering";
+import { Wordmark } from "@/components/press/Wordmark";
 import { OG_BASE } from "@/lib/og";
 import { PER_RECORD } from "@/lib/record";
 import { Plans } from "./Plans";
-import { Record, Tail, Voice } from "./Shown";
+import { Plays } from "./Plays";
+import { Boss, Counts, Figures, Minute, Record, Rooms, Tail } from "./Shown";
 
 export const metadata: Metadata = {
   title: "Ethos: speaking practice that counts your ums",
@@ -25,15 +22,13 @@ export const metadata: Metadata = {
   },
 };
 
-/** What each plan gives, row for row, every figure from the code that keeps it (lib/metering.ts, lib/hostile.ts, lib/games.ts, app/boss, app/history). */
-const PLANS: readonly [what: string, free: string, premium: string][] = [
-  ["Lessons", `All ${LESSONS.length}`, `All ${LESSONS.length}`],
-  ["Recordings scored", `${DAILY_GRANT} a day`, "Every one"],
-  ["Your Log", `Last ${FREE_DAYS}\u00a0days, and\u00a0day\u00a01`, "All of it"],
-  ["Interrupted", "Any time", "Any time"],
-  ["Hostile Q&A", `${HOSTILE_FREE_ROUNDS} rounds a day`, "More rounds"],
-  ["Speed rush, Interview", "1 round a day", "Any time"],
-  ["Weekly boss", "Once a week", "Any topic, any\u00a0time"],
+/** What Premium adds to each of the things under "What you get", where there is a Premium to have (lib/metering.ts, app/history, lib/hostile.ts, lib/games.ts, app/boss). */
+const ADDS: readonly (readonly [what: string, premium: string])[] = [
+  ["Recordings scored", "Every one"],
+  ["Your Log", "All of it"],
+  ["Hostile Q&A", "More rounds"],
+  ["Speed rush, Interview", "Any time"],
+  ["Weekly boss", "Any topic, any\u00a0time"],
 ];
 
 /** Past the landing, which has said this sentence already, to the first thing he says (app/welcome/FirstRun.tsx). */
@@ -44,15 +39,15 @@ const FOOT_LINK = "inline-flex min-h-11 items-center text-link text-ink-2";
 /**
  * About: what a stranger reads first, and a row in Settings, Help.
  *
- * It is made of the app. The sentence at the top is the landing's (Pitch), and
- * under it are the three things that are only Ethos's, each shown doing what it
- * does and said in a line. Then what you get, and one key, which is at the top
- * and again at the foot.
+ * It is made of the app (./Shown.tsx). The sentence at the top is the landing's (Pitch), and under it
+ * are the three things that are only Ethos's, each said in a line and shown as the app shows it: the
+ * minute as the score's booth, the recording as the record on Today, the days as the tail on You. Then
+ * what you get, which is the games as their rooms, the boss as his poster and the rest as figures. It
+ * ends on the fourth um and a row of dots, and one key, which is at the top and again at the foot.
  *
- * Every word of it is in what the server sends. What moves is the stylesheet's
- * (the sentence) or arrives when it is scrolled to (Shown.tsx). On a wide window
- * it leaves the app's column (`data-wide`, app/globals.css): words at the left on
- * one edge, what they are about beside them.
+ * Every word of it is in what the server sends, and so is every picture, finished. What moves is the
+ * stylesheet's: the sentence at once, and each picture as it is met (./Plays.tsx). On a wide window it
+ * leaves the app's column (`data-wide`, app/globals.css), and how it is laid out is app/look/front.css.
  */
 export default function About() {
   /* A stranger's top row, and what the server sends everybody. From Settings, MarketingBack puts the way back in its place once the page has read `?from`. */
@@ -69,40 +64,35 @@ export default function About() {
       <Opening>Speaking practice that counts your ums.</Opening>
       <StrangerOnly><KeyLink href={START} className="about-go">Get started</KeyLink></StrangerOnly>
 
-      <section className="about-part">
-        <div>
-          <h2 className="about-title">A minute is a line</h2>
-          <p className="tip mt-2">The dots are a minute nobody’s said yet. Talk and they stand up. Every um gets a number.</p>
-        </div>
-        <Voice />
-      </section>
+      <Plays className="about-part about-minute">
+        <Says title="A minute is a line">Talk, and the dots stand up. Where you pause they stay down, and every um gets a number.</Says>
+        <Minute />
+        <Counts />
+      </Plays>
 
-      <section className="about-part">
-        <div>
-          <h2 className="about-title">A recording is a groove</h2>
-          <p className="tip mt-2">It breaks where you paused, with a white mark for every um. {PER_RECORD} fill a record, and then it goes gold.</p>
-        </div>
-        <Record />
-      </section>
+      <div className="about-two">
+        <Plays className="about-part">
+          <Says title="A recording is a groove">It breaks where you paused, with a white mark for every um. {PER_RECORD} fill a record, and then it goes gold.</Says>
+          <Record />
+        </Plays>
+        <Plays className="about-part">
+          <Says title="A day is a stripe">Demos is the red panda. Every day in a row adds a gold stripe to his tail, and every four weeks are woven into one band.</Says>
+          <Tail />
+        </Plays>
+      </div>
 
-      <section className="about-part">
-        <div>
-          <h2 className="about-title">A day is a stripe</h2>
-          <p className="tip mt-2">This is Demos. Every day in a row adds a gold stripe to his tail. After 12 it won’t fit beside him.</p>
-        </div>
-        <Tail />
-      </section>
-
-      <Plans rows={PLANS} />
+      <Plans adds={ADDS}><Figures /><Boss /><Rooms /></Plans>
 
       <StrangerOnly>
-        <section className="about-turn">
-          <h2 className="pitch about-title"><Caught n={PITCHED + 1}>Um,</Caught> your turn</h2>
-          {/* a minute nobody has said yet */}
-          <div className="about-dots"><Line to={0} height={26} className="about-line" /><div className="ends" aria-hidden="true"><span>0:00</span><span>1:00</span></div></div>
+        <Plays className="about-turn">
+          <div className="about-next booth" data-dark="">
+            <h2 className="pitch"><Caught n={PITCHED + 1}>Um,</Caught> your turn</h2>
+            {/* a minute nobody has said yet */}
+            <div aria-hidden="true"><Line to={0} height="var(--dot)" className="about-line" /><div className="ends" data-met=""><span>0:00</span><span>1:00</span></div></div>
+          </div>
           {/* The same key as the one at the top, again where the page ends. */}
           <div data-press-ok="the page's one key, again at its foot"><KeyLink href={START} className="about-go">Get started</KeyLink></div>
-        </section>
+        </Plays>
       </StrangerOnly>
 
       <footer className="about-foot">
@@ -116,3 +106,5 @@ export default function About() {
     </main>
   );
 }
+
+const Says = ({ title, children }: { title: string; children: ReactNode }) => <div><h2 className="about-title">{title}</h2><p className="tip">{children}</p></div>;

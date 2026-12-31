@@ -85,7 +85,8 @@ describe("the colours", () => {
   /* in dark, what somebody had got right was the dullest thing on the line, beside the orange of what they had only said. (The tick on a lesson that is done is grey: done is not better than before, and green is for that.) */
   it("what was won is in the green words have, which is the brighter one in dark", () => {
     for (const rule of [".say-verdict[data-good] {", ".say-pair > b { color", ".say-word {"]) expect(blockOf(rule), rule).toContain("var(--good-ink)");
-    expect(code("components/ComparisonCard.tsx")).toMatch(/r\.better \? "var\(--good-ink\)" : "var\(--ink\)"/);
+    /* how far a number has come since day 1, on a skill's sheet and on Since day one (components/press/SoFar.tsx) */
+    expect(readFileSync(path.join(ROOT, "app/look/lessons.css"), "utf8")).toMatch(/\.so-far-top > \.fig\[data-gain\] \{[^}]*color: var\(--good-ink\)/);
     expect(ratio(DARK["good-ink"], DARK.ground)).toBeGreaterThan(ratio(DARK.go, DARK.ground));
   });
   /* "some buttons looks shit if as the accent colour" (Timothy, 24 Dec). The words on them were a second, darker orange, because the real one cannot be read that small: a rust beside every orange key, and beside the red of Delete */
@@ -172,8 +173,10 @@ it("on a computer the tabs are a rail down the left, the page has the whole heig
   /* a page is in the middle of what the rail leaves, and there is room for it beside the narrowest */
   expect(desk).toMatch(/:root:has\(> body > nav\.tabs\):not\(:has\(\.flow\[data-look="auth"\], \.whole-page\[data-no-tabs\]\)\) \{ --beside: var\(--rail\); \}\s*body > div:has\(> \.swipe-root\) \{ max-width: none; margin-inline: var\(--beside\) 0; \}/);
   expect(900 - 232 - 430).toBeGreaterThanOrEqual(64);
-  expect(1000 - 232 - 500).toBeGreaterThanOrEqual(64);
-  expect(desk).toMatch(/@media \(min-width: 1000px\) and \(min-height: 820px\) \{ :root \{ --app: 500px; \} \}/);
+  expect(1000 - 232 - 560).toBeGreaterThanOrEqual(64);
+  expect(desk).toMatch(/@media \(min-width: 1000px\) and \(min-height: 700px\) \{ :root \{ --app: 560px; \} \}/);
+  /* and an iPad held upright, which has the phone's bar and no rail, has as much of its own width: not a phone's column in the middle of it */
+  expect(css).toMatch(/@media \(min-width: 700px\) and \(max-width: 899\.98px\) and \(min-height: 700px\) \{\s*:root \{ --app: 600px; \}/);
 });
 
 /* "Each page is a phone-wide strip with white on both sides. I'd think the laptop version was left for later" (a judge, 25 Dec). scripts/check-computer.mjs `halves` measures it. */
@@ -182,8 +185,10 @@ it("from 1080 wide the tabs and the Shop are two halves of all the room beside t
   expect(wide).toMatch(/^@media \(min-width: 1080px\) \{\s*:root \{ --app: 560px; --room: min\(1096px, 100vw - var\(--rail\) - 64px\); \}/);
   /* a dialog is not as wide as a page */
   expect(wide).toMatch(/\.sheet-scrim \{ --app: 500px; \}/);
-  /* On the narrowest there is, what is left beside 400 of words is still a record nobody has to look for. A laptop of 1366 with everything on it a quarter bigger is 1092. */
-  expect(1080 - 232 - 64 - 400 - 56).toBeGreaterThanOrEqual(320);
+  /* On the narrowest there is, what is left beside 400 of words is still a record nobody has to look for. A laptop of 1366 with everything on it a quarter bigger is 1092, and an iPad on its side is 1080 to 1210: beside 232 of rail that was 328, less than a phone has, so up to 1240 the rail is its four pictures, with their names still in them. */
+  expect(css).toMatch(/@media \(min-width: 1080px\) and \(max-width: 1239\.98px\) \{\s*:root \{ --rail: 76px; \}/);
+  expect(css).toMatch(/\.tab small, \.tab\[data-lit\] small \{ position: absolute; [^}]*opacity: 0; pointer-events: none; \}\s*\.tab:focus-visible small \{ opacity: 1; \}/);
+  for (const [window, rail] of [[1080, 76], [1240, 232]]) expect(window - rail - 64 - 400 - 56).toBeGreaterThanOrEqual(480);
   for (const halves of [/\.today \{[^}]*grid-template: [^}]* \/ 400px calc\(var\(--room\) - 456px\); column-gap: 56px;/, /main\[data-page="games"\] \{[^}]*grid-template-columns: 400px minmax\(0, 1fr\); column-gap: 56px;/, /\.log-page:has\(\.log-top\) \{[^}]*grid-template-columns: min\(440px, 45%\) minmax\(0, 1fr\); column-gap: 56px;/, /\.you-halves \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); column-gap: 56px;/, /\.shop > \.shop-try \{[^}]*var\(--glass\) minmax\(0, 1fr\); column-gap: 56px;/]) expect(wide).toMatch(halves);
   expect(css).toMatch(/main\[data-stored\]\) \{ --wide: var\(--room\); --app: var\(--room\); \}/);
   /* and the recorder's is as wide, booth and all: that is said with the rest of how the booth looks */
@@ -226,6 +231,21 @@ it("the second half of a double tap is never a press on the page that came", () 
     expect(src, f).toMatch(new RegExp(`\\b${name}\\(e\\)`));
   }
   expect(code("components/Nav.tsx")).toMatch(/useSecondTap\(!hidden\)/);
+});
+
+/* On an iPad and on a laptop a line, his office and what is earned stopped at the sides of a column, in the middle of a white page: "a phone left lying there" (the review of 31 Dec). */
+it("what runs off the sides of a phone runs off the sides of the window on anything wider", () => {
+  const look = (file: string) => strip(readFileSync(path.join(ROOT, file), "utf8"));
+  /* the rule under a page's bar and over its foot, what he stands on, and the one under what scrolls */
+  expect(css).toMatch(/@media \(min-width: 481px\) and \(max-width: 899\.98px\) \{\s*body > div:has\(> \.swipe-root\) \{ max-width: none; \}/);
+  expect(css).toMatch(/@media \(min-width: 481px\) \{\s*\.screen-bar\[data-edge\], \[data-footer-shelf\] \{ border-color: transparent !important; \}/);
+  expect(css).toMatch(/\.flow-stands:has\(> \.flow-stands-words\[data-under\]\)::before \{[^}]*margin: -1px calc\(50% - 50vw\) 0;/);
+  expect(look("app/look/say.css")).toMatch(/\.say-foot\[data-under\]::before \{ left: -100vw; right: -100vw; \}/);
+  /* the pen game's office, which is drawn as far as that only where there is somewhere to see it from */
+  expect(look("app/look/say.css")).toMatch(/@media \(min-width: 481px\) \{\s*\.flow\.room \{ overflow: visible clip; \}[^@]*\.room:not\(\[data-stage="door"\]\) \.room-window \{ left: calc\(50% - 50vw\); right: calc\(50% - 50vw\); \}/);
+  expect(look("components/room/art/room.module.css")).toMatch(/\.wide \{\s*display: none;\s*\}\s*@media \(min-width: 481px\) \{\s*\.wide \{\s*display: inline;/);
+  /* and a shelf that goes on past the edge of a phone turns where there is none */
+  expect(look("app/look/you.css")).toMatch(/@media \(min-width: 481px\) \{\s*\.you-shelf \{ flex-wrap: wrap;/);
 });
 
 /* The column was 430, the biggest iPhone there was. A Pro Max is 440 now, and had a strip of page down each side of it. */

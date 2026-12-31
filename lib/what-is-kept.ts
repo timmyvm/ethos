@@ -73,7 +73,7 @@ export const ON_PHONE: readonly OnPhone[] = [
   /* ------------------------------------------- what an open is drawn from first */
   { at: "ethos.held", where: "phone", what: "dates, stars, numbers, where each pause and um fell, the name and the plan", goes: { signOut: "all", recording: "all", recordings: "all" }, says: "A copy of your numbers" },
   /* what was won stays won: one recording deleted takes neither the date nor the number with it, and everything else that was counted (lib/kept-count.ts `countAgain`) */
-  { at: "ethos.count", where: "phone", what: "what is earned, on which recording, and every number each skill has had", goes: { signOut: "all", recordings: "all" }, says: "A copy of your numbers" },
+  { at: "ethos.count", where: "phone", what: "what is earned, on which recording, every number each skill has had, and whether there is a score of the boss's to beat", goes: { signOut: "all", recordings: "all" }, says: "A copy of your numbers" },
   { at: "ethos.scored.left", where: "phone", what: "scored recordings left today", goes: SIGNED_OUT, says: "A copy of your numbers" },
   /* neither way to delete touches it: it is what deleting one leaves, so that a free round is not had twice (lib/spent.ts) */
   { at: "ethos.spent", where: "phone", what: "which round a deleted recording was, and when, for a week", goes: SIGNED_OUT, says: "A copy of your numbers" },

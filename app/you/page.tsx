@@ -16,6 +16,7 @@ import { PlanNews, PlanRow, PlanSheets, useYourPlan } from "@/components/you/Pla
 import { Tail } from "@/components/you/Tail";
 import { useYou } from "@/components/you/useYou";
 import { Gear, KeepIt, Name, NameSheet, Since, Unsigned, Who } from "@/components/you/Who";
+import { resting } from "@/lib/account-gate";
 import type { Achievement } from "@/lib/achievements";
 import { practiseHref, type SkillKey } from "@/lib/trait-sheet";
 import { bestScore, coinsHeld, figSize, recordingsHeld, type Held } from "@/lib/you";
@@ -37,7 +38,8 @@ type Sheet = { is: "name" } | { is: "tail" } | { is: "lessons" } | { is: "skill"
  *
  * The page is the same from the first day: before anybody has talked the booth says what puts
  * the first stripe on, he is asleep in it on the one key that changes that, and the skills
- * are names and dots. What did not load keeps its place, and one line under his tail says so.
+ * are names and dots. What did not load keeps its place, and one line says so: in his tail's
+ * booth where the days are what is missing, and under it where they are not.
  */
 export default function YouPage() {
   const you = useYou();
@@ -51,10 +53,11 @@ export default function YouPage() {
 
   const none = life?.recordings === 0;
   const nobodys = you.guest === true && !!life && !none;
+  const needs = !nobodys ? null : you.asked ? "Open the link" : "Sign up";
   const wayTo = (a: Achievement) => practiseHref(a.skill ?? life!.next.skill, life!, you.spine!, you.pool);
   const earned = Array.isArray(you.badges) ? you.badges : null;
-  /* their best score: not read yet is dots, and one who has no score yet has no pane for it */
-  const best = you.spine ? bestScore(you.spine) : undefined;
+  /* their best score: not read yet is dots, and one who has no score yet has no pane for it. Nor has the visit in which the support line came up: the best may be of that recording, and gold says well done (lib/resting-visit.test.ts) */
+  const best = resting() ? null : you.spine ? bestScore(you.spine) : undefined;
   const made = you.spine ? recordingsHeld(you.spine) : null;
   /* the coins are paid from the recordings, so with those unread they are not known either */
   const coins = typeof you.coins === "number" ? coinsHeld(you.coins) : null;
@@ -76,8 +79,9 @@ export default function YouPage() {
 
       {/* his tail, and beside it on a computer what they have built */}
       <div className="you-top">
-        <Tail run={you.tail} failed={you.nothing} first={none ? <KeyLink href="/">Talk for a minute</KeyLink> : null} onOpen={() => setSheet({ is: "tail" })} />
-        {you.missing ? <ErrorLine className="mt-3" onRetry={you.retry}>Some of this didn’t load.</ErrorLine> : null}
+        <Tail run={you.tail} failed={you.nothing} onRetry={you.retry} first={none ? <KeyLink href="/">Talk for a minute</KeyLink> : null} needs={needs} onOpen={() => setSheet({ is: "tail" })} />
+        {/* what the booth says itself is not said again under it */}
+        {you.missing && !you.nothing ? <ErrorLine className="mt-3" onRetry={you.retry}>Some of this didn’t load.</ErrorLine> : null}
 
         {/* what they have built, held: no number here is anywhere else on the page */}
         {none ? null : (
@@ -106,7 +110,7 @@ export default function YouPage() {
 
       {avatar.sheet}
       {sheet?.is === "name" ? <NameSheet name={you.name} onSave={you.rename} onClose={shut} /> : null}
-      {sheet?.is === "tail" && you.tail ? <TailSheet run={you.tail} from="you" onClose={shut} /> : null}
+      {sheet?.is === "tail" && you.tail ? <TailSheet run={you.tail} from="you" needs={needs} onClose={shut} /> : null}
       {sheet?.is === "lessons" && life ? <LessonsSheet life={life} from="you" onClose={shut} /> : null}
       {sheet?.is === "skill" ? <SkillSheet skill={sheet.key} you={you} onClose={shut} /> : null}
       {sheet?.is === "earned" && earned ? <EarnedSheet all={earned} one={sheet.one} here={(rep) => !!you.spine?.some((r) => r.id === rep)} wayTo={wayTo} onOne={(a) => setSheet({ is: "earned", one: a.id })} onAll={() => setSheet({ is: "earned", one: null })} onClose={shut} /> : null}

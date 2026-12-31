@@ -742,11 +742,11 @@ body {
   .shelf:not(.on-key) > .key:only-child, [data-shelf] > .key { will-change: transform; }
   .shelf[data-ruled] { border-color: var(--edge); }
   /* what is on it goes, and the key stays down where it is */
-  .flow[data-going] > :not(.shelf, .tabs) { opacity: 0; transition: opacity 170ms ease-out; }
-  /* but for what the next one has as well, him or their record: `leaveStep` (components/press/carry.ts) lets go of everything round it */
+  .flow[data-going] > :not(.shelf, .tabs) { opacity: 0; transition: opacity var(--goes-ms, 170ms) ease-out; }
+  /* but for what the next one has as well, its booth, him or their record: `leaveStep` (components/press/carry.ts) lets go of everything else on it */
   .flow[data-going] > [data-stays] { opacity: 1; }
   /* nor any key under the first */
-  .flow[data-going] > .shelf > .key + .key { opacity: 0; transition: opacity 170ms ease-out; }
+  .flow[data-going] > .shelf > .key + .key { opacity: 0; transition: opacity var(--goes-ms, 170ms) ease-out; }
   /* Demos on the stage of a walk (components/press/Walk.tsx), which puts him where he goes. He stands on the key in front of it and goes down and comes up with it. Where there is something to answer he is laid out leaning on that, behind it, and the first run and a skill do not draw him there on a phone (app/look/front.css, app/look/lessons.css). */
   .walk-him { --goes: transform 560ms cubic-bezier(0.5, 0, 0.18, 1); position: absolute; left: 0; top: 0; z-index: 0; transform-origin: 0 0; pointer-events: none; transition: var(--goes), translate var(--let-go-ms) var(--let-go), z-index 0s 560ms; }
   .walk-him[data-place="key"] { z-index: 2; transition: var(--goes), translate var(--let-go-ms) var(--let-go); }
@@ -801,8 +801,8 @@ body {
 @keyframes slide-out-back { to { transform: translateX(130px); opacity: 0; } }
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
 
-/* Motion off, by the phone's setting, by ours, or because the phone is a small one: everything lands where it was going, at once. A key still goes down and comes up. */
-:root[data-motion="reduce"] *, :root[data-motion="reduce"] *::before, :root[data-motion="reduce"] *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; transition-delay: 0ms !important; }
+/* Motion off, by the phone's setting, by ours, or because the phone is a small one: everything lands where it was going, at once. A key still goes down and comes up. What there is of an animation is over before its first frame, or that one is drawn with nothing on it. */
+:root[data-motion="reduce"] *, :root[data-motion="reduce"] *::before, :root[data-motion="reduce"] *::after { animation-duration: 1ms !important; animation-delay: -1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; transition-delay: 0ms !important; }
 
 /* Focus: found on any ground, and off for the tap that already told you where you are. */
 /* 3 wide in ink and 3 clear of the thing, everywhere: orange is for what is pressed, and where the keyboard is was the same drawing as where they are. */
@@ -1250,20 +1250,6 @@ body {
   .topic-list { flex: 1; min-height: 0; margin: 8px calc(var(--gutter) * -1) 0; padding: 0 var(--gutter) calc(16px + var(--safe-b)); overflow-y: auto; overscroll-behavior: contain; }
   .topic-group { position: sticky; top: 0; z-index: 1; margin: 0 calc(var(--gutter) * -1); padding: 14px var(--gutter) 6px; background: var(--ground); font: 700 20px/26px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; }
 
-  /* the reading: the clock on it, his points as a list, and him on the key. It has the names of the recorder's own column, and none of its looks */
-  .boss-reads.minute.shelf { border: 0; container-type: normal; }
-  .read-clock { min-width: 74px; font: 700 18px/24px var(--font-digits, sans-serif), var(--font-lexend); letter-spacing: -0.005em; text-align: right; color: var(--ink-2); }
-  .read-clock[data-late] { font-size: 34px; line-height: 44px; color: var(--bad-ink); }
-  /* on the narrowest phone the row of dots has no more to give, so the clock does */
-  @media (max-width: 350px) { .read-clock { min-width: 62px; } .read-clock[data-late] { font-size: 28px; } }
-  .facts { display: grid; gap: 14px; margin-top: min(14px, 1.6cqh); font: 400 20px/28px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.003em; }
-  /* Each is cut by its own box, so nothing of it reaches below the list as it comes: the mark of a last fact one line long did, by 8, while how big they can all be was being measured (app/boss/page.tsx), and they were all set at the smallest over a room with nobody small in it. */
-  .facts > li { position: relative; padding-left: 22px; overflow: hidden; text-wrap: pretty; }
-  .facts > li > i { position: absolute; left: 1px; top: calc(0.5lh - 4.5px); width: 9px; height: 9px; border-radius: 50%; background: var(--ink); }
-  .boss-reads[data-step="1"] .facts { gap: 12px; font-size: 18px; line-height: 25px; }
-  .boss-reads[data-step="2"] .facts { gap: 9px; font-size: 17px; line-height: 23px; }
-  .boss-reads[data-step="3"] .facts { gap: 7px; font-size: 16px; line-height: 21px; }
-  .boss-reads .stands-him { width: min(129px, (100cqh - 12px) * 0.977); }
   /* how it went (components/games/BossRound.tsx): the verdict, what was left out and then what they had, and the row of his points at the foot */
   .bout { display: flex; flex: 1; flex-direction: column; min-height: 0; padding-inline: var(--gutter); }
   .bout > .round-title { min-height: 37px; margin-top: min(14px, 1.6cqh); }
@@ -1416,8 +1402,6 @@ body {
 .flow[data-step] > .shelf > .key[data-tone="quiet"] { animation: fade-in 170ms ease-out 80ms backwards; }
 /* he was in the picture, and has walked out of it */
 .walk-scene[data-out] > .walk-picture .demos { visibility: hidden; }
-/* The edge he leans on may be a line lower on the next page: he and his paw go there together, and are never let go of. */
-.walk-him[data-leans] { --goes: transform 240ms var(--move); }
 
 /* What he says on the walk (components/press/Walk.tsx). All he might say to an answer is laid under it, unseen, so there is room for the longest of it before there is an answer, and nothing under it ever moves. */
 .walk-says { pointer-events: none; }
@@ -1426,7 +1410,7 @@ body {
 .walk-room { display: grid; visibility: hidden; }
 .walk-now { position: relative; }
 /* his words keep to their side of him, and the grey line over them is over his ears */
-.walk-says .bub[data-bare] { margin-right: var(--beside, 0px); }
+.walk-says .bub[data-bare] { margin-right: var(--his-side, 0px); }
 .walk-says .bub[data-bare][data-tail="left"] { font-size: min(24px, 6.2cqw, 3.2cqh); }
 .walk-asked { padding-bottom: 4px; font: 400 15px/21px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); text-wrap: balance; }
 /* The question draws in to that line, and his answer comes in under it. */
@@ -1529,9 +1513,10 @@ body {
 /* what comes up at the foot of it: your turn, and then Demos. The app's own ground under the app's one line, never a sheet of glass. */
 .room-panel { position: absolute; inset: auto 0 0; z-index: 2; padding: min(20px, 2.4cqh) var(--gutter) calc(16px + var(--safe-b)); border-top: 1px solid var(--edge); background: var(--ground); color: var(--ink); animation: room-up var(--move-ms) var(--move) both; }
 .room-panel[data-out] { animation: room-down 200ms ease-in both; }
-/* the card of it, on its way to being the picture of it: the violet square grows, and what is in the room and round it comes as it lands */
-.room .room-bar, .room-window > * { transition: opacity 180ms ease-out; }
-:root[data-crossing="cover"] .room :is(.room-bar, .room-door, .room-foot), :root[data-crossing="cover"] .room-window > * { opacity: 0; transition: none; }
+/* The tile of it, on its way to being the picture of it (components/press/carry.ts): the violet wall grows, and he is in it, and the words round it, as it lands. His pen is the tile's, which goes to where it lies here, so until then there is none of his own. */
+:root[data-crossing="cover"] .room-window > * { animation: comes 160ms linear 160ms backwards; }
+:root[data-crossing="cover"] .room-window [data-lands] { visibility: hidden; }
+:root[data-crossing="cover"] .room :is(.room-bar, .room-door, .room-foot) { animation: comes 120ms linear 200ms backwards; }
 
 @keyframes room-up { from { transform: translateY(calc(100% + 140px)); } }
 @keyframes room-down { to { transform: translateY(100%); } }
@@ -1588,7 +1573,7 @@ body {
   .me .picture-coin { --coin: clamp(84px, 112px + (100dvh - 852px) * 0.55, 160px) !important; }
   .me-named { position: relative; flex: 1; min-width: 0; container-type: inline-size; }
   .me-heading { position: absolute; inset: 0; opacity: 0; pointer-events: none; overflow: hidden; }
-  .me-name { position: relative; display: grid; padding-bottom: 5px; border-bottom: 1px solid transparent; font: 800 clamp(20px, calc((100cqw - 28px) / (var(--w, 1) * 0.64)), 30px)/1.24 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; overflow-wrap: anywhere; cursor: text; transition: border-color 120ms; }
+  .me-name { position: relative; display: grid; padding-block: 6px 5px; border-bottom: 1px solid transparent; font: 800 clamp(20px, calc((100cqw - 28px) / (var(--w, 1) * 0.64)), 30px)/1.24 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; overflow-wrap: anywhere; cursor: text; transition: border-color 120ms; }
   .me-name[data-writing] { border-color: var(--ink); }
   .me-name > :is(span:not(.sr-only), textarea) { grid-area: 1 / 1; }
   .me-name > span:not(.sr-only) { min-height: 1.24em; padding-right: 28px; }
@@ -1598,7 +1583,8 @@ body {
   .me-name[data-writing] > span > svg { opacity: 0; }
   .me-name > textarea { width: 100%; height: 100%; padding: 0 28px 0 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; overflow-wrap: anywhere; resize: none; outline: none; overflow: hidden; caret-color: var(--ink); -webkit-appearance: none; }
   .me-name > textarea::placeholder { color: var(--ink-3); opacity: 1; }
-  .me-line { min-height: 21px; margin-top: 7px; font: 400 15px/21px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); text-wrap: pretty; }
+  /* what came of it hangs under the name, and one line of it takes no room: so the name is at the middle of their picture, and does not move as it is said */
+  .me-line { min-height: 21px; margin: 7px 0 -28px; font: 400 15px/21px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); text-wrap: pretty; }
   .me-line[data-wrong] { color: var(--bad-ink); }
   .me-line .text-link { font-size: 15px; line-height: 21px; }
   .me-saved { display: inline-flex; align-items: center; gap: 7px; font-weight: 700; color: var(--good-ink); }
@@ -1618,7 +1604,7 @@ body {
   .looks-one { display: grid; gap: 8px; text-align: center; }
   .looks-one > span { margin-inline: -6px; }
   /* as tall as a phone is, for as wide as it is, and never so tall that the rows under them are off the page */
-  .looks-page { display: block; width: 100%; height: auto; max-height: 30dvh; border-radius: 8px; box-shadow: 0 0 0 2px var(--edge); }
+  .looks-page { display: block; justify-self: center; width: min(100%, 30dvh * 96 / 168); height: auto; border-radius: 8px; box-shadow: 0 0 0 2px var(--edge); }
 
   /* a field that has not been read, or could not be */
   .field:disabled { color: var(--off-ink); -webkit-text-fill-color: currentColor; opacity: 1; }
@@ -1638,46 +1624,12 @@ body {
   @media (max-width: 899px) { :is(.about, .legal) { max-width: 430px; margin-inline: auto; } }
 }
 
-.about { --tall: 104px; padding: calc(var(--safe-t) + 8px) var(--gutter) max(40px, var(--safe-b)); }
+.about { padding: calc(var(--safe-t) + 8px) var(--gutter) max(40px, var(--safe-b)); }
 /* from Settings it has their bar, which has the room for the notch in it */
 .about:has(> .screen-bar) { padding-top: 28px; }
 /* the landing's opening, on the page's first floor: the booth, him on its foot and what Ethos is are the look's (app/look/front.css) */
 .about .about-go { margin-top: 14px; }
 
-.about-part { display: grid; gap: 24px; margin-top: 76px; }
-.about-part .tip { text-wrap: balance; }
-.about-title { font: 700 27px/1.24 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; text-wrap: balance; }
-.about-voice { padding-top: 24px; }
-.about-line { --dot: 5px; }
-/* the first one stands over his head, and he gets out of its way as it comes down */
-.about-record { position: relative; }
-.about-first { margin-bottom: -30px; }
-.about-record > .rc-deck { height: calc((min(100vw, var(--app)) - 48px) * 1.22 + 14px); }
-/* the gold, going once round it from the needle */
-.about-gilt { position: absolute; inset: 0; clip-path: circle(47%); -webkit-mask: conic-gradient(from 100deg, #000 calc(var(--gilt) * 1turn), transparent 0); mask: conic-gradient(from 100deg, #000 calc(var(--gilt) * 1turn), transparent 0); animation: about-gilt 900ms cubic-bezier(0.45, 0.05, 0.35, 1) both; }
-@property --gilt { syntax: "<number>"; inherits: false; initial-value: 1; }
-@keyframes about-gilt { from { --gilt: 0; } to { --gilt: 1; } }
-.about-tail { --him: 150px; --big: 132px; position: relative; height: 430px; }
-.about-him-stands { position: absolute; left: 0; bottom: calc(var(--him) * -0.048); width: var(--him); z-index: 1; }
-.about-tail > .bare { left: calc(var(--gutter) * -1); right: calc(var(--gutter) * -1); }
-
-.about-plans { width: 100%; border-collapse: collapse; font: 400 15px/21px var(--font-lexend), system-ui, sans-serif; }
-.about-plans :is(th, td) { width: 33%; padding: 11px 0 11px 10px; text-align: left; vertical-align: top; }
-.about-plans :is(th, td):first-child { width: 34%; padding-left: 0; }
-.about-plans thead th { font-weight: 700; font-size: 19px; }
-.about-plans tbody th { font-weight: 600; }
-.about-plans tbody td { color: var(--ink-2); }
-/* one plan, and nothing beside it: the name of a thing at the left, and how much of it at the right */
-.about-plans:not([data-sells]) :is(th, td) { width: 50%; padding-block: 12px; border-bottom: 1px solid var(--edge); font-size: 17px; line-height: 24px; }
-.about-plans:not([data-sells]) td { text-align: right; }
-.about-plans:not([data-sells]) tr:last-child > * { border-bottom: 0; }
-.about-price { min-height: 75px; margin-top: 14px; }
-
-.about-turn { margin-top: 84px; }
-.about-dots { margin-top: 24px; }
-/* a fourth um, caught like the three at the top (components/press/Pitch.tsx) */
-.about-turn .about-title { line-height: 1.42; }
-.about-turn mark { margin: 0 10px 0 0; }
 .about-foot { margin-top: 64px; }
 
 /* Privacy and Terms: the first screen is what is on the page, and then the page */
@@ -1705,33 +1657,8 @@ body {
 .keycap { display: inline-flex; min-width: 26px; height: 26px; flex: none; align-items: center; justify-content: center; border: 1px solid var(--edge); border-radius: 7px; padding: 0 6px; color: var(--ink-2); font: 700 13px/1 var(--font-lexend), system-ui, sans-serif; white-space: nowrap; }
 
 @media (min-width: 900px) {
-  .about { --tall: 176px; max-width: 1120px; margin-inline: auto; padding: 28px 40px 72px; }
-  .about .about-go { width: 340px; margin-top: 24px; }
-  .about-part { grid-template-columns: minmax(0, 380px) minmax(0, 1fr); gap: 88px; align-items: center; margin-top: 132px; }
-  .about-title { font-size: 38px; }
-  .about-turn mark { padding-inline: 0.2em; border-radius: 0.22em; }
-  .about-turn mark > b { right: -13px; width: 26px; height: 26px; font-size: 15px; line-height: 26px; }
-  /* the same line, at the size of the window it is in */
-  .about-line { --dot: 8px !important; }
-  .about-first { max-width: 440px; margin-inline: auto; }
-  .about-record > .rc-deck { height: 540px; }
-  .about-tail { --him: 210px; --big: 190px; height: 560px; }
-  .about-tail > .bare { left: 0; right: 0; }
-  .about-plans { font-size: 17px; line-height: 24px; }
-  .about-plans :is(th, td) { width: 30%; }
-  .about-plans :is(th, td):first-child { width: 40%; }
-  .about-price { min-height: 52px; }
-  .about-turn { display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 1fr); column-gap: 88px; align-items: end; margin-top: 132px; }
-  .about-dots { grid-area: 1 / 2 / 3 / 3; margin: 0 0 6px; }
-
-  @media (max-width: 1119px) {
-    /* two columns with less in them: the words give way, and the line keeps to its half */
-    .about-part, .about-turn { grid-template-columns: minmax(0, 320px) minmax(0, 1fr); column-gap: 56px; }
-    .about-line { --dot: 6px !important; }
-    .about-title { font-size: 33px; }
-    .about-plans { font-size: 16px; line-height: 23px; }
-    .about-plans :is(th, td), .about-plans :is(th, td):first-child { width: 33.3%; }
-  }
+  .about { max-width: 1120px; margin-inline: auto; padding: 28px 40px 72px; }
+  .about .about-go { margin-top: 24px; }
 
   .legal { --gutter: 40px; max-width: 1080px; margin-inline: auto; padding-bottom: 96px; }
   .legal-page { display: grid; grid-template-columns: 300px minmax(0, 620px); gap: 80px; align-items: start; }
@@ -1785,7 +1712,7 @@ body {
 :is(.today-ask, .today-foot)[data-unsure] > * { visibility: hidden; }
 /* Another topic: a key on the booth, at its foot as a deck has its own, with its word beside it. Pressing the word is pressing the key. Where the record needs the room the word had, the arrows say it by themselves (`--swap-word`, app/look/today.css). */
 .today-swap { position: absolute; z-index: 1; left: 10px; bottom: 10px; display: flex; align-items: center; gap: 8px; }
-.today-swap > small { display: var(--swap-word, block); font: 600 13px/16px var(--font-lexend), system-ui, sans-serif; color: var(--ink); }
+.today-swap > small { display: var(--swap-word, block); }
 .today-swap > .swap-key::after { content: ""; position: absolute; inset: 0 var(--swap-reach, -60px) calc(var(--depth) * -1 - 6px) -8px; }
 
 .today-foot { padding: var(--foot-top) var(--gutter) var(--foot-end); min-height: calc(var(--foot-top) + 52px + var(--foot-end)); }
@@ -1836,12 +1763,16 @@ button.up-next { cursor: pointer; }
 @keyframes key-lights { from { background: var(--paper); color: var(--paper-ink); } }
 /* there was no topic on that page to come from, so what they are asked waits for its words to go */
 :root[data-crossing="in"] .flow:has(.today-ask[data-words]) .topic { animation: comes 200ms ease-out 120ms backwards; }
-/* the gold records, big enough to see that no two are alike, and the first of them bigger */
-.today-shelf { display: grid; grid-template-columns: repeat(2, minmax(0, 170px)); justify-content: space-between; gap: 12px 20px; padding-top: 6px; }
-.today-shelf[data-n="1"] { grid-template-columns: min(66%, 240px); justify-content: center; }
+/* The gold records, in a booth as every record is: big enough to see that no two are alike, and one by itself bigger, with the booth's rings round it. Turned over it is vinyl on ink, so it has the booth's own line for an edge. */
+.today-shelf { display: grid; grid-template-columns: repeat(2, minmax(0, 170px)); justify-content: space-between; gap: 14px 12px; margin-top: 4px; padding: 16px 14px 10px; }
+.today-shelf[data-n="1"] { grid-template-columns: min(240px, 100% - 28px); justify-content: center; padding-top: 30px; }
+/* (the booth is the record and 92: 30 over it, and 62 under it for its words) */
+.today-shelf > .booth-rings { --at-y: calc(50% - 16px); --r1: 146px; --w2: 34px; --w3: 40px; }
+.today-shelf .gold-turns > span + span { box-shadow: 0 0 0 2px var(--booth-edge); }
 .today-shelf text { font: 700 76px var(--font-lexend), system-ui, sans-serif; }
 .today-shelf figcaption { display: grid; justify-items: center; align-content: start; min-height: 44px; margin-top: 8px; text-align: center; }
-.today-shelf figcaption > b { font: 600 15px/20px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.004em; }
+.today-shelf figcaption > b { font: 600 14px/20px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.004em; }
+.today-shelf[data-n="1"] figcaption > b { font-size: 15px; }
 .today-shelf figcaption > .text-link { font-size: 14px; line-height: 20px; }
 .today-shelf figure[data-reading] .gold-turns { animation: skeleton-breathe 1.1s ease-in-out infinite alternate; }
 /* one by itself has room for all of its words on any phone */
@@ -1916,7 +1847,7 @@ button.up-next { cursor: pointer; }
 .shelf-more { display: flex; justify-content: center; gap: 8px; }
 .shelf-more > .key[data-size="s"] { min-height: calc(44px - var(--depth)); padding-inline: 18px; font-size: 16px; }
 .shelf-more[data-two] > .key { flex: 1 1 0; min-width: 0; padding-inline: 6px; white-space: nowrap; }
-.flow[data-going] > .shelf > .shelf-more { opacity: 0; transition: opacity 170ms ease-out; }
+.flow[data-going] > .shelf > .shelf-more { opacity: 0; transition: opacity var(--goes-ms, 170ms) ease-out; }
 /* "What made 746" says the score, so it is not there before the score is: it comes with the way on, and its place is kept until then */
 .score:not([data-done]) + .shelf > .shelf-more { visibility: hidden; }
 
@@ -2011,11 +1942,6 @@ button.tr-disc { --depth: 4px; --face: var(--sleeve); --on-label: var(--ink); --
 .num-inside > [data-how] { color: var(--ink); }
 .num-inside > [data-worth] { font-size: 15px; line-height: 21px; }
 
-/* Since day one: a row for each of the rest (components/ComparisonCard.tsx). */
-.since-row { display: flex; align-items: center; gap: 14px; padding: 7px 0; }
-.since-row > b { font: 700 17px/23px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.003em; }
-@container (max-height: 600px) { .since-row { padding: 3px 0; } .since-row > b { font-size: 16px; letter-spacing: -0.012em; } }
-
 /* Chrome paints the edge of a layer in the colour there is most of in it, which in a foot with one key is the key's: where the page is shown at a size that is not a whole number (bigger text, most Androids) that was a hair of orange right across it. On a layer of its own the key keeps its colour to itself. */
 [data-results] > .shelf > .key:only-child { will-change: transform; }
 /* On a computer there are no tabs at the foot, so the record, which is Today's to the pixel, went down behind the key. There the key is under it, in the strip where Today has its row, and the second one is at the left of that strip. (It was put outside the column it was once in: the page is as wide as the window now, and on an iPad on its side that was off the edge of it.) */
@@ -2043,8 +1969,6 @@ button.tr-disc { --depth: 4px; --face: var(--sleeve); --on-label: var(--ink); --
 
 /* How a game ended (components/result/Round.tsx), and the weekly boss (components/games/BossRound.tsx): who won is the title. The rest of a game's own page, the booth with its number and the place that decided it, is app/look/result.css. */
 .round-title { font: 800 30px/36px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; text-wrap: balance; }
-/* a boss they beat is gold, here as on the score, on their record and on his poster in Games */
-.round-title [data-won] { display: block; color: var(--gold-ink); transform-origin: 0 50%; }
 .round-counts { margin-top: 6px; font: 400 19px/26px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); text-wrap: balance; }
 .round .take-line .line > i { transition: background-color 260ms linear; }
 .round-mark { position: absolute; inset: 0; pointer-events: none; }
@@ -2053,7 +1977,7 @@ button.tr-disc { --depth: 4px; --face: var(--sleeve); --on-label: var(--ink); --
 @keyframes rise-in { from { opacity: 0; transform: translateY(6px); } }
 /* on the way to the score what it came to goes, and he with it: only the booth and the line they made go on, into the ones there */
 .flow[data-going] > :is(.round, .bout) { opacity: 1; }
-.flow[data-going] > :is(.round, .bout) :is(.round-title, .round-counts, .score-words, .score-him, .round-next, .round-mark, .bout-floor, .bout-words) { opacity: 0; transition: opacity 170ms ease-out; }
+.flow[data-going] > :is(.round, .bout) :is(.round-title, .round-counts, .score-words, .score-him, .round-next, .round-mark, .bout-floor, .bout-words) { opacity: 0; transition: opacity var(--goes-ms, 170ms) ease-out; }
 @container (max-height: 600px) { .round-title { font-size: 25px; line-height: 31px; } .round-counts { font-size: 17px; line-height: 23px; } }
 
 /* What he heard (components/result/Heard.tsx): the one thing to do, the two sounds of it, and him on the key at the right, listening. What there is to read has the room first, and he has what it leaves. */
@@ -2127,19 +2051,14 @@ button.tr-disc { --depth: 4px; --face: var(--sleeve); --on-label: var(--ink); --
   .game-wall { position: absolute; inset: 0; background: var(--wall); }
   .game-set { position: absolute; left: calc(50% - var(--set-w, 100%) / 2); width: var(--set-w, 100%); top: var(--set-top); height: calc(var(--ledge-top) - var(--set-top)); }
   .game-front { position: absolute; z-index: 1; inset: var(--ledge-top) 0 0; border-top: 5px solid var(--ledge); background: var(--front); }
-  /* what was on the cover goes to where that thing stands in its room: the door, the glass, the clock, his face (components/press/carry.ts) */
-  .cover-art { position: absolute; left: var(--lands-x, 50%); top: var(--lands-y, 43%); width: var(--lands, min(100%, 400px)); aspect-ratio: 1; translate: -50% -50%; pointer-events: none; }
-  .cover-art > svg { display: block; width: 100%; height: 100%; overflow: visible; }
-  .game-room { --col: min(100%, 560px); }
-  .game-room[data-of="qa"] { --lands-x: calc(50% + 0.235 * var(--col)); --lands-y: 42%; --lands: 264px; }
-  .game-room[data-of="rush"] { --lands-x: calc(50% + 0.18 * var(--col)); --lands-y: 42%; --lands: 290px; }
-  .game-room[data-of="interview"] { --lands-x: calc(50% + 0.335 * var(--col)); --lands-y: 31.5%; --lands: 118px; }
-  .game-room[data-of="hostile"] { --lands-y: 56%; --lands: 286px; }
-  /* his pen, on the floor of his office */
-  .room-window + .cover-art { z-index: 1; --lands-x: 65%; --lands-y: 87%; --lands: 44%; }
-  /* with the cover that was pressed: that grows to be the wall (components/press/carry.ts), the front comes up from the foot as it gets there, and what stands on it is there as the picture of it arrives */
-  .game-room[data-covered] > .game-front { animation: front-up 120ms var(--out) 200ms backwards; }
-  .game-room[data-covered] > .game-set > * { animation: comes 130ms linear 230ms backwards; }
+  /* Where they are is measured in the same breath as they are told it, before anything is painted. With less motion everything there is has a transition of a millisecond (`:root[data-motion="reduce"] *`), and what is in one is still measured where it was: so these have none. */
+  :is(.game-set, .game-front, .hq-front) { transition: none; }
+  /* what stands on its tile, each on its way to where the same thing stands in the room: on the wall, and behind the front (components/press/carry.ts, which places them) */
+  .cover-art { position: absolute; inset: 0; pointer-events: none; }
+  .cover-art > svg { position: absolute; left: 0; top: 0; max-width: none; overflow: visible; transform-origin: 0 0; }
+  .room-window + .cover-art { z-index: 1; }
+  /* Come to by its tile, that grows to be the room: its wall, its ledge and what stands on it are one move (components/press/carry.ts). What is in the room is there over them as they land. */
+  .game-room[data-covered] > .game-set > * { animation: comes 100ms linear 220ms backwards; }
   /* Stop: the lights come up, and it is behind the ledge before they have */
   .game-room[data-gone] { pointer-events: none; }
   .game-room[data-gone] > :is(.game-wall, .game-front) { animation: lights-up 200ms linear both; }
@@ -2180,9 +2099,8 @@ button.tr-disc { --depth: 4px; --face: var(--sleeve); --on-label: var(--ink); --
   .leave-line { min-height: 2lh; }
   .key[data-leave] { font-size: 16px; }
 
-  /* The tail (components/StreakMoment.tsx): which day a stripe was, in the bend beside it, and the count on a day that was saved, whose title is what saved it. */
+  /* The tail (components/StreakMoment.tsx, app/look/result.css): which day a stripe was, in the bend beside it. */
   .stripe-day { position: absolute; z-index: 3; translate: -50% -50%; padding: 1px 6px; border-radius: 7px; background: var(--ground); font: 700 15px/20px var(--font-lexend), system-ui, sans-serif; color: var(--gold-ink); }
-  .saved-count { display: flex; align-items: baseline; gap: 10px; margin-top: min(14px, 1.6cqh); font: 700 20px/26px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; white-space: nowrap; }
 
   .line > i[data-mark]:not([data-up]) { background: var(--good-edge); }
   /* and it turns gold from the first word on, once: seen and nothing else, because the mic is open */
@@ -2282,7 +2200,6 @@ button.tr-disc { --depth: 4px; --face: var(--sleeve); --on-label: var(--ink); --
 /* moved, never laid out: this runs for a minute and more while a phone is also sending */
 @keyframes reads-again { 0% { translate: 0; opacity: 0; } 3% { opacity: 1; } 74% { translate: calc(100cqw - 2 * var(--gutter)); opacity: 1; } 78%, 100% { translate: calc(100cqw - 2 * var(--gutter)); opacity: 0; } }
 @keyframes print-lands { from { transform: translateY(-16px) scale(1.5); opacity: 0; } 40% { opacity: 1; } }
-@keyframes front-up { from { translate: 0 100%; } }
 @keyframes set-down { to { translate: 0 calc(var(--ledge-top) - var(--set-top)); } }
 @keyframes lights-up { to { background-color: var(--ground); border-color: var(--ground); } }
 /* ==== end: recorder ==== */
@@ -2308,22 +2225,24 @@ button.tr-disc { --depth: 4px; --face: var(--sleeve); --on-label: var(--ink); --
 @keyframes foot-goes { to { transform: translateY(100%); } }
 /* the minute nobody has said yet, on its way between the ring on the record and the row */
 .last-dots { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
-.last-dots > i { position: absolute; border-radius: 50%; background: var(--off); }
+/* they are on the booth's ink from the one to the other, so they read its colours (`data-dark`), and rest as the row they turn into does */
+.last-dots > i { position: absolute; border-radius: 50%; background: var(--unlit); }
 
 /* Talk: the record goes, and its label is the key, which lands down and comes up */
 :root[data-crossing="in"] .last-page { z-index: 1; }
 :root[data-crossing="in"] .flow :has(> .rec) { z-index: 2; }
-:root[data-crossing="in"] .flow :is(.flow-bar, .tip, .clock, .minute .line, .ends, .over, .key[data-under], .key.cam) { animation: comes 200ms ease-out 120ms backwards; }
+:root[data-crossing="in"] .flow :is(.flow-bar, .tip, .clock, .minute .line, .ends, .over, .key[data-under]) { animation: comes 200ms ease-out 120ms backwards; }
 :root[data-crossing="in"] .last-dots > i { animation: dot-goes 260ms ease-out backwards; }
-@keyframes dot-goes { from { background: var(--voice); } }
+/* as bright as the ring they come out of (components/record/record.css, rc-next) */
+@keyframes dot-goes { from { background: var(--go); opacity: 0.62; } }
 :root[data-crossing="in"] .rec { animation: key-lands 420ms linear backwards; }
 /* --ready, from where it comes up: a little past, and home (app/globals.css, the press) */
 @keyframes key-lands { 0%, 66% { translate: 0 var(--depth); box-shadow: 0 0 0 var(--lip); } 66.1% { translate: 0 calc(var(--depth) * -0.54); box-shadow: 0 calc(var(--depth) * 1.54) 0 var(--lip); } 71% { translate: 0 calc(var(--depth) * -0.62); box-shadow: 0 calc(var(--depth) * 1.62) 0 var(--lip); } }
 /* what a label has and a key has not: the line round inside its edge */
 :root[data-crossing="in"] .rec::before { content: ""; position: absolute; inset: 4.5%; border-radius: 50%; border: 1.75px solid rgb(255 255 255 / 0.42); animation: goes 140ms ease-out both; }
 
-/* The first one ever: the line is where it will be already, and the wide key draws in to the round one, which is there once it has */
-:root[data-crossing="first"] .last-page { z-index: 1; }
+/* The first one ever, and out of a skill and the boss's reading: the wide key draws in to the round one, which is there once it has, and the booth opens out of it, up over the page that goes. How far they had come rolls out into the line, and is only seen once that page's words have gone: on its way it went through them like a line struck through. */
+:root[data-crossing="first"] .last-dots { animation: comes 120ms ease-out 110ms backwards; }
 :root[data-crossing="first"] .flow :is(.flow-bar, .topic, .tip, .clock, .ends, .over, .key[data-under]) { animation: comes 200ms ease-out 120ms backwards; }
 :root[data-crossing="first"] .rec { animation: key-lands 420ms linear backwards, stands-in 420ms linear backwards; }
 @keyframes stands-in { 0%, 66% { visibility: hidden; } 66.1% { visibility: visible; } }
@@ -2424,45 +2343,50 @@ button.tr-disc { --depth: 4px; --face: var(--sleeve); --on-label: var(--ink); --
 .sell-line[data-fourth] { display: none; }
 
 /*
- * A crate of records (components/premium/Crate.tsx). Its front board has a third of what it
+ * A crate of records (components/premium/Crate.tsx). Its front board has a quarter of what it
  * is given and the sleeves share the rest, so all of them can be read whatever that comes
  * to. Each is as tall as the crate and stands behind the next, which covers all of it but its
  * top edge: `--shut` is how much of that is seen. One that is pressed has more of it (`--wide`),
  * and the rest move up behind it and close up. Where the crate is a small one that leaves them
- * their edges, and otherwise their names too.
+ * their edges, and otherwise their names too. They stand on one left edge, 20 under the title, and
+ * nothing goes up over that as one opens. At that edge is what each of them opens, a square of
+ * `--art` cut by the sleeve in front of it, so the one that is up is the one whose picture is whole.
  */
 /* its sleeves are paper in either theme, on a page that is purple in either theme: the coloured grounds' own rule had made them the page's purple, with a line of dark grey words on it */
-.crate { --sleeve: #f7f5f2; --ink: #1c1a19; --edge: #c9c3bd; position: relative; flex: 1 1 0; margin-top: 3px; min-height: calc(var(--n) * 25px + 38px); max-height: calc(var(--n) * 37px + 72px); container-type: size; --front: clamp(38px, 32cqh, 72px); }
-.crate > ul { position: absolute; inset: 0; clip-path: inset(-24px -4px 7px); --lift: 0px; --room: calc(100cqh - var(--front) + var(--lift)); --shut: calc(var(--room) / var(--n)); --wide: var(--shut); }
-.crate[data-open] > ul { --lift: 12px; --wide: calc(33px + var(--says, 20px)); --shut: calc((var(--room) - var(--wide)) / (var(--n) - 1)); }
-.crate li { position: absolute; top: 0; left: 14px; right: 14px; height: 100cqh; transform: translate(var(--lean), calc(var(--i) * var(--shut) + var(--past) * (var(--wide) - var(--shut)) - var(--lift))); transition: transform 260ms var(--move); }
+.crate { --sleeve: #f7f5f2; --ink: #1c1a19; --edge: #ddd6cf; --art: 48px; position: relative; flex: 1 1 0; margin-top: 8px; min-height: calc(var(--n) * 25px + 38px); max-height: calc(var(--n) * 37px + 72px); container-type: size; --front: clamp(38px, 25cqh, 52px); }
+.crate > ul { position: absolute; inset: 0; clip-path: inset(-24px -4px 20px); --room: calc(100cqh - var(--front)); --shut: calc(var(--room) / var(--n)); --wide: var(--shut); }
+.crate[data-open] > ul { --wide: calc(37px + var(--says, 18px)); --shut: calc((var(--room) - var(--wide)) / (var(--n) - 1)); }
+.crate li { position: absolute; top: 0; left: 0; right: 0; height: 100cqh; transform: translateY(calc(var(--i) * var(--shut) + var(--past) * (var(--wide) - var(--shut)))); transition: transform 260ms var(--move); }
 /* what is pressed is as much of it as is seen */
 .sleeve { position: relative; display: block; width: 100%; height: var(--shut); text-align: left; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: transform var(--let-go-ms) var(--let-go); animation: sleeve-up 420ms var(--move) calc(250ms + var(--i) * 60ms) backwards; }
 @keyframes sleeve-up { from { transform: translateY(100cqh); } }
 /* it comes up under a thumb, as one does out of a crate */
 .sleeve[data-down] { opacity: 1; transform: translateY(-5px); transition: none; }
 .crate li[data-open] > .sleeve { height: var(--wide); }
-.sleeve-face { position: absolute; inset: 0 0 auto; display: block; height: 100cqh; overflow: hidden; padding: 0 3px 0 15px; border-top: 1px solid var(--edge); border-right: 1px solid var(--edge); border-radius: 5px 5px 0 0; background: var(--sleeve); color: var(--ink); }
-.sleeve-name { display: block; height: 22px; overflow: hidden; font: 700 17px/22px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.003em; white-space: nowrap; transform: translateY(calc((var(--shut) - 26px) / 2)); transition: transform 260ms var(--move), opacity 120ms linear; }
-.crate li[data-open] .sleeve-name { transform: translateY(3px); }
-.sleeve-name > b { font-weight: inherit; }
-.sleeve small { display: block; margin-top: 4px; font: 400 14px/18px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.006em; color: #4b423d; text-wrap: balance; opacity: 0; transform: translateY(8px); transition: transform 260ms var(--move), opacity 120ms linear; }
+/* its top edge is a line of paper, all of it seen: a hard one, and nothing is lifted by it */
+.sleeve-face { position: absolute; inset: 0 0 auto; display: block; height: 100cqh; overflow: hidden; padding: 0 34px 0 calc(var(--art) + 12px); border-radius: 14px 14px 0 0; background: var(--sleeve); box-shadow: 0 -2px 0 var(--edge); color: var(--ink); }
+/* what it opens. The instruments stand in the booth's ink, a game on the wall of its own room, and the panes on the paper */
+.sleeve-art { --unlit: #77716c; position: absolute; inset: 0 auto 0 0; width: var(--art); background: var(--booth); color: #f3f1ef; }
+.sleeve-art > svg { display: block; width: var(--art); height: var(--art); }
+.sleeve-art[data-of="games"] { background: #1b2f6e; }
+.sleeve-art[data-of="skills"] { background: none; }
+/* one line, and where its count has no room after it the count is not on it: said to whoever hears it all the same */
+.sleeve-name { display: block; height: 22px; overflow: hidden; font: 700 min(17px, calc((100cqw - var(--art) - 46px) / (var(--chars, 1) * 0.545)))/22px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.003em; transform: translateY(calc((var(--shut) - 24px) / 2)); transition: transform 260ms var(--move), opacity 120ms linear; }
+.crate li[data-open] .sleeve-name { transform: translateY(6px); }
+.sleeve-name > b { display: inline-block; font-weight: inherit; white-space: nowrap; }
+.sleeve small { display: block; margin-top: 7px; font: 400 14px/18px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.006em; color: #4b423d; text-wrap: balance; opacity: 0; transform: translateY(8px); transition: transform 260ms var(--move), opacity 120ms linear; }
 .crate li[data-open] .sleeve small { opacity: 1; transform: none; }
 /* there is more of it, as on every row that opens where it stands */
-.sleeve-more { position: absolute; top: calc((var(--shut) - 13px) / 2); right: 12px; color: rgb(42 37 35 / 0.46); transition: transform 260ms var(--move); }
-.crate li[data-open] .sleeve-more { transform: translateY(6px) rotate(180deg); }
-/* its record goes in, or it would be up in the title */
-/* in a small crate the others close up to their edges, and no name is cut through */
-@container (max-height: 172px) { .crate[data-open] > ul { --lift: 7px; } .crate[data-open] li:not([data-open]) .sleeve-name { opacity: 0; } }
+.sleeve-more { position: absolute; top: calc((var(--shut) - 12px) / 2); right: 12px; color: rgb(42 37 35 / 0.46); transition: transform 260ms var(--move), opacity 120ms linear; }
+.crate li[data-open] .sleeve-more { transform: translateY(calc((var(--wide) - var(--shut)) / 2)) rotate(180deg); }
+/* in a small crate the others close up to their edges, and no name is cut through, nor the mark at the end of it */
+@container (max-height: 172px) { .crate[data-open] > ul { --wide: calc(29px + var(--says, 18px)); } .crate[data-open] li:not([data-open]) :is(.sleeve-name, .sleeve-more) { opacity: 0; } .crate li[data-open] .sleeve-name { transform: translateY(3px); } .crate li[data-open] .sleeve small { margin-top: 3px; } }
 .sleeve:focus-visible { outline: none; }
-.sleeve:focus-visible > .sleeve-face { box-shadow: inset 0 0 0 3px #2a2523; }
-/* the front of it: two boards on two posts, the words painted on the upper one */
-.crate-front { position: absolute; inset: auto 0 0; display: grid; grid-template-rows: minmax(0, 1fr) 27%; gap: 3px; height: var(--front); border-radius: 5px; background: #2a2523; pointer-events: none; }
-.crate-front > span { display: grid; place-items: center; border-top: 1px solid #4a4038; border-radius: 5px 5px 1px 1px; background: #2a2523; color: var(--sleeve); font: 700 19px/24px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.006em; }
-.crate-front::after { content: ""; border-top: 1px solid #4a4038; border-radius: 1px 1px 5px 5px; background: #2a2523; }
-.crate-front > i { display: none; }
-/* on the shortest phone there is only height for the one the words are on */
-@container (max-height: 128px) { .crate-front { grid-template-rows: minmax(0, 1fr); } .crate-front::after { display: none; } .crate-front > span { border-width: 4px 0 0; border-radius: 5px; } }
+/* round the words of it, which are on paper: on the picture it would be ink on ink */
+.sleeve:focus-visible > .sleeve-face::after { content: ""; position: absolute; inset: 0 0 auto var(--art); height: calc(var(--shut) - 2px); border: 3px solid var(--ink); border-radius: 0 14px 0 0; }
+.crate li[data-open] > .sleeve:focus-visible > .sleeve-face::after { height: calc(var(--wide) - 2px); }
+/* the front of it, under a ledge: the booth's own ink, with the words painted on it where the names over them begin. In the middle of it they read as a key's */
+.crate-front { position: absolute; inset: auto 0 0; display: flex; align-items: center; height: var(--front); padding-left: calc(var(--art) + 12px); border-top: 4px solid var(--booth-3); border-radius: 0 0 14px 14px; background: var(--booth); color: var(--sleeve); font: 800 19px/24px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.006em; pointer-events: none; }
 
 /* what the key agrees to: the smallest words there are, over it */
 .law { font: 400 13px/18px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); text-wrap: pretty; }
@@ -2555,9 +2479,8 @@ button.tr-disc { --depth: 4px; --face: var(--sleeve); --on-label: var(--ink); --
 @media (min-height: 900px) and (max-width: 899px) {
   .text-offer, [data-look="paywall-app"] .sheet-top h2, [data-look="paywall-web"] .sheet-top h2 { font-size: 30px; line-height: 36px; }
   .sell { gap: 16px; }
-  .crate { --front: clamp(38px, 32cqh, 80px); max-height: calc(var(--n) * 41px + 80px); }
-  .crate-front > span { font-size: 22px; line-height: 28px; }
-  .sleeve-name { font-size: 18px; }
+  .crate { margin-top: 4px; --art: 56px; max-height: calc(var(--n) * 41px + 80px); }
+  .crate-front { font-size: 21px; line-height: 26px; }
   [data-look="paywall-web"] .months { --k: 1.45; }
 }
 
@@ -2587,11 +2510,11 @@ button.tr-disc { --depth: 4px; --face: var(--sleeve); --on-label: var(--ink); --
   .royal .sheet-page > .shelf { gap: 4px !important; padding-block: 5px calc(8px + var(--safe-b)); }
   [data-look="paywall-app"] .sell { --below: 119px; }
   .sell { gap: 8px; }
-  .crate { min-height: calc(var(--n) * 23px + 34px); --front: clamp(34px, 32cqh, 72px); }
+  .crate { min-height: calc(var(--n) * 23px + 34px); --front: clamp(34px, 25cqh, 52px); }
   .months { --k: 0.6; }
 }
 @media (max-width: 374px) and (min-height: 620px) { [data-look="paywall-app"] .sheet-top h2, [data-look="paywall-web"] .sheet-top h2, .text-offer { font-size: 25px; line-height: 31px; } }
-@media (max-width: 374px) { .sell-says { font-size: 15px; line-height: 20px; } .sell-line { font-size: 15px; } .crate li { left: 9px; right: 9px; } .sleeve-face { padding-left: 13px; } .crate-front > span { color: var(--sleeve); font-size: 17px; } }
+@media (max-width: 374px) { .sell-says { font-size: 15px; line-height: 20px; } .sell-line { font-size: 15px; } .crate { --art: 42px; } .crate-front { font-size: 17px; } }
 /* a very narrow one has three of them, and a smaller name on each */
 @media (max-width: 349px) { .crate { --n: 3 !important; } .crate li:nth-child(n + 4) { display: none; } .sleeve-name { font-size: 16px; } .sell-line[data-fourth] { display: block; } }
 
@@ -2820,17 +2743,10 @@ button.tr-disc { --depth: 4px; --face: var(--sleeve); --on-label: var(--ink); --
   /* a skill's line, in its pane (app/look/you.css) */
   .skill-bars { max-width: 104px; padding-bottom: 4px; container-type: inline-size; }
   .skill-bars > .line > i { transition-delay: calc(var(--k) * 14ms); }
-  /* the lowest there is is still a bar: a dot is one nobody has made yet */
-  .skill-bars > .line > i[data-up] { min-height: calc(var(--dot) + 4px); }
-  .went { font: 400 17px/25px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.003em; color: var(--ink-2); white-space: nowrap; }
-  /* the one to do something about is the one that stands out */
-  .went[data-band="work"] { font-weight: 700; color: var(--ink); }
+  /* the lowest there is is still a bar: a dot is one nobody has made yet, and in the skill's own colour a recording that had none at all */
+  .skill-bars > .line > i[data-up] { min-height: calc(var(--dot) + 4px * min(1, var(--h) * 999)); }
   .skill-paid, .you-paid { flex: none; font: 700 16px/22px var(--font-lexend), system-ui, sans-serif; color: var(--royal-ink); }
   .go-words > .aside.you-paid { color: var(--royal-ink); font-weight: 700; }
-  /* and on its own sheet */
-  .skill-went { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; margin-top: 6px; font: 400 17px/25px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.003em; color: var(--ink-2); }
-  .skill-went > span[data-good] { color: var(--good-ink); }
-  .skill-ends { display: flex; justify-content: space-between; gap: 14px; width: calc((100% - 5px) * var(--last) / var(--slots) + 5px); min-width: max-content; margin-top: 6px; font: 400 15px/21px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); white-space: nowrap; }
 
   /* what they have earned: the shelf of them is app/look/you.css; here is the row of one still to come, in the list of all of them */
   .you-next { gap: 14px; min-height: 64px; }
@@ -2941,18 +2857,20 @@ button.tr-disc { --depth: 4px; --face: var(--sleeve); --on-label: var(--ink); --
   .hq-lamp:not([data-on]) .hq-rim { stroke: #5a2417; }
 
   /*
-   * Coming in from Games the cover grows to be the wall (components/press/carry.ts). The front
-   * comes up from the foot with what is on it, he comes up behind that, the lamp is let down on
-   * its wire, and only then is it lit.
+   * Coming in from Games the tile grows to be the room (components/press/carry.ts): its wall, its
+   * ledge, and the lamp that hangs in it, which goes up to where it hangs here with its bulb on. He
+   * comes up behind the ledge, and then its light falls on him.
    */
-  .flow:has(> .game-room[data-covered]) > :is(.hq-head, .flow-stands) { animation: comes 120ms linear 230ms backwards; }
-  .hq-front[data-covered] { animation: front-up 120ms var(--out) 200ms backwards; }
-  .flow:has(> .hq-front[data-covered]) > .hq-foot > :is(.hq-line, .hq-keys) { animation: on-the-front 120ms var(--out) 200ms backwards; }
-  .flow:has(> .hq-front[data-covered]) > .hq > .hq-him .hq-body { animation: comes 130ms linear 230ms backwards; }
-  .hq-over:is([data-covered], [data-after]) .hq-shade { animation: hq-let-down 330ms ease-out 300ms backwards; }
-  :is(.hq-room, .hq-over, .hq-front):is([data-covered], [data-after]) :is([data-part="light"] > svg, .hq-dark, i) { animation: hq-lit 60ms linear 660ms backwards; }
-  .hq-over:is([data-covered], [data-after]) .hq-bulb { animation: hq-bulb 60ms linear 660ms backwards; }
-  .hq-over:is([data-covered], [data-after]) .hq-rim { animation: hq-rim 60ms linear 660ms backwards; }
+  .flow:has(> .game-room[data-covered]) > :is(.hq-head, .flow-stands) { animation: comes 120ms linear 180ms backwards; }
+  .hq-front[data-covered]::after { content: none; }
+  .flow:has(> .hq-front[data-covered]) > .hq-foot > :is(.hq-line, .hq-keys) { animation: on-the-front 120ms var(--out) 150ms backwards; }
+  .flow:has(> .hq-front[data-covered]) > .hq > .hq-him .hq-body { animation: comes 130ms linear 180ms backwards; }
+  .hq-over[data-covered] .hq-shade { animation: comes 100ms linear 220ms backwards; }
+  :is(.hq-room, .hq-over, .hq-front)[data-covered] :is([data-part="light"] > svg, .hq-dark, i) { animation: hq-lit 60ms linear 390ms backwards; }
+  .hq-over[data-after] .hq-shade { animation: hq-let-down 330ms ease-out 300ms backwards; }
+  :is(.hq-room, .hq-over, .hq-front)[data-after] :is([data-part="light"] > svg, .hq-dark, i) { animation: hq-lit 60ms linear 660ms backwards; }
+  .hq-over[data-after] .hq-bulb { animation: hq-bulb 60ms linear 660ms backwards; }
+  .hq-over[data-after] .hq-rim { animation: hq-rim 60ms linear 660ms backwards; }
   /* And from the verdict to another claim the lights go down on the page there was. The front is there from the first frame, because he is on his way to being behind it. */
   .hq-room[data-after] > .game-wall, .hq-front[data-after] { animation: hq-lights-down 200ms linear backwards; }
   .flow:has(> .hq-front[data-after]) > .hq-foot > :is(.hq-line, .hq-keys) { animation: on-the-front 200ms var(--out) 60ms backwards; }
@@ -3120,8 +3038,6 @@ button.tr-disc { --depth: 4px; --face: var(--sleeve); --on-label: var(--ink); --
 @layer components {
   /* its first page is its name and one sentence (how big: app/look/lessons.css) */
   .skill-walk .bub b[data-hue="go"] { color: var(--skill-ink); }
-  /* on to the recorder, which comes up round the key and him: what is only on that one comes once this one has gone (components/press/carry.ts) */
-  :root[data-crossing="first"] .flow:has(> .last-page > .skill-walk) .key.cam { animation: comes 200ms ease-out 120ms backwards; }
   /* its key goes down and out of the bottom, because two come up where it was */
   .skill-walk[data-skill-step="ways"]:not([data-answered]) .shelf > .key[data-held] { animation: pair-out 200ms cubic-bezier(0.5, 0, 0.9, 0.5) 40ms both; }
   /* and by itself it is 8 shorter than the two were, which nothing over it is to notice */
@@ -3351,56 +3267,53 @@ button.tr-disc { --depth: 4px; --face: var(--sleeve); --on-label: var(--ink); --
   .flow[data-wide] > :is(.flow-bar, .flow-body, .auth-words, .shelf) { --side: calc(50vw - 50% + var(--gutter)); margin-inline: calc(50% - 50vw); }
   .flow[data-wide] > :is(.auth-words, .shelf) { padding-inline: var(--side); }
   .flow[data-wide] > .flow-body { overflow-x: hidden; }
-  @media (max-width: 899px) { .about-tail > .bare { left: calc(50% - 50vw); right: calc(50% - 50vw); } }
 }
 @media (min-width: 900px) {
   /* The landing is About's opening, line for line, with Sign in for its second key: nothing moves from one to the other. */
   :is(.about, .landing) > .opening { display: block; flex: none; margin-inline: calc(50% - 50vw); padding: 12px calc(50vw - 50%) 0; overflow: visible; }
   /* The booth is as wide as the column, with the sentence at its left as large as the window has room for with the name, what Ethos is and the keys on it: four lines are 5.68 of their own size. He stands at its right, on its foot. */
   .opening > .opening-booth { padding: min(44px, 4.9vh) 48px; }
-  .opening .pitch { font-size: min(88px, 6vw, 11.13vh - 28.2px); line-height: 1.42; }
+  .opening .pitch { font-size: min(88px, 6vw, 14.6vh - 49.8px); line-height: 1.42; }
   .opening .pitch mark { margin-left: -0.2em; padding-inline: 0.2em; border-radius: 0.22em; }
   .opening .pitch mark > b { right: -17px; width: 34px; height: 34px; font-size: 20px; line-height: 34px; }
   .opening > .opening-what { width: auto; max-width: 540px; margin: 0; padding: min(28px, 3.1vh) 0 0; font-size: 40px; line-height: 1.1; }
   .opening .opening-him { position: absolute; right: 56px; bottom: -14px; width: min(300px, 30vh); margin: 0; }
   .flow.landing[data-wide] { --col: 1040px; padding: 28px max(40px, calc(50% - var(--col) / 2)) 0; overflow-y: auto; }
   .landing-top { --name: 30px; display: flex; align-items: center; min-height: 44px; padding: 0; }
-  .landing.flow[data-wide] > .shelf { flex-direction: row; gap: 16px; padding: 24px calc(50vw - 50%) 28px; border: 0; }
-  .landing-foot { display: flex; gap: 28px; margin-top: auto; padding: 24px 0 28px; }
+  .landing.flow[data-wide] { --sill: min(28px, 3.5dvh); }
+  .landing.flow[data-wide] > .shelf { flex-direction: row; gap: 16px; padding: 24px calc(50vw - 50%) var(--sill); border: 0; }
+  /* where else there is to go is at the other end of the keys' own row, and takes no room of its own: under it, it was cut in two by the foot of an ordinary laptop's window */
+  .landing-foot { position: relative; z-index: 5; top: calc(-24px - var(--sill)); display: flex; align-items: center; justify-content: flex-end; gap: clamp(16px, 2.2vw, 28px); height: 0; }
   .landing-foot .text-link { font-weight: 600; color: var(--ink-2); }
-  .landing > .shelf > .key { width: 340px; }
+  :is(.landing > .shelf > .key, .about .about-go) { width: min(340px, 34vw); }
   .landing > .shelf > .key[data-login] { width: 200px; }
 
-  /* The first run (components/press/Walk.tsx `halves`). The two of them stand together in the middle of the window, on a floor that runs right across it: he at the left, whole, and at the right a column with what he asks, the answers one under another and the key, which stands on the floor too. So what is pressed again and again is always in the one place, and a page with more on it only reaches higher. The line at the top is as wide as both. */
+  /* The first run (components/press/Walk.tsx `halves`). Two halves in the middle of the window that begin and end on one line: at the left a booth as tall as the window allows, on every page of it, and at the right a column with what he asks, the answers one under another and the key, whose foot is the booth's. So what is pressed again and again is always in the one place, and a page with more on it only reaches higher. The line at the top is as wide as both. What is in the booth is the look's (app/look/front.css). */
   :is(.flow[data-halves], .flow:has(> .name-room)) {
-    isolation: isolate; --him: clamp(200px, 20vw, 260px); --between: clamp(48px, 7vw, 96px); --floor: 72px; --edges: max(40px, calc((100% - var(--him) - var(--between) - 440px) / 2));
+    isolation: isolate; --him: clamp(320px, 35vw, 480px); --between: clamp(40px, 5.6vw, 72px); --lid: 88px; --floor: 56px; --air: max(0px, calc(50dvh - 440px)); --edges: max(40px, calc((100% - var(--him) - var(--between) - 440px) / 2));
     display: grid; grid-template: auto minmax(0, 1fr) auto / var(--him) 440px; column-gap: var(--between); align-content: stretch;
-    padding: max(0px, calc(50dvh - 400px)) var(--edges);
+    padding: var(--air) var(--edges);
   }
-  /* and the floor is paper, right across the window and down to its foot, so what is under them is something and not the rest of a white page */
-  :is(.flow[data-halves], .flow:has(> .name-room))::before { content: ""; position: absolute; z-index: -1; inset: auto 0 0; height: calc(max(0px, 50dvh - 400px) + var(--floor)); background: var(--sleeve); }
-  /* an account page says one short thing, and with the floor at the very foot the upper half of the window was empty: it is a third of the way up, and the two of them are in the middle */
-  .flow[data-halves][data-look="auth"], .flow:has(> .name-room) { --floor: clamp(72px, 50dvh - 240px, 240px); }
-  /* "Put your name on it" stands between two of these, at the end of the results or by itself: their record on the floor at the left, where it stays for the page after, and at the right what to do about it */
+  /* "Put your name on it" stands between two of these, at the end of the results or by itself: their record in the booth at the left, where it stays for the page after, and at the right what to do about it */
   [data-page] > .flow:has(> .name-room):not([data-wide]) { width: 100%; max-width: none; }
   .flow > .name-words { grid-area: 2 / 2; align-self: end; padding: 16px 0 0; }
-  .flow > .name-room { grid-area: 1 / 1 / 4 / 2; align-self: end; width: var(--him); height: calc(var(--him) * 1.18); margin: 0 0 var(--floor); }
+  .flow > .name-room { grid-area: 1 / 1 / 4 / 2; width: var(--him); margin: var(--lid) 0 var(--floor); }
   .flow > .name-words + .name-room + .shelf { grid-area: 3 / 2; position: relative; z-index: 1; margin: 0; padding: 24px 0 var(--floor); border: 0; background: none; }
-  .flow > .name-words + .name-room + .shelf > .key[data-tone="quiet"] { position: absolute; inset: auto 0 calc(var(--floor) - 56px); }
+  .flow > .name-words + .name-room + .shelf > .key[data-tone="quiet"] { position: absolute; inset: auto 0 0; }
   .flow[data-halves] > .walk-top { grid-area: 1 / 1 / 2 / 3; padding: 28px 0 0 !important; }
   .flow[data-halves] > .walk-stage { grid-area: 2 / 1 / 3 / 3; min-height: 0; }
   .flow[data-wide][data-halves] > .shelf { grid-area: 3 / 2; z-index: 1; margin: 0; padding: 24px 0 var(--floor); border: 0; background: none; }
-  /* quiet words are under the floor, in room that is there all along */
-  .flow[data-halves] > .shelf > .key[data-tone="quiet"] { position: absolute; inset: auto 0 calc(var(--floor) - 56px); }
-  /* he is 420 from his ears to his feet, and stands where the key does: the foot of it is 72 under the stage */
-  .flow[data-halves] .walk-him { inset: auto auto -72px 0; width: var(--him); transition: none; }
+  /* quiet words are under the key and the booth's foot, in room that is there all along */
+  .flow[data-halves] > .shelf > .key[data-tone="quiet"] { position: absolute; inset: auto 0 0; }
+  /* he is in the booth, on its foot, which is the key's: 72 under the stage. How large he is there is the look's (--w) */
+  .flow[data-halves] .walk-him { inset: auto auto -72px calc((var(--him) - var(--w)) / 2); width: var(--w); transition: none; }
   .flow[data-halves] .walk-him .demos { translate: 0 4.67%; }
   /* what he says, and under it what there is to answer, on the key and no higher than they have to be */
   .flow[data-halves] .walk-scene { position: absolute; inset: 16px 0 0 auto; display: flex; flex-direction: column; justify-content: flex-end; width: 440px; }
   .flow[data-halves] .walk-says:has(> .walk-room) { align-items: end; }
   .flow[data-halves] .walk-was { inset: auto 0 0; }
   .flow[data-halves] .walk-says .bub[data-bare] { margin: 0; font-size: clamp(26px, 4.25dvh, 34px); line-height: 1.2; }
-  .flow[data-halves] .walk-says .bub[data-bare][data-tail="down"] { font-size: 38px; }
+  .flow[data-halves] .walk-says .bub[data-bare][data-tail="down"] { font-size: clamp(27px, 4.75dvh, 38px); }
   .flow[data-halves] .walk-asked { padding-bottom: 6px; font-size: 17px; line-height: 24px; }
   .flow[data-halves] .walk-says > .walk-note { margin-top: 14px; font-size: 20px; line-height: 30px; }
   .flow[data-halves] .walk-body { position: static; flex: 0 1 auto; min-height: 0; margin-top: clamp(14px, 6dvh - 24px, 24px); padding: 0 0 4px; border: 0; }
@@ -3411,20 +3324,19 @@ button.tr-disc { --depth: 4px; --face: var(--sleeve); --on-label: var(--ink); --
   .flow[data-halves] .choices[data-fill] > .choice[data-apart] { margin-top: 16px; }
   .flow[data-halves] .choice.minutes-pick { height: 100px; }
   .flow[data-halves] .minutes { flex: 0 1 auto; }
-  .flow[data-halves] .records-room { flex: 0 1 320px; }
   .flow[data-halves] .posters { flex: 0 1 auto; gap: min(18px, 2.2dvh); }
   .flow[data-halves] .posters-two { flex: 0 1 268px; min-height: 164px; }
   .flow[data-halves] .choice.poster { min-height: 76px; }
 
-  /* An account page is laid out as the first run is, so signing in and starting are plainly one door: whoever stands there on the floor at the left, him or their record, and at the right the words, what is typed, and the keys, as wide as what is typed. */
+  /* An account page is laid out as the first run is, so signing in and starting are plainly one door: at the left the same booth with their record in it, or him, and at the right the words, what is typed, and the keys, as wide as what is typed. */
   .flow[data-wide][data-halves] > .flow-bar { grid-area: 1 / 1 / 2 / 3; margin-inline: 0; padding: 28px 0 0 !important; }
   .flow[data-wide][data-halves] > .auth-words { grid-area: 2 / 2; align-self: end; max-height: 100%; margin: 0 0 -12px; padding: 16px 0 12px; }
-  .flow[data-halves] > .auth-words > .under { font-size: 34px; }
-  .flow[data-wide][data-halves] > .on-key.fills { --his: 240px; position: static; align-self: end; }
+  :is(.flow[data-halves] > .auth-words, .flow > .name-words) > .under { font-size: 42px; line-height: 1.12; }
+  .flow[data-wide][data-halves] > .on-key.fills { --his: calc(var(--him) * 0.82); position: static; align-self: end; }
   .flow[data-wide][data-halves] > .on-key.fills:has(> .auth-under) { padding-top: 14px; }
-  .flow[data-wide][data-halves] > .on-key.fills:has(> .key[data-tone="quiet"]) { padding-bottom: calc(var(--floor) - 56px); }
+  .flow[data-wide][data-halves] > .on-key.fills:has(> .key[data-tone="quiet"]) { padding-bottom: 0; }
   .flow[data-wide][data-halves] > .on-key.fills > .key[data-tone="quiet"] { position: relative; inset: auto; }
-  .flow[data-wide][data-halves] > .on-key.fills > .on-key-him { position: absolute; left: var(--edges); bottom: calc(max(0px, 50dvh - 400px) + var(--floor)); width: var(--him); height: 440px; transform: none; }
+  .flow[data-wide][data-halves] > .on-key.fills > .on-key-him { position: absolute; left: var(--edges); top: calc(var(--air) + var(--lid)); bottom: calc(var(--air) + var(--floor)); width: var(--him); transform: none; }
 }
 /* ==== end: door ==== */
 
@@ -3435,6 +3347,37 @@ button.tr-disc { --depth: 4px; --face: var(--sleeve); --on-label: var(--ink); --
   /* a row that has the keyboard is never behind the bar at either end */
   html:has(nav.tabs) { scroll-padding: calc(var(--safe-t) + 60px) 0 calc(var(--nav-h) + var(--safe-b) + 14px); }
 }
+/* An iPad held upright. A phone's 430 stood there with 185 of nothing at either side of it, so the column is as wide as leaves it a margin, and what a phone measures by its own width is bigger with it. (A phone on its side is as wide, and has not the height for that.) */
+@media (min-width: 700px) and (max-width: 899.98px) and (min-height: 700px) {
+  :root { --app: 600px; }
+  .flow[data-wide] { --col: var(--app); }
+  :is(.about, .legal) { max-width: var(--app); }
+  /* What to talk about has the room it has on a computer and is as big, on Today and on the recorder alike, so it still goes over as one block. On a day that is done the panes have that room. */
+  .today, .flow:has(> .over-record) { --topic: 138px; }
+  main.today:has(.rc[data-deck="done"]) > :is(.today-top, .today-ask, .rc-deck, .today-foot) { --more: 80px; }
+  main.today:has(.rc[data-deck="done"]) > .today-top { --fig: 64px; --dial: 124px; --pane-y: 16px; --pane-x: 20px; --stripe-w: 22px; --stripe-h: 48px; --week-gap: 10px; }
+  .today-ask .head { font-size: 40px; line-height: 46px; }
+  .today-topic .head[data-long] { font-size: 34px; line-height: 40px; }
+  .today-topic .head[data-long="more"] { font-size: 29px; line-height: 34px; }
+  .flow:not([data-room]) .says-top[data-fits] { --size: 40; --line: 46; }
+  .flow:not([data-room]) .says-top[data-fits][data-long] { --size: 34; --line: 40; }
+  .flow:not([data-room]) .says-top[data-fits][data-long="more"] { --size: 29; --line: 34; }
+  /* And whoever stands in a booth there is as big as the booth lets him be: he was as tall as on a phone, under twice as much of nothing. */
+  .stands-booth + .stands-him { width: min(470px, 82cqw, (100cqh - 16px) * 0.977); }
+  .stands-booth > .booth-rings { --at-y: calc(100% - 190px); --r1: 190px; --w2: 82px; --w3: 106px; }
+  .flow[data-results] > .score { --dial-most: 360px; }
+  .flow[data-wide] .auth-booth:not([data-him="held"], [data-him="beside"]) { --disc: min(500px, 90cqw); }
+  .flow[data-wide] .auth-booth[data-him="held"] { --disc: min(500px, 100cqw - 28px, (100cqh - 6px) / 1.34); }
+  .flow[data-wide] .auth-booth[data-him="beside"] { --disc: min(460px, 91cqw); }
+  .flow[data-wide] :is(.auth-booth, .booth-him):not([data-him="beside"]) { --his: 320px; }
+  .flow[data-boss] .boss-den > .boss-room { --tall: min(500px, 100cqh - 24px, 100cqw * 0.9); }
+  .flow[data-boss] .boss-den > .boss-room[data-sat] { --tall: min(500px, (100cqh - 24px) * 1.16, 100cqw * 0.9); }
+  .flow[data-boss] .boss-den[data-done] > .boss-room { --tall: min(360px, 100cqh - 24px); }
+  .flow[data-boss] .boss-den[data-done] > .boss-room[data-sat] { --tall: min(420px, (100cqh - 24px) * 1.16); }
+  .flow[data-boss] .boss-den > .booth-rings { --at-y: calc(100% - var(--front) - 250px); --r1: 214px; --w2: 92px; --w3: 116px; }
+}
+/* and there, as on a computer, a lesson's own record is as big as its booth has room for */
+@media (min-width: 700px) and (min-height: 700px) { .lesson-whole { --whole: min(460px, 100cqw - 72px, 100cqh - 72px); --w2: 48px; --w3: 60px; } }
 /* A window that is not yet a computer's: what the tabs stand on goes from one edge to the other, and does not stop in mid-air. */
 @media (min-width: 481px) and (max-width: 899px) {
   .tabs { border-top-color: transparent; }
@@ -3471,8 +3414,8 @@ button.tr-disc { --depth: 4px; --face: var(--sleeve); --on-label: var(--ink); --
 
   .tabs { top: 0; bottom: 0; left: 0; right: auto; width: var(--rail); max-width: none; margin: 0; flex-direction: column; gap: 6px; padding: 28px 16px 24px; border-top: 0; border-right: 1px solid var(--edge); }
 
-  /* foot keys on a wide laptop stay a thumb's width, centred */
-  .flow:is([data-results], [data-boss]) > .shelf > .key:not([data-size="s"], [data-size="sq"]),
+  /* foot keys on a wide laptop stay a thumb's width, centred; but not where they save it (components/account/PutYourName.tsx), whose key is as wide as the words over it wherever that page is met */
+  .flow:is([data-results], [data-boss]):not(:has(> .name-room)) > .shelf > .key:not([data-size="s"], [data-size="sq"]),
   .flow:is([data-results], [data-boss]) > .shelf > .pair,
   main[data-stored] .shelf > .key:not([data-size="s"], [data-size="sq"]) {
     width: min(100%, 400px);
@@ -3507,8 +3450,52 @@ button.tr-disc { --depth: 4px; --face: var(--sleeve); --on-label: var(--ink); --
   .sheet-scrim[data-closing="true"]::before { transition-duration: 150ms; }
   .grab { visibility: hidden; height: 0; }
 }
-/* and with the room for it, a column a little wider than a phone's, so the record is bigger */
-@media (min-width: 1000px) and (min-height: 820px) { :root { --app: 500px; } }
+/* and with the room for it, a column half as wide again as a phone's (an iPad on its side, which is 600 wide the other way up): the record is bigger, and it is no strip in the middle of the page */
+@media (min-width: 1000px) and (min-height: 700px) { :root { --app: 560px; } }
+/* An iPad on its side, and a small laptop with everything on it a quarter bigger. Beside 232 of rail the two halves starved: the record on Today was smaller than on a phone, and a best score ran out of its pane on You. So the rail is its four pictures there, as far down as they ever are. The name of each is still in it for whoever hears the page, and stands out beside it for a mouse or a keyboard. */
+@media (min-width: 1080px) and (max-width: 1239.98px) {
+  :root { --rail: 76px; }
+  .tabs { padding-inline: 12px; }
+  .rail-name { visibility: hidden; }
+  .tab { justify-content: center; padding: 0; border-radius: 16px; }
+  .tabs > i.nav-well { left: 12px; width: 52px; border-radius: 16px; }
+  .tab small, .tab[data-lit] small { position: absolute; left: calc(100% + 16px); padding: 6px 12px; border-radius: 10px; background: var(--ink); box-shadow: 0 0 0 2px var(--ground); color: var(--ground); font: 600 15px/20px var(--font-lexend), system-ui, sans-serif; white-space: nowrap; opacity: 0; pointer-events: none; }
+  .tab:focus-visible small { opacity: 1; }
+  @media (hover: hover) { .tab:hover small { opacity: 1; } }
+}
+
+/*
+ * A line that runs off both sides of a phone runs off both sides of the window on anything wider, and never stops in
+ * mid-air at the edge of the column. So the page is as wide as the window there, and what it says is a column in the
+ * middle of it (on a computer that is said above, beside the rail).
+ */
+@media (min-width: 481px) and (max-width: 899.98px) {
+  body > div:has(> .swipe-root) { max-width: none; }
+  :is([data-page], .last-page, .last-place) > :is(main, .flow):not([data-wide]) { width: 100%; max-width: var(--app); margin-inline: auto; }
+  .swipe-clip { max-width: none; }
+}
+@media (min-width: 481px) {
+  /* where back is on a page that has gone up, and the foot of one that goes on */
+  .screen-bar[data-edge], [data-footer-shelf] { border-color: transparent !important; }
+  .screen-bar[data-edge]::after, [data-footer-shelf]:is(.border-edge, [data-ruled])::before { content: ""; position: absolute; left: -100vw; right: -100vw; height: 1px; background: var(--edge); }
+  .screen-bar[data-edge]::after { top: 100%; }
+  [data-footer-shelf]::before { bottom: 100%; }
+  /* and in a flow what he stands on, and what something has gone under, as the front door's does */
+  .flow:not([data-wide]):has(.boss-room, .bare, .bout-row, > .flow-bar[data-under], > .shelf[data-ruled], > .flow-stands > .flow-stands-words:is([data-under], [data-over])) { overflow: visible clip; }
+  .flow:not([data-wide]) .bare { left: calc(50% - 50vw); right: calc(50% - 50vw); }
+  .flow:not([data-wide]) div:has(> .bare) { overflow: visible clip !important; }
+  .flow:not([data-wide]) .bout-row::after { margin-inline: calc(50% - 50vw); }
+  .boss-room::after { width: 200vw; box-shadow: none; }
+  .flow:not([data-wide]) > .flow-bar[data-under] { border-color: transparent !important; }
+  .flow:not([data-wide]) > .shelf[data-ruled] { position: relative; border-color: transparent; }
+  .flow:not([data-wide]) > .flow-bar[data-under]::after, .flow:not([data-wide]) > .shelf[data-ruled]::before { content: ""; position: absolute; left: -100vw; right: -100vw; height: 1px; background: var(--edge); }
+  .flow:not([data-wide]) > .flow-bar[data-under]::after { top: 100%; }
+  .flow:not([data-wide]) > .shelf[data-ruled]::before { bottom: 100%; }
+  /* What scrolls in the middle of a page cuts its own line off at its own sides, so there the line is the page's, between that and the key (it takes no room, so nothing moves as it comes). */
+  .flow-stands > .flow-stands-words[data-under] { border-bottom-color: transparent; }
+  .flow-stands:has(> .flow-stands-words[data-under])::before { content: ""; order: 1; flex: none; height: 1px; margin: -1px calc(50% - 50vw) 0; background: var(--edge); }
+  .flow-stands-words[data-under] ~ * { order: 2; }
+}
 
 /*
  * From 1080 wide, which is a small laptop with everything on it a quarter bigger, a page has all
@@ -3530,22 +3517,7 @@ button.tr-disc { --depth: 4px; --face: var(--sleeve); --on-label: var(--ink); --
   .flow > .under-record + .shelf { position: static; padding-block: 12px calc(16px + var(--safe-b)); }
   .flow > .under-record + .shelf > :is(.key[data-tone="quiet"], .shelf-more) { position: static; width: auto; margin: 0; }
 
-  /* Where back is on a page that has gone up, and the foot of one that goes on: their rule is as wide as the page and not as wide as the words. The strip is the foot of the window. */
-  .screen-bar[data-edge], [data-footer-shelf] { border-color: transparent !important; }
-  .screen-bar[data-edge]::after, [data-footer-shelf]:is(.border-edge, [data-ruled])::before { content: ""; position: absolute; left: -100vw; right: -100vw; height: 1px; background: var(--edge); }
-  .screen-bar[data-edge]::after { top: 100%; }
-  [data-footer-shelf]::before { bottom: 100%; }
-  /* And in a flow what he stands on, and what something has gone under, goes from one side of the window to the other, as the front door's does. */
-  .flow:not([data-wide]):has(.boss-room, .bare, .bout-row, > .flow-bar[data-under], > .shelf[data-ruled]) { overflow: visible clip; }
-  .flow:not([data-wide]) .bare { left: calc(50% - 50vw); right: calc(50% - 50vw); }
-  .flow:not([data-wide]) div:has(> .bare) { overflow: visible clip !important; }
-  .flow:not([data-wide]) .bout-row::after { margin-inline: calc(50% - 50vw); }
-  .boss-room::after { width: 200vw; box-shadow: none; }
-  .flow:not([data-wide]) > .flow-bar[data-under] { border-color: transparent !important; }
-  .flow:not([data-wide]) > .shelf[data-ruled] { position: relative; border-color: transparent; }
-  .flow:not([data-wide]) > .flow-bar[data-under]::after, .flow:not([data-wide]) > .shelf[data-ruled]::before { content: ""; position: absolute; left: -100vw; right: -100vw; height: 1px; background: var(--edge); }
-  .flow:not([data-wide]) > .flow-bar[data-under]::after { top: 100%; }
-  .flow:not([data-wide]) > .shelf[data-ruled]::before { bottom: 100%; }
+  /* The strip is the foot of the window. */
   .toast-dock { max-width: none; }
   .toast { --as: calc(var(--app) - 2 * var(--gutter)); padding-inline: calc(50% - var(--as) / 2); }
   :root:has(:is(.today, main[data-page="games"], .log-page, .you-halves, .shop)) .toast { --as: var(--room); }
@@ -3568,7 +3540,6 @@ button.tr-disc { --depth: 4px; --face: var(--sleeve); --on-label: var(--ink); --
   .today-ask[data-words] .tip { min-height: 0; margin-top: 10px; padding: 0; font-size: 20px; line-height: 28px; }
   /* the arrows are in the booth's corner, as on a phone, with more room round them */
   .today-swap { left: 20px; bottom: 20px; gap: 12px; }
-  .today-swap > small { font-size: 15px; line-height: 20px; }
   .today-swap > .swap-key::after { inset: -4px -84px calc(var(--depth) * -1 - 4px) -8px; }
   /* home again the row is only there again, with the rest of the words: it does not come up from the foot of the window, over the key on its way to the record */
   :root:is([data-crossing="back"], [data-crossing="on"]) .today > .today-foot { background: none; animation: comes 180ms ease-out 120ms backwards; }
@@ -3842,12 +3813,12 @@ a.toast[data-down] { background: var(--well); opacity: 1; }
   .set-figure { margin: 0; font-family: var(--font-lexend), system-ui, sans-serif; font-weight: 700; line-height: 0.72; letter-spacing: -0.012em; color: #fff; white-space: nowrap; }
 
   /*
-   * Coming in: the cover of the card grows to be the wall (components/press/carry.ts). The words
-   * wait until there is wall behind them, and the line and the microphone come up with the front
-   * they are on. It hangs on the room and not on the crossing, which is over before the last of it.
+   * Coming in: the tile grows to be the room (components/press/carry.ts). The words wait until
+   * there is wall behind them, and the line and the microphone come up on to the front once that
+   * is there. It hangs on the room and not on the crossing, which is over before the last of it.
    */
-  .flow:has(> .game-room[data-covered]) > :is(.flow-bar, div:has(> .says-top)) { animation: comes 120ms linear 230ms backwards; }
-  .flow:has(> .game-room[data-covered]) > div:has(> .relative > .rec), .flow:has(> .game-room[data-covered]) > .stage > .stage-line { animation: on-the-front 120ms var(--out) 200ms backwards; }
+  .flow:has(> .game-room[data-covered]) > :is(.flow-bar, div:has(> .says-top)) { animation: comes 120ms linear 180ms backwards; }
+  .flow:has(> .game-room[data-covered]) > div:has(> .relative > .rec), .flow:has(> .game-room[data-covered]) > .stage > .stage-line { animation: on-the-front 120ms var(--out) 150ms backwards; }
   /* and as it ends he is on his way out of it already */
   .game-room[data-gone] [data-him] { visibility: hidden; }
 

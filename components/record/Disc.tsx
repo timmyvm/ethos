@@ -212,8 +212,6 @@ interface DiscProps {
   lights?: string | null;
   /** it is still down from the last recording, and comes up ready for the next this many ms after it is here */
   rise?: number;
-  /** a full one in all its colours, for the picture of what it was before it went gold */
-  plain?: boolean;
   /** pressed, and the next page is on its way: it stays down */
   going?: boolean;
   /** how many grooves there are on it, where nobody can say yet what is on them. Null once they are here. */
@@ -237,7 +235,7 @@ function whenSeen(go: () => void): () => void {
   return () => { eye.disconnect(); window.clearTimeout(id); };
 }
 
-export function Disc({ grooves, gold = NONE, cutting = false, hush = false, fresh = null, from, onCut, onPress, onGold, children, label, pose = "hello", him = true, shy = false, up: wanted = false, deck = "lit", lights = null, rise = 0, plain = false, going = false, unread = null, turns = false, whose, he }: DiscProps) {
+export function Disc({ grooves, gold = NONE, cutting = false, hush = false, fresh = null, from, onCut, onPress, onGold, children, label, pose = "hello", him = true, shy = false, up: wanted = false, deck = "lit", lights = null, rise = 0, going = false, unread = null, turns = false, whose, he }: DiscProps) {
   const n = grooves.length;
   const last = n - 1;
   const top = grooves[last];
@@ -463,7 +461,7 @@ export function Disc({ grooves, gold = NONE, cutting = false, hush = false, fres
   const { held, bind } = useHold(whose && !going && phase === "on" && unread === null && !cuts ? places : null, turn, demos);
   /* they have spoken again since the finger came down, and it is another record */
   const under = held && held.ring < n ? held.ring : null, theirs = under === null ? null : whose!(under);
-  const gilt = full && !plain && !hush && phase === "on" && cuts !== "goes";
+  const gilt = full && !hush && phase === "on" && cuts !== "goes";
   /** it is going gold as they look, and what it was is still under that */
   const gilds = gilt && (cutting || cuts === "on");
   const shelved = gold.length + (gilt ? 1 : 0);

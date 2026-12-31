@@ -28,10 +28,10 @@
  * and until then it says what it is waiting for. So moving on is felt as one physical event,
  * never as a tap and then a wait, and nobody ever waits for him to finish talking.
  *
- * On a computer (`halves`) there is room for both of them: he stands at the left, whole, on a
- * floor that runs across the window, and looks at what there is to answer; at the right are the
- * words, the answers and the key, one under another, and the key stands on the same floor. All
- * of where is the stylesheet's then (app/globals.css, the door).
+ * On a computer (`halves`) there is room for both: at the left the booth he stands in, as tall as
+ * the window allows, with the record alone in it where there is something to answer; at the right
+ * the words, the answers and the key, one under another, and the key ends where the booth does. All
+ * of where is the stylesheet's then (app/globals.css, the door; app/look/front.css).
  */
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -145,8 +145,6 @@ export function Walk({ step, beat = 0, way: sent, halves = false, onNext, onBack
   const him = useRef<DemosHandle>(null);
   /** He was on the screen before this one (the landing, counting): he hops over from there, and changes on the way. */
   const [came, setCame] = useState(() => isComing("host"));
-  /** he is behind the edge of what he leans on: from there down he is not drawn, whatever goes and comes in front of him */
-  const [leans, setLeans] = useState(false);
   const over = useRef<HTMLDivElement>(null);
   const feet = useRef<HTMLDivElement>(null);
   const way = useRef<1 | -1>(1);
@@ -204,14 +202,6 @@ export function Walk({ step, beat = 0, way: sent, halves = false, onNext, onBack
     hop();
     setCame(false);
   }, [room, came]);
-  /* behind the edge once he has got there, and out in front of it the moment he leaves */
-  const behind = place === "corner" && !beside;
-  useEffect(() => {
-    if (!behind) return setLeans(false);
-    const id = window.setTimeout(() => setLeans(true), sudden || still() ? 0 : MOVE_MS);
-    return () => window.clearTimeout(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only how he got here, and not how the scene after it does
-  }, [behind]);
 
   // A new step: what was there sets out, and the next is on its way in after it. The same step with new words (his reply) changes in place.
   const edge = useRef(0);
@@ -258,7 +248,14 @@ export function Walk({ step, beat = 0, way: sent, halves = false, onNext, onBack
   }, [shown, room]);
   useLayoutEffect(() => {
     const el = answers.current;
-    setUnder(!!el && el.scrollHeight - el.clientHeight > 1);
+    if (!el) return setUnder(false);
+    const look = () => setUnder(el.scrollHeight - el.clientHeight > 1);
+    look();
+    /* the answers share out the room after they have come, and on their way in they reach past the end: so it is looked at again as they settle and once they have landed */
+    const watch = new ResizeObserver(look);
+    for (const one of [el, ...el.children]) watch.observe(one);
+    const landed = window.setTimeout(look, 460);
+    return () => { watch.disconnect(); window.clearTimeout(landed); };
   }, [shown, room, said]);
 
   useEffect(() => { if (!shown.up) return; setSpent(null); him.current?.beat("no"); }, [shown.up]);
@@ -307,7 +304,7 @@ export function Walk({ step, beat = 0, way: sent, halves = false, onNext, onBack
             className="speak walk-says"
             data-from={mid ? "down" : "left"}
             data-sudden={!out && sudden ? "" : undefined}
-            style={beside ? undefined : { position: "absolute", left: 16, right: 16, top, "--beside": mid ? "0px" : `${at.lean - 4}px` } as CSSProperties}
+            style={beside ? undefined : { position: "absolute", left: 16, right: 16, top, "--his-side": mid ? "0px" : `${at.lean - 4}px` } as CSSProperties}
           >
             {/* as tall as the longest of it, and never seen */}
             {s.replies ? <div className="walk-room" aria-hidden="true"><SaidWords say={s.say!} />{s.replies.map((r) => <div key={r}><Over>{s.say!}</Over><SaidWords say={r} /></div>)}</div> : null}
@@ -337,16 +334,16 @@ export function Walk({ step, beat = 0, way: sent, halves = false, onNext, onBack
     <>
       <div className="walk-top flex items-center" style={{ flex: "none", gap: 18, padding: `${TOP} var(--gutter) 0`, minHeight: 44, boxSizing: "content-box" }}>
         <button type="button" className="ico" aria-label="Back" onClick={back} style={{ visibility: shown.last ? "hidden" : undefined }}><BackIcon /></button>
-        <div className="walk-bar flex-1" aria-hidden={barShown ? undefined : true} style={{ opacity: barShown ? 1 : 0, transition: "opacity 260ms" }}><Line height={26} dot={3.5} to={Math.max(1, Math.round(full.current * SLOTS))} progress={full.current} label="How far through" /></div>
+        <div className="walk-bar flex-1" aria-hidden={barShown ? undefined : true} style={{ opacity: barShown ? 1 : 0, transition: "opacity 260ms" }}><Line height={26} dot={4} to={Math.max(1, Math.round(full.current * SLOTS))} progress={full.current} label="How far through" /></div>
       </div>
       {/* the question is the heading of its screen, and what he says to an answer is told once, whole, as he says it */}
       <h1 className="sr-only" aria-live="polite">{shown.say ? plainLine(shown.say) : ""}</h1>
       <p className="sr-only" aria-live="polite">{shown.reply ? plainLine(shown.reply) : ""}</p>
       <div ref={stage} className="walk-stage relative flex-1" data-gap-stage={middle ? "" : undefined}>
         {room ? (
-          <div className="walk-him" data-place={beside ? "beside" : place} data-leans={leans ? "" : undefined} style={beside ? undefined : { width: BIG, transform: `translate(${at.him.x}px, ${at.him.y}px) scale(${at.him.size / BIG})`, transition: sudden ? "none" : undefined, visibility: at.him.shown ? undefined : "hidden", clipPath: leans && behind ? `inset(-25% -25% calc(100% - ${Math.round(((at.edge + 8 - at.him.y) * BIG) / at.him.size)}px) -25%)` : undefined }}>
+          <div className="walk-him" data-place={beside ? "beside" : place} style={beside ? undefined : { width: BIG, transform: `translate(${at.him.x}px, ${at.him.y}px) scale(${at.him.size / BIG})`, transition: sudden ? "none" : undefined, visibility: at.him.shown ? undefined : "hidden" }}>
             {/* leaning, all there is to see of his tail is a dark nub at the end of the card */}
-            <div ref={over}><div ref={feet} style={{ transformOrigin: "50% 95%" }}><Demos ref={him} pose={came ? "count" : inIt?.pose ?? shown.pose} count={count.current} size={beside ? "100%" : BIG} days={leans && behind ? -1 : undefined} talking={talking || !!shown.talking} arrive={!came} /></div></div>
+            <div ref={over}><div ref={feet} style={{ transformOrigin: "50% 95%" }}><Demos ref={him} pose={came ? "count" : inIt?.pose ?? shown.pose} count={count.current} size={beside ? "100%" : BIG} talking={talking || !!shown.talking} arrive={!came} /></div></div>
           </div>
         ) : null}
         {gone && gone.step.id !== shown.id ? [scene(gone.step, gone), scene(shown, null)] : [scene(shown, null)]}

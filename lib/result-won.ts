@@ -3,6 +3,9 @@
  * lib/groove-note.ts): the badge it earned. It is worked out for You already
  * (lib/achievements.ts); here it is said once, at the moment, and only the rarest of them.
  *
+ * What it takes is a sentence, and what they had is the figure it was won with, by itself: that is the
+ * number they will remember, and it was the end of the sentence, the smallest thing on the page.
+ *
  * A badge may count something the score page counted another way: every pause between two
  * sentences, where the page before it said only the clean ones. Then it says both numbers.
  */
@@ -11,25 +14,29 @@ import { achievements, isWhole, tallyOf, type Achievement, type Earned } from ".
 import type { RepNumbers, RepSpine } from "./client-data";
 import { heldPauseMarks } from "./pause-mark";
 
-/** What it says beside one: what it takes, and what they had. */
-export interface Badge { id: string; name: string; line: string; /** one that nearly everybody has within a week: a boss cut in gold goes before it */ easy: boolean }
+/** The figure one was won with, and what it is a figure of. */
+export interface WonWith { n: string; is: string }
+/** What it says of one: what it takes, and what they had. */
+export interface Badge { id: string; name: string; line: string; /** null where the line has all there is to say: a first has no number, and the thirtieth says its own */ won: WonWith | null; /** one that nearly everybody has within a week: a boss cut in gold goes before it */ easy: boolean }
 
 const n1 = (n: number) => String(Math.round(n * 10) / 10);
+const seconds = (n: number) => ({ n: String(Math.floor(n)), is: "seconds" });
 /** the pauses it is of, and how many of them the score page counted, where that is fewer */
-const pauses = (n: number, clean: number) => `You had ${n}${clean < n ? `, ${clean || "none"} of them clean` : ""}.`;
-const LINE: Record<string, (n: number, clean: number) => string> = {
-  first: () => "Talk once. That was it.",
-  minute: (n) => `A whole minute of talking. You did ${Math.floor(n)} seconds.`,
-  nolike: (n) => `${Math.floor(n)} seconds, and not one “like” in them.`,
-  between: (n) => `A pause between two sentences. Yours was ${n1(n)} seconds.`,
-  under3: (n) => `Under 3 ums, likes and restarts. You had ${n ? n : "none"}.`,
-  clean: (n) => `Under 3 ums and likes a minute. You had ${n ? n1(n) : "none"}.`,
-  silence: (n, clean) => `5 pauses between sentences. ${pauses(n, clean)}`,
-  seven: (n) => `A score of 700 or more. You got ${n}.`,
-  zone: () => "5 recordings at 130 to 160 words a minute. That’s the fifth.",
-  held: (n, clean) => `8 one-second pauses in one recording. ${pauses(n, clean)}`,
-  eight: (n) => `A score of 800 or more. You got ${n}.`,
-  thirty: () => "30 recordings. That was the thirtieth.",
+const pauses = (n: number, clean: number) => ({ n: String(n), is: `pauses${clean < n ? `, ${clean || "none"} of them clean` : ""}` });
+const score = (n: number) => ({ n: String(n), is: "your score" });
+const SAYS: Record<string, (n: number, clean: number) => Pick<Badge, "line" | "won">> = {
+  first: () => ({ line: "Talk once. That was it.", won: null }),
+  minute: (n) => ({ line: "A whole minute of talking.", won: seconds(n) }),
+  nolike: (n) => ({ line: "Not one “like” in all of it.", won: seconds(n) }),
+  between: (n) => ({ line: "A pause between two sentences.", won: { n: n1(n), is: n1(n) === "1" ? "second" : "seconds" } }),
+  under3: (n) => ({ line: "Under 3 ums, likes and restarts.", won: { n: String(n), is: "ums, likes and restarts" } }),
+  clean: (n) => ({ line: "Under 3 ums and likes a minute.", won: { n: n1(n), is: "ums and likes a minute" } }),
+  silence: (n, clean) => ({ line: "5 pauses between sentences.", won: pauses(n, clean) }),
+  seven: (n) => ({ line: "A score of 700 or more.", won: score(n) }),
+  zone: (n) => ({ line: "5 recordings at 130 to 160 words a minute. That’s the fifth.", won: { n: String(Math.round(n)), is: "words a minute" } }),
+  held: (n, clean) => ({ line: "8 one-second pauses in one recording.", won: pauses(n, clean) }),
+  eight: (n) => ({ line: "A score of 800 or more.", won: score(n) }),
+  thirty: () => ({ line: "30 recordings. That was the thirtieth.", won: null }),
 };
 /** These are read off every recording there has been; the rest only off the ones that are to hand. */
 const FROM_ALL = new Set(["seven", "eight", "thirty"]);
@@ -44,7 +51,7 @@ export function badgeNow(p: { id: string; reps: readonly RepNumbers[]; spine: re
   const { id, reps, spine, was } = p;
   if (!reps.length || !spine.length) return null;
   const whole = isWhole(reps, spine, was);
-  const won = achievements(tallyOf(reps, { all: spine, was: whole ? was : null })).filter((a: Achievement) => a.won?.rep === id && LINE[a.id] && (whole || FROM_ALL.has(a.id)) && !(spine.length === 1 && EASY.has(a.id)));
+  const won = achievements(tallyOf(reps, { all: spine, was: whole ? was : null })).filter((a: Achievement) => a.won?.rep === id && SAYS[a.id] && (whole || FROM_ALL.has(a.id)) && !(spine.length === 1 && EASY.has(a.id)));
   const top = won[won.length - 1];
-  return top ? { id: top.id, name: top.name, line: LINE[top.id](top.won!.n, heldPauseMarks(reps.find((r) => r.id === id)?.pauses ?? []).landed), easy: EASY.has(top.id) } : null;
+  return top ? { id: top.id, name: top.name, ...SAYS[top.id](top.won!.n, heldPauseMarks(reps.find((r) => r.id === id)?.pauses ?? []).landed), easy: EASY.has(top.id) } : null;
 }

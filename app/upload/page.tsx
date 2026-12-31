@@ -293,7 +293,7 @@ export default function UploadPage() {
           <h1 className="under">{over ? "Drop it here" : title}</h1>
           <p className="mt-1 text-body text-pretty text-ink-2">{body}</p>
         </div>
-        <StandsOn pose={over ? "listen" : problem ? problem.pose : online ? "peek" : "unplugged"} says={again ? <Under><Door onClick={choose}>Choose another</Door></Under> : null} open={online}>
+        <StandsOn pose={over || (online && !problem) ? "listen" : problem ? problem.pose : "unplugged"} says={again ? <Under><Door onClick={choose}>Choose another</Door></Under> : null} open={online}>
           {signs ? <KeyLink href="/signup">Create an account</KeyLink>
             : late ? <Key onClick={leave}>Back to Games</Key>
             : again ? <Key {...net} onClick={() => void analyze(again)}>Send it again</Key>

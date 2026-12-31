@@ -28,8 +28,10 @@ import {
   type StreakMomentView,
 } from "./streak-moment";
 import { dayKey } from "./days";
-import { COILED, coils, lengthOf, newest, side, weave, wound } from "@/components/demos/tail";
+import { inkAt, wideAt } from "./you";
+import { COILED, lengthOf, weave } from "@/components/demos/tail";
 import { tailRun } from "@/components/demos/tail-days";
+import { dayBand, dayLie, heroLies } from "@/components/you/tail-hero";
 
 /* Thursday 19 November 2026, 19:30 local: the week runs Monday 16 to Sunday 22. */
 const NOW = new Date(2026, 10, 19, 19, 30);
@@ -306,7 +308,8 @@ describe("what he says", () => {
   it("is nothing under a title that says what saved it, then the best run passed, then that they are back, then the day's own line", () => {
     expect(view({ to: 13, pastRun: 12, bridged: [ago(1)] })).toBe("");
     expect(view({ kept: ago(2), back: true })).toBe("");
-    expect(view({ to: 13, pastRun: 12 })).toBe("Longest run yet, past your 12.\nLonger than any run before it.");
+    /* said once: that it is the longest, and what it passed */
+    expect(view({ to: 13, pastRun: 12 })).toBe("Longest run yet, past your 12.");
     expect(view({ to: 1, back: true })).toMatch(/^Good to have you back\./);
     expect(view({})).toBe(streakCheer(4));
   });
@@ -321,21 +324,19 @@ describe("what he says", () => {
 
   /* The tail is still drawn; the line under the count is about the days of talking, never about the tail. */
   it("is true of the tail that is drawn", () => {
-    const beside = side(393, 640, 1, 105);
+    const booth = (d: number) => heroLies(d, 361, 584, dayBand(584), [], { ...dayLie(dayBand(584)), him: 94 });
     expect(streakCheer(7)).toBe("A whole week of talking\non purpose.");
     /* four of the stripes are his own, and the rest are theirs */
-    expect(lengthOf(beside, 0)).toBeCloseTo(beside.root + 4 * beside.pitch);
+    expect(lengthOf(booth(7).shape, 0)).toBeCloseTo(booth(7).shape.root + 4 * booth(7).shape.own);
     expect([streakCheer(4), streakCheer(5)]).toEqual(["Four days in.\nThis is how it starts.", "Five days of talking\non purpose."]);
-    expect(640 - newest(beside, 7)[1]).toBeGreaterThan(190);
-    const round = (days: number) => wound(days, 393, 460, 446);
-    const over = (days: number) => { const { shape, him } = round(days); return shape.way.pts.some(([, y], i) => shape.way.s[i] < lengthOf(shape, days) && 460 - y > him); };
     expect(streakCheer(COILED + 1)).toBe("Thirteen days.\nOne short of a fortnight.");
-    expect([over(14), streakCheer(14)]).toEqual([true, "Two weeks of talking\non purpose."]);
-    /* he is in the middle of it until four weeks are full */
-    for (const d of days.slice(14, 28)) expect(coils(d), `${d}`).toBe(true);
+    expect(streakCheer(14)).toBe("Two weeks of talking\non purpose.");
+    /* it has come back over the top of what is said by the end of the second week, and is there every day after that */
+    for (const d of days.slice(12, 60)) expect(booth(d).back, `${d}`).toBeLessThan(361 * 0.5);
     /* then they are woven into one, and what he says is how many there are and how far it is to the next */
-    expect([coils(29), weave(29).length, streakCheer(29)]).toEqual([false, 1, "Four weeks, and a day\ninto the next."]);
-    expect([weave(100).length, streakCheer(100)]).toEqual([3, "A hundred days.\nMost people never get here."]);
+    expect([weave(29).length, streakCheer(29)]).toEqual([1, "Four weeks, and a day\ninto the next."]);
+    /* on the hundredth, what is on it, and nothing about anybody else */
+    expect([weave(100).length, 100 - weave(100).at(-1)!, streakCheer(100)]).toEqual([3, 16, "A hundred days: three bands\nand sixteen stripes."]);
     expect([streakCheer(30), streakCheer(57), streakCheer(71), streakCheer(83)]).toEqual(["Twenty-six more and that’s\ntwo bands.", "One stripe since\nthe last band.", "Fifteen stripes since\nthe last band.", "Twenty-seven stripes since\nthe last band."]);
     for (const d of days.slice(29).filter((d) => d % 28 && ![50, 100, 200].includes(d) && d % 365)) {
       const [bands, past] = [weave(d).length, d - weave(d).at(-1)!];
@@ -628,6 +629,13 @@ describe("the stretch to the next mark", () => {
     /* one that lies before the stretch is not on it */
     expect(stretchTo(tail(10, [2])).days).toEqual(["spoken", "spoken", "to", "to", "to", "to", "to"]);
   });
+  it("is the year itself on the day one is full: its thirteen bands, and never the first day of the next one", () => {
+    for (const year of [365, 730]) {
+      expect(stretchTo(tail(year)), `${year}`).toEqual({ mark: year, days: Array(13).fill("spoken"), today: -1 });
+      expect(stretchTo(tail(year), year - 1).mark, `${year}`).toBe(year);
+    }
+    expect(stretchTo(tail(366)).mark).toBe(392);
+  });
   it("is drawn as one row with its mark at the end, and says how far along it is", () => {
     const html = renderToStaticMarkup(createElement(Stripe, { moment: { from: 3, to: 4, back: false, bridged: [], kept: null, day: dayKey(NOW), tier: "daily", pastRun: null, freezeEarned: false, tail: { all: 4, hollow: [] } }, onContinue: () => {} }));
     expect(html).toMatch(/class="streak-meter" role="img" aria-label="3 of 7 days"/);
@@ -670,13 +678,43 @@ describe("the screen", () => {
     expect(draw(view())).not.toContain('class="topic"');
   });
 
-  it("stands him on the floor of the page with it round him, once it is too long to be beside him", () => {
+  it("is one booth with him at the foot of it, on the first day as on the hundredth, and what is said has his tail over it once that is long enough", () => {
+    for (const to of [1, 7, 28, 100]) { const html = draw(view({ from: to - 1, to })); expect(html.match(/class="days-booth booth" data-dark=""/g), `${to}`).toHaveLength(1); expect(html, `${to}`).toMatch(/class="days-him"[^>]*><span class="demos/); expect(html, `${to}`).not.toContain('class="bare"'); }
+    expect(draw(view({ from: 0, to: 1 }))).not.toContain("data-over");
     const html = draw(view({ from: 99, to: 100, tier: "century" }));
-    expect(html).toContain('class="bare"');
+    expect(html).toContain('data-over=""');
+    /* the light is off today's stripe, and that is not out yet */
+    expect(html).not.toContain("data-lit");
     expect(html).toMatch(/data-pose="neutral"/);
     /* he watches it go round, and it is felt each time */
     const tsx = readFileSync("components/StreakMoment.tsx", "utf8");
     expect(tsx).toMatch(/onEnd=\{follow\} onCrest=\{crest\}/);
+  });
+
+  it("begins the ink of the count where the words under it begin, whatever figure it begins with", () => {
+    expect(new Set([1, 2, 7, 28].map((n) => inkAt(n).toFixed(3))).size).toBe(3);
+    expect(inkAt(100)).toBe(inkAt(1));
+    for (let n = 0; n <= 9; n++) { expect(inkAt(n)).toBeGreaterThan(0); expect(inkAt(n)).toBeLessThan(0.07); }
+    expect(draw(view({ from: 0, to: 1 }))).toContain(`margin-left:-${inkAt(0)}em`);
+  });
+
+  /* 400 was set as big as 888, which is a sixth narrower, and its last nought was on his tail */
+  it("sets the count as big as the room beside his tail allows that number, from the first frame", () => {
+    expect(wideAt(400)).toBeGreaterThan(wideAt(888) * 1.1);
+    expect(draw(view({ from: 99, to: 100, tier: "century" }))).toContain(`--wide:${wideAt(100)}`);
+    expect(readFileSync("app/look/result.css", "utf8")).toMatch(/\.days-said \.huge \{ --big: max\(56px, min\(var\(--count\), \(100cqw - var\(--band\) - 9px\) \/ var\(--wide\)\) - var\(--less, 0px\)\)/);
+  });
+
+  /* with less motion a size that was read back as it was set was still the old one, and on a short phone the count stood over the meter and him */
+  it("has nothing in the way of what it measures, with less motion as with all of it", () => {
+    expect(readFileSync("app/look/result.css", "utf8")).toMatch(/\.days-booth > :is\(\.days-said, \.days-beside, \.days-him\), \.days-booth > :is\(\.days-said, \.days-beside\) \* \{ transition: none; \}/);
+  });
+
+  it("keeps the coin's place from the start, so nothing moves when the till answers in the middle of it", () => {
+    const [none, paid] = [draw(view()), draw(view(), "+1 coin")];
+    expect(none.match(/class="days-paid/g)).toHaveLength(1);
+    expect(paid.match(/class="days-paid/g)).toHaveLength(1);
+    expect(none).not.toContain("coin");
   });
 
   it("has one way on, and it comes last", () => {

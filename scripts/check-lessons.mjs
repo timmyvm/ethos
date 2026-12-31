@@ -268,9 +268,10 @@ if (wants("after")) {
   await page.locator(".flow-bar .ico").first().click(); await page.waitForURL(/\/practice\/pause/, { timeout: 30000 }).catch(() => {}); await sleep(900);
   ok("the cross on the recorder goes back to the walk, and to no number", new URL(page.url()).search === "" && (await page.locator("[data-skill-step=what]").count()) === 1, page.url());
   ok("nothing threw", !threw(said).length, threw(said).join(" | "));
-  /* a year of them, so the line is as full as it gets */
-  F.repsMode.rows = F.lifeRows(80, "now");
-  await go(page, "/practice/pause?done=1", ".skill-after .huge"); await sleep(2200);
+  /* so many of them that the line is as full as it gets, and not one um in the last: he has come for that */
+  F.repsMode.rows = F.lifeRows(60, "now");
+  await go(page, "/practice/fillers?done=1", ".skill-after .huge"); await sleep(2200);
+  ok("he comes for good news: not one of them", (await page.locator(".skill-stage[data-him=up] .skill-him .demos").count()) === 1, await page.locator(".skill-title").textContent());
   const bad = [];
   for (const [w, h] of [[320, 568], [360, 640], [375, 667], [393, 852], [430, 932]]) {
     await dress(page, [w, h], "light"); await sleep(300);
@@ -278,7 +279,7 @@ if (wants("after")) {
       const box = (s) => document.querySelector(s).getBoundingClientRect();
       const bars = [...document.querySelectorAll(".skill-stage .line > i")], up = bars.filter((b) => b.hasAttribute("data-up")), tops = up.map((b) => b.getBoundingClientRect().top);
       /* on the grid he is drawn on (components/demos/rig.ts), his soles are at 430 of 450; `him` is as wide as his box, and what of him is seen starts a tenth of the way in, or at once with his arms up */
-      const him = box(".skill-him .demos"), booth = box(".skill-stage"), from = document.querySelector(".skill-stage[data-up]") ? 0.03 : 0.1;
+      const him = box(".skill-him .demos"), booth = box(".skill-stage"), from = document.querySelector(".skill-stage[data-him=up]") ? 0.03 : 0.1;
       const began = document.createRange(); began.selectNodeContents(document.querySelector(".skill-ledge > span") ?? document.querySelector(".skill-ledge"));
       return { feet: Math.round(him.top + him.height * (430 / 450) - booth.bottom), key: Math.round(box(".shelf .key").top - booth.bottom), page: Math.round(innerWidth - him.right), last: Math.round(him.left + him.width * from - up.at(-1).getBoundingClientRect().right), bars: up.length, words: Math.round(booth.top - box(".skill-of").bottom), top: Math.round(Math.min(him.top + him.height * 0.06, ...tops) - booth.top), began: Math.round(him.left + him.width * 0.3 - began.getBoundingClientRect().right) };
     });
@@ -286,6 +287,20 @@ if (wants("after")) {
   }
   F.repsMode.rows = null;
   ok("he stands in front of the booth and over the key, inside the page, past the newest bar and clear of where they began, on every phone", !bad.length, bad.join(" | "));
+  /* a few more than the time before: that page is about the number, and the bars have the booth from one end to the other, with what the first was and what the last is under them */
+  await dress(page, [393, 852], "light");
+  await go(page, "/practice/fillers?done=1", ".skill-after .huge"); await sleep(2200);
+  const wide = [];
+  for (const [w, h] of [[320, 568], [360, 640], [393, 852], [430, 932]]) {
+    await dress(page, [w, h], "light"); await sleep(300);
+    const at = await page.evaluate(() => {
+      const box = (el) => el.getBoundingClientRect(), one = (s) => box(document.querySelector(s));
+      const booth = one(".skill-stage"), up = [...document.querySelectorAll(".skill-stage .line > i[data-up]")].map(box), says = [...document.querySelectorAll(".skill-ledge > span")].map(box);
+      return { him: document.querySelectorAll(".skill-him").length, left: Math.round(up[0].left - booth.left), right: Math.round(booth.right - up.at(-1).right), top: Math.round(Math.min(...up.map((b) => b.top)) - booth.top), ends: says.length, apart: says.length === 2 ? Math.round(says[1].left - says[0].right) : null, in: says.length === 2 ? Math.round(booth.right - says[1].right) : null, falls: up[0].height > up.at(-1).height, words: document.querySelector(".skill-ledge").textContent };
+    });
+    if (at.him || at.left < 16 || at.left > 24 || at.right < 16 || at.right > 24 || at.top < 0 || at.ends !== 2 || at.apart < 8 || at.in < 8 || !at.falls) wide.push(`${w}: ${JSON.stringify(at)}`);
+  }
+  ok("where it is no better he is not there, and the bars have the booth from end to end, fewer ums the shorter, with both ends said", !wide.length, wide.join(" | "));
   await context.close();
 }
 

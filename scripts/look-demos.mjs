@@ -15,7 +15,7 @@
  *   pressed   down, up, the ear, the laugh, one too many; asleep; found counting
  *   skills    how each of the five ends
  *   tail      none, a day, a run with a day off in it, two bands and a year; and the sheet, with a stripe pressed and a day inside a band
- *   day       the page of the day itself: a stripe on a short tail, four weeks being woven, and a finger on it
+ *   day       the page of the day itself: thirty days in its booth, four weeks being woven, and a finger on it
  *
  * It leaves with 1 where a press is not met with what it should be, a stripe does not say its
  * day, something is wider than the phone, or a page threw.
@@ -110,7 +110,7 @@ const SCENES = {
     await page.mouse.click(b.x + b.width / 2, b.y + 14);
     await sleep(260);
     const then = await said();
-    ok(`${at}: a stripe that is pressed says its day`, /^Today/.test(today) && /^\w{3} \d+ \w{3}, /.test(then) && then !== today, JSON.stringify([today, then]));
+    ok(`${at}: a stripe that is pressed says its day`, /^Today/.test(today) && /^(\w{3} \d+ \w{3}|\d+ \w{3} \d{4}), /.test(then) && then !== today, JSON.stringify([today, then]));
     ok(`${at}: and he looks at it`, (await does(page)).see === "look");
     await shot("sheet");
     /* four weeks that are woven are gone through a day at a time, like any others */

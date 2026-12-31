@@ -280,7 +280,7 @@ const OWN: Readonly<Record<number, string>> = {
   14: "Two weeks of talking\non purpose.",
   29: "Four weeks, and a day\ninto the next.",
   50: "Fifty days.\nThat’s a lot of talking.",
-  100: "A hundred days.\nMost people never get here.",
+  100: "A hundred days: three bands\nand sixteen stripes.",
   200: "Two hundred days.\nThat’s real practice.",
   365: "A whole year, out loud.",
 };
@@ -316,7 +316,7 @@ export function streakCheer(to: number): string {
 /** What he says under the count, one thing: the best run passed, that they are back, or the day's own line. Where something saved it, that is over it (`savedBy`), and there is nothing to add. */
 export function stripeSay(m: Pick<StreakMomentView, "to" | "pastRun" | "bridged" | "kept" | "back">): string {
   if (savedBy(m)) return "";
-  if (m.pastRun !== null) return `${bestLine(m.pastRun)}\nLonger than any run before it.`;
+  if (m.pastRun !== null) return bestLine(m.pastRun);
   return m.back ? "Good to have you back.\nThat gold stripe’s yours." : streakCheer(m.to);
 }
 
@@ -341,6 +341,8 @@ export type StretchDay = "spoken" | "saved" | "to";
  * is a day longer than the days it takes.
  */
 export function stretchTo(m: Pick<StreakMomentView, "to" | "tail">, out: number = m.to): { mark: number; days: StretchDay[]; /** which of them is today's, or -1 */ today: number } {
+  /* A year is thirteen bands and a day, so on the biggest day there is the stretch had only just begun again, to 392. On that day it is the year that is full: its bands, one after another, and the day itself is the mark. */
+  if (m.to > 0 && m.to % 365 === 0) return { mark: m.to, days: Array<StretchDay>(Math.floor(365 / FOUR_WEEKS)).fill("spoken"), today: -1 };
   const { from, mark } = nextMark(m.to);
   const hollow = new Set(m.tail.hollow);
   const days: StretchDay[] = [];

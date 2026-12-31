@@ -19,6 +19,7 @@ import { askedIdsFrom, drawFresh, gameById, gameOfTheDay, GAMES, needsPremium, t
 import { BEST_SCORE, bossWeek, dayState, figureFirst, GAMES_NEED_NAME, gamesCount, hostileKey, lessonIdsNewestFirst, levelFact, MENU, NEEDS_NAME, NEEDS_NET, premiumAsk, premiumKey, scoresLine, tileStats, UPLOAD_ROW, type BossWeek, type Fact, type Rounds } from "@/lib/games-menu";
 import { wallAt } from "@/lib/games-wall";
 import { forgetProfile, restoreHeld } from "@/lib/held";
+import { keepBoss, keptBoss } from "@/lib/kept-count";
 import { ladderState } from "@/lib/ladder";
 import { weekStart } from "@/lib/level";
 import { GAMES_LOG_HREF, GAMES_LOG_LABEL } from "@/lib/log-view";
@@ -84,6 +85,8 @@ export default function GamesPage() {
   const [spine, setSpine] = useState<RepSpine[] | null>(() => (warm ? heldSpine() : null));
   /** they did not come, and nothing is known of them: what kept a place for them gives it up */
   const [spineFailed, setSpineFailed] = useState(false);
+  /** this phone knows of a score to beat, so the poster keeps its place while it is read. For everybody else, and in the frame the server draws, the key is as wide as it stays */
+  const [owed, setOwed] = useState(false);
   const [rounds, setRounds] = useState<Rounds>(() => (warm ? heldGameRounds() : null));
   const [premium, setPremium] = useState<boolean | null>(() => (warm ? heldPremium() : null));
   const planKnown = useRef(premium !== null);
@@ -111,6 +114,7 @@ export default function GamesPage() {
       setArrive(phoneStore.getItem(SEEN_KEY) !== week);
       phoneStore.setItem(SEEN_KEY, week);
     }
+    setOwed(keptBoss(phoneAccount()));
     if (warm || !restoreHeld()) return;
     setSpine(heldSpine());
     const plan = heldPremium();
@@ -148,6 +152,11 @@ export default function GamesPage() {
     setNow(new Date());
     void readAll();
   });
+
+  /** the score to beat, as BossKey.tsx has it: null on a first, undefined until it is known */
+  const last = lastBossIndex(spine);
+  /* and whether there is one is kept for the next time Games is opened */
+  useEffect(() => { if (last !== undefined) keepBoss(phoneAccount(), last !== null); }, [last]);
 
   const take = spine && now ? takeThisWeek(spine, now) : null;
   /** how much of him this week's covered: null where nobody checked, and only all of it is 1 */
@@ -220,10 +229,10 @@ export default function GamesPage() {
   return (
     <main data-page="games" className="px-4 pb-[var(--nav-clear)] pt-7">
       {/* on the line of the page's name, which has the room for it, so nothing moves when it comes */}
-      <ScreenHeader title="Games" trailing={fact ? <p className="games-left">{fact.figure ? <><b className="fig" data-size="s">{fact.figure}</b> <span className="cap">{fact.is}</span></> : <span className="cap">{fact.is}</span>}</p> : undefined} />
+      <ScreenHeader title="Games" trailing={fact ? <p className="games-left" data-words={fact.figure ? undefined : ""}>{fact.figure ? <><b className="fig" data-size="s">{fact.figure}</b> <span className="cap">{fact.is}</span></> : <span className="cap">{fact.is}</span>}</p> : undefined} />
 
       {/* the two halves of it on a computer (app/globals.css, the area `computer`); on a phone they are one under the other and nothing more */}
-      <div className="games-boss"><BossKey topic={now ? bossCardTopic(spine, now) : null} week={week} last={lastBossIndex(spine)} premium={premium} arrive={arrive} all={share === 1} waits={!spine && !spineFailed} href={wall("/boss") ?? "/boss"} /></div>
+      <div className="games-boss"><BossKey topic={now ? bossCardTopic(spine, now) : null} week={week} last={last} premium={premium} arrive={arrive} all={share === 1} waits={owed && !spine && !spineFailed} href={wall("/boss") ?? "/boss"} /></div>
 
       <div className="games-rest">
       {/* somebody with no account, who has had their one: what they have to know before they press, in whole words, over the games it is about */}

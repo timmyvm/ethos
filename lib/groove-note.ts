@@ -1,7 +1,7 @@
 /**
  * What a recording won, said over the record it goes on (components/result/Groove.tsx): one
- * title, one line under it, which is the fact, and at most one thing on the other side of the
- * label. A recording that won nothing has no such page. Its groove is cut on Today, in front
+ * title, one line under it, which is the fact, the figure a badge was won with, and at most one
+ * picture of it. A recording that won nothing has no such page. Its groove is cut on Today, in front
  * of them (lib/result-fresh.ts), and nobody has to press past it.
  *
  * What was won leads, the rarest first, and only that one: the record going gold, a badge, a
@@ -20,10 +20,11 @@ import type { TraitId } from "@/content/traits";
 import { PACE_ZONE } from "./glance";
 import { BAND, PER_RECORD, type Groove, type Hue } from "./record";
 import { markWord, type Said } from "./life";
+import type { WonWith } from "./result-won";
 
 /** what the label turns over to show, once it is on: the badge, that game's picture on gold, or the lesson's own three rings, ticked only where the last of them was better than the first */
 export type Turned = { kind: "badge"; id: string } | { kind: "game"; id: string } | { kind: "lesson"; better: boolean; hue: Exclude<Hue, "cream"> };
-export interface GrooveNote { title: string; line: string; turned?: Turned }
+export interface GrooveNote { title: string; line: string; turned?: Turned; /** the figure it was won with, which is the biggest thing on the page */ won?: WonWith }
 
 const marksIn = (grooves: readonly Groove[]) => grooves.reduce((n, g) => n + g.nicks.length, 0);
 
@@ -37,7 +38,7 @@ export function grooveNote(p: {
   /** the day after a miss: what the second recording does */
   repair?: string | null;
   /** the hardest badge that was won on this one (lib/result-won.ts) */
-  badge?: { id: string; name: string; line: string; easy?: boolean } | null;
+  badge?: { id: string; name: string; line: string; won?: WonWith | null; easy?: boolean } | null;
   /** it was the last of a game's three days at three stars */
   mastered?: { id: string; name: string } | null;
   /** this was the last of a lesson's three, and how each of them went (`lessonCounts`) */
@@ -52,7 +53,7 @@ export function grooveNote(p: {
     const [then, now] = [marksIn(grooves.slice(0, BAND)), marksIn(grooves.slice(-BAND))];
     return { title: now < then ? "Fewer fillers than before" : "That’s gone gold", line: now < then ? `${n} recordings. The first nine${n > PER_RECORD ? " on this record" : ""} had ${then} ${markWord(p.rows, then)}, the last nine had ${now || "none"}.${also}` : `${n} recordings, and every groove on it is you.${also}` };
   }
-  if (p.badge && !(p.badge.easy && p.gold)) return { title: p.badge.name, line: `${p.badge.line}${also}`, turned: { kind: "badge", id: p.badge.id } };
+  if (p.badge && !(p.badge.easy && p.gold)) return { title: p.badge.name, line: `${p.badge.line}${also}`, turned: { kind: "badge", id: p.badge.id }, ...(p.badge.won ? { won: p.badge.won } : null) };
   if (p.mastered) return { title: `${p.mastered.name}, mastered`, line: "Three days at level 3, three stars every time.", turned: { kind: "game", id: p.mastered.id } };
   if (p.lesson) {
     const { title, hue, counts } = p.lesson;

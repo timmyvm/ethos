@@ -5,10 +5,12 @@ import { Demos } from "@/components/demos/Demos";
 import { OnKey } from "@/components/demos/OnKey";
 import { tailMarkup } from "@/components/demos/tail";
 import type { TailRun } from "@/components/demos/tail-days";
+import { ErrorLine, UNPLUGGED } from "@/components/ui/ErrorState";
 import { TapTick } from "@/components/ui/TapTick";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { resting } from "@/lib/account-gate";
 import { useWarm } from "@/lib/use-warm";
-import { tailFigure, tailSays } from "@/lib/you";
+import { inkAt, tailFigure, tailSays, type Needs } from "@/lib/you";
 import { heroLies } from "./tail-hero";
 
 /** how tall its booth is, how thick the band, and how much of the booth is under it and over it */
@@ -25,22 +27,22 @@ const sized = (height: number): Size => {
   const h = Math.round(height), inset = Math.round(Math.min(8, h * 0.04));
   return { height: h, inset, band: Math.round(Math.min(66, h * 0.29, (h - 2 * inset - (h < 170 ? 56 : 66)) / 2)) };
 };
-/** as the server draws it: for a phone of 393 by 852 */
+/** on a computer whose window is no taller than a phone's */
 const TALL = sized(mostFor(361));
 /** on a computer, where the page is a room of its own */
 const WIDE = sized(232);
-/** him, where he is there at all: where it could not be read, and asleep on the key where nothing is recorded yet. As tall as he is anywhere he stands (DESIGN.md, section 6). */
-const HIM = 120;
-const BARE = HIM + 28;
+/** Him, where it could not be read: as wide as he is in the booth's look (app/look/you.css `.you-tail-him`), with what did not load beside him. He was 120 in the corner of a black box, and the words were small and grey under it. */
+const HIM = 154;
+const BARE = HIM + 24;
 /** what the booth has at either side of what is said in it, and the biggest one figure of a count is */
-const PAD = 14;
+const PAD = 16;
 const BIG = 168;
 
-/** What stands over it on a phone, under the phone's own clock: 8, their name's row, and 6. */
-const OVER = 81;
+/** What stands over it on a phone, under the phone's own clock: 8, their name's row, and 12. */
+const OVER = 87;
 /** What is under it, from its own foot, until it has been drawn and can be asked: how far down the names of the five end, and the top and the foot of each thing the tabs could cut (the three numbers, the head of the skills, their panes, the lessons' record, Say it better's, the head of what is earned, the discs on its shelf). */
 type Under = { names: number; then: readonly (readonly [top: number, foot: number])[] };
-const UNDER: Under = { names: 285, then: [[12, 102], [138, 159], [173, 264], [303, 347], [367, 411], [447, 469], [487, 561]] };
+const UNDER: Under = { names: 295, then: [[12, 112], [148, 169], [183, 274], [313, 357], [377, 421], [457, 479], [497, 571]] };
 /** how much of the ground is left between the last whole thing and the tabs */
 const AIR = 12;
 
@@ -59,6 +61,9 @@ function fitted(room: number, { names, then }: Under = UNDER, most = MOST, least
   }
   return least;
 }
+
+/** As the server draws it: for a phone of 393 by 852, whose tabs begin at 745 and which keeps 59 for itself at the top. So it is as tall in the first frame as it is once it has been asked. */
+const FIRST_FRAME = sized(fitted(745 - 59 - OVER));
 
 /** With nothing recorded yet the booth is as tall as what is in it, his words, him and his key, and only so much taller as keeps the tabs from cutting what is under it: a little taller for all of the air over the tabs, and else the least taller that cuts nothing, which is never more than a pane and its room. */
 const SPARE = 92;
@@ -117,13 +122,15 @@ function leastFor(said: number): number {
 /** what the fit has to know of the booth: nothing gold on it, nothing recorded yet, it did not come; or none of those */
 type How = "bare" | "first" | "failed" | null;
 
-/** Where its booth stands: how wide it is, how far past the booth's right edge his tail is drawn, and how far past it the bend goes. On a phone the booth is a gutter from the phone's own edge, which cuts the bend 22 further out. Where there is no edge to cut it (a computer, a phone's column in a wider window) the bend goes a gutter out of the booth, whole. */
-type Block = { w: number; out: number; past: number; whole: boolean };
+/** Where its booth stands: how wide it is, how far past the booth's right edge his tail is drawn, and whether it is whole there: on a phone the booth is a gutter from the phone's own edge, which cuts it. */
+type Block = { w: number; out: number; whole: boolean };
 const GUTTER = 16;
-const onPhone = (w: number): Block => ({ w, out: GUTTER, past: GUTTER + 22, whole: false });
+const onPhone = (w: number): Block => ({ w, out: GUTTER, whole: false });
+/** How far past the booth's right edge the bend of it goes. A phone's edge cuts a third of it off, however thick it is: cut by as much on the smallest phone, where it is half as thick, it lost the end of a short run. Where there is no edge to cut it (a computer, a phone's column in a wider window) the bend goes a gutter out of the booth, whole. */
+const pastFor = ({ out, whole }: Block, band: number) => (whole ? GUTTER : out + Math.round(band / 3));
 function blockHere(el: HTMLElement): Block {
   const gap = Math.round(document.documentElement.clientWidth - el.getBoundingClientRect().right);
-  return gap <= GUTTER + 1 ? { w: el.clientWidth, out: Math.max(0, gap), past: Math.max(0, gap) + 22, whole: false } : { w: el.clientWidth, out: 3 * GUTTER, past: GUTTER, whole: true };
+  return gap <= GUTTER + 1 ? { w: el.clientWidth, out: Math.max(0, gap), whole: false } : { w: el.clientWidth, out: 3 * GUTTER, whole: true };
 }
 const hollow = (run: TailRun) => run.all.flatMap((d, i) => (d.how === "spoke" ? [] : [i]));
 /** with none on it there is still the place the first one goes, which is today's: a stripe with its gold edge and nothing in it */
@@ -140,7 +147,8 @@ const FIRST = [0] as const;
  * has ended is his own four and the place the first stripe goes, and the words say what puts
  * it there. Where nothing is recorded yet he is asleep on the key that changes that (section
  * 7), and there is no tail beside him: he has his own. Until it is known it is dots, and
- * where it did not come he is holding the end of his own headphones.
+ * where it did not come he is holding the end of his own headphones, with what did not load
+ * said beside him in the booth's own ink, and the way to try again under that.
  *
  * The booth is as tall as the phone lets it be with the names of the five on the first screen
  * and a whole thing at the foot of it: the tabs never cut a line of words, a record or a disc
@@ -148,10 +156,10 @@ const FIRST = [0] as const;
  * the top as far as the count, the count is one figure as tall as the booth, so a first day is
  * never a stripe under a hole; and once it has, the count stands under it.
  */
-export function Tail({ run, failed, first = null, onOpen }: { /** null is not known */ run: TailRun | null; failed: boolean; /** nothing is recorded yet: the key that changes that */ first?: ReactNode; onOpen: () => void }) {
+export function Tail({ run, failed, onRetry, first = null, needs = null, onOpen }: { /** null is not known */ run: TailRun | null; failed: boolean; onRetry: () => unknown; /** nothing is recorded yet: the key that changes that */ first?: ReactNode; /** what a guest who has had their one recording does before the next */ needs?: Needs; onOpen: () => void }) {
   /* taken as it is drawn where the page is not the server's, so a tab that comes in under a thumb is as tall as it will be */
   const warm = useWarm();
-  const [size, setSize] = useState<Size>(() => (warm ? sizeHere() : TALL));
+  const [size, setSize] = useState<Size>(() => (warm ? sizeHere() : FIRST_FRAME));
   const [block, setBlock] = useState<Block>(() => onPhone((warm ? (window.innerWidth <= 480 ? window.innerWidth : 430) : 393) - 2 * GUTTER));
   const box = useRef<HTMLElement | null>(null);
   const uid = `h${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
@@ -165,7 +173,7 @@ export function Tail({ run, failed, first = null, onOpen }: { /** null is not kn
   const count = run ? tailFigure(run) : null;
   const days = run ? (count ? run.all.length : FIRST.length) : 0;
   const empty = useMemo(() => (run ? (run.days ? hollow(run) : FIRST) : []), [run]);
-  const lies = useMemo(() => (run && !first ? heroLies(days, block.w, size.height, band, empty, { past: block.past, inset: size.inset, flat: !run.days }) : null), [run, first, days, empty, block.w, block.past, size, band]);
+  const lies = useMemo(() => (run && !first ? heroLies(days, block.w, size.height, band, empty, { past: pastFor(block, band), inset: size.inset, flat: !run.days }) : null), [run, first, days, empty, block, size, band]);
   const svg = useMemo(() => (lies ? { __html: tailMarkup(lies.shape, days, uid, empty) } : null), [lies, days, empty, uid]);
   /* how far over the booth's foot the top of the band is: what is said stands there */
   const stand = lies ? Math.round(size.height - lies.floor) : size.inset + band;
@@ -187,7 +195,7 @@ export function Tail({ run, failed, first = null, onOpen }: { /** null is not kn
       /* with no day on it, it is no shorter than its words need; and where it did not come, no shorter than him */
       const said = how === "bare" ? el?.querySelector<HTMLElement>(".you-tail-says")?.offsetHeight : 0;
       setSize((was) => { const is = sizeHere(el, how === "bare", said ? leastFor(said) : how === "failed" ? BARE : MIN); return is.height === was.height ? was : is; });
-      if (el) setBlock((was) => { const is = blockHere(el); return is.w === was.w && is.out === was.out && is.past === was.past ? was : is; });
+      if (el) setBlock((was) => { const is = blockHere(el); return is.w === was.w && is.out === was.out && is.whole === was.whole ? was : is; });
     };
     fits.current = (is) => { how = is; fit(); };
     /* a phone that is only shorter than it was has its keyboard up */
@@ -204,18 +212,23 @@ export function Tail({ run, failed, first = null, onOpen }: { /** null is not kn
 
   const hold = (el: HTMLElement | null) => { box.current = el; };
   const made = (height: number) => ({ height, "--tail-h": `${size.height}px`, "--stand": `${stand}px` }) as CSSProperties;
+  if (!run && failed) {
+    return (
+      <div ref={hold} className="you-tail booth" data-dark="" data-look="you-tail-coming" data-tail="failed" style={made(Math.max(BARE, size.height))}>
+        <span className="you-tail-him" aria-hidden="true"><Demos pose={UNPLUGGED} size="100%" days={-1} /></span>
+        <ErrorLine className="you-tail-lost" onRetry={onRetry}>Your days didn’t load.</ErrorLine>
+      </div>
+    );
+  }
   if (!run) {
     return (
-      <div ref={hold} className="you-tail booth" data-dark="" data-look="you-tail-coming" data-tail={failed ? "failed" : "coming"} aria-busy={failed ? undefined : true} style={made(failed ? Math.max(BARE, size.height) : size.height)}>
-        <span className="you-tail-lies" aria-hidden="true">
-          <Skeleton className="you-tail-dots" />
-          {failed ? <span className="you-tail-him"><Demos pose="unplugged" size={(HIM / 430) * 420} days={-1} /></span> : null}
-        </span>
+      <div ref={hold} className="you-tail booth" data-dark="" data-look="you-tail-coming" data-tail="coming" aria-busy style={made(size.height)}>
+        <span className="you-tail-lies" aria-hidden="true"><Skeleton className="you-tail-dots" /></span>
         <span className="you-tail-says" aria-hidden="true"><b className="you-tail-n"><Skeleton type="" lines={[56]} /></b><span className="you-tail-of"><Skeleton type="text-lead" lines={[124]} /></span></span>
       </div>
     );
   }
-  const { says, aside } = tailSays(run);
+  const { says, aside } = tailSays(run, needs, resting());
   const best = aside ? <span data-best="">{aside}</span> : null;
   if (first) {
     return (
@@ -230,7 +243,7 @@ export function Tail({ run, failed, first = null, onOpen }: { /** null is not kn
       {/* all of it, as it lies in the booth (./tail-hero.ts). The tail is a picture: what it is in is what is pressed. */}
       {lies && svg ? <span className="you-tail-lies" aria-hidden="true"><svg width={lies.w + block.out} height={lies.h} dangerouslySetInnerHTML={svg} /></span> : null}
       {count
-        ? <span className="you-tail-says"><b className="you-tail-n" data-places={Math.min(3, count.n.length)}>{count.n}</b><span className="you-tail-of"><b>{count.of}</b>{best}</span></span>
+        ? <span className="you-tail-says"><b className="you-tail-n" data-places={Math.min(3, count.n.length)} style={{ marginLeft: `${-inkAt(run.days)}em` }}>{count.n}</b><span className="you-tail-of"><b>{count.of}</b>{best}</span></span>
         : <span className="you-tail-says" data-none=""><b>{says}</b>{best}</span>}
       <TapTick moment="tap" />
     </button>

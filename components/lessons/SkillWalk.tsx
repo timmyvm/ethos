@@ -33,12 +33,13 @@ import { haptic } from "@/lib/haptics";
 import { playPick, unlockIntroSound } from "@/lib/intro-sound";
 import { skillOf } from "@/lib/life";
 import { poolHere } from "@/lib/pool";
-import { CTA, SKILL_STEPS, answerTo, hisWay, lastTime, saysOf, talkFrom, type SkillStep } from "@/lib/skill-walk";
+import { CTA, SKILL_STEPS, answerTo, hisWay, lastTime, saysOf, soFar, talkFrom, type SkillStep } from "@/lib/skill-walk";
 import { playSound } from "@/lib/sound";
 import { curly } from "@/lib/typeset";
 import { SkillAfter } from "./SkillAfter";
 import { BETTER, CALLED, TwoWays } from "./TwoWays";
 import { useSaid } from "./useSaid";
+import { WayMark } from "./WayMark";
 
 /** from their answer to the key: which they pressed is seen first */
 const SEEN_MS = 400;
@@ -94,6 +95,7 @@ export function SkillWalk({ skill }: { skill: TraitId }) {
     if (which === BETTER) { playSound("ding"); haptic("ding"); }
   };
   const last = lastTime(skill, rows);
+  const line = last && rows ? soFar(skill, rows, false) : null;
   /** they have pressed Talk on the page of the two ways */
   const talks = !!asked && going;
   const STEPS: Record<SkillStep, () => WalkStep> = {
@@ -119,9 +121,14 @@ export function SkillWalk({ skill }: { skill: TraitId }) {
       pose: "neutral",
       say: byLine(saysOf(skill, "how")),
       whole: true,
-      body: <Choices fill label="Three ways to do it" options={t.howTo.map((how, i) => ({ id: String(i), label: curly(how), his: i === his }))} value={[String(way ?? his)]} onPick={(id) => { setWay(Number(id)); playPick(); }} />,
-      /* where they are, held: it is what the next minute is held against */
-      note: last ? <span className="pane how-last" data-hue={hue}><b className="fig">{last.now}</b> <span className="cap">{last.of}</span></span> : undefined,
+      body: <Choices fill label="Three ways to do it" options={t.howTo.map((how, i) => ({ id: String(i), label: curly(how), his: i === his, art: <WayMark of={t.marks[i]} /> }))} value={[String(way ?? his)]} onPick={(id) => { setWay(Number(id)); playPick(); }} />,
+      /* where they are, held, with every one of these there has been: it is what the next minute is held against, and the page they come back to has the same line with one more on it */
+      note: last ? (
+        <span className="pane how-last" data-hue={hue}>
+          <span className="how-last-says"><b className="fig">{last.now}</b> <span className="cap">{last.of}</span></span>
+          {line && line.of > 1 ? <span className="how-line" aria-hidden="true">{line.bars.map((b, i) => <i key={i} style={{ "--h": Math.round((b / Math.max(0.7, ...line.bars)) * 1000) / 1000 } as CSSProperties} />)}</span> : null}
+        </span>
+      ) : undefined,
       bar,
       cta: CTA.how,
       busy: going,

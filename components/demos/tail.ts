@@ -12,9 +12,9 @@
  * a hundred lines nobody can count: a year of it is thirteen bands, no two alike,
  * and the people who have stayed the longest have the best one there is.
  *
- * One recipe, and it lies wherever a page wants it (`Shape`): `side`, along the floor
- * and up the edge of the phone; `wound`, round him and on the floor with him; along a
- * strip, and in a sheet (tail-lies.ts). Where a day is along it is one function, `at`.
+ * One recipe, and it lies wherever a page wants it (`Shape`): in a booth, along the foot, up the
+ * edge and back over the top (components/you/tail-hero.ts), and along a strip (tail-lies.ts).
+ * Where a day is along it is one function, `at`.
  */
 
 import { patterned, type Pt } from "./weave";
@@ -52,13 +52,13 @@ export interface Shape extends Sizes {
 const OWN = 4;
 /** a band is four weeks of days somebody spoke */
 export const FOUR_WEEKS = 28;
-/** past this many days' worth of it he is in the middle of it, and not beside it */
+/** past this many days' worth of it there is so much that it takes its time to come out of him, and on a bigger day it goes round first, all of it (lib/streak-moment.ts `stripeClock`) */
 export const COILED = 12;
 /** a band against a day and its coat, where both are as long as they come; and the least a band is, and a day */
 const BAND = 64 / 44;
 const LEAST = 18;
 const LEAST_DAY = 3;
-/** A day and the coat after it, against how thick the tail is, wherever all of it lies at once and there is room (You, the sheet it opens, a strip): one day is a piece of gold that can be seen from across a room. Up the side of the phone on the day itself it is as it was (`side`): a dozen of them have to reach the top and no further. */
+/** A day and the coat after it, against how thick the tail is, wherever there is room: one day is a piece of gold that can be seen from across a room. */
 export const DAY = 0.8;
 /** a band is this long against how thick the tail is before its pattern is said again, and each saying of it is about this long: one figure, as it is on a band of four weeks anywhere */
 const AGAIN = { past: 1.9, each: 0.94 } as const;
@@ -81,13 +81,8 @@ export function weave(all: number, hollow: readonly number[] = []): number[] {
   for (let i = 0, n = 0; i < all; i++) if (!off.has(i) && ++n === FOUR_WEEKS) { cuts.push(i + 1); n = 0; }
   return cuts;
 }
-/** How long a tail that is, in days as they are when there are only a few: four weeks woven are a day and a half. */
-export const worth = (all: number, cuts: readonly number[]) => all - (cuts.at(-1) ?? 0) + cuts.length * BAND;
-/** Whether it goes round him. On the day four weeks are full it does, because they are still stripes as that page opens. */
-export function coils(all: number, hollow: readonly number[] = []): boolean {
-  const cuts = weave(all, hollow);
-  return worth(all, cuts) > COILED || cuts.at(-1) === all;
-}
+/** Whether there is so much of it. */
+export const coils = (all: number): boolean => all > COILED;
 
 /** Where along it the nth day begins, or its share of the four weeks it is woven into; and, for `all` of them, where the last one ends. Below nought are his own. */
 export function at(s: Shape, day: number): number {
@@ -138,64 +133,8 @@ export function through(at: readonly Pt[]): Way {
   return way;
 }
 
-/** From behind his hip, along the floor, up the right hand edge of the phone, and off the top of it. x is from the right edge, y from his feet, at his size there of 186. */
-const SIDE: Pt[] = [[105, -30], [57, -90], [49, -170], [67, -252], [81, -334], [67, -416], [47, -492], [53, -572], [71, -650], [75, -736]];
-/** The floor part is hung from him, however far from the edge he stands: how much of the way across, and y. */
-const HIP: Pt[] = [[0, -58], [0.29, -38], [0.62, -15]];
-/** `k` is his size against 186 and `cx` the middle of him; `sway` bends it, more the further along it is; `cuts` are the four weeks on it (`weave`). `day` is a day and its coat at his own size: 44 on the day itself, where a dozen go up the side of the phone, and `DAY` of the tail's width in the sheet (tail-lies.ts `whole`), which is as small as its tail needs. */
-export function side(w: number, feet: number, k: number, cx: number, sway = 0, cuts: readonly number[] = [], day = 44): Shape {
-  const edge = w - SIDE[0][0] * k;
-  const way = through([...HIP.map(([f, y]): Pt => [cx + f * (edge - cx), feet + y * k]), ...SIDE.map(([x, y]): Pt => [w - x * k, feet + y * k])].map(([x, y], i): Pt => [x + sway * Math.max(0, i - 1) ** 2 * 0.5, y]));
-  return { way, own: day * k, pitch: day * k, stripe: day === 44 ? 23 * k : goldOf(day * k), band: 44 * BAND * k, gap: 4 * k, cuts, behind: 0, root: 66 * k, tip: 62 * k, wide: 68 * k, lift: 7 * k };
-}
-
 /** How much of a day and its coat is gold: about half as long as they are wide, and nearly all of it once they are hairs. */
 export const goldOf = (pitch: number): number => pitch * (0.523 + 0.36 * Math.min(1, Math.max(0, (13 - pitch) / 10.5)));
-
-/**
- * Round him, on the floor he stands on. Out from behind him to the right, up over his head
- * and down the other side: with twelve days on it it is most of the way, and it is never
- * all of it, because its end would be behind his feet. It is as wide as the page and about
- * as tall, and on a short phone it is flatter. The stripes close up as there come to be more
- * of them, until there are four weeks and they are one band; then it is short, and begins
- * again.
- *
- * `floor` is where he stands and `most` how much of a page there is over that.
- */
-export function wound(days: number, w: number, floor: number, most: number, hollow: readonly number[] = []): { shape: Shape; cx: number; him: number } {
-  const cuts = weave(days, hollow);
-  const tall = Math.min(most, w - 8);
-  const across = Math.min(w - 16, tall / 0.74);
-  const k = Math.min(across / 377, tall / 300, 1.1);
-  const wide = 56 * k;
-  const root = wide;
-  /* a little squarer than an ellipse, so there is some of it flat on the floor */
-  const bend = (v: number) => Math.sign(v) * Math.abs(v) ** 0.9;
-  const [a, b] = [(across - wide) / 2, (tall - wide) / 2];
-  const [cx, cy] = [w / 2, floor - wide / 2 - b];
-  const STEP = 1 / 160;
-  const way: Way = { pts: [], s: [] };
-  let n = -2;
-  const lay = (to: number) => { for (; n * STEP <= to; n++) { const turn = n * STEP * 2 * Math.PI; push(way, [cx + a * bend(Math.sin(turn)), cy + b * bend(Math.cos(turn))]); } };
-  lay(0.9);
-  way.on = () => lay(n * STEP);
-  /** how long all of it is allowed to be, with so much on it: most of the way round for twelve days, and a tenth of a turn more for a month */
-  const end = (much: number) => way.s[Math.round((0.8 + 0.1 * Math.min(1, Math.max(0, (much - COILED) / 18))) / STEP) + 2];
-  const most1 = (end(COILED) - root) / (OWN + COILED);
-  const lie = (on: readonly number[]): Sizes & { behind: number } => {
-    const loose = days - (on.at(-1) ?? 0);
-    let behind = 0;
-    for (;;) {
-      const bands = on.length - behind;
-      const pitch = Math.min(most1, (end(worth(days, on)) - root - bands * 4 * k) / ((behind ? 0 : OWN) + loose + bands * BAND));
-      /* more of them than there is room for: the oldest go in behind him */
-      if (pitch * BAND < LEAST * k && bands > 1) { behind++; continue; }
-      return { own: pitch, pitch, stripe: goldOf(pitch), band: pitch * BAND, gap: 4 * k, behind };
-    }
-  };
-  const was = cuts.at(-1) === days && days ? { ...lie(cuts.slice(0, -1)), cuts: cuts.slice(0, -1) } : undefined;
-  return { shape: { way, ...lie(cuts), cuts, was, root, tip: wide * 0.92, wide, lift: wide * 0.1 }, cx, him: 200 * k };
-}
 
 /** How long each thing is on a tail that has only so much room: the days close up first, then the bands do, then his own four go in behind him, and then the oldest bands. */
 export function fits(days: number, cuts: readonly number[], room: number, day: number, most = 13): Sizes & { behind: number } {
@@ -343,11 +282,24 @@ export const stripeOf = (s: Shape, day: number, inside = 0): string => ribbon(s,
 export const lengthOf = at;
 /** The very end of it, with so much of it out. */
 export const endOf = (s: Shape, out: number): Pt => { const to = out + s.tip / 2; longer(s.way, to + 2); return point(s.way, Math.max(0, to)); };
-/** Beside a day, on the inside of the bend there. */
-export function beside(s: Shape, day: number, by: number): Pt {
+/** So wide a name of a day is, with its own ground round it, and so tall; and this is how far off the tail it stands. */
+const NAME = { wide: (says: string) => 14 + 8.6 * says.length, tall: 22, off: 5 } as const;
+/** Beside a day, on the inside of the bend there: the middle of what it is called. Beside it where the tail goes up, under it where it goes over the top, and in the bend between the two as much further in as keeps its corners off the tail. */
+export function beside(s: Shape, day: number, says: string): Pt {
   const [x, y, way] = newest(s, day);
-  const a = (way * Math.PI) / 180;
-  return [x + Math.sin(a) * (s.wide / 2 + by), y - Math.cos(a) * (s.wide / 2 + by)];
+  const a = (way * Math.PI) / 180, [across, down] = [Math.sin(a), -Math.cos(a)], [wide, tall] = [NAME.wide(says) / 2, NAME.tall / 2];
+  const clear = ([px, py]: Pt) => s.way.pts.every(([u, v]) => Math.hypot(Math.max(0, Math.abs(u - px) - wide), Math.max(0, Math.abs(v - py) - tall)) >= s.wide / 2 + NAME.off - 2);
+  let by = s.wide / 2 + NAME.off + Math.abs(across) * wide + Math.abs(down) * tall;
+  const to = (): Pt => [x + across * by, y + down * by];
+  for (let i = 0; i < 14 && !clear(to()); i++) by += 2;
+  return to();
+}
+/** The days that are named, and where each name stands. Where two of them would touch they are one name, in the middle of them: "Tue, Wed", and of three in a row "Mon to Wed". */
+export function namesBeside(s: Shape, days: readonly { at: number; says: string }[]): { x: number; y: number; says: string }[] {
+  const each = days.map(({ at, says }) => { const [x, y] = beside(s, at + 1, says); return { x, y, says }; });
+  if (!each.some((b, i) => { const a = each[i - 1]; return a && Math.abs(a.x - b.x) < (NAME.wide(a.says) + NAME.wide(b.says)) / 2 + 8 && Math.abs(a.y - b.y) < NAME.tall + 1; })) return each;
+  const says = days.length > 2 ? `${days[0].says} to ${days[days.length - 1].says}` : days.map((d) => d.says).join(", "), [x, y] = beside(s, (days[0].at + days[days.length - 1].at) / 2 + 1, says);
+  return [{ x, y, says }];
 }
 
 /** Where the last of so many days is, or the band it is the end of, and which way the tail is going there (degrees), for what happens round it. */
@@ -384,16 +336,15 @@ export function weaving(s: Shape, p: number): { shape: Shape; woven: number } {
 
 /** Pressed: a wave goes through all of it, from his back to the tip. */
 export const WAVE_MS = 420;
-/** It pushed out of its way in some places, each so far along it and so far into the bend it lies in (or, below nought, out of it): the top of a wave, and where a finger is. */
-export function rippled(s: Shape, pushed: readonly (readonly [along: number, by: number])[]): Shape {
+/** The same tail with every place on it so far out of its way: into the bend it lies in or, below nought, out of it. */
+function moved(s: Shape, by: (along: number) => number): Shape {
   const { pts, s: along } = s.way;
-  const reach = s.wide * 0.9;
   return {
     ...s,
     way: {
       s: along,
       pts: pts.map((p, i): Pt => {
-        const up = pushed.reduce((sum, [at, by]) => { const z = Math.abs(along[i] - at) / reach; return z < 1 ? sum + by * Math.cos((z * Math.PI) / 2) ** 2 : sum; }, 0);
+        const up = by(along[i]);
         if (!up) return p;
         const [a, b] = [pts[Math.max(0, i - 1)], pts[Math.min(pts.length - 1, i + 1)]];
         const m = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
@@ -401,6 +352,16 @@ export function rippled(s: Shape, pushed: readonly (readonly [along: number, by:
       }),
     },
   };
+}
+/** It pushed out of its way in some places, each so far along it and by so much: the top of a wave, and where a finger is. */
+export function rippled(s: Shape, pushed: readonly (readonly [along: number, by: number])[]): Shape {
+  const reach = s.wide * 0.9;
+  return moved(s, (along) => pushed.reduce((sum, [at, by]) => { const z = Math.abs(along - at) / reach; return z < 1 ? sum + by * Math.cos((z * Math.PI) / 2) ** 2 : sum; }, 0));
+}
+/** It swings with the weight of what has just come out of the end of it: that end goes across by `by`, and every place on it by less, the nearer it is to his back. */
+export function swung(s: Shape, days: number, by: number): Shape {
+  const end = at(s, days) + s.tip;
+  return by ? moved(s, (along) => by * Math.min(1, along / end) ** 2) : s;
 }
 /** How far along it a place on the page is nearest to. */
 export const nearest = (s: Shape, x: number, y: number): number => s.way.s[s.way.pts.reduce((best, [a, b], i) => (Math.hypot(a - x, b - y) < Math.hypot(s.way.pts[best][0] - x, s.way.pts[best][1] - y) ? i : best), 0)];

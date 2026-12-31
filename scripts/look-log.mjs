@@ -8,12 +8,13 @@
  *   node scripts/look-log.mjs many foot --size 320x568,430x932
  *   node scripts/look-log.mjs long --time                        and how a year of recordings scrolls on a slow phone
  *   node scripts/look-log.mjs many long --size 1280x800 --desk   on a computer
+ *   LOOK_TODAY=2027-01-01 node scripts/look-log.mjs sixty three  on another day: the first of a month, the last of a year
  *
  * One page at a time: the recordings a page is given are one list in
  * look-fixtures.mjs, so two scenes at once would be shown each other's.
  */
 import { mkdirSync, readFileSync } from "node:fs";
-import { UNASKED, analyzeBody, dayIso, extraReps, gamesMode, json, reps, repsMode, resetPlan, supabaseRoute, testerMode } from "./look-fixtures.mjs";
+import { LOOK_TODAY, UNASKED, analyzeBody, dayIso, extraReps, gamesMode, json, reps, repsMode, resetPlan, supabaseRoute, testerMode } from "./look-fixtures.mjs";
 import { BASE, LAUNCH, open, phone, playwright, sleep } from "./phone.mjs";
 
 const argv = process.argv.slice(2);
@@ -41,6 +42,9 @@ const premium = () => resetPlan("code");
 /** Somebody getting better, as people do, through the skills one after another. */
 const SKILLS = ["the-cold-open", "the-landing", "finish-it", "one-gear-down", "name-it-once"];
 const life = (n) => Array.from({ length: n }, (_, i) => take(n - 1 - i, { id: `life-${i}`, client_id: `life-${i}`, ethos_index: Math.round(561 + 210 * (1 - Math.exp(-i / 60)) + 26 * Math.sin(i * 2.3) + 14 * Math.sin(i * 0.7)), lesson_id: i % 7 === 6 ? `topic:t${10 + (i % 40)}` : `lesson:${SKILLS[Math.floor(i / 5) % 5]}:${1 + (i % 3)}` }));
+
+/** So many days in a row, the last of them yesterday. */
+const upTo = (n) => Array.from({ length: n }, (_, i) => take(n - i, { id: `up-${i}`, client_id: `up-${i}`, ethos_index: 600 + ((i * 37) % 90), lesson_id: `lesson:${SKILLS[i % 5]}:${1 + (i % 3)}` }));
 
 /* games, as they are stored (lib/round.ts), won and lost */
 const round = (game, level, cap, durationS, over = {}) => ({ v: 1, game, level, cap, durationS, stoppedBy: "you", lastWord: durationS - 0.6, stars: 3, scorable: true, counted: true, best: null, ...over });
@@ -100,6 +104,13 @@ const SCENES = {
   one: { rows: [take(0)] },
   few: { rows: [take(4, { ethos_index: 604 }), take(3, { ethos_index: 598 }), take(1, { ethos_index: 631 })] },
   twelve: { rows: life(12), plan: premium },
+  /* the first days of a month (lib/log-calendar.ts `firstDays`), with LOOK_TODAY: sixty days in a row behind them, and three, and nothing yet today. `foot` is the month itself. */
+  sixty: { rows: upTo(60) },
+  sixtyfoot: { rows: upTo(60), then: end },
+  sixtyall: { rows: upTo(60), plan: premium, then: end },
+  three: { rows: upTo(3) },
+  threefoot: { rows: upTo(3), then: end },
+  sixtyreading: { rows: upTo(60), net: "slow", then: end },
   /* a record's worth: the first there is a bar in every place for */
   full: { rows: life(45), plan: premium },
   /* a year that climbs, and then a fortnight of it that did not */
@@ -204,6 +215,7 @@ const shots = [];
 for (const [w, h] of SIZES) for (const theme of THEMES) for (const name of names) {
   const s = SCENES[name];
   const { context, page, said } = await phone(browser, { w, h, theme, desk: DESK, set: s.set });
+  if (LOOK_TODAY) await page.clock.setFixedTime(new Date(dayIso(0, 9)));
   page.setDefaultNavigationTimeout(60_000);
   repsMode.rows = s.rows ?? null; extraReps.length = 0; gamesMode.on = !!s.games; testerMode.repsFail = s.net === "fail";
   s.plan?.();

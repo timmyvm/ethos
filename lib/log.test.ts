@@ -537,10 +537,14 @@ describe("logSum", () => {
 });
 
 describe("shortDay", () => {
-  it("is the day and the month, and the year where it is not this one", () => {
+  it("is the day and the month, and the year once it is so far back that it could be another one's", () => {
     const now = new Date(2026, 11, 31, 9);
     expect(shortDay(new Date(2026, 11, 5, 18).toISOString(), now)).toMatch(/^(5 Dec|Dec 5)$/);
     expect(shortDay(new Date(2025, 11, 5, 18).toISOString(), now)).toMatch(/2025/);
+    /* the day after, "31 Dec" is yesterday and nobody would read it as another: it says no year, and nor does November (31 Dec, the last review) */
+    const next = new Date(2027, 0, 1, 9);
+    for (const [m, d] of [[11, 31], [10, 2], [2, 20]]) expect(shortDay(new Date(2026, m, d, 18).toISOString(), next)).not.toMatch(/20\d\d/);
+    expect(shortDay(new Date(2026, 1, 20, 18).toISOString(), next)).toMatch(/2026/);
   });
 });
 

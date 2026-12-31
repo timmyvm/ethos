@@ -50,8 +50,8 @@ let stood = false;
  *
  * It has a scale (`scale`, lib/log.ts): three hairlines at round scores with their figures at the
  * right, their usual score as a line of dashes, the first and the last day under the floor
- * (`ends`), and under those what each mark means, said once (`meant`). The judges could not say
- * what its colours meant when nothing did.
+ * (`ends`), and between those, or under them where there are two, what each mark means, said once
+ * (`meant`). The judges could not say what its colours meant when nothing did.
  *
  * A thumb on the line has the line, and the page under it stays where it is. The full strength
  * goes with it, the number rolls to that recording's, and its day and what it was for stand under
@@ -265,11 +265,13 @@ export function LogTop({ number, caption, back, line, said, tell, chosen = null,
           {drawn}
         </div>
       </div>
-      {/* both are there from the first frame, so nothing under them moves when the bars come: the two days are dots until they are read, and what a mark means is known before any of it is */}
-      <div className="log-ends" aria-hidden="true">{ends && n ? <><span>{ends[0]}</span>{ends[1] ? <span>{ends[1]}</span> : null}</> : line ? null : <><Skeleton type="" lines={[40]} /><Skeleton type="" lines={[46]} /></>}</div>
-      <p className="log-meant" aria-hidden={meant.length ? undefined : true}>
-        {meant.map((m) => <span key={m.mark} data-mark={m.mark}>{m.says}{m.at === undefined ? null : <span className="sr-only">, {m.at}</span>}</span>)}
-      </p>
+      {/* both are there from the first frame, so nothing under them moves when the bars come: the two days are dots until they are read, and what a mark means is known before any of it is. On Daily what the dashes mean stands between the two days, in one row (app/look/log.css). */}
+      <div className="log-foot">
+        <div className="log-ends" aria-hidden="true">{ends && n ? <><span>{ends[0]}</span>{ends[1] ? <span>{ends[1]}</span> : null}</> : line ? null : <><Skeleton type="" lines={[40]} /><Skeleton type="" lines={[46]} /></>}</div>
+        <p className="log-meant" aria-hidden={meant.length ? undefined : true}>
+          {meant.map((m) => <span key={m.mark} data-mark={m.mark}>{m.says}{m.at === undefined ? null : <span className="sr-only">, {m.at}</span>}</span>)}
+        </p>
+      </div>
     </section>
   );
 }

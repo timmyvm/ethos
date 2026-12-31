@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { COILED, FOUR_WEEKS, WEAVES, at, coils, comeOut, endOf, lengthOf, longOf, moveTail, newest, side, tailMarkup, weave, weaving, wound, type Shape } from "@/components/demos/tail";
+import { FOUR_WEEKS, WEAVES, at, coils, comeOut, endOf, lengthOf, longOf, moveTail, namesBeside, newest, tailMarkup, weave, weaving, type Shape } from "@/components/demos/tail";
+import { whole } from "@/components/demos/tail-lies";
 import { PATTERN_COUNT, patterned } from "@/components/demos/weave";
+import { dayBand, dayLie, heroLies } from "@/components/you/tail-hero";
 
 const GOLD = "#FFC21A";
 const BUFF = "#FBCFA2";
@@ -9,9 +11,10 @@ const THREAD = "#D18F00";
 const piece = (svg: string, paint: string) => new RegExp(` d="([^"]*)" (?:fill="none"[^>]* stroke|fill)="${paint}"`).exec(svg)![1];
 /** how many shapes there are in one */
 const count = (svg: string, paint: string) => (piece(svg, paint).match(/Z/g) ?? []).length;
-const inside = (days: number, w = 393, floor = 460) => wound(days, w, floor, floor - 14);
-const beside = (days: number) => side(393, 560, 1, 105, 0, weave(days));
-const shapes = { side: beside, wound: (days: number) => inside(days).shape };
+/** as it lies on the day's own page (components/StreakMoment.tsx), with him at the root of it, in a booth as wide and as tall as a phone leaves it */
+const lie = (d: number, w = 361, h = 584, hollow: number[] = []) => heroLies(d, w, h, dayBand(h), hollow, { ...dayLie(dayBand(h)), him: w * 0.26 });
+const inside = (days: number) => lie(days);
+const shapes = { day: (days: number) => inside(days).shape, you: (days: number) => heroLies(days, 361, 230, 66).shape, sheet: (days: number) => whole(days, 361, 420).shape };
 
 describe("his tail is the days in a row", () => {
   for (const [name, shape] of Object.entries(shapes)) {
@@ -53,6 +56,54 @@ function moved(s: Shape, days: number, now: Parameters<typeof moveTail>[3]): str
   return parts.map((p) => `${p.dataset.t}:${p.d}`);
 }
 
+const BOOTHS = [[361, 636], [361, 584], [288, 428], [288, 480], [343, 527], [398, 700]] as const;
+/* The day's own page (components/StreakMoment.tsx) and the picture of it: a booth as tall as the phone leaves it, with him at the root of his tail. */
+describe("round what is said, in the booth of the day itself", () => {
+  const long = (d: number, w: number, h: number) => { const { shape } = lie(d, w, h); return lengthOf(shape, d); };
+
+  it("is never shorter than it was the week before, from the first four weeks on", () => {
+    for (const [w, h] of BOOTHS) for (let d = FOUR_WEEKS; d <= 730; d++) for (const was of [1, 7]) expect(long(d, w, h), `${d} days, ${w}x${h}`).toBeGreaterThan(long(d - was, w, h) - 1);
+  });
+  it("goes further round with every day until it is over the top of all of it, and stays in the booth but where it breaks its right edge", () => {
+    for (const [w, h] of BOOTHS) {
+      for (let d = 2; d < FOUR_WEEKS; d++) expect(long(d, w, h), `${d} days, ${w}x${h}`).toBeGreaterThan(long(d - 1, w, h) - 1);
+      for (const d of [1, 7, 12, 28, 29, 100, 365, 800]) {
+        const { shape: s } = lie(d, w, h), end = lengthOf(s, d) + s.tip - s.wide / 2, say = `${d} days, ${w}x${h}`;
+        const on = s.way.pts.filter((_, i) => s.way.s[i] > s.root && s.way.s[i] < end);
+        expect(Math.min(...on.map(([, y]) => y)) - s.wide / 2, say).toBeGreaterThan(2);
+        expect(Math.max(...on.map(([, y]) => y)) + s.wide / 2, say).toBeLessThan(h);
+        expect(Math.min(...on.map(([x]) => x)) - s.wide / 2, say).toBeGreaterThan(-1);
+        /* past the booth's edge, which is 16 from the phone's, and hardly past that */
+        expect(Math.max(...on.map(([x]) => x)) + s.wide / 2, say).toBeLessThan(w + 16 + 14);
+      }
+    }
+  });
+  it("has today's stripe where it can be seen on the first day, and every day after", () => {
+    for (const [w, h] of BOOTHS) for (const d of [1, 2, 7, 12, 20, 27, 29, 100, 365]) { const { shape } = lie(d, w, h), [x, y] = newest(shape, d); expect(x, `${d} days, ${w}x${h}`).toBeGreaterThan(10); expect(x, `${d} days, ${w}x${h}`).toBeLessThan(w + 6); expect(y).toBeGreaterThan(20); expect(y).toBeLessThan(h - 20); }
+  });
+  /* Two of them were one on the other from the eighth day on, where the tail goes over the top. As many as can be held are three. */
+  it("names the days that were saved beside it, clear of it and of one another, or as one where they would touch", () => {
+    for (const [w, h] of BOOTHS) for (let d = 2; d <= 60; d++) for (const off of [["Wed"], ["Tue", "Wed"], ["Mon", "Tue", "Wed"]]) {
+      const all = d + off.length, days = off.map((says, i) => ({ at: all - 1 - off.length + i, says }));
+      const { shape } = lie(all, w, h, days.map((x) => x.at)), names = namesBeside(shape, days), say = `${d} days, ${off.length} saved, ${w}x${h}`;
+      expect(names.length === 1 && off.length === 3 ? "Mon to Wed" : off.join(", "), say).toBe(names.map((n) => n.says).join(", "));
+      names.forEach((n, i) => {
+        /* a name is about 8 a letter, in a ground of its own that is 22 tall */
+        const half = (6 + 8 * n.says.length) / 2;
+        for (const m of names.slice(0, i)) expect(Math.abs(m.x - n.x) > 30 || Math.abs(m.y - n.y) >= 22, say).toBe(true);
+        expect(n.x - half, say).toBeGreaterThan(0);
+        expect(n.x + half, say).toBeLessThan(w);
+        const far = Math.min(...shape.way.pts.map(([x, y]) => Math.hypot(Math.max(0, Math.abs(x - n.x) - half), Math.max(0, Math.abs(y - n.y) - 11))));
+        expect(far, say).toBeGreaterThan(shape.wide / 2 - 3);
+      });
+    }
+  });
+  it("lay as twenty eight stripes before they were woven, as long as it is after", () => {
+    for (const [w, h] of BOOTHS) { const { shape } = lie(28, w, h); expect(shape.was?.cuts).toEqual([]); expect(Math.abs(lengthOf(weaving(shape, 0).shape, 28) - lengthOf(shape, 28)), `${w}x${h}`).toBeLessThan(8); }
+    expect(lie(29, 361, 584).shape.was).toBeUndefined();
+  });
+});
+
 /* At 71 days it was a ribbed yellow drainpipe and at 314 a slab with cracks: the people who had stayed the longest had the worst picture. */
 describe("four weeks of days are woven into one band", () => {
   it("as soon as they are full: 71 days are two bands and 15 stripes, and 314 are eleven and 6", () => {
@@ -69,7 +120,7 @@ describe("four weeks of days are woven into one band", () => {
     /* one that comes after the band is still a stripe with nothing in it */
     const hollow = [4, 30];
     const days = 33;
-    const { shape } = wound(days, 393, 460, 446, hollow);
+    const { shape } = lie(days, 361, 584, hollow);
     const svg = tailMarkup(shape, days, "t", hollow);
     expect(count(svg, GOLD)).toBe(1 + 4);
     expect(/data-t="inside" d="([^"]*)" fill="var\(--ground\)"/.exec(svg)![1].match(/Z/g)).toHaveLength(1);
@@ -92,7 +143,9 @@ describe("four weeks of days are woven into one band", () => {
     for (const days of [28, 71, 314, 730]) {
       const { shape } = inside(days);
       for (let d = 1; d < days; d++) expect(at(shape, d), `${days}, ${d}`).toBeGreaterThanOrEqual(at(shape, d - 1));
-      expect(at(shape, 27) + longOf(shape, 27), `${days}`).toBeLessThanOrEqual(at(shape, 28) + 0.01);
+      /* the last day of the first band that is out: of a tail with two years on it the oldest have gone in behind him */
+      const last = FOUR_WEEKS * (shape.behind + 1) - 1;
+      expect(at(shape, last) + longOf(shape, last), `${days}`).toBeLessThanOrEqual(at(shape, last + 1) + 0.01);
     }
   });
   it("draws them together on the day itself, from where they lay to where they will, and the pattern comes through last", () => {
@@ -118,61 +171,9 @@ describe("four weeks of days are woven into one band", () => {
   });
 });
 
-describe("round him, on the floor he stands on", () => {
-  const days = [13, 20, 27, 28, 29, 40, 55, 71, 99, 100, 200, 365, 730, 1100];
-  const PHONES = [[393, 460], [320, 215], [430, 540], [278, 170]] as const;
-  const edges = (d: number, w: number, floor: number) => {
-    const { shape: s } = inside(d, w, floor);
-    const end = lengthOf(s, d) + s.tip;
-    while (s.way.s[s.way.s.length - 1] < end) s.way.on!(s.way);
-    const on = s.way.pts.filter((_, i) => s.way.s[i] > s.root && s.way.s[i] < end - s.wide / 2);
-    const h = s.wide / 2;
-    return { l: Math.min(...on.map(([x]) => x)) - h, r: Math.max(...on.map(([x]) => x)) + h, t: Math.min(...on.map(([, y]) => y)) - h, b: Math.max(...on.map(([, y]) => y)) + h };
-  };
-
-  it("is all on the page on every phone, however long it is, and stands on the floor", () => {
-    for (const [w, floor] of PHONES) for (const d of days) {
-      const e = edges(d, w, floor);
-      const say = `${d} days, ${w}x${floor}`;
-      expect(e.l, say).toBeGreaterThan(2); expect(e.r, say).toBeLessThan(w - 2);
-      expect(e.t, say).toBeGreaterThan(6);
-      expect(Math.abs(e.b - floor), say).toBeLessThan(30);
-    }
-  });
-
-  it("has him in it, 200 tall where the phone has room for that, and is clear of him over his head", () => {
-    expect(Math.round(inside(100).him)).toBe(200);
-    for (const [w, floor] of PHONES) for (const d of days) {
-      if (lengthOf(inside(d, w, floor).shape, d) < inside(20, w, floor).shape.way.s.at(-1)! * 0.8) continue;
-      const { shape: s, cx, him } = inside(d, w, floor);
-      const e = edges(d, w, floor);
-      const say = `${d} days, ${w}x${floor}`;
-      expect(cx - him * 0.4, say).toBeGreaterThan(e.l); expect(cx + him * 0.4, say).toBeLessThan(e.r);
-      expect(floor - him, say).toBeGreaterThan(e.t + s.wide * 0.8);
-    }
-  });
-
-  it("comes further round him as the days go by, never quite all the way, and begins again when they are woven", () => {
-    const long = (d: number) => lengthOf(inside(d).shape, d);
-    const turn = inside(27).shape.way.s.at(-1)!;
-    for (let d = COILED + 2; d <= 730; d++) {
-      if (weave(d).at(-1) === d) expect(long(d), `${d}`).toBeLessThan(long(d - 1) + 0.01);
-      /* it is laid out afresh each day, so by a hair it may be a few pixels less, and never by anything anybody could see */
-      else expect(long(d), `${d}`).toBeGreaterThan(long(d - 1) * 0.975);
-      expect(long(d), `${d}`).toBeLessThanOrEqual(turn + 1);
-    }
-  });
-
-  it("never has its newest stripe behind his feet, where nobody would see it come out", () => {
-    for (const d of days.filter((n) => n !== 28)) {
-      const { shape, cx, him } = inside(d);
-      const [x, y] = newest(shape, d);
-      expect(Math.abs(x - cx) > him * 0.28 || y < 460 - him, `${d} days`).toBe(true);
-    }
-  });
-
-  it("is where he is in the middle of it, and beside him while there is not a dozen days' worth", () => {
-    expect([12, 13, 27, 28, 29, 38, 39, 57, 365].map((d) => coils(d))).toEqual([false, true, true, true, false, false, true, false, true]);
+describe("while it comes out of him", () => {
+  it("takes its time, and on a bigger day goes round first, from the thirteenth day on and every day after that", () => {
+    expect([1, 12, 13, 27, 28, 29, 57, 365].map((d) => coils(d))).toEqual([false, false, true, true, true, true, true, true]);
   });
 
   it("comes out of him with only what is out on it, its tip at the end of that", () => {
@@ -187,23 +188,18 @@ describe("round him, on the floor he stands on", () => {
   });
 });
 
-describe("beside him, and up the side of the phone", () => {
+describe("out from behind him, wherever he is at the root of it", () => {
   it("grows out of him on every phone, never beside him", () => {
-    for (const [w, k] of [[320, 0.7], [375, 0.82], [393, 1], [430, 1]] as const) {
-      const cx = (186 * k) / 2 + 12;
-      const svg = tailMarkup(side(w, 480, k, cx), 6, "t");
-      // the first thing drawn is the shade of its root, which starts behind the middle of him
+    for (const [w, h] of BOOTHS) for (const him of [62, w * 0.26, 105]) {
+      const svg = tailMarkup(heroLies(6, w, h, dayBand(h), [], { ...dayLie(dayBand(h)), him }).shape, 6, "t");
+      /* the first thing drawn is the shade of its root, which starts behind the middle of him */
       const [x] = /data-t="coat" d="M(-?[\d.]+) /.exec(svg)!.slice(1).map(Number);
-      expect(Math.abs(x - cx), `${w} wide`).toBeLessThan(24 * k);
+      expect(Math.abs(x - him), `${w} wide`).toBeLessThan(24);
     }
   });
-
-  it("goes up, and by the twelfth day it is near the top; and with a band on it it is there again a month later", () => {
-    for (const from of [0, 28]) {
-      const y = (d: number) => newest(beside(d), d)[1];
-      expect(y(from + 1)).toBeGreaterThan(y(from + 6));
-      expect(y(from + 6)).toBeGreaterThan(y(from + 10));
-      expect(y(from + 10)).toBeLessThan(230);
-    }
+  it("never lies shorter in the sheet either, once a band is woven, and its booth is taller by the day until then", () => {
+    const [long, tall] = [(d: number) => { const { shape } = whole(d, 361, 420); return lengthOf(shape, d); }, (d: number) => whole(d, 361, 420).h];
+    for (let d = 2; d <= FOUR_WEEKS; d++) expect(tall(d), `${d}`).toBeGreaterThanOrEqual(tall(d - 1));
+    for (let d = FOUR_WEEKS; d <= 400; d++) { expect(long(d), `${d}`).toBeGreaterThan(long(d - 7) - 1); expect(tall(d), `${d}`).toBe(tall(FOUR_WEEKS)); }
   });
 });

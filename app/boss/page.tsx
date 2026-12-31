@@ -15,7 +15,6 @@ import { boxOf, comeFrom, crossTo, isComing, leaveAt, leaveCopy } from "@/compon
 import { Reel, useReel } from "@/components/Reel";
 import { Door, Under } from "@/components/result/Under";
 import { ErrorLine } from "@/components/ui/ErrorState";
-import { StandsOn } from "@/components/ui/StandsOn";
 import { saidYes } from "@/lib/ai-consent";
 import { backRetraces, goBack } from "@/lib/back";
 import { BOSS_DONE_LINE, BOSS_RESEARCH_SECONDS, bossCardTopic, takeThisWeek } from "@/lib/boss";
@@ -48,10 +47,10 @@ const SPINS_KEY = "ethos.boss.spins";
 const ANY_TOPIC: PaywallAsk = { reason: "The boss library", headline: "Any topic you like", taste: "With Premium, or keep this one.", first: "boss" };
 /** And another of him, in a week that has had its one. */
 const ANY_DAY: PaywallAsk = { reason: "You’ve taken this week’s boss", headline: "The weekly boss, any day", taste: "With Premium, or wait for Monday’s.", first: "boss" };
-/** The last of the reading, when the clock is as big as it gets and each second of it is felt. */
+/** The last of the reading, when the clock is red and each second of it is felt. */
 const LATE_S = 10;
-/** px over the key in which there is still him, watching (components/ui/StandsOn.tsx: under a hundred there is nobody) */
-const HIS_ROOM = 104;
+/** The least his points are ever set at (app/look/games.css, `.boss-reads[data-step]`): the most there is to read, on the smallest phone there is. */
+const LEAST = 7;
 
 function readSpins(week: string): number {
   try {
@@ -95,7 +94,7 @@ function looksAt(what: string) {
  *
  *  - He is what the page is. Under his topic is his room, in the ink his poster in
  *    Games has, and he stands on the ledge of it alone, as big as it lets him be.
- *    Start brings him down on to the key, where he watches them read. His points were a
+ *    Start puts his room away and he goes with it. His points were a
  *    row of grey dots over his feet, and then grey slips that said "Point 1", and
  *    nobody could name either before the end: how many there are is said in words
  *    on the front of the room, with the score to beat beside them as a figure, and
@@ -118,6 +117,10 @@ function looksAt(what: string) {
  *    on the reading, where it is of use.
  *  - The facts are on the reading and nowhere before it (#182): being able to
  *    study them for free first would leave nothing to test.
+ *  - The reading is the longest anybody looks at one screen in the app, so it is an
+ *    instrument: one booth, with the clock it runs on as its figure and his points
+ *    numbered, because those are what he counts afterwards. It was a white page of
+ *    bullets, with the clock the greyest thing on it and him on the key for no reason.
  *  - The reading's end, or "I'm ready", goes straight to the recorder.
  *  - The week and its topic come from the device's clock after mount: this page
  *    is built once for everybody, and a server's week is not the phone's. Until
@@ -229,27 +232,20 @@ export default function BossPage() {
   /* From Games he comes off his key, and is the same one of him; from anywhere else he turns up. */
   useLayoutEffect(() => { if (isComing("him")) comeFrom("him", him()); }, []);
   const turn = (to: boolean) => {
-    leaveAt("him", him());
-    /* he is on both, and the rest of it goes from over him */
-    leaveCopy(him()?.closest<HTMLElement>(".flow") ?? null, him());
+    /* he is on the one and not on the other, so all of it goes from over what comes, and he with it */
+    leaveCopy(document.querySelector<HTMLElement>("main.flow"));
     if (to) setLeft(BOSS_RESEARCH_SECONDS);
     setReading(to);
   };
-  /* All of it is on the phone at once, because there is a clock on it. The facts step down one size to leave him a place to stand; where that is not enough he is the one who goes, and they are as big as they can all be. */
+  /* All of it is on the phone at once, because there is a clock on it: as big as it can all be, and a step down for as long as it is not. */
   const reads = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    const box = reads.current, words = box?.firstElementChild as HTMLElement | null | undefined, room = words?.nextElementSibling;
-    if (!reading || !box || !words || !room) return;
-    const fits = (step: number, his: number) => { box.dataset.step = String(step); return words.scrollHeight <= words.clientHeight + 1 && room.clientHeight >= his; };
-    const fit = () => { const his = [0, 1].some((step) => fits(step, HIS_ROOM)); box.toggleAttribute("data-alone", !his); if (!his) [0, 1, 2, 3].some((step) => fits(step, 0)); };
+    const all = reads.current, facts = all?.querySelector<HTMLElement>(".facts");
+    if (!reading || !all || !facts) return;
+    const fit = () => { for (let step = 0; step <= LEAST; step++) { all.dataset.step = String(step); if (facts.scrollHeight <= facts.clientHeight + 1) return; } };
     fit();
     window.addEventListener("resize", fit);
     return () => window.removeEventListener("resize", fit);
-  }, [reading]);
-  const turned = useRef(false);
-  useLayoutEffect(() => {
-    if (!turned.current) { turned.current = true; return; }
-    comeFrom("him", him());
   }, [reading]);
   const leave = () => {
     /* and back on to his key, where that is where they are going */
@@ -268,13 +264,12 @@ export default function BossPage() {
   useEffect(() => {
     if (reading && left === 0) takeTheFloor();
   }, [reading, left, takeTheFloor]);
-  /* The last ten seconds are felt as each one shows, and he looks up at them. */
+  /* The last ten seconds are felt as each one shows. */
   const late = reading && left <= LATE_S;
   useEffect(() => {
     if (!late || left === 0) return;
     haptic("countdownTick");
   }, [late, left]);
-  useEffect(() => (late ? looksAt("main .read-clock") : undefined), [late]);
 
   /* The reel turns in the title's own place. Until the mount read it holds the
      first topic, unseen, so the server and the first render agree. */
@@ -307,23 +302,25 @@ export default function BossPage() {
   const points = shown.truth.length;
 
   if (reading && topic) {
-    /* Nobody has spoken yet, so what is left of the time is dots and no voice. And all that is here but the facts is on the recorder too, which is next: the row of dots, the topic, him and the key. So they go by the names they have there, and get there by themselves (components/press/carry.ts). */
+    /* Nobody has spoken yet, so what is left of the time is dots and no voice. And all that is here but the facts is on the recorder too, which is next: the row of dots, the topic, the booth and the key. So they go by the names they have there, and get there by themselves (components/press/carry.ts). */
     const rest = left / BOSS_RESEARCH_SECONDS;
     return (
       <Flow data-boss="reading">
         <FlowBar onBack={() => turn(false)}>
           <Line className="walk-line flex-1" height={26} dot="clamp(2.5px, 1.4vw - 2px, 3.5px)" bars={[]} to={Math.max(1, Math.round(rest * SLOTS))} progress={rest} label="Reading time left" />
-          <span role="timer" aria-label={`${left} seconds of reading left`} data-late={late ? "" : undefined} className="read-clock">{clock}</span>
         </FlowBar>
-        <div ref={reads} className="flow-stands boss-reads minute shelf">
-          <div className="flow-stands-words">
-            <h1 className="topic" data-boss="" data-long={longTopic(topic.title)}><span className="keeps"><span>{topic.title}</span></span></h1>
-            <ul className="facts">
-              {/* the words of each and its mark come together, and neither reaches further down on its way: how big they can all be is being measured */}
-              {topic.told.map((t, i) => <li key={t} style={{ "--i": i + 5 } as CSSProperties}><i className="rise" aria-hidden="true" /><span className="rise">{asRead(t)}</span></li>)}
-            </ul>
+        <div ref={reads} className="boss-reads shelf">
+          <div className="read-booth booth" data-dark="">
+            <div>
+              <span role="timer" aria-label={`${left} seconds of reading left`} data-late={late ? "" : undefined} className="read-clock">{clock}</span>
+              <h1 className="topic" data-boss="" data-long={longTopic(topic.title)}><span className="keeps"><span>{topic.title}</span></span></h1>
+            </div>
+            <ol className="facts">
+              {/* the words of each and its number come together, and neither reaches further down on its way: how big they can all be is being measured */}
+              {topic.told.map((t, i) => <li key={t} style={{ "--i": i + 5 } as CSSProperties}><b className="fig rise" aria-hidden="true">{i + 1}</b><span className="rise">{asRead(t)}</span></li>)}
+            </ol>
           </div>
-          <StandsOn pose="focused"><Go key="ready" onClick={takeTheFloor}>I’m ready</Go></StandsOn>
+          <Go key="ready" onClick={takeTheFloor}>I’m ready</Go>
         </div>
       </Flow>
     );
@@ -348,8 +345,8 @@ export default function BossPage() {
     <>
       <Flow data-boss={done ? (taken?.beaten ? "beaten" : "standing") : "open"}>
         <FlowBar onBack={leave} label={`Back to ${parent.label}`} />
-        {/* all of it is always there, because he gives way: nothing scrolls, and he may stand over the edge of it */}
-        <FlowBody style={{ overflowY: "visible", paddingBottom: done ? 4 : undefined }}>
+        {/* all of it is always there, because he gives way: nothing scrolls, and he may stand over the edge of it. His room is 16 over the key, as every booth is */}
+        <FlowBody style={{ overflowY: "visible", paddingBottom: 2 }}>
           {done ? (
             <div className="boss-head" data-done="">
               {/* in ink, like every title: green is for what went up, and a win is the gold of his room */}

@@ -36,7 +36,9 @@
 
 /* --------------------------------------------------------------- his tail
    The one big thing, in the page's one booth: in at the booth's left edge, along its foot, round a bend that breaks its right edge, and back over the top. The count stands on it, in the booth's own ink. What is said is in the page's flow at the foot of the booth, as far over its foot as the top of the band is (--stand, components/you/Tail.tsx). */
-.you-tail { display: flex; flex-direction: column; justify-content: flex-end; margin-top: 6px; padding: 16px 14px var(--stand, 66px); }
+.you-tail { display: flex; flex-direction: column; justify-content: flex-end; margin-top: 12px; padding: 16px 16px var(--stand, 66px); }
+/* somebody with no account has the page's one key over it: 16 of the ground between the key's lip, which is 4 under its box, and the booth */
+[data-page="/you"] :is(.key, .key + .sr-only) + .you-top > .you-tail { margin-top: 20px; }
 button.you-tail::after { inset: 0; }
 /* the picture is cut by the booth where it comes in, and by nothing where it goes out: on a phone its own box ends at the phone's edge */
 .you-tail-lies { position: absolute; inset: 0; display: block; clip-path: inset(0 -96px 0 0 round 28px 0 0 28px); pointer-events: none; }
@@ -46,7 +48,7 @@ button.you-tail::after { inset: 0; }
 
 /* the days in a row, standing on it: half as tall as its booth, 104 at the most, a step down for two places and one more for three. The ink of it begins where the ink of the three numbers under the booth does: one left edge for what is held. */
 .you-tail-says { position: relative; display: flex; align-items: flex-end; gap: 10px; margin: 0; font: 400 15px/20px var(--font-lexend), system-ui, sans-serif; color: var(--ink); pointer-events: none; }
-.you-tail-n { --n: min(104px, var(--tail-h, 208px) * 0.5); display: block; margin-left: -0.02em; font: 800 var(--n)/0.77 var(--font-lexend), system-ui, sans-serif; letter-spacing: 0.01em; color: var(--voice); }
+.you-tail-n { --n: min(104px, var(--tail-h, 208px) * 0.5); display: block; font: 800 var(--n)/0.77 var(--font-lexend), system-ui, sans-serif; letter-spacing: 0.01em; color: var(--voice); }
 .you-tail-n[data-places="2"] { font-size: calc(var(--n) * 0.82); }
 .you-tail-n[data-places="3"] { font-size: calc(var(--n) * 0.7); }
 .you-tail-of { display: grid; padding-bottom: 8px; }
@@ -62,14 +64,16 @@ button.you-tail::after { inset: 0; }
 .you-tail-says[data-none] { display: grid; gap: 2px; padding-bottom: 8px; }
 .you-tail-says[data-none] > b { font: 800 min(30px, (100vw - 56px) / 10.1)/1.14 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; text-wrap: balance; }
 /* nothing recorded yet: the same words at the top of the booth, and him asleep on the key that changes it at its foot, with no tail beside him but his own. Where the booth is a little taller than they are (components/you/Tail.tsx `stretched`), the words have half of that room over them and half under, so there is no hole in it. */
-.you-tail[data-tail="first"] { justify-content: flex-start; padding: 20px 14px 14px; }
+.you-tail[data-tail="first"] { justify-content: flex-start; padding: 20px 16px 16px; }
 .you-tail[data-tail="first"] > .you-tail-says { margin-block: auto; padding-bottom: 0; }
 
-/* not known yet: dots where it will lie and where the count will stand, and him only where it did not come */
-.you-tail-lies > .skeleton.you-tail-dots { position: absolute; left: 14px; right: 14px; bottom: calc(var(--stand, 66px) / 2 + 2px); height: 4px; }
-.you-tail[data-tail="failed"] .skeleton.you-tail-dots { left: 136px; }
-.you-tail-him { position: absolute; left: 8px; bottom: 8px; }
-.you-tail[data-tail="failed"] > .you-tail-says { display: none; }
+/* not known yet: dots where it will lie and where the count will stand */
+.you-tail-lies > .skeleton.you-tail-dots { position: absolute; left: 16px; right: 16px; bottom: calc(var(--stand, 66px) / 2 + 2px); height: 4px; }
+/* It did not come: he stands on the booth's foot at the left with the end of his own headphones, and beside him is what did not load, as big as what a booth says, with the way to try again under it. */
+.you-tail[data-tail="failed"] { flex-direction: row; align-items: center; justify-content: flex-start; gap: 14px; padding: 8px 16px 8px 8px; }
+.you-tail-him { flex: none; align-self: flex-end; width: min(150px, 38vw); }
+.you-tail > .you-tail-lost { font: 700 20px/26px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.008em; color: var(--ink); text-wrap: balance; }
+.you-tail-lost > .text-link { display: block; width: max-content; margin-top: 10px; }
 
 @media (max-width: 379.98px) {
   .you-tail { padding-inline: 12px; }
@@ -83,10 +87,10 @@ button.you-tail::after { inset: 0; }
    Three numbers, held: their best score the biggest of them and gold, as it is in the Log, because a best was earned; and the coins, gold too, which are the one door to the Shop. */
 .you-held { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); margin-top: 12px; }
 .you-held[data-panes="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.you-held > .pane { justify-content: flex-end; min-height: 90px; padding: 12px 14px; }
+.you-held > .pane { justify-content: flex-end; min-height: 100px; padding: 12px 16px; }
 .you-held .fig > .block { display: flex; align-items: center; height: 100%; }
 /* where the coins go, in the corner of their pane: what the end of a row says, with its name */
-.you-door { position: absolute; top: 11px; right: 12px; display: flex; align-items: center; gap: 5px; font: 600 13px/16px var(--font-lexend), system-ui, sans-serif; color: var(--hue-ink); }
+.you-door { position: absolute; top: 12px; right: 14px; display: flex; align-items: center; gap: 5px; font: 600 13px/16px var(--font-lexend), system-ui, sans-serif; color: var(--hue-ink); }
 .you-door > svg { width: 8px; height: 14px; stroke: currentColor; }
 @media (max-width: 379.98px) {
   .you-held > .pane { padding-inline: 12px; }
@@ -96,8 +100,11 @@ button.you-tail::after { inset: 0; }
   .you-held > .pane { min-height: 80px; padding: 10px; }
   .you-held .fig:not([data-size]) { font-size: 38px; line-height: 40px; }
   .you-held .fig[data-size="m"] { font-size: 28px; line-height: 30px; }
+  /* 9,999 in a pane 79 wide */
+  .you-held .fig[data-size="s"] { font-size: 22px; line-height: 28px; }
   /* three places of coins leave the word no room on a phone this narrow: the mark that says it goes somewhere stays, and a screen reader is told where */
-  .you-door { top: 10px; right: 10px; }
+  /* and it stands on the line of the word under the figure, where four places of them never reach it */
+  .you-door { top: auto; right: 10px; bottom: 12px; }
   .you-door > span { display: none; }
 }
 
@@ -201,9 +208,16 @@ button.you-skill { cursor: pointer; }
 }
 
 /* ------------------------------------------------------------ on a computer
-   His tail's booth is the left half and the three numbers the right, as tall as it is; the bend goes out of the booth whole. The shelf turns at the end of its half, where no thumb pulls it along. */
-@media (min-width: 900px) {
-  .you-shelf { flex-wrap: wrap; row-gap: 20px; overflow: visible; padding-inline: 0; margin-inline: 0; }
+   His tail's booth is the left half and the three numbers the right, as tall as it is; the bend goes out of the booth whole. The shelf turns at the end of its half, where no thumb pulls it along; and it does on anything wider than a phone, which has no edge of one to cut it: it stopped in mid-air there. */
+@media (min-width: 481px) {
+  /* (four to a row in the narrowest half there is, and five across an iPad held upright) */
+  .you-shelf { flex-wrap: wrap; gap: 20px 6px; overflow: visible; padding-inline: 0; margin-inline: 0; }
+}
+/* an iPad held upright: with nothing recorded yet he is as much bigger as his booth is wider */
+@media (min-width: 700px) and (max-width: 899.98px) and (min-height: 700px) {
+  .you-tail[data-tail="first"] { padding: 24px 20px 20px; }
+  .you-tail[data-tail="first"] > .you-tail-says > b { font-size: 38px; line-height: 44px; }
+  .you-tail[data-tail="first"] .on-key-him { width: 320px !important; }
 }
 /* between a phone and two halves the bar held only the gear too: it stands at the end of the name's row, as it does from 1080 (app/globals.css) */
 @media (min-width: 900px) and (max-width: 1079.98px) {
@@ -214,15 +228,39 @@ button.you-skill { cursor: pointer; }
 @media (min-width: 1080px) {
   .you-top { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 56px; align-items: stretch; }
   .you-top > * { grid-column: 1; }
-  .you-top > .you-held { grid-column: 2; grid-row: 1; margin-top: 6px; }
+  .you-top > .you-held { grid-column: 2; grid-row: 1; }
+  /* the two of them begin on one line, whatever a phone has over each */
+  .you-top, [data-look="you-none"] { margin-top: 12px; }
+  [data-page="/you"] :is(.key, .key + .sr-only) + .you-top { margin-top: 20px; }
+  .you-top > :is(.you-tail, .you-held), [data-page="/you"] :is(.key, .key + .sr-only) + .you-top > .you-tail { margin-top: 0; }
   .you-held > .pane { min-height: 152px; padding: 18px 20px; }
-  .you-held .fig:not([data-size]) { font-size: 72px; line-height: 72px; }
-  .you-held .fig[data-size="m"] { font-size: 48px; line-height: 50px; }
-  .you-held .fig[data-size="s"] { font-size: 36px; line-height: 40px; }
+  /* as big as their half of the page has room for, so that a thousand, or three places of coins, ends as far inside its pane as it begins */
+  .you-top, .you-halves { --half: calc((var(--room) - 56px) / 2); }
+  .you-held .fig:not([data-size]) { font-size: min(72px, var(--half) * 0.15); line-height: 1; }
+  .you-held .fig[data-size="m"] { font-size: min(48px, var(--half) * 0.098); line-height: 1.04; }
+  .you-held .fig[data-size="s"] { font-size: min(36px, var(--half) * 0.07); line-height: 1.1; }
   .you-held .cap { font-size: 15px; line-height: 20px; }
   .you-door { top: 18px; right: 18px; font-size: 15px; line-height: 20px; }
-  /* a pane of the five is 99 wide there: its figure is a size up */
-  .you-skill .fig { font-size: 32px; line-height: 34px; }
-  .you-skill .fig[data-long] { font-size: 24px; }
+  /* a pane of the five is up to 98 wide there: its figure is a size up */
+  .you-skill .fig { font-size: min(32px, var(--half) * 0.066); line-height: 34px; }
+  .you-skill .fig[data-long] { font-size: min(24px, var(--half) * 0.05); }
   .you-skill > .pane { min-height: 104px; padding: 10px 12px; }
+
+  /* Before anything is recorded there are no numbers to stand beside his tail, and that half was bare from its top to its foot. So his booth is the left half, with him asleep in it as big as it lets him be, and the five and the two ways on are the right, from the same line. */
+  main:has(> .you-top > .you-tail[data-tail="first"]) { display: flow-root; }
+  .you-top:has(> .you-tail[data-tail="first"]) { display: block; float: left; width: calc(50% - 28px); }
+  .you-top:has(> .you-tail[data-tail="first"]) + .you-halves { display: block; margin-left: calc(50% + 28px); }
+  .you-tail[data-tail="first"] { min-height: clamp(360px, 100dvh - 240px, 600px) !important; padding: 24px 20px 20px; }
+  .you-tail[data-tail="first"] > .you-tail-says { margin-block: 0 auto; }
+  .you-tail[data-tail="first"] > .you-tail-says > b { font-size: 38px; line-height: 44px; }
+  .you-tail[data-tail="first"] .on-key-him { width: min(340px, 82%, 100dvh - 400px) !important; }
+  /* None of the five has a number yet, so each is a band of its own colour across that half: its name, and the dots it will stand up out of. */
+  [data-look="you-none"] .you-skills:not([data-look="you-judged"]) { grid-template-columns: minmax(0, 1fr); }
+  [data-look="you-none"] .you-skill[data-still] { align-items: center; }
+  [data-look="you-none"] .you-skill[data-still] > :is(.pane, .cap) { grid-area: 1 / 1; }
+  [data-look="you-none"] .you-skill[data-still] > .pane { align-items: flex-end; justify-content: center; min-height: clamp(48px, (100dvh - 440px) / 5, 68px); padding: 0 24px; }
+  [data-look="you-none"] .you-skill[data-still] > .pane > :is(.fig, .cap) { display: none; }
+  [data-look="you-none"] .you-skill[data-still] > .pane > .skill-bars { width: 152px; margin: 0; }
+  [data-look="you-none"] .you-skill[data-still] .line { --dot: 6px !important; height: 6px !important; }
+  [data-look="you-none"] .you-skill[data-still] > .cap { position: relative; justify-self: start; padding-left: 24px; font: 700 17px/22px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.008em; }
 }

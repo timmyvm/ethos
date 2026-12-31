@@ -22,10 +22,9 @@
  */
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
-import { comeFrom, isComing } from "@/components/press/carry";
+import { comeFrom, inkGoes, isComing, ride } from "@/components/press/carry";
 import { still } from "@/components/press/still";
 import { GameSet, type StageSet } from "@/components/rep/sets";
-import { CARRIED } from "@/lib/entrances";
 
 /** What the page says of a round; how much wall is `free` is worked out here. */
 export type RoomSet = Omit<Required<StageSet>, "free">;
@@ -54,9 +53,10 @@ export function Room({ set, ref }: { /** null as soon as it is over; it goes by 
 function Standing({ set, gone, ref }: { set: RoomSet; gone: boolean; ref?: Ref<HTMLDivElement> }) {
   const el = useRef<HTMLDivElement | null>(null);
   const wall = useRef<HTMLDivElement>(null);
-  /* the card they pressed is the room's cover: it grows to be the wall, and the rest of the room is in it when it is there */
+  /* the tile they pressed is this room in small: it grows to be the room, and what stands on it goes to where that stands here (`landIn`, components/rep/sets) */
   const [covered] = useState(() => isComing("cover") && !still());
-  useLayoutEffect(() => { if (covered) comeFrom("cover", wall.current); }, [covered]);
+  /* What stands in it is drawn once its place is known, and that is in the same breath, before anything is painted. Drawn with the room it was measured in a room that had no size yet, and with less motion that was seen: a door a third of its size, for two frames. */
+  const [placed, setPlaced] = useState(false);
   /* The phone's own clock and battery stand on the wall as well. A browser is given its colour for the bar it draws there, and the app is told that it is dark (`data-wall`, lib/native-shell.ts), whatever theme they are in. */
   useEffect(() => {
     const room = el.current, root = document.documentElement, bar = document.querySelector('meta[name="theme-color"]');
@@ -87,15 +87,18 @@ function Standing({ set, gone, ref }: { set: RoomSet; gone: boolean; ref?: Ref<H
       room.style.setProperty("--set-w", `${stage.offsetWidth}px`);
     };
     look();
+    setPlaced(true);
     const watch = new ResizeObserver(look);
     for (const child of [flow, ...flow.querySelectorAll(":scope > .stage")]) watch.observe(child);
     return () => watch.disconnect();
   }, [gone]);
+  /* after that, because the ledge of the tile goes to where this one is */
+  useLayoutEffect(() => { if (covered) comeFrom("cover", wall.current); }, [covered]);
   return (
     <div ref={(node) => { el.current = node; if (typeof ref === "function") ref(node); else if (ref) ref.current = node; }} className="game-room" data-of={set.game} data-gone={gone ? "" : undefined} data-covered={covered ? "" : undefined} aria-hidden="true" style={{ "--set-top": "50%", "--ledge-top": "60%" } as CSSProperties}>
-      <div ref={wall} className="game-wall" />
-      <div className="game-set"><GameSet {...set} free={free} /></div>
-      <div className="game-front" />
+      <div ref={wall} className="game-wall" data-grows={set.game} />
+      <div className="game-set">{placed ? <GameSet {...set} free={free} /> : null}</div>
+      <div className="game-front" data-front="" />
     </div>
   );
 }
@@ -104,16 +107,7 @@ function Standing({ set, gone, ref }: { set: RoomSet; gone: boolean; ref?: Ref<H
 let left: { at: DOMRect; clock: DOMRect | null; of: string; stood: Map<string, Laid> | null; when: number } | null = null;
 /** Longer ago than this and it was another page's. */
 const LEFT_MS = 500;
-/** as long as the line takes to get to its place in it (components/press/carry.ts `ride`), on the same spring: so the line is never outside it on the way */
-const TRAVELS_MS = 400;
 const apart = (a: DOMRect, b: DOMRect) => Math.max(Math.abs(a.top - b.top), Math.abs(a.right - b.right), Math.abs(a.bottom - b.bottom), Math.abs(a.left - b.left));
-/** On the one spring (app/globals.css, --move), or the nearest curve on a phone that has not got it: as everything that goes from one screen to the next does. */
-function travel(el: Element, from: Keyframe, to: Keyframe) {
-  const move = { id: CARRIED, duration: TRAVELS_MS, easing: getComputedStyle(document.documentElement).getPropertyValue("--move").trim() };
-  try { el.animate([from, to], move); }
-  catch { el.animate([from, to], { ...move, easing: "cubic-bezier(0.23, 1, 0.32, 1)" }); }
-}
-
 /** What hangs from its top edge, by name: what goes with that edge when it moves. The key does not, and nor does the ring round it: they stand on its foot. */
 const HANGS = { clock: ".stage > .clock", over: ".stage > .over", line: ".stage > :is(.stage-line, .stage-player)", cam: ".key.cam" };
 interface Laid { left: number; top: number; height: number; /** how big its figures are */ type: number }
@@ -139,7 +133,7 @@ function takesAlong(booth: HTMLElement, was: Map<string, Laid>, is: Map<string, 
     const x = a.left - b.left, y = a.top - b.top + (name === "line" ? (a.height - b.height) / 2 : 0), k = name === "clock" ? a.type / b.type : 1;
     if (Math.abs(x) < 1 && Math.abs(y) < 1 && Math.abs(k - 1) < 0.01) continue;
     const now = new DOMMatrixReadOnly(getComputedStyle(el).transform);
-    travel(el, { transformOrigin: "0 0", transform: `translate(${x + now.m41}px, ${y + now.m42}px) scale(${k})` }, { transformOrigin: "0 0", transform: "none" });
+    ride(el, [{ transformOrigin: "0 0", transform: `translate(${x + now.m41}px, ${y + now.m42}px) scale(${k})` }, { transformOrigin: "0 0", transform: "none" }]);
   }
 }
 
@@ -154,20 +148,24 @@ function takesAlong(booth: HTMLElement, was: Map<string, Laid>, is: Map<string, 
  * sentence that was said first, news that has only just come) its top edge goes there on the
  * spring, and what hangs from that edge goes with it. It never snaps.
  *
- * It is one room from Talk to the score. The wait has a booth of its own, round the line they
+ * It is one room from Today to the last page. The wait has a booth of its own, round the line they
  * made (components/rep/Wait.tsx), and that one's edges set out from where this one's stood:
  * its foot stays and its top comes down to the line, as a sheet's does, with the clock in its
- * corner the whole way. So its fill is a layer of its own and not the panel's. That layer is
+ * corner the whole way; and so do the score's from there, and those of what he heard from the
+ * score's. So its fill is a layer of its own and not the panel's. That layer is
  * also what the page hands to `leaveCopy`, so the copy of this screen that goes from over the
  * wait has no booth in it, and there is never one fading over another; nor a clock, which the
- * copy leaves out by itself (app/look/recorder.css). In a game there is none (`on`): a game
- * has its room.
+ * copy leaves out by itself (app/look/recorder.css). From one page to another (Talk, home again,
+ * the end of the first run) it is components/press/carry.ts that has both pages in hand and moves
+ * the same layer, `panelGoes`. In a game there is none (`on`): a game has its room.
  */
-export function Booth({ on = true, rings = false, className = "", ref, children }: {
+export function Booth({ on = true, rings = false, holds = false, className = "", ref, children, ...marks }: {
   /** false in a game: what is in it stands on the page, in that game's room */
   on?: boolean;
   /** the three flat rings of `.booth-rings`, round the key at its foot */
   rings?: boolean;
+  /** what is in it is only ever seen on its ink: as its edges travel they open over it. The words that are white on it would be white on the page. */
+  holds?: boolean;
   className?: string;
   /** its fill: the layer that travels, and the one thing of this screen that is not in a copy of it */
   ref?: Ref<HTMLDivElement>;
@@ -182,15 +180,17 @@ export function Booth({ on = true, rings = false, className = "", ref, children 
     const el = fill.current, was = left;
     left = null;
     if (!el || !was || performance.now() - was.when > LEFT_MS || still()) return;
-    const to = el.getBoundingClientRect(), k = to.width / (el.offsetWidth || 1) || 1;
+    /* its own place, and not where its ink may be on its way from by now */
+    const booth = el.parentElement, to = (booth ?? el).getBoundingClientRect(), k = to.width / (el.offsetWidth || 1) || 1;
     /* nothing to travel, or it is its own place it was told of: React draws a new part twice while it is being written, and the second time the last booth is this one */
     if (!to.width || !to.height || apart(was.at, to) < 0.5) return;
-    /* each edge by its own name: an old phone moves the four it knows and would not move the one word for them all */
-    travel(el, { top: `${(was.at.top - to.top) / k}px`, right: `${(to.right - was.at.right) / k}px`, bottom: `${(to.bottom - was.at.bottom) / k}px`, left: `${(was.at.left - to.left) / k}px` }, { top: "0px", right: "0px", bottom: "0px", left: "0px" });
+    inkGoes(el, was.at, { holds: holds ? booth : null });
     /* and the clock from where that one's was, as big as it was there: it is the same clock, stopped */
-    const clock = clockOf(el), is = clock?.getBoundingClientRect(), booth = el.parentElement;
+    const clock = clockOf(el), is = clock?.getBoundingClientRect();
     if (booth && was.stood && was.of === kind.current) takesAlong(booth, was.stood, laidOut(booth));
-    else if (clock && is?.height && was.clock?.height) travel(clock, { transformOrigin: "0 0", transform: `translate(${(was.clock.left - is.left) / k}px, ${(was.clock.top - is.top) / k}px) scale(${was.clock.height / is.height})` }, { transformOrigin: "0 0", transform: "none" });
+    else if (clock && is?.height && was.clock?.height) ride(clock, [{ transformOrigin: "0 0", transform: `translate(${(was.clock.left - is.left) / k}px, ${(was.clock.top - is.top) / k}px) scale(${was.clock.height / is.height})` }, { transformOrigin: "0 0", transform: "none" }]);
+    // it is told once what it holds
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [on]);
   /* and from where it stood itself, where the words over it are another length than they were the last time it was drawn */
   const stood = useRef<Map<string, Laid> | null>(null);
@@ -201,7 +201,7 @@ export function Booth({ on = true, rings = false, className = "", ref, children 
     stood.current = is;
     if (!was || !from || !to || still()) return;
     const [top, bottom] = [from.top - to.top, to.top + to.height - from.top - from.height], now = getComputedStyle(el);
-    if (Math.abs(top) >= 1 || Math.abs(bottom) >= 1) travel(el, { top: `${top + (parseFloat(now.top) || 0)}px`, bottom: `${bottom + (parseFloat(now.bottom) || 0)}px` }, { top: "0px", bottom: "0px" });
+    if (Math.abs(top) >= 1 || Math.abs(bottom) >= 1) ride(el, [{ top: `${top + (parseFloat(now.top) || 0)}px`, bottom: `${bottom + (parseFloat(now.bottom) || 0)}px` }, { top: "0px", bottom: "0px" }]);
     /* and with its edges where they were, what is in it may still have made room: for their own picture, or where the clock was */
     takesAlong(booth, was, is);
   });
@@ -218,7 +218,7 @@ export function Booth({ on = true, rings = false, className = "", ref, children 
   useLayoutEffect(() => () => { left = here.current ? { ...here.current, of: kind.current, stood: stood.current, when: performance.now() } : null; }, []);
   if (!on) return <>{children}</>;
   return (
-    <div className={`booth ${className}`} data-dark="">
+    <div className={`booth ${className}`} data-dark="" {...marks}>
       <div ref={(node) => { fill.current = node; if (typeof ref === "function") ref(node); else if (ref) ref.current = node; }} className={rings ? "booth-fill booth-rings" : "booth-fill"} aria-hidden="true" />
       {children}
     </div>

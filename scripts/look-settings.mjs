@@ -9,11 +9,16 @@
  *   node scripts/look-settings.mjs plan --theme light --also 393x852-dark,320x568-light,430x932-dark
  *                                        the same page turned dark, small and large without opening it
  *                                        again: a quarter of the wait
+ *   node scripts/look-settings.mjs =index =reminder-on --desk --size 1280x800,1440x900
+ *                                        on a computer: a mouse, and the tabs down the left
  *   node scripts/look-settings.mjs --list
  *
  * One sheet of pictures in --dir (LOOK_OUT, else /tmp/look-settings), and each on
  * its own beside it. It says aloud what a page threw, what was wider than the
- * phone, and a step it could not take. Nothing real is touched: the person, the
+ * phone, a word that lies on its key's picture, a line of words the tabs go through
+ * on the first screen of the front page, and a step it could not take. (Look at 360
+ * and 375 wide as well: what is right at 320, 393 and 430 has been wrong between
+ * them.) Nothing real is touched: the person, the
  * database, the phone's notifications and Apple's store are all stood in for
  * (look-fixtures.mjs, app-store-stub.mjs).
  *
@@ -43,7 +48,7 @@ import * as F from "./look-fixtures.mjs";
 const argv = process.argv.slice(2);
 const flag = (name, fallback) => { const i = argv.indexOf(`--${name}`); if (i < 0) return fallback; const v = argv[i + 1]; if (v === undefined || v.startsWith("--")) { argv.splice(i, 1); return true; } argv.splice(i, 2); return v; };
 const DIR = String(flag("dir", process.env.LOOK_OUT ?? "/tmp/look-settings")).replace(/\/?$/, "/");
-const OUT = flag("out", "settings"), FULL = !!flag("full", false), LIST = !!flag("list", false), COLS = Number(flag("cols", 0));
+const OUT = flag("out", "settings"), FULL = !!flag("full", false), LIST = !!flag("list", false), DESK = !!flag("desk", false), COLS = Number(flag("cols", 0));
 const SIZES = String(flag("size", "393x852")).split(",").map((s) => s.split("x").map(Number));
 const THEMES = String(flag("theme", "light,dark")).split(",");
 const ALSO = String(flag("also", "")).split(",").filter(Boolean).map((v) => { const [size, theme] = v.split("-"); return { size: size.split("x").map(Number), theme }; });
@@ -62,6 +67,19 @@ const keyboard = (page) => page.evaluate(() => {
 /** From now on the phone answers no to this. */
 const refuse = (method) => (page) => page.evaluate((method) => { const real = window.Capacitor.nativePromise; window.Capacitor.nativePromise = (p, m, o) => (m === method ? Promise.reject(new Error("no")) : real(p, m, o)); }, method);
 const end = (page) => page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+/** What is wrong with where things are on the front page, at whatever size it is: a word on a picture, which is always a fault, and a line the tabs cut on the first screen, which with the longest of names is only said. */
+const misplaced = (page) => page.evaluate(() => {
+  const lines = (el) => { const r = document.createRange(); r.selectNodeContents(el); return [...r.getClientRects()].filter((b) => b.width > 1); };
+  const wrong = [], hits = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+  for (const key of document.querySelectorAll(".choice.setting")) {
+    const marks = [...key.querySelectorAll(".setting-pic :is(path, circle, rect)")].map((m) => m.getBoundingClientRect()).filter((b) => b.width < 200);
+    /* the words themselves, without the room over and under a line of them */
+    for (const w of [...lines(key.querySelector(".setting-name")), ...lines(key.querySelector(".setting-is"))]) { const ink = { left: w.left, right: w.right, top: w.top + w.height * 0.22, bottom: w.bottom - w.height * 0.2 }; if (marks.some((m) => hits(ink, m))) wrong.push(`A WORD OF "${key.querySelector(".setting-name").textContent}" IS ON ITS PICTURE`); }
+  }
+  const tabs = [...document.querySelectorAll("nav")].map((n) => n.getBoundingClientRect()).find((b) => b.top > innerHeight / 2);
+  if (tabs && !scrollY) for (const el of document.querySelectorAll("main :is(.setting-name, .setting-is, .held-name, .go-words > span, .go-words > small)")) for (const w of lines(el)) if (w.top + w.height * 0.25 < tabs.top && w.bottom - w.height * 0.25 > tabs.top) wrong.push(`THE TABS CUT "${el.textContent.slice(0, 30)}"`);
+  return [...new Set(wrong)];
+});
 /** What they are called, written again where it stands. */
 const name = (words) => async (page) => { const f = page.locator("textarea[name=displayName]"); await f.click(); await f.fill(words); };
 /** An hour later, or earlier, so many times; `held`: a thumb that stays on the key, and is still there. */
@@ -286,7 +304,7 @@ async function shoot(name, [w, h], theme, at) {
   const s = SCENES[name];
   const { hour, unsaid, nameless, goalless, trailing, ...keys } = s.set ?? {};
   const rings = s.rings;
-  const { context, page, said } = await phone(browser, { w, h, theme, set: keys, ua: s.app ? UA : s.iphone ? IPHONE : rings?.inside ? INSTAGRAM : rings && !(rings.perm === "granted" && !rings.home) ? IPHONE : undefined });
+  const { context, page, said } = await phone(browser, { w, h, theme, desk: DESK, set: keys, ua: s.app ? UA : s.iphone ? IPHONE : rings?.inside ? INSTAGRAM : rings && !(rings.perm === "granted" && !rings.home) ? IPHONE : undefined });
   F.resetPlan(s.plan ?? "free");
   F.testerMode.tester = !!s.tester;
   const user = userFor(s.who, s.yes, s.email);
@@ -365,6 +383,7 @@ async function shoot(name, [w, h], theme, at) {
     await sleep(500);
     const wide = await page.evaluate(() => (document.scrollingElement.scrollWidth > innerWidth ? "WIDER THAN THE PHONE" : null));
     if (wide) said.push(wide);
+    if (s.at === "/settings" && !DESK) said.push(...(await misplaced(page)));
   } catch (e) { said.push(`FAILED ${e.message.split("\n")[0]}`); }
   if (await page.screenshot({ path: file, fullPage: FULL }).then(() => true, () => false)) shots.push({ at, name: `${name} ${w}x${h} ${theme}`, file });
   for (const [i, v] of ALSO.entries()) {
@@ -373,12 +392,13 @@ async function shoot(name, [w, h], theme, at) {
       await dress(page, v.size, v.theme);
       await sleep(500);
       if (await page.evaluate(() => document.scrollingElement.scrollWidth > innerWidth)) said.push(`WIDER THAN THE PHONE at ${vw}`);
+      if (s.at === "/settings") said.push(...(await misplaced(page)).map((w) => `${w} at ${vw}x${vh}`));
       await page.screenshot({ path: as, fullPage: FULL });
       shots.push({ at: at + 1000 * (i + 1), name: `${name} ${vw}x${vh} ${v.theme}`, file: as });
     } catch (e) { said.push(`FAILED ${e.message.split("\n")[0]}`); }
   }
   /* a page that fails on purpose says so in the console */
-  for (const line of new Set(said)) { if (/^HTTP|^SAID/.test(line) && s.net) continue; if (/^(THREW|FAILED|WIDER|never)/.test(line)) bad++; console.log(`${name} ${w}x${h} ${theme}: ${line}`); }
+  for (const line of new Set(said)) { if (/^HTTP|^SAID/.test(line) && s.net) continue; if (/^(THREW|FAILED|WIDER|never|A WORD)/.test(line)) bad++; console.log(`${name} ${w}x${h} ${theme}: ${line}`); }
   await context.close();
 }
 

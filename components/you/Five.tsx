@@ -6,6 +6,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { Coming } from "@/components/press/Coming";
 import { Key } from "@/components/press/Key";
 import { Line } from "@/components/press/Line";
+import { SoFar } from "@/components/press/SoFar";
 import { Chevron } from "@/components/press/icons";
 import { useSecondTap } from "@/components/press/second-tap";
 import { still } from "@/components/press/still";
@@ -14,14 +15,15 @@ import { LinkRow } from "@/components/settings/Rows";
 import { SheetPage } from "@/components/ui/SheetPage";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { LESSONS } from "@/content/lessons";
+import { resting } from "@/lib/account-gate";
 import { withFrom } from "@/lib/back-from";
 import type { RepRow } from "@/lib/client-data";
-import { BAND_WORD, type Band } from "@/lib/dimension-rows";
+import { BAND_WORD } from "@/lib/dimension-rows";
 import { doneIn } from "@/lib/lesson-view";
 import { isWhole, skillOf, type Life } from "@/lib/life";
 import { WHAT_IT_IS } from "@/lib/numbers";
 import { PLACE_FROM } from "@/lib/trait-readings";
-import { FIVE, JUDGED, LINE_BARS, ROW_BARS, WORTH, isCounted, placed, placesOf, practiseHref, practiseLabel, skillHue, skillLine, skillName, skillRows, type SkillKey, type SkillLine, type SkillRow } from "@/lib/trait-sheet";
+import { FIVE, JUDGED, LINE_BARS, ROW_BARS, WORTH, isCounted, placed, placesOf, practiseHref, practiseLabel, skillHue, skillLine, skillName, skillRows, tallerIs, unitOf, type SkillKey, type SkillLine, type SkillRow } from "@/lib/trait-sheet";
 import { saidPlaces, sayToday, sayValue, skillHeld, toWorkOn } from "@/lib/you";
 import { Phrases } from "./pictures";
 import type { You } from "./useYou";
@@ -34,8 +36,6 @@ const toneOf = (hue: SkillRow["hue"]) => (hue ? `var(--on-tint, var(--dot-${hue}
 const PANE_BARS = 7;
 const few = (bars: readonly number[]): readonly number[] => (bars.length <= PANE_BARS ? bars : Array.from({ length: PANE_BARS }, (_, i) => bars[Math.round((i * (bars.length - 1)) / (PANE_BARS - 1))]));
 
-/** How it went, in one of three words, the same as on the recording itself. The one to do something about is the one that stands out, and no colour says that anybody did well: the line beside it does. */
-const Went = ({ band }: { band: Band | null }) => <span className="went" data-band={band ?? undefined}>{band ? BAND_WORD[band] : null}</span>;
 /** What a skill is, as a sentence: one that is a question has its own mark, and takes no stop after it. */
 const stopped = (what: string) => (/[.!?]$/.test(what) ? what : `${what}.`);
 
@@ -54,11 +54,11 @@ function useStood(ready: boolean): boolean {
 /**
  * What am I better at, and where is it taught. The five skills are five panes side by side,
  * each in its own colour: its line, the number its last recording had with its unit under it,
- * and its name under the pane. Up is good on every line, whatever is counted
- * (lib/trait-sheet.ts `barsOf`), so nobody has to know which way is better to see how it is
- * going; which way is better is one press away in a sentence, and is what a screen reader is
- * told. The ones to work on have a ring of ink round them, and the head says how many there
- * are, in words: a ring by itself is what is chosen everywhere else in the app.
+ * and its name under the pane. The line agrees with its number (lib/trait-sheet.ts `barsOf`): of
+ * ums and restarts a bar is how many there were, so there is less and less of the colour as there
+ * are fewer, and of the rest taller is better. Which way is better is one press away in words, and
+ * is what a screen reader is told. The ones to work on have a ring of ink round them, and the head
+ * says how many there are, in words: a ring by itself is what is chosen everywhere else in the app.
  *
  * Under them are two rows of one make: the way to all fifteen lessons, which is always here,
  * and Say it better, with the one fact it has today.
@@ -172,18 +172,22 @@ const PaneToCome = ({ skill, coming }: { skill: SkillKey; coming: boolean }) => 
 );
 
 /**
- * One skill: its number, in a sentence that says which way is better, how the last one went,
- * and what it was on day one where it has got better since. Then its line, which is its row's,
- * as wide as the sheet: a bar a recording, and taller is better. Under that where the number
- * puts them, where that is good news, what it is worth, the way to hear it, and the way to
- * practise it. The same in all of them, in the same order.
+ * One skill, behind its pane: its name in its own ink, and then the number the pane held, as the
+ * top of the Log holds a score (components/press/SoFar.tsx). In a booth: the number and what it is a
+ * number of, how far it has come since day 1 where that is the right way, and the line of every
+ * one there has been, with what it was and what it is under its two ends. Under the booth how the
+ * last one went and which way is better, in one line; then where the number puts them, where that
+ * is good news; what it is worth; the way to hear it; and the way to practise it. The same in all
+ * of them, in the same order.
  */
 export function SkillSheet({ skill, you, onClose }: { skill: SkillKey; you: You; onClose: () => void }) {
   const router = useRouter();
   const [going, setGoing] = useState(false);
   const rows: RepRow[] = you.rows ?? [];
   const [row] = skillRows([skill], rows, you.dayOne);
-  const line = you.ways === null ? null : skillLine(skill, rows, you.dayOne, you.ways === "failed" ? null : you.ways);
+  /* all of it is still being read; with one recording there is nothing more to read */
+  const coming = you.ways === null && rows.length > 1;
+  const line = coming ? null : skillLine(skill, rows, you.dayOne, you.ways === "failed" ? null : you.ways);
   const where = placed(skill, rows);
   const href = you.life && you.spine ? practiseHref(skill, you.life, you.spine, you.pool) : null;
   return (
@@ -191,15 +195,14 @@ export function SkillSheet({ skill, you, onClose }: { skill: SkillKey; you: You;
       id={skill}
       look="skill-sheet"
       label={row.name}
-      title={row.name}
+      title={row.hue ? <span style={{ color: `var(--${row.hue}-ink)` }}>{row.name}</span> : row.name}
       onClose={onClose}
       foot={href ? <Key busy={going} onClick={() => { setGoing(true); router.push(href); }}>{practiseLabel(skill)}</Key> : undefined}
     >
-      <p className="text-lead text-balance">{row.says ?? stopped(WHAT_IT_IS[skill])}</p>
-      {row.band || row.better ? <p className="skill-went">{row.band ? <Went band={row.band} /> : null}{row.better ? <span data-good="">{row.better}</span> : null}</p> : null}
-      {line || (you.ways === null && rows.length > 1) ? <Climbed row={row} line={line} /> : null}
-      {where ? <div className="mt-6"><p className="text-row text-balance">{where}</p><p className="text-caption text-ink-2">{PLACE_FROM}</p></div> : null}
-      <p className={`${where ? "mt-4" : "mt-6"} text-body text-pretty`}>{WORTH[skill]}</p>
+      {row.figure === null ? <p className="text-lead text-balance">{stopped(WHAT_IT_IS[skill])}</p> : <Climbed row={row} line={line} />}
+      {row.band || row.way ? <p className="skill-went">{row.band ? <b>{`${BAND_WORD[row.band]}.`}</b> : null} {row.way}</p> : null}
+      {where ? <div className="mt-4"><p className="text-row text-balance">{where}</p><p className="text-caption text-ink-2">{PLACE_FROM}</p></div> : null}
+      <p className={`${where ? "mt-3" : "mt-2"} text-body text-pretty`}>{WORTH[skill]}</p>
       {/* the same thing said both ways (app/practice/[trait]) */}
       {isCounted(skill) ? <div className="mt-2"><LinkRow href={withFrom(`/practice/${skill}`, "you")} label="Hear the difference" look="skill-door" /></div> : null}
     </SheetPage>
@@ -210,9 +213,9 @@ export function SkillSheet({ skill, you, onClose }: { skill: SkillKey; you: You;
 const WAIT_MS = 300;
 const lasts = (n: number) => Math.min(720, Math.max(280, n * 18));
 /** how tall a line that goes all the way up is, in all the width of the sheet */
-const TALL = 124;
+const TALL = 112;
 
-/** The line of how they got there. It stands up out of its dots, a bar after a bar, as the Log's does. `line` is null while the first of them are being read, and its dots are here before it is. */
+/** The number, and the line of how they got there. It stands up out of its dots, a bar after a bar, as the Log's does. `line` is null while the first of them are being read, and its dots are here before it is; with one recording it is that one, and the places for the rest. */
 function Climbed({ row, line }: { row: SkillRow; line: SkillLine | null }) {
   const n = line?.bars.length ?? 0;
   const [to, setTo] = useState(() => (still() ? n : 0));
@@ -231,10 +234,22 @@ function Climbed({ row, line }: { row: SkillRow; line: SkillLine | null }) {
   const places = line?.places ?? placesOf(row.bars.length);
   /* as tall as the tallest of them, so that what is over them is as far away on every one of these sheets */
   const tall = Math.max(0.25, ...(line?.bars ?? row.bars));
+  const [first, last] = line?.ends ?? [];
   return (
-    <div className="mt-6">
-      <Line stands bars={line?.bars.map((b) => b / tall) ?? []} to={line ? to : 0} height={Math.round(TALL * tall)} slots={places} dot={places < LINE_BARS ? "min(8px, 2.2vw)" : "min(5px, 1.2vw)"} tone={toneOf(row.hue)} label={line ? `${line.whole ? "Every recording" : `Your last ${n}`}, from ${line.first} to ${line.last}. Taller is better` : undefined} />
-      <p className="skill-ends" aria-hidden="true" style={{ "--last": n - 1, "--slots": places - 1 } as CSSProperties}>{line ? line.when.map((w, i) => <span key={i}>{w}</span>) : "\u00a0"}</p>
-    </div>
+    <SoFar
+      hue={row.hue}
+      figure={row.figure}
+      of={unitOf(row.key)}
+      /* nothing is held up as won in the visit in which the support line came up */
+      gain={resting() ? null : row.gain}
+      since={row.better}
+      bars={line?.bars.map((b) => b / tall) ?? null}
+      to={to}
+      slots={places}
+      dot={places < LINE_BARS ? "min(8px, 2.2vw)" : "min(5px, 1.2vw)"}
+      ends={line?.ends ?? null}
+      label={first && last ? `${line!.whole ? "Every recording" : `Your last ${n}`}, from ${first.n ? `${first.n} ${first.at}` : first.at.replace(/^on /, "")} to ${last.n} ${last.at}. ${tallerIs(row.key)}` : undefined}
+      style={{ "--plot": `${Math.round(TALL * tall)}px` } as CSSProperties}
+    />
   );
 }

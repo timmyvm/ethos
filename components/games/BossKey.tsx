@@ -25,8 +25,10 @@ const HIS: Record<Exclude<BossWeek, null>, DemosPose> = { open: "focused", beate
  * the orange goes: the key is paper. One they beat is gold until Monday, and its key is the
  * gold's own paper. It still opens: how it went is behind it, and on Premium another.
  *
- * The key does not change its width when what is read arrives: the score to beat keeps its
- * place beside it while the recordings are read, until it is known whether there is one.
+ * The key does not change its width when what is read arrives. It is the whole front of the
+ * room from the first frame, but for somebody this phone knows to have a score to beat
+ * (lib/kept-count.ts): that keeps its place beside it while the recordings are read. The place
+ * was kept for everybody, and the one orange key on the page jumped as it woke.
  */
 export function BossKey({ topic, week, last, premium, arrive, all = false, waits = false, href = "/boss" }: {
   /** null until the device's clock is read: a server does not know the week */
@@ -41,7 +43,7 @@ export function BossKey({ topic, week, last, premium, arrive, all = false, waits
   arrive: boolean;
   /** beaten, and by every one of his points: a win on the score alone never says they were all there */
   all?: boolean;
-  /** the recordings are still being read, so nobody knows yet if there is a score to beat: its place is kept. Not once the read has failed: nothing is coming */
+  /** there is a score to beat, this phone says, and it is still being read: its place is kept. Not once the read has failed: nothing is coming */
   waits?: boolean;
   /** where it leads, for somebody who has to sign before the next one (lib/games-wall.ts) */
   href?: string;
@@ -72,7 +74,7 @@ export function BossKey({ topic, week, last, premium, arrive, all = false, waits
         </span>
         {/* the front of the room, a step darker under its ledge: the key is on it, and his paw is over its edge */}
         <span className="boss-band" data-dark="">
-          {/* the score to beat, as big as any figure the app holds; its place is kept while nobody knows if there is one, so the key beside it is as wide when it comes */}
+          {/* the score to beat, as big as any figure the app holds; its place is kept while it is on its way, so the key beside it is as wide when it comes */}
           {beat?.figure ? <span className="pk-fact boss-beat"><b className="fig">{beat.figure}</b> <span className="cap">{beat.is}</span></span> : waits ? <span className="boss-beat" aria-hidden="true" /> : null}
           <span className="key boss-go" data-tone={done ? "plain" : "go"} data-press-ok="the poster round it is the link, so a press anywhere on the poster presses this key">{done ? BOSS_WENT : BOSS_GO}<Coming /></span>
           {done ? null : <Paw />}

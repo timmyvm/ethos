@@ -3,12 +3,20 @@
  * down the left, the page laid out for the room beside them with the window's whole height, a
  * sheet as a dialog, and a mouse and a keyboard that are each answered as themselves.
  *
- *   rail      at five windows: the tabs are a rail at the left edge, as tall as the window,
+ *   rail      at seven windows: the tabs are a rail at the left edge, as tall as the window,
  *             with the mark round the one you are on; the page is clear of it, in the middle
- *             of what it leaves, and nothing scrolls sideways. Under 900 it is the phone's bar
+ *             of what it leaves, and nothing scrolls sideways. From 1080 to 1240 (an iPad on its
+ *             side) it is their four pictures, and the name of each comes out for a keyboard and
+ *             is there for a screen reader. Under 900 it is the phone's bar
  *   halves    from 1080: Today, Games, the Log, You and the Shop are two halves, side by side
  *             and 56 apart, begin and end at the same two edges, and have on the first screen
- *             what they are about. What stays while the list of the Log goes by, stays
+ *             what they are about. What stays while the list of the Log goes by, stays. No
+ *             figure on You runs out of its pane, however long it is
+ *   stored    so is a recording from the Log, and what it came to stays while its words go by
+ *   first     and You before anything is recorded: his booth, and beside it the five
+ *   upright   an iPad held upright: the column is 600, in the middle, and no line, no row of
+ *             things and no key stops in mid-air at the edge of it
+ *   pen       the pen game fills the window, and every word he says is on it
  *   alone     a page with no tabs has no rail, and its column in the middle of the window
  *   leaves    going to one, the tabs go off to the side, and come back; and no key of the
  *             page is cut at its edge as it slides in
@@ -32,7 +40,8 @@ const { chromium } = await playwright();
 const browser = await chromium.launch(LAUNCH);
 let passed = 0; const wrong = [];
 const ok = (what, pass, detail = "") => { if (pass) passed++; else wrong.push(what); console.log(`${pass ? "PASS" : "FAIL"}  ${what}${detail ? `  (${detail})` : ""}`); };
-const RAIL = 232, TABS = ["/", "/games", "/history", "/you"];
+/* four pictures where it would starve the two halves beside it */
+const railAt = (w) => (w >= 1080 && w < 1240 ? 76 : 232), RAIL = 232, TABS = ["/", "/games", "/history", "/you"];
 F.repsMode.rows = F.lifeRows(12);
 
 async function at(path, w = 1440, h = 900, more = {}) {
@@ -46,8 +55,8 @@ const near = (a, b, by = 1.5) => Math.abs(a - b) <= by;
 
 const LEGS = {
   async rail() {
-    for (const [w, h] of [[900, 700], [1024, 768], [1280, 720], [1440, 900], [1920, 1080]]) for (const [i, path] of TABS.entries()) {
-      const { context, page } = await at(path, w, h);
+    for (const [w, h] of [[900, 700], [1024, 768], [1080, 810], [1180, 820], [1280, 720], [1440, 900], [1920, 1080]]) for (const [i, path] of TABS.entries()) {
+      const { context, page } = await at(path, w, h), RAIL = railAt(w);
       const nav = await box(page, "nav.tabs"), main = await box(page, "main"), mark = await box(page, ".nav-well"), tab = await box(page, '.tab[aria-current="page"]');
       const side = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       const n = `${path} at ${w}x${h}`;
@@ -58,21 +67,36 @@ const LEGS = {
     }
     const { context, page } = await at("/", 800, 900); const nav = await box(page, "nav.tabs");
     ok("under 900 it is the phone's bar, at the foot", near(nav.b, 900) && nav.h < 120, JSON.stringify(nav)); await context.close();
+    /* where they are four pictures */
+    const small = await at("/", 1180, 820), name = (n) => small.page.evaluate((n) => { const e = document.querySelectorAll(".tab small")[n], r = e.getBoundingClientRect(); return { seen: +getComputedStyle(e).opacity, l: r.left, said: e.textContent }; }, n);
+    const said = await Promise.all(TABS.map((_, n) => small.page.getByRole("link", { name: ["Today", "Games", "Log", "You"][n], exact: true }).count()));
+    ok("on an iPad's side the rail is four pictures, and each still has its name", said.every((n) => n === 1) && (await name(1)).seen === 0, said.join());
+    await small.page.keyboard.press("Tab"); await small.page.locator(".tab").nth(1).focus(); await sleep(120);
+    const out = await name(1); ok("which comes out beside it for a keyboard", out.seen === 1 && out.l >= 76 && out.said === "Games", JSON.stringify(out));
+    await small.page.locator(".tab").nth(2).hover(); await sleep(120); ok("and for a mouse", (await name(2)).seen === 1); await small.context.close();
   },
   async halves() {
     /** What each of them is made of: the first thing at the left, and what stands beside it at the right. */
-    const PAGES = { "/": [".today-ask", ".rc"], "/games": [".boss-face", ".game-keys"], "/history": [".log-top", ".log-list"], "/you": [".you-halves > :first-child", ".you-halves > :last-child"], "/shop": [".mirror", ".tiles"] };
+    const PAGES = { "/": [".today-ask", ".rc-deck"], "/games": [".boss-face", ".game-keys"], "/history": [".log-top", ".log-list"], "/you": [".you-halves > :first-child", ".you-halves > :last-child"], "/shop": [".mirror", ".tiles"] };
     for (const [w, h] of [[1092, 614], [1280, 800], [1440, 900], [1920, 1080]]) {
       const edges = [];
       for (const [path, [one, two]] of Object.entries(PAGES)) {
         const { context, page } = await at(path, w, h);
         const [a, b] = [await box(page, one), await box(page, two)], n = `${path} at ${w}x${h}`;
-        /* the record is as big as the window is tall, in the middle of its half; everything else fills its own */
-        ok(`${n}: two halves, side by side`, b.l - a.r >= 54 && (path === "/" ? b.l - a.r <= 100 : near(b.l - a.r, 56, 2)) && a.t < b.b && b.t < a.b, `${Math.round(a.l)} to ${Math.round(a.r)}, and ${Math.round(b.l)} to ${Math.round(b.r)}`);
+        ok(`${n}: two halves, side by side`, near(b.l - a.r, 56, 2) && a.t < b.b && b.t < a.b, `${Math.round(a.l)} to ${Math.round(a.r)}, and ${Math.round(b.l)} to ${Math.round(b.r)}`);
         ok(`${n}: and both begin on the first screen`, a.t >= 0 && b.t >= 0 && a.t < h * 0.75 && b.t < h * 0.75, `${Math.round(a.t)} and ${Math.round(b.t)}`);
         ok(`${n}: nothing says Search`, !(await page.getByText("Search").count()));
-        edges.push([a.l, path === "/" ? null : b.r]);
+        edges.push([a.l, b.r]);
         if (path === "/") ok(`${n}: nothing scrolls, and he and the record are whole`, await page.evaluate(() => { const him = document.querySelector(".rc-him .demos").getBoundingClientRect(), disc = document.querySelector(".rc-disc").getBoundingClientRect(); return document.documentElement.scrollHeight <= innerHeight && him.top >= 0 && disc.bottom + 12 <= innerHeight && disc.right <= innerWidth; }));
+        if (path === "/you") {
+          /* the longest each of them can be: a thousand, a year of recordings, and more coins than anybody has */
+          const over = await page.evaluate(() => {
+            const out = [], panes = [...document.querySelectorAll(".you-held > .pane")], five = document.querySelectorAll(".you-skill > .pane");
+            const tries = [[panes[0], "690", null], [panes[0], "888", null], [panes[0], "1,000", "m"], [panes[1], "365", "m"], [panes[1], "1,024", "s"], [panes[2], "340", "m"], [panes[2], "1,250", "s"], [five[3], "155", "s"], [five[3], "188", "s"]];
+            for (const [pane, n, size] of tries) { const fig = pane.querySelector(".fig"), r = document.createRange(); if (size) fig.dataset.size = size; else delete fig.dataset.size; fig.textContent = n; r.selectNodeContents(fig); const left = pane.getBoundingClientRect().right - r.getBoundingClientRect().right; if (left < 9) out.push(`${n} ${Math.round(left)}`); }
+            return out; });
+          ok(`${n}: every figure is held by its pane`, over.length === 0, over.join(", "));
+        }
         if (path === "/history") {
           const before = await box(page, ".log-top"); await page.mouse.move(w - 200, h / 2); await page.mouse.wheel(0, 600); await sleep(500);
           const after = await box(page, ".log-top"), list = await box(page, ".log-list"), room = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
@@ -81,14 +105,81 @@ const LEGS = {
         }
         await context.close();
       }
-      ok(`${w}x${h}: all five begin at the same edge, and end at the same one`, edges.every(([l]) => near(l, edges[0][0], 2.5)) && edges.slice(1).every(([, r]) => near(r, edges[1][1], 2.5)), edges.map((e) => e.map((x) => (x === null ? "" : Math.round(x))).join("-")).join(", "));
+      ok(`${w}x${h}: all five begin at the same edge, and end at the same one`, edges.every(([l, r]) => near(l, edges[0][0], 2.5) && near(r, edges[0][1], 2.5)), edges.map((e) => e.map(Math.round).join("-")).join(", "));
+    }
+  },
+  async stored() {
+    /* the person every camera has, whose newest one has words, a score and what the coach made of it */
+    const was = F.repsMode.rows; F.repsMode.rows = null; const id = F.reps.at(-1).id;
+    for (const [w, h] of [[1080, 810], [1280, 800], [1366, 650], [1440, 900]]) {
+      const { context, page } = await at(`/rep/${id}`, w, h); await page.waitForSelector("[data-stored='']", { timeout: 60_000 }); await sleep(400);
+      const n = `a recording at ${w}x${h}`, a = await box(page, ".take-booth"), b = await box(page, ".take-said"), rows = await box(page, ".take-rows");
+      ok(`${n}: what it came to at the left, what was said beside it`, near(b.l - a.r, 56, 2) && near(b.t, a.t, 8) && near(rows.l, b.l) && rows.t >= b.b, `${Math.round(a.l)} to ${Math.round(a.r)}, and ${Math.round(b.l)} to ${Math.round(b.r)}`);
+      ok(`${n}: all of its booth is on the screen`, a.b <= h - 8, `${Math.round(a.b)}`);
+      const letters = await page.evaluate(() => { const e = document.querySelector(".words"), r = document.createRange(); r.selectNodeContents(e); return Math.round(e.innerText.length / new Set([...r.getClientRects()].map((x) => Math.round(x.bottom / 12))).size); });
+      ok(`${n}: a line of it can be read`, letters <= 75, `${letters} letters`);
+      await page.mouse.move(w - 120, h / 2); await page.mouse.wheel(0, 500); await sleep(500);
+      const after = await box(page, ".take-booth"), bar = await box(page, ".screen-bar"), went = await page.evaluate(() => scrollY);
+      ok(`${n}: and it stays while the words go by, clear of the bar`, went > 60 && after.t >= bar.b && after.t <= bar.b + 24, `${Math.round(after.t)}, the bar's foot ${Math.round(bar.b)}`);
+      await context.close();
+    }
+    F.repsMode.rows = was;
+  },
+  async first() {
+    const was = F.repsMode.rows; F.repsMode.rows = [];
+    for (const [w, h] of [[1080, 810], [1280, 800], [1366, 650]]) {
+      const { context, page } = await at("/you", w, h); const n = `You on the first evening at ${w}x${h}`;
+      const booth = await box(page, '.you-tail[data-tail="first"]'), five = await box(page, ".you-skills"), him = await box(page, ".you-tail .on-key-him"), key = await box(page, ".you-tail .key"), row = await box(page, "[data-look=say-door]");
+      ok(`${n}: his booth, and the five beside it`, !!booth && near(five.l - booth.r, 56, 2) && Math.abs(five.t - booth.t) < 48, booth ? `${Math.round(booth.l)} to ${Math.round(booth.r)}, and ${Math.round(five.l)} to ${Math.round(five.r)}` : "no booth");
+      ok(`${n}: he is big, whole, and on his key`, him.w >= 240 && him.t > booth.t && near(him.b, key.t, 14) && booth.b <= h, `${Math.round(him.w)} wide`);
+      ok(`${n}: and the other half is as full`, row.b >= booth.t + booth.h * 0.75, `${Math.round(row.b)} of ${Math.round(booth.b)}`);
+      await context.close();
+    }
+    F.repsMode.rows = was;
+  },
+  async upright() {
+    /** What is cut at the edge of the column and not at the window's: a line that ends there, or a row of things that goes on past it. */
+    const cut = (page) => page.evaluate(() => {
+      const main = document.querySelector("main"), c = main.getBoundingClientRect(), out = [];
+      for (const e of main.querySelectorAll("*")) {
+        for (const at of ["", "::before", "::after"]) { const s = getComputedStyle(e, at || null); if (at && (s.content === "none" || s.content === "normal")) continue; const r = e.getBoundingClientRect(), line = at ? parseFloat(s.height) : r.height, wide = at ? parseFloat(s.width) : r.width; if (s.visibility !== "hidden" && s.display !== "none" && line > 0 && line <= 2 && wide >= c.width - 1 && wide < innerWidth - 1 && s.backgroundColor !== "rgba(0, 0, 0, 0)" && !s.backgroundColor.endsWith(", 0)")) out.push(`${e.className || e.tagName}${at}`); }
+        const s = getComputedStyle(e); if (e.scrollWidth > e.clientWidth + 2 && /auto|scroll/.test(s.overflowX) && e.clientWidth) out.push(`${e.className} goes on`);
+      }
+      return out; });
+    for (const path of ["/", "/games", "/history", "/you", "/shop", "/say", "/settings", "/boss", "/upload", "/rep?lesson=closed-mouth&q=3"]) {
+      const { context, page } = await at(path, 768, 1024);
+      for (const [w, h] of [[768, 1024], [820, 1180]]) {
+        await page.setViewportSize({ width: w, height: h }); await sleep(600);
+        const main = await box(page, "main"), n = `${path} at ${w}x${h}`;
+        ok(`${n}: a column of 600, in the middle, and nothing sideways`, near(main.w, 600, 2) && near((main.l + main.r) / 2, w / 2, 2) && (await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)) === 0, `${Math.round(main.l)} to ${Math.round(main.r)}`);
+        const short = await cut(page); ok(`${n}: nothing stops in mid-air`, short.length === 0, short.join(", "));
+        if (path === "/") { const disc = await box(page, ".rc-disc"); ok(`${n}: the record is the size of the page`, disc.w >= 440, `${Math.round(disc.w)}`); }
+        if (path.startsWith("/rep")) { const line = await box(page, ".rec-booth .stage-line"), ring = await box(page, ".rec-ring"), clock = await box(page, ".rec-booth .clock"), over = line.t + line.h / 2 - clock.b, under = ring.t - line.t - line.h / 2; ok(`${n}: the line is in the middle of the room between the clock and the key`, near(over, under, 70), `${Math.round(over)} over it, ${Math.round(under)} under`); }
+      }
+      await context.close();
+    }
+  },
+  async pen() {
+    for (const [w, h] of [[1280, 800], [1366, 650], [768, 1024]]) {
+      const { context, page } = await at("/interview", w, h), n = `the pen game at ${w}x${h}`;
+      const heard = async (what) => { const b = await box(page, ".room-bubble"), said = await page.evaluate(() => document.querySelector(".room-bubble-text").textContent); ok(`${n}: "${said}" is all on the screen`, !!b && b.t >= 8 && b.l >= 8 && b.r <= w - 8, b ? `${what}, ${Math.round(b.t)} from the top` : "no bubble"); };
+      const whole = () => page.waitForFunction(() => { const b = document.querySelector(".room-bubble"), said = b?.querySelector(".room-bubble-text")?.textContent, all = [...(b?.querySelectorAll(".room-bubble-ghost > span") ?? [])].map((x) => x.textContent).join(" "); return !!said && said.length >= all.length && b.dataset.roomLine !== window.__was && (window.__was = b.dataset.roomLine, true); }, null, { timeout: 40_000 });
+      await page.locator("[data-room-enter]").click(); await whole(); await sleep(300); await heard("the first");
+      const room = await box(page, ".room-window"); ok(`${n}: his office is the window`, near(room.l, 0) && near(room.r, w) && near(room.t, 0) && near(room.b, h), JSON.stringify(room));
+      await page.waitForSelector("[data-room-turn]"); await sleep(900); const panel = await box(page, ".room-panel"); ok(`${n}: and what comes up at its foot is a column in the middle`, near(panel.w, Math.min(560, w)) && near((panel.l + panel.r) / 2, w / 2, 2) && near(panel.b, h), `${Math.round(panel.l)} to ${Math.round(panel.r)}`);
+      await page.locator("[data-room-turn] .key").click(); await whole(); await sleep(300); await heard("the second"); await whole(); await sleep(300); await heard("the third");
+      await page.waitForSelector("[data-room-turn]:not([data-out])"); await sleep(700); await page.locator("[data-room-turn] .key").click(); await whole(); await sleep(300); await heard("the last");
+      await page.waitForFunction(() => document.querySelector("main.room").dataset.stage === "ending"); await sleep(1500);
+      const him = await box(page, "[data-room-guest]"), foot = await box(page, ".room-panel"), head = await page.evaluate(() => { const r = document.querySelector("[data-room-stage]").getBoundingClientRect(); return r.top + (350 / 1600) * r.height; });
+      ok(`${n}: and at the end he and Demos are both in it, over what Demos says`, head >= 0 && him.t >= 0 && him.b <= foot.t + 4 && him.w >= 118, `his head ${Math.round(head)}, Demos ${Math.round(him.w)} wide to ${Math.round(him.b)}, the panel ${Math.round(foot.t)}`);
+      await context.close();
     }
   },
   async alone() {
     for (const path of ["/rep?lesson=closed-mouth&q=3", "/lessons/the-landing", "/boss"]) for (const [w, h] of [[1440, 900], [1024, 768]]) {
       const { context, page } = await at(path, w, h); const main = await box(page, "main");
       ok(`${path} at ${w}x${h}: no rail`, !(await box(page, "nav.tabs")));
-      const wide = path.startsWith("/lessons") ? (w < 1080 ? 430 : 560) : (w < 1080 ? Math.min(960, w - 64) : Math.min(1096, w - 64));
+      const wide = path.startsWith("/lessons") ? (w < 1000 || h < 700 ? 430 : 560) : (w < 1080 ? Math.min(960, w - 64) : Math.min(1096, w - 64));
       ok(`${path} at ${w}x${h}: its column is in the middle of the window`, near((main.l + main.r) / 2, w / 2, 2) && near(main.w, wide, 8), `${Math.round(main.l)} to ${Math.round(main.r)}`);
       await context.close();
     }
@@ -97,20 +188,22 @@ const LEGS = {
     const { context, page } = await at("/", 1280, 800);
     /* every frame of the way: where the words at the top of the last page are */
     const film = () => page.evaluate(() => {
-      const out = (window.__film = []), t0 = performance.now();
+      /* until most of a second after the next page is there, however long a busy server takes to make it */
+      const out = (window.__film = []), from = location.pathname, asked = performance.now(); let t0 = 0; window.__done = false;
       const at = (sel) => { const e = document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width)]; };
-      const look = () => { out.push({ path: location.pathname, last: at(".last-page .today-top") ?? at(".last-page .flow-bar") }); if (performance.now() - t0 < 1500) requestAnimationFrame(look); };
+      const look = () => { if (!t0 && location.pathname !== from) t0 = performance.now(); out.push({ path: location.pathname, last: at(".last-page .today-top") ?? at(".last-page .flow-bar") }); if (t0 ? performance.now() - t0 < 900 : performance.now() - asked < 25_000) requestAnimationFrame(look); else window.__done = true; };
       look();
     });
+    const filmed = () => page.waitForFunction(() => window.__done, null, { timeout: 30_000 });
     const lines = (sel) => page.evaluate((s) => { const e = document.querySelector(s), r = document.createRange(); r.selectNodeContents(e); return [...r.getClientRects()].map((b) => b.width / parseFloat(getComputedStyle(e).fontSize)).map((x) => x.toFixed(1)).join(); }, sel);
     const was = await box(page, ".today-top"), on = await lines(".today-topic > .head");
-    await film(); await page.locator("button.rc-disc").click(); await page.waitForSelector("[data-record=start]"); await sleep(1600);
+    await film(); await page.locator("button.rc-disc").click(); await page.waitForSelector("[data-record=start]"); await filmed(); await sleep(600);
     const all = (await page.evaluate(() => window.__film)).filter((f) => f.last);
     ok("to the recorder: Today stands where it stood until it has gone", all.length > 2 && all.every((f) => near(f.last[0], was.l, 2) && near(f.last[1], was.t, 2)), `${was.l},${was.t}, and ${all.map((f) => f.last.slice(0, 2).join()).join(" ")}`);
     const there = await lines(".topic .keeps > :not(.invisible)");
     ok("and the topic is on the same lines there, so it goes over as one block", on === there, `${on} and ${there}`);
     const bar = await box(page, ".flow-bar");
-    await film(); await page.locator(".flow-bar button").first().click(); await sleep(1700);
+    await film(); await page.locator(".flow-bar button").first().click(); await filmed(); await sleep(400);
     const home = (await page.evaluate(() => window.__film)).filter((f) => f.last);
     ok("and home again: so does the recorder", home.length > 2 && home.every((f) => near(f.last[0], bar.l, 2) && near(f.last[1], bar.t, 2)), `${bar.l},${bar.t}, and ${home.map((f) => f.last.slice(0, 2).join()).join(" ")}`);
     await context.close();

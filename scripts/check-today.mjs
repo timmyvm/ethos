@@ -267,7 +267,7 @@ const CHECKS = {
       for (let i = 0; i < 14; i++) { await page.click(SWAP); await landed(page); seen.push([await topic(page), query(await talk(page))]); }
       ok("another topic keeps the lesson and its practice, and says which topic", seen.every(([, q]) => q.lesson === own.lesson && q.q === own.q && /^t\d+$/.test(q.topic)), JSON.stringify(seen[0]?.[1]));
       ok("fourteen of them are fourteen", new Set(seen.map(([t]) => t)).size === 14, String(new Set(seen.map(([t]) => t)).size));
-      ok("and never the one they talked about last", last === "lesson:the-landing:3" && seen.every(([t]) => !/something you changed your mind/i.test(t)), last);
+      ok("and never the one they talked about last", last === "lesson:the-landing:3" && seen.every(([t]) => !/decision you nearly didn.t make/i.test(t)), last);
       /* the last few are still there, one after another */
       const back = page.locator(".today-back");
       await back.click(); await landed(page);

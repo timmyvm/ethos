@@ -45,7 +45,7 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { art } from "@/components/press/art";
 import { useShow } from "@/components/press/beats";
-import { comeFrom, titleWas } from "@/components/press/carry";
+import { comeFrom, titleWas, wordsGoUnder } from "@/components/press/carry";
 import { Foot, Go, TOP } from "@/components/press/Flow";
 import { Key } from "@/components/press/Key";
 import { SLOTS } from "@/components/press/Line";
@@ -81,7 +81,7 @@ function Star({ i }: { i: number }) {
   return <span className="lit land" data-star={i + 1}>{art.star}</span>;
 }
 
-export function Score({ view, bars, places, quiets, clips, take, ums, said, gold, seconds, reads, plain = false, win, usual = null, best = null, name, busy = false, go, under }: {
+export function Score({ view, bars, places, quiets, clips, take, ums, said, gold, seconds, reads, plain = false, win, usual = null, best = null, settled = true, name, busy = false, go, under }: {
   view: ScoreView;
   /** the line they made, the place of each um on it in the order they were said, and where they went quiet */
   bars: readonly number[];
@@ -104,6 +104,8 @@ export function Score({ view, bars, places, quiets, clips, take, ums, said, gold
   /** what the dial holds the score against: their usual, as a dot, and the best there was before this one, as a gold tick. Null where it is not known, and then it is not drawn. */
   usual?: number | null;
   best?: number | null;
+  /** the recordings before this one have been read, or nobody is waiting for them any more: what got better and what the score is held against is known by now, and stays as it is */
+  settled?: boolean;
   /** what was practised, for somebody who cannot see where they are */
   name: string;
   /** the next screen is on its way */
@@ -116,7 +118,8 @@ export function Score({ view, bars, places, quiets, clips, take, ums, said, gold
   const row = useRef<HTMLDivElement>(null);
   const head = useRef<HTMLHeadingElement>(null);
   const [wide, setWide] = useState(337);
-  useLayoutEffect(() => { setWide(row.current?.offsetWidth || 337); comeFrom("line", row.current); }, []);
+  const more = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { setWide(row.current?.offsetWidth || 337); comeFrom("line", row.current); wordsGoUnder(more.current); }, []);
   useEffect(() => { head.current?.focus({ preventScroll: true }); preloadHaptics(["starLand", "threeStars", "ding", "newBest", "bossBeaten", "roundWon"]); }, []);
 
   const [over] = useState(titleWas);
@@ -147,13 +150,13 @@ export function Score({ view, bars, places, quiets, clips, take, ums, said, gold
       if (a.effect?.getComputedTiming().iterations !== Infinity) a.cancel();
     }
   }, [ready]);
-  /* what stands there as the counts come is what stays: the recordings before this one may only be read after that, and nothing on the page is swapped for something else */
+  /* What stands there as the counts come is what stays, and nothing on the page is swapped for something else. But it is only settled once the recordings before this one have been read: with less motion the counts are there before that, and the one line of praise and what the score is held against were never seen. */
   const [says, setSays] = useState<Pick<ScoreView, "better" | "apart"> | null>(null);
-  if (factsIn && !says) setSays({ better: view.better, apart: view.apart });
+  if (factsIn && settled && !says) setSays({ better: view.better, apart: view.apart });
   const { better, apart } = says ?? view;
   /* and what the dial holds it against is what was known as the score landed on it */
   const [marks, setMarks] = useState<{ usual: number | null; best: number | null } | null>(null);
-  if (numberIn && !marks) setMarks({ usual, best });
+  if (numberIn && settled && !marks) setMarks({ usual, best });
   const against = plain || view.big.kind !== "score" ? { usual: null, best: null } : (marks ?? { usual, best });
   const cues = show ? lateCues(show, win, quick) : null;
   useSoundCues(cues);
@@ -187,7 +190,7 @@ export function Score({ view, bars, places, quiets, clips, take, ums, said, gold
           <div data-glance-score="" className={`score-all ${comes(numberIn, "land")}`}>
             {big.kind === "none" ? <p key={numberIn ? "in" : "out"} className={`score-title ${comes(numberIn, "land")}`} style={{ transformOrigin: "0 50%", visibility: numberIn ? undefined : "hidden" }}>{big.title}</p> : null}
             {/* The recorder's own booth (components/rep/Room.tsx): its fill sets out from where the wait's stood, round the line they made, and the line rides up in it. So from Talk to the score they are in one room. */}
-            <Booth className="score-booth">
+            <Booth className="score-booth" holds>
               {/* With nothing scored the booth is the wait's own, stopped: how long they talked, in the corner the clock stood in, and the line. The line's own name says it to whoever cannot see it. After words the support line came up for there is the line and nothing else. */}
               {big.kind === "none" ? (seconds >= 1 && !plain ? <p className="clock score-clock" data-on="" aria-hidden="true">{clock(seconds)}</p> : null) : (
                 <>
@@ -217,7 +220,7 @@ export function Score({ view, bars, places, quiets, clips, take, ums, said, gold
               )}
               {/* What is gone through: their words, where the stars and the dial will be, and then what it came to. */}
               {done ? null : (
-                <div className="once-more" data-gone={read.n > places.length ? "" : undefined} aria-hidden="true">
+                <div ref={more} className="once-more" data-gone={read.n > places.length ? "" : undefined} aria-hidden="true">
                   <p className="topic" data-size="m">{over}</p>
                   <TheirWords said={said} caught={them} pass={{ ms: READ_MS, seconds }} />
                 </div>

@@ -5,12 +5,19 @@
  * stripe comes out of the end of it, and the number turns over on the same frame
  * as the note it lands on. Once a day, on the way out.
  *
- * Up to twelve stripes it is along the floor beside him and up the side of the
- * phone. After that it goes round him, and he stands in the middle of it. When
- * there are four weeks of them they are woven into one band in front of the person
- * (components/demos/BigTail.tsx), and it is a short tail again with a pattern on it. A day
- * that something else covered is a stripe with nothing in it, as it is wherever
- * his tail can be pressed, and on the day it was saved that is what is said first.
+ * It is You's hero brought to the moment it is about (components/you/Tail.tsx): one booth,
+ * from the top of the phone to its key. The count is at the top of it, as big as it allows,
+ * with the stretch to the next mark and one line under it. He stands at its foot, as tall as
+ * the room that leaves him, and his tail comes out from behind him, goes along the foot and up
+ * the edge of the phone, which is where it breaks the booth's, and from the eighth day or so
+ * back over the top of all of it (components/you/tail-hero.ts). Every four weeks are woven into
+ * one band in front of the person (components/demos/BigTail.tsx), and from the first of them on
+ * the tail goes all the way round, every day. A day that something else covered is a stripe with
+ * nothing in it, as it is wherever his tail can be pressed, and on the day it was saved that is
+ * what is said first.
+ *
+ * The light in the booth is off the new stripe: its rings come out from where that landed, on
+ * the frame it did, and until then there are none.
  *
  * Under the count is the stretch to the next mark and no other (lib/streak-moment.ts `stretchTo`): a
  * row of capsules the shape of a stripe, gold for a day they talked, only its gold edge for one a day
@@ -26,45 +33,63 @@
  */
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
-import { BigTail, Lies, StripeDay } from "@/components/demos/BigTail";
+import { Lies, StripeDays } from "@/components/demos/BigTail";
 import { Demos, type DemosHandle, type DemosPose } from "@/components/demos/Demos";
-import { WAVE_MS, WEAVES, coils, side, weave, wound } from "@/components/demos/tail";
+import { WAVE_MS, WEAVES, coils, lengthOf, newest, swung, weave, type Shape } from "@/components/demos/tail";
 import { wovenSays } from "@/components/demos/tail-days";
 import { art, Coin } from "@/components/press/art";
 import { useShow } from "@/components/press/beats";
 import { plainLine } from "@/components/press/Bubble";
-import { Flow, Foot, Go, TOP } from "@/components/press/Flow";
+import { Flow, Foot, Go } from "@/components/press/Flow";
 import { Tick } from "@/components/press/icons";
 import { still } from "@/components/press/still";
+import { dayBand, dayLie, heroLies } from "@/components/you/tail-hero";
 import { haptic, hapticAt, preloadHaptics, type Moment } from "@/lib/haptics";
 import { holdAwake, playSound, type Playing } from "@/lib/sound";
 import { FREEZE_CHIP, markMomentShown, savedBy, savedDays, stretchTo, stripeClock, stripeSay, tierCues, type StreakMomentView } from "@/lib/streak-moment";
+import { inkAt, wideAt } from "@/lib/you";
 
-/** How big a thing is, for as long as it is there. */
-function useRoom(first: { w: number; h: number }) {
-  const box = useRef<HTMLDivElement>(null);
-  const [room, setRoom] = useState(first);
+/** What the booth keeps between its foot and his feet, and between what is said and his ears. */
+const INSET = 8;
+const CLEAR = 12;
+/** him, as tall as the room he is left: no smaller than he is anywhere he stands (DESIGN.md, section 6), and no bigger than leaves the count the biggest thing there: 236 on any phone, and a third of the booth on what is taller than one */
+const TALL = { least: 120, most: (h: number) => Math.max(236, h * 0.34) } as const;
+
+/** the room beside him for what the day paid, with what is on either side of it: two of them over one another, or lying down */
+const BESIDE = { up: 82, low: 104 } as const;
+/** how much of its size a line of the count takes (app/look/result.css), and how much of that the count gives before two things beside him have to lie down */
+const ROW = 0.76;
+const GIVES = 14;
+
+/** How big the booth is, how far down it what is said in it ends, and whether what is beside him lies down there, for as long as it is there. As the server draws it: a phone of 393 by 852. He gives way first where there is little room; and once he is as small as he gets, or what stands beside him would be up among the words, the count does (`--less`). */
+function useRoom() {
+  const booth = useRef<HTMLDivElement>(null), said = useRef<HTMLDivElement>(null), paid = useRef<HTMLDivElement>(null);
+  const [room, setRoom] = useState({ w: 361, h: 584, foot: 400, low: false });
+  const look = useCallback(() => {
+    const [el, words, by] = [booth.current, said.current, paid.current];
+    if (!el || !words) return;
+    const h = el.clientHeight, foot = () => words.offsetTop + words.offsetHeight;
+    /* each is asked how big it is as it is told: neither has a transition, not even less motion's millisecond (app/look/result.css) */
+    const short = () => foot() + CLEAR + Math.max(TALL.least + INSET, by ? h - by.offsetTop : 0) - h;
+    words.style.setProperty("--less", "0px");
+    by?.removeAttribute("data-low");
+    let over = short();
+    const low = !!by && by.childElementCount > 1 && over > GIVES;
+    if (low) { by.setAttribute("data-low", ""); over = short(); }
+    if (over > 0) words.style.setProperty("--less", `${Math.ceil(over / ROW)}px`);
+    const is = { w: el.clientWidth, h, foot: foot(), low };
+    setRoom((was) => (is.w === was.w && is.h === was.h && is.foot === was.foot && is.low === was.low ? was : is));
+  }, []);
   useLayoutEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const look = () => setRoom({ w: el.clientWidth, h: el.clientHeight });
     const watch = new ResizeObserver(look);
-    watch.observe(el);
+    if (booth.current) watch.observe(booth.current);
+    if (said.current) watch.observe(said.current);
     look();
     return () => watch.disconnect();
-  }, []);
-  return [box, room] as const;
+  }, [look]);
+  return { booth, said, paid, room, look };
 }
 
-interface Tailed {
-  /** the stripes that are out, and how many there will be */
-  stripes: number;
-  of?: number;
-  hollow?: readonly number[];
-  /** which day a stripe was, beside it */
-  named?: readonly { at: number; says: string }[];
-  pose: DemosPose;
-}
 /** A new stripe comes out of him with some force. */
 function useForce(stripes: number) {
   const him = useRef<HTMLDivElement>(null);
@@ -88,44 +113,52 @@ function useCrest(demos: RefObject<DemosHandle | null>) {
     home.current = window.setTimeout(() => demos.current?.look(null), WAVE_MS / 2);
   }, [demos]);
 }
-/** Which day a stripe was, beside it. Where two are closer than two words are tall they are said together. */
-function Days({ named, lies }: { named: readonly { at: number; says: string }[]; lies: Parameters<typeof StripeDay>[0]["lies"] }) {
-  if (!named.length) return null;
-  const all = lies.pitch < 26 ? [{ at: (named[0].at + named[named.length - 1].at) / 2, says: named.map((d) => d.says).join(", ") }] : named;
-  return all.map((d) => <StripeDay key={d.at} lies={lies} day={d.at + 1}>{d.says}</StripeDay>);
-}
 
-/** Him on the bare floor, with all of his tail along it and up the side of the phone. */
-function Beside({ stripes, hollow, named = [], pose }: Tailed) {
-  const [box, { w, h }] = useRoom({ w: 393, h: 640 });
+/** how much of his drawing is him, of how wide it is, and how far in from its left edge the middle of him is */
+const HIS = { tall: 430 / 420, middle: 208 / 420, left: 4 } as const;
+type Named = readonly { at: number; says: string }[];
+const COMES = { after: 200, ms: 640 } as const;
+const NONE = { hollow: [] as readonly number[], named: [] as Named };
+
+/**
+ * The booth, with all of his tail in it and him at the root of it. `children` are what is said
+ * in it, from the top, and the tail goes round them. `counts` are the numbers the count goes
+ * through, so it is as big from the first frame as it can be in the last, and nothing is laid out
+ * again as it turns over.
+ */
+export function DaysBooth({ stripes, of = stripes, hollow = NONE.hollow, named = NONE.named, says = true, pose, comes = COMES, lit = true, counts, beside, children }: {
+  /** the stripes that are out, and how many there will be */
+  stripes: number;
+  of?: number;
+  hollow?: readonly number[];
+  /** which day a stripe was, beside it, and that it is time to say so */
+  named?: Named;
+  says?: boolean;
+  pose: DemosPose;
+  /** his tail comes out of him `after` so long, and takes `ms` */
+  comes?: { after: number; ms: number };
+  /** today's is out, and the light is off it */
+  lit?: boolean;
+  counts: readonly number[];
+  /** what stands in the bend beside him, over his tail */
+  beside?: ReactNode;
+  children: ReactNode;
+}) {
+  const { booth, said, paid, room, look } = useRoom();
+  const { w, h } = room, band = dayBand(h);
+  const how = useMemo(() => dayLie(band), [band]);
+  /* whether it comes back over the top of what is said is the days' and the phone's, and not how tall he turns out to be: that is what is left under what is said */
+  const over = useMemo(() => heroLies(of, w, h, band, hollow, { ...how, him: w * 0.26 }).back < w * 0.7, [of, w, h, band, hollow, how]);
+  useLayoutEffect(look, [look, over, band]);
+  /* and no wider than leaves what stands beside him its own room */
+  const size = Math.round(Math.min(Math.max(TALL.least, Math.min(TALL.most(h), h - INSET - CLEAR - room.foot)) / HIS.tall, w - band - (room.low ? BESIDE.low : BESIDE.up)));
+  const lies = useMemo(() => heroLies(of, w, h, band, hollow, { ...how, him: HIS.left + size * HIS.middle }).shape, [of, w, h, band, hollow, how, size]);
+  /* it swings with the weight of a new one, the more of it there is the more */
+  const sways = useCallback((s: Shape, by: number) => swung(s, of, by * Math.min(20, (lengthOf(s, of) + s.tip) * 0.024)), [of]);
   const him = useForce(stripes);
   const demos = useRef<DemosHandle>(null);
-  const [size, setSize] = useState(186);
-  useLayoutEffect(() => { if (him.current) setSize(him.current.offsetWidth); }, [him, w, h]);
-  const k = size / 140;
-  const feet = Math.round(h - 40 * k);
-  const cx = 12 + size / 2;
-  const lies = useMemo(() => side(w, feet - 13 * k, k, cx, 0, weave(stripes, hollow)), [w, feet, k, cx, stripes, hollow]);
   const crest = useCrest(demos);
-  return (
-    <div ref={box} className="relative flex-1" style={{ minHeight: 0, overflow: "hidden" }}>
-      <span className="bare" data-on="" style={{ top: feet }} aria-hidden="true" />
-      <BigTail grows days={stripes} hollow={hollow} w={w} feet={feet - 13 * k} k={k} cx={cx} onCrest={crest} />
-      <Days named={named} lies={lies} />
-      <div ref={him} style={{ position: "absolute", left: 12, top: feet - size * (430 / 420), width: "clamp(120px, 18cqh, 140px)", transformOrigin: FEET, zIndex: 2 }}><Demos ref={demos} pose={pose} days={-1} size="100%" /></div>
-    </div>
-  );
-}
-
-/** And with it round him: he watches it go. */
-function Inside({ stripes, of = stripes, hollow, named = [], pose, comes }: Tailed & { comes: { after: number; ms: number } }) {
-  const [box, { w, h }] = useRoom({ w: 393, h: 440 });
-  const him = useForce(stripes);
-  const demos = useRef<DemosHandle>(null);
-  const feet = Math.round(h - Math.min(40, h * 0.09));
-  const lay = useMemo(() => wound(of, w, feet, feet - 14, hollow), [of, w, feet, hollow]);
-  const crest = useCrest(demos);
-  const size = Math.min(140, (lay.him * 420) / 428);
+  /* he watches the end of it go */
   const looked = useRef(0);
   const follow = useCallback((x: number, y: number) => {
     const now = performance.now();
@@ -134,26 +167,32 @@ function Inside({ stripes, of = stripes, hollow, named = [], pose, comes }: Tail
     demos.current?.look(x, y);
   }, []);
   useEffect(() => { const id = window.setTimeout(() => demos.current?.look(null), comes.after + comes.ms + 80); return () => window.clearTimeout(id); }, [comes]);
+  const [x, y] = newest(lies, of);
   return (
-    <div ref={box} className="relative flex-1" style={{ minHeight: 0 }}>
-      <span className="bare" data-on="" style={{ top: feet }} aria-hidden="true" />
-      <Lies days={stripes} lies={lay.shape} hollow={hollow} comes={comes} onEnd={follow} onCrest={crest} />
-      <Days named={named} lies={lay.shape} />
-      <div ref={him} style={{ position: "absolute", left: lay.cx - size * (208 / 420), top: feet - size * (430 / 420), width: size, transformOrigin: FEET, zIndex: 2 }}><Demos ref={demos} pose={pose} days={-1} size="100%" /></div>
+    <div ref={booth} className="days-booth booth" data-dark="" data-over={over ? "" : undefined} data-lit={lit ? "" : undefined} data-places={Math.min(4, Math.max(...counts.map((n) => String(n).length)))} data-saved={named.length ? "" : undefined} style={{ "--band": `${band}px`, "--wide": Math.max(...counts.map(wideAt)), "--at-x": `${Math.round(x)}px`, "--at-y": `${Math.round(y)}px` } as CSSProperties}>
+      <span className="booth-rings" aria-hidden="true" />
+      {/* cut by the booth where it begins, and by nothing but the phone where it goes out */}
+      <div className="days-tail">
+        <Lies days={stripes} lies={lies} sways={sways} hollow={hollow} comes={comes} onEnd={follow} onCrest={crest} />
+        {says && named.length ? <StripeDays lies={lies} days={named} /> : null}
+      </div>
+      {/* it is only read, and his tail goes up beside it: a finger on that is not on this */}
+      <div ref={said} className="days-said">{children}</div>
+      {beside ? <div ref={paid} className="days-beside" data-low={room.low ? "" : undefined} style={{ left: HIS.left + size, bottom: INSET + band }}>{beside}</div> : null}
+      <div ref={him} className="days-him" style={{ left: HIS.left, bottom: INSET - size * (450 / 420 - HIS.tall), width: size, transformOrigin: FEET }}><Demos ref={demos} pose={pose} days={-1} size="100%" /></div>
     </div>
   );
 }
-const COMES = { after: 200, ms: 640 } as const;
 
-/** All of his tail in whatever room there is: beside him, or, once it is too long for that, round him. */
-export const Tail = ({ days }: { days: number; struck?: boolean }) => (coils(days) ? <Inside stripes={days} pose="pleased" comes={COMES} /> : <Beside stripes={days} pose="pleased" />);
-
-/** What the day paid, once and quietly. */
-const Paid = ({ picture, ink, children }: { picture: ReactNode; ink: string; children: ReactNode }) => <span className="flex items-center" style={{ gap: 7, color: ink }}>{picture}{children}</span>;
+/** The count, as big as the booth allows. Its ink begins where the words under it begin (lib/you.ts `inkAt`). */
+export const Count = ({ n, out = true }: { n: number; /** it is today's, and not yesterday's still */ out?: boolean }) => (
+  <span className="huge" style={{ marginLeft: `${-inkAt(n)}em`, color: out ? "var(--ink)" : "var(--ink-3)" }}>{out ? <span key="now" className="land" style={{ display: "inline-block", transformOrigin: "20% 60%" }}>{n}</span> : n}</span>
+);
+export const unitOf = (n: number) => (n === 1 ? "day" : n === 0 ? "days" : "days in a row");
 
 export function Stripe({ moment, coins = null, under, onContinue }: { moment: StreakMomentView; /** "+1 coin": what the ledger paid for the day */ coins?: string | null; /** one thing in quiet words under the key */ under?: ReactNode; onContinue: () => void }) {
   const { to: days, from, tier, tail } = moment;
-  const round = coils(tail.all, tail.hollow);
+  const round = coils(tail.all);
   /* four weeks full, today: there is a second thing to see before anything is said or pressed */
   const bands = weave(tail.all, tail.hollow);
   const full = bands.at(-1) === tail.all;
@@ -190,52 +229,27 @@ export function Stripe({ moment, coins = null, under, onContinue }: { moment: St
   useEffect(() => { if (hurried) { cut(); playSound("ding"); haptic("ding"); } }, [hurried]);
 
   const now = n ? days : from;
-  const digits = String(days).length;
-  const unit = now === 0 ? "days" : now === 1 ? "day" : "days in a row";
-  const count = (big: string) => <span className="huge" style={{ "--big": big, color: n ? "var(--ink)" : "var(--ink-3)" } as CSSProperties}>{n ? <span key="now" className="land" style={{ display: "inline-block", transformOrigin: "20% 60%" }}>{days}</span> : now}</span>;
-  /* from the fifth his tail is up beside the words, so they keep to their side of it */
-  const besides = !round && tail.all > 4 ? "calc(100% - min(112px, 15cqh))" : undefined;
   /* the stretch to the next mark: today's capsule is an outline until its stripe is out, and lands with the count */
   const reach = stretchTo(moment, now);
-  const meter = (
-    <p className="streak-meter" role="img" aria-label={`${now} of ${reach.mark} days`} style={{ maxWidth: besides }}>
-      {reach.days.map((day, i) => <i key={i} data-day={day} className={n && i === reach.today ? "land" : undefined} />)}
-      {now >= reach.mark ? <b key="there" data-there="" className={n ? "land" : undefined}><Tick size={13} /></b> : <b key="mark">{reach.mark}</b>}
-    </p>
-  );
-  const words = (
-    /* they are only read, and his tail goes up beside them: a finger on it is not on them */
-    <div style={{ position: "relative", zIndex: 3, padding: `${TOP} var(--gutter) 0`, pointerEvents: "none" }}>
-      <div className="rise" style={{ paddingTop: "min(14px, 1.6cqh)", "--i": 2 } as CSSProperties}>
-        {/* the real number from the start, for somebody who cannot see it turn over */}
-        <h1 ref={head} tabIndex={-1} className="sr-only">{saved ? `${saved}. ` : ""}{days} {days === 1 ? "day" : "days in a row"}. {say ? plainLine(say) : ""}{coins ? ` ${coins}.` : ""}{moment.freezeEarned ? ` ${FREEZE_CHIP}.` : ""}</h1>
-        {saved ? (
-          <div aria-hidden="true">
-            <p className="topic" data-size="m" style={{ maxWidth: besides }}>{saved}</p>
-            <p className="saved-count" style={{ maxWidth: besides }}>{count("min(96px, 12cqh)")}<span>{unit}</span></p>
-          </div>
-        ) : (
-          <div aria-hidden="true">
-            <p>{count(digits > 3 ? "min(120px, 15cqh)" : digits > 1 ? "min(150px, 18cqh)" : "min(190px, 23cqh)")}</p>
-            {/* of the number that is up: yesterday's until it turns over */}
-            <p className="under streak-unit" style={{ marginTop: 6 }}>{unit}</p>
-          </div>
-        )}
-        {meter}
-        <div aria-hidden="true" className={n > 1 ? "rise" : ""} style={{ marginTop: 8, maxWidth: besides, visibility: n > 1 ? undefined : "hidden" }}>
-          {say ? <p className="tip" style={{ whiteSpace: "pre-line" }}>{say}</p> : null}
-          {coins || moment.freezeEarned ? <p className="flex" style={{ flexWrap: "wrap", gap: "4px 18px", marginTop: 8, font: "700 16px/22px var(--font-lexend)" }}>{coins ? <Paid picture={<Coin size={20} />} ink="var(--gold-ink)">{coins}</Paid> : null}{moment.freezeEarned ? <Paid picture={<span style={{ width: 20, height: 20, flex: "none" }}>{art.dayoff}</span>} ink="var(--blue-ink)">{FREEZE_CHIP}</Paid> : null}</p> : null}
-        </div>
-      </div>
-    </div>
-  );
-  const out = tail.all - (n ? 0 : 1);
-  const his = { stripes: out, of: tail.all, hollow: tail.hollow, named: n > 1 ? savedDays(moment) : [] };
+  /* the coin's place is kept from the start: the till may answer in the middle of the show, and nothing is laid out again for it */
+  const paid = [...(moment.freezeEarned ? [{ says: FREEZE_CHIP as string | null, ink: "var(--blue-ink)", is: art.dayoff }] : []), { says: coins, ink: "var(--gold-ink)", is: <Coin /> }];
   return (
     <>
-      {round
-        ? <>{words}<Inside {...his} pose={!n ? "neutral" : tier === "century" || tier === "year" ? "celebrate" : "pleased"} comes={clock.comes} /></>
-        : <div className="relative flex flex-1 flex-col" style={{ minHeight: 0 }}><div style={{ position: "absolute", inset: "0 0 auto 0" }}>{words}</div><Beside {...his} pose={n ? "pleased" : "peek"} /></div>}
+      <DaysBooth stripes={tail.all - (n ? 0 : 1)} of={tail.all} hollow={tail.hollow} named={savedDays(moment)} says={n > 1} pose={!n ? (round ? "neutral" : "peek") : tier === "century" || tier === "year" ? "celebrate" : "pleased"} comes={clock.comes} lit={n > 0} counts={[from, days]}
+        beside={paid.map(({ says, ink, is }) => <p key={says ?? "none"} aria-hidden="true" className={says && n > 1 ? "days-paid land" : "days-paid"} style={{ color: ink, visibility: says && n > 1 ? undefined : "hidden" }}><span>{is}</span>{says ?? "\u00a0"}</p>)}>
+        <div className="rise" style={{ "--i": 2 } as CSSProperties}>
+          {/* the real number from the start, for somebody who cannot see it turn over */}
+          <h1 ref={head} tabIndex={-1} className="sr-only">{saved ? `${saved}. ` : ""}{days} {unitOf(days)}. {say ? plainLine(say) : ""}{coins ? ` ${coins}.` : ""}{moment.freezeEarned ? ` ${FREEZE_CHIP}.` : ""}</h1>
+          {saved ? <p className="topic" data-size="m" aria-hidden="true">{saved}</p> : null}
+          {/* what it is of is of the number that is up: yesterday's until it turns over */}
+          <div aria-hidden="true"><Count n={now} out={n > 0} /><p className="under streak-unit">{unitOf(now)}</p></div>
+          <p className="streak-meter" role="img" aria-label={`${now} of ${reach.mark} days`}>
+            {reach.days.map((day, i) => <i key={i} data-day={day} className={n && i === reach.today ? "land" : undefined} />)}
+            {now >= reach.mark ? <b key="there" data-there="" className={n ? "land" : undefined}><Tick size={13} /></b> : <b key="mark">{reach.mark}</b>}
+          </p>
+          {say ? <p aria-hidden="true" className={n > 1 ? "tip rise" : "tip"} style={{ whiteSpace: "pre-line", visibility: n > 1 ? undefined : "hidden" }}>{say}</p> : null}
+        </div>
+      </DaysBooth>
       <Foot><Go after={0} ready={n >= 3} onClick={onContinue}>Continue</Go>{under}</Foot>
     </>
   );

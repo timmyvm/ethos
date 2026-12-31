@@ -221,11 +221,15 @@ describe("the score at the top", () => {
     const after = dial(spoken(12, 0));
     expect(after).not.toMatch(/data-best|dial-usual/);
   });
-  it("is our name, and no dial, until there is one: nothing is drawn as if it were switched off", () => {
+  it("is our name until there is one, beside the dial with nothing lit on it: where the page is an instrument, the instrument is there before there is anything to read on it", () => {
     const { html } = draw({ spine: [], said: { rows: [], weakest: [] }, streak: { current: 0 } as never });
     const pane = html.match(/<p[^>]*class="today-number pane booth"[\s\S]*?<\/p>/)?.[0] ?? "";
-    expect(pane).toContain('<b data-name="">ethos</b>');
-    expect(pane).not.toMatch(/dial/);
+    expect(pane).toContain('<b data-name="">ethos</b><span class="dial"');
+    expect(pane).toMatch(/dial-tick/);
+    /* no tick is lit, no best is marked, and no nought is said */
+    expect(pane).not.toMatch(/data-on|data-best|dial-usual|>0</);
+    /* and the days before a first recording are outlines: six solid grey ones said six days had been missed, to somebody who had had the app for a minute */
+    expect(html).toMatch(/<div class="today-seven pane"><ol class="today-week" data-unread="" aria-label="The last seven days">/);
   });
   it("is not moved by the boss, a game or Hostile Q&A, and is not there with only those", () => {
     const { spine, said } = spoken(3, 0);
@@ -298,8 +302,10 @@ describe("the week's boss", () => {
     expect(row).toMatch(/^<a[^>]*data-cover=""[^>]*class="choice pk boss-key"/);
     expect(row).toMatch(/aria-label="This week’s boss: [^".]+\. Read it, then say it from memory"/);
     expect(row).toMatch(/<span class="pk-cover" aria-hidden="true"><span><svg/);
-    expect(row).toMatch(/<span class="cap">This week’s boss<\/span><b>[^<]+<\/b><small>Read it, then say it from memory<\/small>/);
-    expect(text).toMatch(/This week’s boss \S[^:]* Read it, then say it from memory/);
+    /* two lines, with nine over them and nine under: the third, "Read it, then say it from memory", filled the key from edge to edge, and is the first thing his own page says */
+    expect(row).toMatch(/<span class="cap">This week’s boss<\/span><b>[^<]+<\/b><\/span>/);
+    expect(row).not.toMatch(/<small/);
+    expect(text).toMatch(/This week’s boss \S/);
   });
 });
 

@@ -9,7 +9,7 @@ import { firstScoredToday } from "@/lib/reminder-ask";
 import { Paywall } from "@/components/LazyPaywall";
 import type { PaywallAsk } from "@/components/Paywall";
 import { MicBlocked, useMicBlock } from "@/components/PermissionHelp";
-import { comeFrom, crossTo, isCrossing, leaveAt, leaveCopy } from "@/components/press/carry";
+import { arriveStep, comeFrom, crossTo, isCrossing, leaveAt, leaveCopy, leaveWords } from "@/components/press/carry";
 import { byKeys } from "@/components/press/engine";
 import { Flow, FlowBar, TOP } from "@/components/press/Flow";
 import { CloseIcon } from "@/components/press/icons";
@@ -1233,8 +1233,9 @@ function RepScreen() {
       setResultKey(typeof key === "string" ? key : null);
       setWalkRows(null);
       setSettled(false);
-      /* The line is where it was on the score's first frame, and so is he wherever he is on both. */
+      /* The line is where it was on the score's first frame, and so is he wherever he is on both; and their words stay on the page until the score's booth has come up over them. */
       handOver();
+      leaveWords(takeRow.current?.closest<HTMLElement>(".flow") ?? null);
       setPhase("results");
       pendingRef.current = null;
       // Streak is derived from stored recordings, so read it back rather than
@@ -2253,6 +2254,8 @@ function RepScreen() {
     comeFrom("line", takeRow.current);
     comeFrom("him", perch.current?.querySelector<HTMLElement>(".demos") ?? null);
   }, [phase]);
+  /* And back here from any page after a recording, to say it again, the booth is that page's: its edges set out from there, as from one of those to the next (components/result/ResultFlow.tsx `again`). */
+  useLayoutEffect(() => { if (phase === "idle") queueMicrotask(() => arriveStep(roomEl.current?.closest<HTMLElement>(".flow") ?? null)); }, [phase]);
 
   /* The half minute to think. At the end of it nothing starts: the clock says what they are asked for again, and they begin when they press. */
   useEffect(() => {
@@ -2608,7 +2611,7 @@ function RepScreen() {
             )}
             {thinking ? <Think things={things} /> : null}
             {/* Everything that is not a game is said in the booth: the clock, the line, and the key with the time they were asked for round it. Its fill is what stays when the rest of this screen goes (`roomEl`, as a game's room is). */}
-            <Booth on={!game} ref={roomEl} className={warmCue && warmupGone ? "rec-booth rec-comes" : "rec-booth"} rings>
+            <Booth on={!game} ref={roomEl} className={warmCue && warmupGone ? "rec-booth rec-comes" : "rec-booth"} rings holds>
               <Stage
                 think={thinking ? { left: frameLeft, of: FRAME_SECONDS } : null}
                 asks={game ? null : goal}

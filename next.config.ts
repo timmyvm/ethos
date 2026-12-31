@@ -16,6 +16,9 @@ import { securityHeaders } from "./lib/security-headers";
 const nextConfig: NextConfig = {
   ...(process.env.NEXT_DIST_DIR ? { distDir: process.env.NEXT_DIST_DIR } : {}),
   poweredByHeader: false,
+  /* `next dev` puts a wrapper of its own round every page for its Segment Explorer, and one first load in five its
+     ids differ from the server's: a complaint about hydration that no build has, and that failed the gates by luck. */
+  experimental: { devtoolSegmentExplorer: false },
   async headers() {
     return [
       {

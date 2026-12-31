@@ -529,7 +529,7 @@ if (want("opening")) for (const where of ["/welcome", "/about"]) await at(where,
 if (want("desk")) {
   const box = (page, sel) => page.evaluate((sel) => { const el = document.querySelector(sel); if (!el) return null; const r = el.getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), b: Math.round(r.bottom) }; }, sel);
   const wideBy = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  /* where his feet are (components/demos/rig.ts): on the key, or beside it on the floor it stands on */
+  /* where his feet are (components/demos/rig.ts): on the key, or beside it on the foot of his booth, which is the key's */
   const stands = (page, beside = false) => page.evaluate((beside) => { const d = document.querySelector(".walk-him .demos").getBoundingClientRect(); const k = document.querySelector(".flow .shelf .key").getBoundingClientRect(); return { across: beside ? Math.round(k.left - d.right) : Math.abs((d.left + d.right) / 2 - (k.left + k.right) / 2), over: Math.round(Math.abs(d.top + (d.height * 430) / 450 - (beside ? k.bottom : k.top))) }; }, beside);
   const on_ = (s) => s.across < 3 && s.over < 4;
   /* the landing and About open with one part: on a computer it is in one place too, and the smallest window there is has room for the keys under it */
@@ -548,13 +548,16 @@ if (want("desk")) {
       const line = await box(page, wide ? ".opening" : ".landing > .shelf");
       ok(`desk: ${w}: the line he stands behind is the window's width`, line.l === 0 && line.r === w && (await wideBy(page)) <= 0, line);
       const [start, sign] = [await box(page, ".landing .key"), await box(page, ".landing [data-login]")];
-      ok(`desk: ${w}: ${wide ? "the two keys are side by side, on the words' own edge" : "the two keys are a phone's"}`, wide ? start.t === sign.t && start.l === (await box(page, ".landing-top > span")).l && start.b <= h : start.t < sign.t && start.r - start.l === 398, { start, sign });
+      ok(`desk: ${w}: ${wide ? "the two keys are side by side, on the words' own edge" : "the two keys are a phone's, one over the other and as wide as its column"}`, wide ? start.t === sign.t && start.l === (await box(page, ".landing-top > span")).l && start.b <= h : start.t < sign.t && start.r - start.l === (await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--app")))) - 32, { start, sign });
       await key(page).click(); await until(page, "hello"); await sleep(1500);
       const where = await stands(page, wide);
-      ok(`desk: ${w}: he stands ${wide ? "at the left, clear of the column, on the floor the key is on" : "on the key"}`, wide ? where.across > 20 && where.over <= 5 : on_(where), where);
-      if (wide) ok(`desk: ${w}: the two of them are in the middle of the window, and the floor goes right across it`, await page.evaluate((w) => { const him = document.querySelector(".walk-him").getBoundingClientRect(), k = document.querySelector(".flow .shelf .key").getBoundingClientRect(), f = getComputedStyle(document.querySelector(".flow"), "::before"); return Math.abs(him.left - (w - k.right)) <= 1 && Math.round(k.width) === 440 && parseFloat(f.height) >= 2 && Math.round(parseFloat(f.width)) === w; }, w));
+      ok(`desk: ${w}: he stands ${wide ? "in the booth at the left, clear of the column, on the line the key is on" : "on the key"}`, wide ? where.across > 20 && where.over <= 5 : on_(where), where);
+      const halves = () => page.evaluate((w) => { const b = document.querySelector(".his-booth").getBoundingClientRect(), k = document.querySelector(".flow .shelf .key").getBoundingClientRect(), him = document.querySelector(".walk-him"); return { left: Math.round(b.left), right: Math.round(w - k.right), key: Math.round(k.width), apart: Math.round(k.left - b.right), foot: Math.round(k.bottom - b.bottom), tall: Math.round((b.height / innerHeight) * 100), him: getComputedStyle(him).opacity === "1", floor: getComputedStyle(document.querySelector(".flow"), "::before").content }; }, w);
+      const framed = (at) => Math.abs(at.left - at.right) <= 1 && at.key === 440 && at.apart >= 40 && Math.abs(at.foot) <= 5 && at.tall >= 70 && at.floor === "none";
+      if (wide) { const at = await halves(); ok(`desk: ${w}: the booth and the column are in the middle of the window, and end on one line, with nothing under them`, framed(at) && at.him, at); }
       await up(page); await key(page).click(); await until(page, "goal"); await sleep(1300);
       const all = await page.evaluate(() => { const r = (el) => el.getBoundingClientRect(), k = r(document.querySelector(".flow .shelf .key")); return { across: new Set([...document.querySelectorAll(".choice")].map((c) => Math.round(r(c).left))).size, tall: [...new Set([...document.querySelectorAll(".choice")].map((c) => Math.round(r(c).height)))], wide: [...document.querySelectorAll(".choice")].every((c) => Math.abs(r(c).width - k.width) <= 1), words: getComputedStyle(document.querySelector(".walk-now .bub")).fontSize }; });
+      if (wide) { const at = await halves(); ok(`desk: ${w}: on a question the booth is where it was, with the record in it and not him`, framed(at) && !at.him, at); }
       ok(`desk: ${w}: the answers go one under another, as wide as the key`, all.across === 1 && all.wide && (w !== 1440 || (all.tall.join() === "68" && all.words === "34px")) && (await wideBy(page)) <= 0, all);
       if (w !== 1440) return;
       await page.goBack(); await until(page, "hello"); await page.setViewportSize({ width: 820, height: 900 }); await sleep(1200);

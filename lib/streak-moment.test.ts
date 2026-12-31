@@ -12,6 +12,7 @@ import {
   earnsFreeze,
   FREEZE_CHIP,
   longestEarlierRun,
+  nextMark,
   passesBest,
   ROUND_MS,
   savedBy,
@@ -19,6 +20,7 @@ import {
   STREAK_HAPTIC,
   streakCheer,
   streakMoment,
+  stretchTo,
   stripeClock,
   stripeSay,
   stripesOf,
@@ -588,6 +590,52 @@ describe("a streak freeze earned", () => {
 
   it("without the freeze inputs, never: no chip on a balance nobody can tell", () => {
     expect(run(6).freezeEarned).toBe(false);
+  });
+});
+
+/*
+ * Under the count: the stretch to the next mark, and no other (31 Dec, #989). It took the place of
+ * a month of squares with three marks under it. Progress is a picture, and never a road or a map
+ * of stops: so it is one row, to one mark.
+ */
+describe("the stretch to the next mark", () => {
+  const tail = (all: number, hollow: number[] = []) => ({ to: all - hollow.length, tail: { all, hollow } });
+  it("is on its way to a week, two weeks, four, and then each band of four after that", () => {
+    expect([1, 6, 7].map((d) => nextMark(d))).toEqual([{ from: 0, mark: 7 }, { from: 0, mark: 7 }, { from: 0, mark: 7 }]);
+    expect([8, 14].map((d) => nextMark(d).mark)).toEqual([14, 14]);
+    expect(nextMark(15)).toEqual({ from: 14, mark: 28 });
+    expect(nextMark(28)).toEqual({ from: 14, mark: 28 });
+    expect(nextMark(29)).toEqual({ from: 28, mark: 56 });
+    expect(nextMark(56)).toEqual({ from: 28, mark: 56 });
+    expect(nextMark(100)).toEqual({ from: 84, mark: 112 });
+    /* never a stretch longer than a band, so a stripe is always there to be seen */
+    for (let d = 1; d < 800; d++) { const { from, mark } = nextMark(d); expect(mark - from, String(d)).toBeLessThanOrEqual(28); expect(d > from && d <= mark, String(d)).toBe(true); }
+  });
+  it("has a day for each of the stretch, today's an outline until its stripe is out", () => {
+    const m = tail(4);
+    expect(stretchTo(m, 3)).toEqual({ mark: 7, days: ["spoken", "spoken", "spoken", "to", "to", "to", "to"], today: 3 });
+    expect(stretchTo(m)).toEqual({ mark: 7, days: ["spoken", "spoken", "spoken", "spoken", "to", "to", "to"], today: 3 });
+    /* the day a mark is reached, the stretch is the one it fills */
+    expect(stretchTo(tail(7)).days).toEqual(Array(7).fill("spoken"));
+    /* and the day after, the next one begins */
+    expect(stretchTo(tail(8))).toEqual({ mark: 14, days: ["spoken", "to", "to", "to", "to", "to", "to"], today: 0 });
+  });
+  it("draws a day that was saved as one, and never counts it", () => {
+    /* six days talked and one a day off covered, the sixth stripe of seven */
+    const m = tail(7, [5]);
+    expect(m.to).toBe(6);
+    expect(stretchTo(m)).toEqual({ mark: 7, days: ["spoken", "spoken", "spoken", "spoken", "spoken", "saved", "spoken", "to"], today: 6 });
+    /* one that lies before the stretch is not on it */
+    expect(stretchTo(tail(10, [2])).days).toEqual(["spoken", "spoken", "to", "to", "to", "to", "to"]);
+  });
+  it("is drawn as one row with its mark at the end, and says how far along it is", () => {
+    const html = renderToStaticMarkup(createElement(Stripe, { moment: { from: 3, to: 4, back: false, bridged: [], kept: null, day: dayKey(NOW), tier: "daily", pastRun: null, freezeEarned: false, tail: { all: 4, hollow: [] } }, onContinue: () => {} }));
+    expect(html).toMatch(/class="streak-meter" role="img" aria-label="3 of 7 days"/);
+    expect(html.match(/data-day="spoken"/g)).toHaveLength(3);
+    expect(html.match(/data-day="to"/g)).toHaveLength(4);
+    expect(html).toMatch(/<b>7<\/b>/);
+    /* no month of squares, and no row of marks */
+    expect(html).not.toMatch(/streak-cal|streak-miles|7 · 14 · 28/);
   });
 });
 

@@ -13,15 +13,16 @@ import { BOSS_IS, bossName, bossWords } from "@/lib/home";
  * The row under the record: one thing (lib/home.ts ROW_ORDER). Where it takes them
  * somewhere it is a link or opens a sheet, flat on the ground, and it has a chevron at its
  * end and dips under a finger. Where it is only news it has neither, and there is nothing
- * to press. Its words are on the page's own left edge, and what they are about is a
- * picture at the other end. What can be heard of it is a key past the end of it, and
- * pressing that is not pressing the row.
+ * to press. Its words are on the page's own left edge, and its other end is one system: what
+ * the row is about stands in one place of 40, and the chevron, where there is one, is 12
+ * after it and the last thing in the row. What can be heard of it is a key in that place:
+ * it lies over the row and is no part of it, so pressing it is not pressing the row.
  */
 export function Row({ title, line, picture, plays, tall = false, href, onGo, onPress, says, look }: {
   title: string;
   /** words, or a line of its own that can be pressed: what did not load, and trying again */
   line: ReactNode;
-  /** what this is about: the lesson's record, a day off, the boss */
+  /** what this is about: the lesson's record, a day off's stripe */
   picture?: ReactNode;
   /** the key that plays the ums in it (components/result/UmsKey.tsx) */
   plays?: ReactNode;
@@ -69,7 +70,8 @@ export function BossKey({ topic }: { topic: string }) {
     const box = says.current, name = box?.querySelector("b"), line = box?.querySelector("small");
     if (!box || !name || !line) return;
     const lines = (el: Element) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight));
-    const fit = () => { box.removeAttribute("data-full"); if (lines(name) > 1 || lines(line) > 1) box.setAttribute("data-full", ""); };
+    /* measured as it is at rest, every time: a name of two lines says so, and is set a step smaller for it (app/look/today.css) */
+    const fit = () => { box.removeAttribute("data-full"); const two = lines(name) > 1; if (two || lines(line) > 1) box.setAttribute("data-full", two ? "name" : ""); };
     fit();
     /* and again in its own letters, if they come after it does */
     document.fonts?.addEventListener("loadingdone", fit);

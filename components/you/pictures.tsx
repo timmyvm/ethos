@@ -76,7 +76,8 @@ export const EARNED: Record<string, ReactNode> = {
   between: <S>{bar(10.3, 19, 29, blue.lo)}{bar(15.5, 15, 33, blue.m)}<circle cx="24" cy="24" r="2.9" fill={blue.hi} />{bar(29.1, 16, 32, blue.m)}{bar(34.3, 20, 28, blue.lo)}</S>,
   /** two, and no third */
   under3: <S><circle cx="13" cy="24" r="4.3" fill={pink.m} /><circle cx="24" cy="24" r="4.3" fill={pink.m} /><circle cx="35" cy="24" r="3.3" stroke={pink.lo} strokeWidth="2" /><circle cx="11.8" cy="22.8" r="1.3" fill={pink.hi} /><circle cx="22.8" cy="22.8" r="1.3" fill={pink.hi} /></S>,
-  clean: <S><path d="M22 12.5Q23.6 23.4 34.5 25 23.6 26.6 22 37.5 20.4 26.6 9.5 25 20.4 23.4 22 12.5Z" fill={pink.m} /><path d="M34.5 10Q35.1 13.9 39 14.5 35.1 15.1 34.5 19 33.9 15.1 30 14.5 33.9 13.9 34.5 10Z" fill={pink.hi} /><circle cx="33.6" cy="34.6" r="1.7" fill={pink.lo} /></S>,
+  /** a minute of the line with no nick in it: seven bars, all of them whole and as tall as each other */
+  clean: <S>{[0, 1, 2, 3, 4, 5, 6].map((i) => <rect key={i} x={9.9 + i * 4.3} y="15" width="2.8" height="18" rx="1.4" fill={i === 0 || i === 6 ? pink.lo : pink.m} />)}<rect x="14.2" y="15" width="2.8" height="6.4" rx="1.4" fill={pink.hi} /></S>,
   /** pauses, kept clean */
   silence: <S><rect x="14.4" y="13" width="7.2" height="22" rx="3.6" fill={blue.m} /><rect x="26.4" y="13" width="7.2" height="22" rx="3.6" fill={blue.lo} /><rect x="16.2" y="15.4" width="1.8" height="9" rx=".9" fill={blue.hi} /></S>,
   seven: <Dial score={700} />,
@@ -90,6 +91,14 @@ export const EARNED: Record<string, ReactNode> = {
   thirty: <S><circle cx="24" cy="24" r="16.6" stroke={gold.m} strokeWidth="2.4" /><circle cx="24" cy="24" r="12.8" stroke={gold.lo} strokeWidth="1.8" /><Count y={28.6} size={12.5} fill={gold.hi}>30</Count></S>,
   fortnight: <Stripes days={14} />,
 };
+
+/** Say it better, beside its row: the phrases as the line, on a disc as big as the lessons' record over it. A bar is a phrase they say now and a dot is one still to say: seven places, as a skill's line has in its pane, and so many of them bars (lib/you.ts `saidPlaces`). A phrase is a moment of a voice, so its bar goes up and down from the middle, where the dots are. It is the page's ink on a disc, as a bar somebody has said is anywhere. */
+export const Phrases = ({ bars }: { bars: number }) => (
+  <svg viewBox="0 0 44 44" width="44" height="44" fill="none" style={{ flex: "none", display: "block" }} aria-hidden="true">
+    <circle cx="22" cy="22" r="21.6" fill="var(--vinyl, #2a2523)" />
+    {[0, 1, 2, 3, 4, 5, 6].map((i) => (i < bars ? <rect key={i} x={7.3 + i * 4.4} y="14" width="3" height="16" rx="1.5" fill="#f3f1ef" /> : <circle key={i} cx={8.8 + i * 4.4} cy="22" r="1.5" fill="#928b85" />))}
+  </svg>
+);
 
 /** The hue of each: gold for what is counted in days, scores and recordings, and a skill's own for a skill. */
 export const HUE: Record<string, MarkHue> = { first: "gold", minute: "gold", nolike: "pink", between: "blue", under3: "pink", clean: "pink", silence: "blue", seven: "gold", zone: "teal", held: "blue", week: "gold", eight: "gold", thirty: "gold", fortnight: "gold" };

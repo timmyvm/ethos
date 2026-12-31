@@ -468,7 +468,8 @@ describe("the wait's heading", () => {
 describe("leaving the score cuts its sound and haptic at once (plan section 4)", () => {
   it("whichever way they go: the next screen of it, out of it, or straight to another recording", () => {
     const flow = readFileSync("components/result/ResultFlow.tsx", "utf8");
-    for (const way of ['const turn = (next: () => void, stays: Stays = "him") => {', "const leave = (href: string) => {", "const act = (does: Does) => {"]) {
+    /* `turn` may be told that nothing stays (null): he is not on every screen of it any more. What it cuts first is the same. */
+    for (const way of ['const turn = (next: () => void, stays: Stays | null = "him") => {', "const leave = (href: string) => {", "const act = (does: Does) => {"]) {
       const at = flow.indexOf(way);
       expect(at, way).toBeGreaterThan(-1);
       expect(flow.slice(at, flow.indexOf("\n  };", at)), way).toContain("silenceAll();");

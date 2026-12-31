@@ -12,6 +12,11 @@
  * that something else covered is a stripe with nothing in it, as it is wherever
  * his tail can be pressed, and on the day it was saved that is what is said first.
  *
+ * Under the count is the stretch to the next mark and no other (lib/streak-moment.ts `stretchTo`): a
+ * row of capsules the shape of a stripe, gold for a day they talked, only its gold edge for one a day
+ * off saved, an outline for a day to come, and the mark's number at the end of it. One mark: it is
+ * a meter, and never a map of stops.
+ *
  * A tap brings the stripe early, with the short note on it. Motion off, it is all
  * there from the start; the sound and what is felt keep their own time.
  *
@@ -31,7 +36,7 @@ import { Flow, Foot, Go, TOP } from "@/components/press/Flow";
 import { still } from "@/components/press/still";
 import { haptic, hapticAt, preloadHaptics, type Moment } from "@/lib/haptics";
 import { holdAwake, playSound, type Playing } from "@/lib/sound";
-import { FREEZE_CHIP, markMomentShown, savedBy, savedDays, stripeClock, stripeSay, tierCues, type StreakMomentView } from "@/lib/streak-moment";
+import { FREEZE_CHIP, markMomentShown, savedBy, savedDays, stretchTo, stripeClock, stripeSay, tierCues, type StreakMomentView } from "@/lib/streak-moment";
 
 /** How big a thing is, for as long as it is there. */
 function useRoom(first: { w: number; h: number }) {
@@ -188,6 +193,14 @@ export function Stripe({ moment, coins = null, under, onContinue }: { moment: St
   const count = (big: string) => <span className="huge" style={{ "--big": big, color: n ? "var(--ink)" : "var(--ink-3)" } as CSSProperties}>{n ? <span key="now" className="land" style={{ display: "inline-block", transformOrigin: "20% 60%" }}>{days}</span> : now}</span>;
   /* from the fifth his tail is up beside the words, so they keep to their side of it */
   const besides = !round && tail.all > 4 ? "calc(100% - min(112px, 15cqh))" : undefined;
+  /* the stretch to the next mark: today's capsule is an outline until its stripe is out, and lands with the count */
+  const reach = stretchTo(moment, now);
+  const meter = (
+    <p className="streak-meter" role="img" aria-label={`${now} of ${reach.mark} days`} style={{ maxWidth: besides }}>
+      {reach.days.map((day, i) => <i key={i} data-day={day} className={n && i === reach.today ? "land" : undefined} />)}
+      <b data-there={now >= reach.mark ? "" : undefined}>{reach.mark}</b>
+    </p>
+  );
   const words = (
     /* they are only read, and his tail goes up beside them: a finger on it is not on them */
     <div style={{ position: "relative", zIndex: 3, padding: `${TOP} var(--gutter) 0`, pointerEvents: "none" }}>
@@ -203,16 +216,10 @@ export function Stripe({ moment, coins = null, under, onContinue }: { moment: St
           <div aria-hidden="true">
             <p>{count(digits > 3 ? "min(120px, 15cqh)" : digits > 1 ? "min(150px, 18cqh)" : "min(190px, 23cqh)")}</p>
             {/* of the number that is up: yesterday's until it turns over */}
-            <p className="under" style={{ marginTop: 6 }}>{unit}</p>
+            <p className="under streak-unit" style={{ marginTop: 6 }}>{unit}</p>
           </div>
         )}
-        <ol className="streak-cal" aria-label="This month">
-          {Array.from({ length: 28 }, (_, i) => {
-            const day = days - (27 - i);
-            return <li key={i} data-on={day > 0 && day <= now ? "" : undefined} data-mile={day === 7 || day === 14 || day === 28 ? "" : undefined} />;
-          })}
-        </ol>
-        <p className="streak-miles">7 · 14 · 28</p>
+        {meter}
         <div aria-hidden="true" className={n > 1 ? "rise" : ""} style={{ marginTop: 8, maxWidth: besides, visibility: n > 1 ? undefined : "hidden" }}>
           {say ? <p className="tip" style={{ whiteSpace: "pre-line" }}>{say}</p> : null}
           {coins || moment.freezeEarned ? <p className="flex" style={{ flexWrap: "wrap", gap: "4px 18px", marginTop: 8, font: "700 16px/22px var(--font-lexend)" }}>{coins ? <Paid picture={<Coin size={20} />} ink="var(--gold-ink)">{coins}</Paid> : null}{moment.freezeEarned ? <Paid picture={<span style={{ width: 20, height: 20, flex: "none" }}>{art.dayoff}</span>} ink="var(--blue-ink)">{FREEZE_CHIP}</Paid> : null}</p> : null}

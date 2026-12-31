@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TodayState } from "@/components/home/useToday";
 import type { RepSpine } from "./client-data";
-import { ROW_ORDER, bestScore, weekStrip, type RowKind } from "./home";
+import { ROW_ORDER, bestScore, scoreBefore, weekStrip, type RowKind } from "./home";
 import { bestRecording } from "./log";
 import type { Said } from "./life";
 
@@ -14,12 +14,14 @@ import type { Said } from "./life";
  * two; lit while there is something left to say today, and white once there is not. How it
  * looks is scripts/look-today.mjs, and what a finger does is scripts/check-today.mjs.
  */
-const at = vi.hoisted(() => ({ state: null as unknown, resting: false, lost: null as unknown }));
+const at = vi.hoisted(() => ({ state: null as unknown, resting: false, lost: null as unknown, /** they have come here from the recorder or from what came of a recording (components/press/carry.ts) */ crossing: false, /** motion is off: as it is wherever there is no window */ still: true }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push() {}, replace() {}, prefetch() {} }), useSearchParams: () => new URLSearchParams(), usePathname: () => "/" }));
 vi.mock("@/components/home/useToday", () => ({ useToday: () => at.state }));
 vi.mock("@/components/OutboxRetry", async (real) => ({ ...(await real<typeof import("@/components/OutboxRetry")>()), useUnheard: () => ({ landing: at.lost, done() {} }) }));
 vi.mock("./account-gate", async (real) => ({ ...(await real<typeof import("./account-gate")>()), resting: () => at.resting }));
 vi.mock("./supabase-browser", () => ({ supabaseBrowser: () => null, sessionToken: async () => null, currentSession: async () => null }));
+vi.mock("@/components/press/carry", async (real) => ({ ...(await real<typeof import("@/components/press/carry")>()), isCrossing: () => at.crossing }));
+vi.mock("@/components/press/still", async (real) => ({ ...(await real<typeof import("@/components/press/still")>()), still: () => at.still }));
 const { Today } = await import("@/components/home/Today");
 /** what the page behind it says, word for word */
 
@@ -61,6 +63,8 @@ const LOST = { id: "3-x", repId: null, lessonId: "lesson:the-landing:1", seconds
 
 beforeEach(() => {
   at.resting = false;
+  at.crossing = false;
+  at.still = true;
   const disk = new Map<string, string>();
   vi.stubGlobal("localStorage", { getItem: (k: string) => disk.get(k) ?? null, setItem: (k: string, v: string) => void disk.set(k, v), removeItem: (k: string) => void disk.delete(k), key: () => null, length: 0 });
 });
@@ -141,8 +145,14 @@ describe("a day that is done", () => {
 describe("what it says when it does not know", () => {
   it("says nothing of theirs while it reads, and never looks wiped: rings of dots, on a record that is lit and can be pressed", () => {
     const { text, record, rows, deck, html } = draw({ ...NOT_READ, reading: true });
-    /* the week is seven empty stripes with their letters, the arrows are there and down with their word beside them, and nothing else is said */
-    expect(text).toBe("S M T W T F S Talk Another");
+    /* both panes are dots where their numbers and their words will stand, the arrows are there and down with their word beside them, and nothing else is said */
+    expect(text).toBe("Talk Another");
+    /* the days' pane is the one it will be, and its week is seven outlines: nobody knows yet which were spoken on, and the phone knows which is today */
+    expect(html).toMatch(/<div class="today-days pane" aria-hidden="true">/);
+    const week = html.match(/<span class="today-week" data-unread="">[\s\S]*?<\/span>/)![0];
+    expect(week.match(/<i\b/g)).toHaveLength(7);
+    expect(week).not.toMatch(/data-spoken|data-saved|data-lands/);
+    expect(week.match(/data-today/g)).toHaveLength(1);
     expect(deck).toBe("lit");
     expect(label(record)).toBe("Talk for a minute");
     expect(record).not.toMatch(/aria-disabled|data-low/);
@@ -165,6 +175,8 @@ describe("what it says when it does not know", () => {
     expect(text).not.toMatch(/days?\b/);
     expect(rows).toEqual(["failed"]);
     expect(text).toContain("Your record didn’t load It’s safe. Try again");
+    /* and a week that could not be read is not seven days that were missed: it is outlines, and says that it is unread */
+    expect(html).toMatch(/<ol class="today-week" data-unread="" aria-label="The last seven days">/);
     expect(html).toMatch(/rc-unread/);
     expect(label(record)).toMatch(/^Talk for a minute/);
     /* a topic by itself: it does not know which lesson is next, so it files it under none */
@@ -194,28 +206,26 @@ describe("the score at the top", () => {
     expect(html).toContain('aria-label="Your last score, 611 out of 1000. Open the Log"');
     expect(text).toMatch(/^611 last score/);
   });
-  it("stands beside its dial, which holds it against their usual score and their best without a word about either", () => {
+  it("stands beside its dial, which holds it against their best, one gold tick, without a word about it or about their usual score", () => {
     const dial = (over: Over = {}) => draw(over).html.match(/<a[^>]*class="today-number pane booth"[\s\S]*?<\/a>/)?.[0] ?? "";
-    /* twelve scores, 600 to 611: the last is the best, and the middle of the last seven is 608 */
+    /* twelve scores, 600 to 611: the last is the best */
     expect(dial()).toMatch(/class="dial-tick"[^>]*data-best=""/);
-    expect(dial()).toMatch(/class="dial-usual"/);
+    /* their usual score is the Log's line's: on a dial this small its dot was a speck beside the tick */
+    expect(dial()).not.toMatch(/dial-usual/);
     expect(dial().match(/data-on=""/g)).toHaveLength(Math.round((611 / 1000) * 24));
     expect(draw().text).not.toMatch(/usual|best|under|over your/i);
-    /* one score is not yet a best, and it is its own usual */
-    const one = spoken(1);
-    expect(dial(one)).not.toMatch(/data-best/);
-    expect(dial(one)).toMatch(/class="dial-usual"/);
+    /* one score is not yet a best */
+    expect(dial(spoken(1))).not.toMatch(/data-best/);
     /* and after words the support line came up for it is held against nothing */
     at.resting = true;
     const after = dial(spoken(12, 0));
     expect(after).not.toMatch(/data-best|dial-usual/);
   });
-  it("is our name over a dial with nothing lit on it until there is one", () => {
+  it("is our name, and no dial, until there is one: nothing is drawn as if it were switched off", () => {
     const { html } = draw({ spine: [], said: { rows: [], weakest: [] }, streak: { current: 0 } as never });
     const pane = html.match(/<p[^>]*class="today-number pane booth"[\s\S]*?<\/p>/)?.[0] ?? "";
     expect(pane).toContain('<b data-name="">ethos</b>');
-    expect(pane).toMatch(/class="dial-tick"/);
-    expect(pane).not.toMatch(/data-on|data-best|dial-usual/);
+    expect(pane).not.toMatch(/dial/);
   });
   it("is not moved by the boss, a game or Hostile Q&A, and is not there with only those", () => {
     const { spine, said } = spoken(3, 0);
@@ -232,6 +242,8 @@ describe("the days in a row", () => {
   it("open his whole tail, and say whether today is one of them", () => {
     expect(days({})).toMatch(/aria-label="12 days in a row, not yet today"/);
     expect(days({})).toMatch(/aria-haspopup="dialog"/);
+    /* days in a row are earned, so their pane is gold */
+    expect(days({})).toMatch(/data-hue="gold"/);
     expect(days({})).not.toMatch(/data-today/);
     expect(days(spoken(12, 0))).toMatch(/data-today=""/);
     expect(days(spoken(12, 0))).toMatch(/aria-label="12 days in a row"/);
@@ -260,8 +272,9 @@ describe("the days in a row", () => {
   it("are not there when there are none, and nothing says it failed", () => {
     const back = draw({ ...spoken(12, 5), ...run(0) });
     expect(back.html).not.toMatch(/today-tail|today-days/);
-    /* the pane is the week by itself: its letters, and no number at all */
+    /* the pane is the week by itself: its letters, and no number at all. Nothing in a row has been earned, so it is not gold; and it was read, so a day with nothing on it is one that was missed */
     expect(back.html).toMatch(/<div class="today-seven pane"><ol class="today-week" aria-label="The last seven days">/);
+    expect(back.html).not.toMatch(/data-hue="gold"|data-unread/);
     expect(back.html.match(/<div class="today-seven pane">[\s\S]*?<\/div>/)![0].replace(/<[^>]+>/g, "")).toMatch(/^[SMTWF]{7}$/);
     expect(back.text).toContain("There you are.");
     expect(back.text).not.toMatch(/broke|lost|missed|again|ended|\bago\b/i);
@@ -278,7 +291,7 @@ describe("the week's boss", () => {
   it("has the row on the first day they are here in his week, whichever that is, and never over a guest who has a name to sign", () => {
     expect(draw({ here: "2026-11-08" }).rows).toEqual(["boss"]);
     expect(draw({ here: "2026-11-09" }).rows).toEqual(["lessons"]);
-    expect(draw({ ...spoken(1, 1), here: "2026-11-08", signs: true }).rows).toEqual([]);
+    expect(draw({ ...spoken(1, 1), here: "2026-11-08", signs: true }).rows).toEqual(["sign"]);
   });
   it("is a key of its own: his face on its cover, what it is over what it is about, and all of it in one name for somebody who cannot see it", () => {
     const { row, text } = draw({ here: "2026-11-08" });
@@ -307,7 +320,7 @@ describe("the booth the record stands in", () => {
     at.resting = true;
     expect(draw(spoken(12, 0)).text).not.toMatch(/groove/);
   });
-  it("has him down behind the record at rest: he is at moments, and never furniture", () => {
+  it("has him down behind the record: behind it he is too small to be a moment, and he is never furniture", () => {
     for (const over of [{}, spoken(12, 0), { ...NOT_READ, reading: true }, { here: "2026-11-08" }] as Over[]) expect(draw(over).html).toMatch(/<div class="rc"[^>]*data-him="down"/);
   });
 });
@@ -316,6 +329,18 @@ describe("what the top of it is worked out from", () => {
   const at0 = (ago: number, n: number | null) => ({ created_at: day(ago), ethos_index: n });
   it("has the same best as the Log's line has in gold: the highest of all there are, once there are two", () => {
     for (const rows of [[], [at0(3, 640)], [at0(3, 640), at0(2, null)], [at0(3, 640), at0(2, 612)], [at0(4, 612), at0(3, 702), at0(2, 702), at0(1, null)]]) expect(bestScore(rows), JSON.stringify(rows)).toBe(bestRecording(rows)?.ethos_index ?? null);
+  });
+  it("knows which recording their last score is, and the score before it: no game or boss is either, and one score has none before it", () => {
+    const row = (id: string, ago: number, n: number | null, lesson_id = "lesson:the-landing:1", mode = "daily") => ({ id, created_at: day(ago), ethos_index: n, lesson_id, mode });
+    expect(scoreBefore([])).toBeNull();
+    expect(scoreBefore([row("a", 3, null)])).toBeNull();
+    expect(scoreBefore([row("a", 3, 640)])).toEqual({ last: "a", before: null });
+    /* whatever order they are read in, and past one that has no score of its own */
+    expect(scoreBefore([row("c", 1, 702), row("a", 3, 640), row("x", 2, null), row("b", 2.5, 612)])).toEqual({ last: "c", before: 612 });
+    expect(scoreBefore([row("a", 3, 640), row("b", 2, 612), row("g", 1, 401, "boss:el-nino", "boss"), row("h", 0.5, 500, "game:rush")])).toEqual({ last: "b", before: 640 });
+    /* and the last of them is the one the pane says */
+    const { spine } = spoken(12, 0);
+    expect(scoreBefore(spine as never)).toEqual({ last: "r11", before: 610 });
   });
   it("has a day a run got over without a recording as saved, never as spoken, and never one they spoke on as saved", () => {
     const { spine } = spoken(3, 2);
@@ -383,11 +408,52 @@ describe("what in the row can be pressed", () => {
   });
 });
 
+describe("home with a new score", () => {
+  /** Twelve of them, the last made this minute by the phone's own clock: that is what "just now" is measured by. */
+  const made = (ago = 0) => {
+    const { spine, said } = spoken(12, 0), shift = Date.now() - NOW.getTime() - ago;
+    const on = <T extends { created_at: string }>(r: T): T => ({ ...r, created_at: new Date(Date.parse(r.created_at) + shift).toISOString() });
+    return { spine: spine.map(on), said: { ...said, rows: said.rows.map(on) }, now: new Date() };
+  };
+  const pane = (over: Over) => draw(over).html.match(/<a[^>]*class="today-number pane booth"[\s\S]*?<\/a>/)?.[0] ?? "";
+  /** what a number on its wheels says: the one figure of each wheel that is words (components/log/Roll.tsx) */
+  const wheels = (html: string) => [...html.matchAll(/<i data-d="\d">(\d)<\/i>/g)].map((m) => m[1]).join("");
+
+  it("stands on the score before it, on the Log's wheels, until the beat it rolls on; and is named by the new one from the first frame", () => {
+    at.crossing = true;
+    at.still = false;
+    const now = pane(made());
+    expect(now).toMatch(/class="log-wheels"/);
+    expect(wheels(now)).toBe("610");
+    /* the dial is on the one before as well, and has not swept yet */
+    expect(now.match(/data-on=""/g)).toHaveLength(Math.round((610 / 1000) * 24));
+    expect(now).not.toMatch(/data-arrives/);
+    expect(now).toContain('aria-label="Your last score, 611 out of 1000. Open the Log"');
+  });
+
+  it("is simply there on an ordinary open, with less motion, home without one, and after words the support line came up for", () => {
+    const plain = (over: Over, why: string) => { const html = pane(over); expect(html, why).not.toMatch(/log-wheels|data-arrives/); expect(html, why).toMatch(/<b class="fig">611<\/b>/); };
+    plain(made(), "an ordinary open");
+    at.crossing = true;
+    plain(made(), "less motion");
+    at.still = false;
+    /* home from the recorder without a word: the newest was made yesterday, and was seen then */
+    plain(made(86_400_000), "nothing new");
+    /* the newest has no score of its own (the fourth of a day has stars only): the one in the pane is an old one */
+    const starred = made(60_000), at12 = new Date().toISOString();
+    starred.spine = [...starred.spine, { ...starred.spine.at(-1)!, id: "r12", created_at: at12, ethos_index: null }];
+    starred.said = { ...starred.said, rows: [...starred.said.rows, { ...starred.said.rows.at(-1)!, id: "r12", created_at: at12 }] };
+    plain(starred, "a new one with no score");
+    at.resting = true;
+    plain(made(), "after the support line");
+  });
+});
+
 describe("a guest who has had their one recording", () => {
   const guest = (over: Partial<TodayState> = {}) => draw({ ...spoken(1, 0), signs: true, streak: { current: 1 } as never, ...over });
 
   it("reads on the record what pressing it does, and is asked for nothing else", () => {
-    const { deck, says, text, html, record, talk, rows } = guest();
+    const { deck, says, text, html, record, talk, rows, row } = guest();
     expect([deck, says]).toEqual(["lit", "Sign up"]);
     expect(text).toContain("The next one needs an account");
     expect(text).toContain("It’s free, and it keeps your first one too.");
@@ -395,12 +461,19 @@ describe("a guest who has had their one recording", () => {
     expect(talk).toBe("/welcome/name?next=%2F");
     expect(html).not.toMatch(/Another topic|today-topic/);
     expect(text).not.toMatch(/one more|today done/i);
-    expect(rows).toEqual([]);
+    /* the row under the record is only what an account costs, which is nothing: news, said once, with nothing in it to press and no way anywhere */
+    expect(rows).toEqual(["sign"]);
+    expect(row).toMatch(/^<div role="status"/);
+    expect(row).not.toMatch(/^<div[^>]*data-press|href=|M2 2 7 7-7 7|m2 2 7 7-7 7/);
+    expect(text.match(/It’s free/g)).toHaveLength(1);
   });
 
-  it("is still told what is theirs to deal with", () => {
+  it("is still told what is theirs to deal with, and then what an account costs is under the title", () => {
     expect(guest({ kept: LEFT }).rows).toEqual(["kept"]);
     expect(guest({ waiting: TAKE }).rows).toEqual(["waiting"]);
+    const { text } = guest({ kept: LEFT });
+    expect(text).toContain("The next one needs an account It’s free, and it keeps your first one too.");
+    expect(text.match(/It’s free/g)).toHaveLength(1);
   });
 });
 

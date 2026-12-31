@@ -6,7 +6,7 @@ import { PictureProblem, Tiles } from "@/components/picture/PictureChoices";
 import { PictureCoin } from "@/components/picture/PictureCoin";
 import type { PictureState } from "@/components/picture/usePicture";
 import { WEAR } from "@/components/demos/wear";
-import { ItemArt } from "@/components/shop/ItemArt";
+import { ItemArt, looksOf } from "@/components/shop/ItemArt";
 import { SheetHead } from "@/components/ui/SheetHead";
 import { DEMOS_POSES } from "@/components/demos/rig";
 import {
@@ -225,16 +225,21 @@ describe("Demos in a coin", () => {
     expect(you).toMatch(/aria-label=\{PICTURE_COPY\.change\} aria-haspopup="dialog"/);
   });
 
-  it("is what the Shop sells: its tile is the pose on the ground of the coin it becomes", () => {
+  it("is what the Shop sells: its tile is the pose of the coin it becomes, in the round of that coin, on the tile's own paper", () => {
     for (const id of POSES) {
       const shop = renderToStaticMarkup(createElement(ItemArt, { id }));
       expect(shop).toContain(`data-pose="${DRAWN[POSE_STAGE[id]].pose}"`);
-      expect(shop).toContain(`background:${DRAWN[POSE_STAGE[id]].ground}`);
+      /* The round is what cuts him, as it does in the booth: a bust that ended in a flat line across his chest was cut by an edge nobody had drawn (31 Dec). */
+      expect(shop).toMatch(/<span class="tile-coin"><span class="demos /);
+      /* A band of the coin's ground behind it was a grey box inside a grey key (31 Dec, #989): the key's paper is what it stands on, and the coin's ground is the coin's. */
+      expect(shop).not.toContain("background:");
     }
-    /* and a day off is him asleep, on the one night blue it has everywhere */
+    /* And a day off is the moon it is counted in over him, so the shelf is not one more panda (31 Dec). He is asleep for it in the booth, and the one night colour it has is its coin's, wherever that is drawn. */
     const freeze = renderToStaticMarkup(createElement(ItemArt, { id: "streak_freeze" }));
-    expect(freeze).toContain('data-pose="asleep"');
-    expect(freeze).toContain(`background:${DAY_OFF.ground}`);
+    expect(freeze).toContain('data-thing="moon"');
+    expect(freeze).not.toContain("data-pose=");
+    expect(looksOf("streak_freeze").pose).toBe("asleep");
+    expect(freeze).not.toContain("background:");
     expect(readFileSync("components/press/art.tsx", "utf8")).toContain(`<circle cx="24" cy="24" r="24" fill="${DAY_OFF.ground}" />`);
     expect(Object.values(DRAWN).map((d) => d.ground)).not.toContain(DAY_OFF.ground);
   });

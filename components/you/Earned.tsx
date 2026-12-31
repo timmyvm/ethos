@@ -14,7 +14,7 @@ import { practiseLabel } from "@/lib/trait-sheet";
 import { earnedFirst, stillToCome, wonOn } from "@/lib/you";
 import { EARNED } from "./pictures";
 
-/** letters of a name that are one line under a disc on every phone: one says what it counted, and takes two */
+/** letters of a name that are one line under a disc on every phone. One says what it counted and is longer: on the shelf it has a wider place and is one line still, so every date is on one line with the others; in the list of all of them, three to a row, it takes two (app/look/you.css). */
 const ONE_LINE = 13;
 
 /**

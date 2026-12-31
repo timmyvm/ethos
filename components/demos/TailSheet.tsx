@@ -19,8 +19,9 @@ const hollow = (run: TailRun) => run.all.flatMap((d, i) => (d.how === "spoke" ? 
 /**
  * All of his tail, along a strip as wide as what it is in: him at its root, a gold stripe
  * for each day in a row, and one that is only its edge for a day something covered and for
- * today until it is spoken. A picture. What it stands in is what is pressed, and opens the
- * sheet (components/you).
+ * today until it is spoken. A picture: what it stands in is what is pressed. No page has it
+ * now (You's tail lies in a booth with no panda at its root, components/you/Tail.tsx); the
+ * bench of parts keeps it (app/workbench/pictures).
  *
  *   <button onClick={open}><TailStrip /> … </button>
  */
@@ -126,8 +127,8 @@ function Whole({ tail, from }: { tail: TailRun; from?: From }) {
         {...(n ? { role: "slider", tabIndex: 0, "aria-label": "Your days", "aria-valuemin": 1, "aria-valuemax": n, "aria-valuenow": at + 1, "aria-valuetext": daySays(day), onKeyDown: key } : { "aria-hidden": true })}>
         <svg className="tail-all" data-back={pressed ? "" : undefined} width={lies.w} height={lies.h} aria-hidden="true" dangerouslySetInnerHTML={svg} />
         <span style={{ left: lies.him.x, top: lies.him.y }}><Demos ref={him} pose={day && day.how !== "open" ? "pleased" : "neutral"} days={-1} size={lies.him.size} /></span>
-        {/* it is one drawing the whole time, and goes with the thumb: a new one for each day would blink from one to the next */}
-        {one ? <svg ref={up} className="tail-up" width={lies.w} height={lies.h} aria-hidden="true"><path d={one.gold} /><path d={one.white} data-empty={day.how === "spoke" ? undefined : ""} /></svg> : null}
+        {/* It is one drawing the whole time, and goes with the thumb: a new one for each day would blink from one to the next. Not before a day has been pressed: until then the tail is as it lay on the page that opened this, today's empty stripe flush with it. */}
+        {one && pressed ? <svg ref={up} className="tail-up" width={lies.w} height={lies.h} aria-hidden="true"><path d={one.gold} /><path d={one.white} data-empty={day.how === "spoke" ? undefined : ""} /></svg> : null}
       </div>
       {day ? (
         <p className="tail-said">

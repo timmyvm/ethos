@@ -5,7 +5,7 @@ import { Demos, type DemosPose } from "@/components/demos/Demos";
 import { cropBox } from "@/components/demos/rig";
 import { WEAR, isWear, type WearId } from "@/components/demos/wear";
 import { still } from "@/components/press/still";
-import { looksOf, pressedIn } from "@/components/shop/ItemArt";
+import { MOON, looksOf, pressedIn } from "@/components/shop/ItemArt";
 import { PLACES, POSE_STAGE, type ShopItem } from "@/lib/shop";
 
 /** out of the bottom of it, and up again in the next thing */
@@ -33,26 +33,28 @@ export function lookOf(item: ShopItem | null, on: readonly WearId[], bare: boole
   return { item, wears: [...on.filter((id) => WEAR[id].place !== place), item.id] };
 }
 
-/** All of him that a mirror shows somebody who stands close to it: his hat, and down to his knees. */
-const CLOSE = "-16 -28 432 432";
-/** How much of him is in the glass: a picture shows what its coin does. */
-const boxOf = (id: string | undefined, pose: DemosPose) => (id === undefined || isWear(id) ? CLOSE : cropBox(pose, "bust"));
+/** All of him, as he stands in the booth: room over his head for a hat, and his feet on its ledge. */
+const STANDS = "-37 -28 478 478";
+/** How much of him is seen. In a thing to wear, and asleep, it is all of him; a picture shows what its coin does, in a round window of its own. */
+const boxOf = (id: string | undefined, pose: DemosPose) => (id !== undefined && POSE_STAGE[id] ? cropBox(pose, "bust") : STANDS);
 
-/** Where all of him has to hang for a round window to show that much of him, in hundredths of the window. */
+/** Where all of him has to hang for a square window to show that much of him, in hundredths of the window. */
 function hangs(box: string): CSSProperties {
   const [x, y, side] = box.split(" ").map(Number);
   return { width: `${(420 / side) * 100}%`, left: `${((-8 - x) / side) * 100}%`, top: `${(-y / side) * 100}%` };
 }
 
 /**
- * The mirror in the Shop: him, with whatever is pressed under it on. All of him is there
- * behind a round window, so he can duck out of the bottom of it and come up in the next
- * thing, and he is here himself and not a picture of himself, so he answers a finger. What
- * is theirs has a gold rim round it.
+ * The mirror in the Shop, and it is the wall of the booth (app/look/shop.css): the booth's
+ * rings of light, and him in front of them on its ledge with whatever is pressed under it on.
+ * All of him is there, so he can duck down behind the ledge and come up in the next thing,
+ * and he is here himself and not a picture of himself, so he answers a finger. A picture of
+ * him is seen as its coin shows it, in the round of the rings. What is theirs has a gold
+ * ring round that.
  *
- * `look` is what is chosen, and what is in the window is that a moment later. `onSwap` says
- * when, so the name and the key change with him. `turns` going up by one turns the mirror
- * over for something that has just become theirs: the rim is on its other side, and then he
+ * `look` is what is chosen, and what is on the wall is that a moment later. `onSwap` says
+ * when, so the name and the key change with him. `turns` going up by one turns the wall
+ * over for something that has just become theirs: the gold is on its other side, and then he
  * shows them what they got.
  */
 export function Mirror({ look, mine, held, turns, onSwap }: {
@@ -65,15 +67,13 @@ export function Mirror({ look, mine, held, turns, onSwap }: {
   onSwap: (item: ShopItem) => void;
 }) {
   const [on, setOn] = useState(look);
-  /** the ground he goes down on, under the one he comes up with */
-  const [was, setWas] = useState("");
   const [going, setGoing] = useState<"down" | "up" | null>(null);
   const said = useRef(onSwap);
   useEffect(() => { said.current = onSwap; });
   useEffect(() => {
     /* taken off and put on again while he was on his way down: he comes back up as he was */
     if (same(look, on)) return setGoing((g) => (g === "down" ? "up" : g));
-    const swap = () => { setWas(looksOf(on.item?.id).ground); setOn(look); if (look.item) said.current(look.item); };
+    const swap = () => { setOn(look); if (look.item) said.current(look.item); };
     if (still()) return swap();
     setGoing("down");
     const id = window.setTimeout(() => { swap(); setGoing("up"); }, DOWN_MS);
@@ -95,22 +95,21 @@ export function Mirror({ look, mine, held, turns, onSwap }: {
   }, [turns, first]);
 
   const { item, wears } = on;
-  const { pose, ground } = looksOf(item?.id);
+  const { pose } = looksOf(item?.id);
   const turned = turns !== first;
   return (
-    <span className="mirror" data-look="mirror" data-item={item?.id} data-wears={wears.join(" ")} data-going={going ?? undefined} data-shows={shows ? "" : undefined} aria-hidden="true">
+    <span className="mirror" data-look="mirror" data-item={item?.id} data-kind={item?.kind} data-wears={wears.join(" ")} data-going={going ?? undefined} data-shows={shows ? "" : undefined} aria-hidden="true">
       <span key={turns} className="mirror-glass" data-turns={turned ? "" : undefined} data-mine={item && item.kind !== "utility" && mine(item) ? "" : undefined}>
-        <span className="mirror-sky" data-ground="colour" style={{ background: was || ground }}>
-          <span key={item?.id} className="mirror-ground" style={{ background: ground }} />
+        <span className="booth-rings" />
+        <span className="mirror-sky">
           <span className="mirror-him" style={{ ...hangs(boxOf(item?.id, pose)), ...pressedIn(item?.id) }}><Demos key={`${item?.id} ${wears.join(" ")}`} pose={pose} days={-1} size="100%" talking={shows && pose === "mic"} wears={wears} /></span>
-          {item?.kind === "utility" ? <Places held={held} just={turned} /> : null}
         </span>
+        {item?.kind === "utility" ? <Places held={held} just={turned} /> : null}
       </span>
     </span>
   );
 }
 
-const MOON = "M9.7 4.1A9 9 0 1 0 19.7 15.3 7.6 7.6 0 0 1 9.7 4.1Z";
 /** A place for each day off there is room for, and a moon in it for each they have. */
 const Places = ({ held, just }: { held: number | null; /** the last of them has only now come */ just: boolean }) => (
   <span className="mirror-places">

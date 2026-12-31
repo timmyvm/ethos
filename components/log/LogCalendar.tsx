@@ -1,15 +1,14 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
-import { LogRow, mid } from "@/components/log/LogRow";
+import { LogRow } from "@/components/log/LogRow";
 import type { LogRep } from "@/components/log/LogList";
 import { Mic } from "@/components/press/brand";
 import { Key, KeyLink } from "@/components/press/Key";
 import { SheetPage } from "@/components/ui/SheetPage";
 import { dayKey } from "@/lib/days";
-import { isDaily } from "@/lib/home";
 import { dayWords, madeFor, recordingTopic } from "@/lib/log";
-import { daysOf, daysUp, monthGrid, monthName, monthWeeks, shiftMonth, WEEKDAYS, type DayCell } from "@/lib/log-calendar";
+import { daysOf, daysUp, monthGrid, monthName, monthWeeks, shiftMonth, WEEKDAYS, type DayCell, type DayOf } from "@/lib/log-calendar";
 import { recordingHref } from "@/lib/late-show";
 import { curly } from "@/lib/typeset";
 import type { Pool } from "@/content/portfolio";
@@ -50,8 +49,13 @@ const SAID = (
  * of their best. Pressed, it opens that day's recordings.
  *
  * Every day they have spoken on is marked, whatever the plan opens: one whose recordings the free
- * plan holds back is the same disc, flat and grey, with no arc. Where Premium is sold it opens that
- * sheet; where it is not, it says no, and the row under the month says why.
+ * plan holds back is the same disc, flat and with no arc, in the grey of what cannot be opened and
+ * with its score as readable as any other, because it is theirs (the day of their best keeps its
+ * gold). Where Premium is sold it opens that sheet; where it is not, it says no, and the row under
+ * the month says why.
+ *
+ * A day on which all they made was too short to score has a key too, with the bars of something
+ * said and no ring: those recordings are theirs, and this is the only way to them.
  *
  * Today, with nothing recorded on it yet, is the Log's one orange key, with the microphone on it
  * (`talk` is where it goes: where the record on Today goes). Once there is a recording it is a day
@@ -134,9 +138,9 @@ export function LogCalendar({ every, rows, dayOne, now, pool, said, best, beaten
               const short = r.scorable === false && r.ethos_index === null;
               const stars = r.ethos_index === null && !short ? r.stars : 0;
               const more = short ? "too short to score" : r.ethos_index === null && !stars ? "not scored" : null;
-              const made = isDaily(r) || r.lesson_id === "upload" ? null : madeFor(r);
-              const game = made === topic ? null : made;
-              const when = r.id === dayOne ? `Day 1, ${mid(dayWords(r.created_at, now))}` : dayWords(r.created_at, now);
+              /* The sheet's title is the day, so no row says it again: under what it was about is what it was for (the skill, or which game), and "Day 1" before that on the first of them all. A topic that was for no skill has no more to say than its name. */
+              const made = madeFor(r), what = made === "a topic" || made === "an upload" || made === topic ? null : made;
+              const under = [r.id === dayOne ? "Day 1" : null, what, more].filter(Boolean).join(", ");
               return (
                 <LogRow
                   key={r.id}
@@ -144,7 +148,7 @@ export function LogCalendar({ every, rows, dayOne, now, pool, said, best, beaten
                   id={r.id}
                   onOpen={onOpen}
                   title={topic}
-                  under={[when, game, more].filter(Boolean).join(", ")}
+                  under={`${under.charAt(0).toUpperCase()}${under.slice(1)}`}
                   proud={r.id === best ? "your best" : null}
                   number={r.ethos_index === null ? null : String(r.ethos_index)}
                   stars={stars}
@@ -154,7 +158,7 @@ export function LogCalendar({ every, rows, dayOne, now, pool, said, best, beaten
                   of={said.get(r.id) ?? null}
                   off={short}
                   arriving={r.id === landed}
-                  label={`${topic}, ${when}, ${more ?? (stars ? `${stars} of 3 stars, no score` : `score ${r.ethos_index}`)}`}
+                  label={[topic, r.id === dayOne ? "Day 1" : null, what, more ?? (stars ? `${stars} of 3 stars, no score` : `score ${r.ethos_index}`)].filter(Boolean).join(", ")}
                 />
               );
             })}
@@ -179,37 +183,42 @@ export function LogCalendarGhost({ now }: { now: Date }) {
       <div className="log-cal-week">{WEEKDAYS.map((d) => <span key={d}>{d}</span>)}</div>
       <div className="log-cal-grid">
         {monthWeeks(monthGrid(year, month, now, NO_DAYS)).map((cell) => (cell.inMonth
-          ? <div key={cell.key} className="log-cell" data-today={cell.today ? "" : undefined}><span className="log-date">{cell.day}</span><i className="log-none" /></div>
+          ? <div key={cell.key} className="log-cell" data-today={cell.today ? "" : undefined} data-ahead={cell.ahead ? "" : undefined}><span className="log-date">{cell.day}</span><i className="log-none" /></div>
           : <span key={cell.key} className="log-cell" />))}
       </div>
     </section>
   );
 }
-const NO_DAYS: ReadonlyMap<string, { score: number | null; takes: number }> = new Map();
+const NO_DAYS: ReadonlyMap<string, DayOf> = new Map();
 
 /** One day of the month: its date, and under it a dot, a key, or today's microphone. */
 function Day({ cell, open, ink, lit, arriving, talk, onOpen, onShut }: { cell: DayCell; /** the plan opens its recordings */ open: boolean; /** what its ring is drawn in, where that is not ink */ ink: "gold" | "good" | undefined; /** it is the day of the bar that was left chosen on the line */ lit: boolean; /** a recording has just landed on it */ arriving: boolean; talk: string | null; onOpen: () => void; onShut: (() => void) | null }) {
-  const today = cell.today ? "" : undefined;
-  if (!cell.spoken) {
+  const today = cell.today ? "" : undefined, ahead = cell.ahead ? "" : undefined;
+  /* Today, with nothing on it that counts, is the one orange key where there is one. One that was too short does not count, so the key is still today's, and that one has a key of its own from tomorrow. */
+  const talks = cell.today && !cell.spoken ? talk : null;
+  if (talks || (!cell.spoken && !cell.short)) {
     return (
-      <div className="log-cell" data-today={today}>
+      <div className="log-cell" data-today={today} data-ahead={ahead}>
         <span className="log-date">{cell.day}</span>
-        {cell.today && talk ? <KeyLink href={talk} className="log-day" data-talk="" aria-label="Talk for a minute"><Mic size={20} /></KeyLink> : <i className="log-none" />}
+        {talks ? <KeyLink href={talks} className="log-day" data-talk="" aria-label="Talk for a minute"><Mic size={20} /></KeyLink> : <i className="log-none" />}
       </div>
     );
   }
-  const name = `${cell.day}, ${cell.score ?? "not scored"}${cell.takes > 1 ? `, ${cell.takes} recordings` : ""}`;
+  const many = cell.spoken ? cell.takes : cell.short;
+  const name = `${cell.day}, ${cell.score ?? (cell.spoken ? "not scored" : "too short to score")}${many > 1 ? `, ${many} recordings` : ""}`;
   const inside = cell.score === null ? SAID : <b data-wide={cell.score > 999 ? "" : undefined}>{cell.score}</b>;
+  /* which kind of day it is, for whoever counts them: one they practised on, or one with only what was too short */
+  const kind = cell.spoken ? { "data-spoken": "" } : { "data-short": "" };
   return (
-    <div className="log-cell" data-today={today}>
+    <div className="log-cell" data-today={today} data-wide={cell.score !== null && cell.score > 999 ? "" : undefined}>
       {/* the key under it says the date with its score */}
       <span className="log-date" aria-hidden="true">{cell.day}</span>
       {open ? (
-        <Key tone="plain" className="log-day" data-spoken="" data-ink={ink} data-lit={lit ? "" : undefined} data-arriving={arriving ? "" : undefined} aria-label={`${name}${ink === "gold" ? ", your best" : ink === "good" ? ", up on the one before" : ""}`} onClick={onOpen}><Ring score={cell.score} />{inside}</Key>
+        <Key tone="plain" className="log-day" {...kind} data-ink={ink} data-lit={lit ? "" : undefined} data-arriving={arriving ? "" : undefined} aria-label={`${name}${ink === "gold" ? ", your best" : ink === "good" ? ", up on the one before" : ""}`} onClick={onOpen}><Ring score={cell.score} />{inside}</Key>
       ) : onShut ? (
-        <button type="button" className="log-day" data-press="" data-spoken="" data-shut="" aria-label={`${name}, kept safe. Open it with Premium`} onClick={onShut}>{inside}</button>
+        <button type="button" className="log-day" data-press="" {...kind} data-shut="" data-ink={ink === "gold" ? ink : undefined} aria-label={`${name}${ink === "gold" ? ", your best" : ""}, kept safe. Open it with Premium`} onClick={onShut}>{inside}</button>
       ) : (
-        <button type="button" className="log-day" data-spoken="" data-shut="" data-no="" data-why="" aria-disabled="true" aria-label={`${name}, kept safe`}>{inside}</button>
+        <button type="button" className="log-day" {...kind} data-shut="" data-ink={ink === "gold" ? ink : undefined} data-no="" data-why="" aria-disabled="true" aria-label={`${name}${ink === "gold" ? ", your best" : ""}, kept safe`}>{inside}</button>
       )}
     </div>
   );

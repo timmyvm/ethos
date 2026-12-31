@@ -18,6 +18,7 @@ import {
   BOSS_WENT,
   dayState,
   figureFirst,
+  gamesCount,
   hostileKey,
   lessonIdsNewestFirst,
   levelFact,
@@ -32,6 +33,7 @@ import {
   scoresLine,
   tileStats,
   UPLOAD_ROW,
+  WON_ON_SCORE,
 } from "./games-menu";
 import { HOSTILE_TAKE_ID } from "./hostile";
 import type { LadderRow } from "./ladder";
@@ -109,10 +111,25 @@ describe("what a tile says once its game has a score", () => {
     expect(played.match(/Level 2/g)).toHaveLength(1);
     /* nobody has a score on it yet: what the game is */
     expect(draw({ stats: null })).toContain("I cut in. Hold your nerve");
-    /* shut, it says when it opens and nothing else */
-    const shut = draw({ stats: { best: 652, is: BEST_SCORE, level: null }, shut: true, line: "Opens tomorrow" });
-    expect(shut).toContain('data-why="">Opens tomorrow<');
-    expect(shut).not.toMatch(/652|data-played/);
+    /* shut, it keeps the best score it has, and under that says when it opens: three of five rooms were grey boxes with their numbers gone, every evening. Its level is not there: there is nothing to play it at */
+    const shut = draw({ stats: { best: 652, is: BEST_SCORE, level: { open: 2, mastered: false } }, shut: true, line: "Opens tomorrow" });
+    expect(shut).toMatch(/<b class="fig" data-size="s">652<\/b> <span class="cap">best score<\/span><\/span><small data-why="">Opens tomorrow</);
+    expect(shut).not.toMatch(/data-up|pk-level/);
+    /* and one nobody has a score on says only when, as it did */
+    expect(draw({ stats: null, shut: true, line: "Opens tomorrow" })).not.toMatch(/pk-best|data-played/);
+  });
+  /* "I cut in. Hold / your nerve" turned inside a sentence, and "Sell me this / pen" left one word alone */
+  it("turns a tile's line between its two sentences, and says what costs money as the last line of its front", () => {
+    const tile = (p: Partial<ComponentProps<typeof PictureKey>>) => renderToStaticMarkup(h(PictureKey, { cover: "#1F4A44", set: "qa", title: "Interrupted", line: MENU.qa.line, onClick: () => {}, ...p }));
+    expect(tile({})).toContain('<small><span class="inline-block">I cut in.</span> <span class="inline-block">Hold your nerve</span></small>');
+    /* one sentence is one line of words, as it was, and so is any line where it is not a tile */
+    expect(tile({ line: MENU.rush.line })).toContain(`<small>${MENU.rush.line}</small>`);
+    expect(tile({ set: undefined })).toContain(`<small>${MENU.qa.line}</small>`);
+    /* Premium was a tag on the wall, over half of the picture: it is under everything else the front says, and still said once */
+    const sold = tile({ fact: "Premium", tone: "royal", stats: { best: 668, is: BEST_SCORE, level: null } });
+    expect(sold).toMatch(/best score<\/span><\/span><span class="pk-fact pk-sold text-royal-ink">Premium<\/span><\/span>/);
+    expect(sold.match(/Premium/g)).toHaveLength(1);
+    expect(readFileSync("app/look/games.css", "utf8")).not.toMatch(/\.pk-fact\.text-royal-ink \{[^}]*position: absolute/);
   });
 });
 
@@ -137,7 +154,9 @@ describe("the boss's poster", () => {
     const sizes = COLD_TOPICS.map((t) => askFit(askTurned(`Explain ${inSentence(t.title)}`)));
     expect(askFit("Explain CRISPR")).toBe("l");
     expect(askFit("Explain plate tectonics")).toBe("l");
-    expect(askFit("Explain the cosmic microwave background")).toBe("s");
+    /* three lines at the biggest, and four a step under it: nothing is said smaller than that (thirteen were, seven of them at 22) */
+    expect(askFit("Explain the cosmic microwave background")).toBe("m");
+    expect(sizes.filter((s) => s !== "l" && s !== "m")).toEqual([]);
     /* a word that is wider than the column whatever its size is turned where a dictionary turns it, and so it is not said small */
     expect(askFit("Explain superconductivity")).toBe("xs");
     expect(askTurned("Explain superconductivity")).toBe("Explain super\u00adconductivity");
@@ -146,7 +165,7 @@ describe("the boss's poster", () => {
     expect(sizes).not.toContain("xs");
     /* most of them are said at the biggest, and what it says once he is taken always is */
     expect(sizes.filter((s) => s === "l").length).toBeGreaterThan(COLD_TOPICS.length / 2);
-    for (const went of ["All points covered", "Some points were missed", "Done this week", "A new topic"]) expect(askFit(went), went).toBe("l");
+    for (const went of ["All points covered", WON_ON_SCORE, "Some points were missed", "Done this week", "A new topic"]) expect(askFit(went), went).toBe("l");
   });
 });
 
@@ -163,7 +182,11 @@ describe("the boss's key", () => {
     expect(bossSays(null, { ...free, last: 621 })).toEqual({ says: "Explain El Niño", fact: null });
   });
   it("is how it went once he is taken, in the result's own words, and when there is another", () => {
-    expect(bossSays("beaten", free)).toEqual({ says: "All points covered", fact: "New one on Monday" });
+    expect(bossSays("beaten", { ...free, all: true })).toEqual({ says: "All points covered", fact: "New one on Monday" });
+    /* he is beaten by every point or by a score over the last one, and only the first is said to be all of them: it stood over "3 of 4 points" */
+    expect(WON_ON_SCORE).toBe("Won on score");
+    expect(bossSays("beaten", free)).toEqual({ says: WON_ON_SCORE, fact: "New one on Monday" });
+    expect(bossSays("beaten", { ...free, all: false }).says).not.toMatch(/all|every/i);
     expect(bossSays("standing", free)).toEqual({ says: "Some points were missed", fact: "New one on Monday" });
     expect(bossSays("done", free)).toEqual({ says: "Done this week", fact: "New one on Monday" });
     /* Premium has another whenever they like, and nobody is told a plan nobody has read */
@@ -410,10 +433,33 @@ describe("the page", () => {
     for (const to of ['href="/hostile"', 'href="/interview"']) expect(page.split(to)).toHaveLength(2);
     expect(page.match(/<BossKey\b/g)).toHaveLength(1);
   });
+  /* how many times they have played is on the row that leads to them, as the rows on You say what is behind them */
+  it("says how many scores are behind the row that leads to them, as many as the Log's games side lists, and never a nought", () => {
+    const at = (day: number) => on(day).toISOString();
+    /* a boss a week, however many goes it had; every round of Hostile Q&A; every round of a game; and nothing else */
+    const rows = [
+      { lesson_id: "boss:crispr", created_at: at(2) }, { lesson_id: "boss:el-nino", created_at: at(3) }, { lesson_id: "boss:crispr", created_at: at(10) },
+      { lesson_id: HOSTILE_TAKE_ID, created_at: at(4) }, { lesson_id: HOSTILE_TAKE_ID, created_at: at(4) },
+      { lesson_id: "game:qa:qa1", created_at: at(5) }, { lesson_id: "topic:t1", created_at: at(5) }, { lesson_id: null, created_at: at(6) },
+    ];
+    expect(gamesCount(rows)).toBe(5);
+    /* not read is not none: null while it is read, and where there are none there is nothing to say */
+    expect(gamesCount(null)).toBeNull();
+    expect(gamesCount([{ lesson_id: "topic:t1", created_at: at(5) }])).toBeUndefined();
+    expect(page).toMatch(/<LinkRow href=\{GAMES_LOG_HREF\} label=\{GAMES_LOG_LABEL\} value=\{played \? String\(played\) : undefined\} \/>/);
+    const row = renderToStaticMarkup(h(LinkRow, { href: "/history?view=games", label: "Your game scores", value: "5" }));
+    expect(row).toContain('<span class="aside">5</span>');
+  });
   /* "3 rounds left" was said to somebody who could have none. */
-  it("says once, under its name, that they need an account, to somebody with none who has had theirs, and is otherwise the page that everybody has", () => {
+  it("says once, over the games it is about, that they need an account, to somebody with none who has had theirs, and is otherwise the page that everybody has", () => {
     expect(GAMES_NEED_NAME).toBe("All but the pen one need an account. It’s\u00a0free.");
     expect(page).toContain("const left = walled ? GAMES_NEED_NAME : ");
+    /* a sentence, so it is not at the end of the page's name, where a figure stands: it was two small grey lines there, and the page was 13 lower under them */
+    expect(page).toMatch(/const fact = left && !walled \? figureFirst\(left\) : null;/);
+    expect(page).toMatch(/\{walled \? <p className="games-need">\{left\}<\/p> : null\}/);
+    expect(page.indexOf('className="games-need"')).toBeGreaterThan(page.indexOf("<BossKey "));
+    expect(page.indexOf('className="games-need"')).toBeLessThan(page.indexOf('className="game-keys"'));
+    expect(readFileSync("app/look/games.css", "utf8")).toMatch(/\.games-left \{[^}]*white-space: nowrap;/);
     expect(page.match(/line=\{(?:MENU\.\w+\.line|MENU\[id\]\.line)\} href=\{wall\(/g)).toHaveLength(3);
     expect(page).toMatch(/<BossKey [^>]*href=\{wall\("\/boss"\) \?\? "\/boss"\} \/>/);
     expect(page.match(/\{NEEDS_NAME\}|\? NEEDS_NAME/g)).toHaveLength(1);

@@ -402,6 +402,10 @@ export function FirstRun() {
 
   /* ------------------------------------------------------------------ the screens */
 
+  /* The last page is a line of his own, said standing on the key. But a page that opens on an answer already given has its key come up as the page settles, and a walk from one place to another keeps that back (components/press/Walk.tsx): there he is laid out where he was, and only drawn on the key. Which it is, is settled as the page is come to, and never under a finger. */
+  const cameTo = useRef({ id, picked: false });
+  if (cameTo.current.id !== id) cameTo.current = { id, picked: start !== null };
+
   /** a question: he leans on the answers, the line has got as far as they have, and the key says what it waits for */
   const q = (say: string, reply: string | null, replies: readonly string[], step: Partial<WalkStep>): WalkStep => ({ id, at: "corner", pose: "neutral", say, reply, replies, bar: barAt(id, reply !== null), ready: reply !== null, wants: "Pick one", whole: id !== "goal", ...step });
   const said = <T extends { id: string; reply: string }>(list: readonly T[], one: string | null | undefined) => list.find((o) => o.id === one)?.reply ?? null;
@@ -444,6 +448,8 @@ export function FirstRun() {
           </Posters>
         ),
         ...(opening?.at === "stuck" || opening?.at === "offline" ? { cta: "Try again", up: opening.tries } : { cta: "Start recording", busy: opening?.at === "coming" || opening?.at === "slow" }),
+        /* the last page before the microphone: he is back, on the key, with his headphones on and his eyes on them, as he is on the recorder it opens (app/look/front.css says how big, and where on it) */
+        at: cameTo.current.picked ? "corner" : "middle", pose: "waiting",
       });
     }
   };
@@ -451,6 +457,25 @@ export function FirstRun() {
   /* its key is one object from the first press: it slides to where it is on every screen after the landing's */
   const stage = useRef<HTMLElement>(null);
   useLayoutEffect(() => { queueMicrotask(() => arriveStep(stage.current)); }, [id]);
+  /* Where he says hello he stands in front of a booth, which has all the room between his words and the key: how far down his words come on this phone is measured, and the stylesheet does the rest (app/look/front.css `.hello-booth`). */
+  useLayoutEffect(() => {
+    const flow = stage.current, room = flow?.querySelector<HTMLElement>(".walk-stage");
+    if (id !== "hello" || !flow || !room) return;
+    /* his words now, and never those of the page that is on its way out: come back to, this one is drawn a moment after that one is let go of */
+    const look = () => {
+      const words = room.querySelector<HTMLElement>(".walk-scene:not([data-out]) > .walk-says");
+      if (!words) return;
+      flow.style.setProperty("--booth-from", `${room.offsetTop + words.offsetTop + words.offsetHeight}px`);
+      flow.style.setProperty("--booth-to", `${room.offsetTop + room.offsetHeight}px`);
+    };
+    look();
+    const sized = new ResizeObserver(look), drawn = new MutationObserver(look);
+    sized.observe(room);
+    drawn.observe(room, { childList: true });
+    /* opened cold, before Lexend is in */
+    void document.fonts?.ready.then(look);
+    return () => { sized.disconnect(); drawn.disconnect(); };
+  }, [id, awake, away, stopped]);
   if (!awake || (id === "landing" && !stopped && !away)) return <Landing going={going} account={account} been={awake && way !== 1} onStart={awake ? () => { leaveAt("host", document.querySelector(".landing .demos")); leaveFoot(document.querySelector<HTMLElement>(".landing")); leave(() => { setGoing(false); go("hello"); }); } : undefined} />;
   if (away) return <Flow>{null}</Flow>;
   if (stopped) return <Shut />;
@@ -458,6 +483,8 @@ export function FirstRun() {
     <>
       <Flow ref={stage} data-wide="" data-halves="" data-going={going ? "" : undefined} data-step={id}>
         <Walk step={screen()} beat={beat} way={way} halves onNext={id === "remind" ? knockYes : next} onBack={back} />
+        {/* the booth he says hello in front of: it is there on that page and gone, without a jolt, on the next */}
+        <span className="hello-booth booth" data-dark="" aria-hidden="true"><span className="booth-rings" /></span>
       </Flow>
       {id === "start" || id === "daily" ? <AiConsentGate place="first" /> : null}
     </>

@@ -1,10 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
+import { Coming } from "@/components/press/Coming";
 import { Key } from "@/components/press/Key";
 import { Line } from "@/components/press/Line";
 import { Chevron } from "@/components/press/icons";
+import { useSecondTap } from "@/components/press/second-tap";
 import { still } from "@/components/press/still";
 import { Mini } from "@/components/record/Mini";
 import { LinkRow } from "@/components/settings/Rows";
@@ -19,11 +22,13 @@ import { isWhole, skillOf, type Life } from "@/lib/life";
 import { WHAT_IT_IS } from "@/lib/numbers";
 import { PLACE_FROM } from "@/lib/trait-readings";
 import { FIVE, JUDGED, LINE_BARS, ROW_BARS, WORTH, isCounted, placed, placesOf, practiseHref, practiseLabel, skillHue, skillLine, skillName, skillRows, type SkillKey, type SkillLine, type SkillRow } from "@/lib/trait-sheet";
+import { saidPlaces, sayToday, sayValue, skillHeld, toWorkOn } from "@/lib/you";
+import { Phrases } from "./pictures";
 import type { You } from "./useYou";
 
 /** The door to the four the coach judges, for somebody who can have them and does not: all four by name, in one row. */
 const FOUR = JUDGED.map((k, i) => (i ? skillName(k).toLowerCase() : skillName(k))).join(", ");
-/* A skill's line is in the skill's colour: on a pane the one that pane says (app/look/you.css `--on-tint`), and anywhere else the dot's. The four that Premium shows have no colour on the record, so they are ink. Grey is what cannot be had. */
+/* A skill's line is in the skill's colour: on a pane the one that pane says (app/look/you.css `--on-tint`), and anywhere else the dot's. The four that Premium shows have no colour on the record, so they are ink, on a pane of the booth's ink. Grey is what cannot be had. */
 const toneOf = (hue: SkillRow["hue"]) => (hue ? `var(--on-tint, var(--dot-${hue}))` : "var(--ink)");
 /** As many bars as a pane has room for: the same line in so many steps, the first and the last of them kept. */
 const PANE_BARS = 7;
@@ -31,6 +36,8 @@ const few = (bars: readonly number[]): readonly number[] => (bars.length <= PANE
 
 /** How it went, in one of three words, the same as on the recording itself. The one to do something about is the one that stands out, and no colour says that anybody did well: the line beside it does. */
 const Went = ({ band }: { band: Band | null }) => <span className="went" data-band={band ?? undefined}>{band ? BAND_WORD[band] : null}</span>;
+/** What a skill is, as a sentence: one that is a question has its own mark, and takes no stop after it. */
+const stopped = (what: string) => (/[.!?]$/.test(what) ? what : `${what}.`);
 
 /** Theirs have stood up once this visit, and are up from then on. */
 let stood = false;
@@ -46,36 +53,43 @@ function useStood(ready: boolean): boolean {
 
 /**
  * What am I better at, and where is it taught. The five skills are five panes side by side,
- * each in its own colour: its line, the number its last recording had, and its name under
- * it. Up is good on every line, whatever is counted (lib/trait-sheet.ts `barsOf`), so nobody
- * has to know which way is better to see how it is going; what the number is, and which way
- * is better, is one press away in a sentence, and is what a screen reader is told. The one
- * to work on has a ring of ink round it. Under them is the way to all fifteen lessons, which
- * is always here.
+ * each in its own colour: its line, the number its last recording had with its unit under it,
+ * and its name under the pane. Up is good on every line, whatever is counted
+ * (lib/trait-sheet.ts `barsOf`), so nobody has to know which way is better to see how it is
+ * going; which way is better is one press away in a sentence, and is what a screen reader is
+ * told. The ones to work on have a ring of ink round them, and the head says how many there
+ * are, in words: a ring by itself is what is chosen everywhere else in the app.
+ *
+ * Under them are two rows of one make: the way to all fifteen lessons, which is always here,
+ * and Say it better, with the one fact it has today.
  *
  * A line is a bar for each recording in the skill's colour and a dot for the ones still to
  * come, and past seven of them the whole way from the first, in as many steps. It stands up
  * out of its dots the first time they look, and is there after that.
  *
  * Before there is anything to say of them they are their names and their dots. Premium has
- * the coach's four under the lessons, as rows: a skill, what it is in plain words, its line and
- * how the last one went. Where it is for sale and they do not have it, one row names all four,
- * and where it is not nothing is said of them.
+ * the coach's four under the two rows, as four panes in the booth's ink: they have no colour
+ * on the record, and each is out of 100. Where it is for sale and they do not have it, one
+ * row names all four, and where it is not nothing is said of them.
  */
 export function Five({ you, onSale, onOpen, onLessons, onPremium }: { you: You; onSale: boolean; onOpen: (key: SkillKey) => void; onLessons: () => void; onPremium: () => void }) {
   const { rows, dayOne, premium, ways, life } = you;
   /* not before the first of them are here: a line that changed its shape would be two answers */
   const up = useStood(rows !== null && ways !== null);
   const none = life?.recordings === 0;
+  const lines = ways === "failed" ? null : ways;
+  const five = rows && !none ? skillRows(FIVE, rows, dayOne, lines) : null;
+  const four = rows && !none && premium === true ? skillRows(JUDGED, rows, dayOne, lines) : null;
+  const work = five ? toWorkOn([...five, ...(four ?? [])].filter((r) => r.band === "work").length) : null;
   return (
     <section aria-labelledby="your-five" className="mt-8" data-look={none ? "you-none" : "you-five"}>
-      <h2 id="your-five" className="section-head">Your skills</h2>
+      <div className="you-head"><h2 id="your-five" className="section-head">Your skills</h2>{work ? <span data-look="you-work">{work}</span> : null}</div>
       <div className="bento you-skills" aria-busy={rows || none || you.missing ? undefined : true}>
-        {rows && !none ? skillRows(FIVE, rows, dayOne, ways === "failed" ? null : ways).map((r) => <Pane key={r.key} row={r} up={up} onOpen={onOpen} />) : FIVE.map((key) => <PaneToCome key={key} skill={key} coming={!none} />)}
+        {five ? five.map((r) => <Pane key={r.key} row={r} up={up} onOpen={onOpen} />) : FIVE.map((key) => <PaneToCome key={key} skill={key} coming={!none} />)}
       </div>
       <div className="mt-2">
         <Lessons life={life} onOpen={onLessons} />
-        {rows && !none && premium === true ? skillRows(JUDGED, rows, dayOne, ways === "failed" ? null : ways).map((r) => <Row key={r.key} row={r} up={up} onOpen={onOpen} />) : null}
+        <Say saying={you.saying} />
         {rows && !none && premium === false && onSale ? (
           <button type="button" className="go-row" aria-haspopup="dialog" data-look="you-four" onClick={onPremium}>
             <span className="min-w-0 flex-1">Four more skills<small className="text-balance">{FOUR}</small></span>
@@ -84,6 +98,7 @@ export function Five({ you, onSale, onOpen, onLessons, onPremium }: { you: You; 
           </button>
         ) : null}
       </div>
+      {four ? <div className="bento you-skills" data-look="you-judged">{four.map((r) => <Pane key={r.key} row={r} up={up} onOpen={onOpen} />)}</div> : null}
     </section>
   );
 }
@@ -102,17 +117,42 @@ function Lessons({ life, onOpen }: { /** null is not read yet, and then there is
   );
 }
 
+/** Say it better, the second row under the five and of the lessons' own make: its picture, its name, and at its end the one fact it has: how many there are to say out loud today ("3 today", and a screen reader is told all of it), or else how many are on it. Its picture is the phrases as the line, a bar for each they say now (./pictures.tsx). What has not been read, or did not come, is dots where the fact will be. */
+function Say({ saying }: { saying: You["saying"] }) {
+  const second = useSecondTap();
+  const is = saying === null || saying === "failed" ? null : saying;
+  const today = is ? sayToday(is.saved, is.due) : 0;
+  const fact = today ? <>{today}<span className="sr-only"> to say out loud</span>{"\u00a0today"}</> : is ? sayValue(is.saved) : undefined;
+  return (
+    <Link href="/say" className="go-row you-lessons" data-look="say-door" onClick={(e) => { if (second(e)) e.preventDefault(); }}>
+      <span className="you-lessons-disc" aria-hidden="true"><Phrases bars={is ? saidPlaces(is.said, is.saved) : 0} /></span>
+      <span className="min-w-0 flex-1">Say it better</span>
+      {is ? (fact ? <span className="aside">{fact}</span> : null) : <span className="aside"><Skeleton type="" lines={[56]} /></span>}
+      <Chevron className="flex-none" />
+      <Coming />
+    </Link>
+  );
+}
+
 const Bars = ({ bars, up, hue, slots = ROW_BARS, height = 26, dot = "clamp(2px, 4cqw, 5px)" }: { bars: readonly number[]; up: boolean; hue: SkillRow["hue"]; slots?: number; height?: number; dot?: string }) => <span className="skill-bars"><Line stands bars={bars} to={up ? bars.length : 0} slots={slots} height={height} dot={dot} tone={toneOf(hue)} /></span>;
 /** a pane's: seven of them, as thick as there is room for */
-const PANE_LINE = { slots: PANE_BARS, height: 30, dot: "clamp(3px, 9cqw, 5px)" } as const;
+const PANE_LINE = { slots: PANE_BARS, height: 28, dot: "clamp(3px, 9cqw, 5px)" } as const;
 
-/** One of the five, held: its line, its number, and its name under them. What a screen reader is told is the sentence its sheet opens with, which says what the number is and which way is better, and how the last one went. */
+/**
+ * A skill, held: its line, its number with its unit under it (lib/you.ts `skillHeld`), and its name under the pane. One of
+ * the five is in its own colour, and one of the coach's four in the booth's ink. What a screen reader is told is the sentence
+ * its sheet opens with, which says what the number is and which way is better, and how the last one went; of the coach's four,
+ * what it is in plain words as well, which nothing on the pane says.
+ */
 function Pane({ row, up, onOpen }: { row: SkillRow; up: boolean; onOpen: (key: SkillKey) => void }) {
+  const held = skillHeld(row.key, row.value);
+  const says = row.hue ? (row.says ?? stopped(WHAT_IT_IS[row.key])) : `${stopped(WHAT_IT_IS[row.key])}${row.says ? ` ${row.says}` : ""}`;
   return (
-    <button type="button" className="you-skill" data-press="row" aria-haspopup="dialog" data-skill={row.key} data-work={row.band === "work" ? "" : undefined} onClick={() => onOpen(row.key)} aria-label={`${row.name}. ${row.says ?? `${WHAT_IT_IS[row.key]}.`}${row.band ? ` ${BAND_WORD[row.band]}` : ""}`}>
-      <span className="pane" data-hue={row.hue ?? undefined}>
+    <button type="button" className="you-skill" data-press="row" aria-haspopup="dialog" data-skill={row.key} data-work={row.band === "work" ? "" : undefined} onClick={() => onOpen(row.key)} aria-label={`${row.name}. ${says}${row.band ? ` ${BAND_WORD[row.band]}` : ""}`}>
+      <span className={row.hue ? "pane" : "pane booth"} data-hue={row.hue ?? undefined} data-dark={row.hue ? undefined : ""}>
         <Bars bars={few(row.bars)} up={up} hue={row.hue} {...PANE_LINE} />
-        <b className="fig" data-size="s">{row.value ?? "\u00a0"}</b>
+        <b className="fig" data-size="s" data-long={held && held.n.length > 3 ? "" : undefined}>{held?.n ?? "\u00a0"}</b>
+        <span className="cap">{held?.of ?? "\u00a0"}</span>
       </span>
       <span className="cap">{row.name}</span>
     </button>
@@ -125,22 +165,11 @@ const PaneToCome = ({ skill, coming }: { skill: SkillKey; coming: boolean }) => 
     <span className="pane" data-hue={skillHue(skill) ?? undefined}>
       <Bars bars={[]} up={false} hue={null} {...PANE_LINE} />
       <b className="fig" data-size="s">{coming ? <Skeleton type="" lines={[28]} /> : "\u00a0"}</b>
+      <span className="cap">{"\u00a0"}</span>
     </span>
     <span className="cap">{skillName(skill)}<span className="sr-only">. {WHAT_IT_IS[skill]}</span></span>
   </div>
 );
-
-/** One of the coach's four, as a row: its name, its line and how that went on one line, and under all three what it is. */
-const Said = ({ skill, bars, went }: { skill: SkillKey; bars: ReactNode; went: ReactNode }) => <span className="skill-words"><span>{skillName(skill)}</span>{bars}{went}<small>{WHAT_IT_IS[skill]}</small></span>;
-
-function Row({ row, up, onOpen }: { row: SkillRow; up: boolean; onOpen: (key: SkillKey) => void }) {
-  return (
-    <button type="button" className="go-row" aria-haspopup="dialog" data-skill={row.key} onClick={() => onOpen(row.key)} aria-label={`${row.name}. ${WHAT_IT_IS[row.key]}${row.band ? `. ${BAND_WORD[row.band]}` : ""}`}>
-      <Said skill={row.key} bars={<Bars bars={row.bars} up={up} hue={row.hue} />} went={<Went band={row.band} />} />
-      <Chevron className="flex-none" />
-    </button>
-  );
-}
 
 /**
  * One skill: its number, in a sentence that says which way is better, how the last one went,
@@ -166,7 +195,7 @@ export function SkillSheet({ skill, you, onClose }: { skill: SkillKey; you: You;
       onClose={onClose}
       foot={href ? <Key busy={going} onClick={() => { setGoing(true); router.push(href); }}>{practiseLabel(skill)}</Key> : undefined}
     >
-      <p className="text-lead text-balance">{row.says ?? `${WHAT_IT_IS[skill]}.`}</p>
+      <p className="text-lead text-balance">{row.says ?? stopped(WHAT_IT_IS[skill])}</p>
       {row.band || row.better ? <p className="skill-went">{row.band ? <Went band={row.band} /> : null}{row.better ? <span data-good="">{row.better}</span> : null}</p> : null}
       {line || (you.ways === null && rows.length > 1) ? <Climbed row={row} line={line} /> : null}
       {where ? <div className="mt-6"><p className="text-row text-balance">{where}</p><p className="text-caption text-ink-2">{PLACE_FROM}</p></div> : null}

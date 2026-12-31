@@ -2,8 +2,9 @@
 
 /**
  * A recording that did not come back with a score, and is still here: what is safe is the title, one
- * line says what becomes of it, and under it is the recording itself, which plays, with him standing on
- * the end of its line holding the plug (lib/take-outcome.ts has every word). The key is the one thing
+ * line says what becomes of it, and under it is the recording itself, which plays, in the booth it was
+ * made in (components/rep/Room.tsx `Booth`: its edges come from where the wait's stood), with him standing
+ * on that holding the plug (lib/take-outcome.ts has every word). The key is the one thing
  * that can work now. Where nothing can, there is no key: what it waits for is news, in ink, under the
  * line, and a new one is what there is to press. That is all there is on it: writing to somebody and
  * deleting it are on its sheet in the Log, and not on the page that is here to say it is safe.
@@ -18,6 +19,7 @@ import { FlowBar } from "@/components/press/Flow";
 import { Key, KeyLink } from "@/components/press/Key";
 import { Line } from "@/components/press/Line";
 import { Player, useRecording } from "@/components/press/Player";
+import { Booth } from "@/components/rep/Room";
 import { Confirm } from "@/components/ui/Confirm";
 import { UNPLUGGED } from "@/components/ui/ErrorState";
 import { News } from "@/components/ui/OnItsWay";
@@ -25,11 +27,13 @@ import { askAiConsent } from "@/lib/ai-consent";
 import { LET_IT_GO, takeClock, type TakeLink, type TakeOutcome, type TakeTap } from "@/lib/take-outcome";
 import { lineOf } from "@/lib/voice-line";
 
-export function Kept({ outcome: came, levels, seconds, audioUrl, asks = false, onLeave, leaveLabel, onTap, onLink, row, perch }: {
+export function Kept({ outcome: came, levels, seconds, audioUrl, asks = false, booth = false, onLeave, leaveLabel, onTap, onLink, row, perch }: {
   outcome: TakeOutcome;
   levels: number[];
   seconds: number;
   audioUrl: string | null;
+  /** it was made in the booth, and is still in it. In a room (Hostile Q&A's) the room is what it is in */
+  booth?: boolean;
   /** the page behind this does not ask before it lets go of one that is only here */
   asks?: boolean;
   onLeave: () => void;
@@ -67,11 +71,13 @@ export function Kept({ outcome: came, levels, seconds, audioUrl, asks = false, o
       <div className="flow-stands" data-take-outcome={outcome.cause}>
         <About title={outcome.title}>{outcome.body}</About>
         <div className="safe-room" data-gap-stage=""><span ref={perch} className="safe-him"><Demos pose={UNPLUGGED} size="100%" /></span></div>
-        <div ref={here} className="safe-line">
-          {audioUrl
-            ? <Player sound={sound} name="your recording" bars={levels.length ? levels : null} />
-            : <Line bars={lineOf(levels)} to={levels.length ? undefined : 0} height={40} dot={3.5} label={`Your recording, ${takeClock(seconds)}`} />}
-        </div>
+        <Booth on={booth} className="safe-booth">
+          <div ref={here} className="safe-line">
+            {audioUrl
+              ? <Player sound={sound} name="your recording" bars={levels.length ? levels : null} />
+              : <Line bars={lineOf(levels)} to={levels.length ? undefined : 0} height={40} dot={3.5} label={`Your recording, ${takeClock(seconds)}`} />}
+          </div>
+        </Booth>
         {tap.disabled ? <News data-take-tap="">{tap.label}</News>
           : tap.kind === "go" && tap.href
             ? <KeyLink data-take-tap="" href={tap.href} onClick={(e) => { if (!first) return; e.preventDefault(); const { href } = e.currentTarget; setAsking(() => () => { window.location.href = href; }); }}>{tap.label}</KeyLink>

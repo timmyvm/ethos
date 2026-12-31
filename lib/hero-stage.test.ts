@@ -9,7 +9,9 @@ import { describe, expect, it } from "vitest";
  * every coloured ground: the page's ground is plain on all four, a skill's
  * name is in ink, and the files that draw the tabs reach for no `tone-wash`
  * and no `tone-ink`. Since 31 Dec (#989) a skill's colour is also the pane
- * its number is held in: a flat tile, never a ground.
+ * its number is held in: a flat tile, never a ground. And each tab's one
+ * big thing stands in a booth, the same panel of ink on all four: You's is
+ * his tail's.
  */
 const root = path.resolve(__dirname, "..");
 /* Source without its comments, so a comment naming the old material
@@ -21,7 +23,7 @@ const src = (file: string) =>
     .replace(/^\s*\/\/.*$/gm, "");
 
 describe("no tab has a colour world of its own", () => {
-  it("You stands on the ground: no stage, no card, and him in no file but his own tail's, where he is only there for a moment", () => {
+  it("You stands on the plain ground: no stage of a colour of its own, no card, and him in no file but his own tail's, where he is only there for a moment", () => {
     for (const f of ["app/you/page.tsx", "components/you/Who.tsx", "components/you/Tail.tsx", "components/you/Five.tsx", "components/you/Earned.tsx"]) {
       expect(src(f), f).not.toMatch(/<HeroStage\b|<YouDemos\b|className="[^"]*\bcard\b/);
       if (f !== "components/you/Tail.tsx") expect(src(f), f).not.toMatch(/<Demos\b/);
@@ -55,16 +57,14 @@ describe("under the hero, colour is an accent", () => {
 
   it("a skill's colour on You is its pane and its line, and its name is said in ink", () => {
     const five = src("components/you/Five.tsx");
-    /* one of the five: a pane in the skill's tint, its line in the skill's colour, and its name under them */
-    expect(five).toMatch(/<span className="pane" data-hue=\{row\.hue \?\? undefined\}>/);
+    /* one of the five: a pane in the skill's tint, its line in the skill's colour, and its name under them. One of the coach's four has no colour: its pane is the booth's ink */
+    expect(five).toMatch(/<span className=\{row\.hue \? "pane" : "pane booth"\} data-hue=\{row\.hue \?\? undefined\} data-dark=\{row\.hue \? undefined : ""\}>/);
     expect(five).toMatch(/<span className="cap">\{row\.name\}<\/span>/);
     expect(five).toMatch(/tone=\{toneOf\(hue\)\}/);
     const look = readFileSync(path.join(root, "app/look/you.css"), "utf8");
     expect(look.match(/\.you-skill > \.cap \{([^}]*)\}/)?.[1]).toMatch(/color: var\(--ink\)/);
-    /* one of the coach's four, which has no colour: a row, its name in ink */
-    expect(five).toMatch(/<span className="skill-words"><span>\{skillName\(skill\)\}<\/span>/);
-    const css = readFileSync(path.join(root, "app/globals.css"), "utf8");
-    expect(css.match(/\.skill-words \{([^}]*)\}/)?.[1]).toBeTruthy();
-    expect(css.match(/\.skill-words \{([^}]*)\}/)?.[1]).not.toMatch(/color/);
+    /* and none of them is a row of grey words any more: the same thing is drawn one way on the page */
+    expect(five).not.toMatch(/skill-words/);
+    expect(readFileSync(path.join(root, "app/globals.css"), "utf8")).not.toMatch(/\.skill-words/);
   });
 });

@@ -277,17 +277,17 @@ describe("its line in the row", () => {
   it("stands on a floor, there and on the sheet, because each bar is a recording and not a voice", () => {
     expect(readFileSync("components/you/Five.tsx", "utf8").match(/<Line stands /g)).toHaveLength(2);
   });
-  it("says what it is and how it went, to somebody who cannot see it as well: a row has no number, and a pane's number is said in the sentence that says which way is better", () => {
+  it("says what it is and how it went, to somebody who cannot see it as well: a pane's number is said in the sentence that says which way is better, and one of the coach's four says what it is in plain words before it", () => {
     const five = readFileSync("components/you/Five.tsx", "utf8");
-    /* one of the coach's four, as a row */
-    expect(five).toMatch(/aria-label=\{`\$\{row\.name\}\. \$\{WHAT_IT_IS\[row\.key\]\}\$\{row\.band \? `\. \$\{BAND_WORD\[row\.band\]\}` : ""\}`\}/);
-    const row = five.slice(five.indexOf("function Row("), five.indexOf("/**", five.indexOf("function Row(")));
-    expect(row).toMatch(/<Went band=\{row\.band\} \/>/);
-    expect(row).not.toMatch(/row\.value|row\.says/);
-    /* one of the five, as a pane (31 Dec, #989: a number is held): the figure is the number its sheet states, and nobody can tell from a number which way is better, so its name to a screen reader is that sheet's own sentence, and how the last one went */
+    /* a skill, as a pane (31 Dec, #989: a number is held): the figure is the number its sheet states, with its unit under it, and nobody can tell from a number which way is better, so its name to a screen reader is that sheet's own sentence, and how the last one went */
     const pane = five.slice(five.indexOf("function Pane("), five.indexOf("const PaneToCome"));
-    expect(pane).toMatch(/<b className="fig" data-size="s">\{row\.value \?\? "\\u00a0"\}<\/b>/);
-    expect(pane).toMatch(/aria-label=\{`\$\{row\.name\}\. \$\{row\.says \?\? `\$\{WHAT_IT_IS\[row\.key\]\}\.`\}\$\{row\.band \? ` \$\{BAND_WORD\[row\.band\]\}` : ""\}`\}/);
+    expect(pane).toMatch(/<b className="fig" data-size="s" data-long=\{held && held\.n\.length > 3 \? "" : undefined\}>\{held\?\.n \?\? "\\u00a0"\}<\/b>/);
+    expect(pane).toMatch(/aria-label=\{`\$\{row\.name\}\. \$\{says\}\$\{row\.band \? ` \$\{BAND_WORD\[row\.band\]\}` : ""\}`\}/);
+    /* One of the coach's four was a row with what it is under its name. As a pane it has no room for that line, so a screen reader is told it first, and then the number in its sentence: nothing it was told is lost */
+    expect(pane).toMatch(/const says = row\.hue \? \(row\.says \?\? stopped\(WHAT_IT_IS\[row\.key\]\)\) : `\$\{stopped\(WHAT_IT_IS\[row\.key\]\)\}\$\{row\.says \? ` \$\{row\.says\}` : ""\}`;/);
+    /* and what it is ends in one mark: a question keeps its own, and takes no stop after it */
+    expect(five).toMatch(/const stopped = \(what: string\) => \(\/\[\.!\?\]\$\/\.test\(what\) \? what : `\$\{what\}\.`\);/);
+    expect(five).not.toMatch(/function Row\(/);
   });
 });
 

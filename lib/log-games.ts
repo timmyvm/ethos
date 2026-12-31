@@ -159,12 +159,18 @@ export function gamesPlayed(read: readonly GameTake[]): Played[] {
   ].sort((a, b) => time(b) - time(a));
 }
 
-/** The lowest a bar of it stands: nobody's worst is nothing. */
-const LEAST = 1 / 3;
-/** The line over the list, the oldest first: a bar each time they played, as tall as its own number is. Past as many as it has places for it is the newest of them. */
+/**
+ * How tall a bar of it stands. How it went comes first, so nothing they lost stands over anything they won:
+ * one that was won is from seven tenths of the line to all of it, and one that was not from a fifth to
+ * three fifths. Inside each, the more of what its game asks for, the taller: so the taller, the closer.
+ * Nobody's worst is nothing.
+ */
+const WON = [0.7, 1] as const, NOT_WON = [0.2, 0.6] as const;
+export const gameBar = ({ won, much }: Pick<Went, "won" | "much">): number => { const [from, to] = won ? WON : NOT_WON; return from + (to - from) * Math.min(1, Math.max(0, much)); };
+/** The line over the list, the oldest first: a bar each time they played. Past as many as it has places for it is the newest of them. */
 export function gamesLine(newestFirst: readonly Played[]): { bars: { r: Played; h: number }[]; places: number } {
   const shown = newestFirst.slice(0, LINE_MOST).reverse();
-  return { bars: shown.map((r) => ({ r, h: LEAST + (1 - LEAST) * r.much })), places: placesFor(shown.length) };
+  return { bars: shown.map((r) => ({ r, h: gameBar(r) })), places: placesFor(shown.length) };
 }
 
 /** The number over it is how many they won: "9", "won of 13 games". Where that is none it is how many there have been, because a nought is never said. */

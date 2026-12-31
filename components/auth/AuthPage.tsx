@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type AnimationEvent, type FormEvent, type ReactNode } from "react";
+import { RecordBooth } from "@/components/auth/Made";
 import { Sentences } from "@/components/auth/Sentences";
-import { Demos } from "@/components/demos/Demos";
 import { Flow, FlowBar } from "@/components/press/Flow";
 import { useKeyboardUp } from "@/lib/keyboard-up";
 
@@ -28,10 +28,10 @@ let lastTitle: string | null = null;
  *   children  the fields, 16 apart, and anything small that belongs to them
  *   foot      the key. Then what else there is, in quiet words: one thing, never two. A second
  *             way to do it goes over the key, as a `plain` one.
- *   stands    who stands on the key in all the room that is left, and goes down and comes up
- *             with it: him, listening, unless it says otherwise. Their record is `Signed`
- *             (components/auth/Made.tsx), and null is nobody. With less than 120 for it over a
- *             form there is nobody either.
+ *   stands    what has all the room that is left: their record in its booth (`RecordBooth`,
+ *             components/auth/Made.tsx), unless it says otherwise. Where something happened it is
+ *             him, on the key, and he goes down and comes up with it: a letter went, a link was
+ *             read. Null is nobody. With less than 120 for it over a form there is nothing either.
  *   by        something they should know, beside whoever stands there and over the key
  *   onSubmit  there is something to send, so the page is a <form> and its key sends it
  *
@@ -75,7 +75,7 @@ export function AuthPage({ title, line, onBack, children, foot, stands, by, busy
       </div>
       <div className="on-key fills shelf" data-over={onSubmit ? "form" : undefined} data-by={by ? "" : undefined} data-ruled={under ? "" : undefined}>
         {by ? <p className="on-key-by">{by}</p> : null}
-        <span ref={setRoom} className="on-key-him">{stands === undefined ? <Demos pose="listen" size={HIS} arrive /> : stands}</span>
+        <span ref={setRoom} className="on-key-him">{stands === undefined ? <RecordBooth /> : stands}</span>
         {foot}
       </div>
     </Flow>

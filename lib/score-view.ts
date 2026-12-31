@@ -1,8 +1,9 @@
 /**
  * What the score says, for every kind of recording there is
  * (components/result/Score.tsx). One page: the stars, the score, one line under
- * it, the recording itself, its ums and its restarts, and one thing more: a skill that
- * got better, where one did, and otherwise something that was counted and what it means.
+ * it, the recording itself, three things that were counted, each held in the colour of its
+ * skill, its ums and its restarts, and one thing more: a skill that got better, where one
+ * did, and otherwise something that was counted and what it means.
  * Each part tells the truth of the recording it is about, and there is never a made-up
  * number: with no score the stars are the big thing, and the line under them says why.
  * Nobody is told how far under anything they are, only what it is.
@@ -12,7 +13,8 @@ import { MIN_WORDS_TO_SCORE, starGoals, type FillerHit, type RepMetrics } from "
 import { heldPauseMarks } from "./pause-mark";
 import { PACE_ZONE } from "./glance";
 import type { Better } from "./result-better";
-import { slipsWord, whichUms } from "./result-ums";
+import { slipsWord, umsWord, whichUms } from "./result-ums";
+import { skillOf } from "./life";
 import type { TraitId } from "@/content/traits";
 import { SCORED_BACK } from "./allowance-copy";
 import { DAILY_GRANT } from "./metering";
@@ -20,6 +22,8 @@ import { DAILY_GRANT } from "./metering";
 export type Ink = "pink" | "blue" | "amber" | "teal" | "violet" | "ink";
 /** One thing that was counted, and what it means: "145", "words a minute", "easy to follow". */
 export interface Fact { value: string; label: string; means: string; ink: Ink }
+/** A count, held: "Fillers", "4", "ums and likes". The colour is the skill's, here as everywhere (lib/life.ts SKILLS). */
+export interface Held { hue: Exclude<Ink, "ink">; name: string; value: string; unit: string }
 
 export interface ScoreView {
   stars: number;
@@ -41,8 +45,8 @@ export interface ScoreView {
   /** a skill that got better in this one, by its own number: it stands where the fact does, and before it */
   better: Pick<Better, "title" | "line"> | null;
   fact: Fact | null;
-  /** three counts of this recording, each in its own card. Empty where there is nothing scored. */
-  cards: readonly { name: string; value: string; note: string }[];
+  /** three counts of this recording, each held in a pane of its skill's own colour: the skill, the figure, and what the figure is of. Empty where there is nothing scored. */
+  cards: readonly Held[];
   /** all of it once, for somebody who cannot see it arrive */
   told: string;
 }
@@ -171,10 +175,12 @@ export function scoreView(p: {
     p.lost ?? "",
   ].filter(Boolean).map((x) => x.replace(/\.$/, "")).join(". ");
   const pauses = heldPauseMarks(m.pauses ?? []);
+  /* a count says the words it counted: "ums" where that is all they were, "ums and likes", "filler words" (lib/life.ts fillerWord) */
+  const held = (id: "fillers" | "pace" | "pause", value: number, unit: string): Held => ({ hue: skillOf(id).hue, name: skillOf(id).name, value: String(value), unit });
   const cards = [
-    { name: "Fillers", value: String(n), note: n === 1 ? "filler" : "fillers" },
-    { name: "Pace", value: String(Math.round(m.wpm)), note: "a minute" },
-    { name: "Pauses", value: String(pauses.landed), note: "clean" },
+    held("fillers", n, umsWord(m.fillers, n)),
+    held("pace", Math.round(m.wpm), "a minute"),
+    held("pause", pauses.landed, `clean pause${pauses.landed === 1 ? "" : "s"}`),
   ];
   return { stars: m.stars, goals, rest: restGoal(m), big, under, tone, more: p.lost ?? null, earned, ums, better, fact, cards, told: `${told}.` };
 }

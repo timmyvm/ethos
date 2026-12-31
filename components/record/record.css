@@ -80,17 +80,15 @@
 /* he is leaning on it, so when it goes down he goes with it */
 .rc-him, .rc-arm { transition: transform var(--ready-ms) var(--out); }
 .rc:not([data-held]):has(.rc-disc[data-down]:not([data-turning])) :is(.rc-him, .rc-arm), .rc:has(.rc-disc[data-low]) :is(.rc-him, .rc-arm), .rc:has(.rc-disc[data-still]) :is(.rc-him, .rc-arm) { transform: translateY(4px); transition: none; }
-/* there is something over there for him to read */
 .rc-him { transition: transform 200ms var(--out); }
-.rc-deck[data-reads] .rc:not(:has(.rc-disc[data-down])) .rc-him { transform: translateY(calc(var(--u) * -4)); }
 .rc[data-duck]:has(.rc-disc[data-still]) .rc-him { transform: translateY(calc(var(--u) * 66)); transition: transform 120ms cubic-bezier(0.5, 0, 0.9, 0.6); }
 .rc[data-cutting]:not([data-duck]):has(.rc-disc[data-still]) .rc-him { transition: transform 280ms cubic-bezier(0.34, 1.5, 0.64, 1); }
 
 .rc-him { position: absolute; left: calc(var(--u) * 236); top: calc(var(--u) * -54); width: calc(var(--u) * 96); pointer-events: none; }
-/* He is at moments, never furniture (Disc.tsx `shy`). Down, he is behind the record, all of him, where nothing of him can be seen, and his paws are not on it: the microphone and the needle are the record's own and stay. He comes up at once when there is something for him; once it is over he stays for a breath, and then goes down again. */
-.rc[data-him="down"] .rc-him { translate: 0 calc(var(--u) * 120); transition: transform 200ms var(--out), translate 300ms cubic-bezier(0.5, 0, 0.85, 0.5) 1400ms; }
+/* He is no furniture, and behind a record he is too small to be a moment (Disc.tsx `shy`). Down, he is behind the record, all of him, where nothing of him can be seen, and his paws are not on it: the microphone and the needle are the record's own and stay. He is up only as he arrives with them from the page before, and then he goes down behind it at once. */
+.rc[data-him="down"] .rc-him { translate: 0 calc(var(--u) * 120); transition: transform 200ms var(--out), translate 300ms cubic-bezier(0.5, 0, 0.85, 0.5); }
 .rc[data-him="up"] .rc-him { transition: transform 200ms var(--out), translate 240ms var(--pop); }
-.rc[data-him="down"] :is(.rc-paw, .rc-him + .rc-arm) { opacity: 0; transition: opacity 80ms linear 1400ms; }
+.rc[data-him="down"] :is(.rc-paw, .rc-him + .rc-arm) { opacity: 0; transition: opacity 80ms linear; }
 .rc[data-him="up"] :is(.rc-paw, .rc-him + .rc-arm) { transition: opacity 100ms linear 150ms; }
 /* and where what it lies in is seen through for a moment (home without a word, or on the way to put a name on it), he is not behind that either */
 :root[data-crossing="back"] .rc[data-him="down"] .rc-him, .flow[data-going="record"] .rc[data-him="down"] .rc-him { opacity: 0; }
@@ -134,8 +132,8 @@
 /* its label says how many there are of how many, and turns over to what pressing it does */
 .rc-label > * { grid-area: 1 / 1; }
 .rc-label > .rc-count { gap: calc(var(--u) * 1); color: var(--paper-ink); }
-.rc-count > b { font: 700 max(25px, calc(var(--u) * 45))/1 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.005em; }
-.rc-count > small { font: 700 clamp(12px, calc(var(--u) * 16), 15px)/1.2 var(--font-lexend), system-ui, sans-serif; letter-spacing: 0; }
+.rc-count > b { font: 800 max(25px, calc(var(--u) * 45))/1 var(--font-digits), var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.005em; }
+.rc-count > small { font: 700 clamp(13px, calc(var(--u) * 16), 15px)/1.2 var(--font-lexend), system-ui, sans-serif; letter-spacing: 0; }
 .rc-count[data-none] { visibility: hidden; }
 .rc[data-cuts="over"] .rc-label > .rc-count { animation: rc-unsays 380ms linear both; }
 .rc[data-cuts="over"][data-deck="done"] .rc-label > :not(.rc-count) { animation: rc-says 380ms linear both; }
@@ -152,7 +150,7 @@
 .rc[data-held][data-deck="lit"] .rc-paper { animation: rc-turns-back 260ms linear; }
 .rc-label > .rc-whose { gap: calc(var(--u) * 1); color: var(--paper-ink); text-align: center; white-space: nowrap; animation: rc-says 260ms linear both; }
 .rc-whose > b { font: 700 max(13px, calc(var(--u) * 17.5))/1.2 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.008em; }
-.rc-whose > small { font: 400 max(12px, calc(var(--u) * 16))/1.2 var(--font-lexend), system-ui, sans-serif; letter-spacing: 0; }
+.rc-whose > small { font: 400 max(13px, calc(var(--u) * 16))/1.2 var(--font-lexend), system-ui, sans-serif; letter-spacing: 0; }
 
 .rc-paper { position: absolute; inset: 35%; border-radius: 50%; background: var(--go); }
 .rc-paper::after { content: ""; position: absolute; inset: 4.5%; border-radius: 50%; border: 1.5px solid rgb(255 255 255 / 0.42); }

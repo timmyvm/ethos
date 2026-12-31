@@ -8,13 +8,12 @@ import { flushSync } from "react-dom";
 import { useAppleSignIn } from "@/components/AppleButton";
 import { NewPasswordField, PASSWORD_HELP, PasswordField, passwordWants } from "@/components/NewPassword";
 import { TermsLine } from "@/components/TermsLine";
-import { AuthPage, HIS } from "@/components/auth/AuthPage";
+import { AuthPage } from "@/components/auth/AuthPage";
 import { Counting, Inbox } from "@/components/auth/Inbox";
 import { ItsYours } from "@/components/auth/ItsYours";
-import { Signed, theirsFrom, type Theirs } from "@/components/auth/Made";
+import { RecordBooth, theirsFrom, type Theirs } from "@/components/auth/Made";
 import { Sentences } from "@/components/auth/Sentences";
 import { Ways, WaysLine, waysWrong } from "@/components/auth/Ways";
-import { Demos } from "@/components/demos/Demos";
 import { Key, KeyLink } from "@/components/press/Key";
 import { Address } from "@/components/settings/Address";
 import { Field } from "@/components/ui/Field";
@@ -85,8 +84,8 @@ interface Sent { to: string; note: string | null; thenSignIn: boolean; resent: b
 /**
  * Signing in, and signing up (app/signin, app/signup).
  *
- * One thing on a screen. First how: Apple, Google or an email, with Demos on his
- * line, or with what they have made if they have made something. Then, only for an
+ * One thing on a screen. First how: Apple, Google or an email, with their record in
+ * its booth, signed if they have made something here. Then, only for an
  * email, what to type. Then where to look for the link. Where there is nothing to
  * choose between (another app's browser, where Google refuses; a build of ours
  * that offers neither), it opens on the typing.
@@ -373,14 +372,14 @@ export function AuthForm({ mode }: { mode: "signup" | "signin" }) {
     return <Shut onBack={leave} />;
   }
 
-  /* The question is asked, he is on the key, and everything there is to press is where it will be, down and grey. A sign-up has three different questions, so its words are still on their way. */
+  /* The question is asked, the booth is there, and everything there is to press is where it will be, down and grey. Signing in, the record is in it too: for nearly everybody it is the one that stays. A sign-up has three different questions, so its words are still on their way, and most who come to it have made a recording here: whose record it is comes with the words, and until then the booth has none. */
   if (!ready) {
     const down = <Ways apple={{ ...apple, pending: false }} google={{ ...google, pending: false }} showGoogle={showGoogle} email={{ press: () => {} }} waiting />;
     const words = waysWords("signin", null);
     return mode === "signin"
-      ? <AuthPage busy title={words.title} line={<WaysLine wrong={null}>{words.line}</WaysLine>} onBack={leave} stands={<Demos pose="hello" size={HIS} arrive />} foot={<>{down}<Key tone="quiet" disabled>Create an account</Key></>} />
+      ? <AuthPage busy title={words.title} line={<WaysLine wrong={null}>{words.line}</WaysLine>} onBack={leave} stands={<RecordBooth />} foot={<>{down}<Key tone="quiet" disabled>Create an account</Key></>} />
       : (
-        <AuthPage busy onBack={leave} stands={null} foot={<>{down}<Key tone="quiet" disabled>I already have an account</Key></>}
+        <AuthPage busy onBack={leave} stands={<RecordBooth waiting />} foot={<>{down}<Key tone="quiet" disabled>I already have an account</Key></>}
           title={<SkeletonRegion label="Create your account"><Skeleton type="under" lines={["84%"]} /></SkeletonRegion>}
           line={<Skeleton type="tip" lines={["72%"]} />}
         />
@@ -431,7 +430,7 @@ export function AuthForm({ mode }: { mode: "signup" | "signin" }) {
         title={words.title}
         line={<WaysLine wrong={waysWrong(apple, google)}>{words.line}</WaysLine>}
         onBack={leave}
-        stands={theirs ? <Signed theirs={theirs} /> : <Demos pose={mode === "signin" ? "hello" : "speak"} size={HIS} arrive />}
+        stands={<RecordBooth theirs={theirs} />}
         foot={<><Ways apple={apple} google={google} showGoogle={showGoogle} email={{ press: () => { flushSync(() => go("#email")); emailRef.current?.focus(); } }} />{door}</>}
       >
         {terms()}
@@ -472,7 +471,7 @@ export function AuthForm({ mode }: { mode: "signup" | "signin" }) {
         : picked ? PICKED_IT
         : mode === "signin" && theirs ? comesWith(theirs) : undefined}
       onBack={back}
-      stands={theirs ? <Signed theirs={theirs} /> : undefined}
+      stands={<RecordBooth theirs={theirs} />}
       by={elsewhere ? GOOGLE_ELSEWHERE : undefined}
       foot={<>
         {signingIn ? <Ways apple={apple} google={google} showGoogle={showGoogle} /> : null}

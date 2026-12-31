@@ -5,7 +5,7 @@ import { useState } from "react";
 import { TailSheet } from "@/components/demos/TailSheet";
 import { LessonsSheet } from "@/components/lessons/LessonsSheet";
 import { KeyLink } from "@/components/press/Key";
-import { LinkRow } from "@/components/settings/Rows";
+import { Chevron } from "@/components/press/icons";
 import { ErrorLine } from "@/components/ui/ErrorState";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -18,7 +18,7 @@ import { useYou } from "@/components/you/useYou";
 import { Gear, KeepIt, Name, NameSheet, Since, Unsigned, Who } from "@/components/you/Who";
 import type { Achievement } from "@/lib/achievements";
 import { practiseHref, type SkillKey } from "@/lib/trait-sheet";
-import { bestScore, coinsHeld, figSize, recordingsHeld, sayNote, sayValue, type Held } from "@/lib/you";
+import { bestScore, coinsHeld, figSize, recordingsHeld, type Held } from "@/lib/you";
 
 /** A number, held (DESIGN.md, section 5): the figure and under it what it is. One that is not known yet is dots where it will be, and never a nought. */
 const Fig = ({ of, big = false }: { /** null is not read yet */ of: Held | null; /** the one the others stand beside: as big as a figure in a pane is, but for a thousand */ big?: boolean }) => <b className="fig" data-size={big ? (of && of.n.length > 3 ? "m" : undefined) : of ? figSize(of.n) : "m"}>{of ? of.n : <Skeleton type="" lines={[big ? 72 : 40]} />}</b>;
@@ -27,17 +27,17 @@ const Fig = ({ of, big = false }: { /** null is not read yet */ of: Held | null;
 type Sheet = { is: "name" } | { is: "tail" } | { is: "lessons" } | { is: "skill"; key: SkillKey } | { is: "earned"; /** null is all of them */ one: string | null };
 
 /**
- * You. It is a mirror before it is a list: their picture and their name, and then his tail,
- * all of it, a gold stripe for every day in a row with the count set on it. Under it the
- * three numbers they have built, each held in a pane, then what they are better at, the five
- * in their own colours, and the lessons that teach it; what they have earned, as things on
- * a shelf; and the doors. Every number is on the page once, and is the one Today, the Log
- * and Settings say (lib/you.ts).
+ * You. It is a mirror before it is a list: their picture and their name, and then his tail
+ * in the page's one booth, all of it, a gold stripe for every day in a row with the count
+ * standing on it. Under it the three numbers they have built, each held in a pane, and the
+ * coins are the door to the Shop, where they are spent; then what they are better at, the
+ * five in their own colours, with the lessons that teach it and Say it better under them;
+ * and what they have earned, as things on a shelf, which is where a phone's page ends. Every
+ * number is on the page once, and is the one Today, the Log and Settings say (lib/you.ts).
  *
- * The page is the same from the first day: before anybody has talked he stands at the root
- * of the four stripes he was born with, the skills are names and dots, and there is the one
- * key that changes that. What did not load keeps its place, and one line under his tail
- * says so.
+ * The page is the same from the first day: before anybody has talked the booth says what puts
+ * the first stripe on, he is asleep in it on the one key that changes that, and the skills
+ * are names and dots. What did not load keeps its place, and one line under his tail says so.
  */
 export default function YouPage() {
   const you = useYou();
@@ -53,7 +53,6 @@ export default function YouPage() {
   const nobodys = you.guest === true && !!life && !none;
   const wayTo = (a: Achievement) => practiseHref(a.skill ?? life!.next.skill, life!, you.spine!, you.pool);
   const earned = Array.isArray(you.badges) ? you.badges : null;
-  const saying = you.saying === "failed" ? null : you.saying;
   /* their best score: not read yet is dots, and one who has no score yet has no pane for it */
   const best = you.spine ? bestScore(you.spine) : undefined;
   const made = you.spine ? recordingsHeld(you.spine) : null;
@@ -77,17 +76,17 @@ export default function YouPage() {
 
       {/* his tail, and beside it on a computer what they have built */}
       <div className="you-top">
-        <Tail run={you.tail} failed={you.nothing} onOpen={() => setSheet({ is: "tail" })} />
-        {none ? <KeyLink href="/" className="mt-4">Talk for a minute</KeyLink> : null}
+        <Tail run={you.tail} failed={you.nothing} first={none ? <KeyLink href="/">Talk for a minute</KeyLink> : null} onOpen={() => setSheet({ is: "tail" })} />
         {you.missing ? <ErrorLine className="mt-3" onRetry={you.retry}>Some of this didn’t load.</ErrorLine> : null}
 
         {/* what they have built, held: no number here is anywhere else on the page */}
         {none ? null : (
           <div className="bento you-held" data-look="you-held" data-panes={best === null ? 2 : 3}>
-            {best === null ? null : <div className="pane" data-dark=""><Fig of={best ?? null} big /><span className="cap">best score</span></div>}
+            {/* a best was earned: it is gold here as it is in the Log, the same figure for the same number */}
+            {best === null ? null : <div className="pane" data-hue="gold"><Fig of={best ?? null} big /><span className="cap">best score</span></div>}
             <div className="pane"><Fig of={made} /><span className="cap">{made?.of ?? "recordings"}</span></div>
-            {/* it is spent in the Shop, so it goes there */}
-            <Link href="/shop" className="pane" data-hue="gold" data-press="row" data-look="you-coins" aria-label={coins ? `${coins.n} ${coins.of}. Shop` : "Shop"}><Fig of={coins} /><span className="cap">{coins?.of ?? "coins"}</span></Link>
+            {/* it is spent in the Shop, so it goes there, and it is the one door to it: its corner says so, as the end of a row would */}
+            <Link href="/shop" className="pane" data-hue="gold" data-press="row" data-look="you-coins" aria-label={coins ? `${coins.n} ${coins.of}. Shop` : "Shop"}><span className="you-door" aria-hidden="true"><span>Shop</span><Chevron /></span><Fig of={coins} /><span className="cap">{coins?.of ?? "coins"}</span></Link>
           </div>
         )}
       </div>
@@ -97,12 +96,11 @@ export default function YouPage() {
         <Five you={you} onSale={money.onSale} onOpen={(key) => setSheet({ is: "skill", key })} onLessons={() => setSheet({ is: "lessons" })} onPremium={() => money.ask({ reason: "All nine skills", first: "skills" })} />
         <div>
           {none ? null : earned ? <Earned all={earned} onOpen={(a) => setSheet({ is: "earned", one: a.id })} onAll={() => setSheet({ is: "earned", one: null })} /> : <EarnedComing />}
-          <nav aria-label="More" className="mt-8" data-look="you-doors">
+          {/* the plan's row, where there is one: it draws in one of its two places (components/you/PlanPlace.tsx) */}
+          <div data-look="you-doors">
             <PlanRow money={money} at="top" />
-            <LinkRow href="/say" label="Say it better" value={saying ? sayValue(saying.saved) : null} note={saying ? sayNote(saying.saved, saying.due) : null} look="say-door" />
-            <LinkRow href="/shop" label="Shop" look="shop-door" />
             <PlanRow money={money} at="foot" />
-          </nav>
+          </div>
         </div>
       </div>
 

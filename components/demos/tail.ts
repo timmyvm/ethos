@@ -58,12 +58,19 @@ export const COILED = 12;
 const BAND = 64 / 44;
 const LEAST = 18;
 const LEAST_DAY = 3;
+/** A day and the coat after it, against how thick the tail is, wherever all of it lies at once and there is room (You, the sheet it opens, a strip): one day is a piece of gold that can be seen from across a room. Up the side of the phone on the day itself it is as it was (`side`): a dozen of them have to reach the top and no further. */
+export const DAY = 0.8;
+/** a band is this long against how thick the tail is before its pattern is said again, and each saying of it is about this long: one figure, as it is on a band of four weeks anywhere */
+const AGAIN = { past: 1.9, each: 0.94 } as const;
 
 const COAT = ["#C94C28", "#EC6438"] as const;
 const BUFF = ["#EFB27C", "#FBCFA2"] as const;
 const GOLD = ["#E89A00", "#FFC21A"] as const;
 const THREAD = ["#A86C00", "#D18F00"] as const;
 const DARK = ["var(--demos-dark-lo,#561A10)", "var(--demos-dark,#6E2518)"] as const;
+/** The edges a day's stripe has: light where it begins and a dark line at both ends. Gold on his coat is two colours of one warmth, and the edges are what lets seven days be told apart. */
+const SHINE = "#FFE38F";
+const KEYLINE = "#B03C1B";
 
 /* ------------------------------------------------------ what is on it */
 
@@ -135,11 +142,11 @@ export function through(at: readonly Pt[]): Way {
 const SIDE: Pt[] = [[105, -30], [57, -90], [49, -170], [67, -252], [81, -334], [67, -416], [47, -492], [53, -572], [71, -650], [75, -736]];
 /** The floor part is hung from him, however far from the edge he stands: how much of the way across, and y. */
 const HIP: Pt[] = [[0, -58], [0.29, -38], [0.62, -15]];
-/** `k` is his size against 186 and `cx` the middle of him; `sway` bends it, more the further along it is; `cuts` are the four weeks on it (`weave`). */
-export function side(w: number, feet: number, k: number, cx: number, sway = 0, cuts: readonly number[] = []): Shape {
+/** `k` is his size against 186 and `cx` the middle of him; `sway` bends it, more the further along it is; `cuts` are the four weeks on it (`weave`). `day` is a day and its coat at his own size: 44 on the day itself, where a dozen go up the side of the phone, and `DAY` of the tail's width in the sheet (tail-lies.ts `whole`), which is as small as its tail needs. */
+export function side(w: number, feet: number, k: number, cx: number, sway = 0, cuts: readonly number[] = [], day = 44): Shape {
   const edge = w - SIDE[0][0] * k;
   const way = through([...HIP.map(([f, y]): Pt => [cx + f * (edge - cx), feet + y * k]), ...SIDE.map(([x, y]): Pt => [w - x * k, feet + y * k])].map(([x, y], i): Pt => [x + sway * Math.max(0, i - 1) ** 2 * 0.5, y]));
-  return { way, own: 44 * k, pitch: 44 * k, stripe: 23 * k, band: 44 * BAND * k, gap: 4 * k, cuts, behind: 0, root: 66 * k, tip: 62 * k, wide: 68 * k, lift: 7 * k };
+  return { way, own: day * k, pitch: day * k, stripe: day === 44 ? 23 * k : goldOf(day * k), band: 44 * BAND * k, gap: 4 * k, cuts, behind: 0, root: 66 * k, tip: 62 * k, wide: 68 * k, lift: 7 * k };
 }
 
 /** How much of a day and its coat is gold: about half as long as they are wide, and nearly all of it once they are hairs. */
@@ -261,10 +268,10 @@ const threadOf = (s: Shape) => r1(Math.max(1.8, s.wide * 0.09));
 /** How a tail is while it is on the move: as much of it as is out, and how much of the newest band has its pattern. */
 interface Now { out?: number; woven?: number }
 
-/** Every piece of it, as many as there are days, or as far as it is `out`. */
-function pieces(s: Shape, days: number, { out = at(s, days), woven = 1 }: Now = {}): Record<Key | "out", string> {
+/** Every piece of it, as many as there are days, or as far as it is `out`. `hollow` are the days with nothing in them, which have no edge of their own to draw. */
+function pieces(s: Shape, days: number, { out = at(s, days), woven = 1 }: Now = {}, hollow: readonly number[] = []): Record<Key | "out" | "shine" | "keyline", string> {
   longer(s.way, Math.max(out, at(s, days)) + s.tip + 6);
-  const d = { coat: ribbon(s, 0, out + 1), buff: "", gold: "", fill: "", thread: "", cover: "", tip: "", out: "" };
+  const d = { coat: ribbon(s, 0, out + 1), buff: "", gold: "", fill: "", thread: "", cover: "", tip: "", out: "", shine: "", keyline: "" };
   const cut = (key: "buff" | "gold", from: number, long: number) => { if (from < out) d[key] += ribbon(s, from, Math.min(from + long, out)); };
   if (!s.behind && s.own) for (let i = 0; i < OWN; i++) cut("buff", s.root + i * s.own, goldOf(s.own) * (s.own === s.pitch ? s.stripe / goldOf(s.pitch) : 1));
   let first = 0;
@@ -273,15 +280,30 @@ function pieces(s: Shape, days: number, { out = at(s, days), woven = 1 }: Now = 
       const from = at(s, first);
       cut("gold", from, s.band);
       if (from + s.band <= out + 0.5) {
-        const drawn = patterned(i, s.band, s.wide, (u, v) => on(s, from + u, v));
-        d.fill += drawn.fill;
-        d.thread += drawn.thread;
+        /* a band that has all of a long way to itself says its pattern again and again along it, a figure at a time, and is never one figure pulled out of shape */
+        const times = s.band > s.wide * AGAIN.past ? Math.max(1, Math.round(s.band / (s.wide * AGAIN.each))) : 1;
+        const each = s.band / times;
+        for (let n = 0; n < times; n++) {
+          const drawn = patterned(i, each, s.wide, (u, v) => on(s, from + n * each + u, v));
+          d.fill += drawn.fill;
+          d.thread += drawn.thread;
+        }
         if (woven < 1 && i === s.cuts.length - 1) d.cover = ribbon(s, from + s.band * woven, from + s.band);
       }
     }
     first = to;
   });
-  for (let i = first; i < Math.ceil(days); i++) cut("gold", at(s, i), s.stripe);
+  /* every day that is a stripe of its own: its gold, a light edge where it begins and a dark line at both ends, as far as it is out */
+  const off = new Set(hollow);
+  const line = Math.max(1, Math.min(1.8, s.stripe * 0.1));
+  for (let i = first; i < Math.ceil(days); i++) {
+    const a = at(s, i);
+    cut("gold", a, s.stripe);
+    if (off.has(i) || a >= out) continue;
+    const to = Math.min(a + s.stripe, out);
+    d.keyline += ribbon(s, a - line / 2, a + line / 2) + ribbon(s, to - line / 2, to + line / 2);
+    if (s.stripe >= 9 && to - a > line) d.shine += ribbon(s, a + line / 2, Math.min(to, a + line / 2 + Math.min(3.4, s.stripe * 0.17)));
+  }
   /* his own dark end, rounded off as far past the last of it as it is long */
   d.tip = ribbon(s, out, out + s.tip - half(s, out), true);
   d.out = ribbon(s, 0, out + s.tip - half(s, out), true);
@@ -295,22 +317,22 @@ function hollowed(s: Shape, hollow: readonly number[], days: number, out: number
   return [loose.map((i) => stripeOf(s, i)).join(""), loose.map((i) => stripeOf(s, i, edge)).join("")];
 }
 
-/** The tail, as a group: all of it in shade, and then the same thing again a little up and to the left in the light, cut to its own outline. */
+/** The tail, as a group: all of it in shade, and then the same thing again a little up and to the left in the light, cut to its own outline. Over the lit side, the edges of each day's stripe: one drawing of a day wherever his tail is (You, the sheet, the day itself). */
 export function tailMarkup(s: Shape, days: number, uid: string, hollow: readonly number[] = []): string {
-  const d = pieces(s, days);
+  const d = pieces(s, days, {}, hollow);
   const thread = `fill="none" stroke-width="${threadOf(s)}" stroke-linecap="round" stroke-linejoin="round"`;
   const layer = (lit: 0 | 1, of: readonly Key[]) => of.map((k) => `<path data-t="${k}" d="${d[k]}" ${k === "thread" ? `${thread} stroke` : "fill"}="${PAINT[k][lit]}"/>`).join("");
   /* a thread has round ends, so it is cut to the outline in the shade as well */
   const plain = KEYS.filter((k) => !WOVEN.includes(k));
   const [edge, inside] = hollowed(s, hollow, days, at(s, days));
-  return `<g class="d-tail"><clipPath id="${uid}tl"><path data-t="out" d="${d.out}"/></clipPath>${layer(0, plain)}<g clip-path="url(#${uid}tl)">${layer(0, WOVEN)}<g transform="translate(${r1(-s.lift)} ${r1(-s.lift)})">${layer(1, KEYS)}</g></g>${hollow.length ? `<path data-t="edge" d="${edge}" fill="${GOLD[1]}"/><path data-t="inside" d="${inside}" fill="var(--ground)"/>` : ""}</g>`;
+  return `<g class="d-tail"><clipPath id="${uid}tl"><path data-t="out" d="${d.out}"/></clipPath>${layer(0, plain)}<g clip-path="url(#${uid}tl)">${layer(0, WOVEN)}<g transform="translate(${r1(-s.lift)} ${r1(-s.lift)})">${layer(1, KEYS)}<path data-t="shine" d="${d.shine}" fill="${SHINE}"/><path data-t="keyline" d="${d.keyline}" fill="${KEYLINE}"/></g></g>${hollow.length ? `<path data-t="edge" d="${edge}" fill="${GOLD[1]}"/><path data-t="inside" d="${inside}" fill="var(--ground)"/>` : ""}</g>`;
 }
 
 /** Move a tail that is on the page: it has bent, or some of it is not out yet, or its last four weeks are being woven. */
 export function moveTail(root: ParentNode, s: Shape, days: number, now: Now & { hollow?: readonly number[] } = {}): void {
   const { hollow = [], ...how } = now;
   const [edge, inside] = hollowed(s, hollow, days, how.out ?? at(s, days));
-  const all: Record<string, string> = { ...pieces(s, days, how), edge, inside };
+  const all: Record<string, string> = { ...pieces(s, days, how, hollow), edge, inside };
   root.querySelectorAll<SVGPathElement>("[data-t]").forEach((p) => p.setAttribute("d", all[p.dataset.t ?? ""] ?? ""));
 }
 

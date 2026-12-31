@@ -90,11 +90,11 @@ const Ink = ({ children }: { children: ReactNode }) => <S><g fill="none" stroke=
  * and is what the card may cut.
  */
 const Room = ({ children }: { children: ReactNode }) => <svg viewBox="0 0 120 120" width="100%" height="100%" aria-hidden="true">{children}</svg>;
-/** the sole of one of his shoes, up on the desk, and the end of the trouser leg behind it */
+/** The sole of one of his shoes, up on the desk, and the end of the trouser leg behind it. Its welt is the shade its heel is, a unit and a half of it: three of a dark brown was a line drawn round it, and nothing else in any of the rooms has one. */
 const Sole = ({ x, turn }: { x: number; turn: number }) => (
   <g transform={`translate(${x} 64) rotate(${turn})`}>
     <path d="M-11-36h22v20h-22z" fill="#1E275C" />
-    <path d="M0-27C9-27 14.500-19 14.500-7 14.500 2 12 8 12 14 12 23 7.500 27 0 27S-12 23-12 14C-12 8-14.500 2-14.500-7-14.500-19-9-27 0-27Z" fill="#4A2C17" />
+    <path d="M0-25C8-25 12.700-18 12.700-7 12.700 1.500 10.500 7 10.500 13.500 10.500 21.500 6.500 25.500 0 25.500S-10.500 21.500-10.500 13.500C-10.500 7-12.700 1.500-12.700-7-12.700-18-8-25 0-25Z" fill="#B27D49" />
     <path d="M0-23.500C7-23.500 11.200-17 11.200-7 11.200 1 9 6.500 9 12.500H-9C-9 6.500-11.200 1-11.200-7-11.200-17-7-23.500 0-23.500Z" fill="#D9A871" />
     <path d="M-9 15h18c0 6.200-3 9-9 9s-9-2.800-9-9z" fill="#B27D49" />
     <path d="M-6.500-17.500C-4-20 4-20 6.500-17.500 3-18.500-3-18.500-6.500-17.500Z" fill="#EAC08F" />
@@ -122,14 +122,14 @@ export const cover = {
     <path d="M41.500 41C43 33.500 48 29.300 54.500 28.600l-.300 2.300C49.500 31.600 45.800 35 44.300 41z" fill="#8A4030" />
     <path d="M35.800 43h48.400a2.200 2.200 0 0 1 0 4.400H35.800a2.200 2.200 0 0 1 0-4.400z" fill="#F2C489" />
   </Room>,
-  /** Sell me this pen: his feet are up on the desk, and the pen is on it. The desk is as wide as the square here; a card draws its own instead, from one side of it to the other (`cover-desk`, app/look/games.css). */
+  /** Sell me this pen: his feet are up on the desk, and the pen is on it. The desk is as wide as the square here, where there is no tile round it (a row of the Log). On a tile in Games there is none: his feet and the pen are on the tile's own ledge, as what is in every other room is (`cover-desk`, `cover-feet`, `cover-pen`, app/look/games.css). */
   room: <Room>
     <g className="cover-desk"><path d="M0 84h120v36H0z" fill="#33265F" /><path d="M0 84h120v3H0z" fill="#7B68C2" /></g>
     <path d="M-4 16a3 3 0 0 1 3-3h34a3 3 0 0 1 3 3v46H-4z" fill="#3F2F82" />
     <path d="M0 17h14v19H0z" fill="#9C8BE3" /><path d="M18 17h14v19H18z" fill="#AC95E6" /><path d="M0 40h14v21H0z" fill="#CC9EDE" /><path d="M18 40h14v21H18z" fill="#E3ACD4" />
     <path d="M-7 61h46v3a2 2 0 0 1-2 2H-5a2 2 0 0 1-2-2z" fill="#2F2367" />
-    <Sole x={50} turn={-9} /><Sole x={80} turn={9} />
-    <g transform="translate(98 103) rotate(-13) scale(.205)">
+    <g className="cover-feet"><Sole x={50} turn={-9} /><Sole x={80} turn={9} /></g>
+    <g className="cover-pen" transform="translate(98 103) rotate(-13) scale(.205)">
       <path d="M-196 40H214Q226 40 226 50 226 62 206 62H-150Q-196 62-196 40Z" fill="#251A4A" />
       <path d="M-244 0L-164-27V27Z" fill="#E8EDF4" /><path d="M-244 0L-164 8V27Z" fill="#B9C3D1" /><path d="M-252 0L-222-9V9Z" fill="#6D7988" />
       <path d="M-166-34H-132V34H-166Z" fill="#FFC21A" /><path d="M-166 12H-132V34H-166Z" fill="#D18F00" />

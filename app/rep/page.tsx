@@ -23,7 +23,7 @@ import { LevelKey, LevelSheet } from "@/components/rep/LevelKey";
 import { RecordKey, Topic, UnderKey } from "@/components/rep/Minute";
 import { Reading } from "@/components/rep/Reading";
 import { SelfView } from "@/components/rep/SelfView";
-import { Desk, himIn, Room, type RoomSet } from "@/components/rep/Room";
+import { Booth, himIn, Room, type RoomSet } from "@/components/rep/Room";
 import { Stage, STEPS } from "@/components/rep/Stage";
 import { Think } from "@/components/rep/Think";
 import { lieDown, pen, reached } from "@/components/rep/voice";
@@ -265,16 +265,17 @@ function RepDoor() {
   return useBrowser() ? <RepScreen /> : <Blank />;
 }
 
-/** The recorder before it knows what it is for: the key down, him on his line, and everything where a topic of the usual length will leave it, so nothing jumps as it wakes. */
+/** The recorder before it knows what it is for: the booth with the key down in it and a line nobody has said, and everything where a topic of the usual length will leave it, so nothing jumps as it wakes. How long they will be asked for is not known yet, so no clock says. */
 function Blank() {
   const row = useRef<HTMLDivElement>(null);
   return (
     <Flow>
-      <Desk on />
       <FlowBar />
       <Topic tip=" " room={["The most overrated piece of advice you have been given"]} tipRoom={["Close your mouth between sentences."]}>{" "}</Topic>
-      <Stage at="middle" pose="waiting" line={row} seconds={0} end={60} short showHim={false} />
-      <RecordKey state="off" over={null} />
+      <Booth className="rec-booth" rings>
+        <Stage at="middle" pose="waiting" line={row} seconds={0} end={60} short showHim={false} />
+        <RecordKey state="off" over={null} minute={{ seconds: 0, of: 60 }} />
+      </Booth>
       <UnderKey />
     </Flow>
   );
@@ -2553,8 +2554,6 @@ function RepScreen() {
           anywhere in the app is felt while it is there (PressRoot.tsx). */}
       <Flow data-live={live || opening ? "" : undefined} data-room={room?.game} data-dark={room ? "" : undefined}>
         <Room ref={roomEl} set={room} />
-        {/* and everything that is not a game is said over a desk of paper, whose edge is the line */}
-        {game ? null : <Desk ref={roomEl} on={!reading && !keptOne && !mic} />}
         {reading ? (
           <Reading
             key={lessonKey}
@@ -2574,7 +2573,7 @@ function RepScreen() {
             perch={perch}
           />
         ) : keptOne ? (
-          <Kept outcome={keptOne} levels={scoringWave} seconds={seconds} audioUrl={audioUrl} asks onLeave={leave} leaveLabel={backName} onTap={onTap} onLink={onLink} row={takeRow} perch={perch} />
+          <Kept outcome={keptOne} levels={scoringWave} seconds={seconds} audioUrl={audioUrl} asks booth onLeave={leave} leaveLabel={backName} onTap={onTap} onLink={onLink} row={takeRow} perch={perch} />
         ) : mic ? (
           <MicBlocked {...mic} onAgain={press} onLeave={wayOut} leaveLabel={backName} />
         ) : (
@@ -2602,48 +2601,52 @@ function RepScreen() {
               </Topic>
             )}
             {thinking ? <Think things={things} /> : null}
-            <Stage
-              /* With the camera on their own picture has his place, and he comes up beside it to cut in. */
-              at={!live ? ((lostOne && audioUrl) || thinks ? "end" : "middle") : !video ? "end" : cutIn ? "clock" : "off"}
-              big={live && !!cutIn}
-              room={thinking ? "think" : ""}
-              think={thinking ? { left: frameLeft, of: FRAME_SECONDS } : null}
-              pose={cutIn ? "speak" : thinks ? "think" : config.kind === "boss" ? "focused" : live ? "listen" : lostOne ? "think" : "waiting"}
-              talking={!!cutIn && talking}
-              him={him}
-              showHim={false}
-              level={() => meterLevel.current}
-              line={rowEl}
-              live={live}
-              seconds={live ? seconds : 0}
-              end={live ? Math.max(goal, seconds) : goal}
-              goal={prize ? goal : null}
-              mark={game?.id === "interview" && config.maxSeconds > INTERVIEW_WINDOW[0] ? INTERVIEW_WINDOW[0] : null}
-              late={live && config.maxSeconds - seconds <= LATE_S}
-              cuts={live ? firedCutIns(cutPlan).map((c) => c.at) : []}
-              self={<SelfView shown={live && video} frames={poseFrames} ring={ring} video={holdVideo} />}
-              selfShown={live && video}
-              says={live && video ? slipSays(ring) : null}
-              bare={!!room}
-              short={!!warming || (!live && !!lostOne && !!audioUrl)}
-              lift={!live && lostOne && audioUrl ? lostUnder : undefined}
-            >
-              {!live && lostOne && audioUrl ? <Lost url={audioUrl} seconds={seconds} name={lostOne.title} levels={lostWave} /> : null}
-            </Stage>
-            <RecordKey
-              keyRef={keyEl}
-              state={live ? "live" : opening ? "opening" : "ready"}
-              says={warming ? "Said it" : null}
-              kind={live ? undefined : warming ? "none" : over.kind}
-              over={live || warming ? "" : over.privacy ? <>{over.text} <Link href="/privacy" className="text-link">Privacy</Link></> : over.text}
-              onRecord={warming ? () => { saidIt(); him.current?.beat("nod"); } : press}
-              onStop={() => happens("stop")}
-              /* Only where Video can be had (#431): on an iPhone and with Lite
-                 graphics every take is Voice (#412). */
-              beside={!live && !opening && !first && !warming && poseReady === true
-                ? <CameraKey mode={captureMode} onChange={(m) => { setCaptureMode(m); writeCaptureMode(config.kind, m); }} />
-                : null}
-            />
+            {/* Everything that is not a game is said in the booth: the clock, the line, and the key with the time they were asked for round it. Its fill is what stays when the rest of this screen goes (`roomEl`, as a game's room is). */}
+            <Booth on={!game} ref={roomEl} className="rec-booth" rings>
+              <Stage
+                /* With the camera on their own picture has his place, and he comes up beside it to cut in. */
+                at={!live ? ((lostOne && audioUrl) || thinks ? "end" : "middle") : !video ? "end" : cutIn ? "clock" : "off"}
+                big={live && !!cutIn}
+                room={thinking ? "think" : ""}
+                think={thinking ? { left: frameLeft, of: FRAME_SECONDS } : null}
+                pose={cutIn ? "speak" : thinks ? "think" : config.kind === "boss" ? "focused" : live ? "listen" : lostOne ? "think" : "waiting"}
+                talking={!!cutIn && talking}
+                him={him}
+                showHim={false}
+                asks={game ? null : goal}
+                line={rowEl}
+                live={live}
+                seconds={live ? seconds : 0}
+                end={live ? Math.max(goal, seconds) : goal}
+                goal={prize ? goal : null}
+                mark={game?.id === "interview" && config.maxSeconds > INTERVIEW_WINDOW[0] ? INTERVIEW_WINDOW[0] : null}
+                late={live && config.maxSeconds - seconds <= LATE_S}
+                cuts={live ? firedCutIns(cutPlan).map((c) => c.at) : []}
+                self={<SelfView shown={live && video} frames={poseFrames} ring={ring} video={holdVideo} />}
+                selfShown={live && video}
+                says={live && video ? slipSays(ring) : null}
+                bare={!!room}
+                short={!!warming || (!live && !!lostOne && !!audioUrl)}
+                lift={!live && lostOne && audioUrl ? lostUnder : undefined}
+              >
+                {!live && lostOne && audioUrl ? <Lost url={audioUrl} seconds={seconds} name={lostOne.title} levels={lostWave} /> : null}
+              </Stage>
+              <RecordKey
+                keyRef={keyEl}
+                state={live ? "live" : opening ? "opening" : "ready"}
+                says={warming ? "Said it" : null}
+                kind={live ? undefined : warming ? "none" : over.kind}
+                over={live || warming ? "" : over.privacy ? <>{over.text} <Link href="/privacy" className="text-link">Privacy</Link></> : over.text}
+                onRecord={warming ? () => { saidIt(); him.current?.beat("nod"); } : press}
+                onStop={() => happens("stop")}
+                minute={game ? null : { seconds: live ? seconds : 0, of: goal, prize }}
+                /* Only where Video can be had (#431): on an iPhone and with Lite
+                   graphics every take is Voice (#412). */
+                beside={!live && !opening && !first && !warming && poseReady === true
+                  ? <CameraKey card={!game} mode={captureMode} onChange={(m) => { setCaptureMode(m); writeCaptureMode(config.kind, m); }} />
+                  : null}
+              />
+            </Booth>
             {/* Start over never stands where Record was (#407), and is a new key, so a double tap on Record cannot throw a take away. */}
             {live ? <UnderKey name="over" onClick={() => happens("over")}>Start over</UnderKey>
               : warming ? <UnderKey name="skip" onClick={saidIt}>Skip</UnderKey>

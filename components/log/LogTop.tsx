@@ -7,12 +7,12 @@ import { Line } from "@/components/press/Line";
 import { still } from "@/components/press/still";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { haptic } from "@/lib/haptics";
-import type { Caption, LineScale } from "@/lib/log";
+import { upSaid, type Caption, type LineScale } from "@/lib/log";
 
-/** One recording on the line: a third to the whole of its height, whether it was won, where it is a game, and whether it stands over the one before it. */
-export interface Bar { id: string; h: number; won?: boolean; up?: boolean }
-/** What a mark on the line means, said once under it: the dashes are their usual score, green went up (or was won), and their best is gold. */
-export interface Meant { mark: "usual" | "good" | "gold"; says: string; /** the figure it stands at, for somebody who cannot see where the dashes are */ at?: number }
+/** One recording on the line: how tall it stands, from nought to one, and whether it was won, where it is a game. */
+export interface Bar { id: string; h: number; won?: boolean }
+/** What a mark on the line means, said once under it: the dashes are their usual score, a green bar was won, and on the games' side the taller a bar, the closer it came. */
+export interface Meant { mark: "usual" | "good" | "tall"; says: string; /** the figure it stands at, for somebody who cannot see where the dashes are */ at?: number }
 /** What is said of the one that is chosen: its number, its day and what it was for, and what else there is to say of it. */
 export interface Told {
   number: string;
@@ -39,10 +39,14 @@ let stood = false;
  * The top of the Log, in its booth (DESIGN.md, sections 3 and 5): a score, and under it the line
  * of it all as an instrument, a bar a recording, each as tall as its score. Its inks are the
  * booth's own and none of them is orange, because all of it is read. A bar is the booth's ink at
- * rest and at full strength where it is the one the number is about; one that stands over the
- * one before it has a green cap, which is what went up; and their best is gold, in both themes.
- * A dot is one nobody has made yet. (On the games' side the ones they won are green, and the
- * number is about all of them, so none is at full strength until it is chosen.)
+ * rest and at full strength where it is the one the number is about, and their best is gold, in
+ * both themes. A dot is one nobody has made yet. (On the games' side the ones they won are green,
+ * and the number is about all of them, so none is at full strength until it is chosen.)
+ *
+ * Green is what went up, and it is one big shape: how far up they are since day 1 is a figure of
+ * its own across from the score (`caption.up`), where the way back to now is under a thumb. A
+ * green cap on every bar that stood over the one before it was fifteen specks on twenty two bars,
+ * and said again what two bars side by side already show.
  *
  * It has a scale (`scale`, lib/log.ts): three hairlines at round scores with their figures at the
  * right, their usual score as a line of dashes, the first and the last day under the floor
@@ -57,7 +61,10 @@ let stood = false;
  * Its bars are the same object as one recording's own line (components/press/Line.tsx), and they
  * stand on a floor: it is a climb, and not a voice.
  *
- * With no `line` it is still being read: a row of dots, and the bars stand up out of those.
+ * With no `line` it is still being read: a row of dots on their floor, and the bars stand up out
+ * of those. What is known without asking anybody is there already, as itself: what the number is
+ * (`caption`), and what the dashes mean (`meant`). The number, its day, and the days at the two
+ * ends of the line are dots where they will be.
  */
 export function LogTop({ number, caption, back, line, said, tell, chosen = null, onChoose, scale = null, ends = null, meant = NOTHING_MEANT, look = "log-top" }: {
   /** What stands there while nobody touches it; null until it is known. */
@@ -216,14 +223,12 @@ export function LogTop({ number, caption, back, line, said, tell, chosen = null,
   const shown = told ? told.number : number;
   const here = on < 0 ? now ?? n - 1 : on;
   const best = line?.best ?? null;
+  /* At rest, under what the number is: that it is their best, as the one thing there is to say; or else its day and what it was for, in the same small words that say it under a thumb. The best there has been has a pane of its own under the booth. */
+  const rest = caption?.news ?? (now !== null && n ? tell(now).when : null);
+  /* how far up they are since day 1, across from the score: only where that is the news, and not while one of them is in their hand */
+  const far = !picked && shown !== null && typeof caption?.up === "number" ? caption.up : null;
   /* a game that was won is green, all of it */
   const hues = useMemo(() => new Map(bars.flatMap((b, i) => (b.won ? [[i, "var(--good-ink)"] as const] : []))), [bars]);
-  /*
-   * One that stands over the one before it has a green cap, which is what went up: it is still ink, as every recording
-   * is. Written straight to the page, as which one is at full strength is: the line is the kit's, and has no word for
-   * it. Their best is gold whether it went up or not.
-   */
-  useEffect(() => { if (row.current) [...row.current.children].forEach((el, k) => el.toggleAttribute("data-higher", !!bars[k]?.up && k !== best)); }, [bars, best, up]);
   const heights = useMemo(() => bars.map((b) => b.h), [bars]);
   const drawn = useMemo(() => <Line ref={row} stands bars={heights} to={up} slots={places} hues={hues} best={best} dot="var(--bar-wide)" height="100%" />, [heights, up, places, hues, best]);
 
@@ -233,14 +238,14 @@ export function LogTop({ number, caption, back, line, said, tell, chosen = null,
       {shown === null ? (
         <div className="log-number"><Skeleton type="" lines={["1.8em"]} /></div>
       ) : (
-        <button type="button" className="log-number" data-press="number" aria-label={picked ? `${picked.number}. Back to ${back}` : [number, caption?.is, caption?.news].filter(Boolean).join(", ")} onClick={run}>
+        <button type="button" className="log-number" data-press="number" aria-label={picked ? `${picked.number}. Back to ${back}` : [number, caption?.is, far === null ? null : upSaid(far), rest].filter(Boolean).join(", ")} onClick={run}>
           <Roll text={shown} ms={told ? (past ? 60 : 90) : 260} />
-          {picked && on !== now ? <span className="log-now text-link" aria-hidden="true">{back}</span> : null}
+          {picked && on !== now ? <span className="log-now text-link" aria-hidden="true">{back}</span> : far === null ? null : <span className="log-up"><b className="fig">+{far}</b><span className="cap">since day{"\u00a0"}1</span></span>}
         </button>
       )}
       {/* two lines of it, whatever they say, so nothing under a thumb moves as it goes along */}
       <div className="log-said">
-        {picked ? <><p className="cap">{picked.when}</p><More {...picked.more} /></> : shown === null ? <Skeleton type="" lines={["62%", "44%"]} /> : <><p className="cap">{caption?.is}</p>{caption?.news ? <p className="log-news" data-tone={caption.gold ? "gold" : caption.up ? "good" : undefined}>{caption.news}</p> : null}</>}
+        {picked ? <><p className="cap">{picked.when}</p><More {...picked.more} /></> : !caption ? <Skeleton type="" lines={["62%", "44%"]} /> : <><p className="cap">{caption.is}</p>{caption.news ? <p className="log-news" data-tone={caption.gold ? "gold" : undefined}>{caption.news}</p> : rest ? <p className="cap">{rest}</p> : line ? null : <Skeleton type="" lines={["44%"]} />}</>}
       </div>
       {/* the scale stands behind the bars, and its figures beside them: neither is the line's own, so a thumb on the line has only the bars */}
       <div className="log-plot">
@@ -260,10 +265,10 @@ export function LogTop({ number, caption, back, line, said, tell, chosen = null,
           {drawn}
         </div>
       </div>
-      {/* both are there from the first frame, with nothing in them yet, so nothing under them moves when the bars come */}
-      <div className="log-ends" aria-hidden="true">{ends && n ? <><span>{ends[0]}</span>{ends[1] ? <span>{ends[1]}</span> : null}</> : null}</div>
-      <p className="log-meant" aria-hidden={meant.length && n ? undefined : true}>
-        {n ? meant.map((m) => <span key={m.mark} data-mark={m.mark}>{m.says}{m.at === undefined ? null : <span className="sr-only">, {m.at}</span>}</span>) : null}
+      {/* both are there from the first frame, so nothing under them moves when the bars come: the two days are dots until they are read, and what a mark means is known before any of it is */}
+      <div className="log-ends" aria-hidden="true">{ends && n ? <><span>{ends[0]}</span>{ends[1] ? <span>{ends[1]}</span> : null}</> : line ? null : <><Skeleton type="" lines={[40]} /><Skeleton type="" lines={[46]} /></>}</div>
+      <p className="log-meant" aria-hidden={meant.length ? undefined : true}>
+        {meant.map((m) => <span key={m.mark} data-mark={m.mark}>{m.says}{m.at === undefined ? null : <span className="sr-only">, {m.at}</span>}</span>)}
       </p>
     </section>
   );

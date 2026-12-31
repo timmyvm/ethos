@@ -7,7 +7,8 @@ import { Mirror, TURN_MS, lookOf } from "@/components/shop/Mirror";
 import { COIN_MS, Purse } from "@/components/shop/Purse";
 import { Tiles } from "@/components/shop/Tiles";
 import { still } from "@/components/press/still";
-import { ScreenHeader } from "@/components/ui/ScreenHeader";
+import { BackBar } from "@/components/ui/ScreenHeader";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { AVATAR_COPY } from "@/lib/avatar";
 import { fetchProfile, fetchRepSpine, fetchReps, fetchWholeLedger, spendCoins, updateEquippedPose } from "@/lib/client-data";
 import { syncCoins } from "@/lib/coin-sync";
@@ -20,7 +21,7 @@ import { deviceChoice } from "@/lib/picture-client";
 import { adoptAccountPose, wearPose } from "@/lib/pose-save";
 import { readPrefs, writePrefs } from "@/lib/prefs";
 import { playSound } from "@/lib/sound";
-import { ALL_OF_IT, HAD_IT, ASK_FOR, buyFailed, cameFrom, firstUp, gotWords, inShop, itemById, keyNow, lineOf, newsOf, ownedFrom, reasonFor, sellsFrom, stands, theirs, timesBought, type ShopItem } from "@/lib/shop";
+import { ALL_OF_IT, HAD_IT, ASK_FOR, SHOP, buyFailed, cameFrom, firstUp, gotWords, inShop, itemById, keyNow, lineOf, newsOf, ownedFrom, reasonFor, sellsFrom, stands, theirs, timesBought, type ShopItem } from "@/lib/shop";
 import { useOnline } from "@/lib/use-online";
 
 /** Two of them on one line where there is room, and never broken in the middle of the first. */
@@ -43,17 +44,20 @@ async function askWhatSells(): Promise<boolean | null> {
 }
 
 /**
- * The Shop, and it is a mirror: him, with whatever is pressed under it on. Trying one on
- * costs nothing, so pressing is the point of the page, and the one key under it says the
- * deed and the price, so nothing asks them again. Coins are earned by speaking, one a day,
- * and this is what they are for. What is bought to wear he then has on wherever he is
- * himself (components/demos/wear), and the same key takes it off again.
+ * The Shop, and it is a room to try things on in: him in a booth, with whatever is pressed
+ * on the shelf under it on, and its name under him in the biggest words on the page. Trying
+ * one on costs nothing, so pressing is the point of the page, and the one key at the foot
+ * says the deed and the price, so nothing asks them again. Coins are earned by speaking, one
+ * a day, and this is what they are for: their coins are in the booth's corner, and what a
+ * coin is, is said once, on the front of it. What is bought to wear he then has on wherever
+ * he is himself (components/demos/wear), and the same key takes it off again. How it looks:
+ * app/look/shop.css.
  *
  * Nothing here buys a number (lib/shop.test.ts holds it): a day off protects a day and
  * never counts as one, and a hat is a hat. Money buys none of it.
  *
  * A balance is the one number in the app that must never be guessed, because the key is
- * priced against it. Until it is read he is in the mirror as he came in, the things are under
+ * priced against it. Until it is read he is in the booth as he came in, the things are under
  * it with nothing said of what they cost, and the key is down; and where it did not come,
  * everything can still be tried on, the line says so, and the key asks for it again.
  */
@@ -195,6 +199,8 @@ export default function ShopPage() {
     if (answer !== null) {
       haptic("error");
       setBusy(false);
+      /* what it says of their coins is written on the front of the booth, so that is not saying where they came from */
+      setTold(false);
       return setWrong({ says: answer.says, again: () => void buy(item, answer.since) });
     }
     /* The coins go down one at a time and the mirror goes over as the last of them do. What the server has made of it is read once it has: read before, a day off was in its place before it was paid for, and then there were two. */
@@ -221,6 +227,8 @@ export default function ShopPage() {
   const resting = !!got?.resting && got.id === seen?.id;
   const { says, down } = keyNow({ at, online, busy, again: !!again, resting, pair: seen?.pair });
   const mine = (item: ShopItem) => !!has && item.id !== paying && theirs(item, has);
+  /* What their coins do not reach yet: the coin beside its price is only the place for one, and nothing else about it is quieter, because it can still be tried on. Not the one being paid for, whose coins are on their way down. */
+  const far = (item: ShopItem) => !!has && item.id !== paying && !theirs(item, has) && item.price > has.coins;
   const press = () => {
     if (again) return again();
     if (!seen || !at || resting) return;
@@ -231,24 +239,38 @@ export default function ShopPage() {
   /* While they are going down it still says where these came from, and not that they are spent. */
   const from = useRef("");
   if (ledger && !busy) from.current = cameFrom(ledger);
-  const line = failed ? `${readFailure("Your coins").title}. They’re safe.` : wrong?.says;
+  /* What went wrong with the thing is one sentence under its name, which stays where it is. What that says of their coins is written where every fact about coins is, on the front of the booth, and both are said at once to somebody who cannot see either. */
+  const [stopped, ...after] = !failed && wrong ? sentences(wrong.says) : [];
+  const ofCoins = after.join(" ");
+  const line = failed ? `${readFailure("Your coins").title}. They’re safe.` : stopped;
   const under = line ?? news ?? (seen ? lineOf(seen, held) : "");
-  const purse = (small: boolean) => <Purse small={small} coins={coins} failed={failed} open={told} onPress={() => setTold((t) => !t)} />;
+  /* the front of the booth: where their coins came from if they asked, else what a purchase that stopped says of them, else what a coin is */
+  const reassures = !!ofCoins && !(told && ledger);
+  const front = told && ledger ? from.current : ofCoins || "One coin for each day you speak.";
   return (
     <main className="shop" data-few={things && things.length <= 4 ? "" : undefined}>
-      <ScreenHeader title="Shop" back={{ href: "/you", label: "You" }} trailing={purse(false)} barTrailing={purse(true)} subtitle={told && ledger ? from.current : "One coin for each day you speak."} />
+      {/* On a phone the way back is in the booth's top corner and the booth is the top of the page, so its name is only said to somebody who cannot see it; on a computer it is the page's title (app/look/shop.css). */}
+      <BackBar back={{ href: "/you", label: "You" }} title="Shop" />
+      <h1 className="large-title shop-title sr-only">Shop</h1>
       <p role="status" className="sr-only">{got ? gotWords(itemById(got.id)!, held) : ""}</p>
-      {/* The mirror, what is in it and the key stay where they are, and the things go by between them where there is not room for all of it. */}
+      {/* The booth, the name under it and the key stay where they are, and the things go by between them: sideways on a phone, so he is there for every one of them. */}
       <div className="shop-try">
         <div className="mirror-room">
-          <Mirror look={look} mine={mine} held={held} turns={got?.n ?? 0} onSwap={setSeen} />
-          <h2 className="mirror-name">{seen?.name ?? "\u00a0"}</h2>
-          <p className="mirror-line" role={line ? "alert" : undefined} data-wrong={line ? "" : undefined} data-news={!line && news ? "" : undefined}>{sentences(under).map((said, i) => <Fragment key={i}>{i ? " " : ""}<span className="inline-block">{said}</span></Fragment>)}</p>
+          {/* The room he tries things on in: him on its ledge, their coins in its corner, and on the front of it every fact about coins there is to say: what one is, where theirs came from, or what a purchase that stopped left of them. */}
+          <div className="shop-booth booth" data-dark="">
+            <Mirror look={look} mine={mine} held={held} turns={got?.n ?? 0} onSwap={setSeen} />
+            <Purse coins={coins} failed={failed} open={told} onPress={() => setTold((t) => !t)} />
+            <p className="shop-front cap" data-news={reassures ? "" : undefined} aria-hidden={reassures || undefined}>{front}</p>
+          </div>
+          {/* Until their coins are read nothing is chosen, so its name and its line are on their way: dots, where the words will be. */}
+          <h2 className="mirror-name">{seen?.name ?? <Skeleton type="" lines={["54%"]} />}</h2>
+          <p className="mirror-line" role={line ? "alert" : undefined} data-wrong={line ? "" : undefined} data-news={!line && news ? "" : undefined}>{under ? sentences(under).map((said, i) => <Fragment key={i}>{i ? " " : ""}<span className="inline-block">{said}</span></Fragment>) : <Skeleton type="" lines={["38%"]} />}{ofCoins ? <span className="sr-only"> {ofCoins}</span> : null}</p>
         </div>
-        {things ? <Tiles things={things} on={known ? on : null} mine={mine} just={got?.id ?? null} onTry={tryOn} /> : null}
+        {/* Before anybody has said what is sold, the shelf is there and what is on it is not: a key for each thing there can be, down, with dots where its price will be. */}
+        {things ? <Tiles things={things} on={known ? on : null} mine={mine} far={far} just={got?.id ?? null} onTry={tryOn} /> : <div className="tiles" aria-hidden="true">{SHOP.map((i) => <span key={i.id} className="choice tile" data-waits="" data-coming=""><span className="tile-art" /><span className="tile-price"><Skeleton className="h-5 w-7" /></span></span>)}</div>}
         <div className="shop-key">
-          {/* What it has just done is said on it in green, and it is down until it can do something else. */}
-          <Key tone={resting && !busy ? "good" : at?.does === "off" && !busy ? "plain" : "go"} data-held={resting && !busy ? "" : undefined} busy={busy} disabled={down && !busy && !resting} wants={says} onClick={press} felt={at?.does === "wear" || at?.does === "off" ? "toggle" : undefined}>{says}</Key>
+          {/* What it has just done is said on it in gold, the colour of what is theirs, and it is down until it can do something else. */}
+          <Key tone={resting && !busy ? "gold" : at?.does === "off" && !busy ? "plain" : "go"} data-held={resting && !busy ? "" : undefined} busy={busy} disabled={down && !busy && !resting} wants={says} onClick={press} felt={at?.does === "wear" || at?.does === "off" ? "toggle" : undefined}>{says}</Key>
         </div>
       </div>
     </main>

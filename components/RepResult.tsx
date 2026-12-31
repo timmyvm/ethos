@@ -17,6 +17,7 @@ import { AiReport } from "@/components/AiReport";
 import { BossPoints } from "@/components/games/BossPoints";
 import { art } from "@/components/press/art";
 import { useTakeSound } from "@/components/press/Player";
+import { Dial } from "@/components/ui/Dial";
 import { FoldRows, measured, type Folds } from "@/components/result/Rows";
 import { TakeRecord, type SoundLink } from "@/components/result/TakeRecord";
 import { Words } from "@/components/result/Words";
@@ -70,25 +71,29 @@ const cameTo = (r: ResultView, p: { best: boolean; beaten: boolean; topic: ColdT
   scoreView({ metrics: r.metrics, scorable: r.scorable !== false, index: r.ethosIndex, last: r.previousIndex, best: p.best ? { past: null } : null, boss: p.topic ? { last: undefined, beaten: p.beaten } : null, trait: "fillers", capped: r.capped ? (r.day === "today" || !r.day ? true : "then") : false, plain: p.plain, kept: p.plain ? KEPT_LINE : null, day: r.day });
 
 /**
- * The top of it: the number, and the recording as a record at the right. While its words are on
- * their way (`waits`) it is drawn from what the phone has kept: what may yet be taken back by what
- * was said keeps its place and says nothing.
+ * The top of it, in a booth: the score in its dial, with its stars over it and what it is under it,
+ * and the recording as a record at the right, which plays. While its words are on their way
+ * (`waits`) it is drawn from what the phone has kept: what may yet be taken back by what was said
+ * keeps its place and says nothing. After words the support line came up for (`plain`) the score
+ * is there and nothing on the dial is lit.
  */
 export function Came({ result, topic = null, best = false, beaten = false, plain = false, waits = false, record, again = null }: { result: ResultView; topic?: ColdTopic | null; best?: boolean; beaten?: boolean; plain?: boolean; waits?: boolean; record: ReactNode; /** the same one again, where it was too short to score */ again?: ReactNode }) {
   const view = cameTo(result, { best, beaten, topic, plain });
   const { big } = view;
   const short = result.scorable === false && !plain, stars = big.kind === "stars" ? 24 : 20;
   return (
-    <div className="take-top" data-came="">
-      <div className="min-w-0">
-        {view.stars ? <div className="stars" role="img" aria-label={`${view.stars} of 3 stars`} style={{ gap: big.kind === "stars" ? 8 : undefined, visibility: waits ? "hidden" : undefined } as CSSProperties}>{view.goals.map((g, i) => <span key={g} style={{ width: stars }}>{i < view.stars ? art.star : art.slot}</span>)}</div> : null}
-        {big.kind === "none" ? <h2 className="take-says">{curly(short ? view.under : big.title)}</h2> : big.kind === "score" ? <p className="huge" data-long={String(big.value).length > 3 ? "" : undefined}>{big.value}</p> : null}
-        {short ? null : <p className="take-under">{curly(view.under)}</p>}
-        {view.earned ? <p className="take-earned" style={waits ? { visibility: "hidden" } : undefined}>{view.earned}</p> : null}
-        {view.more ? <p className="take-under">{curly(view.more)}</p> : null}
-        {short ? again : null}
+    <div className="take-booth booth" data-dark="">
+      <div className="take-top" data-came="">
+        <div className="min-w-0">
+          {view.stars ? <div className="stars" role="img" aria-label={`${view.stars} of 3 stars`} style={{ gap: big.kind === "stars" ? 8 : undefined, visibility: waits ? "hidden" : undefined } as CSSProperties}>{view.goals.map((g, i) => <span key={g} style={{ width: stars }}>{i < view.stars ? art.star : art.slot}</span>)}</div> : null}
+          {big.kind === "none" ? <h2 className="take-says">{curly(short ? view.under : big.title)}</h2> : big.kind === "score" ? <Dial value={plain ? null : big.value} size={148}><b className="huge" data-long={String(big.value).length > 3 ? "" : undefined}>{big.value}</b></Dial> : null}
+          {short ? null : <p className="take-under">{curly(view.under)}</p>}
+          {view.earned ? <p className="take-earned" style={waits ? { visibility: "hidden" } : undefined}>{view.earned}</p> : null}
+          {view.more ? <p className="take-under">{curly(view.more)}</p> : null}
+          {short ? again : null}
+        </div>
+        {record}
       </div>
-      {record}
     </div>
   );
 }

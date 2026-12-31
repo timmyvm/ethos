@@ -16,7 +16,7 @@ import { beatenBosses } from "@/lib/boss-fight";
 import { limit } from "@/lib/entitlement";
 import { forgetProfile, heldMark, restoreHeld } from "@/lib/held";
 import { heldGrooves, keepGrooves } from "@/lib/kept-grooves";
-import { isOnRecord, type Said } from "@/lib/life";
+import type { Said } from "@/lib/life";
 import { readable } from "@/lib/load";
 import { bestRecording, logLine, logList, logSum } from "@/lib/log";
 import { LANDED_EVENT, type Landing } from "@/lib/rep-outbox";
@@ -104,18 +104,11 @@ export function useLog() {
   const list = useMemo(() => logList<LogRep>(spine ?? [], whole, cutoff), [spine, whole, cutoff]);
   const line = useMemo(() => logLine(spine ?? []), [spine]);
   const best = useMemo(() => bestRecording(spine ?? [])?.id ?? null, [spine]);
-  /* what the line is held against, and the three numbers under it: from every recording there is, as the line is, so the page says one thing once */
+  /* what the line is held against, and the numbers held under it: from every recording there is, as the line is, so the page says one thing once */
   const usual = useMemo(() => yourLine(spine ?? []), [spine]);
   const sum = useMemo(() => (now ? logSum(spine ?? [], now) : null), [spine, now]);
   const beaten = useMemo(() => beatenBosses(spine ?? []), [spine]);
   const said = useMemo(() => new Map<string, Said>([...kept, ...whole].map((r) => [r.id, r])), [kept, whole]);
-  const order = useMemo(() => new Map((spine ?? []).filter(isOnRecord).map((r, i) => [r.id, i])), [spine]);
-  /* The newest three the free plan's days hold back: they are theirs, and it is what is behind that row. */
-  const held = useMemo(() => {
-    if (!list.hidden) return [];
-    const listed = new Set([...list.rows, ...(list.first ? [list.first] : [])].map((r) => r.id));
-    return (spine ?? []).filter((r) => isOnRecord(r) && !listed.has(r.id)).slice(-3).flatMap((r) => said.get(r.id) ?? []);
-  }, [spine, list, said]);
 
   return {
     /** nothing to draw yet, and still asking */
@@ -132,7 +125,7 @@ export function useLog() {
     whole: whole.length > 0,
     /** every recording the account holds, the oldest first: the month marks all of them, whatever the plan opens */
     every: spine ?? NOBODY,
-    list, line, best, usual, sum, beaten, said, order, held, landed,
+    list, line, best, usual, sum, beaten, said, landed,
   };
 }
 /** Never seen: there is no list before there is a clock. */

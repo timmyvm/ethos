@@ -41,6 +41,25 @@ export function bestScore(all: readonly { ethos_index: number | null }[]): Held 
 /** How big a figure beside the first of them is drawn: four places and more step down, so 1,366 stands in the same pane 22 did. */
 export const figSize = (n: string): "m" | "s" => (n.length > 3 ? "s" : "m");
 
+/* -------------------------------------------------------------- the skills */
+
+/** the three that are counted by the minute, and how fast somebody talks, which is words a minute */
+const BY_THE_MINUTE: readonly string[] = ["fillers", "pause", "repairs", "pace"];
+/**
+ * A skill's number as it stands on its pane: the figure, and under it its unit, in the words
+ * its sheet says it in (lib/trait-sheet.ts `saysOf`). So many "a min"; of every hundred words
+ * so many "% new"; and one of the coach's four is "of 100". A number never stands without what
+ * it is a number of (COPY-RULES.md, the ledger). `value` is as lib/trait-sheet.ts prints it,
+ * and null where no recording has one: then there is no figure, and no unit either.
+ */
+export function skillHeld(key: string, value: string | null): Held | null {
+  if (value === null) return null;
+  if (key === "range") return { n: value.replace(/%$/, ""), of: "%\u00a0new" };
+  return { n: value, of: BY_THE_MINUTE.includes(key) ? "a\u00a0min" : "of\u00a0100" };
+}
+/** How many of them the last recording left to work on, said once at the head of them: the ring round a pane is the mark these words point to. Nothing where there is none. */
+export const toWorkOn = (n: number): string | null => (n > 0 ? `${n} to work on` : null);
+
 /* ---------------------------------------------------------------- his tail */
 
 /** On it: how many days it is, and the most it has been, or that this is the most. With none on it, what puts the first one on. */
@@ -70,10 +89,17 @@ export function wonOn(iso: string, now: Date = new Date()): string {
   return d.toLocaleDateString(undefined, { day: "numeric", month: "short", ...(d.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) });
 }
 
-/* --------------------------------------------------------- the rows at the foot */
+/* ------------------------------------------------- the rows under the skills */
 
-/** Say it better's row: how many phrases are on it, and nothing while there are none. */
+/** How many phrases are on Say it better's list, and nothing while there are none. */
 export const sayValue = (saved: number): string | undefined => (saved ? many(saved, "phrase") : undefined);
-/** and under it, what there is to say today, or, before there is anything on it, what it is */
-export const sayNote = (saved: number, due: number): string | null => (saved === 0 ? "Better words for what you said" : due > 0 ? `${due} to say out loud today` : null);
+/** The one fact at the right end of its row is how many there are to say out loud today ("3 today"), and where there are none, how many are on it (`sayValue`). This is the first: nought is none today. */
+export const sayToday = (saved: number, due: number): number => (saved && due > 0 ? due : 0);
+/** Its picture is the phrases as the line, as long as a skill's line is in its pane: of seven places, how many are a bar (one they say now), the rest dots. One said is a bar, and until all are said one is still a dot. */
+export const SAY_PLACES = 7;
+export function saidPlaces(said: number, of: number): number {
+  if (!of || !said) return 0;
+  return said >= of ? SAY_PLACES : Math.min(SAY_PLACES - 1, Math.max(1, Math.round((said / of) * SAY_PLACES)));
+}
+/** What the Shop's purse says they have (components/shop/Purse.tsx). */
 export const coinsValue = (n: number): string => (n ? many(n, "coin") : "No coins");

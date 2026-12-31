@@ -6,6 +6,9 @@
  * every groove on it is a recording of theirs, in the colour of the skill it was
  * for (lib/life.ts), and a full one goes gold. A finger can turn it, as on Today.
  *
+ * It stands in a booth, the one it stands in on Today, in the very same place: this page is what
+ * Today becomes, so going home nothing moves (scripts/check-carry.mjs).
+ *
  * Its label says how many there are. Where what was won has a picture of its own (a badge, a
  * game's last level, a lesson) the label turns over, and that is the other side of it.
  *
@@ -92,15 +95,17 @@ export function Groove({ go, under = null, ...as }: {
     <>
       {/* the words are in their place before they are said, so the record never moves when they come. It is where it is on Today, which is what this becomes (app/globals.css, .over-record). */}
       <div data-groove="" className="over-record flex flex-col" style={{ padding: `${TOP} var(--gutter) 0` }}>
-        <div ref={line} className="flex-1">
-          <div key={cut ? "in" : "out"} className={cut ? "rise" : ""} aria-hidden={!cut || undefined} style={{ paddingTop: "min(14px, 1.6cqh)", visibility: cut ? undefined : "hidden" }}>
+        <div ref={line} className="over-words flex-1">
+          <div key={cut ? "in" : "out"} className={cut ? "rise" : ""} aria-hidden={!cut || undefined} style={{ visibility: cut ? undefined : "hidden" }}>
             <h1 ref={head} tabIndex={-1} className="under" style={{ outline: "none" }}>{curly(note.title)}</h1>
             <p className="tip" style={{ marginTop: 6, textWrap: "balance" }}>{curly(note.line)}</p>
             {coins ? <p className="flex items-center" style={{ gap: 7, marginTop: 8, font: "700 16px/22px var(--font-lexend)", color: "var(--gold-ink)" }}><Coin size={20} />{coins}</p> : null}
           </div>
         </div>
       </div>
-      <div className="rc-deck" data-gap-stage="">
+      {/* the booth Today's record stands in, in the same place: going home, nothing moves (app/look/result.css, app/look/today.css) */}
+      <div className="rc-deck booth" data-dark="" data-gap-stage="">
+        <span className="booth-rings" aria-hidden="true" />
         <Disc grooves={grooves} gold={golds} cutting from={line} turns={cut} label={`Your record, with recording ${recordings} on it`} onCut={isOn}>
           {/* a `b`, straight on the label: it goes along to Today with the record and is what the label there turns over from (components/press/carry.ts) */}
           <b className="cut-label" data-over={over && other ? "" : undefined}>

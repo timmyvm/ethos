@@ -109,20 +109,47 @@ const TALK = "Talk";
 /** A phone can open its mic in thirty milliseconds, so the second half of a double tap on Record is a press on Stop. Nobody has anything to stop this soon. And one on "Said it" is a press on Record, before they have seen what they are to talk about. */
 const JUST_ON_MS = 500;
 
+/** How many ticks the time they were asked for is drawn in, and how far round the key they go: a dial's sweep (components/ui/Dial.tsx), open at the foot, where the key's lip is. */
+const TICKS = 60, SWEEP = 270;
+/** How far each is turned from the top, in degrees. One upright tick, turned: no sine is taken, so the server and every phone write the same figures. */
+const TURNS = Array.from({ length: TICKS }, (_, i) => -SWEEP / 2 + (i * SWEEP) / (TICKS - 1));
+
+/**
+ * The time they were asked for, as a gauge round the key: sixty ticks, and for a minute one
+ * lights each second. It is an instrument and never a road: nothing is on it to get to, it
+ * only says how much of what was asked has been said. Before anybody talks none is lit. The
+ * tick at what was asked is green as it lights, and where they may go on past it every tick
+ * after that is green over the ones they have, from the first again: what is over is theirs
+ * as well. Whoever cannot see it has the clock.
+ */
+function MinuteRing({ live, seconds, of, prize = false }: { live: boolean; seconds: number; of: number; prize?: boolean }) {
+  const each = Math.max(of, 1) / TICKS;
+  const lit = live ? Math.min(TICKS, Math.floor(seconds / each)) : 0;
+  const past = live && prize && seconds > of ? Math.min(TICKS, Math.floor((seconds - of) / each)) : 0;
+  return (
+    <svg className="rec-ring" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
+      {/* from just outside the key to the edge of a box of 200, in which the key is 145 across */}
+      {TURNS.map((turn, i) => <line key={i} x1="100" y1="4.5" x2="100" y2="17" transform={`rotate(${turn} 100 100)`} data-on={i < lit ? "" : undefined} data-there={prize && (i < past || (i === TICKS - 1 && lit === TICKS)) ? "" : undefined} />)}
+    </svg>
+  );
+}
+
 /**
  * The key, and the one line over it. Record and Stop are the same key in the same
  * place: it goes down to start, latches half way while it is listening and is the
  * only red key there is. While the phone is being asked for its mic it stays down.
  */
-export function RecordKey({ state, over, kind, beside, says, stops = "Stop and score this recording", onRecord, onStop, keyRef }: {
+export function RecordKey({ state, over, kind, beside, minute, says, stops = "Stop and score this recording", onRecord, onStop, keyRef }: {
   /** `off` is before the page has woken up: it is down and grey, and comes up when it can be pressed */
   state: "off" | "ready" | "opening" | "live";
   /** Only what is news: a red key with a square on it needs no words. Empty, its line is kept, so nothing moves. */
   over: ReactNode;
   /** which of the lines it is (lib/rep-screen.ts `overRecord`) */
   kind?: string;
-  /** a second, small key at the end of its row: the camera */
+  /** a second, small key: the camera. In a game's room it is at the end of this row; in the booth it is in the booth's top right corner (app/look/recorder.css) */
   beside?: ReactNode;
+  /** In the booth: how long they have talked and how long they were asked to, in seconds, as the ring of ticks round the key; `prize` where they may go on past it. With it there is no light round Stop: the ring and the line say the mic is open. */
+  minute?: { seconds: number; of: number; prize?: boolean } | null;
   /** it is not the mic yet, and does what it says: the sentence before the topic has been said */
   says?: string | null;
   /** what Stop is called, where it does something else with it */
@@ -144,7 +171,8 @@ export function RecordKey({ state, over, kind, beside, says, stops = "Stop and s
   return (
     <div style={{ flex: "none", padding: "0 var(--gutter)" }}>
       <p className="over" data-record-cue="" data-kind={kind}><span>{over}</span></p>
-      <div className="relative">
+      <div className="relative rec-row">
+        {minute ? <MinuteRing live={live} {...minute} /> : null}
         <button
           ref={keyRef}
           type="button"
@@ -158,7 +186,7 @@ export function RecordKey({ state, over, kind, beside, says, stops = "Stop and s
           data-record={says ? "words" : live ? "stop" : "start"}
           onClick={press}
         >
-          <span className="halo" />
+          {minute ? null : <span className="halo" />}
           <Mic />
           <span className="rec-talk" aria-hidden="true">{TALK}</span>
           <span className="square" />
@@ -173,11 +201,11 @@ export function RecordKey({ state, over, kind, beside, says, stops = "Stop and s
   );
 }
 
-/** What is under it: quiet words for a way back (Start over while they talk, Skip where there is something to skip), a small white key for a way further in (Think first), and nothing where the cross is the only way out. A new key each time, so the second half of a double tap on Talk never lands on it; and it is no wider than its words, because a thumb on its way to Stop is just above it. With nothing to say its place is kept. */
+/** What is under it: quiet words for a way back (Start over while they talk, Skip where there is something to skip), a small paper key for a way further in (Think first), and nothing where the cross is the only way out. Start over costs them the recording, so its words are red (DESIGN.md, section 2). A new key each time, so the second half of a double tap on Talk never lands on it; and it is no wider than its words, because a thumb on its way to Stop is just above it. With nothing to say its place is kept. */
 export function UnderKey({ name, on, plain = false, children, onClick }: { name?: string; /** the colour of its words, where it is another kind of door */ on?: string; /** it is a way further in, so it is a key and looks like one */ plain?: boolean; children?: ReactNode; onClick?: () => void }) {
   return (
     <div style={{ flex: "none", padding: "min(16px, 1.8cqh) var(--gutter) calc(6px + var(--safe-b))" }}>
-      {name ? <div key={name} className="rise under-key"><Key data-under={name} tone={plain ? "plain" : "quiet"} size={plain ? "s" : undefined} style={{ ...(on ? { "--on": on } : null), ...(name === "over" || name === "skip" ? { width: "fit-content", margin: "0 auto", padding: "0 12px" } : null) } as CSSProperties} onClick={onClick}>{children}</Key></div> : <div style={{ height: 44 }} />}
+      {name ? <div key={name} className="rise under-key"><Key data-under={name} tone={plain ? "plain" : "quiet"} size={plain ? "s" : undefined} danger={name === "over"} style={{ ...(on ? { "--on": on } : null), ...(name === "over" || name === "skip" ? { width: "fit-content", margin: "0 auto", padding: "0 12px" } : null) } as CSSProperties} onClick={onClick}>{children}</Key></div> : <div style={{ height: 44 }} />}
     </div>
   );
 }

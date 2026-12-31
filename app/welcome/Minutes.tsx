@@ -16,16 +16,14 @@
  * motion asked for they are simply there.
  */
 
-import { useEffect, useMemo, useRef, type CSSProperties } from "react";
+import { useEffect, useRef, type CSSProperties } from "react";
+import { FullRecord } from "@/components/auth/FullRecord";
 import { RollNumber } from "@/components/premium/RollNumber";
 import { still } from "@/components/press/still";
 import type { TraitId } from "@/content/traits";
 import type { Daily } from "@/lib/daily-goal";
-import { CUT } from "@/lib/groove";
 import { haptic } from "@/lib/haptics";
-import { PER_RECORD, R, lay, line, marks, swing } from "@/lib/record";
 import { useRovingRadio } from "@/lib/use-roving-radio";
-import { aRecord } from "@/lib/welcome-record";
 import { inThreeMonths } from "@/lib/welcome-steps";
 
 const EACH = [1, 2, 3] as const;
@@ -70,7 +68,7 @@ function Records({ minutes, skill, now }: { minutes: Daily | null; skill: TraitI
           return <i key={k} className="record-gold" data-out={k <= gold ? "" : undefined} style={{ "--k": k, "--after": `${Math.max(0, turn) * APART_MS}ms` } as CSSProperties}><Gold /></i>;
         })}
         <span className="record-front">
-          <Vinyl skill={skill} />
+          <FullRecord skill={skill} />
           <span className="record-label">{all ? <><b><RollNumber text={String(all)} value={all} /></b><span>minutes<br />{by}</span></> : null}</span>
         </span>
       </div>
@@ -86,18 +84,3 @@ const Gold = () => (
     {[94.6, 92, 89.4].map((r) => <circle key={r} cx="100" cy="100" r={r} stroke="#eda900" strokeWidth="1" />)}
   </svg>
 );
-
-/** The one in front, full, in its five colours. */
-function Vinyl({ skill }: { skill: TraitId }) {
-  const cut = useMemo(() => aRecord(skill), [skill]);
-  const places = lay(PER_RECORD).at;
-  return (
-    <svg viewBox={`${200 - R.vinyl} ${200 - R.vinyl} ${R.vinyl * 2} ${R.vinyl * 2}`} aria-hidden="true" fill="none">
-      <circle cx="200" cy="200" r={R.vinyl} fill="#2a2523" />
-      {cut.map((g, i) => {
-        const { r, wide } = places[i], { at } = swing(r);
-        return <g key={i}><path d={line(g, r, at)} stroke={CUT[g.hue]} strokeWidth={wide} /><path d={marks(g, r, at)} stroke="#fff" strokeWidth="1.9" /></g>;
-      })}
-    </svg>
-  );
-}

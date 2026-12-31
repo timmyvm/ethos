@@ -28,8 +28,9 @@ const Label = ({ letter }: { letter: string | null }) => (
     <circle cx="50" cy="50" r="50" fill="#2a2523" />
     <circle cx="50" cy="50" r="45.5" fill="#2a2523" />
     <circle cx="50" cy="50" r="38" fill="none" stroke="#6a615c" strokeWidth="1.6" />
-    <circle cx="50" cy="50" r="31" fill="var(--sleeve)" />
-    {letter ? <text x="50" y="50" dy="0.355em" textAnchor="middle" fill="#2a2523" style={{ font: "700 44px var(--font-lexend), system-ui, sans-serif", letterSpacing: "-0.012em" }}>{letter}</text> : <circle cx="50" cy="50" r="6" fill="#2a2523" />}
+    {/* the label is a record's own, the same paper in both themes: filled with the page's grey it was the disc's own colour in the dark, and the letter on it could not be seen */}
+    <circle cx="50" cy="50" r="31" fill="var(--paper)" />
+    {letter ? <text x="50" y="50" dy="0.355em" textAnchor="middle" fill="var(--paper-ink)" style={{ font: "700 44px var(--font-lexend), system-ui, sans-serif", letterSpacing: "-0.012em" }}>{letter}</text> : <circle cx="50" cy="50" r="6" fill="var(--paper-ink)" />}
   </svg>
 );
 

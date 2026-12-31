@@ -8,8 +8,8 @@ import { Coming } from "@/components/press/Coming";
 import { inSentence, type ColdTopic } from "@/lib/cold-topics";
 import { askFit, askTurned, BOSS_GO, BOSS_HERE, BOSS_WENT, bossSays, figureFirst, type BossWeek } from "@/lib/games-menu";
 
-/** What it was last time shows on his face: he leans on this week's from behind and means it, and once he is taken he is up on it, sat down laughing, or with his arms folded. */
-const HIS: Record<Exclude<BossWeek, null>, DemosPose> = { open: "focused", beaten: "beaten", standing: "smug", done: "neutral" };
+/** What it was last time shows on his face: he leans on this week's from behind and means it, and once he is taken he is up on it, sat down laughing, or with his arms folded. Where nobody can say how it went he is asleep on it: resting till Monday, which is all there is to say (he stood there wide-eyed, and it meant nothing). */
+const HIS: Record<Exclude<BossWeek, null>, DemosPose> = { open: "focused", beaten: "beaten", standing: "smug", done: "asleep" };
 
 /**
  * This week's boss, as the poster of Games: a room in ink, what he asks in big words at its
@@ -22,10 +22,13 @@ const HIS: Record<Exclude<BossWeek, null>, DemosPose> = { open: "focused", beate
  * goes down with the key.
  *
  * Once the week's is done there is nothing left to press for, so it says how that went and
- * the orange goes: the key is paper. One they beat is gold until Monday. It still opens: how
- * it went is behind it, and on Premium another.
+ * the orange goes: the key is paper. One they beat is gold until Monday, and its key is the
+ * gold's own paper. It still opens: how it went is behind it, and on Premium another.
+ *
+ * The key does not change its width when what is read arrives: the score to beat keeps its
+ * place beside it while the recordings are read, until it is known whether there is one.
  */
-export function BossKey({ topic, week, last, premium, arrive, href = "/boss" }: {
+export function BossKey({ topic, week, last, premium, arrive, all = false, waits = false, href = "/boss" }: {
   /** null until the device's clock is read: a server does not know the week */
   topic: ColdTopic | null;
   /** null while the recordings are read */
@@ -36,10 +39,14 @@ export function BossKey({ topic, week, last, premium, arrive, href = "/boss" }: 
   premium: boolean | null;
   /** he has just turned up with a new one */
   arrive: boolean;
+  /** beaten, and by every one of his points: a win on the score alone never says they were all there */
+  all?: boolean;
+  /** the recordings are still being read, so nobody knows yet if there is a score to beat: its place is kept. Not once the read has failed: nothing is coming */
+  waits?: boolean;
   /** where it leads, for somebody who has to sign before the next one (lib/games-wall.ts) */
   href?: string;
 }) {
-  const { says: plain, fact } = bossSays(week, { asks: topic ? `Explain ${inSentence(topic.title)}` : "A new topic", last, premium });
+  const { says: plain, fact } = bossSays(week, { asks: topic ? `Explain ${inSentence(topic.title)}` : "A new topic", last, premium, all });
   /* a word longer than the column beside him may turn where a dictionary turns it, so it is not said small */
   const says = askTurned(plain);
   const done = week !== null && week !== "open";
@@ -59,13 +66,14 @@ export function BossKey({ topic, week, last, premium, arrive, href = "/boss" }: 
       <Link href={href} className="boss-face" data-tone={week === "beaten" ? "gold" : done ? "plain" : "go"} data-press="row" data-haptic={done && week !== "beaten" ? "tap" : "primary"} onClick={(e) => { if (href === "/boss" && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) leaveAt("him", e.currentTarget.parentElement?.querySelector(".demos")); }}>
         <span className="boss-says" data-dark="">
           <span className="cap">{BOSS_HERE}</span>
-          {/* a server does not know the week, so the line keeps its place and says nothing yet */}
+          {/* A server does not know the week, so the line keeps its place and says nothing yet. Not rows of dots: Games is there at once when it is opened cold, with nothing on it that waits (scripts/check-held.mjs holds it to that), and the phone says the week before it is first drawn. */}
           <span className="boss-ask" data-fit={askFit(says)} style={{ visibility: topic ? undefined : "hidden" }}>{says}</span>
           {beat && !beat.figure ? <span className="pk-fact cap">{beat.is}</span> : null}
         </span>
         {/* the front of the room, a step darker under its ledge: the key is on it, and his paw is over its edge */}
         <span className="boss-band" data-dark="">
-          {beat?.figure ? <span className="pk-fact boss-beat"><b className="fig" data-size="s">{beat.figure}</b> <span className="cap">{beat.is}</span></span> : null}
+          {/* the score to beat, as big as any figure the app holds; its place is kept while nobody knows if there is one, so the key beside it is as wide when it comes */}
+          {beat?.figure ? <span className="pk-fact boss-beat"><b className="fig">{beat.figure}</b> <span className="cap">{beat.is}</span></span> : waits ? <span className="boss-beat" aria-hidden="true" /> : null}
           <span className="key boss-go" data-tone={done ? "plain" : "go"} data-press-ok="the poster round it is the link, so a press anywhere on the poster presses this key">{done ? BOSS_WENT : BOSS_GO}<Coming /></span>
           {done ? null : <Paw />}
         </span>

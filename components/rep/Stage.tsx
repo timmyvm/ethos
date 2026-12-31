@@ -1,19 +1,23 @@
 "use client";
 
 /**
- * The line across the page, and him on it. It is the whole picture of the recorder.
+ * The line across the page. It is the whole picture of the recorder.
  *
- * Before anybody has talked it is a row of dots, as long as the time they have, and he stands
- * in the middle of it with his eyes on them. As the microphone opens he walks along it to its
- * right end and shuts his eyes, the clock comes up where he is not, and the first dot stands
- * up. So nobody has to be told whether it is on. When he cuts in he is as big again as he was.
+ * Before anybody has talked it is a row of dots, as long as the time they have, and over its
+ * left end stands that time, big and quiet (`asks`): never a clock at nothing. As the
+ * microphone opens the same figures light and count up, what was asked for stands small beside
+ * them, and the first dot stands up. So nobody has to be told whether it is on.
  *
- * The line never moves: it is the floor, and all the rest happens on it. What stands up under
- * his feet lifts him, so nothing they have said is ever hidden behind him, and where he cut in
- * the line keeps the print of his paw.
+ * On the recorder it stands in the booth (components/rep/Room.tsx `Booth`) and he is not on it
+ * (`showHim`). Where he is (a phrase said aloud, app/say/test) he stands in the middle of it,
+ * walks to its right end as the microphone opens, and what stands up under his feet lifts him,
+ * so nothing they have said is ever hidden behind him; where he cut in the line keeps the
+ * print of his paw.
  *
- * How big each thing is is a share of the room between the words and the key (app/globals.css,
- * `.stage`), so a long topic on a small phone makes him smaller and never pushes the key.
+ * The line never moves: it is the floor, and all the rest happens on it. How big each thing is
+ * is a share of the room between the words and the key (app/globals.css, `.stage`; in the
+ * booth, app/look/recorder.css), so a long topic on a small phone makes it smaller and never
+ * pushes the key.
  */
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref, type RefObject } from "react";
@@ -21,7 +25,6 @@ import { Demos, type DemosHandle, type DemosPose } from "@/components/demos/Demo
 import { Goes } from "@/components/hostile/moves";
 import { boxOf, type Box } from "@/components/press/carry";
 import { Line, SLOTS } from "@/components/press/Line";
-import { StudioMeter } from "@/components/rep/StudioMeter";
 import { clock } from "@/lib/rep-screen";
 
 /** Where he is on it: in the middle, at its right end, where the clock is (their own picture has his place), or not here at all. */
@@ -60,7 +63,7 @@ const moves = (at: string) => (el: HTMLElement, from: Box, was: string) => (was.
 /** The line, where the room it is in has changed: it goes there under his feet. */
 const goesToo = (el: HTMLElement, from: Box) => { const to = boxOf(el); if (to.height) el.animate([{ transformOrigin: "0 0", transform: `translateY(${from.top - to.top}px) scaleY(${from.height / to.height})` }, { transformOrigin: "0 0", transform: "none" }], { duration: POP_MS, easing: GOES }); };
 
-export function Stage({ at, big = false, pose, talking = false, him, line, live = false, seconds, end, goal = null, mark = null, late = false, cuts = [], self, selfShown = false, says = null, short = false, said, lift, room = "", bare = false, showHim = true, level, think = null, className = "", ref, children }: {
+export function Stage({ at, big = false, pose, talking = false, him, line, live = false, seconds, end, goal = null, asks = null, mark = null, late = false, cuts = [], self, selfShown = false, says = null, short = false, said, lift, room = "", bare = false, showHim = true, think = null, className = "", ref, children }: {
   at: OnLine;
   /** he has something to say, and is as big as he was before they began */
   big?: boolean;
@@ -74,6 +77,8 @@ export function Stage({ at, big = false, pose, talking = false, him, line, live 
   end: number;
   /** what they were asked for, where they may go on past it. Reached, the clock and the bars up to it are what they have earned. */
   goal?: number | null;
+  /** how long they are asked to talk, in seconds, where the stage says so: before anybody talks it is what the clock stands at, in quiet ink, and while they do it stands small beside the count */
+  asks?: number | null;
   /** the second from which to finish, where that is asked for: the dots after it say so */
   mark?: number | null;
   /** the last of the time there is */
@@ -99,8 +104,6 @@ export function Stage({ at, big = false, pose, talking = false, him, line, live 
   bare?: boolean;
   /** false on the recorder and the wait: the prompt, the waveform and the clock own the stage */
   showHim?: boolean;
-  /** the mic level, 0 to 1, while a take is open */
-  level?: () => number;
   className?: string;
   ref?: Ref<HTMLDivElement>;
   /** in the line's place, or over it */
@@ -113,22 +116,16 @@ export function Stage({ at, big = false, pose, talking = false, him, line, live 
   const place = bare || !showHim ? null : here ?? last;
   return (
     <div ref={ref} className={`minute stage ${className}`} data-bare={bare ? "" : undefined} data-stage="" data-gap-stage="" data-at={place ?? "off"} data-big={big ? "" : undefined} data-on={live ? "" : undefined} data-self={selfShown ? "" : undefined} data-plays={lift === undefined ? undefined : ""} data-thinks={think ? "" : undefined}>
-      {/* in a room the clock is something that stands in it, and this one is only heard */}
-      {!bare && !said && !think ? <StudioMeter live={live} level={level} says={live ? undefined : "Ready when you are"} /> : null}
-      {live ? <p key="live" className={bare ? "sr-only" : "clock"} data-clock="" data-on="" data-there={there ? "" : undefined} data-late={late ? "" : undefined} data-away={at === "clock" ? "" : undefined} role="timer">{clock(seconds)}</p>
-        : think?.left ? <p key="think" className="clock" data-on="" role="timer" aria-label={`${think.left} seconds to think`}>{clock(think.left)}</p> : null}
+      {/* In a room the clock is something that stands in it, and this one is only heard. It is one clock whatever it says, so nothing comes or goes when they press Talk: the time they have, then the time they have had. Only the count has `data-clock`: whoever reads the page for how long they have talked reads nothing before they have. */}
+      {live ? <p key="clock" className={bare ? "sr-only" : "clock"} data-clock="" data-on="" data-there={there ? "" : undefined} data-late={late ? "" : undefined} data-away={place === "clock" ? "" : undefined} data-goal={!bare && asks ? clock(asks) : undefined} role="timer">{clock(seconds)}</p>
+        : think?.left ? <p key="clock" className="clock" data-on="" role="timer" aria-label={`${think.left} seconds to think`}>{clock(think.left)}</p>
+        : asks && !bare && !said && !short ? <p key="clock" className="clock" aria-hidden="true">{clock(asks)}</p> : null}
       {children && !said ? children : (
         <Goes at={room} className="stage-line" how={goesToo}>
           {said ? <Line key="said" ref={line} bars={said.bars} to={said.to} gold={said.gold} label={said.label} height="100%" /> : <Line key="line" ref={line} bars={[]} to={think ? Math.ceil((think.left / think.of) * SLOTS) : 0} live={live} mark={mark && end > 0 ? mark / end : undefined} height="100%" />}
           {cuts.map((t) => <Print key={t} at={t / Math.max(1, end)} />)}
           {said ? children : null}
         </Goes>
-      )}
-      {short || bare || think ? null : (
-        <div className="ends stage-ends" aria-hidden="true">
-          {mark && mark < end ? <span style={{ left: `${(mark / end) * 100}%` }}>{clock(mark)}</span> : null}
-          {there ? <span style={{ left: `${(goal / Math.max(goal, end)) * 100}%`, translate: "-100%" }}>{clock(goal)}</span> : <span style={{ right: 0 }}>{clock(end)}</span>}
-        </div>
       )}
       {place ? <Him key={place === "clock" ? "clock" : "him"} at={place} room={room} big={big} pose={pose} talking={talking} him={him} line={line} live={live} said={said?.bars} lift={lift} out={!here} /> : null}
       {self ? <div className="stage-self" data-shown={selfShown ? "" : undefined}>{self}{says ? <b key={says} className="stage-says land"><span>{says}</span></b> : null}</div> : null}

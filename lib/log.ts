@@ -6,7 +6,7 @@
  * about (`recordingTopic`, the title of its row), the skill it practised
  * (`recordingTrait`) or what else it was made for (`madeFor`), the line at the top of
  * the Log (`logLine`), the scale it is read against (`lineScale`), what stands under its
- * number (`logCaption`) and the three numbers held under it (`logSum`), the best there
+ * number (`logCaption`) and the numbers held under it (`logSum`), the best there
  * has been (`bestRecording`), the list and its months (`logList`, `byMonth`) and a day
  * in words (`dayWords`, `shortDay`).
  * Nothing here decides what a number means: every bar is a recording, and every
@@ -19,6 +19,7 @@ import { pathItemById } from "@/content/path";
 import type { Pool } from "@/content/portfolio";
 import { TRAIT, type TraitId } from "@/content/traits";
 import { COLD_TOPICS } from "./cold-topics";
+import { dayKey } from "./days";
 import { DRILLS } from "./drills";
 import { gameOfLessonId, questionById } from "./games";
 import { isDaily } from "./home";
@@ -265,6 +266,8 @@ export interface LogLine<T> {
 }
 
 interface Numbered { id: string; created_at: string; lesson_id: string | null; ethos_index: number | null; mode?: string | null }
+/** Their last score is the one that is on Today (lib/home.ts `isDaily`): a topic's or a lesson's, and where there is none of those, the newest there is. `scored` is the oldest first, and has one in it. */
+const theLast = <T extends { lesson_id?: string | null; mode?: string | null }>(scored: readonly T[]): T => scored.filter(isDaily).at(-1) ?? scored[scored.length - 1];
 /** The middle one of a few, which is one of them and not a sum about them: so every bar has a day, and can be opened. */
 const middle = <T extends Numbered>(some: readonly T[]): T => [...some].sort((a, b) => a.ethos_index! - b.ethos_index!)[(some.length - 1) >> 1];
 
@@ -282,7 +285,7 @@ const middle = <T extends Numbered>(some: readonly T[]): T => [...some].sort((a,
 export function logLine<T extends Numbered>(oldestFirst: readonly T[]): LogLine<T> | null {
   const scored = oldestFirst.filter((r) => r.ethos_index !== null);
   if (scored.length === 0) return null;
-  const best = bestRecording(oldestFirst), newest = scored.filter(isDaily).at(-1) ?? scored[scored.length - 1];
+  const best = bestRecording(oldestFirst), newest = theLast(scored);
   const rows = shareOut(scored, LINE_MOST).map((some) => some.find((r) => r === best) ?? some.find((r) => r === newest) ?? middle(some));
   const n = rows.map((r) => r.ethos_index!);
   const [low, high] = [Math.min(...n), Math.max(...n)];
@@ -339,45 +342,66 @@ export function lineScale(bars: readonly { n: number }[], usual: number | null =
   return { lines: lines.map((v) => ({ v, at: at(v) })).filter((l) => !theirs || Math.abs(l.at - theirs.at) >= APART), usual: theirs };
 }
 
-/** Which bars stand over the one before them: those are the ones that went up, and the only ones that are green. */
-export const wentUp = (bars: readonly { n: number }[]): boolean[] => bars.map((b, i) => i > 0 && b.n > bars[i - 1].n);
-
 /**
- * The three numbers held under the line: their best and its day, the average of every score and how
- * many that is, and how many recordings they have made this week, which begins on Monday as the month
- * under it does. From every recording the account holds, as the line is, so nothing here can disagree
- * with it. Null under two scores: a best of one is only the number, and that is said over the line
- * already.
+ * The numbers held under the line: their best score and its day, day 1's score and its day, and how many
+ * recordings they have made this week, which begins on Monday as the month under it does. From every
+ * recording the account holds, as the line is, so nothing here can disagree with it. Null under two scores:
+ * a best of one is only the number, and that is said over the line already.
+ *
+ * No figure stands twice over the month. The score over the line is their last (`theLast`), so a pane
+ * never holds that one again:
+ *
+ *  - `best` is their best, in the gold of what is earned. Where the score over the line is the best, it is
+ *    the best there was before it (`old`), and where that was day 1's it is left to day 1's pane.
+ *  - `first` is the first score there was, which is what "since day 1" is counted from. It is not held
+ *    where it is their best (that pane has it) or the same figure as the one over the line. `dayOne` is
+ *    whether it was made on the day of their first recording: a first score made later is called that.
  *
  * A nought is never said (as on the games' side, lib/log-games.ts `gamesCaption`): in a week with
  * nothing in it yet, `made` is this month's, then this year's, then all there are.
  */
-export interface LogSum { best: { score: number; at: string }; average: { score: number; of: number }; made: { n: number; when: "this week" | "this month" | "this year" | "so far" } }
-export function logSum<T extends { created_at: string; ethos_index: number | null; scorable?: boolean | null }>(oldestFirst: readonly T[], now: Date): LogSum | null {
-  const best = bestRecording(oldestFirst);
-  if (!best) return null;
-  const scores = oldestFirst.flatMap((r) => (r.ethos_index === null ? [] : [r.ethos_index]));
-  const on = oldestFirst.filter(isOnRecord).map((r) => new Date(r.created_at).getTime());
+export interface LogSum { best: { score: number; at: string; old: boolean } | null; first: { score: number; at: string; dayOne: boolean } | null; made: { n: number; when: "this week" | "this month" | "this year" | "so far" } }
+export function logSum<T extends { created_at: string; ethos_index: number | null; scorable?: boolean | null; lesson_id?: string | null; mode?: string | null }>(oldestFirst: readonly T[], now: Date): LogSum | null {
+  const top = bestRecording(oldestFirst);
+  if (!top) return null;
+  const scored = oldestFirst.filter((r) => r.ethos_index !== null);
+  const last = theLast(scored), over = last.ethos_index as number, day1 = scored[0];
+  /* what the gold pane holds: their best, or the best there was before the one that is over the line, the first to get that far where two did */
+  const isNew = top === last, peak = isNew ? scored.filter((r) => r !== last).reduce((a, b) => ((b.ethos_index as number) > (a.ethos_index as number) ? b : a)) : top;
+  const best = peak.ethos_index === over || (isNew && peak === day1) ? null : { score: peak.ethos_index as number, at: peak.created_at, old: isNew };
+  const on = oldestFirst.filter(isOnRecord);
+  const first = day1.ethos_index === over || (!isNew && peak === day1) ? null : { score: day1.ethos_index as number, at: day1.created_at, dayOne: dayKey(new Date(day1.created_at)) === dayKey(new Date((on[0] ?? day1).created_at)) };
+  const made = on.map((r) => new Date(r.created_at).getTime());
   const [y, m, d] = [now.getFullYear(), now.getMonth(), now.getDate()];
-  const since = (from: Date) => on.filter((t) => t >= from.getTime()).length;
-  const made = ([["this week", new Date(y, m, d - ((now.getDay() + 6) % 7))], ["this month", new Date(y, m, 1)], ["this year", new Date(y, 0, 1)]] as const).map(([when, from]) => ({ n: since(from), when })).find((p) => p.n > 0) ?? { n: on.length, when: "so far" as const };
-  return { best: { score: best.ethos_index as number, at: best.created_at }, average: { score: Math.round(mean(scores)), of: scores.length }, made };
+  const since = (from: Date) => made.filter((t) => t >= from.getTime()).length;
+  const when = ([["this week", new Date(y, m, d - ((now.getDay() + 6) % 7))], ["this month", new Date(y, m, 1)], ["this year", new Date(y, 0, 1)]] as const).map(([when, from]) => ({ n: since(from), when })).find((p) => p.n > 0) ?? { n: made.length, when: "so far" as const };
+  return { best, first, made: when };
 }
 
-/** What stands under a number: what it is, and on the line under that the one thing there is to say about it, in gold where it is the best there has been and in green where it only says how far up they are. */
-export interface Caption { is: string; news: string | null; gold?: boolean; up?: boolean }
+/**
+ * What stands under a number: what it is, and under that the one thing there is to say about it, in gold where it is
+ * the best there has been. `up` is how far up they are since day 1: it is a figure of its own beside the score, in the
+ * green of what went up (components/log/LogTop.tsx). It is a sentence only aloud (`upSaid`), and under the most a
+ * score can be, which has no room beside it.
+ */
+export interface Caption { is: string; news: string | null; gold?: boolean; up?: number }
 /**
  * What stands under their score, and how far they have come. Where they are further from
  * their best than from day 1, the line under it has a cliff in it that anybody can see, and
- * good news over that is worth nothing. So their best is said, which is true of the picture,
- * is something to go for, and tells nobody off.
+ * good news over that is worth nothing: so nothing is said of how far up they are, and never
+ * that they are down. Their best has a pane of its own under the line (`logSum`), so it is not
+ * said here as well; what stands in its place is the day of this score and what it was for,
+ * which whoever draws it knows (components/log/LogTop.tsx).
  */
 export function logCaption({ first, last, top }: Pick<LogLine<unknown>, "first" | "last" | "top">): Caption {
   if (top === null) return { is: "your first score, out of 1000", news: "This is the one to beat" };
-  const is = "your last score, out of 1000", up = `${last - first} since day\u00a01`;
-  if (last === top) return { is, news: last > first ? `Your best, up ${up}` : "That’s your best", gold: true };
-  return last > first && last - first >= top - last ? { is, news: `Up ${up}`, up: true } : { is, news: `Your best is ${top}` };
+  const is = "your last score, out of 1000";
+  /* a score of four places has no room beside it for a second figure, so there how far up they are is said in the sentence, as it was */
+  if (last === top) return last <= first ? { is, news: "That’s your best", gold: true } : last > 999 ? { is, news: `Your best, ${upSaid(last - first)}`, gold: true } : { is, news: "Your best", gold: true, up: last - first };
+  return last > first && last - first >= top - last ? { is, news: null, up: last - first } : { is, news: null };
 }
+/** How far up they are, for somebody who cannot see the figure: "up 51 since day 1". */
+export function upSaid(by: number): string { return `up ${by} since day\u00a01`; }
 
 /** All of it in one line, for somebody who cannot see it. */
 export function lineSaid({ bars, of, first, last, top }: LogLine<unknown>): string {

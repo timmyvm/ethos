@@ -23,7 +23,7 @@ import { PutYourName } from "@/components/account/PutYourName";
 import { BossRound } from "@/components/games/BossRound";
 import type { PaywallAsk } from "@/components/Paywall";
 import { PresenceCard } from "@/components/PresenceCard";
-import { arriveStep, crossTo, leaveStep, type Stays } from "@/components/press/carry";
+import { arriveStep, crossTo, leaveFoot, leaveStep, type Stays } from "@/components/press/carry";
 import { Flow, Foot, Go, TOP } from "@/components/press/Flow";
 import { Key } from "@/components/press/Key";
 import { hushFloor } from "@/components/press/playing";
@@ -380,7 +380,7 @@ export function Results(p: ResultsProps) {
   const [step, setStep] = useState<Step>(() => sitting(facts)[0]);
   const [beat, setBeat] = useState<Exclude<Beat, Step> | null>(null);
   /** what is here is going, all but this, which the next screen has as well (components/press/carry.ts) */
-  const [going, setGoing] = useState<Stays | null>(null);
+  const [going, setGoing] = useState<Stays | "" | null>(null);
   const flow = useRef<HTMLElement>(null);
   /** what the key that was pressed is waiting for */
   const [waiting, setWaiting] = useState<"record" | "owed" | null>(null);
@@ -390,20 +390,20 @@ export function Results(p: ResultsProps) {
   useEffect(() => () => window.clearTimeout(timer.current), []);
   /** Nothing of theirs sounds, and nothing is about to: between two of their ums there is no sound to stop, only the next one on its way. */
   const quiet = () => { ums.stop(); hushFloor(); };
-  /** What is here goes, and then `next`. The key stays down through it. */
-  const turn = (next: () => void, stays: Stays = "him") => {
+  /** What is here goes, and then `next`. The key stays down through it. He stays as well where the next screen has him on it (`stays`), and walks there; where it has not, he goes with the rest of this one. */
+  const turn = (next: () => void, stays: Stays | null = "him") => {
     quiet();
     silenceAll();
     if (still()) return next();
-    leaveStep(flow.current, stays);
-    setGoing(stays);
+    if (stays) leaveStep(flow.current, stays); else leaveFoot(flow.current);
+    setGoing(stays ?? "");
     timer.current = window.setTimeout(() => { next(); setGoing(null); }, GOES_MS);
   };
   /** All that was counted comes up over this one. The recording goes on if it is sounding, because its words light there as they are said and its record stops it. The ums going by do not, and nor does the one without its um: nothing there could stop them. */
   const pull = (at: "top" | "said") => { ums.stop(); if (take.ref.current?.paused !== false) hushFloor(); setSheet(at); };
   const on = beat ?? step;
-  /** The next of them. He is there on every one, and a record with their name going on it is the one they have just been shown, where they were shown one. */
-  const show = (b: Beat) => turn(() => { setOffers((b === "groove" ? sendBest : b === "stripe" ? sendTail : null) !== null); if (isStep(b)) { setStep(b); setBeat(null); } else setBeat(b); }, b === "name" && on === "groove" ? "record" : "him");
+  /** The next of them. He is at moments now, and not on every one: from the score, where he leans over the booth from behind it, and from what he heard, where he is not, nothing of him goes on to the next. A record with their name going on it is the one they have just been shown, where they were shown one. */
+  const show = (b: Beat) => turn(() => { setOffers((b === "groove" ? sendBest : b === "stripe" ? sendTail : null) !== null); if (isStep(b)) { setStep(b); setBeat(null); } else setBeat(b); }, b === "name" && on === "groove" ? "record" : on === "score" || on === "heard" || b === "heard" ? null : "him");
   /* Every piece of the next one has measured itself by the time this runs, and none of it has been painted. */
   useLayoutEffect(() => { queueMicrotask(() => arriveStep(flow.current)); }, [on]);
   /* Whether it won anything is only known once the recordings before it have been read. Until then something may have, and when that is what comes next the key waits a moment for them. */
@@ -532,9 +532,16 @@ export function Results(p: ResultsProps) {
     lost: lost ? (scorable ? micLostLine(lost) : micLostSaid(lost)) : null,
     plain: heavy,
   });
-  /* under what they usually get, and a long way under it or with one star: nobody laughs at that */
-  const behind = result.ethosIndex === null ? 0 : ((boss ? p.bossBefore : line) ?? 0) - result.ethosIndex;
-  const rough = behind > 0 && (metrics.stars < 2 || behind >= 50);
+  /* What the dial holds it against: their usual as it stood before this one (the last boss's, for a boss), and the best there was before it, of everything that has a score. A read that has not landed is not there. */
+  const heldAgainst = boss ? (typeof p.bossBefore === "number" ? p.bossBefore : null) : line;
+  const bestBefore = useMemo(() => spineNow.reduce<number | null>((top, r) => (r.id === result.repId || r.ethos_index === null || (top !== null && top >= r.ethos_index) ? top : r.ethos_index), null), [spineNow, result.repId]);
+  /* Whether anything went up in this one: a best, a boss beaten, a score over what it is held against, or a star more than the recording before it had. He is on the score only then, and never after words like those. */
+  const lastStars = useMemo(() => {
+    if (repCountBefore === 0) return 0;
+    const before = (repsNow.length ? repsNow : (heldReps() ?? [])).filter((r) => r.id !== result.repId);
+    return before.length ? before.reduce((a, b) => (b.created_at > a.created_at ? b : a)).stars : null;
+  }, [repCountBefore, repsNow, result.repId]);
+  const rose = scorable && !heavy && (bossWon || (!!best && result.ethosIndex !== null) || (result.ethosIndex !== null && heldAgainst !== null && result.ethosIndex > heldAgainst) || (lastStars !== null && metrics.stars > lastStars));
 
   /* what it lands on is what it says */
   const lands: Lands = !note || way.line ? "groove" : note.turned?.kind === "lesson" ? (note.turned.better ? "lesson" : "groove") : note.turned ? ({ badge: "badge", game: "mastered" } as const)[note.turned.kind] : bossWon ? "boss" : "groove";
@@ -605,7 +612,7 @@ export function Results(p: ResultsProps) {
           : p.support ? <div key="hush" className="flex-1" />
           : <Score key="score" view={view} bars={bars} places={heavy ? NONE : places} quiets={quiets} clips={clips} take={take} ums={ums} said={said} gold={p.gold} seconds={metrics.durationS} reads={scorable && !heavy && !facts.round} plain={heavy} name={name}
               win={heavy ? { stars: 0 } : { stars: scorable ? metrics.stars : 0, best: scorable && !!best }}
-              pose={heavy ? "neutral" : !scorable ? "think" : result.ethosIndex === null || rough ? "neutral" : "pleased"}
+              rose={rose} usual={heavy ? null : heldAgainst} best={heavy ? null : bestBefore}
               busy={!!waiting} go={goes}
               under={heavy ? null : !scorable ? alone : <Under><Door key="door" data-glance-door="" aria-haspopup="dialog" onClick={() => pull("top")}>{sheetName(result.ethosIndex)}</Door>{aside}</Under>} />}
       </Flow>

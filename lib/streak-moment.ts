@@ -320,6 +320,42 @@ export function stripeSay(m: Pick<StreakMomentView, "to" | "pastRun" | "bridged"
   return m.back ? "Good to have you back.\nThat gold stripe’s yours." : streakCheer(m.to);
 }
 
+/**
+ * The mark a run is on its way to: a week, two weeks, four (which his tail weaves into a band, components/demos/tail.ts), and
+ * then each band after that. The page draws the stretch to that one mark and no other (components/StreakMoment.tsx): it is a
+ * meter, and never a map of stops. On the day a mark is reached the stretch is the one it fills.
+ */
+const MARKS = [7, 14, FOUR_WEEKS] as const;
+export function nextMark(days: number): { /** the last day of the stretch before this one */ from: number; mark: number } {
+  let from = 0;
+  for (const mark of MARKS) { if (days <= mark) return { from, mark }; from = mark; }
+  const bands = Math.ceil(days / FOUR_WEEKS);
+  return { from: (bands - 1) * FOUR_WEEKS, mark: bands * FOUR_WEEKS };
+}
+
+/** A day of the stretch: one they talked on, one something else covered (a stripe that is only its gold edge, as on his tail), or one still to come. */
+export type StretchDay = "spoken" | "saved" | "to";
+/**
+ * The stretch to the next mark, a day at a time from its first, as his tail has them. `out` is how many of the days that count
+ * are out: yesterday's, until today's stripe comes. A day that was saved is on it and is not counted, so a stretch with one in it
+ * is a day longer than the days it takes.
+ */
+export function stretchTo(m: Pick<StreakMomentView, "to" | "tail">, out: number = m.to): { mark: number; days: StretchDay[]; /** which of them is today's, or -1 */ today: number } {
+  const { from, mark } = nextMark(m.to);
+  const hollow = new Set(m.tail.hollow);
+  const days: StretchDay[] = [];
+  let n = 0, today = -1;
+  for (let i = 0; i < m.tail.all; i++) {
+    if (hollow.has(i)) { if (n >= from) days.push("saved"); continue; }
+    n += 1;
+    if (n <= from) continue;
+    if (n === m.to) today = days.length;
+    days.push(n <= out ? "spoken" : "to");
+  }
+  for (let k = Math.max(n, from) + 1; k <= mark; k++) days.push("to");
+  return { mark, days, today };
+}
+
 /** When the stripe comes out: long enough after the screen for the tail it is about to grow to have been seen. */
 const STRIPE_AT = 1115;
 /** On a day that is a bigger one, with his tail long enough to go round him, it goes round him first, all of it. */

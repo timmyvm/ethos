@@ -153,7 +153,7 @@ describe("every screen that holds the take renders it, and the walk stops it", (
   it("a screen going stops it, opening the sheet does not, and closing the sheet does", () => {
     expect(flow).toMatch(/const ums = useUms\(take, clips\);/);
     expect(flow).toMatch(/const quiet = \(\) => \{ ums\.stop\(\); hushFloor\(\); \};/);
-    expect(flow).toMatch(/const turn = \(next: \(\) => void, stays: Stays = "him"\) => \{\s*quiet\(\);/);
+    expect(flow).toMatch(/const turn = \(next: \(\) => void, stays: Stays \| null = "him"\) => \{\s*quiet\(\);/);
     expect(flow).toMatch(/const leave = \(href: string\) => \{\s*if \(going \|\| out\.current\.gone\) return;\s*quiet\(\);/);
     expect(flow).toMatch(/const pull = \(at: "top" \| "said"\) => \{ ums\.stop\(\); if \(take\.ref\.current\?\.paused !== false\) hushFloor\(\); setSheet\(at\); \};/);
     expect(flow.match(/setSheet\("(said|top)"\)/g)).toBeNull();

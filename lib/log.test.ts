@@ -28,7 +28,7 @@ import {
   shareOut,
   shortDay,
   sinceDayOne,
-  wentUp,
+  upSaid,
 } from "./log";
 import { yourLine } from "./your-line";
 
@@ -373,26 +373,30 @@ describe("logLine", () => {
   });
 });
 
-/* What stands under the score: what it is, and then how far they have come, or where they have not, the best they have done. */
+/*
+ * What stands under the score: what it is, and the one thing there is to say about it. How far they have come is a
+ * figure of its own, across from the score, and their best is held in a pane under the line: so neither is a sentence
+ * here, and nothing on the page is said twice (31 Dec, #989: "Your best is 690" stood over a pane that said 690, your best).
+ */
 describe("logCaption", () => {
   const says = (n: number[]) => logCaption(logLine(n.map((ethos_index, i) => ({ id: `r${i}`, created_at: new Date(Date.UTC(2026, 10, 1 + i)).toISOString(), lesson_id: null, ethos_index })))!);
-  it("says what it is, and how far up they are, which is the one thing it says in green", () => {
-    expect(says([611, 690, 662])).toEqual({ is: "your last score, out of 1000", news: "Up 51 since day\u00a01", up: true });
-    /* their best is not something that went up, and gold is the best's own */
-    for (const n of [[690, 684, 655], [611, 858, 662], [611, 640, 690], [640, 610, 640], [604]]) expect(says(n).up, String(n)).toBeUndefined();
+  it("says what it is, and how far up they are as a figure, which is the one thing that is green", () => {
+    expect(says([611, 690, 662])).toEqual({ is: "your last score, out of 1000", news: null, up: 51 });
+    expect(upSaid(51)).toBe("up 51 since day\u00a01");
+    /* not where they are nearer day 1 than their best, not where they are level with it, and never for a first score */
+    for (const n of [[690, 684, 655], [611, 858, 662], [640, 610, 640], [640, 655, 640], [604]]) expect(says(n).up, String(n)).toBeUndefined();
   });
-  it("says in gold that the last one is their best, and how far up that is", () => {
-    expect(says([611, 640, 690])).toEqual({ is: "your last score, out of 1000", news: "Your best, up 79 since day\u00a01", gold: true });
+  it("says in gold that the last one is their best, and how far up that is beside it", () => {
+    expect(says([611, 640, 690])).toEqual({ is: "your last score, out of 1000", news: "Your best", gold: true, up: 79 });
     expect(says([640, 610, 640])).toEqual({ is: "your last score, out of 1000", news: "That’s your best", gold: true });
     expect(says([611, 690, 662]).gold).toBeUndefined();
+    /* the most a score can be has four places, and no room beside it for another figure: there it is said in the sentence */
+    expect(says([611, 640, 1000])).toEqual({ is: "your last score, out of 1000", news: "Your best, up 389 since day\u00a01", gold: true });
   });
-  it("says their best where they are not up, and never that they are down", () => {
-    expect(says([690, 684, 655]).news).toBe("Your best is 690");
-    expect(says([640, 655, 640]).news).toBe("Your best is 655");
-    /* up since day 1, under a line that has come down off a cliff since */
-    expect(says([611, 858, 662]).news).toBe("Your best is 858");
-    expect(says([600, 640, 610]).news).toBe("Your best is 640");
-    for (const n of [[690, 655], [640, 640], [500, 900, 499], [500, 900, 510]]) expect(says(n).news).not.toMatch(/down|under|fell|-\d|−/);
+  it("leaves their best to its pane where they are not up, and never says that they are down", () => {
+    /* what stands there is the day of this score and what it was for, which the page knows (components/log/LogTop.tsx) */
+    for (const n of [[690, 684, 655], [640, 655, 640], [611, 858, 662], [600, 640, 610]]) expect(says(n), String(n)).toEqual({ is: "your last score, out of 1000", news: null });
+    for (const n of [[690, 655], [640, 640], [500, 900, 499], [500, 900, 510]]) expect(`${says(n).news} ${says(n).up ?? ""}`).not.toMatch(/down|under|fell|-\d|−/);
   });
   it("gives a first one something to beat", () => {
     expect(says([604])).toEqual({ is: "your first score, out of 1000", news: "This is the one to beat" });
@@ -451,36 +455,66 @@ describe("lineScale", () => {
   });
 });
 
-/* Green is what went up (DESIGN.md, section 3): a bar is green only where its score is over the one before it. */
-describe("wentUp", () => {
-  it("is the bars that stand over the one before them, and never the first", () => {
-    expect(wentUp([611, 690, 662, 662, 663].map((n) => ({ n })))).toEqual([false, true, false, false, true]);
-    expect(wentUp([{ n: 604 }])).toEqual([false]);
-    expect(wentUp([])).toEqual([]);
-  });
-});
-
 /*
- * The three numbers under the line. They were worked out from the free plan's seven days while the line over them
+ * The numbers under the line. They were worked out from the free plan's seven days while the line over them
  * was all of it, so the page said "Up 51 since day 1" and "+5 since day 1" at once. Now both are every recording.
+ * And the middle one was an average, which COPY-RULES.md never says of a score, 230px under their usual score's own
+ * figure: two middle numbers under two names. It is day 1's now, which is what "since day 1" is counted from.
  */
 describe("logSum", () => {
   /* a Thursday */
   const now = new Date(2026, 11, 31, 9);
-  const day = (ago: number, ethos_index: number | null, over: { scorable?: boolean } = {}) => ({ id: `d${ago}`, created_at: new Date(2026, 11, 31 - ago, 18).toISOString(), ethos_index, ...over });
+  const day = (ago: number, ethos_index: number | null, over: { scorable?: boolean; lesson_id?: string } = {}) => ({ id: `d${ago}`, created_at: new Date(2026, 11, 31 - ago, 18).toISOString(), ethos_index, ...over });
+  /* as the panes say them (components/log/LogSides.tsx): "690 best score", "620 old best", "611 first score, day 1", and a first score made on a later day with its date and not "day 1" */
+  const held = (rows: ReturnType<typeof day>[]) => { const sum = logSum(rows, now)!; return [sum.best && `${sum.best.score} ${sum.best.old ? "old best" : "best score"}`, sum.first && `${sum.first.score} first score${sum.first.dayOne ? ", day 1" : ""}`]; };
 
-  it("is their best and its day, the average of every score and how many that is, and this week's recordings", () => {
+  it("is their best score and its day, day 1's score and its day, and this week's recordings", () => {
     const rows = [day(26, 611), day(6, 657), day(5, 673), day(4, 674), day(3, 690), day(2, 661), day(1, 662)];
-    expect(logSum(rows, now)).toEqual({ best: { score: 690, at: rows[4].created_at }, average: { score: 661, of: 7 }, made: { n: 3, when: "this week" } });
-    /* the same best the line has in gold */
+    expect(logSum(rows, now)).toEqual({ best: { score: 690, at: rows[4].created_at, old: false }, first: { score: 611, at: rows[0].created_at, dayOne: true }, made: { n: 3, when: "this week" } });
+    /* the same best the line has in gold, and the same first score "since day 1" is counted from */
     const line = logLine(rows.map((r) => ({ ...r, lesson_id: null })))!;
-    expect(logSum(rows, now)!.best.score).toBe(line.top);
+    expect(logSum(rows, now)!.best!.score).toBe(line.top);
+    expect(logSum(rows, now)!.first!.score).toBe(line.first);
+  });
+
+  /* The lead's rule: no number is on the page twice. Over the month that is the score over the line and these. */
+  it("never holds the number that is over the line again, nor one of its own twice", () => {
+    /* their best is day 1's: one pane says it, in gold */
+    expect(held([day(6, 690), day(5, 684), day(1, 655)])).toEqual(["690 best score", null]);
+    /* level with day 1: that figure is over the line already */
+    expect(held([day(2, 640), day(1, 655), day(0, 640)])).toEqual(["655 best score", null]);
+    /* the last one is their best: the gold pane has the best before it, and day 1's is day 1's */
+    expect(held([day(4, 604), day(3, 620), day(2, 598), day(0, 631)])).toEqual(["620 old best", "604 first score, day 1"]);
+    /* and where the best before it was day 1's, it is said once, as day 1's */
+    expect(held([day(4, 604), day(3, 598), day(0, 631)])).toEqual([null, "604 first score, day 1"]);
+    /* they have reached their best a second time: the score over the line is that figure */
+    expect(held([day(5, 611), day(3, 690), day(0, 690)])).toEqual([null, "611 first score, day 1"]);
+    expect(held([day(1, 640), day(0, 640)])).toEqual([null, null]);
+    for (const rows of [[day(6, 690), day(5, 684), day(1, 655)], [day(4, 604), day(3, 598), day(0, 631)], [day(5, 611), day(3, 690), day(0, 690)], [day(26, 611), day(3, 690), day(1, 662)]]) {
+      const sum = logSum(rows, now)!, over = logLine(rows.map((r) => ({ ...r, lesson_id: null })))!.last;
+      const figures = [over, sum.best?.score, sum.first?.score].filter((n) => n !== undefined);
+      expect(new Set(figures).size, JSON.stringify(figures)).toBe(figures.length);
+    }
+  });
+
+  it("holds what is over the line against the score on Today, not against a game played since", () => {
+    /* a good morning and a game after it: the line's score is the morning's (lib/log.ts `logLine`), so that is the one a pane must not repeat */
+    const rows = [day(5, 600), day(1, 640), day(0, 700, { lesson_id: "game:rush:ru1" })];
+    expect(logLine(rows.map((r) => ({ lesson_id: null, ...r })))!.last).toBe(640);
+    expect(held(rows)).toEqual(["700 best score", "600 first score, day 1"]);
+  });
+
+  it("calls a first score that was not made on the day of their first recording what it is", () => {
+    /* day 1 had stars and no score (it was past the day's scores): the first score is two days later */
+    expect(held([day(9, null), day(7, 611), day(3, 690), day(1, 662)])).toEqual(["690 best score", "611 first score"]);
+    /* one too short to score is not their first recording: it is on no record */
+    expect(held([day(9, null, { scorable: false }), day(7, 611), day(3, 690), day(1, 662)])).toEqual(["690 best score", "611 first score, day 1"]);
   });
 
   it("begins the week on Monday, as the month under it does, and counts what is on the record", () => {
     /* Monday the 28th is three days ago; Sunday the 27th is last week's */
     expect(logSum([day(4, 600), day(3, 610)], now)!.made).toEqual({ n: 1, when: "this week" });
-    expect(logSum([day(4, 600), day(3, 610), day(0, null), day(0, null, { scorable: false })], now)).toMatchObject({ made: { n: 2, when: "this week" }, average: { score: 605, of: 2 } });
+    expect(logSum([day(4, 600), day(3, 610), day(0, null), day(0, null, { scorable: false })], now)).toMatchObject({ made: { n: 2, when: "this week" } });
   });
 
   /* "0 this week" on a Monday morning was a jab, and a nought is never said */

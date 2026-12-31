@@ -1,11 +1,14 @@
 "use client";
 
 /**
- * A recording that is being listened to: the line of it at the foot of the page with him on
- * the end of it, their words in all the room over that as they are written down, and under it
- * the one small line that says what he is doing. That is the only thing on it that is said
- * again and again, and it is the page's one live region. The way out is the cross, as
- * everywhere: a recording goes on by itself.
+ * A recording that is being listened to: the line of it in its booth at the foot of the page,
+ * with how long it was where the clock stood, their words in all the room over that as they
+ * are written down, and under it the one small line that says what he is doing. That is the
+ * only thing on it that is said again and again, and it is the page's one live region. The way
+ * out is the cross, as everywhere: a recording goes on by itself.
+ *
+ * The booth is the recorder's own, come down to the line (components/rep/Room.tsx `Booth`): its
+ * foot is where it was, so from Stop to the score they are in one room.
  *
  * It is one page from Stop to the score, and the same page for a file somebody has chosen
  * (app/upload/page.tsx). What it says, and when, is whose page it is (components/rep/Reading.tsx).
@@ -18,6 +21,7 @@ import type { DemosHandle, DemosPose } from "@/components/demos/Demos";
 import { FlowBar } from "@/components/press/Flow";
 import { SLOTS } from "@/components/press/Line";
 import { still } from "@/components/press/still";
+import { Booth } from "@/components/rep/Room";
 import { Stage } from "@/components/rep/Stage";
 import { TheirWords, type Spoken } from "@/components/rep/TheirWords";
 import { takeClock } from "@/lib/take-outcome";
@@ -88,23 +92,27 @@ export function Wait({ title, says, aloud, words = null, coming = false, levels,
       <div className="wait" data-under={under ? "" : undefined} data-alone={alone ? "" : undefined} {...look}>
         <h1 key={title} className="topic rise" data-size="m" style={after(title === born.title)}>{title}</h1>
         <TheirWords said={words} coming={coming && !under} />
-        <Stage
-          ref={perch}
-          className="wait-stage"
-          at="off"
-          room={under ? "under" : alone ? "alone" : ""}
-          pose={pose}
-          him={him}
-          showHim={false}
-          line={line}
-          seconds={seconds}
-          end={seconds}
-          cuts={cuts}
-          said={{ bars, to, gold: from?.gold, label: `Your recording, ${takeClock(seconds)}` }}
-          short
-        >
-          {listens && !under ? <span className="reads" data-again="" aria-hidden="true" style={{ "--ms": `${READ_MS}ms` } as CSSProperties} /> : null}
-        </Stage>
+        <Booth className="wait-booth">
+          {/* The clock, stopped: how long they talked, which the line's own name says to whoever cannot see it. One with no length (a file whose length nobody has read) has none, and where the title says how long it was ("Your 0:41 is safe") it is said once, there. */}
+          {seconds >= 1 && !title.includes(takeClock(seconds)) ? <p className="clock" data-on="" aria-hidden="true">{takeClock(seconds)}</p> : null}
+          <Stage
+            ref={perch}
+            className="wait-stage"
+            at="off"
+            room={under ? "under" : alone ? "alone" : ""}
+            pose={pose}
+            him={him}
+            showHim={false}
+            line={line}
+            seconds={seconds}
+            end={seconds}
+            cuts={cuts}
+            said={{ bars, to, gold: from?.gold, label: `Your recording, ${takeClock(seconds)}` }}
+            short
+          >
+            {listens && !under ? <span className="reads" data-again="" aria-hidden="true" style={{ "--ms": `${READ_MS}ms` } as CSSProperties} /> : null}
+          </Stage>
+        </Booth>
         <div role="status" className="wait-says">
           {under ? null : aloud && aloud !== says ? <><span className="sr-only">{aloud}</span><p key={String(says)} aria-hidden="true" className="rise" style={after(says === born.says)}>{says}</p></> : <p key={typeof says === "string" ? says : "says"} className="rise" style={after(says === born.says)}>{says}</p>}
         </div>

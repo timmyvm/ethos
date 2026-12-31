@@ -80,7 +80,9 @@ async function finger(context, page) {
 }
 /** Every row told on the longest day there is ("Wed 20 June"), so that what fits on the day this is run fits on any other. */
 const longDays = (page) => page.evaluate(() => {
-  const cx = document.createElement("canvas").getContext("2d"); cx.font = getComputedStyle(document.querySelector("a[data-rep] small")).font;
+  /* a row in the sheet of its day may have no second line at all: its day is the sheet's title */
+  const some = document.querySelector("a[data-rep] small"); if (!some) return "";
+  const cx = document.createElement("canvas").getContext("2d"); cx.font = getComputedStyle(some).font;
   const longest = (how) => Array.from({ length: 366 }, (_, i) => new Date(2028, 0, 1 + i).toLocaleDateString(undefined, how)).reduce((a, b) => (cx.measureText(b).width > cx.measureText(a).width ? b : a));
   const day = `${longest({ weekday: "short" })} ${longest({ day: "numeric", month: "short" })}`;
   for (const small of document.querySelectorAll("a[data-rep] small")) for (const n of small.childNodes) if (n.nodeType === 3) n.data = n.data.replace(/(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2} [A-Z][a-z]+|\b(?:today|yesterday)\b/i, day);
@@ -112,7 +114,7 @@ async function width(w, side) {
   await longDays(page);
   const rows = await page.evaluate((sel) => [...document.querySelectorAll(sel)].map((a) => {
     const title = a.querySelector(".log-title"), day = a.querySelector("small"), n = a.querySelector(".log-n")?.getBoundingClientRect() ?? null, box = a.getBoundingClientRect(), t = title.getBoundingClientRect(), words = a.querySelector(".log-words").getBoundingClientRect(), disc = a.querySelector(".log-mark").getBoundingClientRect();
-    return { h: Math.round(box.height), ground: Math.round(box.height - Math.max(words.height, disc.height)), clear: (!n || t.right <= n.left) && t.top >= box.top && day.getBoundingClientRect().bottom <= box.bottom, day: day.scrollWidth <= day.clientWidth + 1, mid: !n || Math.abs(n.top + n.height / 2 - box.top - box.height / 2) <= 2, edge: n ? Math.round(innerWidth - n.right) : 16, says: `${title.textContent} / ${day.textContent}` };
+    return { h: Math.round(box.height), ground: Math.round(box.height - Math.max(words.height, disc.height)), clear: (!n || t.right <= n.left) && t.top >= box.top && (!day || day.getBoundingClientRect().bottom <= box.bottom), day: !day || day.scrollWidth <= day.clientWidth + 1, mid: !n || Math.abs(n.top + n.height / 2 - box.top - box.height / 2) <= 2, edge: n ? Math.round(innerWidth - n.right) : 16, says: `${title.textContent} / ${day?.textContent ?? ""}` };
   }), ROWS);
   const bad = (how) => JSON.stringify(rows.filter((r) => !how(r)).slice(0, 4));
   ok(`${at}: ${rows.length} rows, with twenty between any two, whatever they say`, rows.length >= (side === "daily" ? 1 : 9) && rows.every((r) => r.ground === 20 && r.h >= 44), JSON.stringify(rows.map((r) => [r.h, r.ground])));
@@ -133,7 +135,7 @@ await part(2, async () => {
   const numbers = repsMode.rows.map((r) => String(r.ethos_index)), now = numbers.at(-1);
   const { context, page, said } = await open({ plan: () => resetPlan("code") });
   await sleep(900);
-  const ink = await page.evaluate(() => { const bars = [...document.querySelectorAll(".log-line .line > i[data-up]")], of = (el) => getComputedStyle(el).backgroundColor, is = (v) => { const p = document.createElement("p"); p.style.color = `var(${v})`; document.querySelector(".log-top").append(p); const c = getComputedStyle(p).color; p.remove(); return c; }; const [rest, dark, gold] = ["--voice-2", "--ink", "--gold"].map(is); return { dark: bars.flatMap((x, i) => (of(x) === dark ? [i] : [])), gold: bars.filter((x) => of(x) === gold).length, rest: bars.filter((x) => of(x) === rest).length, all: bars.length }; });
+  const ink = await page.evaluate(() => { const bars = [...document.querySelectorAll(".log-line .line > i[data-up]")], of = (el) => getComputedStyle(el).backgroundColor, is = (v) => { const p = document.createElement("p"); p.style.color = `var(${v})`; document.querySelector(".log-top").append(p); const c = getComputedStyle(p).color; p.remove(); return c; }; const [rest, dark, gold] = ["--ink-3", "--ink", "--gold"].map(is); return { dark: bars.flatMap((x, i) => (of(x) === dark ? [i] : [])), gold: bars.filter((x) => of(x) === gold).length, rest: bars.filter((x) => of(x) === rest).length, all: bars.length }; });
   ok("the booth's ink: the last is at full strength because the number is its own, the best is gold, and every other is at rest", ink.dark.join() === "29" && ink.gold === 1 && ink.rest === 28, JSON.stringify(ink));
   const to = await finger(context, page);
   const b = await page.locator(".log-line").boundingBox();
@@ -245,7 +247,8 @@ await part(3, async () => {
   await page.locator("button.log-day[data-spoken]").first().click();
   await page.locator("[data-look=log-day] a.log-row").first().waitFor({ timeout: 9000 });
   const one = await page.locator("[data-look=log-day] a.log-row").first().evaluate((a) => ({ one: a.hasAttribute("data-day-one"), says: a.querySelector("small").textContent }));
-  ok("the first month there is has day one in it, and there is no way back from it", first.back === "true" && first.on === null && one.one && /^Day 1, /.test(one.says), JSON.stringify([first, one]));
+  /* the sheet's title is the day, so the row says "Day 1" and then what it was for, where it was for a skill or a game: never the day again */
+  ok("the first month there is has day one in it, and there is no way back from it", first.back === "true" && first.on === null && one.one && /^Day 1(?:, [A-Za-z]|$)/.test(one.says), JSON.stringify([first, one]));
   const brought = async () => {
     await page.goto(`${BASE}/history?at=log-40`, { waitUntil: "domcontentloaded" });
     await page.locator(".log-line[role=slider]").waitFor({ timeout: 25_000 });
@@ -308,7 +311,7 @@ await part(4, async () => {
   const away = await open({ plan: () => resetPlan("free") }, "/history?view=daily");
   await away.page.locator(".log-older").waitFor({ timeout: 15_000 });
   const met = await away.page.evaluate(() => ({ top: document.querySelector(".log-wheels").textContent, says: document.querySelector(".log-older").innerText, talk: !!document.querySelector("a.log-day[data-talk]"), here: document.querySelectorAll("button.log-day[data-spoken]").length }));
-  ok("back after ten weeks: this month has today's key in it and nothing else, and what is held back is said under it", met.talk && met.here === 0 && met.says.startsWith("38 older"), JSON.stringify(met));
+  ok("back after ten weeks: this month has today's key in it and nothing else, and what is held back is said under it", met.talk && met.here === 0 && met.says.replace(/\s+/g, " ").startsWith("38 older"), JSON.stringify(met));
   for (let i = 0; i < 6 && !(await away.page.locator("button.log-day[data-spoken]:not([data-shut])").count()); i++) { await away.page.getByRole("button", { name: "Previous month" }).click(); await sleep(300); }
   const newest = await away.page.locator("button.log-day[data-spoken]:not([data-shut]) b").last().textContent().catch(() => null);
   ok("and the last thing they said is a day they can open, with the number at the top on it", newest === met.top, JSON.stringify([newest, met]));
@@ -387,8 +390,8 @@ await part(7, async () => {
     /* Daily's rows are in the sheet of a day that is pressed: last year's, so the way back along the months first */
     if (side === "daily") { await page.getByRole("button", { name: "Previous month" }).click(); await sleep(300); await page.locator("button.log-day[data-spoken]:not([data-shut])").first().click(); await page.locator("[data-look=log-day] a.log-row").first().waitFor({ timeout: 9000 }); await sleep(500); }
     await longDays(page);
-    const days = await page.evaluate(() => [...document.querySelectorAll("a[data-rep] .log-words")].map((w) => [...w.querySelectorAll("small")].at(-1)).map((s) => ({ says: s.textContent, over: s.closest(".log-part")?.querySelector("h3")?.textContent ?? "", cut: s.scrollWidth > s.clientWidth + 1 || s.scrollHeight > s.clientHeight + 1 })));
-    /* or the month that stands over it does */
+    const days = await page.evaluate(() => [...document.querySelectorAll("a[data-rep] .log-words")].map((w) => [w, [...w.querySelectorAll("small")].at(-1)]).map(([w, s]) => { const over = w.closest(".log-part")?.querySelector("h3") ?? w.closest("[data-look=log-day]")?.querySelector("h2"); return { says: s?.textContent ?? "", over: over?.textContent ?? "", cut: !!s && (s.scrollWidth > s.clientWidth + 1 || s.scrollHeight > s.clientHeight + 1) || (!!over && over.scrollWidth > over.clientWidth + 1) }; }));
+    /* or the month that stands over it does; on Daily that is the title of the day's sheet, which is where a row's day is said */
     const wrong = days.filter((d) => d.cut || !/\b20\d\d\b/.test(`${d.says} ${d.over}`));
     ok(`${side}${side === "daily" ? `, the ${plan === "free" ? "free plan" : "whole of it"},` : ""} at ${w} on 2 January: each of ${days.length} wears its year, and no day is cut`, days.length >= (side === "daily" ? 1 : 6) && !wrong.length, JSON.stringify(wrong.map((d) => d.says)));
     await context.close();

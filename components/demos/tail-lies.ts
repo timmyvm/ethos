@@ -1,8 +1,9 @@
 /**
- * The two places all of his tail lies at once: along a strip on You, and in the sheet that
- * opens when it is pressed (components/demos/TailSheet.tsx). It is the same tail drawn by
- * the same hand (tail.ts); what is here is only where it goes, how big he is beside it, and
- * which day is under a finger.
+ * Two places all of his tail lies at once with him at its root: along a strip, and in the
+ * sheet that opens when the tail on You or Today is pressed (components/demos/TailSheet.tsx).
+ * It is the same tail drawn by the same hand (tail.ts), and a day on it is as wide against
+ * the tail as it is on You (`DAY`); what is here is only where it goes, how big he is beside
+ * it, and which day is under a finger. Where it lies on You is components/you/tail-hero.ts.
  *
  *   strip   the floor and up the right hand end. It is as wide as it is anywhere until the
  *           strip is full, and then it closes up: the days first, then the bands. There are
@@ -12,7 +13,7 @@
  *           up the side, as tall as it has got; past twelve days' worth it goes round him.
  */
 
-import { COILED, at, fits, half, longOf, on, side, tailMarkup, through, weave, worth, wound, type Shape } from "./tail";
+import { COILED, DAY, at, fits, half, longOf, on, side, tailMarkup, through, weave, worth, wound, type Shape } from "./tail";
 
 /** him standing: how much of his drawing is him, and where the middle of him and his feet are in it, of 420 by 450 */
 const HIM = { wide: 420, tall: 450, middle: 208, feet: 430, left: 50 } as const;
@@ -45,7 +46,7 @@ export function strip(days: number, w: number, h: number, tall: number, hollow: 
   const tip = 62 * k;
   const cuts = weave(days, hollow);
   const room = way.s[way.s.length - 1] + up * 0.9 - root - tip;
-  return { shape: { way, ...fits(days, cuts, room, 44 * k), cuts, root, tip, wide: 68 * k, lift: 7 * k }, w, h, him: { size, x, y: floor - (HIM.feet / HIM.wide) * size } };
+  return { shape: { way, ...fits(days, cuts, room, 68 * k * DAY), cuts, root, tip, wide: 68 * k, lift: 7 * k }, w, h, him: { size, x, y: floor - (HIM.feet / HIM.wide) * size } };
 }
 
 /** Everything a tail takes up on the way to the far end of it. */
@@ -70,7 +71,8 @@ export function whole(days: number, w: number, most: number, hollow: readonly nu
     for (let k = 0.74; ; k -= 0.02) {
       const size = 186 * k;
       const x = -(HIM.left / HIM.wide) * size;
-      const lie = (feet: number) => side(w, feet, k, x + (HIM.middle / HIM.wide) * size, 0, cuts);
+      /* a day is as wide against the tail as it is on You, which this was opened from: one drawing of a day */
+      const lie = (feet: number) => side(w, feet, k, x + (HIM.middle / HIM.wide) * size, 0, cuts, 68 * DAY);
       const up = Math.max(-takes(lie(0), days).t, (HIM.feet / HIM.wide) * size + 13 * k);
       if (up + 22 * k > most && k > 0.4) continue;
       const floor = Math.ceil(up + 21 * k);

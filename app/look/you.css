@@ -5,7 +5,19 @@
 
 /* ------------------------------------------------------------------- who
    One row at the top of the phone: their picture, their name as the page's title, and the gear at the right end of it. */
-.one-line[data-long] { font-size: 24px; font-weight: 800; }
+/* A name too long for one line of the title is a step smaller on its one line; then it turns onto a second; and only then does it step down again, by its longest word (components/you/Who.tsx `OneLine`). Its pencil stays with its last word. Nobody's name is cut short on their own page. */
+.one-line[data-long] { font-size: 30px; }
+/* on two lines the size and the line are the name's own box's, so its lines are as far apart as its size asks and no further: the title's 40 held them apart at every step */
+.you-name:has(> .one-line[data-long]:not([data-long="fits"])) { display: block; font-size: var(--name-size, 30px); line-height: var(--name-line, 34px); }
+.you-name:has(> .one-line[data-long="2"]) { --name-size: 27px; --name-line: 31px; }
+.you-name:has(> .one-line[data-long="3"]) { --name-size: 24px; --name-line: 28px; }
+.you-name:has(> .one-line[data-long="4"]) { --name-size: 21px; --name-line: 25px; }
+.one-line[data-long]:not([data-long="fits"]) { display: inline; overflow: visible; white-space: normal; text-overflow: clip; font-size: inherit; line-height: inherit; }
+.one-line[data-long="4"] { overflow-wrap: anywhere; }
+.you-name-end { white-space: nowrap; }
+.one-line[data-long="4"] > .you-name-end { white-space: normal; }
+/* the pencil is as heavy as the gear it shares a row with, and in the same ink */
+.you-name-end > svg { display: inline-block; width: 20px; height: 20px; margin-left: 7px; vertical-align: -0.03em; color: var(--ink-2); stroke-width: 3.2; }
 /* the gear's place in the bar is no wider than the gear: half a bar of nothing lay over the end of their name, and took its presses */
 [data-page="/you"] > main > .screen-bar > .screen-bar-side:last-child { justify-self: end; }
 @media (max-width: 899.98px) {
@@ -23,73 +35,92 @@
 }
 
 /* --------------------------------------------------------------- his tail
-   The one big thing: in from the left edge, round a bend the right edge cuts, and back over the top. The count stands on it. */
-.you-tail { margin-top: 6px; }
-@media (max-width: 899.98px) {
-  .you-tail { width: calc(100% + 2 * var(--bleed, 0px)); margin-inline: calc(var(--bleed, 0px) * -1); }
-  button.you-tail::after { inset: 0; }
-}
-.you-tail-lies { position: absolute; left: 0; top: 0; display: block; width: 100%; height: 100%; pointer-events: none; }
-.you-tail-lies > svg { display: block; transform-origin: 0% 88%; transition: transform 380ms var(--pop); }
+   The one big thing, in the page's one booth: in at the booth's left edge, along its foot, round a bend that breaks its right edge, and back over the top. The count stands on it, in the booth's own ink. What is said is in the page's flow at the foot of the booth, as far over its foot as the top of the band is (--stand, components/you/Tail.tsx). */
+.you-tail { display: flex; flex-direction: column; justify-content: flex-end; margin-top: 6px; padding: 16px 14px var(--stand, 66px); }
+button.you-tail::after { inset: 0; }
+/* the picture is cut by the booth where it comes in, and by nothing where it goes out: on a phone its own box ends at the phone's edge */
+.you-tail-lies { position: absolute; inset: 0; display: block; clip-path: inset(0 -96px 0 0 round 28px 0 0 28px); pointer-events: none; }
+.you-tail-lies > svg { position: absolute; left: 0; bottom: 0; display: block; transform-origin: 0% 88%; transition: transform 380ms var(--pop); }
+.you-tail[data-whole] .you-tail-lies > svg { overflow: visible; }
 .you-tail[data-down] .you-tail-lies > svg { transform: rotate(-1.1deg) scale(1.008, 0.985); transition: none; }
 
-/* the days in a row, set on it: its foot is in the band, with a rim of the ground round it so it reads there */
-.you-tail-says { margin: 0; font: 400 15px/20px var(--font-lexend), system-ui, sans-serif; color: var(--ink); }
-.you-tail[data-tail="gold"] > .you-tail-says { position: absolute; left: var(--bleed, 0px); display: flex; align-items: flex-end; gap: 10px; translate: 0 -100%; pointer-events: none; }
-/* half as tall as its block, 104 at the most: a step down for two places, and one more for three */
-.you-tail-n { --n: min(104px, var(--tail-h, 208px) * 0.5); position: relative; isolation: isolate; display: block; margin-bottom: -0.145em; font: 800 var(--n)/0.77 var(--font-digits), var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.005em; font-variant-numeric: tabular-nums; color: var(--ink); }
-.you-tail-n::before { content: attr(data-n); position: absolute; inset: 0; z-index: -1; -webkit-text-stroke: 0.115em var(--ground); color: var(--ground); }
-.you-tail-n[data-places="2"] { font-size: calc(var(--n) * 0.85); }
+/* the days in a row, standing on it: half as tall as its booth, 104 at the most, a step down for two places and one more for three. The ink of it begins where the ink of the three numbers under the booth does: one left edge for what is held. */
+.you-tail-says { position: relative; display: flex; align-items: flex-end; gap: 10px; margin: 0; font: 400 15px/20px var(--font-lexend), system-ui, sans-serif; color: var(--ink); pointer-events: none; }
+.you-tail-n { --n: min(104px, var(--tail-h, 208px) * 0.5); display: block; margin-left: -0.085em; font: 800 var(--n)/0.77 var(--font-digits), var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.005em; font-variant-numeric: tabular-nums; color: var(--voice); }
+.you-tail-n[data-places="2"] { font-size: calc(var(--n) * 0.82); }
 .you-tail-n[data-places="3"] { font-size: calc(var(--n) * 0.7); }
 .you-tail-of { display: grid; padding-bottom: 8px; }
 .you-tail-of > b { font: 700 20px/26px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.008em; }
 /* their best is gold: it was earned */
 .you-tail-says [data-best] { font: 700 15px/20px var(--font-lexend), system-ui, sans-serif; color: var(--gold-ink); }
+/* What is said has the room the tail leaves (components/you/Tail.tsx `room`). Until the tail has come back over the top as far as the count, one figure is as tall as the booth lets it be; and until it has gone up the bend at all, the words beside the figure step up with it. */
+.you-tail[data-room] .you-tail-n { font-size: min(168px, (var(--tail-h, 208px) - var(--stand, 66px) - 20px) * 1.33); }
+.you-tail[data-room="all"] .you-tail-of { padding-bottom: 12px; }
+.you-tail[data-room="all"] .you-tail-of > b { font: 800 min(27px, 7vw)/1.2 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; }
 
-/* nothing gold on it yet: he stands at the root of his own four, and what puts the first one on is said beside him */
-.you-tail[data-tail="bare"] > .tail-lies { position: absolute; left: var(--bleed, 0px); right: var(--bleed, 0px); bottom: 0; width: auto; }
-.you-tail[data-tail="bare"] > .you-tail-says { position: absolute; left: calc(var(--bleed, 0px) + 124px); right: var(--bleed, 0px); top: 4px; display: grid; gap: 2px; }
-.you-tail-says[data-none] > b { font: 700 20px/26px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.008em; text-wrap: balance; }
+/* nothing gold on it: his own four and the place the first one goes, and what puts it there is said where the count would stand, as big as the one thing a page says */
+.you-tail-says[data-none] { display: grid; gap: 2px; padding-bottom: 8px; }
+.you-tail-says[data-none] > b { font: 800 min(30px, (100vw - 56px) / 10.1)/1.14 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; text-wrap: balance; }
+/* nothing recorded yet: the same words at the top of the booth, and him asleep on the key that changes it at its foot, with no tail beside him but his own. Where the booth is a little taller than they are (components/you/Tail.tsx `stretched`), the words have half of that room over them and half under, so there is no hole in it. */
+.you-tail[data-tail="first"] { justify-content: flex-start; padding: 20px 14px 14px; }
+.you-tail[data-tail="first"] > .you-tail-says { margin-block: auto; padding-bottom: 0; }
 
 /* not known yet: dots where it will lie and where the count will stand, and him only where it did not come */
-.you-tail-lies > .skeleton.you-tail-dots { position: absolute; left: var(--bleed, 0px); right: var(--bleed, 0px); bottom: 30px; height: 4px; }
-.you-tail[data-tail="failed"] .skeleton.you-tail-dots { left: calc(var(--bleed, 0px) + 104px); bottom: 38px; }
-.you-tail-him { position: absolute; left: calc(var(--bleed, 0px) - 14px); bottom: 0; }
-.you-tail:is([data-tail="coming"], [data-tail="failed"]) > .you-tail-says { position: absolute; left: var(--bleed, 0px); bottom: 62px; }
+.you-tail-lies > .skeleton.you-tail-dots { position: absolute; left: 14px; right: 14px; bottom: calc(var(--stand, 66px) / 2 + 2px); height: 4px; }
+.you-tail[data-tail="failed"] .skeleton.you-tail-dots { left: 136px; }
+.you-tail-him { position: absolute; left: 8px; bottom: 8px; }
 .you-tail[data-tail="failed"] > .you-tail-says { display: none; }
 
+@media (max-width: 379.98px) {
+  .you-tail { padding-inline: 12px; }
+}
 @media (max-width: 350px) {
-  .you-tail-of > b, .you-tail-says[data-none] > b { font-size: 18px; line-height: 24px; }
+  .you-tail { padding-inline: 10px; }
+  .you-tail-of > b { font-size: 18px; line-height: 24px; }
 }
 
 /* ----------------------------------------------------- what they have built
-   Three numbers, held: their best score the biggest of them, and the coins in gold, which go to the Shop. */
-.you-held { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.1fr) minmax(0, 1fr); margin-top: 12px; }
+   Three numbers, held: their best score the biggest of them and gold, as it is in the Log, because a best was earned; and the coins, gold too, which are the one door to the Shop. */
+.you-held { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); margin-top: 12px; }
 .you-held[data-panes="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.you-held > .pane { justify-content: flex-end; min-height: 88px; padding: 12px 14px; }
+.you-held > .pane { justify-content: flex-end; min-height: 90px; padding: 12px 14px; }
 .you-held .fig > .block { display: flex; align-items: center; height: 100%; }
-/* their best is the instrument's: ink, and what it is is said in gold, because a best was earned */
-.you-held > .pane[data-dark] { background: var(--booth); }
-.you-held > .pane[data-dark] > .cap { color: var(--gold-ink); }
+/* where the coins go, in the corner of their pane: what the end of a row says, with its name */
+.you-door { position: absolute; top: 11px; right: 12px; display: flex; align-items: center; gap: 5px; font: 600 13px/16px var(--font-lexend), system-ui, sans-serif; color: var(--hue-ink); }
+.you-door > svg { width: 6px; height: 10px; stroke: currentColor; }
+@media (max-width: 379.98px) {
+  .you-held > .pane { padding-inline: 12px; }
+}
 @media (max-width: 350px) {
   .you-held { grid-template-columns: minmax(0, 104fr) minmax(0, 89fr) minmax(0, 79fr); }
   .you-held > .pane { min-height: 80px; padding: 10px; }
   .you-held .fig:not([data-size]) { font-size: 38px; line-height: 40px; }
   .you-held .fig[data-size="m"] { font-size: 28px; line-height: 30px; }
+  /* three places of coins leave the word no room on a phone this narrow: the mark that says it goes somewhere stays, and a screen reader is told where */
+  .you-door { top: 10px; right: 10px; }
+  .you-door > span { display: none; }
 }
 
-/* ---------------------------------------------------------------- the five
-   Five panes side by side, each in its own colour: its line, its number, and its name under it. */
-.you-skills { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
-.you-skill { position: relative; display: grid; align-content: start; gap: 5px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; text-align: left; -webkit-tap-highlight-color: transparent; }
+/* ---------------------------------------------------------------- the skills
+   Five panes side by side, each in its own colour: its line, its number with its unit under it, and its name under the pane. The head says how many there are to work on, at its right end. Premium's four are four panes in the booth's ink, after the two rows. The panes are the bento's own: as far apart, as round, as tall. */
+.you-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.you-head > [data-look="you-work"] { flex: none; font: 600 15px/20px var(--font-lexend), system-ui, sans-serif; color: var(--ink); }
+.you-skills { grid-template-columns: repeat(5, minmax(0, 1fr)); margin-top: 10px; }
+.you-skills[data-look="you-judged"] { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 8px; padding-bottom: 6px; }
+/* no name widens its pane: all of them are one width, with one gap between */
+.you-skill { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 5px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; text-align: left; -webkit-tap-highlight-color: transparent; }
 button.you-skill { cursor: pointer; }
 .you-skill[data-down] { opacity: 1; }
-.you-skill > .pane { justify-content: flex-start; gap: 6px; padding: 8px 8px 6px; border-radius: 16px; transition: transform var(--let-go-ms) var(--let-go); }
+.you-skill > .pane { justify-content: flex-start; gap: 0; min-height: 90px; padding: 8px 7px 7px; transition: transform var(--let-go-ms) var(--let-go); }
 .you-skill[data-down] > .pane { transform: scale(0.94); transition: none; }
-.you-skill > .pane > .skill-bars { display: block; max-width: none; padding-bottom: 0; }
-.you-skill .fig { font-size: 20px; line-height: 24px; }
+.you-skill > .pane > .skill-bars { display: block; max-width: none; margin-bottom: 4px; padding-bottom: 0; }
 .you-skill .fig > .block { display: flex; align-items: center; height: 100%; }
-.you-skill > .cap { padding-left: 8px; color: var(--ink); white-space: nowrap; }
+/* four places step a size down, so 12.4 stands where 2.8 did */
+.you-skill .fig[data-long] { font-size: 20px; }
+/* what the number is a number of, in the pane's own ink */
+.you-skill > .pane > .cap { color: var(--hue-ink); white-space: nowrap; }
+/* its name, under the middle of its pane */
+.you-skill > .cap { justify-self: center; color: var(--ink); white-space: nowrap; }
 /* its line is in the skill's own colour: the one that carries on a pale tint, and in the dark the dot's own, which is brighter */
 :root:not([data-theme="dark"]) .you-skill > .pane[data-hue="pink"] { --on-tint: var(--pink); }
 :root:not([data-theme="dark"]) .you-skill > .pane[data-hue="blue"] { --on-tint: var(--blue); }
@@ -98,32 +129,63 @@ button.you-skill { cursor: pointer; }
 :root:not([data-theme="dark"]) .you-skill > .pane[data-hue="violet"] { --on-tint: var(--violet); }
 /* a dot nobody has made yet is the skill's own too, and faint */
 .you-skill > .pane .line > i:not([data-up]) { background: color-mix(in srgb, var(--hue-ink) 30%, transparent); }
-/* the one to work on has a ring of ink round it, and its name is the heaviest of the five */
+/* one to work on has a ring of ink round it, which the head's words point to, and its name is the heaviest */
 .you-skill[data-work] > .pane { box-shadow: inset 0 0 0 2px var(--ink); }
 .you-skill[data-work] > .cap { font-weight: 800; }
 @media (max-width: 379.98px) {
-  .you-skill > .pane { padding: 6px 5px 5px; border-radius: 14px; }
-  .you-skill .fig { font-size: 17px; line-height: 22px; }
-  .you-skill > .cap { padding-left: 5px; }
+  .you-skill > .pane { padding: 7px 4px 6px; }
+  .you-skill .fig { font-size: 20px; line-height: 26px; }
+  .you-skill .fig[data-long] { font-size: 17px; }
 }
+@media (max-width: 359.98px) {
+  /* the coach's four are two rows of two, with their names between */
+  .you-skills[data-look="you-judged"] { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 10px; }
+}
+@media (max-width: 351.98px) {
+  /* the two longest names stand beside each other: each gives the other a little room */
+  .you-skill[data-skill="pause"] > .cap { translate: -2px 0; }
+  .you-skill[data-skill="repairs"] > .cap { translate: 2px 0; }
+}
+/* a phone as short as the first iPhones: the panes give a little, so that the names of the five are whole over the tabs (DESIGN.md, section 2: the gaps give way first, and then the words step down one size) */
+@media (max-width: 899.98px) and (max-height: 620px) {
+  .you-tail-says[data-none] { padding-bottom: 6px; }
+  .you-tail-says[data-none] > b { font-size: 24px; }
+  .you-held > .pane { min-height: 72px; padding-block: 8px; }
+  .you-skill > .pane { min-height: 84px; padding: 6px 4px 5px; }
+  .you-skill > .pane > .skill-bars { margin-bottom: 2px; }
+}
+/* Premium, said by a code: the words turn, and what the row does stays at its right end */
+[data-look="premium-explore"] > .go-words { flex-wrap: nowrap; }
+[data-look="premium-explore"] > .go-words > .aside { flex: none; }
 
 /* ------------------------------------------------------------------ earned
    Things on a shelf that goes off the side of the phone: an ink disc with its mark, its name, and the day it was won. */
 .you-shelf { position: relative; display: flex; gap: 10px; margin: 10px calc(var(--bleed, 0px) * -1) 0; padding: 4px var(--bleed, 0px) 6px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-inline: var(--bleed, 0px); scrollbar-width: none; }
 .you-shelf::-webkit-scrollbar { display: none; }
 .you-shelf > li { flex: none; width: 106px; scroll-snap-align: start; }
+/* one whose name says what it counted has the room for it, so every name is one line and every date under it is on one line with the others */
+.you-shelf > li:has(b[data-long]) { width: 136px; }
 .you-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px 8px; margin-top: 12px; }
 .you-thing { position: relative; display: grid; justify-items: start; align-content: start; width: 100%; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .you-thing > :first-child { display: block; width: 74px; height: 74px; border-radius: 50%; transition: transform var(--let-go-ms) var(--let-go); }
 .you-thing > b { margin-top: 8px; font: 700 15px/20px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; white-space: nowrap; }
-.you-thing > b[data-long], .you-grid .you-thing > b { white-space: normal; text-wrap: balance; }
+.you-grid .you-thing > b { white-space: normal; text-wrap: balance; }
 .you-thing > small { font: 500 13px/17px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); }
 .you-thing[data-down] { opacity: 1; }
 .you-thing[data-down] > :first-child { transform: scale(0.92); transition: none; }
 .you-grid .you-thing > :first-child { width: min(84px, 100%); height: auto; aspect-ratio: 1; }
+/* in the dark a disc is a clear step off the ground, and needs no line round it to be seen */
+:root[data-theme="dark"] :is(.you-thing, .you-close-up, .you-next-art) { --disc: var(--booth-3); --disc-rim: var(--booth-3); }
 /* one they have not got: the same disc in what is not there yet, its mark in the ink of that */
-.you-not { --disc: var(--off); --disc-rim: var(--off); --m: var(--off-ink); --m-lo: color-mix(in srgb, var(--off-ink) 55%, var(--off)); --m-hi: color-mix(in srgb, var(--off-ink) 78%, var(--off)); }
+.you-not, :root[data-theme="dark"] .you-not { --disc: var(--off); --disc-rim: var(--off); --m: var(--off-ink); --m-lo: color-mix(in srgb, var(--off-ink) 55%, var(--off)); --m-hi: color-mix(in srgb, var(--off-ink) 78%, var(--off)); }
 .you-thing.you-not > b { color: var(--ink-2); }
+/* one step down the page: from the last row under the skills to what is earned is as far, ink to ink, as from the three numbers to the skills */
+@media (max-width: 899.98px) {
+  :is([data-look="you-earned"], [data-look="you-earned-coming"]) { margin-top: 22px; }
+}
+/* the plan's row, where there is one, is the last thing on the page: the same step from the shelf's dates, and no room where there is none */
+[data-look="you-doors"] { margin-top: 6px; }
+[data-look="you-doors"]:empty { display: none; }
 @media (max-width: 350px) {
   .you-shelf > li { width: 126px; }
   /* three to a row in the list of all of them: a size down, and on one line still */
@@ -139,9 +201,8 @@ button.you-skill { cursor: pointer; }
 }
 
 /* ------------------------------------------------------------ on a computer
-   His tail comes out from under the rail and its bend is whole; beside it stand the three numbers, as tall as it is. The shelf turns at the end of its half, where no thumb pulls it along. */
+   His tail's booth is the left half and the three numbers the right, as tall as it is; the bend goes out of the booth whole. The shelf turns at the end of its half, where no thumb pulls it along. */
 @media (min-width: 900px) {
-  .you-tail-lies > svg { overflow: visible; }
   .you-shelf { flex-wrap: wrap; row-gap: 20px; overflow: visible; padding-inline: 0; margin-inline: 0; }
 }
 /* between a phone and two halves the bar held only the gear too: it stands at the end of the name's row, as it does from 1080 (app/globals.css) */
@@ -151,12 +212,17 @@ button.you-skill { cursor: pointer; }
   [data-page="/you"] > main > .screen-bar > .screen-bar-side:last-child { grid-column: 3; align-self: start; }
 }
 @media (min-width: 1080px) {
-  .you-top { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 56px; align-items: end; }
+  .you-top { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 56px; align-items: stretch; }
   .you-top > * { grid-column: 1; }
-  .you-top > .you-held { grid-column: 2; grid-row: 1; margin-top: 0; }
+  .you-top > .you-held { grid-column: 2; grid-row: 1; margin-top: 6px; }
   .you-held > .pane { min-height: 152px; padding: 18px 20px; }
   .you-held .fig:not([data-size]) { font-size: 72px; line-height: 72px; }
   .you-held .fig[data-size="m"] { font-size: 48px; line-height: 50px; }
   .you-held .fig[data-size="s"] { font-size: 36px; line-height: 40px; }
   .you-held .cap { font-size: 15px; line-height: 20px; }
+  .you-door { top: 18px; right: 18px; font-size: 15px; line-height: 20px; }
+  /* a pane of the five is 99 wide there: its figure is a size up */
+  .you-skill .fig { font-size: 32px; line-height: 34px; }
+  .you-skill .fig[data-long] { font-size: 24px; }
+  .you-skill > .pane { min-height: 104px; padding: 10px 12px; }
 }

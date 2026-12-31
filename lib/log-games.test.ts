@@ -3,7 +3,7 @@ import { HOSTILE_TAKE_LESSON } from "./client-data";
 import { COLD_TOPICS, weeklyTopic } from "./cold-topics";
 import { gameById, type Game } from "./games";
 import { HOSTILE_TAKE_ID, hostileRecord } from "./hostile";
-import { bossWeeks, gamesCaption, gamesLine, gamesPlayed, roundWent, type GameTake } from "./log-games";
+import { bossWeeks, gameBar, gamesCaption, gamesLine, gamesPlayed, roundWent, type GameTake } from "./log-games";
 import type { InterviewRound, QaRound, RushRound } from "./round";
 import { roundReveal } from "./round-copy";
 
@@ -169,14 +169,25 @@ describe("the games they have played", () => {
 describe("the line over them", () => {
   const some = (won: boolean[]) => gamesPlayed(won.map((w, i) => take({ id: `g${i}`, created_at: at(10, 1 + i), lesson_id: "game:rush:ru1", ethos_index: 600, round: w ? rush : { ...rush, landed: false, lastWord: 15, spare: 30 } })));
 
-  it("is every time they played, the oldest first, each as tall as its own number", () => {
+  it("is every time they played, the oldest first, and how it went comes before how much: the taller, the closer", () => {
     const { bars, places } = gamesLine(some([false, true, false, true]));
     expect(bars.map((b) => b.r.id)).toEqual(["g0", "g1", "g2", "g3"]);
     expect(places).toBe(7);
-    const [lost, won] = [1 / 3 + (2 / 3) * (15 / 45), 1 / 3 + (2 / 3) * (40 / 45)];
+    const [lost, won] = [0.2 + 0.4 * (15 / 45), 0.7 + 0.3 * (40 / 45)];
     for (const [i, b] of bars.entries()) expect(b.h).toBeCloseTo(i % 2 ? won : lost);
-    /* and one that came to nothing is there all the same */
-    expect(gamesLine(gamesPlayed([take({ id: "o", created_at: at(10, 1), lesson_id: "game:qa:qa2" })])).bars[0].h).toBeCloseTo(1 / 3);
+    /* and one that came to nothing is there all the same: nobody's worst is nothing */
+    expect(gamesLine(gamesPlayed([take({ id: "o", created_at: at(10, 1), lesson_id: "game:qa:qa2" })])).bars[0].h).toBeCloseTo(0.2);
+  });
+
+  /* A lost game stood as tall as the tallest won one, and nobody could read anything off the picture but its colour (31 Dec, #989). */
+  it("never stands one they lost over one they won, whatever each asked for", () => {
+    const much = [0, 0.01, 0.25, 0.5, 0.99, 1, 7, -3];
+    for (const lost of much) for (const won of much) expect(gameBar({ won: false, much: lost }), `${lost} / ${won}`).toBeLessThan(gameBar({ won: true, much: won }));
+    /* inside each, more of what the game asks for is taller, and all of it is on the line */
+    for (const won of [true, false]) {
+      expect(gameBar({ won, much: 0.8 })).toBeGreaterThan(gameBar({ won, much: 0.3 }));
+      for (const m of much) { expect(gameBar({ won, much: m })).toBeGreaterThanOrEqual(0.2); expect(gameBar({ won, much: m })).toBeLessThanOrEqual(1); }
+    }
   });
 
   it("says how many they won, and where that is none how many there have been, and never a nought", () => {

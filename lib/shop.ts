@@ -27,7 +27,7 @@ export interface ShopItem {
   name: string;
   price: number;
   kind: ShopKind;
-  /** what it is, in one line under its name: a picture is said to be one, a day off to be what it is for, and a thing to wear has a plain description of it */
+  /** one line under its name, and it never says the name again: a picture is said to be one, a day off to be what it is for, and of a thing he wears he says the one thing its name leaves out, which is true of its drawing */
   blurb: string;
   /** there are two of it, as with glasses: every line that would say "it" says "them" */
   pair?: true;
@@ -48,13 +48,13 @@ const wear = (id: WearId, name: string, price: number, blurb: string, pair?: tru
 
 /** In the order they stand: what he can wear, the least first, the three pictures, the record, and a day off, which is not a thing, last. */
 export const SHOP: ShopItem[] = [
-  wear("wear_moustache", "The moustache", 5, "A false moustache."),
-  wear("wear_glasses", "The round glasses", 9, "Round tortoiseshell frames.", true),
-  wear("wear_bowtie", "The bow tie", 10, "A clip-on bow tie."),
-  wear("wear_beanie", "The beanie", 13, "A knitted beanie."),
-  wear("wear_scarf", "The long scarf", 16, "A long knitted scarf."),
-  wear("wear_phones", "The big headphones", 20, "Large over-ear headphones.", true),
-  wear("wear_hat", "The jazz hat", 24, "A felt jazz hat."),
+  wear("wear_moustache", "The moustache", 5, "It’s false. Don’t tell anyone."),
+  wear("wear_glasses", "The round glasses", 9, "They’re tortoiseshell, and for show.", true),
+  wear("wear_bowtie", "The bow tie", 10, "It clips on."),
+  wear("wear_beanie", "The beanie", 13, "It’s knitted, and my ears stay out."),
+  wear("wear_scarf", "The long scarf", 16, "It reaches my feet, fringe and all."),
+  wear("wear_phones", "The big headphones", 20, "They’re bigger than the pair I work in.", true),
+  wear("wear_hat", "The jazz hat", 24, "It’s felt, and I wear it at an angle."),
   {
     /*
      * The id is a ledger key, kept for the reason `pose_workout` keeps
@@ -90,7 +90,7 @@ export const SHOP: ShopItem[] = [
     name: "Demos, celebrating",
     price: 12,
     kind: "cosmetic",
-    blurb: "Your picture, celebrating.",
+    blurb: "Your picture, with both paws in the air.",
   },
   wear("wear_vinyl", "Midnight vinyl", 30, "Your record, in the darkest blue."),
   {
@@ -228,8 +228,8 @@ export function stands(item: ShopItem, { coins, owned, held, worn, on = [] }: Ha
 /** Whether there is nothing left of it to get: its tile has a tick where its price was. */
 export const theirs = (item: ShopItem, { owned, held }: Pick<Has, "owned" | "held">): boolean => (item.kind === "utility" ? held !== null && held >= PLACES : owned.ids.has(item.id));
 
-/** The line under its name. It says what the thing is, and never whose, so trying one on after another moves nothing. */
-export const lineOf = (item: ShopItem, held: number | null): string => (item.kind === "utility" ? `${item.blurb} ${held === null ? `You can hold ${PLACES}.` : `You have ${held} of ${PLACES}.`}` : item.blurb);
+/** The line under its name. It says what the thing is, and never whose, so trying one on after another moves nothing. A day off says how many they hold until every place is full: then the moons over him and the key both say so, and the line stops at what it is. */
+export const lineOf = (item: ShopItem, held: number | null): string => (item.kind !== "utility" || (held !== null && held >= PLACES) ? item.blurb : `${item.blurb} ${held === null ? `You can hold ${PLACES}.` : `You have ${held} of ${PLACES}.`}`);
 
 /** Said under the first thing they ever get him, because nobody would think to look for it: he has it on wherever he is. A record is not on him, so it says what has changed. */
 export const EVERYWHERE = { him: "I’ve got it on everywhere now.", pair: "I’ve got them on everywhere now.", record: "Your records are this blue now." } as const;

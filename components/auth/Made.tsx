@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { FullRecord } from "@/components/auth/FullRecord";
 import { Demos } from "@/components/demos/Demos";
 import { cleanName, readOnboarding } from "@/lib/answers";
 import { localSessionState } from "@/lib/auth";
@@ -55,6 +56,22 @@ export function useTheirs(whose: "guest" | "anyone" | null, cap = 4000, came: Ma
   }, [whose, cap, came]);
   return theirs;
 }
+
+/**
+ * Their record in its booth: what a page about an account has in all the room between its words and
+ * its keys (components/auth/AuthPage.tsx). It is a picture of a record, so it is never orange, about
+ * 300 across, with the booth's rings round it, and the booth's foot cuts it. Where somebody has made
+ * something here it is that recording, signed, with its number on the label. For anybody else it is
+ * a full record with nothing written on its label (components/auth/FullRecord.tsx): the page's line
+ * says whose recordings they are, and no number is made up. `waiting`: who this is, is not known
+ * yet, so the booth is there and the record is not.
+ */
+export const RecordBooth = ({ theirs = null, waiting = false }: { theirs?: Theirs | null; waiting?: boolean }) => (
+  <span className="auth-booth booth" data-dark="">
+    <span className="booth-rings" aria-hidden="true" />
+    {waiting ? null : theirs ? <Signed theirs={theirs} /> : <span className="signed" aria-hidden="true"><span className="signed-record rise" data-full=""><FullRecord /><span className="signed-label" /></span></span>}
+  </span>
+);
 
 /** It has their name on it, and he is holding it up. */
 export const HeldUp = ({ theirs }: { theirs: Theirs }) => <span className="held-up"><Signed theirs={theirs} /><Demos pose="celebrate" size="66.7%" arrive /></span>;

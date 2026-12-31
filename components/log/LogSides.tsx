@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { AiConsentGate } from "@/components/AiConsentGate";
 import { Paywall } from "@/components/LazyPaywall";
 import type { PaywallAsk } from "@/components/Paywall";
@@ -15,9 +15,8 @@ import { useLog } from "@/components/log/useLog";
 import { Key, KeyLink } from "@/components/press/Key";
 import { Chevron } from "@/components/press/icons";
 import { still } from "@/components/press/still";
-import { Groove } from "@/components/record/Groove";
 import { ErrorLine, ErrorState, UNPLUGGED, useStuck } from "@/components/ui/ErrorState";
-import { SkeletonRegion } from "@/components/ui/Skeleton";
+import { Skeleton, SkeletonRegion } from "@/components/ui/Skeleton";
 import { StandsOn } from "@/components/ui/StandsOn";
 import { UndoToast } from "@/components/ui/Toast";
 import { FREE_DAYS } from "@/lib/allowance-copy";
@@ -26,8 +25,8 @@ import { held, hold, phoneAccount } from "@/lib/held";
 import { waitingState, type WaitingState } from "@/lib/home-modes";
 import { resting } from "@/lib/account-gate";
 import { wallAt } from "@/lib/games-wall";
-import { isOnRecord, type Said } from "@/lib/life";
-import { dayWords, lineSaid, lineScale, logCaption, madeFor, shortDay, wentUp, type Listed, type LogSum } from "@/lib/log";
+import { isOnRecord } from "@/lib/life";
+import { dayWords, lineSaid, lineScale, logCaption, madeFor, shortDay, type Caption, type Listed, type LogSum } from "@/lib/log";
 import { gamesCaption, gamesLine } from "@/lib/log-games";
 import { wentWrong } from "@/lib/log-held";
 import { holdLast, lastInLog } from "@/lib/log-last";
@@ -42,6 +41,7 @@ import { curly } from "@/lib/typeset";
 import { useOnSale } from "@/lib/use-on-sale";
 import { usePaywallReturn } from "@/lib/use-paywall-return";
 import { useWarm } from "@/lib/use-warm";
+import { figSize } from "@/lib/you";
 import { useDeleteWaiting, useSendWaiting, useWaitingTakes, waitsSay, type WaitingTake } from "@/lib/waiting-takes";
 
 /** Where the Log was scrolled when a recording was opened from it. */
@@ -144,18 +144,19 @@ export const LogSides = memo(function LogSides({ view, at, onMonth }: { view: Lo
     return { number: r.number ?? NONE, when: `${dayWords(r.created_at, now)}, ${r.game === "boss" ? "the boss" : r.name}`, more: r.verdict ? { says: curly(r.verdict), tone: r.won ? "good" : undefined } : undefined };
   }, [gone, now]);
   /* the same bars until there are others: they are only stood up once */
-  const dailyBars = useMemo(() => { const up = line ? wentUp(line.bars) : []; return line && { bars: line.bars.map((b, i) => ({ id: b.r.id, h: b.h, up: up[i] })), places: line.places, now: line.now, best: line.best }; }, [line]);
+  const dailyBars = useMemo(() => line && { bars: line.bars.map((b) => ({ id: b.r.id, h: b.h })), places: line.places, now: line.now, best: line.best }, [line]);
   const gamesBars = useMemo(() => ({ bars: gone.bars.map(({ r, h }) => ({ id: r.id, h, won: r.won })), places: gone.places, now: null, best: null }), [gone]);
   /* what the line is read against, the days at its two ends, and what its marks mean: only the marks that are on it */
   const { usual } = log;
   const dailyScale = useMemo(() => (line ? lineScale(line.bars, usual) : null), [line, usual]);
   const dailyEnds = useMemo(() => (line ? endsOf(line.bars.map((b) => b.r), now) : null), [line, now]);
-  const dailyMeant = useMemo<Meant[]>(() => [
-    ...(dailyScale?.usual ? [{ mark: "usual", says: "your usual score", at: dailyScale.usual.v } as const] : []),
-    ...(dailyBars?.bars.some((b, i) => b.up && i !== dailyBars.best) ? [{ mark: "good", says: "up on the one before" } as const] : []),
-  ], [dailyScale, dailyBars]);
+  const dailyMeant = useMemo<Meant[]>(() => (dailyScale?.usual ? [{ mark: "usual", says: USUAL, at: dailyScale.usual.v }] : []), [dailyScale]);
   const gamesEnds = useMemo(() => endsOf(gone.bars.map((b) => b.r), now), [gone, now]);
-  const gamesMeant = useMemo<Meant[]>(() => (gone.bars.some((b) => b.r.won) ? [{ mark: "good", says: "won" }] : []), [gone]);
+  /* green is one that was won, and how tall any of them stands is how close it came (lib/log-games.ts `gameBar`): said once, where there are two to hold against each other */
+  const gamesMeant = useMemo<Meant[]>(() => [
+    ...(gone.bars.some((b) => b.r.won) ? [{ mark: "good", says: "won" } as const] : []),
+    ...(gone.bars.length > 1 ? [{ mark: "tall", says: "the taller, the closer" } as const] : []),
+  ], [gone]);
   useEffect(() => { if (line) holdLast({ id: line.bars[line.now].r.id, number: String(line.last), caption: logCaption(line) }); }, [line]);
   const under = useRef<HTMLElement>(null);
   /** The games' list has gone somewhere else, and is seen to: it comes up under the line, as a page that was turned to. The month only turns to the day, which is seen by itself. */
@@ -210,7 +211,7 @@ export const LogSides = memo(function LogSides({ view, at, onMonth }: { view: Lo
   if (view === "games") {
     if (stuckGames) body = <ErrorState className="log-stuck" {...stuckGames} {...wentWrong("Your games")} where="the Log’s games" onRetry={games.retry} />;
     else if (games.reading) { top = { look: "games", number: null, caption: null, line: null, tell: NOTHING }; body = <GamesGhost />; }
-    else if (!played.length) body = <LogEmpty title="No games yet" body="How each one went ends up here." pose="asleep"><KeyLink href="/games">Go to Games</KeyLink></LogEmpty>;
+    else if (!played.length) body = <LogEmpty line title="No games yet" body="How each one went ends up here." pose="asleep"><KeyLink href="/games">Go to Games</KeyLink></LogEmpty>;
     else {
       const { number, is, back } = gamesCaption(played);
       top = { look: "games", number, caption: { is, news: null }, back, line: gamesBars, ends: gamesEnds, meant: gamesMeant, said: `${played.length === 1 ? "One bar, for your first game" : `A bar for each of your ${played.length} games`}. ${number} ${is}`, tell: tellGames, chosen: from, onChoose: goTo };
@@ -223,8 +224,9 @@ export const LogSides = memo(function LogSides({ view, at, onMonth }: { view: Lo
     }
   } else if (stuck) body = <ErrorState className="log-stuck" {...stuck} {...wentWrong("Your Log")} where="the Log" onRetry={log.retry} />;
   else if (reading) {
+    /* What the number is and what the dashes mean are known without asking anybody, so they are there on the first frame (DESIGN.md, section 7); the rest is dots where it will be. */
     const was = warm ? lastInLog() : null;
-    top = { look: "daily", number: was?.number ?? null, caption: was?.caption ?? null, line: null, tell: NOTHING };
+    top = { look: "daily", number: was?.number ?? null, caption: was?.caption ?? READING, line: null, meant: READING_MEANT, tell: NOTHING };
     body = <SkeletonRegion label="Loading your Log" className="log-list"><LogCalendarGhost now={now} /></SkeletonRegion>;
   } else if (alone) {
     const { title, key } = waitsSay(waits);
@@ -233,7 +235,7 @@ export const LogSides = memo(function LogSides({ view, at, onMonth }: { view: Lo
         {waits === "sending" ? <Key busy>Send it</Key> : key ? <Key onClick={() => void send.send(box)}>{key}</Key> : <KeyLink href="/">Talk for a minute</KeyLink>}
       </LogEmpty>
     );
-  } else if (log.empty) body = <LogEmpty title="Nothing here yet" body="Every recording you make is kept here." pose="asleep"><KeyLink href="/">Talk for a minute</KeyLink></LogEmpty>;
+  } else if (log.empty) body = <LogEmpty line title="Nothing here yet" body="Every recording you make is kept here." pose="asleep"><KeyLink href="/">Talk for a minute</KeyLink></LogEmpty>;
   else if (!line) {
     body = (
       <div className="log-short">
@@ -255,7 +257,8 @@ export const LogSides = memo(function LogSides({ view, at, onMonth }: { view: Lo
         <div className="log-left">
           {alone ? null : waitingBox}
           {top ? <LogTop {...top} /> : null}
-          {view === "daily" && line && log.sum ? <LogSummary sum={log.sum} now={now} /> : null}
+          {/* while it is read they are there at their size, so the month under them does not drop when the scores land */}
+          {view !== "daily" || !top ? null : line && log.sum ? <LogSummary sum={log.sum} now={now} /> : line ? null : <LogSummary sum={null} now={now} />}
         </div>
         <div className="log-right">{body}</div>
       </div>
@@ -289,7 +292,7 @@ export const LogSides = memo(function LogSides({ view, at, onMonth }: { view: Lo
           talk={talk}
           onOpen={keepPlace}
           onShut={held && onSale ? older : null}
-          older={held ? <Older list={list} held={log.held} order={log.order} onPress={onSale ? older : null} /> : null}
+          older={held ? <Older list={list} onPress={onSale ? older : null} /> : null}
         />
       </section>
     );
@@ -298,17 +301,23 @@ export const LogSides = memo(function LogSides({ view, at, onMonth }: { view: Lo
 /** For one that has no number of its own to say: the round ended before there was one. */
 const NONE = "0";
 const NOTHING = (): Told => ({ number: "", when: "" });
+/** What the dashes on the line are (COPY-RULES.md: never an average). */
+const USUAL = "your usual score";
+/** What is said while Daily is read: both are true of anybody with two scores, and nobody had to be asked. */
+const READING: Caption = { is: "your last score, out of 1000", news: null };
+const READING_MEANT: readonly Meant[] = [{ mark: "usual", says: USUAL }];
 
 /** Some of them, newest first, from one of them back. */
 const fromHere = <T extends { created_at: string }>(rows: readonly T[], at: { created_at: string } | undefined): T[] => (at ? rows.filter((r) => r.created_at <= at.created_at) : [...rows]);
 
-/** Where the free plan's days run out: how many there are past here, the newest three of them, and what opens the rest. Where nothing is for sale nothing does, so it says that they are safe, and pressed it says no. */
-function Older({ list, held, order, onPress }: { list: Listed<LogRep>; held: readonly Said[]; order: ReadonlyMap<string, number>; onPress: (() => void) | null }) {
+/** Where the free plan's days run out: the disc of a day that is held back, as it is in the month over this, with how many there are in it, so the row reads as the key to those; and what opens them. Where nothing is for sale nothing does, so it says that they are safe, and pressed it says no. */
+function Older({ list, onPress }: { list: Listed<LogRep>; onPress: (() => void) | null }) {
   const words = (
     <>
-      <span className="log-pile">{held.map((r, i) => <span key={r.id} style={{ "--k": i } as CSSProperties}><Groove of={r} no={order.get(r.id)} size="73%" off={!onPress} /></span>)}</span>
+      {/* how many there are is held in the disc, as a held-back day holds its score: the row is read "15 older recordings", once */}
+      <b className="log-kept" data-wide={list.hidden > 999 ? "" : undefined}>{list.hidden}</b>
       <span className="log-words">
-        <span className="log-title">{list.hidden} older recording{list.hidden === 1 ? "" : "s"}</span>
+        <span className="log-title">older recording{list.hidden === 1 ? "" : "s"}</span>
         {onPress ? <small>Kept safe, back to {shortDate(list.back!)}</small> : <small data-why="">Kept safe. The free plan opens the last {FREE_DAYS}{"\u00a0"}days and day{"\u00a0"}1</small>}
       </span>
       {onPress ? <><span className="log-paid">Premium</span><Chevron /></> : null}
@@ -320,20 +329,34 @@ function Older({ list, held, order, onPress }: { list: Listed<LogRep>; held: rea
 }
 
 /**
- * Three numbers, held under the line (DESIGN.md, section 2: a number is held): their best and its
- * day, in the gold of what is earned; the average of every score, and how many that is; and this
- * week's recordings (or this month's, in a week with none yet: a nought is never said). All three
- * are worked out from every recording there is (lib/log.ts `logSum`), as the line over them is. How
- * far up they are since day 1 is said once, over the line.
+ * The numbers held under the line (DESIGN.md, section 2: a number is held), each a fact that is said
+ * nowhere else over the month: their best score and its day, in the gold of what is earned (where the
+ * score over the line is the best, the best before it); their first score, which is what "since day 1"
+ * is counted from; and this week's recordings (or this month's, in a week with none yet: a nought is
+ * never said). All of them are worked out from every recording there is (lib/log.ts
+ * `logSum`), as the line over them is, and one that would only say again the number over the line is
+ * not drawn, so they are three, or two.
+ *
+ * With no `sum` they are still being read: each is there at its size with what it is, and dots where
+ * its figure and its day will be.
  */
-function LogSummary({ sum, now }: { sum: LogSum; now: Date }) {
-  const { n, when } = sum.made;
+function LogSummary({ sum, now }: { sum: LogSum | null; now: Date }) {
+  if (!sum) {
+    return (
+      <div className="log-sum bento" aria-hidden="true">
+        {[["best score", "gold"], ["first score", undefined], ["recordings", undefined]].map(([is, hue]) => (
+          <div key={is} className="pane" data-hue={hue}><b className="fig" data-size="m"><Skeleton type="" lines={[44]} /></b><span className="cap">{is}<Skeleton type="" lines={[40]} /></span></div>
+        ))}
+      </div>
+    );
+  }
+  const { best, first, made: { n, when } } = sum;
   return (
     <div className="log-sum bento" role="group" aria-label="Summary">
-      <div className="pane" data-hue="gold"><b className="fig" data-size="m">{sum.best.score}</b><span className="cap">your best<br />{shortDay(sum.best.at, now)}</span></div>
-      <div className="pane"><b className="fig" data-size="m">{sum.average.score}</b><span className="cap">average<br />{sum.average.of} scores</span></div>
+      {best ? <div className="pane" data-hue="gold"><b className="fig" data-size={figSize(String(best.score))}>{best.score}</b><span className="cap">{best.old ? "old best" : "best score"}<br />{shortDay(best.at, now)}</span></div> : null}
+      {/* the word score stands by a score (COPY-RULES.md), and under it the day "since day 1" is counted from: its date is the first under the line. A first score made on a later day says which. */}
+      {first ? <div className="pane"><b className="fig" data-size={figSize(String(first.score))}>{first.score}</b><span className="cap">first score<br />{first.dayOne ? "day\u00a01" : shortDay(first.at, now)}</span></div> : null}
       <div className="pane"><b className="fig" data-size="m">{n}</b><span className="cap">{n === 1 ? "recording" : "recordings"}<br />{when}</span></div>
     </div>
   );
 }
-

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { WEAR, isWear } from "@/components/demos/wear/things";
+import { RECORD, WEAR, isWear } from "@/components/demos/wear/things";
 import {
   ALL_OF_IT,
   ASK_FOR,
@@ -249,6 +249,14 @@ describe("what he can wear", () => {
       expect(on, id).not.toMatch(/\bid=|url\(|<(?:mask|filter|linearGradient|radialGradient)\b/);
     }
   });
+  it("is seen on the dark shelf in its own colours: each one lifted there is one its drawing has, and nothing has a line of light round it", () => {
+    /* In the dark a thing drawn as dark as the paper of its key is lifted by the colour it is drawn in (app/look/shop.css). A drawing that changed that colour would go dark again and say nothing, so every colour named there has to be in the drawing. A rim of light round all twelve made the shelf a sheet of stickers (31 Dec). */
+    const css = readFileSync("app/look/shop.css", "utf8");
+    const lifted = [...css.matchAll(/\[data-thing="(wear_[a-z]+)"\] (?:circle)?\[(fill|stroke|r)="([^"]+)"\]/g)];
+    expect(lifted.map(([, id]) => id).filter((id, i, all) => all.indexOf(id) === i).sort()).toEqual(["wear_glasses", "wear_hat", "wear_moustache", "wear_vinyl"]);
+    for (const [, id, how, what] of lifted) if (isWear(id)) expect(WEAR[id].vinyl ? RECORD : WEAR[id].on, `${id} ${how} ${what}`).toContain(`${how}="${what}"`);
+    expect(css).not.toMatch(/drop-shadow|filter:/);
+  });
   it("stands first, the least first, then his pictures, the record, and a day off", () => {
     const him = things.filter((i) => isWear(i.id) && WEAR[i.id].place !== "record");
     expect(SHOP.slice(0, him.length)).toEqual([...him].sort((a, b) => a.price - b.price));
@@ -350,6 +358,17 @@ describe("the line under its name", () => {
     const all = SHOP.map((i) => lineOf(i, 0)), poses = SHOP.filter((i) => i.kind === "cosmetic").map((i) => lineOf(i, 0));
     expect(new Set(all).size).toBe(all.length);
     for (const line of poses) expect(line).toMatch(/^Your picture, .*[.]$/);
+  });
+  it("stops at what a day off is once every place is full: the moons and the key both say the 3", () => {
+    expect(lineOf(freeze, PLACES)).toBe("Covers a day you miss.");
+    expect(lineOf(freeze, PLACES - 1)).toBe(`Covers a day you miss. You have ${PLACES - 1} of ${PLACES}.`);
+  });
+  it("never says the name again: no line has a word of its name in it but a small one", () => {
+    /* "The moustache / A false moustache." said the name twice with one adjective (31 Dec). A picture's line begins "Your picture", which its name does not say. */
+    for (const item of SHOP) {
+      const named = item.name.toLowerCase().match(/[a-z]{4,}/g) ?? [];
+      for (const word of named) expect(item.blurb.toLowerCase(), item.id).not.toContain(word);
+    }
   });
 });
 
@@ -476,7 +495,7 @@ describe("the Shop's page", () => {
     expect(SHOP_PICTURE.bought).toBe("It’s yours, and it’s your picture now.");
     expect(FREEZE_BOUGHT).toBe("A day off is yours. It’ll wait until you need it.");
   });
-  it("draws him in the mirror from the same pose and ground as the picture he becomes, and as his tile", () => {
+  it("draws him in the booth in the same pose as the picture he becomes, and as his tile: one place says which, and both read it", () => {
     expect(strip("components/shop/ItemArt.tsx")).toMatch(/return POSE_STAGE\[id\] \? DRAWN\[POSE_STAGE\[id\]\] : DAY_OFF;/);
     for (const file of ["Mirror", "ItemArt"]) expect(strip(`components/shop/${file}.tsx`), file).toMatch(/looksOf\((?:item\?\.)?id\)/);
   });

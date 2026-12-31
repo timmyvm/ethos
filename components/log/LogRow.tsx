@@ -18,7 +18,7 @@ interface LogRowProps {
   title: string;
   /** which game it was and how it went, over the day: "Interrupted, held it" */
   went?: string | null;
-  /** the day: words, so that two rows that say the same are the same */
+  /** the day, or in the sheet of its day what it was for: words, so that two rows that say the same are the same */
   under: string;
   /** after the day, and in gold: "your best" */
   proud?: string | null;
@@ -90,7 +90,8 @@ export const LogRow = memo(function LogRow({ href, id, title, went, under, proud
       <span className="log-words">
         <span className="log-title">{unbroken(title)}</span>
         {went ? <small className="log-went">{went}</small> : null}
-        <small>{under}{proud ? <>, <b>{proud}</b></> : null}</small>
+        {/* a row in the sheet of its day has said the day in the sheet's title: where nothing is left to say under it, there is no line of nothing */}
+        {under ? <small>{under}{proud ? <>, <b>{proud}</b></> : null}</small> : proud ? <small><b>{proud.charAt(0).toUpperCase()}{proud.slice(1)}</b></small> : null}
       </span>
       {number === null && stars ? <span className="log-stars">{[1, 2, 3].map((n) => <span key={n}>{n <= stars ? art.star : art.slot}</span>)}</span> : number === null && !(sleeve && won) ? null : <span className="log-n">{number}{sleeve && won ? <small>Won</small> : null}</span>}
       <Coming />

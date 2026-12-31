@@ -21,10 +21,11 @@
  * paws on the edge of a table), and only fades.
  */
 
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type Ref } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
 import { comeFrom, isComing } from "@/components/press/carry";
 import { still } from "@/components/press/still";
 import { GameSet, type StageSet } from "@/components/rep/sets";
+import { CARRIED } from "@/lib/entrances";
 
 /** What the page says of a round; how much wall is `free` is worked out here. */
 export type RoomSet = Omit<Required<StageSet>, "free">;
@@ -99,8 +100,77 @@ function Standing({ set, gone, ref }: { set: RoomSet; gone: boolean; ref?: Ref<H
   );
 }
 
+/** Where the last booth stood and where its clock did, and when it went: the next one's come from there. */
+let left: { at: DOMRect; clock: DOMRect | null; when: number } | null = null;
+/** Longer ago than this and it was another page's. */
+const LEFT_MS = 500;
+/** as long as the line takes to get to its place in it (components/press/carry.ts `ride`), on the same spring: so the line is never outside it on the way */
+const TRAVELS_MS = 400;
+const apart = (a: DOMRect, b: DOMRect) => Math.max(Math.abs(a.top - b.top), Math.abs(a.right - b.right), Math.abs(a.bottom - b.bottom), Math.abs(a.left - b.left));
+/** On the one spring (app/globals.css, --move), or the nearest curve on a phone that has not got it: as everything that goes from one screen to the next does. */
+function travel(el: Element, from: Keyframe, to: Keyframe) {
+  const move = { id: CARRIED, duration: TRAVELS_MS, easing: getComputedStyle(document.documentElement).getPropertyValue("--move").trim() };
+  try { el.animate([from, to], move); }
+  catch { el.animate([from, to], { ...move, easing: "cubic-bezier(0.23, 1, 0.32, 1)" }); }
+}
+
 /**
- * What every other recording is made on, a phrase said out loud too (app/say/test): a desk of
+ * What every other recording is made in (DESIGN.md, section 5 `.booth`): the one ink panel on
+ * the page, from under the words down to just over whatever stands under the key. What is
+ * measured stands in it and reads the dark tokens: the clock, the line, and the key with the
+ * minute round it. It is the same booth before they talk and while they do, so nothing moves
+ * on Talk.
+ *
+ * It is one room from Talk to the score. The wait has a booth of its own, round the line they
+ * made (components/rep/Wait.tsx), and that one's edges set out from where this one's stood:
+ * its foot stays and its top comes down to the line, as a sheet's does, with the clock in its
+ * corner the whole way. So its fill is a layer of its own and not the panel's. That layer is
+ * also what the page hands to `leaveCopy`, so the copy of this screen that goes from over the
+ * wait has no booth in it, and there is never one fading over another; nor a clock, which the
+ * copy leaves out by itself (app/look/recorder.css). In a game there is none (`on`): a game
+ * has its room.
+ */
+export function Booth({ on = true, rings = false, className = "", ref, children }: {
+  /** false in a game: what is in it stands on the page, in that game's room */
+  on?: boolean;
+  /** the three flat rings of `.booth-rings`, round the key at its foot */
+  rings?: boolean;
+  className?: string;
+  /** its fill: the layer that travels, and the one thing of this screen that is not in a copy of it */
+  ref?: Ref<HTMLDivElement>;
+  children: ReactNode;
+}) {
+  const fill = useRef<HTMLDivElement | null>(null);
+  const here = useRef<{ at: DOMRect; clock: DOMRect | null } | null>(null);
+  const clockOf = (el: HTMLElement) => el.parentElement?.querySelector<HTMLElement>(".clock") ?? null;
+  /* from where the one before it stood, before it is painted */
+  useLayoutEffect(() => {
+    const el = fill.current, was = left;
+    left = null;
+    if (!el || !was || performance.now() - was.when > LEFT_MS || still()) return;
+    const to = el.getBoundingClientRect(), k = to.width / (el.offsetWidth || 1) || 1;
+    /* nothing to travel, or it is its own place it was told of: React draws a new part twice while it is being written, and the second time the last booth is this one */
+    if (!to.width || !to.height || apart(was.at, to) < 0.5) return;
+    /* each edge by its own name: an old phone moves the four it knows and would not move the one word for them all */
+    travel(el, { top: `${(was.at.top - to.top) / k}px`, right: `${(to.right - was.at.right) / k}px`, bottom: `${(to.bottom - was.at.bottom) / k}px`, left: `${(was.at.left - to.left) / k}px` }, { top: "0px", right: "0px", bottom: "0px", left: "0px" });
+    /* and the clock from where that one's was, as big as it was there: it is the same clock, stopped */
+    const clock = clockOf(el), is = clock?.getBoundingClientRect();
+    if (clock && is?.height && was.clock?.height) travel(clock, { transformOrigin: "0 0", transform: `translate(${(was.clock.left - is.left) / k}px, ${(was.clock.top - is.top) / k}px) scale(${was.clock.height / is.height})` }, { transformOrigin: "0 0", transform: "none" });
+  }, [on]);
+  /* Where it is, as of the last time it was drawn: by the time it is taken away the words over it have gone, and it is not there any more. */
+  useLayoutEffect(() => { const el = fill.current; if (el) here.current = { at: el.getBoundingClientRect(), clock: clockOf(el)?.getBoundingClientRect() ?? null }; });
+  useLayoutEffect(() => () => { left = here.current ? { ...here.current, when: performance.now() } : null; }, []);
+  if (!on) return <>{children}</>;
+  return (
+    <div className={`booth ${className}`} data-dark="">
+      <div ref={(node) => { fill.current = node; if (typeof ref === "function") ref(node); else if (ref) ref.current = node; }} className={rings ? "booth-fill booth-rings" : "booth-fill"} aria-hidden="true" />
+      {children}
+    </div>
+  );
+}
+
+/**
+ * What a phrase said out loud is made on (app/say/test): a desk of
  * paper, from the line down to the foot of the phone. The line is its edge, so he stands on something, and the microphone lies on it. It is
  * the rooms' own idea with nothing in it: the same two flat colours, its edge at the height of
  * their ledge, and the page over it stays the page's own ground, because nothing here may take

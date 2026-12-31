@@ -119,7 +119,9 @@ const STATES = [
   /* everything a day has, had */
   ["games-spent", "/games", { rows: [LAST, TAKEN, ...THREE_ROUNDS], played: true, then: see("Some points were missed") }],
   ["games-spent-end", "/games", { rows: [TAKEN, ...THREE_ROUNDS], played: true, then: async (p) => { await see("Opens on")(p); await foot(p); } }],
-  ["games-beaten", "/games", { rows: [LAST, BEATEN], then: see("All points covered") }],
+  /* beaten on the score, with a point missed: it never says that all of them were covered */
+  ["games-beaten", "/games", { rows: [LAST, BEATEN], then: see("Won on score") }],
+  ["games-beaten-all", "/games", { rows: [LAST, BEATEN_ALL], then: see("All points covered") }],
   ["games-unchecked", "/games", { rows: [LAST, UNCHECKED], then: see("Done this week") }],
   ["games-premium-end", "/games", { plan: "code", played: true, then: async (p) => { await see("Mastered")(p); await foot(p); } }],
   /* where Premium is for sale, what is not free today is up, and says so */
@@ -132,7 +134,7 @@ const STATES = [
   ["games-no-levels", "/games", { net: [["**/rest/v1/reps**", "500"]], then: see("levels didn’t load") }],
   ["games-no-plan-end", "/games", { net: [["**/rest/v1/profiles**", "500"]], then: async (p) => { await see("plan didn’t load")(p); await foot(p); } }],
   ["games-offline", "/games", { then: async (p, c) => { await see("Level 1")(p); await c.setOffline(true); } }],
-  ["boss", "/boss", { rows: [LAST], then: see("a score over 648") }],
+  ["boss", "/boss", { rows: [LAST], then: see("or beat the score") }],
   ["boss-first", "/boss", { then: see("2 more topics") }],
   ["boss-long", "/boss", { rows: [LAST], plan: "code", then: (p) => picked(p, "cosmic", "The cosmic microwave background") }],
   ["boss-turning", "/boss", { then: async (p) => { await see("2 more topics")(p); await sleep(NEW); await p.locator('[aria-label^="Another topic"]').click(); await sleep(380); }, settle: 0 }],
@@ -146,8 +148,8 @@ const STATES = [
   ["boss-no-check", "/boss", { rows: TODAY, then: see("Read it anyway") }],
   ["boss-no-spins-sold", "/boss", { store: true, context: spentSpins, then: see("Premium") }],
   ["boss-taken", "/boss", { rows: [LAST, TAKEN], then: see("Some points were missed") }],
-  ["boss-beaten", "/boss", { rows: [LAST, BEATEN], then: see("All points covered") }],
-  ["boss-beaten-all", "/boss", { rows: [LAST, BEATEN_ALL], then: see("4 of 4") }],
+  ["boss-beaten", "/boss", { rows: [LAST, BEATEN], then: see("Won on score") }],
+  ["boss-beaten-all", "/boss", { rows: [LAST, BEATEN_ALL], then: see("All points covered") }],
   ["boss-unchecked", "/boss", { rows: [LAST, UNCHECKED], then: see("See how it went") }],
   ["boss-deleted", "/boss", { context: deletedBoss, then: see("Back to Games") }],
   ["boss-taken-sold", "/boss", { store: true, rows: [LAST, TAKEN], then: see("Another one with Premium") }],

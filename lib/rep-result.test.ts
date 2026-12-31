@@ -295,7 +295,8 @@ describe("what he heard, drawn", () => {
   it("shows a phrase they had saved and said, and nothing else", () => {
     const proof: Says = heardOf({ trait: "fillers", metrics, words: WORDS, transcript: TRANSCRIPT, scorable: true, proof: { better: "waiting to feel ready", said: "being ready", at: at("waiting"), end: at("waiting") + 1.4 } })!;
     const html = draw({ heard: proof });
-    expect(words(html)).toMatch(/^You said it “?waiting to feel ready”? “?being ready”? You, at/);
+    /* what they used to say first, struck through, and then what they said (31 Dec, #989) */
+    expect(words(html)).toMatch(/^You said it “?being ready”? “?waiting to feel ready”? You, at/);
     expect(html).toContain("<s>");
     expect(words(html)).not.toMatch(/Next time|The same|AI-generated/);
   });

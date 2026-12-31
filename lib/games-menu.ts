@@ -16,18 +16,20 @@
  *  - A game is a recording, so it takes one of the day's three scores. That is said over
  *    all of them, once there are fewer than three (`scoresLine`).
  *  - The week's boss says the number to beat, and once he is taken how that went, until
- *    Monday.
+ *    Monday. A win on the score alone is said to be that, and never that every point was
+ *    there (`bossCameTo`).
  *
  * Days are the device's own (`dayKey`, lib/days.ts), read after mount and
  * never in render: a server's day is not the phone's.
  */
 
-import { BOSS_DONE_LINE } from "./boss";
+import { BOSS_DONE_LINE, isBossTake } from "./boss";
 import { bossVerdict } from "./result-boss";
 import { dayKey } from "./days";
-import { DAY_ROTATION, gameOfTheDay, gameOpen, type Game } from "./games";
+import { DAY_ROTATION, gameOfLessonId, gameOfTheDay, gameOpen, type Game } from "./games";
 import { HOSTILE_TAKE_ID, hostileAllowance } from "./hostile";
 import { ladderState, roundsToday, type LadderRow } from "./ladder";
+import { weekStart } from "./level";
 import { DAILY_GRANT } from "./metering";
 import type { PaywallAsk } from "@/components/Paywall";
 import { backAt, clockTime } from "./time-label";
@@ -67,7 +69,7 @@ export const UPLOAD_ROW = "Score a recording you already have";
 
 /** Needs the server the whole way through, so with no internet it cannot start. */
 export const NEEDS_NET = "Needs a signal";
-/** Somebody with no account who has had the one recording that needs none (lib/games-wall.ts). It is said once, under the name of the page, and the page is the one everybody has; only the file at the foot, which is no game, says it for itself. */
+/** Somebody with no account who has had the one recording that needs none (lib/games-wall.ts). It is said once, over the games it is about, from one side of the page to the other, and the page is the one everybody has; only the file at the foot, which is no game, says it for itself. It was two small grey lines at the end of the page's name, which is where a figure stands. */
 export const GAMES_NEED_NAME = "All but the pen one need an account. It’s free.";
 export const NEEDS_NAME = "Needs an account";
 /** What the boss's key is called here. "New boss" is a new manager to somebody at work, and this one is only this week's. */
@@ -83,8 +85,8 @@ export const BOSS_WENT = "See how it went";
 const WIDE: Record<string, number> = Object.fromEntries("A692 B706 C691 D773 E659 F610 G778 H788 I590 J675 K742 L613 M884 N813 O805 P675 Q805 R705 S638 T661 U767 V711 W991 X713 Y662 Z694 a641 b651 c520 d633 e553 f393 g678 h653 i338 j338 k652 l328 m981 n653 o602 p651 q641 r478 s492 t405 u653 v620 w849 x626 y638 z580 –631 -472 ’292 ñ653".split(" ").map((p) => [p[0], Number(p.slice(1))]));
 WIDE[" "] = 338;
 const ADVANCE = 653;
-/** The column the poster's words have beside him, and the lines they may take, at each of the sizes they can be said in: what it is drawn at on a phone 393 wide (app/look/games.css `.boss-ask`), and everything on the poster keeps step with its width. */
-const ASK_FITS = [["l", 30, 3], ["m", 26, 3], ["s", 22, 4], ["xs", 19, 4]] as const;
+/** The column the poster's words have beside him, and the lines they may take, at each of the sizes they can be said in: what it is drawn at on a phone 393 wide (app/look/games.css `.boss-ask`), and everything on the poster keeps step with its width. Three lines at the biggest, and four a step under it: the room over the ledge has that much, and nothing is said smaller than the step under. */
+const ASK_FITS = [["l", 30, 3], ["m", 28, 4], ["s", 24, 4], ["xs", 20, 4]] as const;
 const ASK_COLUMN = 196;
 const wide = (word: string, size: number) => ([...word].reduce((sum, c) => sum + (WIDE[c] ?? ADVANCE), 0) / 1000 - 0.012 * word.length) * size;
 
@@ -173,14 +175,65 @@ export type BossWeek = "open" | "beaten" | "standing" | "done" | null;
 export const bossWeek = (take: { id?: string } | null, { beaten, share }: { beaten: boolean; /** how much of him was covered: null where nobody checked */ share: number | null }): Exclude<BossWeek, null> =>
   !take ? "open" : beaten ? "beaten" : take.id && share !== null ? "standing" : "done";
 
+/** what the figure beside his key is, on his poster and on the front of his room: the last boss's score */
+export const TO_BEAT = "to beat";
+/** A win on the score alone: he is beaten by every one of his points, or by a score over the last one (lib/boss-fight.ts), and this is the second. */
+export const WON_ON_SCORE = "Won on score";
+/**
+ * What a taken boss came to, in the result's own words (lib/result-boss.ts) but for one. "All points
+ * covered" is only said where every point was: it stood, as big as the page gets, over "3 of 4 points"
+ * (true or gone, COPY-RULES). A win that was not that was won on the score, checked or not.
+ */
+export const bossCameTo = ({ beaten, all, checked = true }: { beaten: boolean; /** every one of his points was covered */ all: boolean; /** the points came back */ checked?: boolean }): string =>
+  beaten && !all ? WON_ON_SCORE : bossVerdict({ beaten, checked });
+
 /**
  * What the boss's key says. Open, it is what he asks, with the number to beat where there is
- * one. Once he is taken it is how that went, word for word as the result had it, and when
- * there is a new one; on Premium there is another whenever they like, so nothing is said of when.
+ * one. Once he is taken it is how that went, in the result's own words, and when there is a
+ * new one; on Premium there is another whenever they like, so nothing is said of when.
  */
-export function bossSays(week: BossWeek, p: { asks: string; last?: number | null; premium: boolean | null }): { says: string; fact: string | null } {
-  if (week === null || week === "open") return { says: p.asks, fact: week === "open" && typeof p.last === "number" ? `${p.last} to beat` : null };
-  return { says: week === "done" ? BOSS_DONE_LINE : bossVerdict({ beaten: week === "beaten" }), fact: p.premium === false ? "New one on Monday" : null };
+export function bossSays(week: BossWeek, p: { asks: string; last?: number | null; premium: boolean | null; /** every one of his points was covered */ all?: boolean }): { says: string; fact: string | null } {
+  if (week === null || week === "open") return { says: p.asks, fact: week === "open" && typeof p.last === "number" ? `${p.last} ${TO_BEAT}` : null };
+  return { says: week === "done" ? BOSS_DONE_LINE : bossCameTo({ beaten: week === "beaten", all: !!p.all }), fact: p.premium === false ? "New one on Monday" : null };
+}
+
+/**
+ * What it takes, on the front of his room before anybody has started (app/boss/page.tsx): that
+ * there is one go, on a plan that has one, because somebody lost theirs thinking there was a
+ * spare; and what beats him, which is all of his points, or a score over the last boss's where
+ * there has been one. The score itself is not in the words: it stands beside them as a figure
+ * ("648", "to beat"), the same one his poster has, so it is said once. It read "So does a score
+ * over 648.", which had nothing for "does" to mean, in a sentence that said "from memory" twice
+ * on one page.
+ */
+export const bossTakes = (of: number, { last, once }: { last: number | null | undefined; once: boolean }): string[] =>
+  [...(once ? ["One go a week."] : []), typeof last === "number" ? `Say all ${of} points, or beat the score.` : `Say all ${of} points from memory.`];
+
+/** A figure, and the words that say what it is a figure of. */
+export interface Figure { figure: string; is: string }
+/** what the figure beside a taken boss's points is: a score is a score wherever it is big */
+export const BOSS_SCORE = "score";
+/**
+ * How a taken boss went, as the figures on the front of his room: how many of his points, where
+ * somebody checked them, and the score it had. Each is a figure and what it is a figure of, and
+ * one that nobody knows is not there: never a nought in its place.
+ */
+export const bossFigures = ({ covered, of, index }: { /** how many of his points: null where nobody checked */ covered: number | null; of: number; index: number | null }): Figure[] => [
+  ...(covered === null ? [] : [{ figure: String(covered), is: `of\u00a0${of}\u00a0points` }]),
+  ...(index === null ? [] : [{ figure: String(index), is: BOSS_SCORE }]),
+];
+
+/**
+ * How many times they have played, for the row that leads to them: as many as the Log's games
+ * side lists (lib/log-games.ts `gamesPlayed`), which is a boss a week, every round of Hostile
+ * Q&A and every round of a game. Null until every recording is read, and nothing where there
+ * are none: a nought is never said.
+ */
+export function gamesCount(rows: readonly { lesson_id: string | null; created_at: string }[] | null): number | null | undefined {
+  if (!rows) return null;
+  const weeks = new Set(rows.filter((r) => isBossTake(r) && Number.isFinite(Date.parse(r.created_at))).map((r) => weekStart(new Date(r.created_at)).getTime()));
+  const n = weeks.size + rows.filter((r) => r.lesson_id === HOSTILE_TAKE_ID || !!gameOfLessonId(r.lesson_id)).length;
+  return n || undefined;
 }
 
 /** Whether a key can be pressed for its game today, and what its second line says. `at` is when that stops being so. */

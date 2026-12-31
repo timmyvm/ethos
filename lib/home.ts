@@ -34,6 +34,21 @@ export function lastScore(rows: readonly { created_at: string; ethos_index: numb
 }
 
 /**
+ * Which recording their last score is, and the score before it, of the same recordings (`isDaily`): home with
+ * a new one, the figure in its pane rolls to it from the one before. `before` is null where the last is the
+ * only one, and all of it is null where there is none: nothing rolls from a nought.
+ */
+export function scoreBefore(rows: readonly { id: string; created_at: string; ethos_index: number | null; lesson_id?: string | null; mode?: string | null }[]): { last: string; before: number | null } | null {
+  let last: { id: string; at: string; n: number } | null = null, before: { at: string; n: number } | null = null;
+  for (const r of rows) {
+    if (r.ethos_index === null || !isDaily(r)) continue;
+    if (!last || r.created_at >= last.at) { before = last; last = { id: r.id, at: r.created_at, n: r.ethos_index }; }
+    else if (!before || r.created_at >= before.at) before = { at: r.created_at, n: r.ethos_index };
+  }
+  return last ? { last: last.id, before: before?.n ?? null } : null;
+}
+
+/**
  * Their best score, for the gold tick on the dial beside the last one: the highest there has been, of
  * everything that has a score, once there are two of them. The Log's line has the same one in gold
  * (lib/log.ts `bestRecording`), and a first score is not yet a best.
@@ -129,11 +144,12 @@ const asLong = (seconds: number) => (seconds < 60 ? `${seconds} seconds` : "a mi
  * Where the topic was, once today is done: which groove of their record the newest one is, by its
  * length. `null` is one that is made and not sent yet, so it is not on the record and nobody is told
  * that it is. `quiet`: the support line has just come up for what they said, and nothing is counted
- * at them.
+ * at them. `tie` is what stands between "groove", its number, "of" and how many: where the line is drawn
+ * it is a space no line can turn at, because a number never parts from what it is of (COPY-RULES.md).
  */
-export const doneWords = (on: { seconds: number; groove: number } | null, { quiet = false } = {}): { title: string; line: string | null } => ({
+export const doneWords = (on: { seconds: number; groove: number } | null, { quiet = false, tie = " " } = {}): { title: string; line: string | null } => ({
   title: "That’s today done",
-  line: quiet ? null : !on ? "It goes on the record once it’s sent." : `Your ${clock(on.seconds)} is groove ${on.groove} of ${PER_RECORD}.${on.groove === PER_RECORD ? " It’s gold now." : ""}`,
+  line: quiet ? null : !on ? "It goes on the record once it’s sent." : `Your ${clock(on.seconds)} is ${["groove", on.groove, "of", PER_RECORD].join(tie)}.${on.groove === PER_RECORD ? " It’s gold now." : ""}`,
 });
 /** How full the record is, in the corner of what it stands in: a groove for each recording on it, of the forty five it has room for. One thing said, "12 of 45 grooves": on one line where there is room, and the count over what it counts where there is not. */
 export const fullWords = (cut: number): { count: string; what: string } => ({ count: `${cut} of ${PER_RECORD}`, what: "grooves" });

@@ -1,1 +1,221 @@
 /* shop: its look, on top of app/globals.css. Phone rules that size or place things go inside @media (max-width: 899.98px), so the computer keeps its own. */
+
+/*
+ * The Shop is where things are tried on, so it is a room (DESIGN.md, sections 2, 3 and 6).
+ *
+ *   the booth    him on its ledge with the rings of light behind him, the way back and their coins in its top corners,
+ *                and on the front of it what a coin is, where theirs came from, or what a purchase that stopped left of them
+ *   the plate    what he has on, the biggest words on the page, and one line that he says of it
+ *   the shelf    every thing there is, each a key: on a phone they go off its side, so he is in view for all of them
+ *   the key      the deed and its price, 16 over the tabs
+ *
+ * Its colours: ink is the booth, gold is their coins and whatever is theirs (a ring round him, a key gone gold, the key
+ * that has just got it), orange is the one key and nothing else, and red is the sentence that says what went wrong.
+ * How its parts move (he ducks behind the ledge, the wall goes over, a coin leaves) is in app/globals.css with the kit.
+ * A rule about a state of something stands here, beside its base rule: this file is in no layer, so a base rule here
+ * beats a state rule left behind in the kit's layer whatever that one's weight.
+ */
+
+/* Its name is only said on a phone, where the booth is the top of the page (.sr-only). On a computer it is the page's title, under the bar that goes back. */
+@media (min-width: 900px) { .shop-title { position: static; width: auto; height: auto; margin: 0; padding: 4px 0 0; overflow: visible; clip: auto; clip-path: none; white-space: normal; } }
+
+/* ------------------------------------------------------------------ the booth
+   One ink panel (.booth, data-dark). --him is the square he stands in: as big as the wall lets it be, with room over his
+   head for a hat, and bigger again wherever the wall is tall enough to keep the top row (the way back, their coins) clear
+   of his ears. The rings are round the middle of him, and their first round is the window a picture of him is seen in. */
+.mirror-room { display: flex; flex-direction: column; min-width: 0; }
+.shop-booth { --front: 40px; --him: max(min(300px, 100cqh - var(--front) - 12px, 72cqw), min(380px, 100cqh - var(--front) - 56px, 88cqw)); --r1: calc(var(--him) * 0.42); display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; container-type: size; }
+/* the wall, from the top of the booth to the ledge: it is what goes over when something becomes theirs */
+.mirror { position: relative; z-index: 1; display: block; flex: 1 1 0; min-height: 0; }
+.mirror-glass { position: absolute; inset: 0; display: block; isolation: isolate; border-radius: 28px 28px 0 0; }
+.mirror-glass > .booth-rings { --at-x: 50%; --at-y: calc(100% - var(--him) * 0.5); --w2: calc(var(--him) * 0.15); --w3: calc(var(--him) * 0.18); }
+/* All of him, and his feet are on the ledge: over its line, so he stands on it and not behind it. Only the foot of the line cuts him, and that is where he goes down and where he comes up from. */
+.mirror-sky { position: absolute; z-index: 1; left: 50%; bottom: -4px; display: block; width: var(--him); height: var(--him); margin-left: calc(var(--him) * -0.5); clip-path: inset(-100vh -100vw 0); }
+/* a picture of him is what its coin shows: his head and shoulders, in the first round of the rings */
+.mirror[data-kind="cosmetic"] .mirror-sky { bottom: calc(var(--him) * 0.5 - var(--r1)); width: calc(var(--r1) * 2); height: calc(var(--r1) * 2); margin-left: calc(var(--r1) * -1); clip-path: circle(50%); }
+/* The first ring has an edge where there is something to say with it. Round a picture it is the rim of the coin that picture becomes. Gold is that the thing is theirs, earned a coin at a time: it comes on the other side of the wall as that goes over. */
+.mirror[data-kind="cosmetic"] > .mirror-glass::after, .mirror-glass[data-mine]::after { content: ""; position: absolute; left: 50%; bottom: calc(var(--him) * 0.5 - var(--r1)); width: calc(var(--r1) * 2); height: calc(var(--r1) * 2); margin-left: calc(var(--r1) * -1); border-radius: 50%; box-shadow: 0 0 0 3px var(--ink-3); pointer-events: none; }
+.mirror > .mirror-glass[data-mine]::after { box-shadow: 0 0 0 4px var(--gold); }
+.mirror > .mirror-glass[data-turns][data-mine]::after { animation: rim-comes 260ms step-end; }
+@keyframes rim-comes { 0% { box-shadow: 0 0 0 0 transparent; } 50%, 100% { box-shadow: 0 0 0 7px var(--gold); } }
+/* a place for each day off over him while he sleeps, and a gold moon in it when it is held */
+.mirror-places { position: absolute; z-index: 1; left: 0; right: 0; bottom: calc(var(--him) * 0.76); display: flex; justify-content: center; gap: calc(var(--him) * 0.07); }
+.mirror-places > svg { width: calc(var(--him) * 0.15); aspect-ratio: 1; overflow: visible; fill: none; stroke: var(--ink-3); stroke-width: 2; stroke-linejoin: round; }
+.mirror-places path[data-full] { fill: var(--gold); stroke: var(--gold); }
+
+/* The front of the booth, under the ledge he stands on: every fact about coins is written here and nowhere else, in the smallest words there are. What a purchase that stopped left of their coins is in ink for as long as it stands. In the light the front is a step darker than the wall; in the dark the page is darker than both, so there the front is the step lighter, a ledge catching the light, and the booth keeps its foot and its corners. */
+.shop-front { flex: none; display: flex; align-items: center; min-height: var(--front); margin: 0; padding: 0 min(16px, (100cqw - 219px) / 2) 2px; border-top: 4px solid var(--booth-3); border-radius: 0 0 28px 28px; background: color-mix(in srgb, var(--booth) 76%, #000); }
+.shop-front[data-news] { color: var(--ink); }
+:root[data-theme="dark"] .shop-front { border-top-color: var(--booth-4); background: var(--booth-2); }
+
+/* Their coins, in the booth's top right corner, in Ethos's own digits and in gold, as what is earned is. It is the one number this room is about: where the wall is tall enough over his head it is as big as a figure in a pane, with its coin. */
+.shop-booth > .purse { position: absolute; z-index: 2; top: 2px; right: 16px; gap: 7px; font: 800 26px/32px var(--font-digits), var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.005em; }
+.shop-booth > .purse > b { color: var(--gold-ink); }
+@container (min-height: 300px) {
+  .shop-booth > .purse { gap: 9px; font-size: 44px; line-height: 48px; }
+  .shop-booth .purse-coin { width: 36px; height: 36px; }
+}
+
+/* ------------------------------------------------------------------- the plate
+   What he has on: the one thing the page says, on the left edge, and one line under it. The name is as big as the longest
+   of them can be on one line, and it never leaves: what went wrong is one sentence in the line's place, in red, and what
+   has only now become theirs is said there in ink. */
+.shop { --plate-name: min(32px, (100vw - 32px) / 10.7); }
+.mirror-name { flex: none; margin: 16px 0 0; font: 800 var(--plate-name)/1.125 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; white-space: nowrap; }
+.mirror-line { flex: none; min-height: 22px; margin: 2px 0 0; font: 400 16px/22px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.003em; color: var(--ink-2); }
+.mirror-line[data-wrong] { color: var(--bad-ink); }
+.mirror-line[data-news] { color: var(--ink); font-weight: 600; }
+@media (max-width: 340px) { .mirror-line { font-size: 15px; } }
+
+/* ------------------------------------------------------------------- the shelf
+   Each thing is a key with its lip: the thing itself, big, on the paper of the key, and what it costs at its foot. */
+.tiles { flex: none; }
+.tiles > .tile { align-items: stretch; justify-content: flex-start; gap: 0; height: 124px; min-height: 0; padding: 0; border-radius: 16px; }
+/* where the keyboard is: inside the key, so the shelf's edge never cuts it */
+.tiles > .tile:focus-visible { outline-offset: -3px; }
+/* The one that is on is still up: the same paper with 3 of ink round it, and never another height (DESIGN.md, section 1.4). A shelf of twelve is not one of two. It goes down under a finger as any key does. */
+.tiles > .tile[aria-checked="true"]:not([data-down]) { transform: none; box-shadow: 0 var(--depth) 0 var(--lip); }
+/* What is theirs is gold, as what is earned is: its paper, its lip, and the tick where its price was. The shelf gets more gold the longer they stay. */
+.tiles > .tile[data-mine] { --fill: var(--gold-tint); --lip: var(--gold-edge); }
+.tiles > .tile[data-mine] .tile-price { color: var(--gold-ink); }
+
+/* One rule for a tile's picture: it is whole, in the middle of a square as big as its place lets it be. Nothing is cut by an edge that is not drawn, and every one of them is drawn to the same square. */
+.tile-art { --thing: 80px; flex: 1 1 0; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 8px 10px 0; container-type: size; }
+.tile-thing, .tile-coin { flex: none; display: block; width: min(var(--thing), 100cqw, 100cqh); height: min(var(--thing), 100cqw, 100cqh); }
+.tile-thing > svg { display: block; width: 100%; height: 100%; }
+/* A picture of him is in the round of the coin it becomes, as the booth shows it: the page's own ground in it and a rim round it, gold once it is theirs. The round is what cuts him, and nothing else does. */
+.tile-coin { border-radius: 50%; overflow: hidden; background: var(--ground); box-shadow: 0 0 0 3px var(--ink-3); }
+.tile[data-mine] .tile-coin { box-shadow: 0 0 0 3px var(--gold); }
+/* a day off is the moon it is counted in over him: gold, with its own shade */
+.tile-thing[data-thing="moon"] { padding: 9%; }
+.tile-thing[data-thing="moon"] path { fill: var(--gold); }
+.tile-thing[data-thing="moon"] path + path { fill: var(--gold-lip); }
+
+/* What it costs: a count of coins, in the face their own coins are counted in, and in ink whether they can reach it or not. */
+.tiles .tile-price { flex: none; justify-content: center; gap: 5px; height: 30px; padding: 0 8px 4px; font: 800 17px/20px var(--font-digits), var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.005em; color: var(--ink); }
+.tiles .tile-price > i { width: 17px; height: 17px; }
+/* Their coins do not reach it yet: the coin beside its price is only the place for one, drawn as the places for a day off are over him. The thing is as bright as the others, because it can be tried on. */
+.tiles > .tile[data-far] .tile-price > i :is(circle, path) { fill: none; stroke: var(--ink-3); }
+.tiles > .tile[data-far] .tile-price > i circle { stroke-width: 5px; }
+.tiles > .tile[data-far] .tile-price > i circle:first-child { stroke: none; }
+/* nobody has said what is sold yet: the keys are there, down, with dots where each price will be, and only once somebody has been kept waiting */
+.tiles > .tile[data-coming] { animation: skeleton-in var(--duration-fast) var(--ease-out) var(--skeleton-wait) backwards; }
+
+/* In the dark four of the things are drawn in colours as dark as the paper of their key. There, and only on the shelf, each is lifted to where it can be seen, in its own colours: no line is drawn round anything. On him in the booth they stay as dark as they are, because his face is the light there. */
+:root[data-theme="dark"] .tile-thing[data-thing="wear_moustache"] [fill="#2A1310"] { fill: #7a4d3b; }
+:root[data-theme="dark"] .tile-thing[data-thing="wear_moustache"] [stroke="#6B4033"] { stroke: #a8735c; }
+:root[data-theme="dark"] .tile-thing[data-thing="wear_glasses"] [stroke="#3B1D12"] { stroke: #8a5a42; }
+:root[data-theme="dark"] .tile-thing[data-thing="wear_glasses"] [stroke="#80503A"] { stroke: #b98366; }
+:root[data-theme="dark"] .tile-thing[data-thing="wear_hat"] [fill="#35313B"] { fill: #5f5a6b; }
+:root[data-theme="dark"] .tile-thing[data-thing="wear_hat"] [fill="#26232B"] { fill: #4c4857; }
+:root[data-theme="dark"] .tile-thing[data-thing="wear_hat"] [fill="#46414E"] { fill: #736d80; }
+:root[data-theme="dark"] .tile-thing[data-thing="wear_hat"] [stroke="#5C5666"] { stroke: #8f899c; }
+/* the record keeps its darkest blue, which is the thing sold, and has its own edge a step lighter */
+:root[data-theme="dark"] .tile-thing[data-thing="wear_vinyl"] circle[r="84"] { stroke: #3d4f9a; stroke-width: 3px; }
+
+/* ------------------------------------------------------------------- on a phone */
+@media (max-width: 899.98px) {
+  /* The booth is the top of the page, 8 under the phone's clock, where the top of every tab is. The bar that goes back lies over its top edge and takes no room: the arrow is in the booth's corner, in the booth's own ink. */
+  .shop { padding-top: 0; }
+  .shop > .screen-bar { --ink: #f3f1ef; --ink-2: #aaa49f; top: calc(var(--safe-t) + 8px); height: 48px; margin: calc(var(--safe-t) + 8px) 0 calc(-56px - var(--safe-t)); padding: 0 16px; border: 0; background: none; pointer-events: none; }
+  .shop > .screen-bar .screen-bar-back { pointer-events: auto; }
+  @media (prefers-contrast: more) { .shop > .screen-bar { --ink: #ffffff; --ink-2: #d6d1cd; } }
+  /* If the page ever has to go up under it (a very short phone, bigger words), the bar still says where back goes: the page's name would lie across his ears. */
+  .shop > .screen-bar > .screen-bar-title { display: none; }
+  .shop > .screen-bar[data-collapsed] .screen-bar-back { width: auto; }
+  .shop > .screen-bar[data-collapsed] .screen-bar-back > span:not(.sr-only) { position: static; opacity: 1; pointer-events: auto; }
+  /* It has all the room the plate, the shelf and the key leave, and stays where it is if the page ever has to go up under it. */
+  .mirror-room { position: sticky; top: 0; z-index: 2; flex: 1 1 0; margin-inline: calc(var(--gutter) * -1); padding: calc(var(--safe-t) + 8px) var(--gutter) 0; background: var(--ground); }
+  /* never so short that he is under 120 tall: then the page goes up under it */
+  .shop-booth { min-height: 196px; }
+  /* The page's four parts are two pairs. The name belongs to the booth, 10 under it, and the key to the shelf, 10 under the lips of its keys; between the pairs is the one big gap, 30 (DESIGN.md, section 2). */
+  .mirror-name { margin-top: 10px; }
+  /* One shelf that goes off the side: three whole and the fourth cut by the edge of the phone, which says there are more. A key and the space after it are as wide as each other's edges need: when the shelf comes to rest on one, the one before it is exactly off the side. */
+  .tiles { display: flex; gap: 16px; margin: 27px calc(var(--gutter) * -1) 0; padding: 3px var(--gutter); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-inline: var(--gutter); scrollbar-width: none; }
+  .tiles::-webkit-scrollbar { display: none; }
+  .tiles > .tile { flex: none; width: 100px; scroll-snap-align: start; }
+  .shop-key { padding-top: 7px; }
+}
+/* a short phone: he gives way first, then the gaps, then the words step down a size (DESIGN.md, section 2) */
+@media (max-width: 899.98px) and (max-height: 640px) {
+  .shop-booth { --front: 36px; min-height: 176px; }
+  /* the night is lower over him, under the way back and their coins */
+  .mirror-places { bottom: calc(var(--him) * 0.68); }
+  .mirror-places > svg { width: calc(var(--him) * 0.12); }
+  /* the same two pairs with what there is: 6, 22 and 8 */
+  .mirror-name { margin-top: 6px; }
+  .mirror-line { min-height: 20px; font-size: 15px; line-height: 20px; }
+  .tiles { margin-top: 19px; }
+  .tiles > .tile { height: 108px; }
+  .tile-art { --thing: 66px; padding-top: 6px; }
+  .tiles .tile-price { height: 27px; padding-bottom: 3px; }
+  .shop-key { padding-top: 5px; }
+}
+/* A narrow phone: where their coins came from can be two lines on the booth's front. It has the room for both from the start, so the ledge he stands on never moves when the coins are pressed. */
+@media (max-width: 340px) {
+  .shop-booth { --front: 40px; }
+  .shop-front { line-height: 15px; }
+}
+/* Four things and no more (every guest, and everybody until the server has prices for what he can wear). There is nothing to pull along, so they stand side by side and none is cut: each key is the round coin itself, as wide as its place, with a rim as the booth's has, and what it costs under it. The one that is on has its rim in ink, and one that is theirs in gold. */
+@media (max-width: 899.98px) and (max-height: 999.98px) {
+  .shop[data-few] .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 96px)); justify-content: start; gap: 12px; margin-inline: 0; padding: 3px 0 27px; overflow: visible; }
+  .shop[data-few] .tiles > .tile { width: 100%; height: auto; aspect-ratio: 1; border: 3px solid var(--ink-3); border-radius: 50%; }
+  .shop[data-few] .tiles > .tile[data-mine] { border-color: var(--gold); }
+  .shop[data-few] .tiles > .tile[aria-checked="true"] { border-color: var(--ink); }
+  .shop[data-few] .tiles > .tile[aria-checked="true"]::before { content: none; }
+  .shop[data-few] .tile-art { padding: 0; border-radius: 50%; overflow: hidden; }
+  .shop[data-few] .tile-coin { width: 100%; height: 100%; background: none; box-shadow: none; }
+  .shop[data-few] .tile-thing { width: 64%; height: 64%; }
+  /* its price is under the coin, and stays where it is while the coin goes down */
+  .shop[data-few] .tiles .tile-price { position: absolute; left: -3px; right: -3px; top: calc(100% + var(--depth) + 8px); justify-content: center; height: 20px; padding: 0; }
+  .shop[data-few] .tiles > .tile:is([data-down], [data-waits]) > .tile-price { transform: translateY(calc(var(--depth) * -1)); }
+}
+/* Too short for the booth, the name and the key to stay while the shelf goes by (a phone on its side): then they all go by, the way back with them. */
+@media (max-width: 899.98px) and (max-height: 520px) {
+  .shop > .screen-bar, .mirror-room, .shop-key { position: static; }
+}
+/* A tall window that is not a computer's (a tablet held upright): the booth is no taller than it is wide, and the room it does not take is the shelf's, which turns at the end of its row. */
+@media (max-width: 899.98px) and (min-height: 1000px) {
+  .shop { --booth-h: clamp(300px, 100dvh - 790px, 440px); }
+  .mirror-room { flex: none; }
+  .shop-booth { flex: none; height: var(--booth-h); }
+  .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-inline: 0; padding-inline: 0; overflow: visible; }
+  /* one that is half under the booth or the key as it is pressed comes out from there */
+  .tiles > .tile { width: auto; scroll-margin: calc(var(--safe-t) + var(--booth-h) + 104px) 0 calc(var(--nav-h) + var(--safe-b) + 92px); }
+  /* four things and no more: two by two, as tall together as three rows of four are where there is the room, and never so tall that the second pair is under the key */
+  .shop[data-few] .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .shop[data-few] .tiles > .tile { height: min(208px, (100dvh - 674px) / 2); }
+  .shop[data-few] .tile-art { --thing: 132px; }
+  /* the key is at the foot of the page whatever is over it */
+  .shop-key { margin-top: auto; }
+}
+
+/* ------------------------------------------------------------------- on a computer
+   No thumb pulls a shelf along, so it turns at the end of its row. Up to 1080 the page is one column: the booth and the
+   plate stay under the bar and the things go by beneath them. From 1080 they are two halves (app/globals.css). */
+@media (min-width: 900px) {
+  .shop { --booth-h: clamp(220px, 100dvh - 480px, 400px); }
+  .mirror-room { position: sticky; top: calc(48px + var(--safe-t)); z-index: 2; margin-inline: calc(var(--gutter) * -1); padding: 8px var(--gutter) 0; background: var(--ground); }
+  .shop-booth { flex: none; height: var(--booth-h); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; margin-top: 10px; padding-block: 3px; }
+}
+/* One column: the key's shelf goes to the foot of the window, so nothing shows under it as the things go by, and one that is half under the booth or the key as it is pressed comes out from there. */
+@media (min-width: 900px) and (max-width: 1079.98px) {
+  .shop { padding-bottom: 0; }
+  .shop-key { bottom: 0; padding-bottom: calc(16px + var(--safe-b)); }
+  .tiles > .tile { scroll-margin: calc(48px + var(--safe-t) + var(--booth-h) + 104px) 0 calc(var(--safe-b) + 92px); }
+}
+@media (min-width: 1080px) {
+  /* the booth is a square, and the name is as wide as it at the most, a step over the page's title: beside them are the things */
+  .shop { --booth-h: var(--glass); --plate-name: min(36px, var(--glass) / 10.7); }
+  .shop-try > .mirror-room { grid-area: him; position: static; margin: 0; padding: 0; }
+  /* three rows of four, as tall together as the booth, the plate and the key are */
+  .shop-try > .tiles { --tile: calc((var(--glass) + var(--plate-name) * 1.125 + 84px) / 3); grid-area: things; grid-template-columns: repeat(4, minmax(0, 1fr)); align-content: start; gap: 12px; margin: 0; padding: 0; }
+  .tiles > .tile { height: calc(var(--tile) - 4px); }
+  .tile-art { --thing: 132px; }
+  .tiles .tile-price { height: 38px; padding: 0 16px 8px; font-size: 20px; line-height: 24px; }
+  .tiles .tile-price > i { width: 20px; height: 20px; }
+  /* four things and no more, for as long as the server has no prices for the others: two by two, and each picture fills the key it was given */
+  .shop[data-few] .tiles { --tile: calc((var(--glass) + var(--plate-name) * 1.125 + 96px) / 2); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .shop[data-few] .tile-art { --thing: min(200px, 100cqh - 12px); }
+}

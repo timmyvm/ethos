@@ -22,10 +22,10 @@
  *   cut       one made a moment ago goes round under the needle once, and the label counts it
  *             and turns over (app/workbench/cut, because Today does it once a recording). While
  *             it does the record is down and cannot be pressed; a press on anything has it on
- *   ums       the key beside today's recording plays every um in it, and the row still opens it
+ *   ums       the key in the row of today's recording plays every um in it, and the row still opens it
  *   spent     with today's scores had, the row says talk anyway and goes to the microphone
  *   lit       the first they see of a day the orange goes round it, once, and it can be pressed
- *   signs     a guest who has had their one: the record says "Sign up", and does it
+ *   signs     a guest who has had their one: the record says "Sign up", and does it; the row is only what it costs
  *   lessons   the row opens them; so do /lessons and /path; Escape gives the keyboard back
  *             what it had
  *   gold      what is behind the record opens the shelf, and one of them pressed turns over
@@ -304,7 +304,7 @@ const CHECKS = {
     }
     await on({ spoke: "now" }, async (page) => {
       const words = await page.locator(".today-ask").innerText();
-      ok("it says so where the topic was, and there is no topic", /^That’s today done\s+Your \d+:\d\d is groove 12 of 45\.$/.test(words) && (await page.locator(SWAP).count()) === 0, words);
+      ok("it says so where the topic was, and there is no topic", /^That’s today done\s+Your \d+:\d\d is groove\s12\sof\s45\.$/.test(words) && (await page.locator(SWAP).count()) === 0, words);
       ok("the row is today's recording", (await page.getAttribute(ROW, "data-row")) === "today" && /^\/rep\/[^?]+\?from=today$/.test(await page.getAttribute(ROW, "href")), await page.locator(ROW).innerText());
       const b = await box(page, DISC);
       await page.mouse.move(b.x + b.width / 2, b.y + b.height * 0.8); await page.mouse.down(); await sleep(80);
@@ -339,9 +339,10 @@ const CHECKS = {
     const LATER = { "ethos.first.scored": "2026-12-01T00:00:00Z", "ethos.first.later": "2026-12-01T00:00:00Z", "ethos.onboarding": JSON.stringify({ answers: { ageBand: "18_24", pains: ["fillers"] }, step: 9, done: true, synced: true }) };
     const guest = { ...session, user: { ...session.user, is_anonymous: true } };
     await on({ life: 1, spoke: "today", phone: { set: { ...LATER, "sb-supabase-auth-token": JSON.stringify(guest), "sb-supabase.local-auth-token": JSON.stringify(guest) } }, routes: { "http://supabase.local/auth/v1/user*": refuse(200, guest.user) } }, async (page) => {
-      const said = await page.locator(".today-ask").innerText();
+      /* the title has the room over the record, and what an account costs is the row under it */
+      const said = `${await page.locator(".today-ask").innerText()}\n${await page.locator(".today-foot").innerText()}`;
       ok("the record says what it does", (await page.locator(".rc-label").innerText()).trim() === "Sign up" && /^The next one needs an account\s+It’s free, and it keeps your first one too\./.test(said), said);
-      ok("and nothing else is asked of them", (await page.locator(ROW).count()) === 0 && (await page.locator(SWAP).count()) === 0);
+      ok("and nothing else is asked of them: the row is only words", (await page.getAttribute(ROW, "data-row")) === "sign" && (await page.locator(`${ROW}:is(a, button), ${ROW} :is(a, button)`).count()) === 0 && (await page.locator(SWAP).count()) === 0);
       await page.locator(DISC).click(); await page.waitForURL((u) => u.pathname === "/welcome/name", { timeout: 60000 });
       ok("pressing it opens the page that asks for a name, and that one comes back here", new URL(page.url()).searchParams.get("next") === "/", page.url());
     });
@@ -542,11 +543,12 @@ const CHECKS = {
       const KEY = ".today-foot .ums-key";
       await page.waitForSelector(KEY, { timeout: 20000 });
       ok("the key says how many there are, and the row says it too", (await page.locator(KEY).innerText()).trim() === (await page.locator(ROW).innerText()).trim().split(" ")[0], await page.locator(ROW).innerText());
-      const [row, key] = [await box(page, ROW), await box(page, KEY)];
-      ok("and stands past the end of the row, and not on it", key.x >= row.x + row.width, JSON.stringify([row, key]));
+      /* it stands where a row's picture does, 12 before the chevron, which is the last thing in the row; it lies over the row and is no part of it */
+      const [key, words, mark] = [await box(page, KEY), await box(page, `${ROW} > span`), await box(page, `${ROW} > svg`)];
+      ok("and stands in the row's own place, clear of its words and 12 before its chevron", key.x >= words.x + words.width && Math.abs(mark.x - (key.x + key.width) - 12) < 1 && (await page.locator(`${ROW} .ums-key`).count()) === 0, JSON.stringify([words, key, mark]));
       await page.click(KEY);
       await page.waitForSelector(`${KEY}[aria-pressed=true]`, { timeout: 4000 }); await sleep(400);
-      ok("pressed, they go by, and he has his headphones on", (await page.locator(".rc-him [data-demos]").getAttribute("data-pose")) === "listen", await page.locator(".rc-him [data-demos]").getAttribute("data-pose"));
+      ok("pressed, they go by, and he stays down behind the record", (await page.getAttribute(".today .rc", "data-him")) === "down", await page.getAttribute(".today .rc", "data-him"));
       ok("and nobody has gone anywhere", new URL(page.url()).pathname === "/");
       await page.click(ROW); await page.waitForURL((u) => /^\/rep\//.test(u.pathname), { timeout: 60000 });
       ok("the rest of the row opens the recording", true);

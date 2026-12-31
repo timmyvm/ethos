@@ -9,12 +9,35 @@ describe("the Log's month", () => {
       { created_at: new Date(2026, 11, 4, 8).toISOString(), ethos_index: null },
     ];
     const days = daysOf(rows);
-    expect(days.get("2026-12-02")).toEqual({ score: 640, takes: 2 });
-    expect(days.get("2026-12-04")).toEqual({ score: null, takes: 1 });
+    expect(days.get("2026-12-02")).toEqual({ score: 640, takes: 2, short: 0 });
+    expect(days.get("2026-12-04")).toEqual({ score: null, takes: 1, short: 0 });
     const grid = monthGrid(2026, 11, new Date(2026, 11, 30), days);
     expect(grid).toHaveLength(42);
     expect(grid.find((c) => c.key === "2026-12-02")).toMatchObject({ score: 640, spoken: true, inMonth: true });
     expect(grid.find((c) => c.key === "2026-12-30")?.today).toBe(true);
+  });
+
+  /* Two recordings somebody made could not be found on the Log: a day whose recordings were all too short had no key (31 Dec, #989). */
+  it("keeps a day on which everything was too short to score, as one that is not practised and can still be opened", () => {
+    const at = (d: number, h: number, over = {}) => ({ created_at: new Date(2026, 11, d, h).toISOString(), ethos_index: null, scorable: false, ...over });
+    const days = daysOf([at(2, 9), at(2, 18), at(3, 9), at(3, 18, { ethos_index: 640, scorable: true })]);
+    expect(days.get("2026-12-02")).toEqual({ score: null, takes: 0, short: 2 });
+    expect(days.get("2026-12-03")).toEqual({ score: 640, takes: 1, short: 1 });
+    const grid = monthGrid(2026, 11, new Date(2026, 11, 30), days), cell = (key: string) => grid.find((c) => c.key === key);
+    /* not a practised day: today's key is still today's, and it goes green for nobody */
+    expect(cell("2026-12-02")).toMatchObject({ spoken: false, short: 2, takes: 0, score: null });
+    /* where something counts, what was too short beside it is not what the day is */
+    expect(cell("2026-12-03")).toMatchObject({ spoken: true, short: 0, takes: 1, score: 640 });
+    expect(cell("2026-12-04")).toMatchObject({ spoken: false, short: 0 });
+    expect(daysUp(days).size).toBe(0);
+  });
+
+  /* A date is read: only a day that has not come yet is in the grey of what is not there. */
+  it("says which days have not come yet", () => {
+    const grid = monthGrid(2026, 11, new Date(2026, 11, 30, 23, 59), new Map());
+    expect(grid.filter((c) => c.inMonth && c.ahead).map((c) => c.day)).toEqual([31]);
+    expect(grid.find((c) => c.key === "2026-12-30")).toMatchObject({ today: true, ahead: false });
+    expect(grid.find((c) => c.key === "2026-12-01")?.ahead).toBe(false);
   });
 
   /* A day of another month was a pale tile, and a sixth week of them a row of nothing (31 Dec, #989). */

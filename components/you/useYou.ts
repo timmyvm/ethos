@@ -169,7 +169,7 @@ export function useYou() {
   const saying = useMemo(() => {
     if (say === null || say === "failed") return say;
     const l = sayLists(say.items, dayOf(new Date()));
-    return { saved: l.m, due: l.due.length };
+    return { saved: l.m, due: l.due.length, said: l.n };
   }, [say]);
 
   /** Their name, kept. False, and nothing changed, where it did not save. */

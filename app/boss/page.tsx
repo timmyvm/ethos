@@ -20,10 +20,11 @@ import { saidYes } from "@/lib/ai-consent";
 import { backRetraces, goBack } from "@/lib/back";
 import { BOSS_DONE_LINE, BOSS_RESEARCH_SECONDS, bossCardTopic, takeThisWeek } from "@/lib/boss";
 import { beatenThisWeek, coverageOf, lastBossIndex } from "@/lib/boss-fight";
-import { asRead, BOSS_RULE, beatsHim, noCheck, READ_ANYWAY, spinsSay, takenLine } from "@/lib/boss-page";
+import { asRead, BOSS_RULE, noCheck, READ_ANYWAY, spinsSay, takenLine } from "@/lib/boss-page";
 import { fetchProfile, fetchRepSpine, heldPremium, heldSpine, type RepSpine } from "@/lib/client-data";
 import { COLD_TOPICS, longTopic, weeklyTopic, type ColdTopic } from "@/lib/cold-topics";
 import { earnedSpin } from "@/lib/earned-spin";
+import { bossCameTo, bossFigures, bossTakes, TO_BEAT } from "@/lib/games-menu";
 import { haptic } from "@/lib/haptics";
 import { forgetProfile } from "@/lib/held";
 import { weekStart } from "@/lib/level";
@@ -94,12 +95,19 @@ function looksAt(what: string) {
  *
  *  - He is what the page is. Under his topic is his room, in the ink his poster in
  *    Games has, and he stands on the ledge of it alone, as big as it lets him be.
- *    Start brings him down on to the key, where he watches them read. Once he is
- *    taken this is the same page, and him beaten on it, or not. His points were a
+ *    Start brings him down on to the key, where he watches them read. His points were a
  *    row of grey dots over his feet, and then grey slips that said "Point 1", and
  *    nobody could name either before the end: how many there are is said in words
- *    on the front of the room, and what they are after the recording
- *    (components/games/BossRound.tsx).
+ *    on the front of the room, with the score to beat beside them as a figure, and
+ *    what they are after the recording (components/games/BossRound.tsx).
+ *  - Once he is taken this is the same page, and the numbers are what it is about:
+ *    how many of his points and what it scored stand on the front of his room as
+ *    figures, and he is the second thing in it, beaten or not. One they beat has a
+ *    room of gold, as its poster has. Where nobody can say how it went there are no
+ *    figures, and he is asleep on the ledge till Monday. He filled the room, over
+ *    one grey sentence that had the numbers in it.
+ *  - His topic has the whole row, so it is said at one size whichever it is. The
+ *    key that turns it is under it, at the end of the line that says what to do.
  *  - Everyone starts on the week's topic. Free gets two spins a week, and one
  *    more earned, and one boss a week; premium runs any topic, any time. The topic
  *    they had before a spin is one press away, and costs nothing.
@@ -329,7 +337,13 @@ export default function BossPage() {
   const unsaid = done && !taken?.beaten && (!takeId || taken?.share == null);
   /** the day's scores are had, so nobody could check it today: that is said here and not after they have learnt it */
   const unscored = !done && premium === false && (used ?? 0) >= DAILY_GRANT;
-  const over = unscored ? noCheck(new Date()) : beatsHim(points, { last, once: premium === false });
+  const over = unscored ? noCheck(new Date()) : bossTakes(points, { last, once: premium === false });
+  /* the score to beat is a figure beside those words, the one his poster in Games has; where nobody can check him today there is nothing to beat, and that is all the front says */
+  const toBeat = !unscored && typeof last === "number" ? last : null;
+  /* taken: how it went, as the figures on the front of his room. One nobody knows is not there */
+  const went = done ? bossFigures({ covered: taken?.share == null ? null : Math.round(taken.share * points), of: points, index: taken?.index ?? null }) : [];
+  /* one they beat has a room of gold until Monday, as his poster in Games has */
+  const won = done && !!taken?.beaten;
   return (
     <>
       <Flow data-boss={done ? (taken?.beaten ? "beaten" : "standing") : "open"}>
@@ -338,36 +352,42 @@ export default function BossPage() {
         <FlowBody style={{ overflowY: "visible", paddingBottom: done ? 4 : undefined }}>
           {done ? (
             <div className="boss-head" data-done="">
-              <h1 className="boss-title" data-won={taken?.beaten ? "" : undefined}>{unsaid ? (takeId ? bossVerdict({ beaten: false, checked: false }) : BOSS_DONE_LINE) : bossVerdict({ beaten: !!taken?.beaten })}</h1>
-              <p className="tip">{takenLine({ title: shown.title, covered: taken?.share == null ? null : Math.round(taken.share * points), of: points, counts: unsaid ? taken?.index : null }).map((s) => <span key={s} className="inline-block whitespace-pre-wrap">{s} </span>)}</p>
+              {/* in ink, like every title: green is for what went up, and a win is the gold of his room */}
+              <h1 className="boss-title" data-won={taken?.beaten ? "" : undefined}>{unsaid ? (takeId ? bossVerdict({ beaten: false, checked: false }) : BOSS_DONE_LINE) : bossCameTo({ beaten: !!taken?.beaten, all: taken?.share === 1 })}</h1>
+              {/* which one it was, and when there is another: how it went is the figures on the front of his room, so it is said once */}
+              <p className="tip">{takenLine({ title: shown.title, covered: null, of: points }).map((s) => <span key={s} className="inline-block whitespace-pre-wrap">{s} </span>)}</p>
             </div>
           ) : (
             <div className="boss-head" data-long={longTopic(shown.title)}>
-              <div className="min-w-0">
-                {/* one line tall or two, as the topic is, and two while it turns, whichever is coming */}
-                <h1 className="boss-title" data-long={longTopic(shown.title)} style={reel.rolling ? undefined : ({ "--reel-cell": "auto" } as CSSProperties)}>
-                  <Reel state={reel} current={shown} className={topic ? "" : "invisible"} render={(t) => <span className="block">{t.title}</span>} />
-                </h1>
-                <p className={reel.rolling || !topic ? "tip invisible" : "tip"}>
-                  {/* they have read what to do by the time they turn it */}
-                  {before ? <button type="button" className="text-link" onClick={() => bring(() => home.back(before))}>{`Back to ${before.title}`}</button> : BOSS_RULE}
-                </p>
-              </div>
+              {/* one line tall or two, as the topic is, and two while it turns, whichever is coming. The row is its own, so every topic is said as big as the next */}
+              <h1 className="boss-title" data-long={longTopic(shown.title)} style={reel.rolling ? undefined : ({ "--reel-cell": "auto" } as CSSProperties)}>
+                <Reel state={reel} current={shown} className={topic ? "" : "invisible"} render={(t) => <span className="block">{t.title}</span>} />
+              </h1>
+              <p className={reel.rolling || !topic ? "tip invisible" : "tip"}>
+                {/* they have read what to do by the time they turn it */}
+                {before ? <button type="button" className="text-link" onClick={() => bring(() => home.back(before))}>{`Back to ${before.title}`}</button> : BOSS_RULE}
+              </p>
               <div className="boss-swap">
                 <SwapKey label={spent && onSale ? "Another topic, with Premium" : "Another topic"} aria-haspopup={spent && onSale ? "dialog" : undefined} disabled={reel.rolling || !topic || (spent && !onSale)} onClick={spinWheel} />
                 {spins || paid ? <p key={spinsLeft} className={`boss-left ${spent && onSale ? "text-royal-ink" : ""}`} aria-live="polite">{paid ? "Another" : spinsSay(spinsLeft, onSale)}</p> : null}
               </div>
             </div>
           )}
-          {/* his room, in the ink his poster in Games has: him on the ledge with the light behind him, and what it takes on the front of it, in words */}
-          <div className="boss-den booth" data-dark="" data-done={done ? "" : undefined}>
+          {/* his room, in the ink his poster in Games has: him on the ledge with the light behind him, and what it takes on the front of it, in words. One they beat is that poster's gold */}
+          <div className="boss-den booth" data-dark={won ? undefined : ""} data-done={done ? "" : undefined} data-won={won ? "" : undefined}>
             <span className="booth-rings" aria-hidden="true" />
-            <div className="boss-room" data-gap-stage="" data-sat={done && taken?.beaten ? "" : undefined}>
-              <span className="boss-stands"><Demos pose={!done ? "focused" : unsaid ? "neutral" : taken?.beaten ? "beaten" : "smug"} size="100%" /></span>
+            <div className="boss-room" data-gap-stage="" data-sat={won ? "" : undefined} data-curled={unsaid ? "" : undefined}>
+              {/* where nobody can say how it went he is asleep on the ledge: resting till Monday */}
+              <span className="boss-stands"><Demos pose={!done ? "focused" : unsaid ? "asleep" : taken?.beaten ? "beaten" : "smug"} size="100%" /></span>
             </div>
-            {/* the front of the room, under the ledge he stands on: it is there before its words are */}
-            <div className="boss-front">
-              {done ? null : <p className={topic && !reel.rolling && known ? "boss-beats" : "boss-beats invisible"} data-no-check={unscored ? "" : undefined}>{over.map((s) => <span key={s}>{s} </span>)}</p>}
+            {/* the front of the room, under the ledge he stands on: it is there before its words are. Before, what it takes, and beside that the score to beat; after, how it went, each a figure and what it is a figure of */}
+            <div className="boss-front" data-bare={done && !went.length ? "" : undefined}>
+              {done ? went.map((f, i) => <p key={f.is} className="boss-fig"><b className="fig" data-size={i ? "m" : undefined}>{f.figure}</b> <span className="cap">{f.is}</span></p>) : (
+                <>
+                  <p className={topic && !reel.rolling && known ? "boss-beats" : "boss-beats invisible"} data-no-check={unscored ? "" : undefined}>{over.map((s) => <span key={s}>{s} </span>)}</p>
+                  {toBeat === null ? null : <p className={known ? "boss-fig" : "boss-fig invisible"}><b className="fig">{toBeat}</b> <span className="cap">{TO_BEAT}</span></p>}
+                </>
+              )}
             </div>
           </div>
         </FlowBody>

@@ -6,8 +6,10 @@
  * the score it was, and the one that was open closes. So the page is as long as its names, and
  * what somebody wants to know is one press away.
  *
- * The ones to work on are first, and they are the only ones with a colour (lib/numbers.ts). The
- * numbers stand under each other and so do the words, whatever is in the other column.
+ * The ones to work on are first (lib/numbers.ts). Each of the five that are counted has its number
+ * in its own skill's colour, the same one it has everywhere, whether it went well or not; and what
+ * it opens to say is held in that skill's tint. The numbers stand under each other and so do the
+ * words, whatever is in the other column.
  *
  * What is pressed stays under the finger while the one over it shuts, and what it opens to say is
  * all on the screen: the page goes up with it as it unfolds, as far as it has to.
@@ -16,6 +18,7 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Disclosure } from "@/components/ui/Disclosure";
 import { BAND_WORD, type Band } from "@/lib/dimension-rows";
+import { SKILLS } from "@/lib/life";
 import type { FoldedRow } from "@/lib/numbers";
 import type { Ink } from "@/lib/score-view";
 import { curly } from "@/lib/typeset";
@@ -83,16 +86,20 @@ function One({ row, open, onOpen }: { row: Folds; open: boolean; onOpen: () => v
         {band ? <span data-band-word="">{BAND_WORD[band]}</span> : null}
         <Disclosure open={open} />
       </button>
-      <div id={id} className="folds" data-open={open ? "" : undefined} inert={!open}><div><div className="num-inside">{row.inside}</div></div></div>
+      <div id={id} className="folds" data-open={open ? "" : undefined} inert={!open}><div><div className="num-inside pane" data-hue={ink === "ink" ? undefined : ink}>{row.inside}</div></div></div>
     </section>
   );
 }
 
 const end = (s: string) => (/[.!?…]["”’']?$/.test(s) ? s : `${s}.`);
 
-/** What a row that was measured says inside: what it is, what was heard, what to do about it, and how much of the score that was. */
+/** The five that are counted, each by its skill's own colour (lib/life.ts): a skill's number is in its colour whether it is a good one or not. */
+const HUE = new Map<string, Ink>(SKILLS.map((k) => [k.id, k.hue]));
+
+/** What a row that was measured says inside: what it is, what was heard, what to do about it, and how much of the score that was. One of the five counted skills has its own colour wherever something is said of how it went: where nothing is (one too short, or after words the support line came up for) it is plain ink. */
 export const measured = (score: number | null) => (r: FoldedRow): Folds => ({
   ...r,
+  ink: r.band ? (HUE.get(r.key) ?? r.ink) : r.ink,
   inside: (
     <>
       <b>{end(r.what)}</b>

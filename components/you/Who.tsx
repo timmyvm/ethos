@@ -45,25 +45,37 @@ export function Name({ name, known, onEdit }: { name: string | null; known: bool
   const words = name ?? "Add your name";
   return (
     <button type="button" data-press="" data-look="you-name" onClick={onEdit} aria-haspopup="dialog" aria-label={name ? `${name}. Change your name` : words} className="you-name">
-      <OneLine>{words}</OneLine><PencilIcon />
+      <OneLine end={<PencilIcon />}>{words}</OneLine>
     </button>
   );
 }
 
-/** A name on one line whatever it is: as big as a title, a step smaller where that does not fit, and two dots short of the end where nothing would. It is measured before it is seen. */
-function OneLine({ children }: { children: string }) {
+/**
+ * A name on one line as big as a title, and all of it whatever it is. One too long for that is a step smaller on its one line;
+ * then it turns onto a second line; and only then does it step down again, until its longest word fits
+ * (app/look/you.css `.one-line[data-long]`). Nobody's name is cut short on their own page. Its pencil stays with its last word,
+ * wherever that is. It is measured before it is seen.
+ */
+function OneLine({ children, end }: { children: string; /** what stands after its last word */ end: ReactNode }) {
   const el = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const it = el.current;
     if (!it) return;
-    const fit = () => { delete it.dataset.long; if (it.scrollWidth > it.clientWidth + 1) it.dataset.long = ""; };
+    /* there is more of it than its one line shows, or, once it may turn, one of its lines is wider than what it is in */
+    const over = () => { const room = it.parentElement?.clientWidth ?? 0; return it.scrollWidth > it.clientWidth + 1 || [...it.getClientRects()].some((r) => r.width > room + 1); };
+    const fit = () => {
+      delete it.dataset.long;
+      if (!over()) return;
+      for (const step of ["fits", "", "2", "3", "4"]) { it.dataset.long = step; if (!over()) break; }
+    };
     fit();
     /* the face may come in after the words */
     void document.fonts?.ready.then(fit);
     window.addEventListener("resize", fit);
     return () => window.removeEventListener("resize", fit);
   }, [children]);
-  return <span ref={el} className="one-line">{children}</span>;
+  const cut = children.lastIndexOf(" ") + 1;
+  return <span ref={el} className="one-line">{children.slice(0, cut)}<span className="you-name-end">{children.slice(cut)}{end}</span></span>;
 }
 
 /** Under their name, and only to be read: how much they have said here, and since when (lib/you.ts). Dots until it is known, and where it could not be read. */

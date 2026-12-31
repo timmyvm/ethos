@@ -31,24 +31,37 @@ interface Stats {
   is: string;
   level: { open: number; mastered: boolean } | null;
 }
-/** a game has three levels (lib/ladder.ts) */
-const LEVELS = [1, 1, 1] as const;
+/** A game has three levels (lib/ladder.ts), and each is a step up: three bars of one height, two of them open, read as a pause mark, beside a game whose skill may be Pausing. */
+const LEVELS = [0.45, 0.72, 1] as const;
 
-/** Its level as the line, beside its name: a bar for each one that is open, and all three in gold once it is mastered. The word for it is the fact, so it is said once. */
+/** Its level as the line, beside its name: a bar for each one that is open, each a step taller, and all three in gold once it is mastered. The word for it is the fact, so it is said once. */
 const Level = ({ open, mastered }: NonNullable<Stats["level"]>) => <Line className="pk-level" bars={LEVELS} slots={3} to={open} height={16} dot={5} stands tone={mastered ? "var(--gold)" : undefined} />;
 
-const Words = ({ title, line, fact, tone = "plain", waiting = false, shut = false, goes, stats, heard = false }: Said & { fact?: ReactNode; tone?: FactTone; waiting?: boolean; shut?: boolean; /** a link's own three dots, which take the fact's place */ goes?: ReactNode; stats?: Stats | null; /** the fact is drawn another way (a tile's level is the line), so the word is only for whoever cannot see that */ heard?: boolean }) => (
-  <span className="pk-words min-w-0 flex-1">
-    <span className="pk-name">
-      <span className="min-w-0">{title}</span>
-      {waiting ? <span className="coming pk-dots"><span className="sr-only">One moment</span><i aria-hidden="true" /><i aria-hidden="true" /><i aria-hidden="true" /></span> : fact ? <span className={`pk-fact ${heard ? "sr-only " : ""}${shut ? "" : FACT[tone]}`}>{fact}</span> : null}
-      {stats?.level && !shut ? <Level {...stats.level} /> : null}
-      {goes}
+/** One line of two short sentences turns between them and nowhere else ("I cut in." / "Hold your nerve"), where it is a tile's and has to turn. */
+function sentences(line: ReactNode): ReactNode {
+  if (typeof line !== "string") return line;
+  const each = (line.match(/[^.?!]+(?:[.?!]+|$)/g) ?? []).map((s) => s.trim()).filter(Boolean);
+  return each.length < 2 ? line : each.flatMap((s, i) => [i ? " " : null, <span key={s} className="inline-block">{s}</span>]);
+}
+
+const Words = ({ title, line, fact, tone = "plain", waiting = false, shut = false, goes, stats, heard = false, tile = false }: Said & { fact?: ReactNode; tone?: FactTone; waiting?: boolean; shut?: boolean; /** a link's own three dots, which take the fact's place */ goes?: ReactNode; stats?: Stats | null; /** the fact is drawn another way (a tile's level is the line), so the word is only for whoever cannot see that */ heard?: boolean; /** it is a tile in Games: what costs money is the last line of its front, and never a tag on its picture */ tile?: boolean }) => {
+  /* what costs money, on a tile: under everything else it says, where it covers nothing */
+  const sold = tile && tone === "royal" && !!fact && !shut && !waiting;
+  return (
+    <span className="pk-words min-w-0 flex-1">
+      <span className="pk-name">
+        <span className="min-w-0">{title}</span>
+        {waiting ? <span className="coming pk-dots"><span className="sr-only">One moment</span><i aria-hidden="true" /><i aria-hidden="true" /><i aria-hidden="true" /></span> : fact && !sold ? <span className={`pk-fact ${heard ? "sr-only " : ""}${shut ? "" : FACT[tone]}`}>{fact}</span> : null}
+        {stats?.level && !shut ? <Level {...stats.level} /> : null}
+        {goes}
+      </span>
+      {/* what it is, until somebody has a score on it: then the figure, and what it is a figure of. Shut, it keeps that figure, in grey, and under it is when it opens: a day's rounds had is no reason to take their best score off them */}
+      {stats ? <span className="pk-best"><b className="fig" data-size="s">{stats.best}</b> <span className="cap">{stats.is}</span></span> : null}
+      {line && (!stats || shut) ? <small data-why={shut ? "" : undefined}>{tile ? sentences(line) : line}</small> : null}
+      {sold ? <span className={`pk-fact pk-sold ${FACT[tone]}`}>{fact}</span> : null}
     </span>
-    {/* what it is, until somebody has a score on it: then the figure, and what it is a figure of. Shut, it is when it opens, which is all there is to say */}
-    {stats && !shut ? <span className="pk-best"><b className="fig" data-size="s">{stats.best}</b> <span className="cap">{stats.is}</span></span> : line ? <small data-why={shut ? "" : undefined}>{line}</small> : null}
-  </span>
-);
+  );
+};
 
 /**
  * A thing you can go and do, as one big key: its picture, its name, one line
@@ -66,7 +79,8 @@ const Words = ({ title, line, fact, tone = "plain", waiting = false, shut = fals
  * `set` saying which room that is (app/look/games.css), and `across` on the one that would
  * be alone on its row, which lies across both. Once somebody has a score on it,
  * `stats` stand where its line was: the best of them, and its level as the line. On a tile
- * the word for its level is for whoever cannot see the line; what costs money still says so.
+ * the word for its level is for whoever cannot see the line; what costs money still says so,
+ * as the last line of its front. Shut, a tile keeps its best score, in grey, over when it opens.
  *
  * With `href` it is a link, and stays down until the next page is there. With
  * `onClick` it is a button; `busy` holds it down while it gets there. When it
@@ -104,12 +118,12 @@ export function PictureKey({ art, cover, lit, picture, set, across = false, titl
   const inside = (goes?: ReactNode) => (
     <>
       {cover ? <span className="pk-cover" aria-hidden="true"><span>{picture}</span></span> : <span className="art" aria-hidden="true">{art}</span>}
-      <Words title={title} line={line} fact={fact} tone={tone} waiting={busy} shut={shut} goes={goes} stats={stats} heard={!!set && tone !== "royal"} />
+      <Words title={title} line={line} fact={fact} tone={tone} waiting={busy} shut={shut} goes={goes} stats={stats} heard={!!set && tone !== "royal"} tile={!!set} />
     </>
   );
   const hand = (e: MouseEvent<HTMLElement>) => { if (cover) leaveAt("cover", e.currentTarget.querySelector(".pk-cover")); };
   /* the room's colour is the whole key's to have: its cover, its lip, and in Games the front of it */
-  const look = { className: "choice pk", "data-cover": cover ? "" : undefined, "data-set": set, "data-across": across ? "" : undefined, "data-played": stats && !shut ? "" : undefined, style: cover ? ({ "--cover": cover, "--lit": lit } as CSSProperties) : undefined };
+  const look = { className: "choice pk", "data-cover": cover ? "" : undefined, "data-set": set, "data-across": across ? "" : undefined, "data-played": stats ? "" : undefined, style: cover ? ({ "--cover": cover, "--lit": lit } as CSSProperties) : undefined };
   if (href && !shut) return <Link href={href} {...look} data-haptic="tap" onClick={(e) => { if (early(e)) return e.preventDefault(); hand(e); }}>{inside(<Coming />)}</Link>;
   return (
     <button type="button" {...look} aria-disabled={shut || undefined} data-no={shut ? "" : undefined} aria-busy={busy || undefined} aria-haspopup={opens} onClick={(e) => { if (shut || busy || early(e)) return; hand(e); onClick?.(); }}>

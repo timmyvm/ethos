@@ -1,1 +1,140 @@
-/* recorder: its look, on top of app/globals.css. Phone rules that size or place things go inside @media (max-width: 899.98px), so the computer keeps its own. */
+/* recorder: its look, on top of app/globals.css. The recorder is the booth: the one place the instrument is switched on
+   (components/rep/Room.tsx `Booth`). What is measured stands in it and reads the dark tokens from it: the clock, the line, and
+   the key with the time they were asked for round it. Words are on the page's own ground, over it and under it.
+
+   The booth is a real panel at every width, because what stands in it takes its colours from it: so it is on a computer as
+   well, as wide as the room there, and the desk of paper is no longer under an ordinary recording. What only a phone needs
+   (how big, how far in) is inside a width; a game's room is not touched by any of this. */
+
+/* ---------------------------------------------------------------- the booth */
+/* Its fill is a layer of its own (`.booth-fill`): its top edge comes down to the wait's line while its foot stays, and a
+   copy of this screen on its way out is drawn without it (Booth, `left`; app/rep/page.tsx `leaveCopy`). */
+.rec-booth, .wait-booth, .safe-booth { background: none; }
+.booth-fill { position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit; background: var(--booth); pointer-events: none; }
+/* What is not said yet, and a tick that is not lit, are the booth's own line: its `--off` is two steps of ink apart from it, and a dot of 5 was not there. */
+.rec-booth, .wait-booth, .safe-booth { --off: var(--booth-edge); }
+/* and paper on it is its own colour with a line round it, as on every coloured ground (app/globals.css, `.royal, [data-room]`): the key of a player that has the line's place */
+.rec-booth, .wait-booth, .safe-booth { --sleeve: var(--ground); --sleeve-lip: var(--edge); --sleeve-line: var(--edge); --sleeve-off: var(--ground); --sleeve-depth: 2px; }
+/* From under the words to just over what stands under the key: 8 of it under the key's lip, and that much less over the
+   words under it, which stand where they stood. The key is where it was to the pixel: 106 from the bottom of the phone. */
+.rec-booth { flex: 1; display: flex; flex-direction: column; min-height: 0; margin: var(--booth-over) var(--gutter) -8px; padding-bottom: 8px; --booth-over: min(16px, 1.8cqh); --rec-w: 120px; --rec-depth: 6px; --ring: calc(var(--rec-w) * 1.375); }
+/* Three flat rings of the booth's own steps round the key, as the record has on Today: light drawn as shapes. They stop short of the line. And in the middle of them a well of the booth's own ink, which the key and its ticks sit in: a tick that is not lit is read against the darkest thing there is. It is the fill's, so the booth's foot cuts it. */
+.rec-booth > .booth-fill::after { content: ""; position: absolute; left: var(--at-x); top: var(--at-y); width: calc(var(--ring) * 1.05); height: calc(var(--ring) * 1.05); margin: calc(var(--ring) * -0.525) 0 0 calc(var(--ring) * -0.525); border-radius: 50%; background: var(--booth); }
+.rec-booth > .booth-rings { --at-x: 50%; --at-y: calc(100% - 8px - var(--rec-depth) - var(--rec-w) / 2); --r1: calc(var(--ring) * 0.525 + 10px); --w2: calc(var(--rec-w) * 0.3); --w3: calc(var(--rec-w) * 0.34); }
+/* From Today the booth is there in the first frame, under the one the record stood in as that goes: ink to ink, and never a white page between two booths. What is only here (the ticks, as the clock and the line do) comes once what was only there has gone. */
+:root:is([data-crossing="in"], [data-crossing="first"]) .rec-ring { animation: comes 200ms ease-out 120ms backwards; }
+
+/* ---------------------------------------------------------------- the words */
+/* What they will talk about is Today's block, as big as it is there, so it comes over without changing size. The line under it is one step down from a paragraph. */
+@media (max-width: 899.98px) {
+  .flow:not([data-room]) .says-top[data-fits] { --k: 1; }
+  .flow:not([data-room]) .says-top .tip { font-size: 17px; line-height: 24px; }
+  @container (max-height: 600px) { .flow:not([data-room]) .says-top .tip { font-size: 15px; line-height: 21px; } }
+}
+
+/* ------------------------------------------------- the clock and the line */
+/* The line is the picture: it has all of the booth under the clock, its bars up to 176 tall, and the row of dots is in the
+   middle of that. `--head` is what the clock has over it. */
+.rec-booth > .stage { --clock: min(72px, 30cqh); --head: calc(var(--clock) * 0.94 + 30px); --bars: min(176px, 100cqh - var(--head) - 10px); --base: calc((100cqh - var(--head)) / 2); }
+/* Top left, in Ethos Digits: each figure as wide as the next, because how long they were asked for stands after it. Before
+   anybody talks it is that time, in the booth's quiet ink; it lights as the mic opens and nothing moves. */
+.rec-booth .clock, .wait-booth > .clock { position: absolute; left: 14px; top: 16px; bottom: auto; margin: 0; font: 800 var(--clock)/0.94 var(--font-digits), var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.005em; font-variant-numeric: tabular-nums; white-space: nowrap; animation: none; transition: color 160ms linear, opacity 120ms linear; }
+/* It is one clock from Talk to the score: the wait's sets out from where this one stood (Booth), so a copy of this screen on its way out has none. */
+.last-page .rec-booth .clock[data-on] { visibility: hidden; }
+/* what they were asked for, small, on the clock's own baseline. It is drawn and not read out: the timer says the time, as it did when this stood in the corner (the second `content` gives it no words, where a browser can) */
+.rec-booth .clock[data-goal]::after { content: "/ " attr(data-goal); content: "/ " attr(data-goal) / ""; margin-left: 10px; font: 600 13px/16px var(--font-digits), var(--font-lexend), system-ui, sans-serif; letter-spacing: 0; color: var(--ink-2); }
+.rec-booth .stage-line { left: 16px; right: 16px; }
+/* half a minute to think: the dots count down under the clock, and nothing stands up */
+.rec-booth > .stage[data-thinks] { --clock: min(72px, 46cqh); --base: calc((100cqh - var(--head)) / 2); }
+.rec-booth > .stage[data-thinks] > .clock { bottom: auto; font-size: var(--clock); }
+/* their own picture, in the corner the camera's key has before they talk: the line gives it the room */
+.rec-booth > .stage[data-self] { --head: min(176px, 56cqh); }
+/* and the clock says the time alone: what was asked for stood where their picture is */
+.rec-booth > .stage[data-self] > .clock[data-goal]::after { content: none; }
+@container (max-width: 350px) { .rec-booth > .stage[data-self] { --clock: min(50px, 26cqh); } }
+.rec-booth .stage-self { top: 16px; right: 16px; bottom: auto; }
+.rec-booth .self-view > video { max-width: calc(100cqw - 200px); max-height: calc(var(--head) - 28px); }
+
+/* ---------------------------------------------------------------- the key */
+/* The one line over it, in the booth, clear of the ring. */
+.rec-booth .over { margin-bottom: calc(var(--ring) / 2 - var(--rec-w) / 2 + 8px); }
+.rec-booth .rec { --depth: var(--rec-depth); width: var(--rec-w); height: var(--rec-w); }
+/* The row is not what the ring and the camera's key are placed in: the booth is, from its foot and from its corner. */
+.rec-booth .rec-row { position: static; }
+/* The time they were asked for, as sixty ticks round the key: a dial's sweep, open at the foot, where the lip is
+   (components/rep/Minute.tsx). Unlit they are the booth's line, lit they are its ink, and at and past what was asked the
+   green of something earned. It is drawn on the booth and does not go down with the key. */
+.rec-ring { position: absolute; z-index: 0; left: calc(50% - var(--ring) / 2); bottom: calc(8px + var(--rec-depth) + var(--rec-w) / 2 - var(--ring) / 2); width: var(--ring); height: var(--ring); overflow: visible; pointer-events: none; }
+.rec-ring > line { fill: none; stroke: var(--off); stroke-width: 3.4; stroke-linecap: round; transition: stroke 120ms linear; }
+.rec-ring > line[data-on] { stroke: var(--ink); }
+.rec-ring > line[data-there] { stroke: var(--good-ink); }
+.rec-booth .rec { z-index: 1; }
+/* The camera's key, in the booth's top right corner: cut from white, as a key on a coloured ground is. On, its picture is filled in. */
+.rec-booth .key.cam { top: 16px; right: 16px; width: 44px; min-width: 44px; min-height: 40px; color: var(--on); color: color-mix(in srgb, var(--on) 58%, var(--face)); }
+.rec-booth .key.cam[data-on] { color: var(--on); }
+/* a key that cannot be pressed yet is a step of the booth, not the line its dots are */
+.rec-booth .rec:is(:disabled, [aria-disabled="true"]) { --off: var(--booth-4); }
+@container (max-height: 760px) { .rec-booth { --rec-w: 104px; --rec-depth: 5px; } }
+@container (max-height: 600px) { .rec-booth { --rec-w: 88px; } }
+
+/* ---------------------------------------------------------------- the wait */
+/* Its title is as big as the topic was, where the topic was. */
+.wait > .topic[data-size="m"], .once-more > .topic[data-size="m"] { font-size: 30px; line-height: 34px; font-weight: 800; }
+@container (max-width: 350px) { .wait > .topic[data-size="m"], .once-more > .topic[data-size="m"] { font-size: 26px; line-height: 30px; } }
+@container (max-width: 350px) and (max-height: 600px) { .wait > .topic[data-size="m"], .once-more > .topic[data-size="m"] { font-size: 22px; line-height: 26px; } }
+/* The booth, come down to the line they made: as far in from the sides as it was, and its foot where it was. The clock is
+   stopped at how long they talked, and the hair goes along the line under it. */
+.wait-booth { flex: none; display: flex; flex-direction: column; height: min(184px, 23cqh); margin-top: min(14px, 1.6cqh); --clock: 44px; }
+.wait-booth > .wait-stage { --bars: min(92px, 100cqh - var(--clock) - 46px); --base: calc(var(--bars) / 2 + 18px); }
+.wait-booth .stage-line { left: 16px; right: 16px; }
+.wait-booth > .clock { top: 14px; }
+/* what he is doing, on the ground under it, where the words under the key stood: as tall as two lines, so nothing moves when it is two */
+.wait > .wait-says { display: flex; flex-direction: column; justify-content: center; min-height: 48px; margin-top: calc(min(16px, 1.8cqh) - 12px); font-weight: 600; }
+.wait { padding-bottom: calc(6px + var(--safe-b)); }
+/* nothing to read, and none of it on its way: the booth has the room it had while they talked, and so has the line */
+.wait[data-alone] > .wait-booth, .wait[data-under] > .wait-booth { flex: 1 1 0; height: auto; }
+.wait[data-alone] > .wait-booth > .wait-stage, .wait[data-under] > .wait-booth > .wait-stage { --bars: min(176px, 100cqh - var(--clock) - 60px); --base: calc((100cqh - var(--clock) - 30px) / 2); }
+/* with no clock over it (the title has said how long it was) the line is in the middle of all of it */
+.wait-booth:not(:has(> .clock)) > .wait-stage { --bars: min(300px, 78cqh); --base: 50cqh; }
+/* two lines under it, where a try did not go through: they stand a little clear of it */
+.wait[data-in-transit] > .wait-says { margin-top: calc(min(16px, 1.8cqh) - 4px); }
+/* and the clock is as big as it was: it is the booth they talked in, with the key gone from it */
+.wait[data-alone] > .wait-booth { --clock: 72px; }
+@container (max-height: 760px) { .wait[data-alone] > .wait-booth { --clock: 60px; } }
+@media (min-width: 900px) {
+  .wait[data-under] > .wait-booth { flex: none; height: min(184px, 23cqh); margin-top: auto; }
+  .wait[data-under] > .wait-booth > .wait-stage { --bars: min(92px, 100cqh - var(--clock) - 46px); --base: calc(var(--bars) / 2 + 18px); }
+  .wait[data-under] > .wait-says { min-height: 0; margin-top: 0; }
+}
+@container (max-height: 600px) {
+  .wait-booth { --clock: 36px; }
+  .wait[data-alone] > .wait-booth { --clock: 48px; }
+  /* over a sheet on the shortest phone there is room for the line and not for the clock as well */
+  .wait[data-under] > .wait-booth > .clock { display: none; }
+  .wait[data-under] > .wait-booth > .wait-stage { --bars: min(300px, 78cqh); --base: 50cqh; }
+}
+
+/* ------------------------------------------------- kept, and a blocked mic */
+/* What is safe, and what is wrong, is the one thing those pages say: as big as the topic was. */
+.flow-stands:is([data-take-outcome], [data-look="mic-help"]) .head { font-size: min(30px, 4cqh); line-height: 1.14; }
+/* A recording that is kept is still in its booth, and plays there: he stands on it, his feet on its top edge. In a room (Hostile Q&A's) the room is what it is in, and there is no booth (components/rep/Kept.tsx, `booth`). */
+.safe-booth { flex: none; margin-bottom: 16px; padding: 16px 16px 14px 14px; }
+.safe-booth > .safe-line { margin-bottom: 0; }
+.flow-stands:has(> .safe-booth) .safe-him { --w: min(318px, 100cqw, (100cqh - 16px) * 0.977); width: var(--w); margin: 0 6px calc(var(--w) * -0.046) 0; }
+
+/* ----------------------------------------------------------- on a computer */
+/* The recorder uses the window, as a result and the boss do: its column is the room, and the booth is as wide as that. */
+@media (min-width: 900px) {
+  :is([data-page], .last-page, .last-place) > .flow:has(> .rec-booth):not([data-wide]) { --wide: min(960px, calc(100vw - var(--beside) - 64px)); }
+}
+@media (min-width: 1080px) {
+  :is([data-page], .last-page, .last-place) > .flow:has(> .rec-booth):not([data-wide]) { --wide: var(--room); --app: var(--room); }
+}
+/* A booth as wide as a window has a line as long: its dots and bars are wider there, the bars taller and the clock bigger, so the picture has the weight it has on a phone. The inline `--dot` is the part's own (components/press/Line.tsx). */
+@media (min-width: 900px) {
+  .rec-booth > .stage { --clock: min(88px, 30cqh); --bars: min(232px, 100cqh - var(--head) - 10px); }
+  .rec-booth .line { --dot: 8px !important; }
+  .rec-booth .clock { left: 22px; top: 20px; }
+  .rec-booth .stage-line { left: 24px; right: 24px; }
+  .rec-booth .key.cam { top: 20px; right: 20px; }
+}

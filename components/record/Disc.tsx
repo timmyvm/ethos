@@ -202,9 +202,9 @@ interface DiscProps {
   pose?: DemosPose;
   /** false where he is already on the screen, saying something */
   him?: boolean;
-  /** He is at moments, never furniture (DESIGN.md, section 6): down behind the record, his paws with him, and up only while it is lit or cut as they look, or while the page has something for him (`up`). The microphone and the needle are the record's, and stay. */
+  /** He is no furniture, and behind a record he is too small to be a moment (DESIGN.md, section 6: 120 or more): so he is down behind it, his paws with him, where none of him is seen, and up only while the page says so (`up`). What happens on the record is the record's own. The microphone and the needle are its as well, and stay. */
   shy?: boolean;
-  /** there is something on the page for him: words going by to read, ums to listen to */
+  /** he has come with them from the page before, and is up for as long as that takes to see */
   up?: boolean;
   /** what it can be pressed for: today, which is still to be spoken, or one more on a day that is done */
   deck?: "lit" | "done";
@@ -366,8 +366,8 @@ export function Disc({ grooves, gold = NONE, cutting = false, hush = false, fres
     draw(0);
     /* the arm, the microphone at the top of it and the paw that has hold of it. The other paw is on the edge, and stays there. */
     for (const part of rc.querySelectorAll("[data-arm]")) part.animate([{ translate: "0 -17px" }, { translate: "0 1.5px", offset: 0.7 }, { translate: "0 0" }], { id: CARRIED, duration: CUT_MS.down, easing: "cubic-bezier(0.5, 0, 0.9, 0.6)" });
-    /* he comes up from behind it, once the one of him on the page before has gone */
-    rc.querySelector(".rc-him")?.animate([{ translate: "0 84%" }, { translate: "0 84%", offset: 0.24, easing: "cubic-bezier(0.2, 0.7, 0.3, 1)" }, { translate: "0 -5%", offset: 0.72, easing: "ease-in-out" }, { translate: "0 0" }], { id: CARRIED, duration: 460 });
+    /* he comes up from behind it, once the one of him on the page before has gone: but not where he is kept down behind it */
+    if (!shy || wanted) rc.querySelector(".rc-him")?.animate([{ translate: "0 84%" }, { translate: "0 84%", offset: 0.24, easing: "cubic-bezier(0.2, 0.7, 0.3, 1)" }, { translate: "0 -5%", offset: 0.72, easing: "ease-in-out" }, { translate: "0 0" }], { id: CARRIED, duration: 460 });
     haptic("detent");
     /* where the needle is, and he looks at it */
     const { left, top: high, width } = el.getBoundingClientRect(), [x, y] = polar(laid.current.r, laid.current.at);
@@ -498,8 +498,8 @@ export function Disc({ grooves, gold = NONE, cutting = false, hush = false, fres
   /* where the next one goes is orange while it can be pressed, and in a picture of a record nothing is */
   const waits = onPress ? "var(--go)" : "var(--cut-cream)";
   const needle = under !== null ? places[under].r : on ? r : Math.max(next, R.label + 11);
-  /* he is down behind it, or up; how long he stays up once a moment is over is the stylesheet's (record.css, `data-him`) */
-  const where = !shy ? undefined : !wanted && act !== "lights" && cuts === null ? "down" : "up";
+  /* he is down behind it, or up because the page says so; how he goes down again is the stylesheet's (record.css, `data-him`) */
+  const where = !shy ? undefined : wanted ? "up" : "down";
   return (
     <div ref={all} className="rc" data-at={Math.round(at)} data-phase={phase} data-deck={onPress ? deck : undefined} data-him={where} data-act={act ?? undefined} data-cutting={cutting ? "" : undefined} data-cuts={cuts ?? undefined} data-stands={stands ? "" : undefined} data-held={under === null ? undefined : ""} style={css({ "--pressed": vinyl, "--uncut": ghost, "--needle": swing(needle).at, ...(stands ? { "--stands": `${stands}ms`, "--inner": n1(next / 2 - 2) / 100 } : null) })}>
       {!gold.length ? null : onGold ? <button type="button" className="rc-gold" data-press="" aria-label={`${shelved} gold ${shelved === 1 ? "record" : "records"}`} onClick={onGold}><Pile gold={gold} /></button> : <span className="rc-gold"><Pile gold={gold} /></span>}

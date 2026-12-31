@@ -55,7 +55,8 @@ describe("after words the support line came up for", () => {
     /* what it is called for somebody who hears the page is not a thing said of it */
     expect(text(html.replace(/<h1[\s\S]*?<\/h1>/, ""))).not.toMatch(/best|usual|slip|filler|\bums?\b|words a minute|better/i);
     expect(html).not.toContain("kill");
-    expect(html).toContain('data-pose="neutral"');
+    /* he is on the score only when something went up (31 Dec, #989): after words like those he is not on it at all */
+    expect(html).not.toContain("data-pose");
     expect(keys(html)).toEqual(["Continue"]);
   });
 

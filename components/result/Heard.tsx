@@ -3,11 +3,14 @@
 /**
  * What he heard, one thing of it. What to do next time is the title, as tomorrow's recorder will say
  * it, and under it they can hear why: themselves, and then the same few seconds without the um. The two
- * of them can be sent to a friend, where the phone has a sheet for that (./use-without.ts). He
- * stands on the key and listens too. Nothing plays by itself.
+ * of them stand in a booth, a line each that plays, with how long each is; and they can be sent to a
+ * friend, where the phone has a sheet for that (./use-without.ts). Nothing plays by itself.
  *
- * Where there was nothing to do about it that is the page, and he is as tall as it is. And where they
- * said a phrase they had saved, nothing else is on it.
+ * Where they said a phrase they had saved, what they used to say is first, struck through, and the
+ * better one is under it in green, as big as the page has room for. Nothing else is on it.
+ *
+ * He is not on this page: the booth has the room. Only where there is nothing to hear is he the
+ * page, as big as it lets him be, on the key.
  *
  * What it is about is lib/heard.ts, the second sound is lib/result-cut.ts, and the two of them are
  * the app's own `Player` (components/press/Player.tsx).
@@ -89,18 +92,19 @@ export function Heard({ heard, take, pieces, fillers, pauses, without, onSeen, b
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const plays = part !== null && take.playable;
-  const alone = !plays && kind === "well";
   return (
     <>
-      <div data-heard={kind} data-alone={alone ? "" : undefined} className="heard">
+      <div data-heard={kind} data-alone={plays ? undefined : ""} className="heard">
         <div className="heard-words">
           <h1 ref={head} tabIndex={-1} className={`${kind === "word" ? "heard-word" : "heard-title"} outline-none!`}>{curly(title)}</h1>
-          {better ? <p className="heard-better rise">{curly(better)}</p> : null}
+          {/* what they used to say, and then what they said */}
           {struck ? <p className="heard-struck"><s>{curly(struck)}</s></p> : null}
+          {better ? <p className="heard-better rise">{curly(better)}</p> : null}
           {heard.under ? <p className="heard-under">{curly(heard.under)}</p> : null}
-          {plays ? <Sounds part={part} other={without.off ? null : other} take={take} pieces={pieces} fillers={fillers} pauses={pauses} without={without} onHeard={() => him.current?.beat("nod")} /> : null}
         </div>
-        <div className="heard-room"><span className="heard-him"><Demos ref={him} pose={kind === "said" ? "pleased" : kind === "well" ? "pleased" : "listen"} size="100%" /></span></div>
+        {plays ? <Sounds part={part} other={without.off ? null : other} take={take} pieces={pieces} fillers={fillers} pauses={pauses} without={without} onHeard={() => him.current?.beat("nod")} />
+          /* nothing to hear: he is the page */
+          : <div className="heard-room"><span className="heard-him"><Demos ref={him} pose={kind === "said" || kind === "well" ? "pleased" : "listen"} size="100%" /></span></div>}
       </div>
       <Foot>{busy ? <Key busy>{go.label}</Key> : <Go onClick={go.onClick}>{go.label}</Go>}{under}</Foot>
     </>
@@ -120,10 +124,11 @@ function Sounds({ part, other, take, pieces, fillers, pauses, without, onHeard }
   const long = Math.max(first.seconds, second?.seconds ?? 0);
   /* it has its place from the start, and waits there with its three dots if the file is still being made */
   const [sends] = useState(sendsSound);
+  /* The booth they stand in: a line each, with how long it is, and its words under it. */
   return (
-    <div className="heard-sounds">
-      <Player sound={mine} title={youAt(part)} words={first.words} ums={first.ums} quiets={first.quiets} over={long} />
-      {other && second ? <Player sound={then} title={other} words={second.words} ums={second.ums} quiets={second.quiets} over={long} /> : null}
+    <div className="heard-sounds booth" data-dark="" data-two={other && second ? "" : undefined}>
+      <Player sound={mine} title={youAt(part)} words={first.words} ums={first.ums} quiets={first.quiets} over={long} length />
+      {other && second ? <Player sound={then} title={other} words={second.words} ums={second.ums} quiets={second.quiets} over={long} length /> : null}
       {sends && other && second ? <Key tone="plain" size="s" className="heard-send" busy={!without.both} data-send-both="" onClick={() => { if (without.both) sendFile(without.both); }}>Send both</Key> : null}
     </div>
   );

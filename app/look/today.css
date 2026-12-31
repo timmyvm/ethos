@@ -6,32 +6,49 @@
 
 /* ------------------------------------------------------------- the two panes */
 /* A number, held (DESIGN.md, section 2): the figure, what it is under it, and one picture of it. Both are pressed, so they dip. */
-.today-top > .pane { height: 100%; padding: var(--pane-pad, 12px 14px 12px 16px); overflow: hidden; }
+.today-top > .pane { height: 100%; padding: var(--pane-y, 10px) var(--pane-xr, 14px) var(--pane-y, 10px) var(--pane-x, 16px); gap: 4px; overflow: hidden; }
 .today-reads { display: grid; justify-items: start; align-content: start; min-width: 0; }
-.today-top .fig { font-size: var(--fig, 36px); line-height: var(--fig, 36px); }
+/* A figure that matters is 44 (DESIGN.md, section 4), and the biggest thing in its pane. Figures have nothing under their
+   line, so the line is as tall as they are and no taller: the Log's wheels are cut to the same (components/log/Roll.tsx),
+   so a score that rolls in stands exactly where one that does not. */
+.today-top .fig { font-size: var(--fig, 44px); line-height: 0.88; }
 /* four of them: a thousand, and years of days */
-.today-top .fig[data-size="m"] { font-size: calc(var(--fig, 36px) * 0.8); }
-.today-top .cap { margin-top: 2px; white-space: nowrap; }
+.today-top .fig[data-size="m"] { font-size: calc(var(--fig, 44px) * 0.8); }
+.today-top .cap { margin-top: var(--cap-top, 2px); white-space: nowrap; }
 /* The last score, in the booth's own ink: it is an instrument's number, and its dial stands in the other corner of the pane
-   from it. The dot outside the sweep is their usual score and the gold tick their best. */
+   from it, as far from the pane's edges as the figure is. The gold tick is their best. */
 .today-number.pane { background: var(--booth); }
-.today-number > .dial { position: absolute; right: 10px; bottom: 9px; width: var(--dial, 66px); height: var(--dial, 66px); }
-/* what is not lit is still a scale: it is out of a thousand whatever they scored */
-.today-number .dial-tick:not([data-on], [data-best]) { stroke: var(--booth-edge); }
+/* What is not lit is still a scale: it is out of a thousand whatever they scored. And it is what a tick lights from, when the
+   score is a new one (`dial-on`). Its sweep ends 45 hundredths of its width from its middle and is open at the foot, so this
+   is where its ticks are as far from the pane's right edge as the figure is from the left, and from its foot as the figure's
+   own top is from the pane's. */
+.today-number > .dial { --off: var(--booth-edge); position: absolute; right: calc(var(--pane-x, 16px) - var(--dial, 60px) * 0.05); bottom: calc(var(--pane-y, 10px) + var(--fig, 44px) * 0.095 - var(--dial, 60px) * 0.182); width: var(--dial, 60px); height: var(--dial, 60px); }
+/* Home with a new score the ticks light one after another, all twenty four in the time the figure takes to roll to it (components/home/Today.tsx). */
+.today-number > .dial[data-arrives] .dial-tick[data-on] { animation-delay: calc(var(--i) * 18ms); }
 /* before there is one, our name where it will stand */
-.today-number > b[data-name] { font: 800 calc(var(--fig, 36px) * 0.84)/var(--fig, 36px) var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; }
-/* The days in a row, on the page's own grey, over the last seven of them in his tail's language: a gold stripe for a day
-   they spoke on, only its gold edge for one a day off got them over, grey for one that was missed, and a ring round today's. */
+.today-number > b[data-name] { font: 800 calc(var(--fig, 44px) * 0.76)/calc(var(--fig, 44px) * 0.88) var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; }
+/* The days in a row are earned, so their pane is gold (`data-hue`), over the last seven of them in his tail's language: a gold
+   stripe for a day they spoke on, only its gold edge for one a day off got them over, a faint one for one that was missed,
+   and a ring round today's. With none in a row nothing has been earned, and the pane is the page's own grey. */
 .today-week { display: flex; justify-content: space-between; align-items: flex-end; width: 100%; margin: 0; padding: 0; list-style: none; }
-.today-week i { display: block; width: var(--stripe-w, 14px); height: var(--stripe-h, 20px); border-radius: min(4px, var(--stripe-w, 14px) * 0.3); background: color-mix(in srgb, var(--ink) 13%, var(--well)); }
+.today-week i { display: block; width: var(--stripe-w, 14px); height: var(--stripe-h, 18px); border-radius: min(4px, var(--stripe-w, 14px) * 0.3); background: color-mix(in srgb, var(--ink) 13%, var(--well)); }
+.today-days .today-week i { background: color-mix(in srgb, var(--hue-ink) 16%, transparent); }
 .today-week i[data-spoken] { background: var(--gold); }
 .today-week i[data-saved] { background: none; box-shadow: inset 0 0 0 2px var(--gold); }
-.today-week i[data-today] { box-shadow: inset 0 0 0 2px var(--ink); }
+.today-week i[data-today] { box-shadow: inset 0 0 0 var(--ring-w, 2px) var(--ink); }
 .today-week i[data-today]:not([data-spoken]) { background: none; }
+/* Not read yet, or it could not be: a day nobody knows about is an outline, never the drawing of one that was missed. Today's has its ring, which the phone knows. */
+.today-week[data-unread] i:not([data-today]) { background: none; box-shadow: inset 0 0 0 2px var(--off); }
 /* under a number they are his tail's own: taller than wide, and close, in a group under what they count. On the smallest phone they are in the pane's corner, across what room that has (`--week-set`, below) */
 .today-days > .today-week { justify-content: var(--week-set, flex-start); gap: var(--week-gap, 8px); }
-/* today's lands as they come home with it: only what was not there a moment ago bounces */
-.today-week i[data-lands] { animation: land 215ms linear 260ms both; }
+/* Today's lands as they come home with it: only what was not there a moment ago bounces. That is the gold, and not the ring it lands in, which was there all along: so the gold is a layer of its own over the ring. */
+.today-week i[data-lands] { position: relative; background: none; }
+.today-week i[data-lands]::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--gold); box-shadow: inset 0 0 0 var(--ring-w, 2px) var(--ink); animation: land 215ms linear 260ms both; }
+/* and where the pane has the room, the letter of each day under its stripe (`--days`, on a day that is done): drawn, because inside the key they are a picture of what its name says */
+.today-days > .today-week { padding-bottom: var(--days-room, 0px); }
+.today-days > .today-week i { position: relative; }
+.today-days > .today-week i::after { content: attr(data-day); display: var(--days, none); position: absolute; left: 50%; top: calc(100% + 5px); translate: -50% 0; font: 600 13px/16px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); }
+.today-days > .today-week i[data-today]::after { color: var(--ink); }
 /* none in a row: the week by itself, with the letter of each day under its stripe, and no number at all */
 .today-seven { justify-content: center; }
 .today-seven .today-week > li { display: grid; justify-items: center; gap: var(--seven-gap, 6px); font: 600 13px/16px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); }
@@ -50,28 +67,43 @@
 .today > .rc-deck.booth { background: none; }
 .today .booth-rings { background: var(--booth); --at-x: 50%; --at-y: calc(var(--rc-top) + var(--rw) / 2); --r1: calc(var(--rw) / 2 + 16px); --w2: 30px; --w3: 38px; }
 :root:is([data-crossing="back"], [data-crossing="on"]) .today .booth-rings, :root:is([data-crossing="back"], [data-crossing="on"]) .today-full { animation: comes 180ms ease-out 120ms backwards; }
-/* How full the record is, in the other corner from the arrows and on their line: the count in ink, and what it counts.
-   Where the record needs that room it is two short lines, the count over what it counts (`--full-part`, below). */
-.today-full { position: absolute; z-index: 1; right: var(--full-r, 16px); bottom: var(--full-b, 24px); display: var(--full, block); text-align: right; white-space: nowrap; pointer-events: none; }
+/* How full the record is, in the other corner from the arrows, as far from the booth's side as they are and on their line:
+   the count in ink, and what it counts. Where the record needs that room it is two short lines, the count over what it
+   counts (`--full-part`, below). */
+.today-full { position: absolute; z-index: 1; right: var(--full-r, 16px); bottom: var(--full-b, 26px); display: var(--full, block); text-align: right; white-space: nowrap; pointer-events: none; }
 .today-full > * { display: var(--full-part, inline); }
 .today-full > b { font: inherit; color: var(--ink); font-variant-numeric: tabular-nums; }
 /* The arrows on the booth: a key cut from white, as every key on a coloured ground is, and smaller than one on the page. */
 .today-swap > .key.swap-key { --face: #fff; --lip: rgb(255 255 255 / 0.62); --line: #fff; --on: #1c1a19; --depth: 4px; width: 44px; min-width: 44px; min-height: 40px; }
 .today-swap > .key.swap-key:is(:disabled, [aria-disabled="true"]) { --face: var(--off); --line: var(--off); --on: var(--off-ink); }
+/* and while it is down and grey its word is as grey: a dead key's word is not drawn live */
+.today-swap:has(> .swap-key:is(:disabled, [aria-disabled="true"])) > small { color: var(--off-ink); }
+/* A day that is done: a white deck with a lip is one more if they like (DESIGN.md, section 6). The record's own rule cuts it
+   from the ground (components/record/record.css), which in the booth is ink on ink with a lip nobody can see: so here it is
+   cut from white, as the arrows are, and it is the one thing the booth still offers. */
+.today .rc[data-deck="done"] .rc-disc { --face: #fff; --lip: rgb(255 255 255 / 0.62); --ring: inset 0 0 0 0 transparent; }
 
 /* --------------------------------------------------------------- the row */
 /* The week's boss: a key of its own (a sleeve, components/press/PictureKey.tsx), as tall as the row's room, with his face to
-   the edges of an ink cover and what it is said over what it is about. Two lines of a long one, and then the line under it
+   the edges of its cover and what it is said over what it is about. Two lines of a long one, and then the line under it
    has no room and is not there (components/home/Row.tsx, `data-full`). */
 .today-foot:has(> .boss-key) { padding-block: min(8px, 1.1cqh) 0; }
-.boss-key.choice { --cover: #1c1a19; min-height: var(--boss, 56px); gap: 12px; padding: 0 14px 0 0; border-radius: 12px; }
-.boss-key > .pk-cover { width: var(--boss, 56px); border-radius: 12px 0 0 12px; }
-.boss-key > .pk-cover > span > svg { top: -13%; height: 142%; }
+.boss-key.choice { --cover: var(--booth); min-height: var(--boss, 56px); gap: 12px; padding: 0 14px 0 0; border-radius: 12px; }
+/* One lip under the whole of it, the paper's own: the cover's was ink on ink, so the key's lip began where the cover ended. */
+.boss-key > .pk-cover { width: var(--boss, 56px); border-radius: 12px 0 0 12px; box-shadow: 0 var(--depth) 0 var(--lip); }
+.boss-key:is([data-down], [aria-busy="true"]) > .pk-cover { box-shadow: none; }
+/* His brows, his eyes and his nose, to the cover's edges: he is twice its size behind it, so what is seen through it is a
+   face well over a hundred across, cut by its frame, and never a small picture of him. Just far enough in that no tip of
+   an ear is left in a corner. */
+.boss-key > .pk-cover > span > svg { top: -52%; height: 206%; }
 .boss-key > .pk-words { display: flex; flex-direction: column; justify-content: center; height: var(--boss, 56px); padding-block: 0 2px; }
 .boss-key > .pk-words > .cap { line-height: 15px; }
 .boss-key > .pk-words > b { font: 700 17px/20px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.008em; text-wrap: balance; }
 .boss-key > .pk-words > small { margin-top: 0; font-size: 15px; line-height: 18px; }
 .boss-key > .pk-words[data-full] > small { display: none; }
+/* a name of two lines is a step down, and what it is stands closer over it: so both are clear of the key's top and of its lip */
+.boss-key > .pk-words[data-full="name"] > .cap { line-height: 14px; }
+.boss-key > .pk-words[data-full="name"] > b { font-size: 16px; line-height: 18px; }
 
 /* ------------------------------------------------- a phone, and a phone's column */
 @media (max-width: 1079.98px) {
@@ -87,33 +119,43 @@
   .today-topic [aria-live] > div > div { display: flex; align-items: flex-end; }
   .today-over { transition: opacity 160ms ease-out; }
   .today-ask[data-reels] .today-over { opacity: 0; transition: none; }
+  /* The arrows are as far from the booth's side as how full it is, is from the other, and their lip is 12 from its foot. Where the record needs the corner they are tucked into it (`--swap-l`, below). */
+  .today-swap { left: var(--swap-l, 16px); bottom: var(--swap-b, 12px); }
 }
 
 /* a tablet, where the booth is far taller than the record: what is left over is above it and under it, as the page's own rule has it (app/globals.css) */
 @media (max-width: 1079.98px) and (min-height: 1000px) { .today .rc-deck, .over-record + .rc-deck { place-items: center; padding-top: 0; } .today .booth-rings { --at-y: 50%; } .today .rc-gold { clip-path: none; } }
 
-/* A narrower phone has a narrower pane: the dial gives way to the figure beside it, so that a thousand still stands clear of it. */
-@media (max-width: 389.98px) { .today-top { --dial: 58px; } }
+/* A narrower phone has a narrower pane: the dial gives way to the figure beside it, so that a thousand still stands clear of it, and the week's stripes stand closer. */
+@media (max-width: 389.98px) { .today-top { --dial: 54px; --week-gap: 6px; } }
 
 /* What all of that comes to on a shorter phone: the panes give way first, then the row, then the words (DESIGN.md, section 2).
    What is measured is the room over the bar (a container's own height): a phone of 852 with its notch and its home bar has
    744 of it, one of 667 has 593, and the smallest there is, 568, has 494. Said to everything on the page, and on the one
-   before it, which lays the same record in the same place: nothing in a container can measure itself. */
+   before it, which lays the same record in the same place: nothing in a container can measure itself. A figure steps down
+   with its pane and is still the biggest thing in it: 44, 36, 32, 30. */
 @container (max-height: 700px) {
   .today > *, .flow > :is(.over-record, .over-record + .rc-deck) { --pane: 84px; }
-  .today-top { --fig: 30px; --dial: 56px; --stripe-w: 10px; --stripe-h: 15px; --week-gap: 6px; --seven-h: 22px; --pane-pad: 9px 12px 9px 14px; }
+  .today-top { --fig: 36px; --dial: 56px; --stripe-w: 10px; --stripe-h: 14px; --week-gap: 6px; --seven-h: 22px; --cap-top: 0px; --pane-y: 8px; --pane-x: 14px; --pane-xr: 12px; }
 }
 @container (max-height: 610px) {
   /* and the record has the room the arrows' word had under it, as on a narrow phone (below) */
-  .today > *, .flow > :is(.over-record, .over-record + .rc-deck) { --pane: 80px; --rc-foot: 16px; --rc-side: 22px; --swap-word: none; --swap-reach: -6px; --full-part: block; --full-r: 14px; --full-b: 12px; }
-  .today-top { --fig: 28px; --dial: 54px; --stripe-w: 10px; --stripe-h: 14px; --seven-h: 20px; --pane-pad: 8px 12px 8px 14px; }
+  .today > *, .flow > :is(.over-record, .over-record + .rc-deck) { --pane: 80px; --rc-foot: 16px; --rc-side: 22px; --swap-word: none; --swap-reach: -6px; --swap-l: 10px; --swap-b: 10px; --full-part: block; --full-r: 14px; --full-b: 12px; }
+  .today-top { --fig: 32px; --dial: 52px; --seven-h: 20px; }
+  /* the boss's key gives up its line and four of its height, so there is air over it and its lip stands clear of the bar's rule */
+  .boss-key { --boss: 52px; }
+  .boss-key small { display: none; }
+  /* and a name of two lines is one more step down there, so that it and what it is still stand clear of the key's edges */
+  .boss-key > .pk-words[data-full="name"] > b { font-size: 15px; line-height: 17px; }
 }
 @container (max-height: 526px) {
   .today > *, .flow > :is(.over-record, .over-record + .rc-deck) { --pane: 64px; --rc-foot: 8px; }
-  .today-top { --dial: 46px; --stripe-w: 5px; --stripe-h: 14px; --week-set: space-between; --week-gap: 0px; --seven-w: 10px; --seven-h: 16px; --seven-gap: 3px; --pane-pad: 9px 12px; }
-  /* no room under the number for its week: it stands in the corner over it, as small as it must be, and beside four figures not at all */
+  .today-top { --fig: 30px; --dial: 46px; --stripe-w: 6px; --ring-w: 1.5px; --week-set: space-between; --week-gap: 0px; --seven-w: 10px; --seven-h: 16px; --seven-gap: 3px; --cap-top: 2px; --pane-y: 9px; --pane-x: 12px; }
+  /* a pane this short is rounder than it is tall at the kit's twenty */
+  .today-top > .pane { border-radius: 16px; }
+  /* no room under the number for its week: it stands in the corner over it, as small as it must be, and beside three figures or four not at all (`data-many`) */
   .today-days > .today-week { position: absolute; top: 12px; right: 12px; width: 50px; }
-  .today-days:has(.fig[data-size="m"]) > .today-week { display: none; }
+  .today-days[data-many] > .today-week { display: none; }
   .today > .rc-deck { --full: none; }
 }
 /* and on the narrowest, which is also a bigger phone with its text turned up: the words are a step down already (app/globals.css), and on the shortest of those one more */
@@ -130,7 +172,29 @@
 }
 /* Where there is not the room beside the arrows for their word, they say it by themselves, and the record has what the word had; how full it is stands in two short lines, clear of it. */
 @media (max-width: 389.98px) {
-  .today, .flow:has(> .over-record) { --rc-foot: 16px; --rc-side: 22px; --swap-word: none; --swap-reach: -6px; --full-part: block; --full-r: 14px; --full-b: 12px; }
+  .today, .flow:has(> .over-record) { --rc-foot: 16px; --rc-side: 22px; --swap-word: none; --swap-reach: -6px; --swap-l: 10px; --swap-b: 10px; --full-part: block; --full-r: 14px; --full-b: 12px; }
+}
+
+/* ------------------------------------------------------- a day that is done */
+/* There is no topic to give three lines to, so the panes have the room it does not use: the numbers are new, and they are what
+   the page they come home to is about. What the panes gain (`--more`) the words give up, so the record does not move by a
+   pixel. The figure and its dial are bigger for it, and the week has the letter of each day under its stripe, as it has
+   where there is no number. Only in a phone's column: on a computer the panes have their room on any day. */
+@media (max-width: 1079.98px) {
+  .today:has(.rc[data-deck="done"]) > * { --more: 44px; --topic: 58px; }
+  .today:has(.rc[data-deck="done"]) > .today-top { height: calc(var(--pane) + var(--more)); --fig: 52px; --dial: 84px; --pane-y: 12px; --stripe-h: 32px; --days: block; --days-room: 22px; }
+  @container (max-height: 700px) { .today:has(.rc[data-deck="done"]) > .today-top { --fig: 44px; --dial: 72px; --pane-y: 10px; --cap-top: 2px; --stripe-w: 12px; --stripe-h: 26px; --days-room: 21px; } }
+  @container (max-height: 610px) { .today:has(.rc[data-deck="done"]) > .today-top { --dial: 68px; --pane-y: 9px; --stripe-h: 24px; } }
+  /* a narrow pane, or a short one: no room for the letters, and the figure is a step down */
+  @container (max-height: 526px) or (max-width: 350px) { .today:has(.rc[data-deck="done"]) > .today-top { --fig: 36px; --dial: 60px; --pane-y: 9px; --stripe-w: 10px; --stripe-h: 22px; --days: none; --days-room: 0px; } }
+}
+/* the narrowest has less of a topic's room to give (app/globals.css), and the smallest phone there is less again: a line of two lines still has 16 over it there */
+@media (max-width: 350px) { .today:has(.rc[data-deck="done"]) > * { --more: 30px; --topic: 60px; } }
+@container (max-width: 350px) and (max-height: 526px) {
+  .today:has(.rc[data-deck="done"]) > * { --more: 22px; --topic: 56px; }
+  .today:has(.rc[data-deck="done"]) > .today-top { --fig: 34px; --dial: 50px; --stripe-h: 14px; --ring-w: 2px; --week-set: flex-start; --week-gap: 6px; }
+  /* and the week is under its number again, where the pane now has the room, whatever the number is */
+  .today:has(.rc[data-deck="done"]) .today-days > .today-week { position: static; display: flex; width: 100%; }
 }
 
 /* ----------------------------------------------------------- on a computer */
@@ -138,11 +202,21 @@
   /* the words are level with the word on the label there, and have the room they had */
   .today-says { display: block; height: auto; }
   .today-topic { height: var(--topic); }
-  /* The booth is the right half: as wide as it, as tall as the record needs with the arrows' strip under it, and in the middle of the window, so the microphone is over its edge here as well. The record is 40 in from its sides, so it is still within a hundred of the words (scripts/check-computer.mjs). */
+  /* The panes have the room a window has: as tall as they are on a phone's day that is done, with the figure and its dial a
+     step up again, and the letter of each day under its stripe. Said whole, so that nothing a short phone gives up (above)
+     is given up in a window that is not tall. */
+  .today > .today-top { height: 148px; }
+  .today-top { --fig: 56px; --dial: 76px; --pane-y: 12px; --pane-x: 18px; --pane-xr: 16px; --cap-top: 2px; --stripe-w: 14px; --stripe-h: 28px; --week-gap: 10px; --week-set: flex-start; --ring-w: 2px; --seven-w: 14px; --seven-h: 36px; --seven-gap: 6px; --days: block; --days-room: 22px; }
+  /* The booth is the right half: as wide as it, as tall as the record needs with the arrows' strip under it (`--booth-h`, app/globals.css), and it begins on the line every tab begins on, with the panes beside it. The microphone is over its edge here as well. The record is 40 in from its sides, so it is still within a hundred of the words (scripts/check-computer.mjs). */
   /* and in a window that is not tall its foot still has the room for the arrows' word and for how full it is, on one line: what a short phone gives up (above) is not given up here */
-  .today > .rc-deck { --rc-top: 14px; --rc-side: 40px; --rc-foot: 72px; --swap-word: block; --full: block; --full-part: inline; align-self: center; height: min(100dvh - 112px, var(--rec) + 14px); padding-top: var(--rc-top); place-items: start center; }
+  .today > .rc-deck { --rc-top: 14px; --rc-side: 40px; --rc-foot: 72px; --swap-word: block; --full: block; --full-part: inline; align-self: start; height: var(--booth-h); padding-top: var(--rc-top); place-items: start center; }
   .today .rc-deck > * { --rw: min(100cqw - 2 * var(--rc-side), 100cqh - var(--rc-foot) - 8px); }
-  .today .rc { --w: var(--rw); margin-top: 0; }
+  .today .rc { --w: var(--rw); }
   .today .rc-gold { clip-path: inset(calc(var(--u) * 26 - var(--rc-top)) -100% -100% -100%); }
   .today-full { right: 24px; bottom: 34px; }
+}
+/* a window that is not tall: the panes are a phone's, so the words and the row still stand over the window's foot */
+@media (min-width: 1080px) and (max-height: 659.98px) {
+  .today > .today-top { height: 104px; }
+  .today-top { --fig: 44px; --dial: 60px; --pane-y: 10px; --stripe-h: 18px; --days: none; --days-room: 0px; }
 }

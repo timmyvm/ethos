@@ -34,10 +34,15 @@ describe("the top of the Log", () => {
   };
   const number = (html: string) => rolled(html.slice(html.indexOf('class="log-wheels"') - 6).split("</button>")[0]);
 
-  it("says their last score, what it is, and the one thing there is to say about it, once", () => {
+  /* How far they have come is the number the Log is for, and it was 17px of green words in a sentence beside an empty corner (31 Dec, #989). */
+  it("says their last score and what it is, and holds how far up they are as a figure of its own across from it", () => {
     const html = top([611, 690, 662]);
-    expect(number(html)).toBe("662");
-    expect(text(html).replace(/\s/g, " ")).toContain("your last score, out of 1000 Up 51 since day 1");
+    expect(rolled(html.slice(html.indexOf('class="log-wheels"') - 6).split('<span class="log-up"')[0])).toBe("662");
+    expect(html).toContain('<span class="log-up"><b class="fig">+51</b><span class="cap">since day\u00a01</span></span></button>');
+    /* under it: what the number is, and then its day and what it was for, which is said nowhere else at rest */
+    expect(text(html.slice(html.indexOf('<div class="log-said"'), html.indexOf('<div class="log-plot"')))).toBe("your last score, out of 1000 Mon 2 Nov, Pausing");
+    /* and aloud it is one sentence, each part of it once */
+    expect(html).toContain('aria-label="662, your last score, out of 1000, up 51 since day\u00a01, Mon 2 Nov, Pausing"');
   });
 
   it("has a place for each of them, and for the next one", () => {
@@ -67,30 +72,49 @@ describe("the top of the Log", () => {
     expect(html).toMatch(/<span data-mark="usual">your usual score<span class="sr-only">, 662<\/span><\/span><span data-mark="good">up on the one before<\/span>/);
     /* and none of it is the slider's: that is still the bars alone */
     expect(html).toMatch(/<div class="log-scale" aria-hidden="true">/);
-    /* while it is read there is room for all of it, and nothing in it */
+    /* while it is read there is room for all of it: the two days are dots where they will be, and no rule is drawn before there is a score to draw it at */
     const reading = renderToStaticMarkup(createElement(LogTop, { number: null, caption: null, line: null, tell: () => ({ number: "", when: "" }), scale, ends: ["1 Nov", "3 Nov"] }));
-    expect(reading).toContain('<div class="log-ends" aria-hidden="true"></div><p class="log-meant" aria-hidden="true"></p>');
+    expect(reading).toMatch(/<div class="log-ends" aria-hidden="true">(?:<span aria-hidden="true" class="block[^"]*"[^>]*><span class="skeleton[^"]*"[^>]*>[^<]*<\/span><\/span>){2}<\/div><p class="log-meant" aria-hidden="true"><\/p>/);
+    expect(text(reading)).toBe("");
     expect(reading).not.toContain("log-scale");
   });
 
+  /* While it loaded the booth was a black slab with no words, and the month dropped when the scores landed (31 Dec, #989; DESIGN.md, section 7). */
+  it("says on the first frame what nobody had to be asked: what the number is, and what the dashes mean", () => {
+    const reading = renderToStaticMarkup(createElement(LogTop, { look: "daily", number: null, caption: { is: "your last score, out of 1000", news: null }, line: null, meant: [{ mark: "usual", says: "your usual score" }], tell: () => ({ number: "", when: "" }) }));
+    expect(text(reading)).toBe("your last score, out of 1000 your usual score");
+    /* the number, its day and the two ends of the line are dots, each where it will be */
+    expect(reading.match(/class="skeleton/g)).toHaveLength(4);
+    expect(reading).not.toMatch(/<button|role="slider"|log-up/);
+    /* and the three numbers under it are there at their size from the same frame */
+    const sides = readFileSync("components/log/LogSides.tsx", "utf8");
+    expect(sides).toContain("<LogSummary sum={null} now={now} />");
+    expect(sides).toMatch(/caption: was\?\.caption \?\? READING, line: null, meant: READING_MEANT/);
+  });
+
   /* All three judges: the colours looked as if they meant something, and nobody could say what. So each of its three means one thing, and it is said under the line. */
-  it("is the booth's ink: at rest, at full strength for the one the number is about, gold for their best and green for one that went up, and no colour of a skill or of a key anywhere in it", () => {
+  it("is the booth's ink: at rest, at full strength for the one the number is about and gold for their best, and no colour of a skill or of a key anywhere in it", () => {
     const css = readFileSync("app/globals.css", "utf8");
-    expect(css).toMatch(/\.log-line \.line > i\[data-up\] \{ background: var\(--voice-2\); \}/);
+    /* at rest it is the booth's shape ink, 3.3 to 1 on the panel: at --voice-2 it was 2.08 to 1, and twenty bars in twenty two read as switched off (31 Dec, #989) */
+    expect(css).toMatch(/\.log-line \.line > i\[data-up\] \{ background: var\(--ink-3\); \}/);
     expect(css).toMatch(/\.log-line \.line > i\[data-up\]\[data-best\] \{ background: var\(--gold\); \}/);
     expect(css).toMatch(/\.log-line \.line > i\[data-this\]:not\(\[data-best\]\) \{ background: var\(--ink\) !important; \}/);
     /* in dark the gold was lost under the theme's own ink at rest: no theme has a say in it now, the booth does */
     expect(css).not.toMatch(/data-theme="dark"\] \.log-line \.line > i\[data-up\]/);
     expect(readFileSync("app/look/log.css", "utf8")).toMatch(/\.log-top \.log-line \.line > i\[data-up\]\[data-best\] \{ background: var\(--gold\); \}/);
     for (const f of ["components/log/LogTop.tsx", "components/log/LogSides.tsx", "components/log/LogCalendar.tsx"]) expect(readFileSync(f, "utf8")).not.toMatch(/var\(--(?:pink|blue|amber|teal|violet|go)\b/);
-    /* green is what went up: a cap on a bar that is still ink, and never on their best. The stylesheet draws it, so nothing of a recording's colour is written into the page. */
-    expect(readFileSync("components/log/LogTop.tsx", "utf8")).toContain('el.toggleAttribute("data-higher", !!bars[k]?.up && k !== best)');
-    expect(readFileSync("app/look/log.css", "utf8")).toMatch(/\.log-line \.line > i\[data-up\]\[data-higher\]:not\(\[data-this\]\) \{ box-shadow: inset 0 4px 0 var\(--good-ink\); \}/);
+    /* Green is what went up, and a colour is never a speck beside grey (DESIGN.md, section 3): no bar of a score has a green cap, on the page or in the stylesheet. Nothing of a recording's colour is written into the page. */
+    for (const f of ["components/log/LogTop.tsx", "app/look/log.css"]) expect(readFileSync(f, "utf8")).not.toMatch(/data-higher/);
     expect(top([611, 690, 662])).not.toContain("background:");
-    /* and how far up they are is in that green only where they are up */
-    expect(top([611, 690, 662])).toContain('<p class="log-news" data-tone="good">Up 51 since day\u00a01</p>');
-    expect(top([690, 684, 655])).toContain('<p class="log-news">Your best is 690</p>');
-    expect(top([611, 640, 690])).toContain('<p class="log-news" data-tone="gold">');
+    /* it is one figure: how far up they are, and only where they are up */
+    expect(readFileSync("app/look/log.css", "utf8")).toMatch(/\.log-up > \.fig \{[^}]*color: var\(--good-ink\)/);
+    expect(top([611, 690, 662])).toContain('<b class="fig">+51</b>');
+    for (const n of [[690, 684, 655], [640, 655, 640], [600, 640, 610], [604]]) expect(top(n), String(n)).not.toContain("log-up");
+    /* their best is said in gold, once: where the last score is the best. Where it is not, the pane under the booth has it, and what stands here is the day */
+    expect(top([611, 640, 690])).toContain('<p class="log-news" data-tone="gold">Your best</p>');
+    expect(top([611, 640, 690])).toContain('<b class="fig">+79</b>');
+    expect(top([690, 684, 655])).toContain('<p class="cap">your last score, out of 1000</p><p class="cap">Mon 2 Nov, Pausing</p>');
+    expect(top([690, 684, 655])).not.toMatch(/[Yy]our best/);
   });
 
   it("is a slider to somebody who cannot see it, with a day and what it was for at every step", () => {
@@ -101,6 +125,8 @@ describe("the top of the Log", () => {
   it("says the one that was chosen when they come back from it: its score, its day, what it was for, and where they are now", () => {
     const html = top([611, 690, 662], { chosen: "r1", tell: () => ({ number: "690", when: "Mon 2 Nov, Pausing", more: { says: "Your best", tone: "gold" } }) });
     expect(number(html)).toMatch(/^690.*662 now$/);
+    /* the way back stands where how far up they are stood, and that is not said of one that is not the last */
+    expect(html).not.toContain("log-up");
     expect(text(html)).toContain("Mon 2 Nov, Pausing Your best");
     expect(html).not.toContain("out of 1000");
     /* the list under it begins with that one, so there is no second way to it here */

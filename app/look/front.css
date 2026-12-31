@@ -1,1 +1,146 @@
 /* front: its look, on top of app/globals.css. Phone rules that size or place things go inside @media (max-width: 899.98px), so the computer keeps its own. */
+
+/*
+ * The front door (DESIGN.md, sections 2 and 6; DECISIONS #989): the landing, the first run, and the pages about an account.
+ *
+ *   the landing   the sentence everybody has said stands in a booth, with the record it is kept on behind it and him on
+ *                 the booth's foot, counting. Under it, on the ground: what Ethos is, in the biggest words on the page;
+ *                 what else it counts; and what was counted in that sentence, held in three panes.
+ *   the first run a question is the biggest thing on its page, the line over it has weight, and he is there at the
+ *                 first line and at the last page before the microphone, and nowhere between.
+ *   an account    the words, and their record in a booth in all the room the words leave.
+ *
+ * Nothing here is orange but a key.
+ */
+
+/* ------------------------------------------------------------------ the opening */
+/* components/press/Pitch.tsx: the landing's and About's. What is in the booth reads the booth's own tokens, so an um in it is in the dark's pinks. */
+.opening-booth { color: var(--ink); }
+/* The record: behind everything that stands in the booth, and cut by its edges. Its label is over his ears, where nothing is in front of it. */
+.opening-record { position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit; pointer-events: none; }
+.opening-record > svg { position: absolute; left: var(--rec-x, 78%); top: var(--rec-y, 36%); width: var(--rec, 128%); height: auto; aspect-ratio: 1; transform: translate(-50%, -50%); }
+/* the words on its groove: a bar as each lands, and white for the three that were caught */
+.opening-cut { stroke: var(--ink-3); animation: comes 170ms linear calc(var(--i) * 118ms + 380ms) backwards; }
+.opening-cut[data-um] { stroke: #fff; animation-delay: calc(var(--i) * 118ms + 640ms); }
+.opening-booth > .pitch { position: relative; z-index: 2; }
+.opening-booth > .opening-him { z-index: 1; }
+
+/* What was counted (Pitch.tsx `Counted`): the caught ones in their skill's tint and as big as a figure is, the two beside it a size down. */
+.opening-counted { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1.3fr); }
+.opening-counted > .pane { justify-content: flex-end; gap: 2px; min-height: 84px; margin: 0; padding: 10px 10px 12px 12px; }
+/* each number is in the one place, and comes as the word it counts lands: the one before it goes up and out as it does */
+.opening-count > span[aria-hidden] { display: grid; }
+.opening-count i { grid-area: 1 / 1; font-style: normal; animation: count-in 180ms var(--out) calc(var(--i) * 118ms + var(--beat, 440ms)) backwards; }
+.opening-count i:not(:last-child) { animation: count-in 180ms var(--out) calc(var(--i) * 118ms + var(--beat, 440ms)) backwards, count-out 110ms ease-in calc(var(--o) * 118ms + var(--beat, 440ms)) forwards; }
+/* an um is counted on the beat its own number lands on the word (app/globals.css `.pitch mark > b`) */
+.pane[data-hue="pink"] > .opening-count { --beat: 640ms; }
+@keyframes count-in { from { opacity: 0; transform: translateY(0.32em); } }
+@keyframes count-out { to { opacity: 0; transform: translateY(-0.32em); } }
+/* what else it counts, said once what Ethos is has landed */
+.landing-line { font: 400 17px/24px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); text-wrap: balance; animation: rise 260ms var(--out) calc(7 * 118ms + 680ms) backwards; }
+
+/* Get started, pressed: the booth goes with its words and he stays, because he is the next thing on the page (components/press/Walk.tsx). */
+.landing:is([data-going], :target) .opening-booth { background-color: transparent; transition: background-color 170ms ease-out; }
+
+@media (max-width: 899.98px) {
+  /* On a phone, the landing's and About's: he stands on the booth's foot with his feet over its edge and his tail over its side, and the sentence is as big as leaves its longest row clear of his headphones (app/globals.css `.pitch`: both keep step with how wide the phone is). */
+  :is(.landing, .about) .opening-him { position: absolute; right: -14px; bottom: -12px; width: min(186px, 47.3cqw, 25cqh); }
+  :is(.landing, .about) .opening-what { margin-top: min(28px, 3.3cqh); }
+
+  /* The landing: the booth from under the phone's own clock, as tall as what is under it leaves, with the name on its top left corner and the sentence in the middle of the room under that. */
+  .landing { --booth-pad: min(20px, 2.4cqh); --name-h: calc(min(24px, 3.9cqh) * 1.08); }
+  .landing-top { position: absolute; z-index: 3; top: calc(var(--safe-t) + 8px + var(--booth-pad)); left: calc(50% - var(--col, 100%) / 2 + var(--gutter) + 16px); }
+  .landing > .opening { display: flex; flex-direction: column; padding: calc(var(--safe-t) + 8px) var(--gutter) 0; }
+  .landing .opening-booth { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; justify-content: center; padding: calc(var(--booth-pad) + var(--name-h) + min(14px, 1.6cqh)) 16px min(18px, 2.1cqh); }
+  .landing-more { flex: none; padding: min(8px, 0.9cqh) var(--gutter) 0; }
+  .landing-more > .bento { margin-top: min(16px, 1.9cqh); }
+  .landing > .shelf { padding-top: min(18px, 2.1cqh); }
+  /* A short phone: the panes give way first, and the booth has their room (DESIGN.md, section 2). */
+  @container (max-height: 680px) { .landing-more > .bento { display: none; } }
+  /* a narrow one: what a figure is turns on to a second line, in every pane, so the figures stay level */
+  @container (max-width: 359.98px) { .opening-counted .cap { min-height: 32px; } }
+
+  /* About: under its own top row, the booth as tall as the sentence in it. */
+  .about > .opening { padding: 14px 0 10px; }
+  .about .opening-booth { padding: 26px 16px 34px; --rec-y: 46%; }
+}
+
+@media (min-width: 900px) {
+  /* On a computer the booth is as wide as the column (app/globals.css, the door), so the record is a smaller part of it, and is behind him at its right. */
+  .opening-record { --rec: 64%; --rec-x: 80%; --rec-y: 42%; }
+  /* the name is over the booth there, on the page, and in the page's ink */
+  .flow.landing[data-wide] { --page-ink: var(--ink); }
+  .landing-top { --name-ink: var(--page-ink); }
+  /* What Ethos is has the left half under the booth, and what was counted the right, level with it: the line stands under the one and the panes end on its foot. */
+  .landing-more { position: relative; flex: none; padding: 8px 0 0; }
+  .landing-more > .bento { position: absolute; right: 0; bottom: 0; width: min(464px, 100% - 500px); }
+  .landing-more > .bento > .pane { min-height: 120px; padding: 14px 16px 16px; }
+  .landing-more .fig { font-size: 56px; line-height: 56px; }
+  .landing-more .fig[data-size="m"] { font-size: 40px; line-height: 42px; }
+  /* a window with no room for the two side by side has what Ethos is, and the sentence over it has said the rest */
+  @media (max-width: 999.98px) { .landing-more > .bento { display: none; } }
+}
+
+/* ------------------------------------------------------------------ the first run */
+/* app/welcome/FirstRun.tsx, on the kit's walk (components/press/Walk.tsx): all of this is under the first run's own flow (`data-step`), and a skill's walk is as it was. */
+/* What he asks is the one thing its page says, as heavy as a tab's. */
+.flow[data-step] .walk-says .bub[data-bare], .flow[data-step] .walk-says .bub[data-bare] b { font-weight: 800; }
+/* How far they are: the line, with weight. A bar is 4 wide, in the page's ink as every bar somebody has made is, and what is still to say is a dot of the same width. */
+.flow[data-step] .walk-bar > .line { --dot: 4px !important; }
+/* the booth he says hello in front of is a phone's (below) */
+.hello-booth { display: none; }
+
+@media (max-width: 899.98px) {
+  .flow[data-step] .walk-says .bub[data-bare][data-tail="left"] { font-size: min(28px, 7.2cqw, 3.7cqh); line-height: 1.2; }
+  .flow[data-step] .walk-says .bub[data-bare][data-tail="down"] { font-size: min(30px, 7.7cqw, 3.9cqh); line-height: 1.2; }
+
+  /* He is on the first page and on the last one before the microphone, and at the reminder with his watch: on the questions between there is only what he says, across the whole page. He goes as the first question comes, and comes back as the last one does. */
+  .flow[data-step] .walk-says .bub[data-bare] { margin-right: 0; }
+  .flow[data-step] .walk-him { transition: var(--goes), translate var(--let-go-ms) var(--let-go), z-index 0s 560ms, opacity 150ms ease-out; }
+  .flow[data-step] .walk-him[data-place="key"] { transition: var(--goes), translate var(--let-go-ms) var(--let-go), opacity 150ms ease-out; }
+  .flow:is([data-step="goal"], [data-step="level"], [data-step="pains"], [data-step="age"], [data-step="daily"]) .walk-him { opacity: 0; }
+  .flow:is([data-step="goal"], [data-step="level"], [data-step="pains"], [data-step="age"], [data-step="daily"]) .walk-him .d-hit { pointer-events: none; }
+
+  /* Hello: he says who he is in front of a booth, which has the room between his words and the key (FirstRun.tsx measures where his words end). His feet are on the key, over the booth's foot, and the rings on it are round his head. On a computer he stands on the desk beside the words (app/globals.css, the door), and there is none. */
+  .hello-booth { display: block; position: absolute; z-index: 0; left: calc(50% - var(--col, 100%) / 2 + var(--gutter)); right: calc(50% - var(--col, 100%) / 2 + var(--gutter)); top: calc(var(--booth-from, 30%) + min(28px, 3.3cqh)); height: calc(var(--booth-to, 80%) - var(--booth-from, 30%) - min(28px, 3.3cqh)); opacity: 0; visibility: hidden; transition: opacity 150ms ease-out, visibility 0s 150ms; }
+  .flow[data-step="hello"] > .hello-booth { opacity: 1; visibility: visible; transition: opacity 180ms ease-out 160ms; }
+  .hello-booth > .booth-rings { --at-x: 50%; --at-y: calc(100% - 146px); --r1: 134px; --w2: 60px; --w3: 76px; }
+  /* in a room of ink he has the colours he has in the dark (app/globals.css `[data-dark]`), as he has on the landing's booth and on a game's poster */
+  .flow[data-step="hello"] .walk-him { --demos-dark: #9a3e29; --demos-dark-lo: #7a2b19; }
+
+  /* The last page before the microphone (app/welcome/Posters.tsx): he stands on the key at its right, large, with his headphones on, and what there is to know before anybody talks is beside him. Wherever the walk has laid him out (lib/walk-stage.ts), he is drawn here: 145 across, his feet on the key. */
+  .flow[data-step="start"] .walk-him { left: auto; top: auto; right: 8px; bottom: -21px; z-index: 2; transform: scale(0.66) !important; transform-origin: 100% 100%; clip-path: none !important; animation: rise 260ms var(--out) 220ms backwards; }
+  /* what he asks there is a question like the others, at their size: the room kept for what he says back is measured at it (components/press/Bubble.tsx `SaidWords`), so nothing under a finger moves when he does */
+  .flow[data-step="start"] .walk-says .bub[data-bare][data-tail="down"] { font-size: min(28px, 7.2cqw, 3.7cqh); }
+  .flow[data-step="start"] .posters-note { align-content: end; min-height: 132px; padding-right: 150px; }
+  /* on a short phone the two he offers keep their room, and he is as small as he is ever drawn */
+  @container (max-height: 620px) {
+    .flow[data-step="start"] .walk-him { transform: scale(0.55) !important; }
+    .flow[data-step="start"] .posters-note { min-height: 104px; padding-right: 124px; }
+  }
+}
+
+/* ------------------------------------------------------------------ an account */
+/* components/auth/AuthPage.tsx: signing in, signing up, and every page a form, a link or another company came to. The words are the page's one thing, as heavy as a tab's title. */
+.flow[data-look="auth"] .under, .name-words > .under { font-weight: 800; }
+/* Their record in its booth (components/auth/Made.tsx `RecordBooth`): a picture of a record, with the booth's rings round it and its foot behind the booth's. It is not standing on the key, so it does not go down with it. */
+.on-key.fills > .on-key-him:has(> .auth-booth) { transform: none !important; }
+.auth-booth { --disc: min(324px, 90cqw, 132cqh); position: relative; display: block; flex: 1; min-width: 0; overflow: hidden; container-type: size; }
+.auth-booth > .booth-rings { --at-x: 50%; --at-y: calc(100% - var(--disc) * 0.33); --r1: calc(var(--disc) / 2 + 14px); --w2: 42px; --w3: 58px; }
+/* its row is as tall as the booth and no taller, so a record bigger than a short booth stands on its foot and is cut at its top, with all of its label in sight */
+.auth-booth > .signed { position: absolute; inset: 0; grid-template-rows: minmax(0, 1fr); place-items: end center; container-type: normal; }
+.auth-booth > .signed > .signed-record { width: var(--disc); translate: 0 17%; }
+/* its deck is a step under the booth's own ink, so its edge is seen on the rings */
+.auth-booth .signed-record > svg > circle:first-child { fill: #141211; }
+/* a full one has more grooves and a smaller label, with nothing written on it */
+.auth-booth .signed-record[data-full] > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.auth-booth .signed-record[data-full] > .signed-label { inset: 31%; }
+
+@media (max-width: 899.98px) {
+  /* on a phone the booth has all the room between the words and the keys, and stands 16 over the first of them */
+  .on-key.fills > .on-key-him:has(> .auth-booth) { align-items: stretch; padding-bottom: 16px; }
+}
+@media (min-width: 900px) {
+  /* On a computer whoever is at the left stands on the desk (app/globals.css, the door): the booth is as wide as he would be and a little taller than it is wide, with its foot on the floor. */
+  .flow[data-halves] .auth-booth { flex: none; width: 100%; height: min(100%, var(--him) * 1.18); }
+}

@@ -16,7 +16,7 @@ import { dayKey } from "@/lib/days";
 import { fetchGameRounds, fetchProfile, fetchRepSpine, heldGameRounds, heldPremium, heldSpine, type RepSpine } from "@/lib/client-data";
 import { expectDraw, markDrawn } from "@/lib/first-draw";
 import { askedIdsFrom, drawFresh, gameById, gameOfTheDay, GAMES, needsPremium, type Game } from "@/lib/games";
-import { BEST_SCORE, bossWeek, dayState, figureFirst, GAMES_NEED_NAME, hostileKey, lessonIdsNewestFirst, levelFact, MENU, NEEDS_NAME, NEEDS_NET, premiumAsk, premiumKey, scoresLine, tileStats, UPLOAD_ROW, type BossWeek, type Fact, type Rounds } from "@/lib/games-menu";
+import { BEST_SCORE, bossWeek, dayState, figureFirst, GAMES_NEED_NAME, gamesCount, hostileKey, lessonIdsNewestFirst, levelFact, MENU, NEEDS_NAME, NEEDS_NET, premiumAsk, premiumKey, scoresLine, tileStats, UPLOAD_ROW, type BossWeek, type Fact, type Rounds } from "@/lib/games-menu";
 import { wallAt } from "@/lib/games-wall";
 import { forgetProfile, restoreHeld } from "@/lib/held";
 import { ladderState } from "@/lib/ladder";
@@ -59,9 +59,11 @@ import { useWarm } from "@/lib/use-warm";
  *  - Hostile Q&A and an upload are nothing without the server, so with no
  *    internet they are down. The rest record on the phone and are scored later.
  *  - Somebody with no account who has had their one recording has the same page as
- *    everybody. The line under its name says that all but one of these need an account,
+ *    everybody. One line over the games says that all but one of these need an account,
  *    and that is where they lead (lib/games-wall.ts). It was a poster of its own, and the
- *    fourth place in one evening that said "Put your name on it".
+ *    fourth place in one evening that said "Put your name on it"; and then two small grey
+ *    lines at the end of the page's name, which moved the page down under them.
+ *  - The row at the foot that leads to their scores says how many there are behind it.
  */
 
 /** The week (its start) this phone last saw Demos turn up in: he arrives once a week, not on every visit. */
@@ -80,6 +82,8 @@ export default function GamesPage() {
   const [now, setNow] = useState<Date | null>(() => (warm ? new Date() : null));
   /** every recording's day, kind and number: the boss's week and Hostile's rounds are counted from it */
   const [spine, setSpine] = useState<RepSpine[] | null>(() => (warm ? heldSpine() : null));
+  /** they did not come, and nothing is known of them: what kept a place for them gives it up */
+  const [spineFailed, setSpineFailed] = useState(false);
   const [rounds, setRounds] = useState<Rounds>(() => (warm ? heldGameRounds() : null));
   const [premium, setPremium] = useState<boolean | null>(() => (warm ? heldPremium() : null));
   const planKnown = useRef(premium !== null);
@@ -128,8 +132,8 @@ export default function GamesPage() {
   /** Everything but the plan. A later failure leaves what the screen says. */
   function readRounds() {
     fetchRepSpine()
-      .then(setSpine)
-      .catch(() => {});
+      .then((rows) => { setSpine(rows); setSpineFailed(false); })
+      .catch(() => setSpineFailed(true));
     return fetchGameRounds()
       .then(setRounds)
       .catch(() => setRounds((was) => (was === null ? "failed" : was)));
@@ -146,7 +150,9 @@ export default function GamesPage() {
   });
 
   const take = spine && now ? takeThisWeek(spine, now) : null;
-  const week: BossWeek = !spine || !now ? null : bossWeek(take, { beaten: beatenThisWeek(spine, now), share: take && coverageOf(take) });
+  /** how much of him this week's covered: null where nobody checked, and only all of it is 1 */
+  const share = take && coverageOf(take);
+  const week: BossWeek = !spine || !now ? null : bossWeek(take, { beaten: beatenThisWeek(spine, now), share });
   const hostile = hostileKey({ now, premium, rows: spine, sells });
   const today = now ? dayKey(now) : null;
   const dayGame = today ? gameById(gameOfTheDay(today)) : null;
@@ -195,8 +201,10 @@ export default function GamesPage() {
   const said = (f: Fact | null) => (f ? { fact: f.say, tone: f.tone } : {});
   /** how far they have got with one, once it has a score: that stands on its tile where the line saying what it is was */
   const got = (id: keyof typeof MENU) => { const stats = tileStats(id, { rows: spine, rounds, now }); return { stats: stats && { ...stats, is: BEST_SCORE } }; };
-  /* the day's fact, on the line of the page's name: the figure first, then what it is a figure of */
-  const fact = left ? figureFirst(left) : null;
+  /* the day's fact, on the line of the page's name: the figure first, then what it is a figure of. What somebody with no account has to know is a sentence, so it is not there: it is over the games it is about */
+  const fact = left && !walled ? figureFirst(left) : null;
+  /** how many times they have played: what the row at the foot leads to */
+  const played = gamesCount(spine);
   const roundsFailed = rounds === "failed";
   /** what the two Premium ones are waiting for, if they are: a plan nobody knows */
   const stuck = planFailed && premium === null;
@@ -215,9 +223,11 @@ export default function GamesPage() {
       <ScreenHeader title="Games" trailing={fact ? <p className="games-left">{fact.figure ? <><b className="fig" data-size="s">{fact.figure}</b> <span className="cap">{fact.is}</span></> : <span className="cap">{fact.is}</span>}</p> : undefined} />
 
       {/* the two halves of it on a computer (app/globals.css, the area `computer`); on a phone they are one under the other and nothing more */}
-      <div className="games-boss"><BossKey topic={now ? bossCardTopic(spine, now) : null} week={week} last={lastBossIndex(spine)} premium={premium} arrive={arrive} href={wall("/boss") ?? "/boss"} /></div>
+      <div className="games-boss"><BossKey topic={now ? bossCardTopic(spine, now) : null} week={week} last={lastBossIndex(spine)} premium={premium} arrive={arrive} all={share === 1} waits={!spine && !spineFailed} href={wall("/boss") ?? "/boss"} /></div>
 
       <div className="games-rest">
+      {/* somebody with no account, who has had their one: what they have to know before they press, in whole words, over the games it is about */}
+      {walled ? <p className="games-need">{left}</p> : null}
       {/* What is not there is said once, over the first thing it is missing from. That there is no internet is the strip's to say (components/OfflineNote.tsx), and the keys it stops say so themselves. */}
       {roundsFailed && online ? (
         <ErrorLine onRetry={stuck ? readAll : readRounds} className="mt-5">{stuck ? "Your levels and your plan didn’t load." : "Your levels didn’t load."}</ErrorLine>
@@ -262,9 +272,10 @@ export default function GamesPage() {
         {!walled && hostile.off ? qanda : null}
       </section>
 
-      <div className="mt-5 text-balance">
+      {/* What is not a game: a part of its own, as far under the rooms as any part is from the next. The second says how many there are behind it, once every recording is read: nothing until then, and nothing where there are none, so a read that failed leaves no dots behind it. */}
+      <div className="mt-8 text-balance">
         <LinkRow href={wall("/upload") ?? "/upload"} label={UPLOAD_ROW} note={walled ? NEEDS_NAME : undefined} off={online ? undefined : NEEDS_NET} />
-        <LinkRow href={GAMES_LOG_HREF} label={GAMES_LOG_LABEL} />
+        <LinkRow href={GAMES_LOG_HREF} label={GAMES_LOG_LABEL} value={played ? String(played) : undefined} />
       </div>
       </div>
 

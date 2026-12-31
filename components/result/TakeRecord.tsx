@@ -135,7 +135,7 @@ export function TakeRecord({ take, link, sound, groove, seconds, no = 0, waits =
   return (
     <div className="take-record" data-lit={lit ? "" : undefined} data-needle={on || starts ? "on" : undefined}>
       {lit
-        ? <button ref={disc} type="button" className="tr-disc" data-press="" data-no-swipe="" aria-pressed={on} aria-label={`${on ? "Stop" : "Hear it"}, ${what}`} {...turn.bind} onClick={(e) => { if (!turn.turned(e) || stands.current) press(); }} style={{ ["--face" as string]: "var(--sleeve)", ["--on-label" as string]: "var(--ink)", ["--label-face" as string]: "var(--sleeve)", color: "var(--ink)" }}>{face}<TapTick moment="primary" /></button>
+        ? <button ref={disc} type="button" className="tr-disc" data-press="" data-no-swipe="" aria-pressed={on} aria-label={`${on ? "Stop" : "Hear it"}, ${what}`} {...turn.bind} onClick={(e) => { if (!turn.turned(e) || stands.current) press(); }}>{face}<TapTick moment="primary" /></button>
         : <div className="tr-disc" role="img" aria-label={`Its groove, ${what}`}>{face}</div>}
       {lit || waits ? null
         : link && (link.lost || take.failed) ? <ErrorLine className="tr-none" onRetry={link.ask}>The sound didn’t load.</ErrorLine>

@@ -3,18 +3,19 @@
 /**
  * The walk: one stage that never empties.
  *
- * Demos is on it from the first line to the last. For a line on its own he
- * stands on the key, as big as the room his words leave him, and goes down and
- * comes up with it. When there is something to answer he goes and leans on it,
- * clipped behind the card. What he says is the heading of
- * the screen and starts at one height on every screen. The first thing he asks he
- * says, word by word; after that a question is simply there (`whole`), and only what
- * he answers is said.
+ * For a line on its own Demos stands on the key, as big as the room his words leave
+ * him, and goes down and comes up with it. Where there is something to answer, that has
+ * the page: on a phone there is only what he says, across all of it, and he is laid out
+ * behind the answers and not drawn (app/look/front.css for the first run,
+ * app/look/lessons.css for a skill, where he is in the picture of what it is and nowhere
+ * else). What he says is the heading of the screen and starts at one height on every
+ * screen. The first thing he asks he says, word by word; after that a question is simply
+ * there (`whole`), and only what he answers is said.
  *
  * From one question to the next nobody waits. What was there sets out to the left, and
  * 80ms after it what comes is on its way in from the right: there is nothing between them
- * for a frame or two, and he, the line at the top and the key are there the whole
- * time. Going back it is the other way about.
+ * for a frame or two, and the line at the top and the key are there the whole time. Going
+ * back it is the other way about.
  *
  * He answers what they say. The question draws in to one grey line at the top, and
  * what he says to it comes in under that at the size the question was, so both can be
@@ -47,7 +48,7 @@ import { BIG, stageOf, type Place, type Room } from "@/lib/walk-stage";
 
 export interface WalkStep {
   id: string;
-  /** middle: a line on its own, said standing on the key. corner: he asks, and leans on what you answer with. */
+  /** middle: a line on its own, said standing on the key. corner: he asks, and what you answer with has the page. */
   at: "middle" | "corner";
   pose: DemosPose;
   /** what he says. Where he asks, it is the question. */

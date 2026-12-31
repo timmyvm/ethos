@@ -262,7 +262,7 @@ function Aloud({ queue, takes, online, onLeave }: { queue: SayItem[] | null; tak
           </div>
           <Booth className={`rec-booth say-booth${i > 0 || go || trouble ? " say-back" : ""}`} rings>
             {gap && item ? <First key={item.swap.key} moment={first} said={item.swap.said} row={take.row} away={take.state !== "ready" || phase === "checking" || (first === null && phase !== "ask")} /> : null}
-            <Stage at="off" showHim={false} pose="listen" line={take.row} shape={live ? null : shape} live={live} seconds={live ? take.seconds : 0} end={LINE_MAX_S} late={live && LINE_MAX_S - take.seconds <= 3} short over={take.slow ? "Waiting for the mic" : ""}>
+            <Stage line={take.row} shape={live ? null : shape} live={live} seconds={live ? take.seconds : 0} end={LINE_MAX_S} late={live && LINE_MAX_S - take.seconds <= 3} short over={take.slow ? "Waiting for the mic" : ""}>
               {phase !== "ask" && line ? <Theirs url={url} line={line} checking={!answered} stoodAt={stoodAt} words={phase === "said" && item && check?.at != null ? { text: item.swap.better, at: check.at } : null} /> : null}
             </Stage>
             {phase === "ask" ? (

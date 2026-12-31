@@ -79,7 +79,9 @@ describe("everything that can't be taken back asks through it", () => {
     // Signing out of a guest account deletes it: it is red, it says so on the row and on the key, and the plan that keeps billing is named.
     const [guest] = asks(LEAVING).filter((s) => s.includes("This guest account, and every recording on it."));
     expect(read(LEAVING)).toMatch(/<RedRow look="settings-guest-out"[^>]*onPress=\{\(\) => void ask\(\)\}>\{children\}<\/RedRow>/);
-    expect(read(LEAVING)).toMatch(/GuestLeaving\(\{ children = "Sign out and delete it all" \}/);
+    expect(read(LEAVING)).toMatch(/GuestLeaving\(\{ children = "Sign out and delete it all"[,\s}]/);
+    // Where it is the whole of a page it is that page's one key, red, in the same words, and it asks the same way.
+    expect(read(LEAVING)).toMatch(/<Key tone="bad" data-look="settings-guest-out"[^>]*onClick=\{\(\) => void ask\(\)\}>\{children\}<\/Key>/);
     expect(guest).toMatch(/action="Delete it and sign out"/);
     expect(guest).toMatch(/APPLE_BILLING\.guest/);
     expect(guest).not.toMatch(/tone=/);

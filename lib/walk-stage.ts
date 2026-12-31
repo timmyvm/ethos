@@ -12,7 +12,7 @@ export interface Room {
   /** the foot of the phone */
   foot: number;
 }
-/** in the corner he asks, and leans on what there is to press; on the key he says a line of his own */
+/** on the key he says a line of his own. In the corner he asks: he is laid out leaning on what there is to press, which is where that begins, and on a phone he is not drawn there (app/look/front.css, app/look/lessons.css) */
 export type Place = "corner" | "key";
 
 /** Standing on the key, at most. He is laid out at this size and only ever drawn smaller: a phone moves a picture of him, and one made bigger is a blurred one. */

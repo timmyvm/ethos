@@ -226,7 +226,7 @@
   .on-key.fills { --his: 264px; }
 }
 @media (min-width: 900px) {
-  /* On a computer whoever is at the left stands on the desk (app/globals.css, the door): the booth is as wide as he would be and a little taller than it is wide, with its foot on the floor. */
+  /* On a computer whoever is at the left stands on the floor there (app/globals.css, the door): the booth is as wide as he would be and a little taller than it is wide, with its foot on the floor. */
   .flow[data-halves] .auth-booth { flex: none; width: 100%; height: min(100%, var(--him) * 1.18); }
   .flow[data-halves] .held-up { --lay: 1.08; width: calc(100cqw - 44px); }
   .flow[data-halves] .auth-booth[data-him="held"] { --disc: calc(100cqw - 44px); }

@@ -25,7 +25,7 @@ describe("what he says", () => {
     }
     expect(saysOf("pace", "how")).toContain("Three ways");
   });
-  it("says it in three lines at most where he leans over what there is to hear, or the fourth is behind it", () => {
+  it("says it in few enough words, over what there is to hear or to pick, to be three lines at the most", () => {
     for (const t of TRAITS) for (const step of ["ways", "how"] as const) expect(saysOf(t.id, step).length, `${t.id} ${step}`).toBeLessThanOrEqual(52);
   });
   it("says on the key what the key does, and the last of them talks", () => {

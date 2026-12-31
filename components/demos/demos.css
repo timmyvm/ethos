@@ -225,8 +225,9 @@
 .scene-him { position: absolute; left: 0; top: 0; }
 /* under him, the quiet he is asleep in */
 .scene-quiet { position: absolute; height: 30px; border-radius: 15px; background: var(--blue-tint); }
+/* he drops into it from over the booth's top edge, and is not seen before he comes past it */
 .scene-drops { animation: scene-drops 300ms cubic-bezier(0.4, 0, 0.9, 0.7) both; }
-@keyframes scene-drops { from { transform: translateY(-150px); } }
+@keyframes scene-drops { from { transform: translateY(-262px); } }
 .scene-chip { position: absolute; transform: translateX(-50%) scale(0); padding: 3px 11px 4px; border-radius: 99px; background: var(--blue-tint); color: var(--blue-ink); font: 700 20px/26px var(--font-lexend), system-ui, sans-serif; font-variant-numeric: tabular-nums; transition: transform 215ms var(--move); }
 .scene-chip[data-in] { transform: translateX(-50%); }
 [data-motion="reduce"] .scene :is(i, .scene-drops, .scene-chip) { animation-duration: 1ms !important; animation-delay: 0s !important; transition: none; }

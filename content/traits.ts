@@ -28,7 +28,7 @@ export interface TraitDef {
    * recording of theirs is only ever shown back to them as it was.
    */
   walkthrough: {
-    /** What he asks, over the two of them, and the second is always the answer. He leans over them beside it, so it is short. */
+    /** What he asks, over the two of them, and the second is always the answer. It is the one thing its page says, and as big as lets the longest of the five be one line (app/look/lessons.css), so it is short. */
     ask: string;
     /** What most people do. */
     before: Way;

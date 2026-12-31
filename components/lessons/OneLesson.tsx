@@ -116,7 +116,7 @@ export function OneLesson({ id }: { id: string }) {
         </>
       ) : (
         <>
-          <div className="lesson-top booth" data-dark="">
+          <div className="lesson-top booth" data-dark="" style={{ "--hue-ink": `var(--${skill.hue}-ink)` } as CSSProperties}>
             <span className="booth-rings" aria-hidden="true" />
             {up ? <Three rings={rings} hue={skill.hue} size="var(--lesson-disc)" arriving={arriving} label={spine ? ringsLabel(view) : "Which of them are done isn’t known"} />
               : <Skeleton shape="disc" className="size-[var(--lesson-disc)] flex-none" />}

@@ -71,7 +71,7 @@ const SEEN_KEY = "ethos.practice.bossSeen";
 /** A press that opened nothing (the network went as it was pressed) lets its key up again. */
 const GIVE_UP_MS = 6000;
 /** A game's name, its cover and what is on it, which is its room in small. What it says today is said where it is drawn. */
-const sleeve = (id: keyof typeof MENU) => ({ title: MENU[id].name, cover: MENU[id].cover, lit: MENU[id].lit, picture: cover[id], set: id });
+const sleeve = (id: keyof typeof MENU) => ({ title: MENU[id].name, cover: MENU[id].cover, picture: cover[id], set: id });
 
 export default function GamesPage() {
   const router = useRouter();

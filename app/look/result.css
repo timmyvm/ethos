@@ -98,7 +98,7 @@
 .score[data-kind="none"] .score-booth { order: 2; margin-top: min(20px, 2.4cqh); margin-bottom: 6px; }
 .score[data-kind="none"] .score-booth > * { --tall-line: min(230px, 48cqh); }
 .score[data-kind="none"] .score-line { grid-row: 2; align-self: center; }
-.score-booth > .score-clock { grid-area: 1 / 1 / 2 / 3; justify-self: start; margin: 2px 0 0; font: 800 min(64px, 22cqh)/0.94 var(--font-digits), var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.005em; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--ink); animation: none; }
+.score-booth > .score-clock { grid-area: 1 / 1 / 2 / 3; justify-self: start; margin: 2px 0 0; font: 800 min(64px, 22cqh)/0.94 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.005em; white-space: nowrap; color: var(--ink); animation: none; }
 
 /* After words the support line came up for there is the number, in a dial with nothing lit, and what it is. The booth is as
    tall as that takes and no taller, and they stand in the middle of the page: nothing else is on it. */
@@ -258,7 +258,7 @@
 .streak-meter > i { flex: 0 1 16px; min-width: 2px; height: min(30px, 3.8cqh); border-radius: 5px; box-shadow: inset 0 0 0 2px var(--off); }
 .streak-meter > i[data-day="spoken"] { background: var(--gold); box-shadow: none; }
 .streak-meter > i[data-day="saved"] { box-shadow: inset 0 0 0 2px var(--gold); }
-.streak-meter > b { flex: none; margin-left: 5px; font: 800 22px/30px var(--font-digits), var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.005em; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.streak-meter > b { flex: none; margin-left: 5px; font: 800 22px/30px var(--font-lexend), system-ui, sans-serif; letter-spacing: 0.02em; color: var(--ink-2); }
 .streak-meter > b[data-there] { display: grid; place-items: center; width: 26px; height: 26px; margin-block: 2px; border-radius: 50%; background: var(--gold); color: #1c1a19; }
 /* on the narrowest phone the name of a day off saved, beside its stripe, would stand right under the mark */
 @media (max-width: 350px) { .streak-meter > i { flex-basis: 13px; } }
@@ -329,7 +329,7 @@
 
 /* What made it, a row each: the name, its number, one word for how it went. A counted skill's number is in that skill's own
    colour whether it went well or not, and what a row opens to say is held: in the skill's tint, or in the well's grey. */
-.num-fold > b { font: 800 20px/24px var(--font-digits), var(--font-lexend), system-ui, sans-serif; }
+.num-fold > b { font: 800 20px/24px var(--font-lexend), system-ui, sans-serif; letter-spacing: 0.02em; }
 .num-fold > b > small { font-family: var(--font-lexend), system-ui, sans-serif; }
 .num-inside.pane { display: block; margin: 0 0 14px; padding: 12px 14px 13px; border-radius: 18px; color: var(--ink-2); }
 .num-inside.pane > b { color: var(--hue-ink, var(--ink)); }

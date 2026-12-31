@@ -231,7 +231,7 @@ export const art = {
   coin: <Coin />,
   /** earned: gold with one shade on its far side. The empty one is the same shape in the ground's grey, and never an outline. */
   star: <S><path d={STAR} fill="#d9a400" /></S>,
-  slot: <S><path d={STAR} fill="var(--off)" /></S>,
+  slot: <S><path d={STAR} fill="var(--unlit, var(--off))" /></S>,
   /*
    * The tab bar. Each is in the parts it needs to do its one thing, once, when it is chosen (the
    * tabs' own stylesheet does it, components/Nav.tsx), and standing still each is one picture:
@@ -265,15 +265,15 @@ export const art = {
 /** One 24 grid, outline at rest and filled when the tab is lit. */
 const T = ({ line, solid }: { line: ReactNode; solid: ReactNode }) => (
   <span className="tab-ico">
-    <svg className="tab-ico-line" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{line}</svg>
+    <svg className="tab-ico-line" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{line}</svg>
     <svg className="tab-ico-solid" viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true">{solid}</svg>
   </span>
 );
 
 export const tabIcon = {
-  /* the record: its label, and one groove catching the light */
+  /* the record, and its label */
   today: <T
-    line={<><circle cx="12" cy="12" r="8.75" /><circle cx="12" cy="12" r="2.5" /><path d="M12 6.9a5.1 5.1 0 0 1 5.1 5.1" /></>}
+    line={<><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="2.5" /></>}
     solid={<><path fillRule="evenodd" d="M12 2.4a9.6 9.6 0 1 0 0 19.2 9.6 9.6 0 0 0 0-19.2Zm0 6a3.6 3.6 0 1 1 0 7.2 3.6 3.6 0 0 1 0-7.2Z" /><circle cx="12" cy="12" r="1.5" /></>}
   />,
   games: <T
@@ -282,7 +282,7 @@ export const tabIcon = {
   />,
   /* the line of every score, a bar a recording, standing on its floor */
   log: <T
-    line={<g strokeWidth="2.75"><path d="M4.5 19.5v-5" /><path d="M9.5 19.5v-9" /><path d="M14.5 19.5V13" /><path d="M19.5 19.5v-15" /></g>}
+    line={<><path d="M4.5 19.5v-5" /><path d="M9.5 19.5v-9" /><path d="M14.5 19.5V13" /><path d="M19.5 19.5v-15" /></>}
     solid={<><rect x="2.5" y="13" width="4" height="8" rx="1.75" /><rect x="7.5" y="9" width="4" height="12" rx="1.75" /><rect x="12.5" y="11.5" width="4" height="9.5" rx="1.75" /><rect x="17.5" y="3" width="4" height="18" rx="1.75" /></>}
   />,
   you: <T

@@ -207,7 +207,7 @@
 .room-fact { grid-template-columns: 1fr 1fr; margin-top: min(16px, 1.8cqh); }
 .room-fact > .pane { gap: 4px; padding: 12px 14px; }
 /* a figure and what it is, as every pane has them (`.fig`, `.cap`): drawn from the sentence they are in, which is there for whoever hears it */
-.room-fact > .pane::before { content: attr(data-figure); font: 800 var(--figure, 44px)/1 var(--font-digits), var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.005em; font-variant-numeric: tabular-nums; }
+.room-fact > .pane::before { content: attr(data-figure); font: 800 var(--figure, 44px)/1 var(--font-lexend), system-ui, sans-serif; letter-spacing: 0.02em; }
 .room-fact > .pane::after { content: attr(data-is); font: 600 13px/16px var(--font-lexend), system-ui, sans-serif; text-transform: lowercase; color: var(--ink-2); }
 @container (max-height: 700px) { .room-fact { --figure: 32px; } .room-fact > .pane { padding: 9px 12px; } }
 

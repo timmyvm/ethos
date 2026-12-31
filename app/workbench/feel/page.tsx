@@ -16,7 +16,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type CSSProperties, type ReactNode } from "react";
-import { art } from "@/components/press/art";
+import { art, cover } from "@/components/press/art";
 import { Choices, type Option } from "@/components/press/Choices";
 import { Flow, FlowBar, FlowBody, Foot } from "@/components/press/Flow";
 import { Key } from "@/components/press/Key";
@@ -34,6 +34,7 @@ import { Segmented } from "@/components/ui/Segmented";
 import { SheetPage } from "@/components/ui/SheetPage";
 import { AGE_BANDS, GOALS, LEVELS, PAINS } from "@/content/portfolio";
 import { TRAIT } from "@/content/traits";
+import { MENU } from "@/lib/games-menu";
 import type { PlayedWord } from "@/lib/player-line";
 import { tell } from "@/lib/telling";
 import { TOPICS } from "@/lib/topics";
@@ -176,7 +177,8 @@ function Records() {
   );
 }
 
-const COVER = <svg viewBox="0 0 84 84"><path d="M20 84V16h22v68Z" fill="#F7C98B" /><path d="M42 84V16h26v68Z" fill="#2F6B61" /><circle cx="48" cy="52" r="3" fill="#FFB800" /></svg>;
+/** a game's name, its room's own colour and what is in it, as Games has them (lib/games-menu.ts) */
+const sleeve = (id: keyof typeof MENU) => ({ title: MENU[id].name, cover: MENU[id].cover, picture: cover[id] });
 function Paper({ of }: { of: string }) {
   const [on, setOn] = useState("b"), [seg, setSeg] = useState("one"), [many, setMany] = useState<string[]>(["1"]);
   const sound = useRecording("/nothing-here.webm", 6);
@@ -193,11 +195,11 @@ function Paper({ of }: { of: string }) {
   );
   return (
     <main className="flex flex-col gap-3 px-4 pb-16 pt-6">
-      <PictureKey cover="#1F4A44" picture={COVER} title="Interrupted" line="I cut in. Hold your nerve" fact="Level 1" href="/rep?game=qa" />
-      <PictureKey cover="#6E2518" picture={COVER} title="Hostile Q&A" line="Pick a side. I attack it" href="/hostile" />
-      <PictureKey cover="#465166" picture={COVER} title="Interview" line="Finish while the clock is green" fact="Level 1" busy />
-      <PictureKey cover="#1E2A52" picture={COVER} title="Speed rush" line="Opens on Sunday" fact="Level 1" shut />
-      <PictureKey art={art.pen} title="Sell me this pen" line="He says no to everybody" onClick={() => {}} />
+      <PictureKey {...sleeve("qa")} line={MENU.qa.line} fact="Level 1" href="/rep?game=qa" />
+      <PictureKey {...sleeve("hostile")} line={MENU.hostile.line} href="/hostile" />
+      <PictureKey {...sleeve("interview")} line={MENU.interview.line} fact="Level 1" busy />
+      <PictureKey {...sleeve("rush")} line="Opens on Sunday" fact="Level 1" shut />
+      <PictureKey art={art.pen} title={MENU.room.name} line={MENU.room.line} onClick={() => {}} />
       <Choices label="One" options={[{ id: "a", label: "Talk without the ums", art: art.um }, { id: "b", label: "Hold a room when I present", note: "Four days of it to begin with", art: art.stage }, { id: "c", label: "Speak up at work", note: "Opens tomorrow", art: art.feet, off: true }]} value={[on]} onPick={setOn} />
       <Choices multi label="Many" options={[{ id: "1", label: "I say um a lot" }, { id: "2", label: "I talk too fast" }]} value={many} onPick={(id) => setMany((v) => (v.includes(id) ? v.filter((x) => x !== id) : [...v, id]))} />
       <Pair label="Which" a="The first" b="The second" chosen={null} onChoose={() => {}} />
@@ -241,7 +243,7 @@ function Bench() {
   if (part === "record") return <Records />;
   if (part === "player") return <Heard of={q.get("of") ?? ""} />;
   if (part === "sheet") return <Sheets />;
-  if (part === "paper") { const ground = q.get("ground"); return <div className={ground === "royal" ? "royal" : ""} {...(ground === "room" ? { "data-room": "", "data-dark": "" } : {})} style={{ background: ground === "room" ? "#163732" : "var(--ground)", color: "var(--ink)", minHeight: "100dvh" }}><Paper of={q.get("of") ?? ""} /></div>; }
+  if (part === "paper") { const ground = q.get("ground"); return <div className={ground === "royal" ? "royal" : ""} {...(ground === "room" ? { "data-room": "", "data-dark": "" } : {})} style={{ background: ground === "room" ? MENU.qa.cover : "var(--ground)", color: "var(--ink)", minHeight: "100dvh" }}><Paper of={q.get("of") ?? ""} /></div>; }
   return <p className="p-4 text-body">Nothing called “{part}”</p>;
 }
 

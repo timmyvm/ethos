@@ -121,7 +121,7 @@ describe("over the key", () => {
   it("is nothing, unless the phone is asking for its mic or an answer will have to wait", () => {
     expect(overKey({ waiting: false, online: true })).toEqual({ text: "" });
     expect(overKey({ waiting: true, online: false }).kind).toBe("wait");
-    expect(overKey({ waiting: false, online: false }).text.replace(/\u00a0/g, " ")).toBe("You’re offline. It sends itself when you’re online");
+    expect(overKey({ waiting: false, online: false }).text.replace(/\u00a0/g, " ")).toBe("You’re offline. It sends itself when you’re online.");
   });
 });
 

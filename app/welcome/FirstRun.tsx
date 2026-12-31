@@ -408,7 +408,7 @@ export function FirstRun() {
   const cameTo = useRef({ id, picked: false });
   if (cameTo.current.id !== id) cameTo.current = { id, picked: start !== null };
 
-  /** a question: he leans on the answers, the line has got as far as they have, and the key says what it waits for */
+  /** a question: the page is what he asks and the answers, the line has got as far as they have, and the key says what it waits for */
   const q = (say: string, reply: string | null, replies: readonly string[], step: Partial<WalkStep>): WalkStep => ({ id, at: "corner", pose: "neutral", say, reply, replies, bar: barAt(id, reply !== null), ready: reply !== null, wants: "Pick one", whole: id !== "goal", ...step });
   const said = <T extends { id: string; reply: string }>(list: readonly T[], one: string | null | undefined) => list.find((o) => o.id === one)?.reply ?? null;
   const replies = (list: readonly { reply: string }[]) => list.map((o) => o.reply);

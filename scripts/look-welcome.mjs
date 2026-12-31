@@ -14,7 +14,8 @@
  *   node scripts/look-welcome.mjs --real --reduce --dir /somewhere
  *   node scripts/look-welcome.mjs --time                   no pictures: a second on every screen, from the landing's key to the last one
  *   node scripts/look-welcome.mjs --replies                every answer in turn on the three narrow phones, and what he says back to each: no word of
- *                                                          it may lie under an answer or run into him, and nothing of him may show between two of them
+ *                                                          it may lie under an answer or run off the side. He is not on a question's page, and on the
+ *                                                          last, where he is on the key, he is clear of every word on it and of both the answers
  */
 import { mkdirSync, readFileSync } from "node:fs";
 import { BASE, LAUNCH, phone, playwright, sleep } from "./phone.mjs";
@@ -136,13 +137,15 @@ async function steps({ w, h, theme }, kept) {
   return shots;
 }
 
-/** Where his words end, where the first answer begins, and where he does; and whether any of him is drawn under that edge with no answer over it. */
+/** Where his words end, where the first answer begins, and what is left at the side. And him, where he is to be seen: how far he is from the nearest word, and whether he is on an answer. */
 const measure = (page) => page.evaluate(() => {
-  const words = [...document.querySelectorAll(".walk-now > .bub .word")].map((x) => x.getBoundingClientRect());
-  const body = document.querySelector(".walk-body"), him = document.querySelector(".walk-him").getBoundingClientRect(), edge = body.getBoundingClientRect().top + body.clientTop;
-  const first = document.querySelector(".choice").getBoundingClientRect(), covered = getComputedStyle(body).backgroundColor !== "rgba(0, 0, 0, 0)";
+  const words = [...document.querySelectorAll(".walk-now > .bub .word")].map((x) => x.getBoundingClientRect()), body = document.querySelector(".walk-body"), edge = body.getBoundingClientRect().top + body.clientTop;
+  const at = document.querySelector(".walk-him"), box = at.querySelector(".demos").getBoundingClientRect(), him = Number(getComputedStyle(at).opacity) > 0.02 && box.width > 0;
   /* his headphones start a ninth of the way across the box he is drawn in */
-  return { says: document.querySelector(".walk-now > .bub").textContent, over: Math.round(edge - Math.max(...words.map((r) => r.bottom))), clear: Math.round(him.left + him.width / 9 - Math.max(...words.map((r) => r.right))), shows: him.bottom > first.bottom && !covered };
+  const he = { left: box.left + box.width / 9, right: box.right - box.width / 9, top: box.top, bottom: box.bottom };
+  const apart = (r) => Math.hypot(Math.max(0, r.left - he.right, he.left - r.right), Math.max(0, r.top - he.bottom, he.top - r.bottom));
+  const note = [...document.querySelectorAll(".posters-note :is(p, b)")].flatMap((e) => { const r = document.createRange(); r.selectNodeContents(e); return [...r.getClientRects()]; });
+  return { says: document.querySelector(".walk-now > .bub").textContent, over: Math.round(edge - Math.max(...words.map((r) => r.bottom))), side: Math.round(innerWidth - Math.max(...words.map((r) => r.right))), him, near: him ? Math.round(Math.min(...[...words, ...note].map(apart))) : null, on: him && [...document.querySelectorAll(".choice")].some((c) => apart(c.getBoundingClientRect()) < 1) };
 });
 async function replies([w, h]) {
   const { context, page } = await phone(browser, { w, h, theme: "light", fresh: true, reduce: true, mic: false });
@@ -153,7 +156,8 @@ async function replies([w, h]) {
     await sleep(200);
     const m = await measure(page);
     n++;
-    if (m.over < 6 || m.clear < 8 || m.shows) { bad++; console.log(`${w}x${h} ${id}, ${what}: ${JSON.stringify(m)}`); await page.screenshot({ path: `${DIR}${OUT}-reply-${w}-${id}-${n}.png` }); }
+    /* he is on the last of them and on none of the questions before it (app/look/front.css) */
+    if (m.over < 6 || m.side < 15 || m.him !== (id === "start") || (m.him && (m.near < 8 || m.on))) { bad++; console.log(`${w}x${h} ${id}, ${what}: ${JSON.stringify(m)}`); await page.screenshot({ path: `${DIR}${OUT}-reply-${w}-${id}-${n}.png` }); }
   };
   for (let go = 1; ; go++) {
     await page.goto(`${BASE}/welcome`, { waitUntil: "domcontentloaded" }).catch(() => {});

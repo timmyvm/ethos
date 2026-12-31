@@ -18,6 +18,8 @@ const lines = (h: HTMLElement): number[] => { const all = document.createRange()
 
 /** Says it on `on`, having measured `words`, which are inside it or are it. */
 export function fitTopic(on: HTMLElement, words: HTMLElement = on): void {
+  /* Less motion makes every change a transition of 1ms (app/globals.css), and a size read inside one is the size before it. So each look came to the other answer, and on a computer the recorder's topic went from one size to the other on every frame (31 Dec). Nothing that is measured is ever on its way. */
+  for (let el: HTMLElement | null = words; el; el = el === on ? null : el.parentElement) el.style.setProperty("transition", "none", "important");
   on.removeAttribute("data-long");
   on.removeAttribute("data-even");
   const room = parseFloat(getComputedStyle(words).lineHeight) * 3 + 1;

@@ -40,6 +40,13 @@ const touch = async (el, ms = 0) => { await el.waitFor({ timeout: 25_000 }); awa
 const press = (selector, ms = 0) => (page) => touch(page.locator(selector).first(), ms);
 /** by what it is called, which is not always what it says */
 const named = (name) => (page) => touch(page.getByRole("button", { name }).first());
+/** A day of theirs in the Log that opens. On the first of a month there may be none in it yet, and then it is in the one before, where a person would go for it. */
+const aDay = async (page) => {
+  const day = page.locator("button.log-day[data-spoken]:not([data-shut])").first(), before = page.getByRole("button", { name: "Previous month" });
+  await day.or(before).first().waitFor({ timeout: 25_000 });
+  if (!(await day.count())) await touch(before);
+  await touch(day);
+};
 const START = "[data-record=start]", STOP = "[data-record=stop]";
 const talk = async (page, ms) => { for (let k = 0; k < 9 && !(await page.$(STOP)); k++) { await page.evaluate((s) => document.querySelector(s)?.click(), START); await sleep(900); } await sleep(ms); };
 /** a recording made, stopped and scored, with its key up */
@@ -57,7 +64,7 @@ const asksForAYes = (context) => context.route("**/api/ai-consent*", (r) => r.fu
 export const DOORS = {
   /* by its address, which every link back to it is: what is in the row under the record is not always the lessons */
   "lessons": { file: "components/lessons/LessonsSheet.tsx", at: "/?lessons", rows: () => F.lifeRows(12), by: true, go: () => {} },
-  "log-day": { file: "components/log/LogCalendar.tsx", at: "/history?view=daily", go: press("button.log-day[data-spoken]") },
+  "log-day": { file: "components/log/LogCalendar.tsx", at: "/history?view=daily", go: aDay },
   "gold": { file: "components/home/ShelfSheet.tsx", at: "/", rows: () => F.lifeRows(82), go: async (page) => { await page.locator("button.rc-gold").waitFor({ timeout: 25_000 }); await sleep(500); await page.evaluate(() => { const b = document.querySelector("button.rc-gold"); b.focus(); b.click(); }); } },
   "consent": { file: "components/AiConsentGate.tsx", at: "/", seed: waiting, context: asksForAYes, set: F.UNASKED, rows: () => F.lifeRows(12), go: press("[data-row=waiting]", 1500) },
   "every-number": { file: "components/result/Every.tsx", at: "/rep?lesson=the-cold-open&q=1", context: analysed(), go: async (page) => { await scored(page); await whole(page); await press("[data-glance-door]")(page); } },

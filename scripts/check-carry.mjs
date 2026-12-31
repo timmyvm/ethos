@@ -4,9 +4,8 @@
  * moving (components/press/carry.ts). This goes both ways with time held
  * (scripts/carried.mjs), and holds what a film was looked at for:
  *
- *   talk      the record is pressed: its label is the Record key and he is on the way to his
- *             line. In the first frame of the recorder both are where they were in the last
- *             frame of Today
+ *   talk      the record is pressed: its label is the Record key, which in the first frame of the
+ *             recorder is where it was in the last frame of Today. There is none of him over there
  *   back      the cross, and the same backwards
  *   home      a recording that won something, and the record it was cut into is Today's: it does not
  *             move by a pixel on any frame, and the address is Today's own
@@ -15,20 +14,20 @@
  *             grows into Today's
  *   steps     from one screen to the next after a recording the key at the foot is there on every
  *             frame, whole, and gets to where it is on it without a jump; so does he, between two
- *             screens that both have him (he is only on one where something happened, #989); and
+ *             screens that both have him to be seen (he is only on one where something happened,
+ *             #989, and on the page of the record he is down behind it, where nobody sees him); and
  *             their record, on the way to having a name put on it
  *   boss      he hops off his key in Games on to the floor of the page it opens, and back
  *   cover     a game's card is the cover of its room: the wall begins as that square and is the
  *             whole phone a third of a second on, with Games standing behind it until then
  *   lamp      the same for Hostile Q&A, whose room is its own page: and once it is there the lamp
  *             is let down and lit, with him behind the ledge and the two keys on the front of it
- *   reads     "I'm ready", on the boss's reading: the key draws in to the round one, he goes up on
- *             to the line, and what is left of the time comes down to be it. Where the reading had
- *             no room for him he comes once its words have gone
+ *   reads     "I'm ready", on the boss's reading: the key draws in to the round one, and what is
+ *             left of the time comes down to be the line. He goes with the reading
  *   hostile   and after a round he goes from the verdict to his notes, and from them to the
  *             next claim, and is there on every frame of both
- *   first     the end of the first run: the dots on the topic they picked are the recorder's line, he
- *             goes over from the corner to stand on it, and the key draws in to the round one
+ *   first     the end of the first run, where he stands on the key: the dots on the topic they picked
+ *             are the recorder's line, the key draws in to the round one, and he goes with the page
  *   browser   the phone's own back: it is simply there, and nothing moves
  *   twice     pressed twice, as quick as a machine and as slow as a thumb, is one recorder and
  *             one back from it: the second press is on nothing that has come since the first
@@ -161,8 +160,8 @@ async function onTo(page, stop, w) {
   throw new Error(`never got to ${stop}: ${seen.join(", ")}`);
 }
 
-/** What comes after a recording, and what stays while it does. */
-const RESULTS = { him: "[data-results] .demos", key: "[data-results] .shelf > .key", record: "[data-results] :is([data-carries], .rc-face)" };
+/** What comes after a recording, and what stays while it does. Behind a record he is down where none of him is seen (components/record/Disc.tsx `shy`), and then he is not on that screen. */
+const RESULTS = { him: '[data-results] .demos:not([data-him="down"] .demos)', key: "[data-results] .shelf > .key", record: "[data-results] :is([data-carries], .rc-face)" };
 /** Every frame of the next second or so: how much of each of `parts` can be seen, and where it is. A screen goes by its step, by which of `screens` is there, or by its address. */
 const film = (page, parts = RESULTS, screens = []) => page.evaluate(([parts, screens]) => {
   const out = (window.__film = []), t0 = performance.now();
@@ -275,7 +274,11 @@ const CASES = {
         seen.push(was);
         await sleep(600); await page.mouse.click(w / 2, 14);
         await page.waitForFunction(() => { const k = document.querySelector("[data-results] .shelf .key"); return k && k.getAttribute("aria-disabled") !== "true"; }, null, { timeout: 25_000 }); await sleep(900);
-        if (was === "groove") break;
+        if (was === "groove") {
+          const seen = await page.evaluate(() => [...document.querySelectorAll('[data-results] [data-him="down"] .demos')].reduce((n, him) => { const r = him.getBoundingClientRect(); for (const x of [0.3, 0.5, 0.7]) for (const y of [0.15, 0.4, 0.7]) if (him.contains(document.elementFromPoint(r.left + r.width * x, r.top + r.height * y))) n++; return n; }, 0));
+          ok("behind their record there is none of him to be seen", seen === 0, `${seen} of nine places on him`);
+          break;
+        }
         const n = await page.locator("[data-results] .shelf .key").evaluateAll((ks) => Math.max(0, ks.findIndex((k) => /^(Done for|Not now|Later|Skip)/.test(k.innerText.trim()))));
         const had = await hasHim(page);
         await film(page); await page.locator("[data-results] .shelf .key").nth(n).click();
@@ -339,7 +342,9 @@ const CASES = {
       const place = await page.getAttribute(".walk-him", "data-place");
       /* on a computer he stands beside them, whole, on the floor that runs across the window. The first run is wider than the recorder there, and it is a page like any other */
       if (w >= 900) return ok("he stands beside the two topics", place === "beside", place);
-      ok("he leans on the two topics", place === "corner", place);
+      /* on a phone he stands on the key, at its right, beside what there is to know before anybody talks (app/look/front.css) */
+      const on = await page.evaluate(() => { const him = document.querySelector(".walk-him .demos").getBoundingClientRect(), key = document.querySelector(".flow .shelf > .key").getBoundingClientRect(); return { seen: Number(getComputedStyle(document.querySelector(".walk-him")).opacity), wide: Math.round(him.width), feet: Math.round(him.bottom - him.width * 0.0476 - key.top), right: Math.round(key.right - him.right) }; });
+      ok("he stands on the key, at its right", place === "key" && on.seen === 1 && on.wide >= 110 && Math.abs(on.feet) <= 3 && Math.abs(on.right) <= 8, `${place} ${JSON.stringify(on)}`);
       await hold(page); await through(page, await press(page, ".flow .shelf .key"), "/rep", "first");
     },
   },

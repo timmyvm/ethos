@@ -68,7 +68,7 @@ const Words = ({ title, line, fact, tone = "plain", waiting = false, shut = fals
  * saying what happens, and at the right the one fact about it that matters
  * today ("Level 2", "2 rounds left", "Premium"). Games is a column of these.
  *
- *   <PictureKey cover="#1F4A44" picture={covers.qa} title="Interrupted" line="I cut in. Hold your nerve" fact="Level 2" onClick={play} />
+ *   <PictureKey cover={MENU.qa.cover} picture={cover.qa} title="Interrupted" line="I cut in. Hold your nerve" fact="Level 2" onClick={play} />
  *
  * With `cover` it is a sleeve: a square in that colour at the left, as tall as the card, with
  * `picture` on it full to its edges, on a lip of its own in a darker shade. A press hands the
@@ -89,13 +89,11 @@ const Words = ({ title, line, fact, tone = "plain", waiting = false, shut = fals
  * picture as ever: the grey is put on here. Nothing is `shut` for looks: something that
  * costs money is in full colour and says so.
  */
-export function PictureKey({ art, cover, lit, picture, set, across = false, title, line, fact, tone, stats, href, onClick, shut = false, busy = false, opens }: Said & {
+export function PictureKey({ art, cover, picture, set, across = false, title, line, fact, tone, stats, href, onClick, shut = false, busy = false, opens }: Said & {
   /** from components/press/art.tsx: one base, one shade, one small light */
   art?: ReactNode;
   /** the colour of its cover: the room's own */
   cover?: string;
-  /** the same wall with the lights up: what a tile is until it is pressed, where a page draws it as one */
-  lit?: string;
   /** what is on the cover: square, and drawn to its edges */
   picture?: ReactNode;
   /** which room the cover is of ("qa", "hostile"): what a page's stylesheet may draw round what stands in it */
@@ -123,7 +121,7 @@ export function PictureKey({ art, cover, lit, picture, set, across = false, titl
   );
   const hand = (e: MouseEvent<HTMLElement>) => { if (cover) leaveAt("cover", e.currentTarget.querySelector(".pk-cover")); };
   /* the room's colour is the whole key's to have: its cover, its lip, and in Games the front of it */
-  const look = { className: "choice pk", "data-cover": cover ? "" : undefined, "data-set": set, "data-across": across ? "" : undefined, "data-played": stats ? "" : undefined, style: cover ? ({ "--cover": cover, "--lit": lit } as CSSProperties) : undefined };
+  const look = { className: "choice pk", "data-cover": cover ? "" : undefined, "data-set": set, "data-across": across ? "" : undefined, "data-played": stats ? "" : undefined, style: cover ? ({ "--cover": cover } as CSSProperties) : undefined };
   if (href && !shut) return <Link href={href} {...look} data-haptic="tap" onClick={(e) => { if (early(e)) return e.preventDefault(); hand(e); }}>{inside(<Coming />)}</Link>;
   return (
     <button type="button" {...look} aria-disabled={shut || undefined} data-no={shut ? "" : undefined} aria-busy={busy || undefined} aria-haspopup={opens} onClick={(e) => { if (shut || busy || early(e)) return; hand(e); onClick?.(); }}>

@@ -85,6 +85,8 @@ const guest = (extra = {}, asked = {}) => {
 };
 /** the letter this phone asked for, so long ago (lib/email-asked.ts) */
 const letter = (email, ago) => ({ "ethos.email-asked": JSON.stringify({ user: F.session.user.id, email, at: Date.now() - ago }) });
+/** and nobody has opened it: asked who they are, the auth server still says a guest. Somebody who has is taken on to pick a password (components/EmailWatch.tsx), and is not on You any more. */
+const unopened = (new_email) => (c) => c.route("**/auth/v1/user**", (r) => (r.request().method() === "GET" ? r.fulfill(json({ ...F.session.user, email: "", is_anonymous: true, new_email })) : r.fallback()));
 const apple = (over = {}) => table("apple_subscriptions", [{ original_transaction_id: "a1", product_id: "com.speakethos.app.premium.monthly", status: 1, expires_at: new Date(Date.now() + 12 * 86_400_000).toISOString(), auto_renew: true, environment: "Production", in_trial: false, trial_started_at: null, updated_at: day(1), ...over }]);
 
 /* -------------------------------------------------------- what is done there */
@@ -147,8 +149,8 @@ const STATES = [
   ["you-none-end", "/you", { rows: [], context: all(xp(0), coins(0), table("lexicon", [])), then: does(see("[data-look=you-none]"), foot) }],
   ["you-guest", "/you", { set: guest(), rows: F.reps.slice(0, 1), context: named(null), then: does(ready, see("text=The next one needs an account")) }],
   ["you-guest-signed", "/you", { set: guest({ name: "Timothy" }), rows: F.reps.slice(0, 3), context: named(null), then: does(ready, see("text=The next one needs an account")) }],
-  ["you-guest-asked", "/you", { set: { ...guest({}, { new_email: "sam@example.com" }), ...letter("sam@example.com", 9 * 60_000) }, rows: F.reps.slice(0, 3), context: named(null), then: does(ready, see("text=Open the link")) }],
-  ["you-guest-just-asked", "/you", { set: { ...guest({ name: "Bartholomew" }, { new_email: "b.featherstone@protonmail.com" }), ...letter("b.featherstone@protonmail.com", 15_000) }, rows: F.reps.slice(0, 1), context: named(null), then: does(ready, see("text=Open the link")) }],
+  ["you-guest-asked", "/you", { set: { ...guest({}, { new_email: "sam@example.com" }), ...letter("sam@example.com", 9 * 60_000) }, rows: F.reps.slice(0, 3), context: all(named(null), unopened("sam@example.com")), then: does(ready, see("text=Open the link")) }],
+  ["you-guest-just-asked", "/you", { set: { ...guest({ name: "Bartholomew" }, { new_email: "b.featherstone@protonmail.com" }), ...letter("b.featherstone@protonmail.com", 15_000) }, rows: F.reps.slice(0, 1), context: all(named(null), unopened("b.featherstone@protonmail.com")), then: does(ready, see("text=Open the link")) }],
   ["you-guest-not-sent", "/you", { set: { ...guest({}, { new_email: "sam@example.com" }), ...letter("sam@example.com", 9 * 60_000) }, rows: F.reps.slice(0, 3), context: all(named(null), broken("**/auth/v1/user**")), then: does(ready, press("button:has-text('Send it again')", 1200)) }],
   ["you-loading", "/you", { quick: true, context: all(never("**/rest/v1/reps**"), never("**/rest/v1/profiles**"), never("**/rest/v1/xp_events**"), never("**/rest/v1/coin_ledger**"), never("**/rest/v1/billing**")), then: async () => sleep(1200) }],
   ["you-loading-end", "/you", { quick: true, context: all(never("**/rest/v1/reps**"), never("**/rest/v1/profiles**"), never("**/rest/v1/xp_events**"), never("**/rest/v1/coin_ledger**"), never("**/rest/v1/billing**")), then: foot }],

@@ -45,7 +45,7 @@ export const turnSeconds = (turn: number): number => (turn === 0 ? TAKE_SECONDS 
 /** Over the key, and only where there is something to say: the phone is asking about its mic, or an answer will have to wait for the network. It does send itself then: by the time there is anything to answer he has heard the opening, and that needed their yes. */
 export function overKey(p: { waiting: boolean; online: boolean }): { text: string; kind?: "wait" | "offline" } {
   if (p.waiting) return { kind: "wait", text: "Waiting for the mic" };
-  if (!p.online) return { kind: "offline", text: "You’re offline. It\u00a0sends\u00a0itself\u00a0when\u00a0you’re\u00a0online" };
+  if (!p.online) return { kind: "offline", text: "You’re offline. It\u00a0sends\u00a0itself\u00a0when\u00a0you’re\u00a0online." };
   return { text: "" };
 }
 /** A day's rounds, had: what the page says to somebody who got to it all the same. `next` is "tomorrow at 7:24 am". */

@@ -56,7 +56,7 @@ export function Wait({ title, says, aloud, words = null, coming = false, levels,
   cuts?: readonly number[];
   /** a try did not go through: it is safe and nothing is happening to it, so no hair goes along the line */
   safe?: boolean;
-  /** something is asked over the foot of the page: the line and his face go up to where they can be seen over it */
+  /** something is asked over the foot of the page: the line goes up to where it can be seen over it */
   under?: boolean;
   onLeave?: () => void;
   leaveLabel?: string;
@@ -99,9 +99,6 @@ export function Wait({ title, says, aloud, words = null, coming = false, levels,
           {seconds >= 1 && !title.includes(takeClock(seconds)) ? <p className="clock" data-on="" aria-hidden="true">{takeClock(seconds)}</p> : null}
           <Stage
             className="wait-stage"
-            at="off"
-            pose="listen"
-            showHim={false}
             line={line}
             seconds={seconds}
             end={seconds}

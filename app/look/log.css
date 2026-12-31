@@ -21,10 +21,10 @@
 
 /* ------------------------------------------------------------ the booth */
 .log-top.booth, .log-yet.booth { padding: 20px 16px 16px; }
-/* The score, heavy, in Ethos Digits as every figure that is held is: its wheels stand each figure on the one advance (components/log/Roll.tsx), so 662 here is drawn as the 662 on Today. */
-.log-number { font: 800 var(--big)/0.88 var(--font-digits), var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.005em; }
+/* The score, heavy, in Lexend’s own spacing as every figure that is held is: its wheels stand each figure on its own width (components/log/Roll.tsx), so 662 here is drawn as the 662 on Today. */
+.log-number { font: 800 var(--big)/0.88 var(--font-lexend), system-ui, sans-serif; letter-spacing: 0.03em; }
 /* How far up they are since day 1, across from the score and on its line: the one green thing in the booth, and a figure, because it is what the Log is for. Under a thumb the way back to now stands there in its place. */
-.log-number:has(> .log-up) { width: calc(100% + var(--big) * 0.035); max-width: none; }
+.log-number:has(> .log-up) { width: 100%; }
 /* (the score's own line is 0.8025 of its size down its box, and a figure stands 0.8625 of its size down its own: so the two stand on one line, and what each is, on one line under them) */
 .log-up { --up: 44px; position: absolute; right: 0; top: calc(var(--big) * 0.8025 - var(--up) * 0.8625); display: grid; justify-items: end; row-gap: calc(var(--big) * 0.0775 + 8px - var(--up) * 0.1375); text-align: right; animation: log-comes 120ms ease-out; }
 .log-up > .fig { font-size: var(--up); line-height: var(--up); color: var(--good-ink); }
@@ -70,8 +70,6 @@
 /* Panes of the kit's bento, as wide as each other however many there are: three, or two where one would only say the number over the line again (lib/log.ts `logSum`). Their words start where the booth's do. A figure of four places steps down, as on You. */
 .log-sum { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin: 8px 0 0; }
 .log-sum .pane { padding: 12px 16px 13px; }
-/* In the dark the well is darker than the booth they stand in front of, and they read as holes in it. So there they are the booth's own step up: the lightest of the three surfaces, which is in front. */
-:root[data-theme="dark"] .log-page .log-sum .pane:not([data-hue]) { background: var(--booth-3); }
 /* while they are read, a figure and its day are dots that can be seen on a pane: the page's own dot is the colour of one */
 .log-sum .pane .skeleton { --off: var(--ink-3); }
 

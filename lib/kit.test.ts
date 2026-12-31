@@ -130,7 +130,8 @@ describe("the colours", () => {
     expect(blockOf('  .choice[aria-checked="true"], ')).toMatch(/--line: var\(--ink\); \}/);
   });
   it("the orange key's word is never smaller than that allows", () => {
-    expect(blockOf("  .key {")).toMatch(/font: 700 17px\/24px/);
+    /* 19 bold is what 3.2 to 1 is enough for (#853). It was 17 for a day (30 Dec), and it is the most pressed word in the app. */
+    expect(blockOf("  .key {")).toMatch(/font: 800 19px\/24px/);
     for (const m of css.matchAll(/\.key\[data-size="s"\] \{([^}]*)\}/g)) expect(m[1]).not.toMatch(/--on: #fff/);
   });
   it("somebody who asks for more contrast gets it in every line and quiet word", () => {
@@ -185,7 +186,8 @@ it("from 1080 wide the tabs and the Shop are two halves of all the room beside t
   expect(1080 - 232 - 64 - 400 - 56).toBeGreaterThanOrEqual(320);
   for (const halves of [/\.today \{[^}]*grid-template: [^}]* \/ 400px calc\(var\(--room\) - 456px\); column-gap: 56px;/, /main\[data-page="games"\] \{[^}]*grid-template-columns: 400px minmax\(0, 1fr\); column-gap: 56px;/, /\.log-page:has\(\.log-top\) \{[^}]*grid-template-columns: min\(440px, 45%\) minmax\(0, 1fr\); column-gap: 56px;/, /\.you-halves \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); column-gap: 56px;/, /\.shop > \.shop-try \{[^}]*var\(--glass\) minmax\(0, 1fr\); column-gap: 56px;/]) expect(wide).toMatch(halves);
   expect(css).toMatch(/main\[data-stored\]\) \{ --wide: var\(--room\); --app: var\(--room\); \}/);
-  expect(css).toMatch(/\.flow:has\(> \.desk\):not\(\[data-wide\]\) \.stage-him/);
+  /* and the recorder's is as wide, booth and all: that is said with the rest of how the booth looks */
+  expect(strip(readFileSync(path.join(ROOT, "app/look/recorder.css"), "utf8"))).toMatch(/@media \(min-width: 1080px\) \{\s*:is\(\[data-page\], \.last-page, \.last-place\) > \.flow:has\(> \.rec-booth\):not\(\[data-wide\]\) \{ --wide: var\(--room\); --app: var\(--room\); \}/);
   /* The topic is 40 on lines of 400 on Today, and on the recorder the same share of a smaller size, so it breaks in the same places and goes over as one block. */
   const size = (rule: RegExp) => Number(wide.match(rule)?.[1]);
   expect(size(/\.today-ask \.head \{ font-size: (\d+)px;/)).toBe(size(/\.says-top\[data-fits\] \{ --size: (\d+);/));

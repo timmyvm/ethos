@@ -9,10 +9,8 @@ import { firstScoredToday } from "@/lib/reminder-ask";
 import { Paywall } from "@/components/LazyPaywall";
 import type { PaywallAsk } from "@/components/Paywall";
 import { MicBlocked, useMicBlock } from "@/components/PermissionHelp";
-import type { DemosHandle } from "@/components/demos/Demos";
 import { comeFrom, crossTo, isCrossing, leaveAt, leaveCopy } from "@/components/press/carry";
 import { byKeys } from "@/components/press/engine";
-import { still } from "@/components/press/still";
 import { Flow, FlowBar, TOP } from "@/components/press/Flow";
 import { CloseIcon } from "@/components/press/icons";
 import { Player, useRecording } from "@/components/press/Player";
@@ -25,7 +23,7 @@ import { inWhole, RecordKey, Topic, TopicComes, UnderKey } from "@/components/re
 import { Reading } from "@/components/rep/Reading";
 import { SelfView } from "@/components/rep/SelfView";
 import { Booth, himIn, Room, type RoomSet } from "@/components/rep/Room";
-import { Stage, STEPS } from "@/components/rep/Stage";
+import { Stage } from "@/components/rep/Stage";
 import { Think } from "@/components/rep/Think";
 import { lieDown, pen, reached } from "@/components/rep/voice";
 import { shapeOf, Warmup } from "@/components/rep/Warmup";
@@ -71,7 +69,6 @@ import { heardIn, type Swap, type SwapStates } from "@/lib/say";
 import { fetchSwapsForProof } from "@/lib/say-store";
 import { FIRST_ASK, FIRST_LIVE, LATE_S, askOf, backLabel, defaultBack, goalOf, leaveSays, liveSays, lostAsked, micLostLine, newsBefore, overRecord, overSays, recordsBroken, slipSays, tipRooms, tooShort, withoutDone, type AboutMinute } from "@/lib/rep-screen";
 import { yourLine } from "@/lib/your-line";
-import { lineOf } from "@/lib/voice-line";
 import { holdAwake as holdSoundAwake, silenceAll, unlockSound } from "@/lib/sound";
 import { holdAwake } from "@/lib/wake-lock";
 import { speechRecorder } from "@/lib/speech-recorder";
@@ -274,7 +271,7 @@ function Blank() {
       <FlowBar><Link href="/" aria-label="Back to Today" className="ico" style={{ position: "absolute", left: "var(--gutter)", top: TOP }}><CloseIcon /></Link></FlowBar>
       <TopicComes />
       <Booth className="rec-booth" rings>
-        <Stage at="middle" pose="waiting" line={row} seconds={0} end={60} short showHim={false} />
+        <Stage line={row} seconds={0} end={60} short />
         <RecordKey state="off" minute={{ seconds: 0, of: 60 }} />
       </Booth>
       <UnderKey />
@@ -500,25 +497,24 @@ function RepScreen() {
   const [frameLeft, setFrameLeft] = useState(FRAME_SECONDS);
   /*
    * How loud they are this frame (#219). A ref, not state: it goes straight
-   * from the audio loop to his ears and the light round Stop, so this screen
-   * never re-renders for audio. `peak` and `floor` track this take's own loud
-   * and quiet so ordinary speech moves them on any mic, in any room.
+   * from the audio loop to the light round Stop, and in a game's room to his
+   * ears, so this screen never re-renders for audio. `peak` and `floor` track
+   * this take's own loud and quiet so ordinary speech moves them on any mic,
+   * in any room.
    */
   const meterLevel = useRef(0);
   const meterPeak = useRef(0);
   const meterFloor = useRef(1);
-  /** What the audio loop writes to: the row of dots, the key, him; and the pen that stands the dots up (components/rep/voice.ts). */
+  /** What the audio loop writes to: the row of dots and the key; and the pen that stands the dots up (components/rep/voice.ts). */
   const rowEl = useRef<HTMLDivElement | null>(null);
   const keyEl = useRef<HTMLButtonElement | null>(null);
-  const him = useRef<DemosHandle | null>(null);
   const write = useRef<ReturnType<typeof pen> | null>(null);
   const halo = useRef(0);
-  /** The recording on the wait, and him on the end of it: they come from the recorder, and the score takes them from here. */
+  /** The recording on the wait, which comes from the recorder, and him where a try did not go through: whatever comes next takes them from here. */
   const takeRow = useRef<HTMLDivElement | null>(null);
   const perch = useRef<HTMLDivElement | null>(null);
-  /** The room a game is played in, and whether he is on his way out of it: then he walks to the line, and is not slid along it. */
+  /** The room a game is played in, or the booth's fill: what stays when the rest of this screen goes. */
   const roomEl = useRef<HTMLDivElement | null>(null);
-  const outOfRoom = useRef(false);
   const handOver = useCallback(() => {
     leaveAt("line", takeRow.current);
     leaveAt("him", perch.current?.querySelector(".demos"));
@@ -1008,15 +1004,14 @@ function RepScreen() {
     teardown();
   }, [teardown]);
 
-  /** On to the wait: the line and he go there from where they are, and the rest of this screen goes from over it. */
+  /** On to the wait: the line goes there from where it is, and the rest of this screen goes from over it. */
   const goOnFrom = useCallback(() => {
     const flow = rowEl.current?.closest<HTMLElement>(".flow") ?? null;
     /* in a game's room he stands where the room has put him, and the room goes by itself (components/rep/Room.tsx) */
-    const his = himIn(flow), stood = his ?? rowEl.current?.closest(".minute")?.querySelector(".demos");
-    outOfRoom.current = !!his;
+    const his = himIn(flow);
     leaveAt("line", rowEl.current);
-    leaveAt("him", stood);
-    leaveCopy(flow, rowEl.current, stood, roomEl.current);
+    leaveAt("him", his);
+    leaveCopy(flow, rowEl.current, his, roomEl.current);
   }, []);
 
   /** The recorder as it was before Record: the clock at nothing, and the line lying down. */
@@ -1238,7 +1233,7 @@ function RepScreen() {
       setResultKey(typeof key === "string" ? key : null);
       setWalkRows(null);
       setSettled(false);
-      /* The line and Demos are where they were on the score's first frame. */
+      /* The line is where it was on the score's first frame, and so is he wherever he is on both. */
       handOver();
       setPhase("results");
       pendingRef.current = null;
@@ -1729,7 +1724,6 @@ function RepScreen() {
       r.videoRecorder?.pause();
     } catch {}
     meterLevel.current = 0;
-    him.current?.level(0);
   }, []);
   /** Keep talking: the same take, from where it was. */
   const goOn = useCallback((r: Take) => {
@@ -1749,7 +1743,7 @@ function RepScreen() {
   const startRep = useCallback(async () => {
     const { go } = takeState.current;
     setOpening(captureModeRef.current === "voice_video" ? "camera" : "mic");
-    /* Pressed while they were thinking, he stays where he is, at the end of the line, until it is on. */
+    /* Pressed while they were thinking, the page stays as it is, with the things to do on it, until it is on. */
     setPhase((p) => (p === "frame" ? p : "idle"));
     write.current = pen(goalRef.current, prizeRef.current);
     setMicBlock(null);
@@ -1898,8 +1892,7 @@ function RepScreen() {
         const span = Math.max(meterPeak.current - meterFloor.current, 0.03);
         const above = Math.min(1, Math.max(0, (rms - meterFloor.current) / span));
         meterLevel.current = Math.sqrt(above);
-        /* His ears and the light round Stop, straight to the page. */
-        him.current?.level(meterLevel.current);
+        /* The light round Stop, straight to the page. */
         halo.current += (meterLevel.current - halo.current) * 0.36;
         keyEl.current?.style.setProperty("--level", halo.current.toFixed(3));
         const r = recRef.current;
@@ -2251,18 +2244,17 @@ function RepScreen() {
     window.scrollTo({ top: 0 });
   }, [lessonKey, config, happens]);
 
-  /* Nothing teleports (DESIGN.md, 8): the line and Demos go from the recorder
-     to the wait, and from there to whatever came of it, each time from exactly
-     where they were. The score's builder takes them on the same way. */
+  /* Nothing teleports (DESIGN.md, 8): the line goes from the recorder to the
+     wait, and from there to whatever came of it, each time from exactly where
+     it was, and so does he wherever he is on both. The score's builder takes
+     them on the same way. */
   useLayoutEffect(() => {
     if (phase !== "analyzing" && phase !== "outcome") return;
     comeFrom("line", takeRow.current);
     comeFrom("him", perch.current?.querySelector<HTMLElement>(".demos") ?? null);
-    if (outOfRoom.current && !still()) perch.current?.querySelector<HTMLElement>(".stage-body")?.animate(STEPS, { duration: 400, easing: "ease-in-out" });
-    outOfRoom.current = false;
   }, [phase]);
 
-  /* The half minute to think. At the end of it nothing starts: he comes back to the middle, and they begin when they press. */
+  /* The half minute to think. At the end of it nothing starts: the clock says what they are asked for again, and they begin when they press. */
   useEffect(() => {
     if (phase !== "frame" || opening) return;
     const t = setInterval(() => setFrameLeft((s) => Math.max(0, s - 1)), 1000);
@@ -2504,9 +2496,8 @@ function RepScreen() {
   const onLink = (l: TakeLink) => (l.kind === "leave" ? leave() : recordNew(l.kind === "record"));
 
   const press = () => { happens("record"); };
-  /* What there is of it to see: nothing, where nobody could be heard in it. And how tall it stands where he does. */
+  /* What there is of it to see: nothing, where nobody could be heard in it. */
   const lostWave = lostOne && lostOne.cause !== "unheard" ? scoringWave : null;
-  const lostUnder = lostWave?.length ? Math.max(...lineOf(lostWave).slice(-11, -2)) : 0;
   const about: AboutMinute | null = justNow ?? (lostOne ? { title: lostOne.title, line: lostOne.body } : null);
   const mail = lostOne?.links.find((l) => l.kind === "email");
   const over = overRecord({
@@ -2619,14 +2610,7 @@ function RepScreen() {
             {/* Everything that is not a game is said in the booth: the clock, the line, and the key with the time they were asked for round it. Its fill is what stays when the rest of this screen goes (`roomEl`, as a game's room is). */}
             <Booth on={!game} ref={roomEl} className={warmCue && warmupGone ? "rec-booth rec-comes" : "rec-booth"} rings>
               <Stage
-                /* With the camera on their own picture has his place, and he comes up beside it to cut in. */
-                at={!live ? ((lostOne && audioUrl) || thinks ? "end" : "middle") : !video ? "end" : cutIn ? "clock" : "off"}
-                big={live && !!cutIn}
                 think={thinking ? { left: frameLeft, of: FRAME_SECONDS } : null}
-                pose={cutIn ? "speak" : thinks ? "think" : config.kind === "boss" ? "focused" : live ? "listen" : lostOne ? "think" : "waiting"}
-                talking={!!cutIn && talking}
-                him={him}
-                showHim={false}
                 asks={game ? null : goal}
                 {...(game ? null : note)}
                 line={rowEl}
@@ -2642,7 +2626,6 @@ function RepScreen() {
                 bare={!!room}
                 short={!!warming}
                 shape={warming ? shapeOf(warming) : null}
-                lift={!live && lostOne && audioUrl ? lostUnder : undefined}
               >
                 {!live && lostOne && audioUrl ? <Lost url={audioUrl} seconds={seconds} name={lostOne.title} levels={lostWave} /> : null}
               </Stage>
@@ -2651,7 +2634,7 @@ function RepScreen() {
                 state={live ? "live" : opening ? "opening" : "ready"}
                 says={warming ? "Said it" : null}
                 {...(game ? note : null)}
-                onRecord={warming ? () => { saidIt(); him.current?.beat("nod"); } : press}
+                onRecord={warming ? saidIt : press}
                 onStop={() => happens("stop")}
                 /* round "Said it" there is no time to gauge */
                 minute={game || warming ? null : { seconds: live ? seconds : 0, of: goal, prize }}

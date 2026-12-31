@@ -494,7 +494,7 @@ describe("leaving the score cuts its sound and haptic at once (plan section 4)",
 
 /* The booth is where every recording starts from, and at rest it was a grey number over an empty dark box (31 Dec, #989). */
 describe("the recorder's instrument, before they talk and while they do", () => {
-  const stage = (over: Partial<Parameters<typeof Stage>[0]>) => renderToStaticMarkup(createElement(Stage, { at: "off", pose: "listen", line: { current: null }, seconds: 0, end: 60, showHim: false, asks: 60, ...over } as Parameters<typeof Stage>[0]));
+  const stage = (over: Partial<Parameters<typeof Stage>[0]>) => renderToStaticMarkup(createElement(Stage, { line: { current: null }, seconds: 0, end: 60, asks: 60, ...over }));
   const scale = (html: string) => [.../class="stage-scale"[^>]*>(.*?)<\/span>/.exec(html)?.[1].matchAll(/>(\d:\d\d)</g) ?? []].map((m) => m[1]);
 
   it("stands at the time they are asked for, with a few round times over the row, and once they talk at what they have said beside it", () => {
@@ -513,6 +513,14 @@ describe("the recorder's instrument, before they talk and while they do", () => 
     expect(scale(told)).toEqual([]);
     expect(scale(stage({ over: "", kind: "none" }))).toHaveLength(3);
     expect(stage({ over: "", live: true })).toContain('<p class="over" data-record-cue=""><span></span></p>');
+  });
+  /* With less motion asked for, on a computer, the topic over it went from one size to the other on every frame (31 Dec): a change of size was a transition of 1ms, and what was read inside it was the size before. */
+  it("has a topic over it that is measured with nothing of it on its way, there and on Today", () => {
+    const fit = readFileSync("lib/topic-lines.ts", "utf8").split("export function fitTopic(")[1];
+    expect(fit).toMatch(/for \(let el: HTMLElement \| null = words; el; el = el === on \? null : el\.parentElement\) el\.style\.setProperty\("transition", "none", "important"\);/);
+    expect(fit.indexOf('"transition", "none", "important"')).toBeLessThan(fit.indexOf("getComputedStyle("));
+    expect(fit.indexOf('"transition", "none", "important"')).toBeLessThan(fit.indexOf("offsetHeight"));
+    for (const f of ["components/rep/Minute.tsx", "components/home/Topic.tsx"]) expect(readFileSync(f, "utf8"), f).toMatch(/fitTopic\((?:el, words|h)\)/);
   });
   it("never stands at nothing: with the half minute to think gone it is what they are asked for again", () => {
     expect(stage({ think: { left: 12, of: 30 } })).toMatch(/aria-label="12 seconds to think">0:12</);

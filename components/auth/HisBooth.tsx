@@ -19,7 +19,7 @@ const WAS_MS = 2000;
  * which lays its words out by measuring them, so how far down they come on this phone is measured
  * here, and the stylesheet does the rest (app/look/front.css `.his-booth`). It is on the page all
  * the way through, and only seen on those three. A computer has no room to fill: he stands on the
- * desk there, beside what he says.
+ * floor there, beside what he says.
  */
 export function HisBooth({ on }: { /** which of them he is on, or null */ on: string | null }) {
   const booth = useRef<HTMLSpanElement>(null);

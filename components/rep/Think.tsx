@@ -4,9 +4,9 @@ import { curly } from "@/lib/typeset";
 /**
  * What to think about, for somebody who pressed "Think first" (Settings, Practice): the three
  * things to do this time, whole, under the topic they are about. It is not a page of its own.
- * The topic stays where it was, as big as it was, he walks to the end of the line with his paw
- * at his chin, the clock comes up beside him and the dots go one by one (Stage.tsx, `think`).
- * And the microphone is in its own place the whole time, so there is never another key to find.
+ * The topic stays where it was, as big as it was, the clock says how much of the half minute is
+ * left and the dots go with it, one by one (Stage.tsx, `think`). And the microphone is in its
+ * own place the whole time, so there is never another key to find.
  */
 export const Think = ({ things }: { things: readonly string[] }) => (
   <ul className="think rise" data-thinking="" style={{ "--i": 2 } as CSSProperties}>{things.map((t) => {

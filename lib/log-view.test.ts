@@ -89,12 +89,14 @@ describe("the switch on the Log", () => {
   const page = readFileSync("app/history/page.tsx", "utf8");
   const control = readFileSync("components/log/LogSwitch.tsx", "utf8");
 
-  it("is the kit's two answers side by side, Daily then Games, under the title whatever is under them", () => {
+  it("is the kit's two answers side by side, Daily then Games, on the title's own row whatever is under it", () => {
     expect(control).toContain("<Segmented");
     expect(control).toMatch(/value: "daily", label: "Daily"[\s\S]*value: "games", label: "Games"/);
     /* once, and outside both sides: a read that is out, failed or empty never moves it */
     expect(page.match(/<ScreenHeader title="Log"[^>]*\/>\n\s*<LogSwitch view=\{view\} onChange=\{setView\} \/>/g)).toHaveLength(1);
     expect(page.indexOf("<LogSwitch")).toBeLessThan(page.indexOf("<LogSides view={view}"));
+    /* it comes after the title and is drawn at the other end of its row, as far up as it is tall */
+    expect(readFileSync("app/look/log.css", "utf8")).toMatch(/\.log-page > \.log-halves \{ align-self: flex-end; margin: -36px 0 0; \}/);
     /* and the number under it is one on both, so that turning from one to the other rolls it over */
     expect(readFileSync("components/log/LogSides.tsx", "utf8").match(/<LogTop\b/g)).toHaveLength(1);
   });

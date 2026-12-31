@@ -11,7 +11,7 @@
  * The auth server is stood in for here, answering as GoTrue does (check-signup-existing
  * and check-google-return hold what each answer means); the phone is Safari's, the
  * iPhone app's with its bridge, or another app's browser. It says aloud anything a page
- * threw, anything wider than the phone, anything too small for a finger, a name cut off
+ * threw, anything wider than the phone (but a picture that what it stands in cuts), anything too small for a finger, a name cut off
  * on the label, and any page that has to be scrolled; and any of those, or a scene it never
  * got to, is an exit of 1. (On a phone 568 tall a form with something wrong in it does scroll,
  * and that is only said.)
@@ -326,7 +326,16 @@ async function shoot({ w, h, theme, name }, at) {
     if (s.offline) await context.setOffline(true);
     for (const step of s.do ?? []) { await step(page); await sleep(120); }
     await sleep(s.early ? 0 : 700);
-    const wide = await page.evaluate(() => [...document.querySelectorAll("main *")].filter((el) => { const r = el.getBoundingClientRect(); return r.width && (r.right > document.documentElement.clientWidth + 1.5 || r.left < -1.5) && !el.closest(".demos,.stand,.opening-him,svg"); }).slice(0, 3).map((el) => `${el.tagName.toLowerCase()}.${String(el.className?.baseVal ?? el.className).split(" ").slice(0, 2).join(".")}`));
+    const wide = await page.evaluate(() => {
+      const off = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && (r.right > document.documentElement.clientWidth + 1.5 || r.left < -1.5); };
+      /* A picture may be wider than the phone where what it stands in cuts it (a record in its booth), and that is on the phone itself. Words may not, wherever they are: cut, nobody can read them. */
+      const cut = (el) => {
+        if ([...el.childNodes].some((n) => n.nodeType === 3 && n.data.trim())) return false;
+        for (let p = el.parentElement; p && p.tagName !== "MAIN"; p = p.parentElement) if (/hidden|clip/.test(getComputedStyle(p).overflowX) && !off(p)) return true;
+        return false;
+      };
+      return [...document.querySelectorAll("main *")].filter((el) => off(el) && !el.closest(".demos,.stand,.opening-him,svg") && !cut(el)).slice(0, 3).map((el) => `${el.tagName.toLowerCase()}.${String(el.className?.baseVal ?? el.className).split(" ").slice(0, 2).join(".")}`);
+    });
     if (wide.length) said.push(`WIDER THAN THE PHONE ${wide.join(" ")}`);
     /* what a finger is given, and whether any of it has to be scrolled to */
     said.push(...await page.evaluate(() => {

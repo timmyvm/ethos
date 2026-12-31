@@ -2,7 +2,7 @@
 
 /**
  * The recorder's words and its key, drawn. app/rep/page.tsx records; these are the pictures,
- * and what is between them is the line and him on it (components/rep/Stage.tsx).
+ * and what is between them is the clock and the line (components/rep/Stage.tsx).
  *
  * From the top: what they will talk about, the one thing to do this time, and at the foot
  * the key. Every kind of recording is this one screen, and so is everything that can go

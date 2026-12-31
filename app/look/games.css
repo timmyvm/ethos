@@ -101,16 +101,16 @@ main[data-page="games"] .game-keys > :is([data-across], [data-error-line]) { gri
 /* The whole tile is the key, so it has a lip that can be seen: the front of the room is a small step under its wall, and the
    lip a clear step under the front (it was 1.05 to 1 against it, and the tiles read as flat cards). */
 main[data-page="games"] .pk[data-cover] {
-  --wall: var(--lit, var(--cover)); --front: color-mix(in srgb, var(--wall) 82%, #000); --tile-lip: color-mix(in srgb, var(--wall) 42%, #0c0b0a); --depth: 4px;
+  --wall: var(--cover); --front: color-mix(in srgb, var(--wall) 82%, #000); --tile-lip: color-mix(in srgb, var(--wall) 42%, #0c0b0a); --depth: 4px;
   display: grid; grid-template-rows: 122px minmax(82px, auto); align-items: stretch; gap: 0; min-height: 0; padding: 0; border: 0; border-radius: 20px;
   background: var(--wall); box-shadow: 0 var(--depth) 0 var(--tile-lip); color: #fff; text-wrap: wrap;
   transition: transform var(--let-go-ms) var(--let-go), box-shadow var(--let-go-ms) var(--let-go), background-color 200ms linear;
 }
 /* in the dark a room is a step lighter, so it parts from the page, and its lip stays lighter than the page under it */
-:root[data-theme="dark"] main[data-page="games"] .pk[data-cover]:not([aria-disabled="true"]) { --wall: color-mix(in srgb, var(--lit, var(--cover)) 92%, #fff); --tile-lip: color-mix(in srgb, var(--wall) 52%, #0c0b0a); }
-/* Pressed, it goes down and its lights go down with it, to the room's own (`cover`): the wall that grows out of it a moment
-   later is the room's, and is the colour the tile already is (components/press/carry.ts). The key is down in the first frame;
-   only the light takes a moment. */
+:root[data-theme="dark"] main[data-page="games"] .pk[data-cover]:not([aria-disabled="true"]) { --wall: color-mix(in srgb, var(--cover) 92%, #fff); --tile-lip: color-mix(in srgb, var(--wall) 52%, #0c0b0a); }
+/* Pressed, it goes down, and in the dark its wall goes to the room's own colour with it: the wall that grows out of it a
+   moment later is the room's, and is the colour the tile already is (components/press/carry.ts). The key is down in the first
+   frame; only the light takes a moment. */
 main[data-page="games"] .pk[data-cover]:is([data-down], [aria-busy="true"], [data-coming]):not([aria-disabled="true"]),
 :root[data-theme="dark"] main[data-page="games"] .pk[data-cover]:is([data-down], [aria-busy="true"], [data-coming]):not([aria-disabled="true"]) { --wall: var(--cover); box-shadow: 0 0 0 var(--tile-lip); transition: background-color 140ms linear; }
 /* the wall, and what stands in the room: as tall as the wall is, in the middle of it, and cut by the tile where it is wider */
@@ -141,16 +141,16 @@ main[data-page="games"] .pk[data-played] .pk-name { display: flex; align-items: 
 .pk-best > .cap { color: rgb(255 255 255 / 0.72); }
 /* Shut: the same room with the lights off. It is its own colour gone to the page's grey, and not the page's well; its name is
    dark enough to read, it keeps its best score, and the line that says when it opens is the darkest thing on it. */
-main[data-page="games"] .pk[data-cover][aria-disabled="true"] { --wall: color-mix(in srgb, var(--lit, var(--cover)) 10%, var(--well)); --front: var(--wall); box-shadow: none; color: var(--ink-2); }
-:root[data-theme="dark"] main[data-page="games"] .pk[data-cover][aria-disabled="true"] { --wall: color-mix(in srgb, var(--lit, var(--cover)) 12%, var(--booth-2)); }
-main[data-page="games"] .pk[data-cover][aria-disabled="true"] > .pk-words { border-top-color: color-mix(in srgb, var(--lit, var(--cover)) 14%, var(--edge)); }
+main[data-page="games"] .pk[data-cover][aria-disabled="true"] { --wall: color-mix(in srgb, var(--cover) 10%, var(--well)); --front: var(--wall); box-shadow: none; color: var(--ink-2); }
+:root[data-theme="dark"] main[data-page="games"] .pk[data-cover][aria-disabled="true"] { --wall: color-mix(in srgb, var(--cover) 12%, var(--booth-2)); }
+main[data-page="games"] .pk[data-cover][aria-disabled="true"] > .pk-words { border-top-color: color-mix(in srgb, var(--cover) 14%, var(--edge)); }
 main[data-page="games"] .pk[data-cover][aria-disabled="true"] small { font-weight: 600; color: var(--ink); }
 main[data-page="games"] .pk[data-cover][aria-disabled="true"] .pk-best > :is(.fig, .cap) { color: var(--ink-2); }
 /* the one that lies across both columns: the room at its left, and the front of it beside that */
 main[data-page="games"] .pk[data-cover][data-across] { grid-template-rows: minmax(112px, auto); grid-template-columns: 132px minmax(0, 1fr); }
 main[data-page="games"] .pk[data-cover][data-across] > .pk-cover { border-radius: 20px 0 0 20px; }
 main[data-page="games"] .pk[data-cover][data-across] > .pk-words { justify-content: center; padding: 8px 16px; border-top: 0; border-left: 3px solid color-mix(in srgb, var(--wall) 80%, #fff); border-radius: 0 20px 20px 0; }
-main[data-page="games"] .pk[data-cover][data-across][aria-disabled="true"] > .pk-words { border-left-color: color-mix(in srgb, var(--lit, var(--cover)) 14%, var(--edge)); }
+main[data-page="games"] .pk[data-cover][data-across][aria-disabled="true"] > .pk-words { border-left-color: color-mix(in srgb, var(--cover) 14%, var(--edge)); }
 
 /* ------------------------------------------------------------------ his own page */
 /* app/boss/page.tsx. Under his topic, the room his poster is a picture of: him on the ledge with the light behind him, as big

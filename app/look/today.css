@@ -88,9 +88,9 @@
    the edges of its cover and what it is said over what it is about. Two lines of a long one, and then the line under it
    has no room and is not there (components/home/Row.tsx, `data-full`). */
 .today-foot:has(> .boss-key) { padding-block: min(8px, 1.1cqh) 0; }
-.boss-key.choice { --cover: var(--booth); min-height: var(--boss, 56px); gap: 12px; padding: 0 14px 0 0; border-radius: 12px; }
+.boss-key.choice { --cover: var(--booth); min-height: var(--boss, 56px); gap: 12px; padding: 0 14px 0 0; border-radius: 10px; }
 /* One lip under the whole of it, the paper's own: the cover's was ink on ink, so the key's lip began where the cover ended. */
-.boss-key > .pk-cover { width: var(--boss, 56px); border-radius: 12px 0 0 12px; box-shadow: 0 var(--depth) 0 var(--lip); }
+.boss-key > .pk-cover { width: var(--boss, 56px); border-radius: 10px 0 0 10px; box-shadow: 0 var(--depth) 0 var(--lip); }
 .boss-key:is([data-down], [aria-busy="true"]) > .pk-cover { box-shadow: none; }
 /* His brows, his eyes and his nose, to the cover's edges: he is twice its size behind it, so what is seen through it is a
    face well over a hundred across, cut by its frame, and never a small picture of him. Just far enough in that no tip of

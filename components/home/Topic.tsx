@@ -17,8 +17,6 @@ export function Topic({ children }: { children: string }) {
   useLayoutEffect(() => {
     const h = el.current, box = h?.parentElement;
     if (!h || !box) return;
-    /* less motion makes every change a transition of 1ms (globals.css), and a size read inside one is the size before it */
-    h.style.setProperty("transition", "none", "important");
     const fit = () => fitTopic(h);
     fit();
     /* and again in its own letters, if they come after it does */

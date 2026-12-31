@@ -17,9 +17,6 @@
 .scene.booth > div { left: 50%; width: 0; transform-origin: 0 100%; }
 .scene-at { position: absolute; left: 0; top: 0; height: 240px; transition: transform 0ms linear; }
 .scene.booth .scene-him { transform-origin: 0 0; }
-/* he drops into the quiet from over the booth's top edge, and is not seen before he comes past it */
-.scene.booth .scene-drops { animation-name: drops-in; }
-@keyframes drops-in { from { transform: translateY(-262px); } }
 /* the name is the page's one thing, and what it is comes a clear step under it */
 .skill-walk .bub[data-bare][data-tail="down"] { font-size: min(24px, 6.2cqw, 3.1cqh); line-height: 1.26; }
 .skill-walk .bub[data-bare][data-tail="down"] b[data-hue="go"] { font-size: min(46px, 11.8cqw, 5.8cqh); line-height: 1.1; font-weight: 800; letter-spacing: -0.012em; }
@@ -107,7 +104,7 @@
    it is better, and what it is of. Under them a booth in all the room that is left, down to 16 over the key. */
 .skill-after { display: flex; flex: 1; flex-direction: column; min-height: 0; padding-inline: var(--gutter); }
 .skill-title { margin-top: min(14px, 1.4cqh); font: 800 min(30px, 7.7cqw)/1.14 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; text-wrap: balance; }
-.skill-after .huge { --big: clamp(80px, 12.4cqh, 104px); margin-top: min(8px, 0.9cqh); margin-left: calc(var(--big) * -0.06); font-family: var(--font-digits), var(--font-lexend), system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.skill-after .huge { --big: clamp(80px, 12.4cqh, 104px); margin-top: min(8px, 0.9cqh); }
 .skill-of { margin-top: min(8px, 0.9cqh); font: 400 17px/24px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.003em; color: var(--ink-2); text-wrap: balance; }
 /* The booth, with a ledge along its foot that the bars stand on, and him in front of all of it at the right: his feet over the
    booth's foot and the end of his tail over its side. `--him` is how wide he is, `--past` how far over the side he goes, and
@@ -131,8 +128,8 @@
 /* --------------------------------------------------- the lessons, on their sheet
    components/lessons/LessonsSheet.tsx. The five skills are five records in a booth, each with as much of it cut in its own
    colour as is done, and the one that is open stands in a step of the booth's own ink. */
-.lesson-skills.booth { display: flex; gap: 2px; margin: 4px 0 16px; padding: 6px; border-radius: 24px; }
-.lesson-skill { flex: 1 1 0; min-width: 0; display: grid; justify-items: center; gap: 8px; padding: 10px 0 9px; border-radius: 18px; cursor: pointer; }
+.lesson-skills.booth { display: flex; gap: 2px; margin: 4px 0 16px; padding: 6px; border-radius: 28px; }
+.lesson-skill { flex: 1 1 0; min-width: 0; display: grid; justify-items: center; gap: 8px; padding: 10px 0 9px; border-radius: 22px; cursor: pointer; }
 .lesson-skill[aria-selected="true"], .lesson-skill[data-down] { opacity: 1; background: var(--booth-4); }
 .lesson-skill[aria-selected="true"] > .cap { color: var(--ink); }
 .lesson-skill[data-down] > .skill-disc { transform: scale(0.92); transition: none; }

@@ -49,7 +49,7 @@
 :root[data-theme="dark"] .shop-front { border-top-color: var(--booth-4); background: var(--booth-2); }
 
 /* Their coins, in the booth's top right corner, in Ethos's own digits and in gold, as what is earned is. It is the one number this room is about: where the wall is tall enough over his head it is as big as a figure in a pane, with its coin. */
-.shop-booth > .purse { position: absolute; z-index: 2; top: 2px; right: 16px; gap: 7px; font: 800 26px/32px var(--font-digits), var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.005em; }
+.shop-booth > .purse { position: absolute; z-index: 2; top: 2px; right: 16px; gap: 7px; font: 800 26px/32px var(--font-lexend), system-ui, sans-serif; letter-spacing: 0.02em; }
 .shop-booth > .purse > b { color: var(--gold-ink); }
 @container (min-height: 300px) {
   .shop-booth > .purse { gap: 9px; font-size: 44px; line-height: 48px; }
@@ -92,7 +92,7 @@
 .tile-thing[data-thing="moon"] path + path { fill: var(--gold-lip); }
 
 /* What it costs: a count of coins, in the face their own coins are counted in, and in ink whether they can reach it or not. */
-.tiles .tile-price { flex: none; justify-content: center; gap: 5px; height: 30px; padding: 0 8px 4px; font: 800 17px/20px var(--font-digits), var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.005em; color: var(--ink); }
+.tiles .tile-price { flex: none; justify-content: center; gap: 5px; height: 30px; padding: 0 8px 4px; font: 800 17px/20px var(--font-lexend), system-ui, sans-serif; letter-spacing: 0.02em; color: var(--ink); }
 .tiles .tile-price > i { width: 17px; height: 17px; }
 /* Their coins do not reach it yet: the coin beside its price is only the place for one, drawn as the places for a day off are over him. The thing is as bright as the others, because it can be tried on. */
 .tiles > .tile[data-far] .tile-price > i :is(circle, path) { fill: none; stroke: var(--ink-3); }

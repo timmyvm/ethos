@@ -24,7 +24,7 @@ import { curly } from "./typeset";
 export const SKILL_STEPS = ["what", "ways", "how"] as const;
 export type SkillStep = (typeof SKILL_STEPS)[number];
 
-/** What he says on each: in a picture of it on the first, and beside what there is to hear or to pick on the others. */
+/** What he says on each. On the first he is in the picture of it; on the others there is only what he says, over what there is to hear or to pick. */
 export function saysOf(skill: TraitId, step: SkillStep): string {
   const t = TRAIT[skill];
   if (step === "what") return `##${skillOf(skill).name}##\n${curly(t.why)}`;

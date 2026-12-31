@@ -17,9 +17,9 @@
  * It is a gate too. It fails when the page throws or says an error, when anything
  * is wider than the phone or the page scrolls, when Record or the key is off the
  * screen, when Stop does not stand exactly where Record did, when Record is not the
- * round orange key or Stop the red one, when he or the clock runs into the words over
- * them, when what stands in a game's room does, when he comes up to cut in under their own picture, and when the sentence of somebody else who used
- * this phone is shown to whoever has it now.
+ * round orange key or Stop the red one, when the clock runs into the words over it, when
+ * what stands in a game's room does, when what he cuts in with is under their own picture,
+ * and when the sentence of somebody else who used this phone is shown to whoever has it now.
  *
  * Video scenes need the pose model: LOOK_POSE_MODEL=<dir with pose_landmarker_lite.task>
  * (scripts/fetch-pose-assets.mjs has its address). Without it they are skipped.
@@ -330,13 +330,13 @@ async function once(name, [w, h], theme, last) {
     const it = await page.evaluate(() => {
       const W = innerWidth, H = innerHeight; const out = []; const box = (q) => { const el = document.querySelector(q); const r = el?.getBoundingClientRect(); return r && r.width ? { top: r.top, bottom: r.bottom, h: r.height } : null; };
       for (const el of document.querySelectorAll("main *")) { const r = el.getBoundingClientRect(); if (r.width > 1 && (r.right > W + 1.5 || r.left < -1.5)) { let p = el.parentElement, cut = false; while (p && p.tagName !== "MAIN") { if (/hidden|auto|scroll|clip/.test(getComputedStyle(p).overflowX)) { cut = true; break; } p = p.parentElement; } if (!cut && !el.closest(".demos,.halo,.wait-words")) out.push(`${el.tagName.toLowerCase()}.${String(el.className?.baseVal ?? el.className).slice(0, 30)} ${Math.round(r.left)}..${Math.round(r.right)}`); } }
-      /* him and the clock are clear of the words over them, and what is at the foot of the line is clear of the words under it */
-      const stage = document.querySelector("main .stage"), tops = stage ? [...stage.querySelectorAll(":scope > .clock:not([data-away]), :scope > .stage-him .d-up")].map((e) => Math.round(e.getBoundingClientRect().top - stage.getBoundingClientRect().top)) : [], room = stage ? { over: Math.min(...tops), has: Math.round(stage.getBoundingClientRect().height) } : null;
+      /* the clock is clear of the words over it */
+      const stage = document.querySelector("main .stage"), tops = stage ? [...stage.querySelectorAll(":scope > .clock")].map((e) => Math.round(e.getBoundingClientRect().top - stage.getBoundingClientRect().top)) : [], room = stage ? { over: Math.min(...tops), has: Math.round(stage.getBoundingClientRect().height) } : null;
       /* less motion makes every colour a transition of 1ms, and a colour read inside one is the colour before it */
       const token = (name) => { const i = document.createElement("i"); i.style.cssText = `transition:none!important;color:var(${name})`; document.body.append(i); const c = getComputedStyle(i).color; i.remove(); return c; };
       const key = document.querySelector("main .rec:not([aria-disabled]):not([aria-busy])"), k = key && getComputedStyle(key), r = key?.getBoundingClientRect();
       const face = key && { is: k.backgroundColor, want: token(key.hasAttribute("data-on") ? "--bad" : "--go"), round: Math.abs(r.width - r.height) < 1 && k.borderTopLeftRadius === "50%", mark: k.color };
-      const his = document.querySelector("main .cut-words, main .stage-him[data-at^=clock]")?.getBoundingClientRect(), them = document.querySelector("main .stage-self[data-shown]")?.getBoundingClientRect();
+      const his = document.querySelector("main .cut-words")?.getBoundingClientRect(), them = document.querySelector("main .stage-self[data-shown]")?.getBoundingClientRect();
       const hidden = !!his && !!them && them.width > 2 && his.right > them.left + 1 && his.left < them.right && his.bottom > them.top + 1 && his.top < them.bottom;
       /* in a room, whatever stands in it is clear of every word over it, and he is when he comes out of the door (his ear is measured, and not the shapes it is cut from) */
       const words = [...document.querySelectorAll("main .says-top :is(.cut-words, .topic > .keeps > span, .tip)")].filter((e) => !e.closest(".invisible") && !e.classList.contains("invisible") && getComputedStyle(e).opacity !== "0" && e.textContent.trim()).flatMap((e) => { const r = document.createRange(); r.selectNodeContents(e); return [...r.getClientRects()]; });

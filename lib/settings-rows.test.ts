@@ -2,6 +2,7 @@ import { createElement, type FunctionComponent } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
+import { Figured, MinuteRings, Setting, SkillRecord, Watch } from "@/components/settings/Practice";
 import * as Rows from "@/components/settings/Rows";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push() {}, prefetch() {} }), usePathname: () => "/settings", useSearchParams: () => new URLSearchParams() }));
@@ -78,16 +79,65 @@ describe("a row", () => {
   });
 });
 
-describe("Settings' pages are lists and nothing else", () => {
+/* What somebody said about their practice, a key each on the front page (components/settings/Practice.tsx). */
+describe("a key with what somebody set", () => {
+  const key = (over: Partial<Parameters<typeof Setting>[0]> = {}) => draw(Setting, { href: "/settings/practice/daily", name: "Each day", says: "1 minute", look: "x", ...over });
+
+  it("is a link, and is called what it is and what it is set to, in one sentence", () => {
+    expect(key()).toMatch(/^<a [^>]*href="\/settings\/practice\/daily"/);
+    expect(key()).toMatch(/aria-label="Each day, 1 minute"/);
+    // The figure is the same words, drawn: nothing on the key says another thing than its name does.
+    expect(key({ children: createElement(Figured, null, "1 minute") }).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()).toBe("Each day 1 minute");
+    expect(draw(Figured, { children: "6 pm" })).toMatch(/<b class="fig">6<\/b>/);
+    expect(draw(Figured, { children: "18" })).toBe('<b class="fig">18</b>');
+    expect(draw(Figured, { children: "Off" })).not.toMatch(/fig/);
+  });
+
+  it("that has not been read yet is dots, and says its name and no more", () => {
+    const html = key({ says: null, children: "1 minute" });
+    expect(html).toMatch(/aria-label="Each day"/);
+    expect(html).toMatch(/skeleton/);
+    expect(html).not.toMatch(/minute/);
+  });
+
+  it("has a picture nobody is told about, and which says nothing that is not known", () => {
+    expect(key({ picture: createElement(MinuteRings, { minutes: 2 }) })).toMatch(/<span class="setting-pic" aria-hidden="true">/);
+    expect(draw(MinuteRings, { minutes: 2 }).match(/data-on=""/g)).toHaveLength(2);
+    // The skill's nine: as many lit as are done, and none drawn at all where nobody has read them, because a record with none on it would be a count.
+    const lit = (done: number | null) => draw(SkillRecord, { skill: "fillers", done }).match(/<circle/g)!.length;
+    expect(lit(2)).toBe(lit(0));
+    expect(lit(null)).toBeLessThan(lit(0) - 8);
+    // With no skill there is a record nobody has begun, and no skill's colour is claimed for it.
+    expect(draw(SkillRecord, { skill: null, done: null })).not.toMatch(/--cut|--dot-/);
+    // Off has no hour on it.
+    expect(draw(Watch, { hour: 18 })).toMatch(/setting-watch-hands/);
+    expect(draw(Watch, { hour: null })).not.toMatch(/setting-watch-hands/);
+  });
+});
+
+describe("Settings' own pages", () => {
   const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(`${dir}/${e.name}`) : e.name.endsWith(".tsx") ? [`${dir}/${e.name}`] : []));
   const mine = [...files("app/settings"), ...files("components/settings")];
 
-  it("cut no name and no value short, and draw no box round a row", () => {
+  it("cut no name and no value short, and have one way of holding a group", () => {
     for (const f of mine) {
       const src = readFileSync(f, "utf8");
       expect(src, f).not.toMatch(/\btruncate\b|line-clamp|text-overflow/);
-      expect(src, f).not.toMatch(/inset-group|group-row|group-head|group-foot|press-row|"card\b/);
+      /* the old boxes round a list; a key cut from white on a booth is `tone="card"`, and no box */
+      expect(src, f).not.toMatch(/inset-group|group-row|group-head|group-foot|press-row|(?<!tone=)"card\b/);
+      /* every list on these pages is held (app/look/settings.css), and it is `Section` that holds it */
+      if (f !== "components/settings/Rows.tsx") expect(src, f).not.toMatch(/<Section(?! held)|data-rows=/);
     }
+  });
+
+  it("are held there and nowhere else: a list anywhere else in the app stands straight on the ground", () => {
+    const held = draw(Rows.Section, { held: true, title: "Feel", children: "Sounds" }), bare = draw(Rows.Section, { title: "Feel", children: "Sounds" });
+    expect(held).toMatch(/<h2 id="[^"]*" class="held-name">Feel<\/h2><div class="held" data-rows="">Sounds<\/div>/);
+    expect(bare).toMatch(/<h2 id="[^"]*" class="go-head">Feel<\/h2><div data-rows="">Sounds<\/div>/);
+    /* a group with no name has no heading made up for it, and a named one is a region by that name */
+    expect(draw(Rows.Section, { held: true, children: "Sounds" })).not.toMatch(/<h2|aria-labelledby/);
+    expect(held).toMatch(/aria-labelledby="/);
+    for (const f of [...files("app"), ...files("components")].filter((f) => !mine.includes(f))) expect(readFileSync(f, "utf8"), f).not.toMatch(/<Section held/);
   });
 
   it("save a choice as it is pressed, and a name as it is left: there is no Save anywhere", () => {

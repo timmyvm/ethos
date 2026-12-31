@@ -72,11 +72,14 @@ export function Leaving({ email, onGone, onOut }: { email: string | null; onGone
   }
 
   return (
-    <Section title="Leaving" look="settings-leaving">
-      <ActionRow label="Sign out" busy={going} onClick={() => void here()} />
-      <ActionRow label="Sign out everywhere" asks onClick={() => setAsking("everywhere")} />
-      {stayed && !asking ? <p role="alert" className="pb-2 text-caption text-pretty text-bad-ink">{stayed}</p> : null}
-      <DeleteAccount onGone={onGone} />
+    <>
+      <Section held title="Leaving" look="settings-leaving">
+        <ActionRow label="Sign out" busy={going} onClick={() => void here()} />
+        <ActionRow label="Sign out everywhere" asks onClick={() => setAsking("everywhere")} />
+        {stayed && !asking ? <p role="alert" className="text-caption text-pretty text-bad-ink">{stayed}</p> : null}
+      </Section>
+      {/* what cannot be taken back stands by itself */}
+      <Section held className="held-apart"><DeleteAccount onGone={onGone} /></Section>
       {asking === "everywhere" ? (
         <Confirm
           title="Sign out everywhere?"
@@ -88,7 +91,7 @@ export function Leaving({ email, onGone, onOut }: { email: string | null; onGone
           onClose={() => { setAsking(null); setStayed(null); }}
         />
       ) : null}
-    </Section>
+    </>
   );
 }
 
@@ -133,8 +136,8 @@ export function DeleteAccount({ onGone, asked = false }: { onGone: (left: Left) 
     <>
       <RedRow look="settings-delete" onPress={() => { setTyped(""); setAsking(true); }}>Delete your account</RedRow>
       {/* the sheet can be put away while the answer is on its way; one that was read on it is not said again here */}
-      {undeleted && !asking ? <p role="alert" className="pb-2 text-caption text-pretty text-bad-ink">{undeleted}</p> : null}
-      {apple ? <p className="go-foot">{APPLE_BILLING.account}</p> : null}
+      {undeleted && !asking ? <p role="alert" className="text-caption text-pretty text-bad-ink">{undeleted}</p> : null}
+      {apple ? <p className="text-caption text-pretty text-ink-2">{APPLE_BILLING.account}</p> : null}
       {asking ? (
         <Confirm
           title="Delete your account?"
@@ -172,9 +175,12 @@ export function DeleteAccount({ onGone, asked = false }: { onGone: (left: Left) 
 
 /**
  * An account the guest login made for this phone (docs/guest-login.md). Nobody can sign in
- * to it again, so signing out of it deletes it, and there is one way out and not three.
+ * to it again, so signing out of it deletes it, and there is one way out and not three. It is
+ * the last row of Privacy and data; and with a `line` it is the whole of the page about the
+ * account, which has nothing else on it: what that line says, and him in front of a room, on
+ * the one key.
  */
-export function GuestLeaving({ children = "Sign out and delete it all" }: { /** what the row is called where it stands */ children?: string }) {
+export function GuestLeaving({ children = "Sign out and delete it all", line }: { /** what it is called where it stands */ children?: string; line?: string }) {
   const known = useAppleBilling();
   const [reading, setReading] = useState(false);
   const [asking, setAsking] = useState<{ bills: boolean } | null>(null);
@@ -185,22 +191,33 @@ export function GuestLeaving({ children = "Sign out and delete it all" }: { /** 
     setReading(false);
     setAsking({ bills });
   }
+  const sure = asking ? (
+    <Confirm
+      title="Delete everything here?"
+      goes="This guest account, and every recording on it. Nobody can sign in to it again."
+      stays={asking.bills ? <KeepsBilling line={APPLE_BILLING.guest} /> : undefined}
+      action="Delete it and sign out"
+      final={NO_UNDO}
+      keep="Stay signed in"
+      onYes={async () => { await signOutGuest(); toSignIn(); }}
+      onClose={() => setAsking(null)}
+    />
+  ) : null;
+  if (line) {
+    return (
+      <>
+        <p className="mt-1 text-body text-pretty text-ink-2">{line}</p>
+        {known ? <p className="mt-2 text-body text-pretty">{APPLE_BILLING.guest}</p> : null}
+        <StandsOn pose="hello"><Key tone="bad" data-look="settings-guest-out" aria-haspopup="dialog" busy={reading} onClick={() => void ask()}>{children}</Key></StandsOn>
+        {sure}
+      </>
+    );
+  }
   return (
     <>
       <RedRow look="settings-guest-out" busy={reading} onPress={() => void ask()}>{children}</RedRow>
-      {known ? <p className="go-foot">{APPLE_BILLING.guest}</p> : null}
-      {asking ? (
-        <Confirm
-          title="Delete everything here?"
-          goes="This guest account, and every recording on it. Nobody can sign in to it again."
-          stays={asking.bills ? <KeepsBilling line={APPLE_BILLING.guest} /> : undefined}
-          action="Delete it and sign out"
-          final={NO_UNDO}
-          keep="Stay signed in"
-          onYes={async () => { await signOutGuest(); toSignIn(); }}
-          onClose={() => setAsking(null)}
-        />
-      ) : null}
+      {known ? <p className="text-caption text-pretty text-ink-2">{APPLE_BILLING.guest}</p> : null}
+      {sure}
     </>
   );
 }

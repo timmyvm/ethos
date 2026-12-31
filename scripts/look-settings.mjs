@@ -83,6 +83,10 @@ export const SCENES = {
   "index-long": { at: "/settings", ...LONG },
   "index-nameless": { at: "/settings", name: null, set: { nameless: true } },
   "index-reminder": { at: "/settings", rings: { perm: "granted", hour: 18, held: true, home: true } },
+  /* nobody has said anything, and their recordings are not here to say it for them */
+  "index-unsaid": { at: "/settings", set: { unsaid: true, goalless: true }, net: [[`${DB}reps**`, "hang"]], early: true },
+  /* two of the longest things there are to say on a key: two minutes, and a skill of eight letters */
+  "index-two": { at: "/settings", set: { "ethos.daily": "2", trailing: true }, net: [[`${DB}reps**`, "none"]] },
   /* an iPhone's Safari, where nothing can ring: there is no row for it */
   "index-tab": { at: "/settings", rings: { tab: true } },
   "index-guest": { at: "/settings", who: "guest" },
@@ -280,7 +284,7 @@ let bad = 0;
 
 async function shoot(name, [w, h], theme, at) {
   const s = SCENES[name];
-  const { hour, unsaid, nameless, ...keys } = s.set ?? {};
+  const { hour, unsaid, nameless, goalless, trailing, ...keys } = s.set ?? {};
   const rings = s.rings;
   const { context, page, said } = await phone(browser, { w, h, theme, set: keys, ua: s.app ? UA : s.iphone ? IPHONE : rings?.inside ? INSTAGRAM : rings && !(rings.perm === "granted" && !rings.home) ? IPHONE : undefined });
   F.resetPlan(s.plan ?? "free");
@@ -291,13 +295,13 @@ async function shoot(name, [w, h], theme, at) {
   await context.route("**/api/push/test", (r) => r.fulfill(F.json({ ok: true })));
   await context.route("**/api/ai-consent", (r) => r.fulfill(F.json({ required: true, consent: !!s.yes, version: 1 })));
   await context.route("http://supabase.local/auth/v1/user**", (r) => (s.who === "unread" ? undefined : r.request().method() === "OPTIONS" ? F.supabaseRoute(r) : r.fulfill(F.json(user))));
-  await context.addInitScript(({ session, hour, unsaid, nameless, unread }) => {
+  await context.addInitScript(({ session, hour, unsaid, nameless, goalless, trailing, unread }) => {
     if (sessionStorage.getItem("look.seeded")) return;
     sessionStorage.setItem("look.seeded", "1");
     for (const k of ["sb-supabase-auth-token", "sb-supabase.local-auth-token"]) localStorage.setItem(k, JSON.stringify(unread ? { ...session, expires_at: 1 } : session));
     if (hour != null) { const p = JSON.parse(localStorage.getItem("ethos.prefs") ?? "{}"); localStorage.setItem("ethos.prefs", JSON.stringify({ ...p, reminderHour: hour })); }
-    if (unsaid || nameless) { const o = JSON.parse(localStorage.getItem("ethos.onboarding")); if (unsaid) o.answers.pains = []; if (nameless) o.answers.name = null; localStorage.setItem("ethos.onboarding", JSON.stringify(o)); }
-  }, { session, hour, unsaid, nameless, unread: s.who === "unread" });
+    if (unsaid || nameless || goalless || trailing) { const o = JSON.parse(localStorage.getItem("ethos.onboarding")); if (unsaid) o.answers.pains = []; if (trailing) { o.answers.pains = ["trailing"]; o.answers.goal = "feet"; } if (goalless) o.answers.goal = null; if (nameless) o.answers.name = null; localStorage.setItem("ethos.onboarding", JSON.stringify(o)); }
+  }, { session, hour, unsaid, nameless, goalless, trailing, unread: s.who === "unread" });
   if (s.name !== undefined) await context.route(`${DB}profiles**`, (r) => (r.request().method() === "GET" ? r.fulfill(F.json(/object/.test(r.request().headers().accept ?? "") ? { ...F.profile, display_name: s.name } : [{ ...F.profile, display_name: s.name }])) : r.fallback()));
   if (rings) await context.addInitScript(browserRings, rings);
   /* a phone whose text is larger: what an iPhone answers the probe with (scripts/check-text-size.mjs) */
@@ -343,12 +347,12 @@ async function shoot(name, [w, h], theme, at) {
   if (s.asleep) await page.route("**/_next/static/chunks/**", (r) => (r.request().resourceType() === "script" ? r.abort() : r.fallback()));
   const file = `${DIR}${OUT}-${name}-${w}x${h}-${theme}.png`;
   try {
-    /* A page has woken up once React holds its first element. Under load the dev server now and then hands over a script cut short, and that page never does: it is opened again. */
+    /* A page has woken up once React holds its first element. Under load the dev server now and then hands over a script cut short, and that page never does; and an address it is making again after an edit is a page that is not there, for as long as that takes. Either is opened again. */
     const awake = () => page.waitForFunction(() => { const m = document.querySelector("main"); return !!m && Object.keys(m).some((k) => k.startsWith("__react")); }, null, { timeout: 9000 }).then(() => true, () => false);
     const there = async () => {
       if (s.early || s.asleep) { await page.goto(`${BASE}${s.at}`, { waitUntil: "domcontentloaded" }); await page.waitForSelector("main", { timeout: 20000 }); }
       else await open(page, s.at, said);
-      return (s.asleep || (await awake())) && !(await page.getByText("This page never said a word").count());
+      return (s.asleep || (await awake())) && !(await page.getByText("This page never said a word").count()) && !(await page.getByRole("heading", { name: "Nothing here", exact: true }).count());
     };
     for (let go = 1; ; go++) {
       if (await there().catch(() => false)) break;

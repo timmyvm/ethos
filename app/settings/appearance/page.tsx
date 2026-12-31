@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { Demos } from "@/components/demos/Demos";
 import { applyMotion } from "@/components/Theme";
-import { InfoRow, PAGE_CLASS, Toggle } from "@/components/settings/Rows";
+import { InfoRow, PAGE_CLASS, Section, Toggle } from "@/components/settings/Rows";
 import { Looks, putOn } from "@/components/settings/Themes";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { Segmented } from "@/components/ui/Segmented";
@@ -31,8 +31,9 @@ const SEEN_MS = 180;
  * Fewer moving things is one switch for two things nobody could be asked to tell
  * apart: nothing travels (lib/prefs.ts reducedMotion), and Demos holds still and the
  * camera is not offered (lib/graphics.ts). It is on by itself after Ethos has
- * closed on this phone, and says so. What it does is Demos, under it: turn it on and
- * he stops, and turned off again he waves.
+ * closed on this phone, and says so. What it does is Demos, under it, in a booth that has
+ * all the room there is: turn it on and he stops, and turned off again he waves. Where
+ * there is not the room for him as large as that, he is not there.
  */
 export default function AppearancePage() {
   const [prefs, setPrefs] = useState<Prefs | null>(null);
@@ -56,14 +57,14 @@ export default function AppearancePage() {
       <ScreenHeader title="Appearance" back={{ href: "/settings", label: "Settings" }} />
 
       <Segmented
-        className="looks mt-4"
+        className="looks mt-3"
         label="Theme"
         options={THEMES}
         value={prefs && prefs.theme}
         onChange={(theme) => { if (theme !== prefs?.theme) putOn(theme, document.querySelector(`[data-theme-of="${theme}"]`), () => update({ theme })); }}
       />
 
-      <div className="mt-6" data-rows="">
+      <Section held className="mt-3">
         {phone?.text === "grows" ? (
           <div ref={large}><Toggle label="Larger text" note="Follows your phone’s text size." on={prefs && prefs.followTextSize} onChange={(v) => { update({ followTextSize: v }); window.setTimeout(() => openAgain(large.current), SEEN_MS); }} /></div>
         ) : phone?.text === "narrow" ? <Toggle label="Larger text" note="This phone is too narrow for bigger words." on={false} disabled onChange={() => {}} /> : null}
@@ -81,8 +82,10 @@ export default function AppearancePage() {
             }}
           />
         )}
+      </Section>
+      <div className="shows" aria-hidden="true">
+        <div className="shows-room booth" data-dark=""><span className="booth-rings" /><span className="shows-him"><Demos pose="hello" size="100%" idle={fewer === false} /></span></div>
       </div>
-      <div className="stand" aria-hidden="true"><Demos pose="hello" size="100%" idle={fewer === false} /></div>
     </main>
   );
 }

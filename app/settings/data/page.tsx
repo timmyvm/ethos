@@ -193,13 +193,13 @@ export default function DataPage() {
     <main className={PAGE_CLASS}>
       <ScreenHeader title="Privacy and data" back={{ href: "/settings", label: "Settings" }} />
 
-      <div className="mt-4">
+      <Section held className="mt-3">
         <LinkRow href="/settings/data/stored" label="What Ethos keeps" />
         <LinkRow href="/privacy?from=settings-data" label="Privacy policy" />
-      </div>
+      </Section>
 
       {/* The yes to the two AI services (plan C4, P2b), and taking it back: the next recording asks again (App Review 5.1.1(ii)). */}
-      <Section title="AI scoring" look="settings-consent">
+      <Section held title="AI scoring" look="settings-consent">
         {!said ? (
           <InfoRow label="OpenAI and Anthropic" value={null} />
         ) : consent.yes ? (
@@ -211,12 +211,15 @@ export default function DataPage() {
         )}
       </Section>
 
-      <Section title="Your data">
+      <Section held title="Your data">
         {native && !shareable ? null : ready ? (
           <KeyRow label="Your file is ready" note={`${ready.name}, ${sizeLabel(ready.size)}`} wrong={file === "unshared" ? "That didn’t open. Try again." : null} said action="Save" done={just ? "Saved" : null} name="Save your file" onClick={() => void shareFile()} />
         ) : (
           <KeyRow label="A copy to keep" note={saved ? <>It’s in your downloads, as <span className="inline-block">{saved}</span></> : "Your words, scores, answers and plan, but not the sound."} said={saved !== null} wrong={file === "unbuilt" ? "Your file didn’t come, so nothing was downloaded." : null} action="Download" or="Try again" done={just ? "Saved" : null} name="Download your data" busy={file === "building"} onClick={() => void exportData()} />
         )}
+      </Section>
+      {/* what cannot be taken back stands by itself */}
+      <Section held className="held-apart">
         {guest ? (
           <RedRow look="settings-wipe" ask={{ title: "Delete everything here?", goes: "What you recorded, what you told me, and every score.", action: "Delete everything", final: NO_UNDO, onYes: everything }}>Delete everything here</RedRow>
         ) : count === 0 && waiting === 0 ? null : (
@@ -236,7 +239,7 @@ export default function DataPage() {
           </RedRow>
         )}
         {/* where the row was, once they are gone */}
-        {wiped ? <p role={wiped.wrong ? "alert" : "status"} className={`pt-1 text-caption text-pretty ${wiped.wrong ? "text-bad-ink" : "text-ink-2"}`}>{wiped.says}</p> : null}
+        {wiped ? <p role={wiped.wrong ? "alert" : "status"} className={`text-caption text-pretty ${wiped.wrong ? "text-bad-ink" : "text-ink-2"}`}>{wiped.says}</p> : null}
         {/* it is known whose it is by the time it is drawn, so it opens asking where that is what they came for */}
         {account?.kind !== "account" ? null : account.guestLogin ? <GuestLeaving>Delete everything here</GuestLeaving> : <DeleteAccount onGone={setGone} asked={came} />}
       </Section>

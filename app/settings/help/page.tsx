@@ -23,16 +23,16 @@ export default function HelpPage() {
     <main className={PAGE_CLASS}>
       <ScreenHeader title="Help" back={{ href: "/settings", label: "Settings" }} />
 
-      <div className="mt-2" data-rows="">
+      <Section held className="mt-3">
         {faqFor(native, reminders).map((f) => <FoldRow key={f.q} label={f.q}>{f.a}</FoldRow>)}
-      </div>
+      </Section>
 
-      <Section title="Still stuck?">
+      <Section held title="Still stuck?">
         <LinkRow href={`mailto:${SUPPORT_EMAIL}`} label="Write to me" value={SUPPORT_EMAIL} external />
         <LinkRow href={problemMailto("Settings, Help")} label="Report a problem" external />
       </Section>
 
-      <Section>
+      <Section held className="held-apart">
         <LinkRow href="/about?from=settings-help" label="What Ethos is" />
         {/* for the few who have one, and nothing at all in the app or for whoever has Premium */}
         <CodeRow />

@@ -13,7 +13,8 @@ import { TapTick } from "@/components/ui/TapTick";
 /**
  * A list, as Ethos draws one (DESIGN.md, section 5). Rows stand straight on the
  * ground: no box, no line between two of them, no picture beside a name. Parts
- * are kept apart by space and a small head.
+ * are kept apart by space and a small head. On Settings' own pages a group of
+ * them is held in one surface (`Section held`), and the rows are the same rows.
  *
  * What is at the right end of a row says what pressing it does, and there are
  * five of those and no more:
@@ -33,13 +34,19 @@ import { TapTick } from "@/components/ui/TapTick";
 /** Every settings page's frame. The tab bar stays: Settings is under You. */
 export const PAGE_CLASS = "px-4 pb-[var(--nav-clear)] pt-7";
 
-/** A part of the page: a small head, its rows, and at most one line of explanation under them. Two parts are 32 apart, 20 of it the head's own. */
-export function Section({ title, footer, children, className = title ? "mt-3" : "mt-8", look }: { title?: string; footer?: ReactNode; children: ReactNode; className?: string; /** a name for a camera */ look?: string }) {
+/**
+ * A part of the page: a small head, its rows, and at most one line of explanation under them. Two parts are 32 apart, 20 of it the head's own.
+ *
+ * `held` is Settings' own way of it (app/look/settings.css): the rows lie on one flat surface with the group's
+ * name over it in ink, and a row under a finger dips from one side of that surface to the other. Everywhere
+ * else a list stands straight on the ground.
+ */
+export function Section({ title, footer, children, held = false, className = held ? "held-part" : title ? "mt-3" : "mt-8", look }: { title?: string; footer?: ReactNode; children: ReactNode; held?: boolean; className?: string; /** a name for a camera */ look?: string }) {
   const id = useId();
   return (
     <section className={className} aria-labelledby={title ? id : undefined} data-look={look}>
-      {title ? <h2 id={id} className="go-head">{title}</h2> : null}
-      <div data-rows="">{children}</div>
+      {title ? <h2 id={id} className={held ? "held-name" : "go-head"}>{title}</h2> : null}
+      <div className={held ? "held" : undefined} data-rows="">{children}</div>
       {footer ? <div className="go-foot">{footer}</div> : null}
     </section>
   );

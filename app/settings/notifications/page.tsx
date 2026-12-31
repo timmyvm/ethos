@@ -8,7 +8,7 @@ import { Tick } from "@/components/press/icons";
 import { Notice } from "@/components/press/Notice";
 import { still } from "@/components/press/still";
 import { HourKeys } from "@/components/settings/Hours";
-import { ActionRow, PAGE_CLASS, Toggle } from "@/components/settings/Rows";
+import { PAGE_CLASS, Section, Toggle } from "@/components/settings/Rows";
 import { ErrorLine } from "@/components/ui/ErrorState";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { StandsOn } from "@/components/ui/StandsOn";
@@ -56,14 +56,15 @@ const DEFAULT_HOUR = 20;
 /**
  * Reminder: one a day, and when. The message is at the top, as it will arrive, so nobody
  * turns on something they have not seen, and under it the switch and what it does in one
- * sentence. None of them moves. What is under the switch is what the switch does: he is
- * asleep with the watch in his arms, and turned on he wakes and gets up, and the hour is
- * the page, between a minus and a plus (components/settings/Hours.tsx). The hand of his
- * watch goes with it.
+ * sentence. None of them moves. What the switch does is in the booth under it, which is
+ * there in both, as big: he is asleep in it with the watch in his arms, and turned on he
+ * wakes and gets up, and the hour comes up beside him, over its minus and its plus
+ * (components/settings/Hours.tsx). The hand of his watch goes with it. The last thing in
+ * it is a small key that sends one now.
  *
  * What the switch says is what is true on this phone. It is on when something will ring (or
  * would, but for quiet hours that have covered the hour since, which the words under the
- * hour say). An hour somebody picked on another phone, or in the first run, that this one has
+ * switch say). An hour somebody picked on another phone, or in the first run, that this one has
  * never been asked about is not on, and pressing the switch asks. One that did not reach the
  * server goes back to off and says so. Where the phone or the browser says no, that is the
  * page, with the way to let it in again. And where nothing could ever ring there is no page:
@@ -124,24 +125,22 @@ function Ringing({ on, busy, failed, prefs, onHour, rings, test }: Shown) {
       {/* its room is there before its words are, and at an hour when nothing would come it says none */}
       <div className="ring-notice">{notice ? <Notice title={notice.title} body={notice.body} when={comes(hour).length ? say(hour) : ""} /> : null}</div>
 
-      <div className="ring-switch">
+      <Section held className="ring-switch">
         <Toggle label="Daily reminder" on={awake ? on : null} busy={busy} onChange={(v) => { off.current = !v; onHour(v ? hour : null); }} />
-        {busy ? <p role="status" className="sr-only">Saving</p> : null}
-      </div>
+        <div className="ring-says">
+          {/* the room for the longest of them is there from the start, or a key would move out from under a thumb that holds it */}
+          {awake ? <div className="ring-longest" aria-hidden="true">{askHours(prefs).map((h) => <p key={h}><AtTheComma>{ringsWords(rings, h, comes(h), say)}</AtTheComma></p>)}</div> : null}
+          {failed ? <ErrorLine onRetry={failed.retry}>{failed.says}</ErrorLine> : <p role="status">{up ? <AtTheComma>{ringsWords(rings, hour, comes(hour), say)}</AtTheComma> : awake ? <AtTheComma>One a day, and only if you haven’t talked.</AtTheComma> : null}</p>}
+        </div>
+      </Section>
+      {busy ? <p role="status" className="sr-only">Saving</p> : null}
 
-      <div className="ring-says">
-        {/* the room for the longest of them is there from the start, or a key would move out from under a thumb that holds it */}
-        {awake ? <div className="ring-longest" aria-hidden="true">{askHours(prefs).map((h) => <p key={h}><AtTheComma>{ringsWords(rings, h, comes(h), say)}</AtTheComma></p>)}</div> : null}
-        {failed ? <ErrorLine onRetry={failed.retry}>{failed.says}</ErrorLine> : <p role="status">{up ? <AtTheComma>{ringsWords(rings, hour, comes(hour), say)}</AtTheComma> : awake ? <AtTheComma>One a day, and only if you haven’t talked.</AtTheComma> : null}</p>}
+      <div className="ring-room booth" data-dark="" data-on={up ? "" : undefined}>
+        <span className="booth-rings" aria-hidden="true" />
+        <span className="ring-wall"><span ref={him} className="ring-him" style={{ "--hour": hour } as CSSProperties}>{awake ? <Demos ref={eyes} pose={up ? "clock" : "snoozing"} size="100%" /> : null}</span></span>
+        {up ? <div className="ring-hour" data-woke={woke ? "" : undefined}><HourKeys hours={askHours(prefs)} value={hour} say={say} onOver={setOver} onHour={(h) => { if (off.current) return; setOver(null); if (h !== prefs.reminderHour) onHour(h); }} onPress={(x, y) => { if (x === null) eyes.current?.look(null); else eyes.current?.look(x, y!); }} /></div> : null}
+        {up && test ? <div className="ring-test" data-woke={woke ? "" : undefined}><span role="status" className="ring-came" data-how={test.how}>{test.how === "sent" ? <Tick size={14} /> : null}{test.says}</span><Key tone="card" size="s" busy={test.busy} onClick={test.send}>Send me one now</Key></div> : null}
       </div>
-
-      {up ? <div className="ring-hour" data-woke={woke ? "" : undefined}><HourKeys hours={askHours(prefs)} value={hour} say={say} onOver={setOver} onHour={(h) => { if (off.current) return; setOver(null); if (h !== prefs.reminderHour) onHour(h); }} onPress={(x, y) => { if (x === null) eyes.current?.look(null); else eyes.current?.look(x, y!); }} /></div> : null}
-
-      <div className="ring-room" data-on={up ? "" : undefined}>
-        <span ref={him} className="ring-him" style={{ "--hour": hour } as CSSProperties}>{awake ? <Demos ref={eyes} pose={up ? "clock" : "snoozing"} size="100%" /> : null}</span>
-      </div>
-      {/* until it is known whether one can be sent, the row's room is kept: he stands on what is under him */}
-      {up && (test || on === null) ? <div className="ring-test min-h-14" data-woke={woke ? "" : undefined}>{test ? <ActionRow label="Send me one now" busy={test.busy} onClick={test.send} trailing={<span role="status" className="ring-came" data-how={test.how}>{test.how === "sent" ? <Tick size={14} /> : null}{test.says}</span>} /> : null}</div> : null}
     </main>
   );
 }
@@ -151,7 +150,7 @@ const WAKES_MS = 420;
 /** And until the hour is there as well. */
 const OUT_MS = 700;
 /**
- * Asleep he has all the room under the switch, and awake what the hour leaves. He goes from the one
+ * Asleep he has the whole of the booth, and awake what the hour leaves. He goes from the one
  * to the other as he changes. `woke`: it was turned on while they looked, so the hour comes up; and
  * once it is up that is over. On a page that opens with it on, all of it is there.
  */

@@ -99,8 +99,8 @@ ok("Working on: the way back stays at the top as the page moves", moved > 20 && 
 await page.setViewportSize({ width: 393, height: 852 });
 await wake(page, "/settings", said, READ);
 await sleep(700);
-const day = line(await page.locator("main .go-row", { hasText: "Each day" }).innerText());
-ok("and the front page says what was picked", /3 minutes$/.test(day), day);
+const daily = page.locator('main a[href="/settings/practice/daily"]'), day = line(await daily.innerText());
+ok("and the front page says what was picked, and is called it", /3 minutes$/.test(day) && (await daily.getAttribute("aria-label")) === "Each day, 3 minutes", day);
 
 /* ------------------------------------------------------------ who they are */
 await wake(page, "/settings/account", said, ".me-name textarea");

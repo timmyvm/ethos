@@ -21,13 +21,15 @@ import { useOnline } from "@/lib/use-online";
 
 /* ------------------------------------------------- their picture, from one page to the other */
 
-/** Where it was on the page they came from, and when. It is on both, so it goes from the one place to the other. */
-let was: { at: DOMRect; when: number } | null = null;
-const leave = (coin: Element | null | undefined) => { if (coin) was = { at: coin.getBoundingClientRect(), when: performance.now() }; };
+/** Where it was on the page they came from, what shape it was cut to there, and when. It is on both, so it goes from the one place to the other. */
+let was: { at: DOMRect; cut: string; when: number } | null = null;
+const cutOf = (coin: Element) => getComputedStyle(coin).borderRadius;
+const leave = (coin: Element | null | undefined) => { if (coin) was = { at: coin.getBoundingClientRect(), cut: cutOf(coin), when: performance.now() }; };
 /** Longer ago than this and the page it was on its way to never came. */
 const WAS_MS = 8000;
+const GOES_MS = 400;
 
-/** Whatever holds their picture on either page: it comes from where it was, and is remembered as the page goes. */
+/** Whatever holds their picture on either page: it comes from where it was, and is remembered as the page goes. On the front page it is a square, to the edges of its key, and on its own a coin, and it turns from the one into the other on the way. */
 function useCarried<T extends HTMLElement>() {
   const holds = useRef<T>(null);
   useLayoutEffect(() => {
@@ -38,23 +40,37 @@ function useCarried<T extends HTMLElement>() {
     if (coin && from && performance.now() - from.when < WAS_MS && !still() && !(drawn && !drawn.own)) {
       const it = coin.closest<HTMLElement>("button") ?? coin;
       /* where it is at rest, and not where it had got to */
-      for (const a of it.getAnimations()) if (a.id === CARRIED) a.cancel();
+      for (const a of [...it.getAnimations(), ...coin.getAnimations()]) if (a.id === CARRIED) a.cancel();
       const to = coin.getBoundingClientRect(), k = from.at.width / to.width;
-      const frames = [{ transformOrigin: "0 0", transform: `translate(${from.at.left - to.left}px, ${from.at.top - to.top}px) scale(${k})` }, { transformOrigin: "0 0", transform: "none" }];
-      const easing = getComputedStyle(document.documentElement).getPropertyValue("--move").trim();
-      if (to.width && from.at.width) try { it.animate(frames, { id: CARRIED, duration: 400, easing }); } catch { it.animate(frames, { id: CARRIED, duration: 400, easing: "ease-out" }); }
+      const goes = (el: HTMLElement, frames: Keyframe[]) => {
+        const easing = getComputedStyle(document.documentElement).getPropertyValue("--move").trim();
+        try { el.animate(frames, { id: CARRIED, duration: GOES_MS, easing }); } catch { el.animate(frames, { id: CARRIED, duration: GOES_MS, easing: "ease-out" }); }
+      };
+      if (to.width && from.at.width) {
+        goes(it, [{ transformOrigin: "0 0", transform: `translate(${from.at.left - to.left}px, ${from.at.top - to.top}px) scale(${k})` }, { transformOrigin: "0 0", transform: "none" }]);
+        /* drawn smaller than it is laid out, a corner of so many pixels is smaller too */
+        const cut = from.cut.replace(/([\d.]+)px/g, (_, px: string) => `${(Number(px) / k).toFixed(1)}px`);
+        if (cut !== cutOf(coin)) goes(coin, [{ borderRadius: cut }, { borderRadius: cutOf(coin) }]);
+      }
     }
     return () => leave(coin);
   }, []);
   return holds;
 }
 
-/* ------------------------------------------------------------------ the first row of Settings */
+/** Its longest word, in letters. A line turns between two words, or after a hyphen, and never inside one, so that is what decides how big they can all be. */
+const longest = (words: string) => Math.max(...words.replace(/-/g, "- ").split(/\s+/).map((w) => w.length));
+
+/* ------------------------------------------------------------------ the first key of Settings */
+
+/** An address of more letters than this takes three lines beside their picture, and is a step smaller for it: all of it is there. */
+const LONG_ADDRESS = 40;
 
 /**
- * Who this is, and the door to the page about them: their picture, what they are called
- * and what they sign in with. Somebody with no account yet has a record with nothing on
- * its label, and it opens the page where they write on it.
+ * Who this is, and the door to the page about them: their picture to the edges of a square of
+ * ink, what they are called and what they sign in with, on one key, as the week's boss is on
+ * Today (components/home/Row.tsx `BossKey`). Somebody with no account yet has a record with
+ * nothing on its label, and it opens the page where they write on it.
  */
 export function Them({ who, account, email, recorded }: { who: TheirName; account: AccountView | undefined; /** what this phone knows of it before the server has said */ email: string | null; /** there is a recording to put a name on */ recorded: boolean }) {
   const nobody = !!account && account.kind !== "account";
@@ -66,11 +82,11 @@ export function Them({ who, account, email, recorded }: { who: TheirName; accoun
   const title = nobody ? "Create an account" : who.name ?? (who.known || who.profile === "failed" ? "Your account" : null);
   const line = nobody ? "So your recording opens anywhere." : account?.guestLogin ? "Guest login" : email ? <Address>{email}</Address> : null;
   return (
-    <Link ref={holds} href={href} className="go-row them" data-look="settings-them" onClick={(e) => { if (second(e)) e.preventDefault(); }}>
-      <PictureCoin picture={nobody ? { kind: "initial", letter: null } : picture.picture} size={56} still />
-      <span className="them-words">
+    <Link ref={holds} href={href} className="choice them" data-look="settings-them" onClick={(e) => { if (second(e)) e.preventDefault(); }}>
+      <span className="them-cover" data-dark=""><PictureCoin picture={nobody ? { kind: "initial", letter: null } : picture.picture} size={92} still /></span>
+      <span className="them-words" style={{ "--w": longest(title ?? "") } as CSSProperties}>
         <b>{title ?? <Skeleton type="" lines={[112]} />}</b>
-        <small>{line ?? <Skeleton type="" lines={[168]} />}</small>
+        <small data-long={email && line && !account?.guestLogin && email.length > LONG_ADDRESS ? "" : undefined}>{line ?? <Skeleton type="" lines={[168]} />}</small>
       </span>
       <Chevron className="flex-none" />
       <Coming />
@@ -103,9 +119,6 @@ export function TheirFace({ who, heading, coin, problem }: { who: TheirName; /**
     </div>
   );
 }
-
-/** Its longest word, in letters. A line turns between two words, or after a hyphen, and never inside one, so that is what decides how big they can all be. */
-const longest = (words: string) => Math.max(...words.replace(/-/g, "- ").split(/\s+/).map((w) => w.length));
 
 function Name({ who, problem }: { who: TheirName; problem?: ReactNode }) {
   const [draft, setDraft] = useState(who.name ?? "");

@@ -6,7 +6,6 @@ import { useAppleSignInHere } from "@/components/AppleButton";
 import { Demos } from "@/components/demos/Demos";
 import { KeyLink } from "@/components/press/Key";
 import { Tick } from "@/components/press/icons";
-import { Stand } from "@/components/press/Stand";
 import { Address } from "@/components/settings/Address";
 import { AllGone, GuestLeaving, Leaving } from "@/components/settings/Leaving";
 import { NewAddress } from "@/components/settings/NewAddress";
@@ -62,13 +61,12 @@ export default function AccountPage() {
     );
   }
 
+  /* One thing can be done here, so it is the page's key, red because it deletes, and he sees them off from in front of a room. */
   if (account?.guestLogin) {
     return (
       <main className={`${PAGE_CLASS} fills-page`}>
         <ScreenHeader title="Guest login" back={BACK} />
-        <p className="mt-1 text-body text-pretty text-ink-2">Nobody can sign in to this account again. So signing out deletes it, and every recording on it.</p>
-        <Stand pose="hello" arrive={false} />
-        <GuestLeaving />
+        <GuestLeaving line="Nobody can sign in to this account again. So signing out deletes it, and every recording on it." />
       </main>
     );
   }
@@ -79,7 +77,7 @@ export default function AccountPage() {
 
       {account?.pendingEmail ? <NewAddress to={account.pendingEmail} sentAt={account.pendingSince} now={account.email} /> : null}
 
-      <Section title="Signing in" look="settings-ways">
+      <Section held title="Signing in" look="settings-ways">
         <LinkRow href="/settings/account/email" label="Email" value={email ? <Address>{email}</Address> : null} />
         <LinkRow href="/settings/account/password" label="Password" value={newPassword ? <span role="status" className="go-new"><Tick size={14} />Changed</span> : account && !account.password ? "Not set" : undefined} />
         <Ways account={account} onLinked={reread} />
@@ -129,7 +127,7 @@ function Ways({ account, onLinked }: { account: ReturnType<typeof useTheirAccoun
     <>
       {account.apple ? <InfoRow label="Apple" value="Linked" /> : appleHere ? <KeyRow label="Apple" action="Link" name="Link Apple" wrong={apple.wrong} busy={apple.busy} onClick={() => void linkApple()} /> : null}
       {account.google ? <InfoRow label="Google" value="Linked" /> : google ? <KeyRow label="Google" action="Link" name="Link Google" wrong={goog.wrong} busy={goog.busy} onClick={() => void link()} /> : null}
-      {!account.google && googleOffered(native) && inside !== null ? <p className="go-foot">{GOOGLE_ELSEWHERE}</p> : null}
+      {!account.google && googleOffered(native) && inside !== null ? <p className="text-caption text-ink-2">{GOOGLE_ELSEWHERE}</p> : null}
     </>
   );
 }

@@ -27,7 +27,6 @@ export default function FocusPage() {
       title="Working on"
       back={{ href: "/settings", label: "Settings" }}
       say={ASKS.pains}
-      pose="listen"
       reply={PAINS.find((p) => p.id === said)?.reply ?? null}
       replies={PAINS.map((p) => p.reply)}
       line={says}

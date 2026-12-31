@@ -14,16 +14,16 @@ export default function StoredPage() {
       <ScreenHeader title="What Ethos keeps" back={{ href: "/settings/data", label: "Privacy and data" }} />
       <p className="mt-1 text-body text-pretty text-ink-2">Until you delete it or your account.<span className="block">Nothing is sold.</span></p>
 
-      <div className="mt-4" data-rows="">
+      <Section held className="mt-4">
         {KEPT.map((k) => (
           <FoldRow key={k.label} label={k.label} says={k.says}>
             {/* one that holds a single thing has its name over it already */}
             {k.holds.length === 1 ? <p className="kept">{k.holds[0].note}</p> : <dl className="kept">{k.holds.map((h) => <div key={h.label}><dt>{h.label}</dt><dd>{h.note}</dd></div>)}</dl>}
           </FoldRow>
         ))}
-      </div>
+      </Section>
 
-      <Section>
+      <Section held className="held-apart">
         <LinkRow href="/privacy?from=settings-stored" label="Privacy policy" />
       </Section>
     </main>

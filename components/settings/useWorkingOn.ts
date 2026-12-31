@@ -4,8 +4,9 @@ import { useEffect, useLayoutEffect, useState } from "react";
 import { fetchRepSpine, fetchReps, heldSpine, type RepSpine } from "@/lib/client-data";
 import { heldGrooves, weakestOf } from "@/lib/kept-grooves";
 import { readOnboarding, type PainId } from "@/lib/answers";
-import { isOnRecord, lifeOf } from "@/lib/life";
+import { isOnRecord, isWhole, lifeOf } from "@/lib/life";
 import { focusOf } from "@/lib/next-practice";
+import { BAND } from "@/lib/record";
 import { workingLine } from "@/lib/working-on";
 import type { TraitId } from "@/content/traits";
 
@@ -16,6 +17,8 @@ interface WorkingOn {
   focus: TraitId | null;
   /** the skill their record is on. Null until their recordings are known. */
   on: TraitId | null;
+  /** and how many of its nine they have recorded, as the lessons count them (components/lessons/LessonsSheet.tsx). Null until then as well: none is a number, and nobody has counted. */
+  done: number | null;
   /** what that comes to, in full (lib/working-on.ts) */
   says: string;
 }
@@ -45,5 +48,5 @@ export function useWorkingOn(): WorkingOn & { ready: boolean; /** there is somet
   }, []);
   const focus = focusOf(said ? [said] : null);
   const life = rows && lifeOf(rows.spine, { focus, weakest: rows.weakest });
-  return { said: said ?? null, focus, on: life && life.next.skill, says: workingLine(focus, life), ready: said !== undefined, recorded: !!rows?.spine.some(isOnRecord), repick };
+  return { said: said ?? null, focus, on: life && life.next.skill, done: life && (isWhole(life) ? BAND : life.skills[life.next.skill]), says: workingLine(focus, life), ready: said !== undefined, recorded: !!rows?.spine.some(isOnRecord), repick };
 }

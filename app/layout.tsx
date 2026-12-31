@@ -42,6 +42,7 @@ import "./look/you.css";
 import "./look/shop.css";
 import "./look/lessons.css";
 import "./look/say.css";
+import "./look/settings.css";
 
 /*
  * The face — Lexend (DECISIONS #557, Timothy's pick from ten set on the

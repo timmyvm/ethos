@@ -12,8 +12,9 @@ const SETTLES_MS = 600;
 
 /**
  * An hour, picked with two round keys: a press is an hour, and held down they go by. The
- * hour is the big thing between the two, and it goes round to the next as a drum does. At
- * the first hour and the last there is no further to go, and that key is flat.
+ * hour is the big thing over the two, or between them where there is no height for that, and
+ * it goes round to the next as a drum does. It stands on a booth, so the keys are cut from
+ * white. At the first hour and the last there is no further to go, and that key is flat.
  *
  * It was fifteen dots a thumb went along, and a thumb covered four of them.
  *
@@ -78,7 +79,7 @@ export function HourKeys({ hours, value, say, onOver, onHour, onPress }: { hours
 
   const all = hours.includes(value) ? hours : [...hours, value].sort((a, b) => a - b);
   const Way = (way: 1 | -1, name: string, on: boolean) => (
-    <button type="button" className="key hour-key" data-tone="plain" aria-label={name} aria-disabled={on ? undefined : true} data-no={on ? undefined : ""} data-why={on ? undefined : ""} data-look={way > 0 ? "hour-later" : "hour-earlier"} onPointerDown={down(way)} onPointerUp={up} onPointerCancel={up} onLostPointerCapture={up} onClick={click(way)}>
+    <button type="button" className="key hour-key" data-tone="card" aria-label={name} aria-disabled={on ? undefined : true} data-no={on ? undefined : ""} data-why={on ? undefined : ""} data-look={way > 0 ? "hour-later" : "hour-earlier"} onPointerDown={down(way)} onPointerUp={up} onPointerCancel={up} onLostPointerCapture={up} onClick={click(way)}>
       <svg viewBox="0 0 28 28" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" aria-hidden="true"><path d={way > 0 ? "M14 4v20M4 14h20" : "M4 14h20"} /></svg>
       {on ? <TapTick moment="detent" /> : null}
     </button>
@@ -94,8 +95,14 @@ export function HourKeys({ hours, value, say, onOver, onHour, onPress }: { hours
   );
 }
 
-/** "8 pm", with the 8 as big as the page has room for: a phone that says 20 has nothing after it. */
+/** A number and what comes after it, apart: "8 pm", "1 minute", and a phone that says 20 has nothing after it. Words with no number in front have none (`n` null). */
+export function splitHour(said: string): { n: string | null; unit: string } {
+  const [, n, unit] = said.match(/^(\d+)\s*(\D*)$/) ?? [null, null, ""];
+  return { n: n ?? null, unit: (unit ?? "").trim() };
+}
+
+/** "8 pm", with the 8 as big as the page has room for. */
 function Said({ children }: { children: string }) {
-  const [, n, half] = children.match(/^(\d+)\s*(\D*)$/) ?? [null, children, ""];
-  return <>{n}{half ? <small>{half}</small> : null}</>;
+  const { n, unit } = splitHour(children);
+  return <>{n ?? children}{unit ? <small>{unit}</small> : null}</>;
 }

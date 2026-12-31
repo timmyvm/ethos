@@ -26,11 +26,13 @@ describe("the score and the line under it", () => {
   });
   it("says a best first, with the one it passed where that is known", () => {
     expect(plain(scoreView({ ...base, usual: 656, best: { past: 660 } }).under)).toBe("Your best score yet, past 660");
-    expect(scoreView({ ...base, usual: 656, best: { past: 660 } }).tone).toBe("up");
+    expect(scoreView({ ...base, usual: 656, best: { past: 660 } }).tone).toBe("best");
     expect(scoreView({ ...base, best: { past: null } }).under).toBe("Your best score yet");
   });
   it("says a boss is beaten in gold, in words, and what the last one was where he is not", () => {
-    expect(scoreView({ ...base, usual: 640, best: { past: 640 }, boss: { last: 610, beaten: true } })).toMatchObject({ under: "All points covered", tone: "won", more: null });
+    expect(scoreView({ ...base, usual: 640, best: { past: 640 }, boss: { last: 610, beaten: true, all: true } })).toMatchObject({ under: "All points covered", tone: "won", more: null });
+    /* by a score over the last one, with a point missed, it is that and not the other (31 Dec, #989) */
+    expect(scoreView({ ...base, usual: 640, boss: { last: 610, beaten: true } })).toMatchObject({ under: "Won on score", tone: "won", more: null });
     for (const last of [678, 640]) expect(scoreView({ ...base, boss: { last } })).toMatchObject({ under: `Your last boss score was ${last}`, tone: null });
     expect(plain(scoreView({ ...base, boss: { last: null } }).under)).toBe("Your first boss score, out of 1000");
     /* nobody knows what the last one was: so nothing is said about it */
@@ -43,7 +45,8 @@ describe("the score and the line under it", () => {
     /* it stands beside the record, in half a page: it breaks after its comma and nowhere else */
     expect(scoreView(that).under.split(" ")).toHaveLength(2);
     expect(scoreView({ ...that, best: { past: null } })).toMatchObject({ earned: "Your best yet", tone: null });
-    expect(scoreView({ ...that, best: { past: null }, boss: { last: undefined, beaten: true } }).earned).toBe("All points covered");
+    expect(scoreView({ ...that, best: { past: null }, boss: { last: undefined, beaten: true, all: true } }).earned).toBe("All points covered");
+    expect(scoreView({ ...that, best: { past: null }, boss: { last: undefined, beaten: true, all: false } }).earned).toBe("Won on score");
     expect(scoreView(that).earned).toBeNull();
   });
   it("says where the mic went, under the score", () => {
@@ -89,6 +92,16 @@ describe("what was counted", () => {
     expect(second("range")).toMatchObject({ value: "62%", label: "different words", ink: "violet" });
     expect(second("pace", { wpm: 190 }).means).toBe("a lot to keep up with");
   });
+  /* "145 words a minute" stood under a pane that said 145, and "3 clean pauses" under one that said 3 (31 Dec, #989) */
+  it("is on the page once: what a pane has already is not said again under it, and what none has is", () => {
+    const of = (trait: Parameters<typeof scoreView>[0]["trait"], o = {}) => scoreView({ ...base, trait, ...o });
+    expect(of("fillers").cards.map((c) => [c.name, c.value, c.unit, c.means])).toEqual([["Pace", "145", "a minute", "easy to follow"], ["Pausing", "0", "clean pauses", "stop where a sentence ends"]]);
+    for (const trait of ["fillers", "pace", "pause"] as const) expect(of(trait).apart, trait).toBeNull();
+    for (const trait of ["repairs", "range"] as const) expect(of(trait).apart, trait).toEqual(of(trait).fact);
+    /* yesterday's one thing is always answered, whatever it was about */
+    const fact = answerFact({ kind: "fast", word: null, now: 150, before: 190, held: true });
+    expect(of("fillers", { fact }).apart).toEqual(fact);
+  });
   it("is the answer to yesterday’s cue on the day there is one", () => {
     const fact = answerFact({ kind: "filler", word: "like", now: 4, before: 9, held: true });
     expect(scoreView({ ...base, fact }).fact).toEqual({ value: "4", label: "“like”", means: "down from 9", ink: "pink" });
@@ -106,7 +119,7 @@ describe("after words the support line came up for", () => {
   const heavy = { ...base, plain: true, kept: "This one still counts for today." };
   it("is the score and what it is: nothing earned, nothing held against anything, nothing counted at them", () => {
     const all = scoreView({ ...heavy, usual: 600, best: { past: 640 }, boss: { last: 500, beaten: true }, lost: "The mic went at 0:34.", better: { title: "Steadier", line: "74 to 80 out of 100" } });
-    expect(all).toEqual({ stars: 0, goals: starGoals(62), rest: null, big: { kind: "score", value: 665 }, under: "Your score, out\u00a0of\u00a01000", tone: null, more: null, earned: null, ums: null, better: null, fact: null, cards: [], told: "Your score, 665 of 1000." });
+    expect(all).toEqual({ stars: 0, goals: starGoals(62), rest: null, big: { kind: "score", value: 665 }, under: "Your score, out\u00a0of\u00a01000", tone: null, more: null, earned: null, ums: null, better: null, fact: null, apart: null, cards: [], told: "Your score, 665 of 1000." });
   });
   it("where there is none, says that it is kept, and never how much more to say or what a score would cost", () => {
     for (const why of [{ scorable: false }, { capped: true }, {}]) {

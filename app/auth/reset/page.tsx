@@ -6,7 +6,7 @@ import { NewPasswordField, PASSWORD_HELP, passwordWants } from "@/components/New
 import { AuthPage } from "@/components/auth/AuthPage";
 import { ItsYours } from "@/components/auth/ItsYours";
 import { Landed, waysOn } from "@/components/auth/Landed";
-import { Signed, useTheirs } from "@/components/auth/Made";
+import { useTheirs } from "@/components/auth/Made";
 import { Sentences } from "@/components/auth/Sentences";
 import { Key } from "@/components/press/Key";
 import { Address } from "@/components/settings/Address";
@@ -45,12 +45,13 @@ export default function ResetPage() {
 /** How long the words wait for what they made, so that nothing changes over a field somebody has begun to type in. */
 const READ_CAP_MS = 1500;
 
-/** Until the link is read the page does not know which screen it is, so its words are on their way: "Pick a new password" swapped out under a cursor is worse than a wait. What both of them have is there: the field, the key that saves it, down, and the way out. */
+/** Until the link is read the page does not know which screen it is, so its words are on their way: "Pick a new password" swapped out under a cursor is worse than a wait. What both of them have is there: the field, the booth with a record of dots in it, because the one that comes may be the one they have just made, the key that saves it, down, and the way out. */
 function Checking() {
   const router = useRouter();
   return (
     <AuthPage
       busy
+      reading
       title={<SkeletonRegion label="Checking your link"><Skeleton type="under" lines={["76%"]} /></SkeletonRegion>}
       line={<Skeleton type="tip" lines={["58%"]} />}
       onBack={() => router.push("/")}
@@ -133,7 +134,7 @@ function ResetScreen() {
       <Landed
         title="Password saved"
         line={outside ? "Sign in to the app with it. Your recordings are exactly where you left them." : "Your recordings are exactly where you left them."}
-        pose="pleased"
+        pose="celebrate"
         {...waysOn(outside, onward)}
       />
     );
@@ -160,7 +161,7 @@ function ResetScreen() {
         : theirs ? `It opens ${called(theirs).your} wherever you sign\u00a0in.` : "It opens your account wherever you sign\u00a0in."}
       onBack={() => router.push("/")}
       onSubmit={submit}
-      stands={theirs ? <Signed theirs={theirs} /> : undefined}
+      theirs={theirs}
       foot={<Key type="submit" wants={passwordWants(password, who?.email ?? "")} disabled={passwordState(password, who?.email ?? "") !== "good"} busy={busy}>Save it</Key>}
     >
       {/* The account this password belongs to, for the password manager that saves it (auth-7). */}

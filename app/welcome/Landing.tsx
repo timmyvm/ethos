@@ -24,7 +24,7 @@ export function Landing({ onStart, going = false, account = false, been = false 
       {/* the name stands on the booth, in the booth's ink; on a computer it is over it, on the page (app/look/front.css) */}
       <div className="landing-top" data-dark=""><Wordmark size="var(--name, min(24px, 3.9cqh))" color="var(--name-ink, var(--ink))" /></div>
       <Opening>Speaking practice that counts your ums.</Opening>
-      {/* what else it counts, and what was counted in the sentence over it: only the landing's, because About goes on to say the rest, and the page after this one says what comes next */}
+      {/* what else it counts, and what was counted in the sentence over it: only the landing's, because About goes on to say the rest, and the page after this one says what comes next. All of it is there from the first frame, and only the count goes on */}
       <div className="landing-more">
         <p className="landing-line">It counts your pauses and your pace too.</p>
         <Counted />

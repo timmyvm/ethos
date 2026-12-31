@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AuthPage, HIS } from "@/components/auth/AuthPage";
+import type { Theirs } from "@/components/auth/Made";
 import { Sentences } from "@/components/auth/Sentences";
 import { Demos } from "@/components/demos/Demos";
 import { Key, KeyLink } from "@/components/press/Key";
@@ -31,9 +32,11 @@ const NO_SIGNAL_MS = 2000;
  * forgotten password, a server that says "too soon" is telling whoever asks that the
  * address has an account.
  */
-export function Inbox({ to, onFix, said = "", children, note, asked, onAgain, went, onward, thenSignIn = false, inside = false, onBack }: {
+export function Inbox({ to, theirs, onFix, said = "", children, note, asked, onAgain, went, onward, thenSignIn = false, inside = false, onBack }: {
   /** the address it went to */
   to: string;
+  /** what a guest has made here, and the letter is about: it is in sight for as long as they wait */
+  theirs?: Theirs | null;
   /** back to the field it was typed in */
   onFix: () => void;
   /** what is so about that address, said straight after it, where it is not only that a letter went to it */
@@ -96,6 +99,7 @@ export function Inbox({ to, onFix, said = "", children, note, asked, onAgain, we
         <span role={answer?.wrong ? "alert" : "status"} className={`mt-2 block text-caption ${answer?.wrong ? "text-bad-ink" : ""}`}><Sentences>{curly(words)}</Sentences></span>
       </>}
       onBack={onBack}
+      theirs={theirs}
       /* he drops in once more, with the new one, for each that goes */
       stands={<Demos key={times} pose="letter" size={HIS} arrive />}
       foot={<>

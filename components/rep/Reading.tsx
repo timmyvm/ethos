@@ -16,7 +16,6 @@ import { useAsking } from "@/components/AiConsentGate";
 import { leaveTitle } from "@/components/press/carry";
 import { Wait } from "@/components/rep/Wait";
 import { Confirm } from "@/components/ui/Confirm";
-import { UNPLUGGED } from "@/components/ui/ErrorState";
 import { ladder } from "@/lib/rep-outbox";
 import { waitTitle } from "@/lib/rep-screen";
 import { keptTitle, LET_IT_GO, MY_END, NOT_THROUGH } from "@/lib/take-outcome";
@@ -106,8 +105,7 @@ export function Reading({ title: called, levels, seconds, from = null, boss = fa
         seconds={seconds}
         from={from}
         cuts={cuts}
-        pose={failing ? UNPLUGGED : boss ? "focused" : "listen"}
-        listens={!failing}
+        safe={failing}
         under={asking}
         onLeave={onLeave && (() => (held ? onLeave() : setLeaving(true)))}
         leaveLabel={leaveLabel}

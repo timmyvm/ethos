@@ -7,10 +7,13 @@
  * for (lib/life.ts), and a full one goes gold. A finger can turn it, as on Today.
  *
  * It stands in a booth, the one it stands in on Today, in the very same place: this page is what
- * Today becomes, so going home nothing moves (scripts/check-carry.mjs).
+ * Today becomes, so going home nothing moves (scripts/check-carry.mjs). Here the booth goes on up to
+ * the top of the page, as the sleeve of a record does, and what was won is on it. He is not on the page
+ * (`shy`): behind a record he is a head no bigger than a sticker, and he has just been on the one before.
  *
- * Its label says how many there are. Where what was won has a picture of its own (a badge, a
- * game's last level, a lesson) the label turns over, and that is the other side of it.
+ * Its label says how many are on it of how many it holds, in the words Today's has as one is cut. Where
+ * what was won has a picture of its own (a badge, a game's last level, a lesson) the label turns over,
+ * and that is the other side of it.
  *
  * Nobody waits for it: the way on is up from the first frame. An ordinary recording has no such
  * page, and its groove is cut on Today.
@@ -95,7 +98,7 @@ export function Groove({ go, under = null, ...as }: {
     <>
       {/* the words are in their place before they are said, so the record never moves when they come. It is where it is on Today, which is what this becomes (app/globals.css, .over-record). */}
       <div data-groove="" className="over-record flex flex-col" style={{ padding: `${TOP} var(--gutter) 0` }}>
-        <div ref={line} className="over-words flex-1">
+        <div ref={line} className="over-words flex-1" data-dark="">
           <div key={cut ? "in" : "out"} className={cut ? "rise" : ""} aria-hidden={!cut || undefined} style={{ visibility: cut ? undefined : "hidden" }}>
             <h1 ref={head} tabIndex={-1} className="under" style={{ outline: "none" }}>{curly(note.title)}</h1>
             <p className="tip" style={{ marginTop: 6, textWrap: "balance" }}>{curly(note.line)}</p>
@@ -106,10 +109,10 @@ export function Groove({ go, under = null, ...as }: {
       {/* the booth Today's record stands in, in the same place: going home, nothing moves (app/look/result.css, app/look/today.css) */}
       <div className="rc-deck booth" data-dark="" data-gap-stage="">
         <span className="booth-rings" aria-hidden="true" />
-        <Disc grooves={grooves} gold={golds} cutting from={line} turns={cut} label={`Your record, with recording ${recordings} on it`} onCut={isOn}>
+        <Disc shy grooves={grooves} gold={golds} cutting from={line} turns={cut} label={`Your record, with recording ${recordings} on it`} onCut={isOn}>
           {/* a `b`, straight on the label: it goes along to Today with the record and is what the label there turns over from (components/press/carry.ts) */}
           <b className="cut-label" data-over={over && other ? "" : undefined}>
-            <span className="cut-count"><span className="figures-fixed">{recordings}</span><small>recording{recordings === 1 ? "" : "s"}</small></span>
+            <span className="cut-count"><span className="figures-fixed">{grooves.length}</span><small>of {PER_RECORD}</small></span>
             {other ? <Other of={other} /> : null}
           </b>
         </Disc>

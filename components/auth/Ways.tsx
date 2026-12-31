@@ -51,7 +51,8 @@ export function Ways({ apple, google, showGoogle, email = null, first = "apple",
 /**
  * The grey line under the title of a page or a sheet with the ways in on it, or, in that very
  * place and in red, why the last one that was pressed did not work. The room for it is there
- * from the start, so when one is refused nothing on the page moves.
+ * from the start, so when one is refused nothing on the page moves. (An account's page on a phone
+ * keeps none: the booth under the words gives it up as it is needed, app/look/front.css.)
  */
 export function WaysLine({ children, wrong }: { children: string; wrong: string | null }) {
   return (

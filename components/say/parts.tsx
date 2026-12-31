@@ -27,8 +27,9 @@ export function Sentence({ gap, show }: { gap: Gap; show: "read" | "blank" | "to
   /* what stands right up against one of them stays with it when a line turns */
   const held = (i: number, of: number, inside: ReactNode) => (i === 0 && gap.lead) || (i === of - 1 && gap.tail) ? <span className="whitespace-nowrap">{i === 0 ? gap.lead : null}{inside}{i === of - 1 ? gap.tail : null}</span> : inside;
   const words = gap.words.map((w, i) => <Fragment key={i}>{i ? " " : null}{held(i, gap.words.length, word(w))}</Fragment>);
+  /* how many letters there are and how many in the longest word: a phrase that stands by itself is set as big as both let it be (app/look/say.css) */
   return (
-    <p className="say-sentence" data-size={sizeOf(gap)} data-show={show} data-say-sentence="" style={{ "--n": k } as CSSProperties}>
+    <p className="say-sentence" data-size={sizeOf(gap)} data-show={show} data-say-sentence="" style={{ "--n": k, "--long": Math.max(...gap.words.map((w) => w.length)) } as CSSProperties}>
       <span className="sr-only">{wholeOf(gap)}</span>
       <span aria-hidden="true">{gap.before}{words}{gap.after}</span>
     </p>

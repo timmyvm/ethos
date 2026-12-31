@@ -10,10 +10,7 @@ import { curly } from "./typeset";
 /** What he asks: the order of things, and no clock (#486). */
 export const BOSS_RULE = "Read it. Then say all of it from memory.";
 
-/** Over the key, before anybody has started: that there is one go, on a plan that has one, because somebody lost theirs thinking there was a spare; and what beats him, which is all of his points, or a score over the last boss's where there has been one. */
-export const beatsHim = (of: number, { last, once }: { last: number | null | undefined; once: boolean }): string[] => [...(once ? ["One go a week."] : []), `Say all ${of} points from memory.`, ...(typeof last === "number" ? [`So does a score over ${last}.`] : [])];
-
-/** In its place once the day's scores are had, because nobody can check his points then. It used to be said after they had learnt all of them by heart. He is there until the end of the week, and that is up to them. */
+/** Over the key, in the place of what it takes (lib/games-menu.ts bossTakes), once the day's scores are had, because nobody can check his points then. It used to be said after they had learnt all of them by heart. He is there until the end of the week, and that is up to them. */
 export const noCheck = (now: Date): string[] => [`You’ve had today’s ${DAILY_GRANT} scores, so I can’t check your points.`, now.getDay() === 0 ? "It closes at midnight." : "It’s here till Sunday."];
 /** and what the key says then: it is a white one, and it is still there */
 export const READ_ANYWAY = "Read it anyway";
@@ -38,10 +35,10 @@ export const LEFT_OUT = "You left out";
 /** His points in the order they are told once it is over, by their places: what they left out, and then the ones they had. */
 export const leftOutFirst = (points: readonly { covered: boolean }[]): { missed: number[]; had: number[] } => ({ missed: points.flatMap((p, i) => (p.covered ? [] : [i])), had: points.flatMap((p, i) => (p.covered ? [i] : [])) });
 
-/** Under the verdict: how many, and where their score won it, that. Nobody is told how far under anything they were, nor what would have done it: what they left out is right under this. */
+/** Under the verdict: how many, and where their score won it, that. Nobody is told how far under anything they were, nor what would have done it: what they left out is right under this. And where nobody could check the points nothing is said of them: "every point was there" stood under "I couldn’t check your points" (31 Dec, #989). */
 export function wentLine(p: { covered: number | null; of: number; index: number | null; /** the last boss's score: null on a first */ last: number | null | undefined; beaten: boolean }): string {
   const { covered, of, index, last, beaten } = p;
-  if (covered === null) return index === null ? "What you said is kept." : beaten ? `Your ${index} counts, and every point was there.` : `Your ${index} counts.`;
+  if (covered === null) return index === null ? "What you said is kept." : beaten && typeof last === "number" ? `Your ${index} counts, and beats last time’s ${last}.` : `Your ${index} counts.`;
   const points = covered === of ? `All ${of} points` : covered ? `${covered} of ${of} points` : `None of the ${of} points`;
   return beaten && covered < of ? `${points}, and ${index} beats last time’s ${last}` : points;
 }

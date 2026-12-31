@@ -2,7 +2,7 @@
 
 /**
  * "How long will you talk each day?", and what each answer comes to in three months: the
- * records of it. A minute is a groove and forty five grooves are a record (lib/record.ts),
+ * records of it, in their booth. A minute is a groove and forty five grooves are a record (lib/record.ts),
  * so one minute a day is two records, and three are six. The one in front is the one that
  * is on, whole, with how many minutes that is on its label; the full ones behind it are
  * gold. It is a picture and not a promise about anybody: what is on it is a minute like any
@@ -20,6 +20,7 @@ import { useEffect, useRef, type CSSProperties } from "react";
 import { FullRecord } from "@/components/auth/FullRecord";
 import { RollNumber } from "@/components/premium/RollNumber";
 import { still } from "@/components/press/still";
+import { Wordmark } from "@/components/press/Wordmark";
 import type { TraitId } from "@/content/traits";
 import type { Daily } from "@/lib/daily-goal";
 import { haptic } from "@/lib/haptics";
@@ -59,7 +60,8 @@ function Records({ minutes, skill, now }: { minutes: Daily | null; skill: TraitI
     return () => ticks.forEach((t) => window.clearTimeout(t));
   }, [gold]);
   return (
-    <div className="records-room" data-gap-stage="">
+    <div className="records-room booth" data-dark="" data-gap-stage="">
+      <span className="booth-rings" aria-hidden="true" />
       <div className="records" style={{ "--gold": gold } as CSSProperties} role="img" aria-label={all ? `${all} minutes ${by}` : "A record"}>
         {Array.from({ length: MOST }, (_, i) => {
           const k = MOST - i;
@@ -69,7 +71,7 @@ function Records({ minutes, skill, now }: { minutes: Daily | null; skill: TraitI
         })}
         <span className="record-front">
           <FullRecord skill={skill} />
-          <span className="record-label">{all ? <><b><RollNumber text={String(all)} value={all} /></b><span>minutes<br />{by}</span></> : null}</span>
+          <span className="record-label">{all ? <><b><RollNumber text={String(all)} value={all} /></b><span>minutes<br />{by}</span></> : <Wordmark size="calc(var(--u) * 27)" color="var(--paper-ink)" />}</span>
         </span>
       </div>
     </div>

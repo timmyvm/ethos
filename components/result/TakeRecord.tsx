@@ -2,19 +2,20 @@
 
 /**
  * One recording as a record of its own, and it plays. The deck is lit, so it is the key:
- * press it and the needle swings over, drops, crackles and it is them. One turn is the whole
- * recording, so a white mark comes under the needle as they hear the um, and a finger that
- * turns it goes through it. Press again and the needle lifts and it runs down.
+ * press it and the needle drops, crackles and it is them. One turn is the whole recording,
+ * so a white mark comes under the needle as they hear the um, and a finger that turns it
+ * goes through it. Press again and the needle lifts and it runs down.
  *
  * Where no sound was kept the deck is grey and flat and the label is paper: it is a picture,
  * and it says so under it. One whose sound is only out of reach says that, and can be tried again.
  *
  * The groove is the one it is on their big record (lib/record.ts): a gap is a pause, a white
  * mark is an um, its colour is the skill it was for. It is laid the way a record is, against the
- * way it turns.
+ * way it turns. From 28 to 31 December there was none on it: a grey disc that went round and
+ * nobody could see it go, and a name that counted white marks there were not (#989).
  */
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { still } from "@/components/press/still";
 import { useAlong, type Playable } from "@/components/press/Player";
 import { useTurn } from "@/components/record/use-turn";
@@ -22,22 +23,16 @@ import type { TakeAudio } from "@/components/TakeAudio";
 import { ErrorLine } from "@/components/ui/ErrorState";
 import { TapTick } from "@/components/ui/TapTick";
 import { clock } from "@/lib/glance";
-import { type Groove } from "@/lib/record";
+import { CUT, pressedFor } from "@/lib/groove";
+import { bars, type Groove } from "@/lib/record";
 import { playBlips } from "@/lib/sound";
 
-/** where the needle meets the record, in degrees from the right, and where it hangs from, on a grid of 400 */
+/** where the needle meets the record, in degrees from the right */
 const NEEDLE = -30;
-const PIVOT = [388, 30] as const;
 /** the middle of the groove, how wide it is, and the label inside it */
 const RING = 153;
 const WIDE = 50;
 const LABEL = 116;
-const point = (r: number, deg: number) => [200 + r * Math.cos((deg * Math.PI) / 180), 200 + r * Math.sin((deg * Math.PI) / 180)] as const;
-const [X, Y] = point(RING, NEEDLE);
-const ARM = Math.hypot(X - PIVOT[0], Y - PIVOT[1]);
-const ON = (Math.atan2(Y - PIVOT[1], X - PIVOT[0]) * 180) / Math.PI;
-/** clear of the record, over the edge of the deck */
-const OFF = 82;
 
 const SWING_MS = 160;
 const CRACKLE_MS = 120;
@@ -71,6 +66,9 @@ export function TakeRecord({ take, link, sound, groove, seconds, no = 0, waits =
 }) {
   const { on, coming } = sound;
   const lit = take.playable;
+  const [vinyl, ghost] = pressedFor(no);
+  const cut = CUT[groove.hue];
+  const drawn = useMemo(() => bars(groove, RING, WIDE, NEEDLE), [groove]);
 
   const disc = useRef<HTMLButtonElement>(null);
   const far = useRef<HTMLSpanElement>(null);
@@ -121,10 +119,15 @@ export function TakeRecord({ take, link, sound, groove, seconds, no = 0, waits =
     <>
       <span className="rc-spin">
         <svg viewBox="0 0 400 400" aria-hidden="true" fill="none" strokeLinecap="round">
-          <circle cx="200" cy="200" r="184" fill="var(--well)" stroke="var(--edge)" strokeWidth="4" />
-          {[72, 108, 148, 112, 84].map((h, i) => <rect key={i} x={118 + i * 36} y={200 - h / 2} width="16" height={h} rx="8" fill="var(--ink-2)" />)}
+          <circle cx="200" cy="200" r="184" fill={vinyl} />
+          {[RING + WIDE / 2 + 3, RING - WIDE / 2 - 3].map((r) => <circle key={r} cx="200" cy="200" r={r} stroke={ghost} strokeWidth="1.6" />)}
+          <g transform={`translate(200 200) rotate(${NEEDLE}) scale(1 -1) rotate(${-NEEDLE}) translate(-200 -200)`}>
+            <path d={drawn.quiet} stroke={cut} strokeWidth="4.4" /><path d={drawn.talk} stroke={cut} strokeWidth="6" /><path d={drawn.ums} stroke="#fff" strokeWidth="6.4" />
+          </g>
         </svg>
       </span>
+      {/* the needle, as it is on every line of theirs that plays: a stroke across the place that is sounding, while it sounds */}
+      <svg className="tr-needle" viewBox="0 0 400 400" aria-hidden="true"><rect x={200 + RING - WIDE / 2 - 2} y="195.500" width={WIDE + 2} height="9" rx="4.500" fill="#fff" stroke={vinyl} strokeWidth="9" paintOrder="stroke" transform={`rotate(${NEEDLE} 200 200)`} /></svg>
       <span className="tr-label" style={{ "--label": `${(LABEL / 200) * 100}%` } as CSSProperties}>
         {!lit ? null : coming ? <span className="dots" aria-hidden="true"><i /><i /><i /></span> : <Mark on={on || starts} />}
         <span ref={far} className="figures-fixed">{clock(seconds)}</span>

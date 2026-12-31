@@ -66,9 +66,12 @@ export interface ResultView {
   day?: string;
 }
 
+/** Every one of the boss's points was in it. */
+const everyPoint = (r: ResultView, topic: ColdTopic | null): boolean => { if (!r.accuracy || !topic) return false; const { covered, of } = fightOf({ checked: r.accuracy, truth: topic.told, words: r.words }); return covered === of; };
+
 /** What it came to, in the words of the screen it arrived on (lib/score-view.ts). */
 const cameTo = (r: ResultView, p: { best: boolean; beaten: boolean; topic: ColdTopic | null; plain: boolean }): ScoreView =>
-  scoreView({ metrics: r.metrics, scorable: r.scorable !== false, index: r.ethosIndex, last: r.previousIndex, best: p.best ? { past: null } : null, boss: p.topic ? { last: undefined, beaten: p.beaten } : null, trait: "fillers", capped: r.capped ? (r.day === "today" || !r.day ? true : "then") : false, plain: p.plain, kept: p.plain ? KEPT_LINE : null, day: r.day });
+  scoreView({ metrics: r.metrics, scorable: r.scorable !== false, index: r.ethosIndex, last: r.previousIndex, best: p.best ? { past: null } : null, boss: p.topic ? { last: undefined, beaten: p.beaten, all: everyPoint(r, p.topic) } : null, trait: "fillers", capped: r.capped ? (r.day === "today" || !r.day ? true : "then") : false, plain: p.plain, kept: p.plain ? KEPT_LINE : null, day: r.day });
 
 /**
  * The top of it, in a booth: the score in its dial, with its stars over it and what it is under it,
@@ -80,7 +83,7 @@ const cameTo = (r: ResultView, p: { best: boolean; beaten: boolean; topic: ColdT
 export function Came({ result, topic = null, best = false, beaten = false, plain = false, waits = false, record, again = null }: { result: ResultView; topic?: ColdTopic | null; best?: boolean; beaten?: boolean; plain?: boolean; waits?: boolean; record: ReactNode; /** the same one again, where it was too short to score */ again?: ReactNode }) {
   const view = cameTo(result, { best, beaten, topic, plain });
   const { big } = view;
-  const short = result.scorable === false && !plain, stars = big.kind === "stars" ? 24 : 20;
+  const short = result.scorable === false && !plain, stars = big.kind === "stars" ? 36 : 24;
   return (
     <div className="take-booth booth" data-dark="">
       <div className="take-top" data-came="">
@@ -138,7 +141,8 @@ export function RepResult({ result, take, link, groove: cut, no, topic = null, b
   const heavy = useMemo(() => needsSupport(result.transcript), [result.transcript]);
   const [support, setSupport] = useState(true);
   const sound = useTakeSound(take, seconds);
-  const groove = useMemo(() => cut ?? grooveFor({ id: result.repId ?? "now", created_at: "", lesson_id: "", duration_s: seconds, fillers: metrics.fillers, pauses: metrics.pauses }), [cut, result, metrics, seconds]);
+  /* after words like those its ums are not marked on it: nobody counts them back */
+  const groove = useMemo(() => { const g = cut ?? grooveFor({ id: result.repId ?? "now", created_at: "", lesson_id: "", duration_s: seconds, fillers: metrics.fillers, pauses: metrics.pauses }); return heavy ? { ...g, nicks: [] } : g; }, [cut, result, metrics, seconds, heavy]);
 
   /* what was started twice: marked in their words, and quoted in its row */
   const restarts = useMemo(() => (heavy ? [] : restartsSaid(result.words, result.transcript, result.restartRules)), [result, heavy]);

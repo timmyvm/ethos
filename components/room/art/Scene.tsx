@@ -7,9 +7,9 @@ import s from "./room.module.css";
  * what you see. The same light as on him, from the top left.
  */
 
-const WALL = "#5b4d86";
-const FRAME = "#463a6b";
-const SHADE = "#3a305b";
+const WALL = "#5a45a0";
+const FRAME = "#443380";
+const SHADE = "#38296b";
 
 /** The wall, and the window in it: the end of the day, in four panes. */
 export function Wall() {
@@ -32,7 +32,7 @@ export function Door({ open }: { open: boolean }) {
       <path d="M704 1000V452Q704 436 720 436H934Q950 436 950 452V1000Z" fill={FRAME} />
       <path d="M728 1000V468Q728 460 736 460H926V1000Z" fill="#f7c98b" />
       <g className={s.move} style={{ transform: open ? "scaleX(0.34)" : "none", transformOrigin: "930px 700px" }}>
-        <path d="M728 1000V468Q728 460 736 460H930V1000Z" fill="#524579" />
+        <path d="M728 1000V468Q728 460 736 460H930V1000Z" fill="#503e8f" />
         <path d="M756 494H902V690H756ZM756 720H902V1000H756Z" fill={FRAME} />
         <circle cx="750" cy="744" r="12" fill="#b58a55" />
       </g>
@@ -44,9 +44,9 @@ export function Door({ open }: { open: boolean }) {
 export function Desk() {
   return (
     <svg viewBox={VIEW_BOX} aria-hidden="true" focusable="false">
-      <rect x="-400" y={DESK_EDGE} width="1700" height="800" fill="#3d2f50" />
-      <rect x="-400" y={DESK_EDGE} width="1700" height="12" fill="#5d4a75" />
-      <rect x="-400" y={DESK_EDGE + 430} width="1700" height="400" fill="#33273f" />
+      <rect x="-400" y={DESK_EDGE} width="1700" height="800" fill="#392a5e" />
+      <rect x="-400" y={DESK_EDGE} width="1700" height="12" fill="#5c4791" />
+      <rect x="-400" y={DESK_EDGE + 430} width="1700" height="400" fill="#2e214c" />
     </svg>
   );
 }

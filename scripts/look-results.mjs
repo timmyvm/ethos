@@ -52,7 +52,8 @@ function bossSaid(id, text, points, wrong = [], over = {}) {
   const { truth } = topicOf(id);
   const covered = points.flatMap((p, i) => (p ? [i] : []));
   return {
-    path: `/rep?boss=${id}`, lesson: `boss:${id}`, mode: "boss", topic: topicOf(id), covered: covered.length, wrong,
+    /* there is no "like" in any of these, and the first of theirs without one is a badge: so there is a page about its record, whoever won the fight */
+    wins: true, path: `/rep?boss=${id}`, lesson: `boss:${id}`, mode: "boss", topic: topicOf(id), covered: covered.length, wrong,
     body: { ...took({ durationS: Math.round(t), wpm: 138, fillerCount: fillers.length, fillers }, { mode: "boss", transcript: text, words, accuracy: { score: Math.max(0, Math.round((covered.length / truth.length) * 100) - 18 * wrong.filter((w) => !w.hedged).length - 6 * wrong.filter((w) => w.hedged).length), coverage: Math.round((covered.length / truth.length) * 100) / 100, covered, missed: truth.filter((_, i) => !covered.includes(i)), confidentlyWrong: wrong.filter((w) => !w.hedged).length, claims: [...points.flatMap((p, i) => (typeof p === "string" ? [{ quote: p, verdict: "supported", hedged: false, why: "It is in the notes.", point: i }] : [])), ...wrong.map((w) => ({ verdict: "contradicted", hedged: false, point: 1, ...w }))] } }), ...over },
   };
 }
@@ -73,8 +74,9 @@ function saying(text, { stop = 1.1, wpm = 142, tier1 = {} } = {}) {
 /* a day ago, with nothing in it to count: whatever a clean one wins is won already */
 const ONE = F.lifeRows(12).at(-1);
 const CLEAN = { ...ONE, id: "life-clean", client_id: "look-life-clean", filler_count: 0, fillers: [], dimensions: { ...ONE.dimensions, anchors: { ...ONE.dimensions?.anchors, restartCount: 0 } }, pauses: Array.from({ length: 9 }, (_, i) => ({ t: 4 + i * 6, len: 1.6, kind: "pre", verdict: "landing" })) };
-const PAUSING = { rows: F.lifeRows(9), path: "/rep?lesson=the-landing&q=1&back=%2Flessons%2Fthe-landing", lesson: "lesson:the-landing:1", lastKey: "Practice 2 of 3" };
-const PACING = { rows: F.lifeRows(9), path: "/rep?lesson=room-to-land&q=1&back=%2Flessons%2Froom-to-land", lesson: "lesson:room-to-land:1", lastKey: "Practice 2 of 3" };
+/* what they say in these has no "like" in it either, which wins them the badge for that */
+const PAUSING = { wins: true, rows: F.lifeRows(9), path: "/rep?lesson=the-landing&q=1&back=%2Flessons%2Fthe-landing", lesson: "lesson:the-landing:1", lastKey: "Practice 2 of 3" };
+const PACING = { wins: true, rows: F.lifeRows(9), path: "/rep?lesson=room-to-land&q=1&back=%2Flessons%2Froom-to-land", lesson: "lesson:room-to-land:1", lastKey: "Practice 2 of 3" };
 const MARKET = "The part of the city I love most is (1.6) the market on a Saturday. You can get breakfast there for three dollars and nobody minds at all. I go every single week with my brother.";
 const WOODS = "So Bretton Woods was a conference in 1944, um, in New Hampshire, with forty four allied countries. The idea was to stop what happened after the first war. They fixed the exchange rates, and every currency was pegged to gold, I think. And, um, that is where the IMF came from, and the World Bank as well. It worked for about twenty five years, um, and trade grew a lot. Then it fell apart in the thirties. So the part I would remember is that everybody trusted the dollar, and the dollar was the money the world used.";
 const GOLD = { quote: "every currency was pegged to gold", hedged: true, why: "They were pegged to the dollar, and only the dollar to gold." };
@@ -115,7 +117,7 @@ const WALKS = {
   "boss-lost": { ...bossSaid("el-nino", NINO, [NINO_POINTS[0], null, null, NINO_POINTS[3], null], [], { ethosIndex: 602 }), rows: LAST_BOSS(621) },
   "boss-none": { ...bossSaid("gps", "I read about satellites, um, and there are a lot of them up there, and my phone talks to them somehow. I do not really remember how that works, um, but it is in the car and it is in my phone and it is very useful when you are lost.", [null, null, null, null, null], [], { ethosIndex: 480 }), rows: LAST_BOSS(621) },
   "boss-wrong": { ...bossSaid("bretton-woods", WOODS, ["a conference in 1944, um, in New Hampshire, with forty four allied countries", null, "that is where the IMF came from, and the World Bank as well", null], [GOLD, { quote: "Then it fell apart in the thirties", why: "It ended in 1971, when Nixon stopped changing dollars for gold." }]), rows: LAST_BOSS(700) },
-  "boss-short": { ...bossSaid("el-nino", "It is, um, about the sea getting warm.", [null, null, null, null, null], []), body: { ...TOO_SHORT, mode: "boss" } },
+  "boss-short": { ...bossSaid("el-nino", "It is, um, about the sea getting warm.", [null, null, null, null, null], []), wins: false, body: { ...TOO_SHORT, mode: "boss" } },
   "boss-unchecked": { ...bossSaid("el-nino", NINO, [null, null, null, null, null], [], { accuracy: null }), rows: LAST_BOSS(621), unchecked: true, won: true },
   "boss-older": { ...bossSaid("gps", NINO, [true, true, null, true, true]), rows: LAST_BOSS(700) },
   game: { path: "/rep?game=qa&level=1", lesson: "game:qa:q1", body: { ...A, round: HELD, xp: 10, xpMultiplier: 1 } },
@@ -291,6 +293,8 @@ const READ = () => {
   };
 };
 const ASKS = ["name", "save", "reminder", "since"];
+/** How the week's boss ended, in the one set of words there is for it (lib/games-menu.ts bossCameTo): beaten by all of his points, or by a score over the last one. */
+const cameTo = (s) => (s.won ? (!s.unchecked && s.covered === s.topic.truth.length ? "All points covered" : "Won on score") : "Some points were missed");
 
 async function walk(name, { w, h, theme, at }) {
   const s = WALKS[name];
@@ -354,8 +358,9 @@ async function walk(name, { w, h, theme, at }) {
       hold(is.keys.every((k) => k.fits), `${step}: the words of a key do not fit on it in one line (${is.keys.filter((k) => !k.fits).map((k) => k.says).join(", ")})`);
       if (step === "round" && s.topic) {
         const { truth } = s.topic, { how, title, counts, dots, stood } = is.round, plain = (x) => x.replace(/[^\p{L}\p{N} ]/gu, "").replace(/\s+/g, " ").trim();
-        hold(how === (s.won ? "won" : "lost") && title === (s.unchecked ? "I couldn’t check your points this time" : s.won ? "All points covered" : "Some points were missed"), `the boss ends on “${title}” (${how})`);
-        hold(dots === truth.length && stood === (s.unchecked ? 0 : s.covered), `${stood} of ${dots} dots standing for ${s.covered} of ${truth.length}`);
+        hold(how === (s.won ? "won" : "lost") && title === (s.unchecked ? "I couldn’t check your points this time" : cameTo(s)), `the boss ends on “${title}” (${how})`);
+        /* and where nobody could check them there are no points on the page to stand up (lib/boss-fight.ts) */
+        hold(s.unchecked ? !dots && !stood : dots === truth.length && stood === s.covered, `${stood} of ${dots} dots standing for ${s.covered} of ${truth.length}`);
         if (!s.unchecked) {
           const quotes = new Map(body.accuracy.claims.filter((c) => c.verdict === "supported").map((c) => [c.point, c.quote]));
           hold(counts.toLowerCase().startsWith(s.covered === truth.length ? `all ${truth.length} points` : s.covered ? `${s.covered} of ${truth.length} points` : `none of the ${truth.length} points`), `under it “${counts}”`);
@@ -369,7 +374,7 @@ async function walk(name, { w, h, theme, at }) {
       /* and after a round he has nothing more to say, unless they said a phrase they had saved */
       if (step === "heard" && (s.say || body.round)) hold(is.line === "You said it", `a phrase they had saved is met with “${is.line}”`);
       if (step === "groove" && s.topic) hold(is.gold === !!s.won, `its groove is ${is.gold ? "gold" : "not gold"}`);
-      if (step === "score" && s.topic && body.scorable !== false) hold((is.under === "All points covered") === !!s.won, `under the number: “${is.under}”`);
+      if (step === "score" && s.topic && body.scorable !== false) hold(s.won ? is.under === cameTo(s) : !/^(All points|Won on)/.test(is.under), `under the number: “${is.under}”`);
       if (step === "score") {
         const scored = body.scorable !== false, quiet = name === "support"; const m = body.metrics;
         hold(is.stars === (scored && !quiet ? m.stars : 0) && is.met === is.stars, `${is.stars} stars lit and ${is.met} goals met, of ${m.stars}`);

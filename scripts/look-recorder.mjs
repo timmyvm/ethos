@@ -131,7 +131,7 @@ const SCENES = {
   "ready-think": { at: LESSON, think: true },
   "think": { at: LESSON, think: true, does: async (p) => { await p.click(THINK); await sleep(1400); } },
   "think-long": { at: "/rep?topic=t4", think: true, does: async (p) => { await p.click(THINK); await sleep(1400); } },
-  "think-over": { at: LESSON, think: true, does: async (p) => { await p.click(THINK); await p.waitForFunction(() => /Whenever/.test(document.querySelector("main .tip:not(.invisible *)")?.closest("main")?.textContent ?? ""), null, { timeout: 45000 }); await sleep(700); } },
+  "think-over": { at: LESSON, think: true, does: async (p) => { await p.click(THINK); await p.waitForFunction(() => [...document.querySelectorAll("main .says-top .tip")].some((e) => !e.closest(".invisible") && /Whenever/.test(e.textContent)), null, { timeout: 45000 }); await sleep(700); } },
   "think-live": { at: LESSON, think: true, does: async (p) => { await p.click(THINK); await sleep(2400); await rec(p, 2600); } },
   "live": { at: LESSON, does: (p) => rec(p, 3400) },
   "live-tip": { at: LESSON, does: async (p) => { await rec(p); await to(p, 19); } },
@@ -320,6 +320,8 @@ async function once(name, [w, h], theme, last) {
     for (let i = 0; ; i++) {
       try { await open(page, s.at, said); if (!s.asleep) await page.waitForSelector(s.first ?? RECORD, { timeout: 25000 }); break; } catch (e) { if (i === 4) throw e; said.length = 0; await answering("/rep"); }
     }
+    /* The first frame is rows of dots until the page wakes (`Blank`), and a server that is compiling takes longer over that than `open` waits. It has woken now, or was never meant to. */
+    for (let i = said.length; i--; ) if (/still loading/.test(said[i])) said.splice(i, 1);
     if (s.offline) await context.setOffline(true);
     await sleep(s.asleep ? 400 : 1300);
     const before = await page.evaluate(() => { const r = document.querySelector("main .rec")?.getBoundingClientRect(); return r ? r.top - (document.querySelector("main .rec[aria-disabled]") ? 0 : 0) : null; });

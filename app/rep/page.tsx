@@ -13,21 +13,22 @@ import type { DemosHandle } from "@/components/demos/Demos";
 import { comeFrom, crossTo, isCrossing, leaveAt, leaveCopy } from "@/components/press/carry";
 import { byKeys } from "@/components/press/engine";
 import { still } from "@/components/press/still";
-import { Flow, FlowBar } from "@/components/press/Flow";
+import { Flow, FlowBar, TOP } from "@/components/press/Flow";
+import { CloseIcon } from "@/components/press/icons";
 import { Player, useRecording } from "@/components/press/Player";
 import { hushFloor } from "@/components/press/playing";
 import { CameraKey } from "@/components/rep/CameraKey";
 import { Kept } from "@/components/rep/Kept";
 import { LeaveSheet } from "@/components/rep/LeaveSheet";
 import { LevelKey, LevelSheet } from "@/components/rep/LevelKey";
-import { RecordKey, Topic, UnderKey } from "@/components/rep/Minute";
+import { inWhole, RecordKey, Topic, TopicComes, UnderKey } from "@/components/rep/Minute";
 import { Reading } from "@/components/rep/Reading";
 import { SelfView } from "@/components/rep/SelfView";
 import { Booth, himIn, Room, type RoomSet } from "@/components/rep/Room";
 import { Stage, STEPS } from "@/components/rep/Stage";
 import { Think } from "@/components/rep/Think";
 import { lieDown, pen, reached } from "@/components/rep/voice";
-import { Warmup } from "@/components/rep/Warmup";
+import { shapeOf, Warmup } from "@/components/rep/Warmup";
 import { StreakMoment } from "@/components/StreakMoment";
 import { SupportSheet } from "@/components/SupportSheet";
 import { longestEarlierRun, momentShownOn, streakMoment, type StreakMomentView } from "@/lib/streak-moment";
@@ -265,16 +266,16 @@ function RepDoor() {
   return useBrowser() ? <RepScreen /> : <Blank />;
 }
 
-/** The recorder before it knows what it is for: the booth with the key down in it and a line nobody has said, and everything where a topic of the usual length will leave it, so nothing jumps as it wakes. How long they will be asked for is not known yet, so no clock says. */
+/** The recorder before it knows what it is for: the way out, rows of dots where a topic of the usual length will stand, and under them the booth, with the key down in it and a line nobody has said, so nothing jumps as it wakes. How long they will be asked for is not known yet, so no clock says. The cross is a link: nothing here can hear a press before the page has woken. */
 function Blank() {
   const row = useRef<HTMLDivElement>(null);
   return (
-    <Flow>
-      <FlowBar />
-      <Topic tip=" " room={["The most overrated piece of advice you have been given"]} tipRoom={["Close your mouth between sentences."]}>{" "}</Topic>
+    <Flow aria-busy="true">
+      <FlowBar><Link href="/" aria-label="Back to Today" className="ico" style={{ position: "absolute", left: "var(--gutter)", top: TOP }}><CloseIcon /></Link></FlowBar>
+      <TopicComes />
       <Booth className="rec-booth" rings>
         <Stage at="middle" pose="waiting" line={row} seconds={0} end={60} short showHim={false} />
-        <RecordKey state="off" over={null} minute={{ seconds: 0, of: 60 }} />
+        <RecordKey state="off" minute={{ seconds: 0, of: 60 }} />
       </Booth>
       <UnderKey />
     </Flow>
@@ -2296,7 +2297,7 @@ function RepScreen() {
   useEffect(() => {
     if (takeState.current.at === "gone") {
       takeState.current = { ...TAKE_START, go: takeState.current.go };
-      lieDown(rowEl.current);
+      if (rowEl.current?.dataset.live !== undefined) lieDown(rowEl.current);
       setPhase((p) => (p === "recording" ? "idle" : p));
     }
     return () => { happens("left"); };
@@ -2446,17 +2447,17 @@ function RepScreen() {
   /* A question kept back until Record (Interview, levels 2 and 3), and a topic
      that goes when they start (no notes): the condition is the whole point, so
      the place it stood says where it is. */
-  const topicNow = live && config.hidePrompt ? "From memory now" : !live && config.revealOnRecord ? "The question comes when you press Talk" : ask.topic;
+  const topics = { before: config.revealOnRecord ? "The question comes when you press Talk" : ask.topic, during: config.hidePrompt ? "From memory now" : ask.topic };
+  const topicNow = live ? topics.during : topics.before;
 
   /* A tip yields to Demos: from a second before he may cut in until his line is gone (F1). On somebody's very first there are none but the last: they were told to just talk. */
   const cutPlan = live ? (recRef.current?.cutPlan ?? []) : [];
-  const tipNow =
-    live && !yieldsToCutIn(seconds, cutPlan)
-      ? liveTipAt(seconds, goal, video, liveTipsFor({ game: game?.id, tips: first ? [] : config.tips }))
-      : null;
+  const tactics = liveTipsFor({ game: game?.id, tips: first ? [] : config.tips });
+  const tipNow = live && !yieldsToCutIn(seconds, cutPlan) ? liveTipAt(seconds, goal, video, tactics) : null;
   /* in a room it is the room that says it, and nothing stands under the question while they talk */
+  const goesOn = first ? FIRST_LIVE : config.kind === "boss" ? (config.tips[0] ?? ask.tip) : ask.tip;
   const tip = live && game ? "" : live
-    ? liveSays({ seconds, goal, cap: config.maxSeconds, tip: tipNow, line: config.kind === "boss" ? (config.tips[0] ?? ask.tip) : ask.tip })
+    ? liveSays({ seconds, goal, cap: config.maxSeconds, tip: tipNow, line: goesOn })
     : ask.also || ask.tip;
 
   /* Today's scored recordings, on a plan read as free: from the last reply for
@@ -2531,11 +2532,25 @@ function RepScreen() {
   const thinking = phase === "frame", thinks = thinking && frameLeft > 0;
   const offersThink = mayThink && !first && !game && !live && !opening && !thinking && !warming;
   const things = warmCue ? [ask.tip, ...config.tips.slice(0, 2)] : config.tips.slice(0, 3);
+  /* what they should know before they press. In a room it is said over the key, and in the booth under the clock. Nothing is while they talk. */
+  const note = {
+    kind: live ? undefined : warming ? "none" : over.kind,
+    over: live || warming ? "" : over.privacy ? <><span className="whole">{over.text}</span> <Link href="/privacy" className="text-link">Privacy</Link></> : over.text,
+  };
   /* What the last one came to, or what this one will not come to: where the advice is, and there is never both. */
-  const notThis = live || opening || thinking ? null : newsBefore({ left, game: !!game, boss: config.kind === "boss" });
+  const spent = newsBefore({ left, game: !!game, boss: config.kind === "boss" });
+  const notThis = live || opening || thinking ? null : spent;
+  /*
+   * Everything that will stand over the booth, before they talk and while they do, whichever of the two it is now: so it is as
+   * tall on both sides of Talk, and the clock they are looking at as they start to speak is where it was. What a round does
+   * not say while they talk keeps its room all the same.
+   */
+  const atRest = first ? FIRST_ASK : ask.also || ask.tip;
+  const before = { topic: topics.before, tips: [atRest, ...(spent ? [spent] : [])] };
+  const during = { topic: topics.during, tips: game ? [atRest] : [...tipRooms(goesOn, goal, config.maxSeconds), ...tactics.filter((t) => t.video === undefined || t.video === video).map((t) => liveSays({ seconds: 0, goal, cap: config.maxSeconds, tip: t.text, line: goesOn }))] };
   const news = live ? null
-    : about ? <p data-news="last"><b className="font-semibold text-ink">{about.title}.</b> {about.line}{mail ? <>{" "}<a href={mail.href} className="text-link whitespace-nowrap">{mail.label}</a></> : null}</p>
-    : notThis ? <p data-news="spent">{notThis}</p> : null;
+    : about ? <p data-news="last"><b className="whole font-semibold text-ink">{about.title}.</b> {inWhole(about.line, true)}{mail ? <>{" "}<a href={mail.href} className="text-link whitespace-nowrap">{mail.label}</a></> : null}</p>
+    : notThis ? <p data-news="spent">{inWhole(notThis)}</p> : null;
 
   const reading = phase === "analyzing" || finding;
   /*
@@ -2590,9 +2605,9 @@ function RepScreen() {
                 boss={!!config.topic}
                 long={config.topic ? longTopic(config.topic.title) : undefined}
                 quiet={topicNow !== ask.topic}
-                /* Whatever else could stand in either place keeps its room, so nothing under them moves when it does. */
-                room={[ask.topic]}
-                tipRoom={thinking ? undefined : tipRooms(ask.also || ask.tip, goal, config.maxSeconds)}
+                /* Whatever else will stand here keeps its room, so nothing under it moves when it does. Half a minute to think is as tall as its own words: the three things to do are under them. */
+                stands={thinking ? [{ topic: topics.before, tips: [THINK_SAYS, THOUGHT_SAYS] }] : [before, during]}
+                held={live || !!opening}
                 cutRoom={room && config.cutIns.length > 0 ? game?.cutInLines : undefined}
                 cut={cutIn}
                 onTalk={setTalking}
@@ -2602,23 +2617,22 @@ function RepScreen() {
             )}
             {thinking ? <Think things={things} /> : null}
             {/* Everything that is not a game is said in the booth: the clock, the line, and the key with the time they were asked for round it. Its fill is what stays when the rest of this screen goes (`roomEl`, as a game's room is). */}
-            <Booth on={!game} ref={roomEl} className="rec-booth" rings>
+            <Booth on={!game} ref={roomEl} className={warmCue && warmupGone ? "rec-booth rec-comes" : "rec-booth"} rings>
               <Stage
                 /* With the camera on their own picture has his place, and he comes up beside it to cut in. */
                 at={!live ? ((lostOne && audioUrl) || thinks ? "end" : "middle") : !video ? "end" : cutIn ? "clock" : "off"}
                 big={live && !!cutIn}
-                room={thinking ? "think" : ""}
                 think={thinking ? { left: frameLeft, of: FRAME_SECONDS } : null}
                 pose={cutIn ? "speak" : thinks ? "think" : config.kind === "boss" ? "focused" : live ? "listen" : lostOne ? "think" : "waiting"}
                 talking={!!cutIn && talking}
                 him={him}
                 showHim={false}
                 asks={game ? null : goal}
+                {...(game ? null : note)}
                 line={rowEl}
                 live={live}
                 seconds={live ? seconds : 0}
                 end={live ? Math.max(goal, seconds) : goal}
-                goal={prize ? goal : null}
                 mark={game?.id === "interview" && config.maxSeconds > INTERVIEW_WINDOW[0] ? INTERVIEW_WINDOW[0] : null}
                 late={live && config.maxSeconds - seconds <= LATE_S}
                 cuts={live ? firedCutIns(cutPlan).map((c) => c.at) : []}
@@ -2626,7 +2640,8 @@ function RepScreen() {
                 selfShown={live && video}
                 says={live && video ? slipSays(ring) : null}
                 bare={!!room}
-                short={!!warming || (!live && !!lostOne && !!audioUrl)}
+                short={!!warming}
+                shape={warming ? shapeOf(warming) : null}
                 lift={!live && lostOne && audioUrl ? lostUnder : undefined}
               >
                 {!live && lostOne && audioUrl ? <Lost url={audioUrl} seconds={seconds} name={lostOne.title} levels={lostWave} /> : null}
@@ -2635,11 +2650,11 @@ function RepScreen() {
                 keyRef={keyEl}
                 state={live ? "live" : opening ? "opening" : "ready"}
                 says={warming ? "Said it" : null}
-                kind={live ? undefined : warming ? "none" : over.kind}
-                over={live || warming ? "" : over.privacy ? <>{over.text} <Link href="/privacy" className="text-link">Privacy</Link></> : over.text}
+                {...(game ? note : null)}
                 onRecord={warming ? () => { saidIt(); him.current?.beat("nod"); } : press}
                 onStop={() => happens("stop")}
-                minute={game ? null : { seconds: live ? seconds : 0, of: goal, prize }}
+                /* round "Said it" there is no time to gauge */
+                minute={game || warming ? null : { seconds: live ? seconds : 0, of: goal, prize }}
                 /* Only where Video can be had (#431): on an iPhone and with Lite
                    graphics every take is Voice (#412). */
                 beside={!live && !opening && !first && !warming && poseReady === true

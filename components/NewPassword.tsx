@@ -19,8 +19,9 @@ export function passwordWants(password: string, email = ""): string {
  * link opens and Settings share it.
  *
  *  - Closure: the field's own line draws itself round it as the password grows, in
- *    ink, and is one whole shape at the length rule. Then it is done, so it is green, and under it the rule is ticked off:
- *    "That'll do." No "weak" and no "strong".
+ *    ink, and is one whole shape at the length rule. Then it is done: the line is as heavy as the one round an answer
+ *    that is chosen, and under it the rule is ticked off: "That'll do." No "weak", no "strong", and no green, which is
+ *    for what went up.
  *  - Reward early, punish late: it grows from the first letter; "too short" is
  *    never said while anybody is typing. The key says how many letters are left.
  *  - Inline validation: a password everyone tries first is said at once, in red,

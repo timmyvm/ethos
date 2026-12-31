@@ -13,6 +13,7 @@ import { Fragment, useLayoutEffect, useRef, type CSSProperties, type MouseEvent,
 import { Mic } from "@/components/press/brand";
 import { Bubble } from "@/components/press/Bubble";
 import { Key } from "@/components/press/Key";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { TapTick } from "@/components/ui/TapTick";
 import { fitTopic } from "@/lib/topic-lines";
 import { curly } from "@/lib/typeset";
@@ -21,17 +22,21 @@ import { curly } from "@/lib/typeset";
 const WORDS = { flex: "none", padding: "min(10px, 1.2cqh) var(--gutter) 0" } as const;
 const UNDER = { marginTop: "min(8px, 0.9cqh)" } as const;
 
+/** What can stand at the top at one time: a topic, and each of the lines that can be under it. */
+export interface Stands { topic: string; tips: readonly string[] }
+
 /**
  * What they are about to talk about, and under it one line: the thing to do this time,
  * or news of the last one. Both can change while they talk (a tactic at its moment, a
- * topic that goes), and nothing under them may move when they do: `room` and `tipRoom`
- * are the other things that could stand there, and the two are as tall together as the
- * tallest of them from the start.
+ * topic that goes), and nothing under them may move when they do, least of all as they
+ * press Talk, with their eyes on the clock. So the place is as tall as the tallest thing
+ * that will stand in it, from the start: `stands` has each of them whole, a topic with its
+ * own lines, because a topic that goes leaves its room to the line under it.
  *
  * When he cuts in, what he says is the topic for as long as he says it: in its place, as
  * big as it was, a word at a time. It is not a sound, because the mic is open.
  */
-export function Topic({ children, tip, news, comes = false, cut, onTalk, boss = false, long, quiet = false, room = [], tipRoom = [], cutRoom = [] }: {
+export function Topic({ children, tip, news, comes = false, cut, onTalk, boss = false, long, quiet = false, stands, room = [], tipRoom = [], held = false, cutRoom = [] }: {
   children: string;
   tip?: string;
   /** in the line's place: what came of the last one, or what will not come of this one */
@@ -46,8 +51,13 @@ export function Topic({ children, tip, news, comes = false, cut, onTalk, boss = 
   long?: "" | "very";
   /** it is not the topic itself, but a word about where the topic is */
   quiet?: boolean;
+  /** everything that will stand here, before they talk and while they do */
+  stands?: readonly Stands[];
+  /** the same where there is one set of lines for whatever topic there is: the other topics, and the other lines */
   room?: string[];
   tipRoom?: string[];
+  /** Talk has been pressed: from then on it is never shorter than it was as they pressed. What the last one came to goes at that moment, and it can be of any length. */
+  held?: boolean;
   /** what he can cut in with, where he says it bigger than the topic (a room): there is room for the longest of them before he does */
   cutRoom?: readonly string[];
 }) {
@@ -55,7 +65,8 @@ export function Topic({ children, tip, news, comes = false, cut, onTalk, boss = 
   const [topic, line] = [curly(children), tip && curly(tip)];
   const was = useRef(topic);
   /* as big as it is on Today, and broken in the same places: it is measured on the longest thing that can stand here, and nothing changes size while they talk */
-  const all = useRef<HTMLDivElement>(null), tallest = curly([children, ...room].reduce((a, b) => (b.length > a.length ? b : a)));
+  const could = stands ?? [children, ...room].map((t) => ({ topic: t, tips: [...(tip ? [tip] : []), ...tipRoom] }));
+  const all = useRef<HTMLDivElement>(null), tallest = curly([children, ...could.map((c) => c.topic)].reduce((a, b) => (b.length > a.length ? b : a)));
   useLayoutEffect(() => {
     const el = all.current, words = el?.querySelector<HTMLElement>("[data-longest]");
     if (!el || !words || boss) return;
@@ -67,12 +78,29 @@ export function Topic({ children, tip, news, comes = false, cut, onTalk, boss = 
     watch.observe(el.parentElement!);
     return () => { document.fonts?.removeEventListener("loadingdone", fit); watch.disconnect(); };
   }, [tallest, boss]);
+  const tall = useRef("");
+  useLayoutEffect(() => {
+    const el = all.current;
+    if (!el) return;
+    if (held) return void (el.style.minHeight = tall.current);
+    el.style.minHeight = "";
+    /* to the hundredth, as it is laid out */
+    const look = () => { tall.current = getComputedStyle(el).height; };
+    look();
+    const watch = new ResizeObserver(look);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [held]);
   return (
     <div className={comes ? "rise" : undefined} style={WORDS}>
       <div ref={all} className="keeps says-top" data-fits={boss ? undefined : ""} data-cut={cut ? "" : undefined}>
         <div className="invisible" aria-hidden="true">
-          <p className="topic" data-boss={boss ? "" : undefined} data-long={long}><Room of={[children, ...room]} longest={tallest} /></p>
-          {line || tipRoom.length ? <p className="tip" style={UNDER}><Room whole of={[...(tip ? [tip] : []), ...tipRoom]} /></p> : null}
+          <span className="keeps">{could.map((c, i) => (
+            <span key={i}>
+              <span className="topic block" data-boss={boss ? "" : undefined} data-long={long}><Room of={[c.topic]} longest={tallest} /></span>
+              {c.tips.length ? <span className="tip block" style={UNDER}><Room whole of={[...c.tips]} /></span> : null}
+            </span>
+          ))}</span>
         </div>
         {cutRoom.length ? <p className="topic invisible" aria-hidden="true"><span className="cut-room"><Room of={[...cutRoom]} /></span></p> : null}
         <div key={topic} className={topic === was.current ? undefined : "rise"}>
@@ -86,12 +114,23 @@ export function Topic({ children, tip, news, comes = false, cut, onTalk, boss = 
   );
 }
 
+/** Before the page knows what it is about: rows of dots where a topic of the usual length and its one line will stand, as big as they will be. */
+export const TopicComes = () => (
+  <div style={WORDS}>
+    <div className="says-top" data-fits="">
+      <Skeleton type="topic" lines={["82%", "96%", "46%"]} />
+      <Skeleton type="tip" lines={["78%"]} style={UNDER} />
+    </div>
+  </div>
+);
+
 /** As tall as the tallest of these. */
 const Room = ({ of, longest, whole = false }: { of: string[]; longest?: string; whole?: boolean }) => <span className="keeps">{[...new Set(of.map(curly))].map((t) => <span key={t} className="invisible" data-longest={t === longest ? "" : undefined}>{whole ? inWhole(t) : t}</span>)}</span>;
-/** Two sentences are two lines before either of them is broken: "Press Talk, then just" is not a thing to say. */
-function inWhole(line: string): ReactNode {
+/** Two sentences are two lines before either of them is broken: "Press Talk, then just" is not a thing to say. `after` where another sentence stands before it, and then one alone is as whole. */
+export function inWhole(line: string, after = false): ReactNode {
   const each = line.match(/[^.?!]+[.?!]+["”’']*\s*/g);
-  return !each || each.length < 2 || each.join("") !== line ? line : each.map((s, i) => <Fragment key={i}><span className="whole">{s.trim()}</span>{" "}</Fragment>);
+  const all = each && each.join("") === line ? each : [line];
+  return all.length < 2 && !after ? line : all.map((s, i) => <Fragment key={i}><span className="whole">{s.trim()}</span>{" "}</Fragment>);
 }
 
 /** Yesterday's sentence, once, before the topic: a line that says what to do with it, and the sentence. */
@@ -117,22 +156,29 @@ const TURNS = Array.from({ length: TICKS }, (_, i) => -SWEEP / 2 + (i * SWEEP) /
 /**
  * The time they were asked for, as a gauge round the key: sixty ticks, and for a minute one
  * lights each second. It is an instrument and never a road: nothing is on it to get to, it
- * only says how much of what was asked has been said. Before anybody talks none is lit. The
- * tick at what was asked is green as it lights, and where they may go on past it every tick
- * after that is green over the ones they have, from the first again: what is over is theirs
- * as well. Whoever cannot see it has the clock.
+ * only says how much of what was asked has been said. Before anybody talks none is lit. Where
+ * reaching it is a thing they have done and they may go on past it (`prize`), all sixty turn
+ * gold as they do, once round from the first, as the bars that got there do, and hold: it is
+ * one fact in one colour, and there is no second lap. Whoever cannot see it has the clock.
  */
 function MinuteRing({ live, seconds, of, prize = false }: { live: boolean; seconds: number; of: number; prize?: boolean }) {
-  const each = Math.max(of, 1) / TICKS;
-  const lit = live ? Math.min(TICKS, Math.floor(seconds / each)) : 0;
-  const past = live && prize && seconds > of ? Math.min(TICKS, Math.floor((seconds - of) / each)) : 0;
+  const lit = live ? Math.min(TICKS, Math.floor((seconds * TICKS) / Math.max(of, 1))) : 0;
+  const there = prize && lit === TICKS;
   return (
     <svg className="rec-ring" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
       {/* from just outside the key to the edge of a box of 200, in which the key is 145 across */}
-      {TURNS.map((turn, i) => <line key={i} x1="100" y1="4.5" x2="100" y2="17" transform={`rotate(${turn} 100 100)`} data-on={i < lit ? "" : undefined} data-there={prize && (i < past || (i === TICKS - 1 && lit === TICKS)) ? "" : undefined} />)}
+      {TURNS.map((turn, i) => <line key={i} x1="100" y1="4.5" x2="100" y2="17" transform={`rotate(${turn} 100 100)`} data-on={i < lit ? "" : undefined} data-there={there ? "" : undefined} style={there ? ({ "--i": i } as CSSProperties) : undefined} />)}
     </svg>
   );
 }
+
+/**
+ * What they should know before they press, and only what is news: a red key with a square on it
+ * needs no words. In a game's room it stands over the key. In the booth it stands under the
+ * clock, on the line's own left edge (components/rep/Stage.tsx `over`): over the key it lay
+ * across the rings, words on the edges of a picture.
+ */
+export const Over = ({ kind, children }: { /** which of the lines it is (lib/rep-screen.ts `overRecord`) */ kind?: string; children: ReactNode }) => <p className="over" data-record-cue="" data-kind={kind}><span>{children}</span></p>;
 
 /**
  * The key, and the one line over it. Record and Stop are the same key in the same
@@ -142,8 +188,8 @@ function MinuteRing({ live, seconds, of, prize = false }: { live: boolean; secon
 export function RecordKey({ state, over, kind, beside, minute, says, stops = "Stop and score this recording", onRecord, onStop, keyRef }: {
   /** `off` is before the page has woken up: it is down and grey, and comes up when it can be pressed */
   state: "off" | "ready" | "opening" | "live";
-  /** Only what is news: a red key with a square on it needs no words. Empty, its line is kept, so nothing moves. */
-  over: ReactNode;
+  /** The line over it (`Over`). Empty, its line is kept, so nothing moves; left out, it stands somewhere else (the booth). */
+  over?: ReactNode;
   /** which of the lines it is (lib/rep-screen.ts `overRecord`) */
   kind?: string;
   /** a second, small key: the camera. In a game's room it is at the end of this row; in the booth it is in the booth's top right corner (app/look/recorder.css) */
@@ -170,7 +216,7 @@ export function RecordKey({ state, over, kind, beside, minute, says, stops = "St
   const press = (e: MouseEvent) => { if (e.detail === 0 || performance.now() - since.current >= JUST_ON_MS) (live ? onStop : onRecord)?.(); };
   return (
     <div style={{ flex: "none", padding: "0 var(--gutter)" }}>
-      <p className="over" data-record-cue="" data-kind={kind}><span>{over}</span></p>
+      {over === undefined ? null : <Over kind={kind}>{over}</Over>}
       <div className="relative rec-row">
         {minute ? <MinuteRing live={live} {...minute} /> : null}
         <button

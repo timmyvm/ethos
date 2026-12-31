@@ -19,6 +19,7 @@ import { FlowBar } from "@/components/press/Flow";
 import { Key, KeyLink } from "@/components/press/Key";
 import { Line } from "@/components/press/Line";
 import { Player, useRecording } from "@/components/press/Player";
+import { inWhole } from "@/components/rep/Minute";
 import { Booth } from "@/components/rep/Room";
 import { Confirm } from "@/components/ui/Confirm";
 import { UNPLUGGED } from "@/components/ui/ErrorState";
@@ -69,7 +70,7 @@ export function Kept({ outcome: came, levels, seconds, audioUrl, asks = false, b
     <>
       <FlowBar onClose={() => goes(onLeave)} label={leaveLabel} />
       <div className="flow-stands" data-take-outcome={outcome.cause}>
-        <About title={outcome.title}>{outcome.body}</About>
+        <About title={outcome.title}>{inWhole(outcome.body)}</About>
         <div className="safe-room" data-gap-stage=""><span ref={perch} className="safe-him"><Demos pose={UNPLUGGED} size="100%" /></span></div>
         <Booth on={booth} className="safe-booth">
           <div ref={here} className="safe-line">

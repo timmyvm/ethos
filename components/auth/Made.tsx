@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { FullRecord } from "@/components/auth/FullRecord";
-import { Demos } from "@/components/demos/Demos";
+import { Unread } from "@/components/press/Pitch";
+import { Wordmark } from "@/components/press/Wordmark";
 import { cleanName, readOnboarding } from "@/lib/answers";
 import { localSessionState } from "@/lib/auth";
 import type { Made } from "@/lib/auth-words";
@@ -58,33 +59,51 @@ export function useTheirs(whose: "guest" | "anyone" | null, cap = 4000, came: Ma
 }
 
 /**
- * Their record in its booth: what a page about an account has in all the room between its words and
- * its keys (components/auth/AuthPage.tsx). It is a picture of a record, so it is never orange, about
- * 300 across, with the booth's rings round it, and the booth's foot cuts it. Where somebody has made
- * something here it is that recording, signed, with its number on the label. For anybody else it is
- * a full record with nothing written on its label (components/auth/FullRecord.tsx): the page's line
- * says whose recordings they are, and no number is made up. `waiting`: who this is, is not known
- * yet, so the booth is there and the record is not.
+ * The booth every page about an account has, in all the room between its words and its keys
+ * (components/auth/AuthPage.tsx draws it, and never takes it away): the record of what they have
+ * said, with the booth's rings round it. It is a picture of a record, so it is never orange. Where
+ * somebody has made something here it is that recording, signed, with its number on the label
+ * (`theirs`). For anybody else it is a full record (components/auth/FullRecord.tsx): the page's
+ * line says whose recordings they are, and no number is made up. `reading`: who this is, is not
+ * known yet, so the record there is dots, as whatever is on its way is.
+ *
+ * Where something happened (a letter went, a link was read, a company answered) somebody comes in
+ * front of it, `him`, standing on the page's key with his feet over the booth's foot:
+ *
+ *   held     it went well: he is holding their record up
+ *   beside   it did not, or there is a letter to open first, and they have made something here: it
+ *            makes room for him and is there behind him, whole and safe, with all of its label in
+ *            sight, because whether that is safe is the only question they have
+ *   front    and for anybody else he is in the middle, with a record behind his head in the booth's
+ *            own steps, as he has on the landing: nobody has read it here, so its grooves are dots
  */
-export const RecordBooth = ({ theirs = null, waiting = false }: { theirs?: Theirs | null; waiting?: boolean }) => (
-  <span className="auth-booth booth" data-dark="">
-    <span className="booth-rings" aria-hidden="true" />
-    {waiting ? null : theirs ? <Signed theirs={theirs} /> : <span className="signed" aria-hidden="true"><span className="signed-record rise" data-full=""><FullRecord /><span className="signed-label" /></span></span>}
-  </span>
-);
-
-/** It has their name on it, and he is holding it up. */
-export const HeldUp = ({ theirs }: { theirs: Theirs }) => <span className="held-up"><Signed theirs={theirs} /><Demos pose="celebrate" size="66.7%" arrive /></span>;
-
-/** It is safe, whatever has just gone wrong: it stands on the key, and he is in front of it with what let them down (components/auth/Landed.tsx). */
-export const Kept = ({ theirs, children }: { theirs: Theirs; children: ReactNode }) => <span className="kept-behind"><Signed theirs={theirs} /><span className="kept-him">{children}</span></span>;
+export function RecordBooth({ theirs = null, reading = false, him, held = false }: { theirs?: Theirs | null; reading?: boolean; him?: ReactNode; held?: boolean }) {
+  const stands = !him ? undefined : held ? "held" : theirs ? "beside" : "front";
+  const kind = reading ? null : stands ?? "rest";
+  /* The same booth goes on from page to page. A record that lay in the last one is simply there in this one, or goes from where it lay to beside him, or up over his head; and where there is only him now it goes as he comes. It comes up into the booth only where there was none. */
+  const [was] = useState(() => lastIn);
+  useEffect(() => { lastIn = kind; }, [kind]);
+  const record = theirs ? <Signed theirs={theirs} /> : <span className="signed" aria-hidden="true"><span className="signed-record rise" data-full=""><FullRecord /><span className="signed-label"><Wordmark size="6.8cqw" color="var(--paper-ink)" /><i /></span></span></span>;
+  return (
+    <>
+      <span className="auth-booth booth" data-dark="" data-him={stands} data-was={was ?? undefined}>
+        <span className="booth-rings" aria-hidden="true" />
+        {stands === "front" && was === "rest" ? <span className="booth-goes" aria-hidden="true">{record}</span> : null}
+        {stands === "front" || (reading && !stands) ? <Unread /> : stands === "held" ? null : record}
+      </span>
+      {/* in a room of ink he has the colours he has in the dark, and so has what he holds up */}
+      {him ? <span className="booth-him" data-dark="" data-him={stands}>{held ? <span className="held-up">{record}{him}</span> : him}</span> : null}
+    </>
+  );
+}
+/** What the last of these booths had in it: their record at rest, held up, beside him, or him alone. */
+let lastIn: string | null = null;
 
 /**
  * The record, signed: their number, and who it is by. A picture, because the name was written
- * on the last screen and this one has other things to ask. It is as big as the room it is
- * given, and stands on the page's key like whoever else would.
+ * on the last screen and this one has other things to ask. It is as big as its booth has room for.
  */
-export function Signed({ theirs: { groove, score, name } }: { theirs: Theirs }) {
+function Signed({ theirs: { groove, score, name } }: { theirs: Theirs }) {
   const label = [score === null ? "Your first recording" : `Your first recording, ${score}`, name ? `by ${name}` : ""].filter(Boolean).join(", ");
   const record = useScaled();
   return (
@@ -168,15 +187,17 @@ export function By({ name, pen = null }: { name: string; pen?: number | null }) 
   return <span className="signed-by" data-lines={lines.length} data-writing={at ? "" : undefined} style={{ "--by": px } as CSSProperties}>{lines.map((line, n) => <span key={n}>{at?.[0] === n ? <>{line.slice(0, at[1])}<i />{line.slice(at[1])}</> : line}</span>)}</span>;
 }
 
-/** The record with nothing on its label: its one groove, their first recording, close up. */
+/** What is on the vinyl is the vinyl's: it is one colour in either theme, so the marks on it are too, wherever it is drawn. */
+const VINYL = "#141211", THREAD = "#3e3b39", REST = "#77716c";
+
+/** The record with nothing on its label: its one groove, their first recording, close up. It is in the colour of the skill that recording was for, a dot wherever they kept quiet, and white at each um (DESIGN.md, section 6). */
 export function SignedFace({ groove, rise = false }: { groove: Groove | null; /** the groove is cut as the page opens */ rise?: boolean }) {
   const cut = useMemo(() => (groove ? bars(groove, 152, 62, -90) : null), [groove]);
-  const hue = groove ? CUT[groove.hue] : undefined;
   return (
     <svg viewBox="0 0 400 400" width="100%" height="100%" aria-hidden="true" fill="none" strokeLinecap="round">
-      <circle cx="200" cy="200" r="199" fill="#2a2523" />
-      {[168, 148, 128].map((r) => <circle key={r} cx="200" cy="200" r={r} stroke="var(--ink-3)" strokeWidth="1.1" />)}
-      {cut ? <g className={`face-cut ${rise ? "rise" : ""}`} style={{ transformOrigin: "200px 200px", ...(rise ? { "--i": 2 } : null) } as CSSProperties}><path d={cut.quiet} stroke="var(--ink-3)" strokeWidth="2.2" /><path d={cut.talk} stroke="var(--ink-2)" strokeWidth="2.8" /><path d={cut.ums} stroke="var(--ink)" strokeWidth="2.8" /></g> : null}
+      <circle cx="200" cy="200" r="199" fill={VINYL} />
+      {[187, 152, 117].map((r) => <circle key={r} cx="200" cy="200" r={r} stroke={THREAD} strokeWidth="1.1" />)}
+      {cut && groove ? <g className={`face-cut ${rise ? "rise" : ""}`} style={{ transformOrigin: "200px 200px", ...(rise ? { "--i": 2 } : null) } as CSSProperties}><path d={cut.quiet} stroke={REST} strokeWidth="2.4" /><path d={cut.talk} stroke={CUT[groove.hue]} strokeWidth="3" /><path d={cut.ums} stroke="#fff" strokeWidth="3.6" /></g> : null}
     </svg>
   );
 }

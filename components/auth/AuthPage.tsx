@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState, type AnimationEvent, type FormEvent, type ReactNode } from "react";
-import { RecordBooth } from "@/components/auth/Made";
+import { RecordBooth, type Theirs } from "@/components/auth/Made";
 import { Sentences } from "@/components/auth/Sentences";
 import { Flow, FlowBar } from "@/components/press/Flow";
 import { useKeyboardUp } from "@/lib/keyboard-up";
 
-/** How wide he is, standing on a page's key: 326 from his ears to his feet, or as much of that as there is room for with 16 over him. On a computer he stands beside it, and is 420 (app/globals.css, the door). */
-export const HIS = "min(var(--his, 200px), 88cqw, (100cqh - 16px) * 0.977)";
+/** How wide he is, standing on a page's key in front of its booth: as large as he is drawn anywhere, or as much of that as there is room for with some of the booth over his ears (app/look/front.css `.booth-him`). */
+export const HIS = "var(--w, 200px)";
 
 /** What the last of these pages was called. */
 let lastTitle: string | null = null;
@@ -28,10 +28,12 @@ let lastTitle: string | null = null;
  *   children  the fields, 16 apart, and anything small that belongs to them
  *   foot      the key. Then what else there is, in quiet words: one thing, never two. A second
  *             way to do it goes over the key, as a `plain` one.
- *   stands    what has all the room that is left: their record in its booth (`RecordBooth`,
- *             components/auth/Made.tsx), unless it says otherwise. Where something happened it is
- *             him, on the key, and he goes down and comes up with it: a letter went, a link was
- *             read. Null is nobody. With less than 120 for it over a form there is nothing either.
+ *   theirs    whose record is in the booth, which every one of these pages has in all the room
+ *             that is left (`RecordBooth`, components/auth/Made.tsx): `reading` where that is not
+ *             known yet, and with neither it is a full one
+ *   stands    who is in front of it, on the key, and goes down and comes up with it: only where
+ *             something happened (a letter went, a link was read). `held`: he is holding their
+ *             record up
  *   by        something they should know, beside whoever stands there and over the key
  *   onSubmit  there is something to send, so the page is a <form> and its key sends it
  *
@@ -39,14 +41,17 @@ let lastTitle: string | null = null;
  * heading takes the focus: a screen reader starts there, and Tab goes on to what comes
  * next. Never from under somebody who is typing.
  */
-export function AuthPage({ title, line, onBack, children, foot, stands, by, busy = false, onSubmit, onAnimationStart }: {
+export function AuthPage({ title, line, onBack, children, foot, theirs = null, reading = false, stands, held = false, by, busy = false, onSubmit, onAnimationStart }: {
   title: ReactNode;
   line?: ReactNode;
   /** none: there is nowhere to go back to, and its place is kept */
   onBack?: () => void;
   children?: ReactNode;
   foot?: ReactNode;
+  theirs?: Theirs | null;
+  reading?: boolean;
   stands?: ReactNode;
+  held?: boolean;
   by?: ReactNode;
   /** the page does not know yet what it is */
   busy?: boolean;
@@ -75,7 +80,7 @@ export function AuthPage({ title, line, onBack, children, foot, stands, by, busy
       </div>
       <div className="on-key fills shelf" data-over={onSubmit ? "form" : undefined} data-by={by ? "" : undefined} data-ruled={under ? "" : undefined}>
         {by ? <p className="on-key-by">{by}</p> : null}
-        <span ref={setRoom} className="on-key-him">{stands === undefined ? <RecordBooth /> : stands}</span>
+        <span ref={setRoom} className="on-key-him"><RecordBooth theirs={theirs} reading={reading} him={stands} held={held} /></span>
         {foot}
       </div>
     </Flow>

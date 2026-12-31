@@ -112,6 +112,8 @@ import { walked, wayOn, type Does } from "@/lib/way-on";
 const NONE: readonly number[] = [];
 /** What is on a screen goes, and the next one comes (components/press/Flow.tsx `data-going`). */
 const GOES_MS = 190;
+/** The screens he is on, from their first frame. He is at moments, and not on every one (DESIGN.md, section 6): not on the score, which is an instrument, nor on what he heard, nor behind the record, where he was no bigger than a sticker. */
+const HIS: readonly Beat[] = ["felt", "round", "match", "stripe", "save", "reminder"];
 /** How long a key waits for what is read back with this one in: the recordings on the record, or the days in a row. After this it goes on with what there is. */
 const RECORD_MS = 2500;
 
@@ -255,7 +257,8 @@ export function Results(p: ResultsProps) {
   /* ----------------------------------------------------- the week's boss */
   /* its points, where the fact check came back: with none there is nothing to say about them */
   const [fight] = useState(() => (boss && scorable && result.accuracy && config.topic ? fightOf({ checked: result.accuracy, truth: config.topic.told, words: result.words }) : null));
-  const bossWon = boss && scorable && !heavy && bossBeaten({ index: result.ethosIndex, stars: metrics.stars, last: p.bossBefore, all: !!fight && fight.covered === fight.of });
+  const everyPoint = !!fight && fight.covered === fight.of;
+  const bossWon = boss && scorable && !heavy && bossBeaten({ index: result.ethosIndex, stars: metrics.stars, last: p.bossBefore, all: everyPoint });
 
   /*
    * Say it better's proof (#509): this one said a saved phrase, found in Whisper's
@@ -306,7 +309,8 @@ export function Results(p: ResultsProps) {
   const places = useMemo(() => umPlaces(clips.map((c) => c.t), metrics.durationS), [clips, metrics]);
   const ums = useUms(take, clips);
   const held = useMemo(() => heldPauses(metrics), [metrics]);
-  const quiets = useMemo(() => new Map(quietPlaces(metrics.pauses, metrics.durationS, bars, HELD_MIN_S).map((i) => [i, "var(--quiet)"] as const)), [metrics, bars]);
+  /* an um that was said in one of their quiets is an um: it was drawn as the quiet, and the line had three of the four that are counted under it */
+  const quiets = useMemo(() => new Map(quietPlaces(metrics.pauses, metrics.durationS, bars, HELD_MIN_S).filter((i) => !places.includes(i)).map((i) => [i, "var(--quiet)"] as const)), [metrics, bars, places]);
   const record = useMemo(() => {
     if (!result.repId || !scorable) return null;
     const mine: SaidRow = { id: result.repId, created_at: repsNow.find((r) => r.id === result.repId)?.created_at ?? new Date(startedAt).toISOString(), lesson_id: config.lessonId, duration_s: metrics.durationS, fillers: metrics.fillers, pauses: metrics.pauses, voice: p.wave.length ? bars.map((v) => Math.round(v * 100)) : null, beaten: bossWon };
@@ -402,8 +406,8 @@ export function Results(p: ResultsProps) {
   /** All that was counted comes up over this one. The recording goes on if it is sounding, because its words light there as they are said and its record stops it. The ums going by do not, and nor does the one without its um: nothing there could stop them. */
   const pull = (at: "top" | "said") => { ums.stop(); if (take.ref.current?.paused !== false) hushFloor(); setSheet(at); };
   const on = beat ?? step;
-  /** The next of them. He is at moments now, and not on every one: from the score, where he leans over the booth from behind it, and from what he heard, where he is not, nothing of him goes on to the next. A record with their name going on it is the one they have just been shown, where they were shown one. */
-  const show = (b: Beat) => turn(() => { setOffers((b === "groove" ? sendBest : b === "stripe" ? sendTail : null) !== null); if (isStep(b)) { setStep(b); setBeat(null); } else setBeat(b); }, b === "name" && on === "groove" ? "record" : on === "score" || on === "heard" || b === "heard" ? null : "him");
+  /** The next of them. Between two that both have him on them he walks over (`HIS`), and from one to one that has not he goes with the rest of it. A record with their name going on it is the one they have just been shown, where they were shown one. */
+  const show = (b: Beat) => turn(() => { setOffers((b === "groove" ? sendBest : b === "stripe" ? sendTail : null) !== null); if (isStep(b)) { setStep(b); setBeat(null); } else setBeat(b); }, b === "name" && on === "groove" ? "record" : HIS.includes(on) && HIS.includes(b) ? "him" : null);
   /* Every piece of the next one has measured itself by the time this runs, and none of it has been painted. */
   useLayoutEffect(() => { queueMicrotask(() => arriveStep(flow.current)); }, [on]);
   /* Whether it won anything is only known once the recordings before it have been read. Until then something may have, and when that is what comes next the key waits a moment for them. */
@@ -454,6 +458,8 @@ export function Results(p: ResultsProps) {
   const go = (href: string) => {
     if (out.current.gone) return;
     out.current.gone = true;
+    /* He is down behind that record, where nobody has seen him, so no face of his goes home: with one, Today has him up for a moment as it comes (components/home/Today.tsx `along`). */
+    flow.current?.querySelector('[data-him="down"] > .rc-him > .demos')?.removeAttribute("data-pose");
     /* from the record it is one move, because that is Today's; from any other of these there is nothing blank on the way */
     if (href === "/") crossTo("/");
     if (sameRepScreen(href, searchParams)) return p.onRetake();
@@ -526,7 +532,7 @@ export function Results(p: ResultsProps) {
     /* the server knows the one before it, also where this phone has read none of them */
     last: boss || game ? undefined : result.previousIndex,
     first: result.previousIndex === null,
-    boss: boss ? { last: p.bossBefore, beaten: bossWon } : null,
+    boss: boss ? { last: p.bossBefore, beaten: bossWon, all: everyPoint } : null,
     capped,
     kept: result.repId && (heavy || p.repair === null) ? KEPT_LINE : null,
     lost: lost ? (scorable ? micLostLine(lost) : micLostSaid(lost)) : null,
@@ -535,14 +541,6 @@ export function Results(p: ResultsProps) {
   /* What the dial holds it against: their usual as it stood before this one (the last boss's, for a boss), and the best there was before it, of everything that has a score. A read that has not landed is not there. */
   const heldAgainst = boss ? (typeof p.bossBefore === "number" ? p.bossBefore : null) : line;
   const bestBefore = useMemo(() => spineNow.reduce<number | null>((top, r) => (r.id === result.repId || r.ethos_index === null || (top !== null && top >= r.ethos_index) ? top : r.ethos_index), null), [spineNow, result.repId]);
-  /* Whether anything went up in this one: a best, a boss beaten, a score over what it is held against, or a star more than the recording before it had. He is on the score only then, and never after words like those. */
-  const lastStars = useMemo(() => {
-    if (repCountBefore === 0) return 0;
-    const before = (repsNow.length ? repsNow : (heldReps() ?? [])).filter((r) => r.id !== result.repId);
-    return before.length ? before.reduce((a, b) => (b.created_at > a.created_at ? b : a)).stars : null;
-  }, [repCountBefore, repsNow, result.repId]);
-  const rose = scorable && !heavy && (bossWon || (!!best && result.ethosIndex !== null) || (result.ethosIndex !== null && heldAgainst !== null && result.ethosIndex > heldAgainst) || (lastStars !== null && metrics.stars > lastStars));
-
   /* what it lands on is what it says */
   const lands: Lands = !note || way.line ? "groove" : note.turned?.kind === "lesson" ? (note.turned.better ? "lesson" : "groove") : note.turned ? ({ badge: "badge", game: "mastered" } as const)[note.turned.kind] : bossWon ? "boss" : "groove";
   /* Whoever leaves without having seen it cut sees that on Today, whichever way out it is. Never after words like those: it is only there. */
@@ -612,7 +610,7 @@ export function Results(p: ResultsProps) {
           : p.support ? <div key="hush" className="flex-1" />
           : <Score key="score" view={view} bars={bars} places={heavy ? NONE : places} quiets={quiets} clips={clips} take={take} ums={ums} said={said} gold={p.gold} seconds={metrics.durationS} reads={scorable && !heavy && !facts.round} plain={heavy} name={name}
               win={heavy ? { stars: 0 } : { stars: scorable ? metrics.stars : 0, best: scorable && !!best }}
-              rose={rose} usual={heavy ? null : heldAgainst} best={heavy ? null : bestBefore}
+              usual={heavy ? null : heldAgainst} best={heavy ? null : bestBefore}
               busy={!!waiting} go={goes}
               under={heavy ? null : !scorable ? alone : <Under><Door key="door" data-glance-door="" aria-haspopup="dialog" onClick={() => pull("top")}>{sheetName(result.ethosIndex)}</Door>{aside}</Under>} />}
       </Flow>

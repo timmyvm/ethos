@@ -3,13 +3,14 @@
 /**
  * The line across the page. It is the whole picture of the recorder.
  *
- * Before anybody has talked it is a row of dots, as long as the time they have, and over its
- * left end stands that time, big and quiet (`asks`): never a clock at nothing. As the
- * microphone opens the same figures light and count up, what was asked for stands small beside
- * them, and the first dot stands up. So nobody has to be told whether it is on.
+ * Before anybody has talked it is a row of dots, as long as the time they have, with a few
+ * round times over it as its scale, and over its left end stands that time, big (`asks`): never
+ * a clock at nothing. As the microphone opens the figures count up from nothing, what was asked
+ * for stands small beside them, the scale goes, and the first dot stands up. So nobody has to be
+ * told whether it is on.
  *
  * On the recorder it stands in the booth (components/rep/Room.tsx `Booth`) and he is not on it
- * (`showHim`). Where he is (a phrase said aloud, app/say/test) he stands in the middle of it,
+ * (`showHim`). Where he is, he stands in the middle of it,
  * walks to its right end as the microphone opens, and what stands up under his feet lifts him,
  * so nothing they have said is ever hidden behind him; where he cut in the line keeps the
  * print of his paw.
@@ -25,6 +26,7 @@ import { Demos, type DemosHandle, type DemosPose } from "@/components/demos/Demo
 import { Goes } from "@/components/hostile/moves";
 import { boxOf, type Box } from "@/components/press/carry";
 import { Line, SLOTS } from "@/components/press/Line";
+import { Over } from "@/components/rep/Minute";
 import { clock } from "@/lib/rep-screen";
 
 /** Where he is on it: in the middle, at its right end, where the clock is (their own picture has his place), or not here at all. */
@@ -63,7 +65,7 @@ const moves = (at: string) => (el: HTMLElement, from: Box, was: string) => (was.
 /** The line, where the room it is in has changed: it goes there under his feet. */
 const goesToo = (el: HTMLElement, from: Box) => { const to = boxOf(el); if (to.height) el.animate([{ transformOrigin: "0 0", transform: `translateY(${from.top - to.top}px) scaleY(${from.height / to.height})` }, { transformOrigin: "0 0", transform: "none" }], { duration: POP_MS, easing: GOES }); };
 
-export function Stage({ at, big = false, pose, talking = false, him, line, live = false, seconds, end, goal = null, asks = null, mark = null, late = false, cuts = [], self, selfShown = false, says = null, short = false, said, lift, room = "", bare = false, showHim = true, think = null, className = "", ref, children }: {
+export function Stage({ at, big = false, pose, talking = false, him, line, live = false, seconds, end, asks = null, over, kind, mark = null, late = false, cuts = [], self, selfShown = false, says = null, short = false, shape = null, said, lift, room = "", bare = false, showHim = true, think = null, className = "", ref, children }: {
   at: OnLine;
   /** he has something to say, and is as big as he was before they began */
   big?: boolean;
@@ -75,10 +77,12 @@ export function Stage({ at, big = false, pose, talking = false, him, line, live 
   seconds: number;
   /** what the row of dots comes to, in seconds */
   end: number;
-  /** what they were asked for, where they may go on past it. Reached, the clock and the bars up to it are what they have earned. */
-  goal?: number | null;
-  /** how long they are asked to talk, in seconds, where the stage says so: before anybody talks it is what the clock stands at, in quiet ink, and while they do it stands small beside the count */
+  /** how long they are asked to talk, in seconds, where the stage says so: before anybody talks it is what the clock stands at, and while they do it stands small beside the count */
   asks?: number | null;
+  /** What they should know before they press, under the clock: in the booth. In a room it stands over the key (components/rep/Minute.tsx `RecordKey`), and here there is none. */
+  over?: ReactNode;
+  /** which of the lines it is (lib/rep-screen.ts `overRecord`). Where it is one, the row has no scale: they would stand in one place. */
+  kind?: string;
   /** the second from which to finish, where that is asked for: the dots after it say so */
   mark?: number | null;
   /** the last of the time there is */
@@ -92,11 +96,13 @@ export function Stage({ at, big = false, pose, talking = false, him, line, live 
   says?: string | null;
   /** nothing is said about how long it is */
   short?: boolean;
+  /** something to say that nobody has said yet (the sentence before the topic, components/rep/Warmup.tsx): its shape on the line, unlit, and its pause in the colour a quiet has. It lies down into the dots as soon as it is not that any more. */
+  shape?: { bars: readonly number[]; quiets: ReadonlySet<number> } | null;
   /** a line that has stopped growing: it is one they have made */
   said?: { bars: readonly number[]; to: number; gold?: number; label: string };
   /** how much stands up under his feet, 0 to 1, where a player has the line's place (`children`) */
   lift?: number;
-  /** nobody is talking yet and the mic is off: they have asked for half a minute first. How much of it is left, in seconds, on the clock and in the dots; with none left there is no clock, because one that stands at nothing looks as if it were waiting for them. */
+  /** nobody is talking yet and the mic is off: they have asked for half a minute first. How much of it is left, in seconds, on the clock and in the dots; with none left the clock is what they are asked for again, as it was before, and never one that stands at nothing, which looks as if it were waiting for them. */
   think?: { left: number; of: number } | null;
   /** which room the stage is in, where it has more than one: when that changes the line goes there, and he goes with it */
   room?: string;
@@ -109,20 +115,23 @@ export function Stage({ at, big = false, pose, talking = false, him, line, live 
   /** in the line's place, or over it */
   children?: ReactNode;
 }) {
-  const there = live && !!goal && seconds >= goal;
   const here = at === "off" || !showHim ? null : at;
   /* he goes down behind the line again before he is gone from it */
   const last = useLast(here, 180);
   const place = bare || !showHim ? null : here ?? last;
+  /* the time they are asked for, as the clock says it before they talk */
+  const rests = !live && !think?.left && !bare && !said && !short ? asks : null;
   return (
-    <div ref={ref} className={`minute stage ${className}`} data-bare={bare ? "" : undefined} data-stage="" data-gap-stage="" data-at={place ?? "off"} data-big={big ? "" : undefined} data-on={live ? "" : undefined} data-self={selfShown ? "" : undefined} data-plays={lift === undefined ? undefined : ""} data-thinks={think ? "" : undefined}>
+    <div ref={ref} className={`minute stage ${className}`} data-bare={bare ? "" : undefined} data-stage="" data-gap-stage="" data-at={place ?? "off"} data-big={big ? "" : undefined} data-on={live ? "" : undefined} data-self={selfShown ? "" : undefined} data-plays={lift === undefined ? undefined : ""} data-thinks={think ? "" : undefined} data-shape={shape ? "" : undefined}>
       {/* In a room the clock is something that stands in it, and this one is only heard. It is one clock whatever it says, so nothing comes or goes when they press Talk: the time they have, then the time they have had. Only the count has `data-clock`: whoever reads the page for how long they have talked reads nothing before they have. */}
-      {live ? <p key="clock" className={bare ? "sr-only" : "clock"} data-clock="" data-on="" data-there={there ? "" : undefined} data-late={late ? "" : undefined} data-away={place === "clock" ? "" : undefined} data-goal={!bare && asks ? clock(asks) : undefined} role="timer">{clock(seconds)}</p>
+      {live ? <p key="clock" className={bare ? "sr-only" : "clock"} data-clock="" data-on="" data-late={late ? "" : undefined} data-away={place === "clock" ? "" : undefined} data-goal={!bare && asks ? clock(asks) : undefined} role="timer">{clock(seconds)}</p>
         : think?.left ? <p key="clock" className="clock" data-on="" role="timer" aria-label={`${think.left} seconds to think`}>{clock(think.left)}</p>
-        : asks && !bare && !said && !short ? <p key="clock" className="clock" aria-hidden="true">{clock(asks)}</p> : null}
+        : rests ? <p key="clock" className="clock" aria-hidden="true">{clock(rests)}</p> : null}
+      {over === undefined ? null : <Over kind={kind}>{over}</Over>}
       {children && !said ? children : (
         <Goes at={room} className="stage-line" how={goesToo}>
-          {said ? <Line key="said" ref={line} bars={said.bars} to={said.to} gold={said.gold} label={said.label} height="100%" /> : <Line key="line" ref={line} bars={[]} to={think ? Math.ceil((think.left / think.of) * SLOTS) : 0} live={live} mark={mark && end > 0 ? mark / end : undefined} height="100%" />}
+          {said ? <Line key="said" ref={line} bars={said.bars} to={said.to} gold={said.gold} label={said.label} height="100%" /> : <Line key="line" ref={line} bars={shape?.bars ?? []} to={shape ? SLOTS : think ? Math.ceil((think.left / think.of) * SLOTS) : 0} tone={shape ? "var(--unlit)" : undefined} hues={shape ? new Map([...shape.quiets].map((i) => [i, "var(--quiet)"])) : undefined} live={live} mark={mark && end > 0 ? mark / end : undefined} height="100%" />}
+          {rests && (!kind || kind === "none") ? <span className="stage-scale" aria-hidden="true">{timesOn(rests).map((t) => <b key={t} style={{ "--at": t / rests } as CSSProperties}>{clock(t)}</b>)}</span> : null}
           {cuts.map((t) => <Print key={t} at={t / Math.max(1, end)} />)}
           {said ? children : null}
         </Goes>
@@ -131,6 +140,12 @@ export function Stage({ at, big = false, pose, talking = false, him, line, live 
       {self ? <div className="stage-self" data-shown={selfShown ? "" : undefined}>{self}{says ? <b key={says} className="stage-says land"><span>{says}</span></b> : null}</div> : null}
     </div>
   );
+}
+
+/** The round times on the way to one: every 15 seconds of a minute, every 10 of half a one, every 30 of a minute and a half. Never more than three. */
+export function timesOn(seconds: number): number[] {
+  const step = [5, 10, 15, 30].find((s) => seconds / s <= 4) ?? 60;
+  return Array.from({ length: Math.max(0, Math.ceil(seconds / step) - 1) }, (_, i) => (i + 1) * step);
 }
 
 /** Where a thing begins on the stage, whatever it is in the middle of doing: a move is a transform, and is not in it. */

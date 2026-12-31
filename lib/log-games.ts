@@ -20,6 +20,7 @@
 import { isBossTake } from "./boss";
 import { beatenBosses, coverageOf } from "./boss-fight";
 import { gameOfLessonId, type Game } from "./games";
+import { bossCameTo } from "./games-menu";
 import { HOSTILE_TAKE_ID, hostileRecordOf } from "./hostile";
 import { weekStart } from "./level";
 import { LINE_MOST, placesFor, recordingTopic } from "./log";
@@ -85,12 +86,12 @@ export function roundWent(game: Game, round: unknown): Went {
   }
 }
 
-/** The boss: how many of his points. Where nobody checked them there is only the score he was held to. */
+/** The boss: how it ended, in the words Games and his own page have for it (lib/games-menu.ts bossCameTo), and how many of his points. Where nobody checked them there is only the score he was held to, and whether that won it: nothing is said to have been missed. */
 export function bossWent(r: GameTake, won: boolean): Went {
   if (r.ethos_index === null) return { verdict: "Too short to count", number: null, much: 0, won: false };
   const of = topicFromLessonId(r.lesson_id)?.truth.length ?? 0;
   const covered = coverageOf(r), checked = covered !== null && of > 0;
-  return { verdict: won ? "All points covered" : "Some points were missed", number: checked ? `${Math.round(covered * of)} of ${of}` : String(r.ethos_index), much: checked ? share(covered, 1) : share(r.ethos_index, 1000), won };
+  return { verdict: won || checked ? bossCameTo({ beaten: won, all: covered === 1 }) : null, number: checked ? `${Math.round(covered * of)} of ${of}` : String(r.ethos_index), much: checked ? share(covered, 1) : share(r.ethos_index, 1000), won };
 }
 
 /** Hostile: how well they held their side, out of a hundred. */

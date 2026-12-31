@@ -31,7 +31,7 @@ function slow(F) {
   window.requestAnimationFrame = (cb) => raf(() => cb(performance.now()));
 }
 /** Every piece of it, by what a person would call it, and what is wrong with each. */
-const PIECES = { "the stars": ".star-seat", "their line": ".score-goals > :last-child", "the score": ".huge", "the line under it": ".score-under", "the ums": ".score-ums", "the fact": ".score-facts .score-fact", "the way in": "[data-glance-door]" };
+const PIECES = { "the stars": ".star-seat", "their line": ".score-goals > :last-child", "the score": ".huge", "the line under it": ".score-under", "the ums": ".score-ums", "the counts beside them": ".score-panes > .pane:not(.score-ums)", "the way in": "[data-glance-door]" };
 const look = (page) => page.evaluate((PIECES) => {
   const wrong = [], boxes = {};
   for (const [name, at] of Object.entries(PIECES)) {
@@ -39,13 +39,13 @@ const look = (page) => page.evaluate((PIECES) => {
     if (!all.length) { wrong.push(`${name}: not on the page`); continue; }
     for (const e of all) {
       const r = e.getBoundingClientRect(), cs = getComputedStyle(e);
-      let o = 1; for (let p = e; p; p = p.parentElement) { const c = getComputedStyle(p); o *= Number(c.opacity); if (p !== e && p.closest(".score") && c.transform !== "none" && !p.closest(".score-him")) wrong.push(`${name}: moved (${c.transform})`); }
+      let o = 1; for (let p = e; p; p = p.parentElement) { const c = getComputedStyle(p); o *= Number(c.opacity); if (p !== e && p.closest(".score") && c.transform !== "none") wrong.push(`${name}: moved (${c.transform})`); }
       if (cs.visibility === "hidden" || o < 0.99 || r.width < 4 || r.height < 4 || r.bottom > innerHeight || r.top < 0) wrong.push(`${name}: not to be seen (${cs.visibility}, ${o}, ${Math.round(r.width)} by ${Math.round(r.height)} at ${Math.round(r.top)})`);
     }
     const r = all[0].getBoundingClientRect(), l = all.at(-1).getBoundingClientRect();
     boxes[name] = { x: Math.floor(r.left), y: Math.floor(r.top), width: Math.ceil(l.right - r.left) + 1, height: Math.ceil(Math.max(r.bottom, l.bottom) - r.top) + 1 };
   }
-  const score = document.querySelector(".score"), moving = (score?.getAnimations({ subtree: true }) ?? []).filter((a) => !a.effect?.target?.closest?.(".demos") && a.playState !== "finished");
+  const score = document.querySelector(".score"), moving = (score?.getAnimations({ subtree: true }) ?? []).filter((a) => a.playState !== "finished");
   for (const a of moving) wrong.push(`something still moves it: ${a.animationName ?? a.transitionProperty ?? a.id} on ${a.effect.target.className}`);
   if (!score?.hasAttribute("data-done")) wrong.push("it does not say that it is done");
   return { wrong, boxes };

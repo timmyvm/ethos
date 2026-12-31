@@ -233,7 +233,7 @@ if (wants("closed")) {
   await context.close();
 }
 
-/* His question stands beside him, over the edge he leans on: a fourth line of it was behind what there is to hear. */
+/* A fourth line of what he asks was once behind what there is to hear. It is clear of it before they answer, and what he says to the answer is clear of it after. */
 if (wants("asks")) {
   for (const id of ["fillers", "pause", "repairs", "pace", "range"]) {
     const { context, page } = await phone(browser);
@@ -241,14 +241,21 @@ if (wants("asks")) {
     await page.waitForFunction(() => { const b = document.querySelector(".shelf .key[data-tone='go']"); return b && !b.getAttribute("aria-disabled"); }, null, { timeout: 15000 });
     await page.locator(".shelf .key[data-tone='go']").click();
     await page.waitForSelector("[data-pair=b]", { timeout: 15000 }); await sleep(1400);
-    await page.locator("[data-pair=b]").click(); await sleep(1200);
-    const bad = [];
-    for (const [w, h] of [[320, 568], [360, 640], [375, 667], [393, 852], [430, 932]]) {
+    const bad = [], SIZES = [[320, 568], [360, 640], [375, 667], [393, 852], [430, 932]];
+    /* from the last of what he says to the first of the two, and how tall the line of each is */
+    const look = () => page.evaluate(() => { const box = document.querySelector("[data-body]"); box.scrollTop = 0; const says = [...document.querySelectorAll(".walk-now > .bub")].at(-1).getBoundingClientRect(), clear = Math.round(document.querySelector("[data-telling='0']").getBoundingClientRect().top - says.bottom); box.scrollTop = box.scrollHeight; const why = document.querySelector(".way-note")?.getBoundingClientRect(); return { clear, tall: [...document.querySelectorAll("[data-telling] .play-line")].map((l) => Math.round(l.getBoundingClientRect().height)), why: why ? Math.round(document.querySelector(".shelf").getBoundingClientRect().top - why.bottom) : null }; });
+    for (const [w, h] of SIZES) {
       await dress(page, [w, h], "light"); await sleep(300);
-      const at = await page.evaluate(() => { const box = document.querySelector("[data-body]"); box.scrollTop = 0; const q = document.querySelector(".speak .bub").getBoundingClientRect(); const top = box.getBoundingClientRect().top; box.scrollTop = box.scrollHeight; const why = document.querySelector(".way-note").getBoundingClientRect(); return { clear: Math.round(top - q.bottom), why: Math.round(document.querySelector(".shelf").getBoundingClientRect().top - why.bottom) }; });
-      if (at.clear < 4 || at.why < 4) bad.push(`${w}: ${JSON.stringify(at)}`);
+      const at = await look();
+      if (at.clear < 4 || at.tall.some((t) => t < 60)) bad.push(`${w}, asked: ${JSON.stringify(at)}`);
     }
-    ok(`${id}: his question is clear of what there is to hear at every width, and what is different can be read`, !bad.length, bad.join(" | "));
+    await page.locator("[data-pair=b]").click(); await sleep(1200);
+    for (const [w, h] of SIZES) {
+      await dress(page, [w, h], "light"); await sleep(600);
+      const at = await look();
+      if (at.clear < 4 || at.why < 4 || at.tall.some((t) => t < 32)) bad.push(`${w}, answered: ${JSON.stringify(at)}`);
+    }
+    ok(`${id}: what he says is clear of what there is to hear at every width, both lines can be read, and so can what is different`, !bad.length, bad.join(" | "));
     await context.close();
   }
 }
@@ -269,15 +276,16 @@ if (wants("after")) {
     await dress(page, [w, h], "light"); await sleep(300);
     const at = await page.evaluate(() => {
       const box = (s) => document.querySelector(s).getBoundingClientRect();
-      const bars = [...document.querySelectorAll(".skill-stage .line > i")], up = bars.filter((b) => b.hasAttribute("data-up"));
-      /* on the grid he is drawn on (components/demos/rig.ts), his soles are at 430 of 450; `him` is as wide as his box, and what of him is seen starts a tenth of the way in */
-      const him = box(".skill-him .demos"), line = box(".skill-stage .line"), feet = him.top + him.height * (430 / 450);
-      return { feet: Math.round(line.bottom - 5 - feet), page: Math.round(innerWidth - him.right), last: Math.round(him.left + him.width * 0.34 - up.at(-1).getBoundingClientRect().right), bars: up.length, words: Math.round(him.top + him.height * 0.06 - box(".skill-of").bottom), foot: Math.round(box(".shelf").top - line.bottom) };
+      const bars = [...document.querySelectorAll(".skill-stage .line > i")], up = bars.filter((b) => b.hasAttribute("data-up")), tops = up.map((b) => b.getBoundingClientRect().top);
+      /* on the grid he is drawn on (components/demos/rig.ts), his soles are at 430 of 450; `him` is as wide as his box, and what of him is seen starts a tenth of the way in, or at once with his arms up */
+      const him = box(".skill-him .demos"), booth = box(".skill-stage"), from = document.querySelector(".skill-stage[data-up]") ? 0.03 : 0.1;
+      const began = document.createRange(); began.selectNodeContents(document.querySelector(".skill-ledge > span") ?? document.querySelector(".skill-ledge"));
+      return { feet: Math.round(him.top + him.height * (430 / 450) - booth.bottom), key: Math.round(box(".shelf .key").top - booth.bottom), page: Math.round(innerWidth - him.right), last: Math.round(him.left + him.width * from - up.at(-1).getBoundingClientRect().right), bars: up.length, words: Math.round(booth.top - box(".skill-of").bottom), top: Math.round(Math.min(him.top + him.height * 0.06, ...tops) - booth.top), began: Math.round(him.left + him.width * 0.3 - began.getBoundingClientRect().right) };
     });
-    if (Math.abs(at.feet) > 4 || at.page < 0 || at.last < 0 || at.bars !== 13 || at.words < 0 || at.foot < 0) bad.push(`${w}: ${JSON.stringify(at)}`);
+    if (at.feet < 0 || at.feet > at.key || at.page < 0 || at.last < 0 || at.bars !== 13 || at.words < 0 || at.top < 0 || at.began < 0) bad.push(`${w}: ${JSON.stringify(at)}`);
   }
   F.repsMode.rows = null;
-  ok("he stands on the end of the line, inside the page, past the newest bar and under the words, on every phone", !bad.length, bad.join(" | "));
+  ok("he stands in front of the booth and over the key, inside the page, past the newest bar and clear of where they began, on every phone", !bad.length, bad.join(" | "));
   await context.close();
 }
 

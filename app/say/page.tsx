@@ -3,8 +3,9 @@
 /**
  * Say it better (DECISIONS #507): what they said in their own recordings, and the better
  * way to say it. What they said is grey and struck, the better words are green, and both are
- * always there to be read. The ones they now say on their own are first, under how many of
- * them that is. The key at the foot is the day's three, out loud.
+ * always there to be read. How many of them they now say on their own is held at the top,
+ * beside how many there are to say today, and those are the first of the list. The key at the
+ * foot is the day's three, out loud.
  *
  * The coach's "say this instead" and what they saved from a word are one list
  * (lib/say.ts mergeSwaps). It costs nothing and is never cut short: every one was
@@ -12,7 +13,7 @@
  */
 
 import { use, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Demos } from "@/components/demos/Demos";
+import { Demos, type DemosPose } from "@/components/demos/Demos";
 import { glide, letGo } from "@/components/hostile/moves";
 import { boxOf, type Box } from "@/components/press/carry";
 import { Key, KeyLink } from "@/components/press/Key";
@@ -29,7 +30,7 @@ import { StandsOn } from "@/components/ui/StandsOn";
 import { UndoToast } from "@/components/ui/Toast";
 import { readable } from "@/lib/load";
 import type { Moment } from "@/lib/say-moment";
-import { dayOf, sayLists } from "@/lib/say";
+import { dayAhead, dayOf, nextDue, sayLists, type SayLists } from "@/lib/say";
 import { coachKeys, dropTakenOff, fetchSay, heldSay, removeSwap, restoreSwap, type SayItem, type SayRead } from "@/lib/say-store";
 import { keySays, notYet, nowTitle } from "@/lib/say-view";
 import { todayHrefHere } from "@/lib/today-here";
@@ -47,7 +48,9 @@ const NAME = "Say it better";
 /** What will be here. A line turns between the two sentences and not inside one. */
 const NOTHING = <><span className="inline-block">I listen for things you could say better.</span> <span className="inline-block">They end up here.</span></>;
 /** What the two colours mean, said in the two of them. */
-const LEGEND = <><span>Struck through is what you said.</span> <span>In green is a clearer way to say it.</span></>;
+const LEGEND = <><span><s>Struck through</s> is what you said.</span> <span>In <b>green</b> is a clearer way to say it.</span></>;
+/** What is over the ones they say. How many that is of how many is held over all of the list. */
+const theseNow = (n: number) => (n === 1 ? "You say this now" : "You say these now");
 
 export default function SayItBetter({ searchParams }: { searchParams: Promise<{ from?: string | string[] }> }) {
   const back = backOf(use(searchParams).from);
@@ -212,9 +215,10 @@ function List({ read, setRead, empty }: { read: SayRead; setRead: (next: (r: Say
       <p role="status" className="sr-only">{said}</p>
       {empty ? <>{why}<StandsOn pose="asleep">{talk}</StandsOn></> : (
         <>
-          {shown.nowSay.length > 0 ? <Rows title={nowTitle(lists)} look="now">{shown.nowSay.map(row)}</Rows> : null}
+          <Held lists={lists} next={nextDue(read.items, today)} today={today} />
+          {shown.nowSay.length > 0 ? <Rows title={theseNow(shown.nowSay.length)} look="now">{shown.nowSay.map(row)}</Rows> : null}
           {shown.due.length + shown.learning.length > 0 ? <Rows title={notYet(lists.n, lists.m)} look="learning">{[...shown.due, ...shown.learning].map(row)}</Rows> : null}
-          <AtTheFoot all={all}>
+          <AtTheFoot pose={!all ? "waiting" : lists.m < 2 ? "celebrate" : null}>
             {lists.due.length > 0 ? <KeyLink href="/say/test" data-say-test="">{keySays(lists.due.length)}</KeyLink> : talk}
           </AtTheFoot>
         </>
@@ -253,7 +257,27 @@ function List({ read, setRead, empty }: { read: SayRead; setRead: (next: (r: Say
 /** Everything in the list that has a place of its own: the rows, and what is over them. */
 const parts = () => [...document.querySelectorAll<HTMLElement>(".say-page [data-part]")];
 
-/** One half of the list, under its name: the ones they say, under how many that is, and the ones they do not say yet. */
+/**
+ * What the list comes to, held over it: how many of them they now say, of all there are, in the
+ * green of what is theirs, and before they say any how many there are; and how many there are to
+ * say out loud today, or where that is none the day the next one is. Once every one of them is
+ * theirs it is the page's own booth, and he is in it. One phrase by itself is its own count.
+ */
+function Held({ lists, next, today }: { lists: SayLists<SayItem>; next: string | null; today: string }) {
+  const { n, m, due } = lists;
+  if (m < 2) return null;
+  const now = <><span className="sr-only">{nowTitle(lists)}</span><b className="fig" aria-hidden="true">{n}<span className="say-all"> of {m}</span></b><span className="cap" aria-hidden="true">you say now</span></>;
+  if (n === m) return <div className="booth say-won" data-dark=""><span className="booth-rings" aria-hidden="true" /><p>{now}</p><span className="say-cheers"><Demos pose="celebrate" size="100%" /></span></div>;
+  return (
+    <div className="bento say-held">
+      {n > 0 ? <p className="pane" data-hue="good">{now}</p> : <p className="pane"><b className="fig">{m}</b> <span className="cap">better phrases</span></p>}
+      {due.length || !next ? <p className="pane"><b className="fig">{due.length}</b> <span className="cap">to say today</span></p>
+        : <p className="pane"><b className="fig" data-day="">{dayAhead(next, today).replace(/^t/, "T")}</b> <span className="cap">the next one</span></p>}
+    </div>
+  );
+}
+
+/** One half of the list, under its name: the ones they say, and the ones they do not say yet. */
 const Rows = ({ title, look, children }: { title: string; look: string; children: ReactNode }) => (
   <section className="say-list" data-say-list={look}>
     <h2 className="section-head" data-part={look}>{title}</h2>
@@ -279,35 +303,29 @@ function Row({ v, moment, says, onOpen, children }: { v: SayItem; moment: Moment
 
 const Hear = ({ better, moment }: { better: string; moment: Moment | undefined }) => <HearIt sound={useMoment(moment)} label={`Hear yourself say “${curly(better)}”`} />;
 
-/** Less room than this, and he is too small to be pleased about anything. */
-const LEAST = 116;
 /**
  * The page's key, which is always there: it stands 16 over the tabs, and the list goes by under
- * it. Where the list is short he stands on it, waiting for them to talk; and where every one of
- * them is theirs he is there however long it is, at the end of it.
+ * it. Where the list is short he stands on it in front of a booth, as he does on every page with
+ * room to fill (components/ui/StandsOn.tsx): waiting for them to talk, or, where the one phrase
+ * there is is theirs, pleased about it. With less room than a booth takes there is neither.
  */
-function AtTheFoot({ all, children }: { all: boolean; children: ReactNode }) {
+function AtTheFoot({ pose, children }: { /** null where he is somewhere else on the page */ pose: DemosPose | null; children: ReactNode }) {
   const [under, setUnder] = useState(false);
-  const room = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const page = document.documentElement, el = room.current!;
+    const page = document.documentElement;
     const goes = () => setUnder(page.scrollHeight - window.innerHeight - window.scrollY > 1);
-    const look = () => {
-      /* what there is between the list and the key; where that is next to nothing and he is to be there all the same, he has a place of his own after it. The page is laid out twice to know, so it is asked as the page changes and never as it scrolls. */
-      el.removeAttribute("data-after");
-      if (all && el.offsetHeight < LEAST) el.setAttribute("data-after", "");
-      goes();
-    };
-    const watch = new ResizeObserver(look);
+    const watch = new ResizeObserver(goes);
     watch.observe(document.body);
     window.addEventListener("scroll", goes, { passive: true });
-    window.addEventListener("resize", look);
-    look();
-    return () => { watch.disconnect(); window.removeEventListener("scroll", goes); window.removeEventListener("resize", look); };
-  }, [all]);
+    window.addEventListener("resize", goes);
+    goes();
+    return () => { watch.disconnect(); window.removeEventListener("scroll", goes); window.removeEventListener("resize", goes); };
+  }, []);
   return (
     <>
-      <div ref={room} className="say-room" data-gap-stage=""><span className="say-him"><Demos pose={all ? "celebrate" : "waiting"} size="100%" /></span></div>
+      <div className="say-room" data-gap-stage="">
+        {pose ? <><span className="stands-booth booth" data-dark="" aria-hidden="true"><span className="booth-rings" /></span><span className="say-him" data-dark=""><Demos pose={pose} size="100%" /></span></> : null}
+      </div>
       <div className="say-foot" data-under={under ? "" : undefined}>{children}</div>
     </>
   );
@@ -316,6 +334,7 @@ function AtTheFoot({ all, children }: { all: boolean; children: ReactNode }) {
 /** The page while its list is read. What never changes is there: only the words are on their way. */
 const Bones = () => (
   <SkeletonRegion label="Loading your phrases" className="say-bones">
+    <div className="bento say-held">{[72, 84].map((w) => <p key={w} className="pane"><b className="fig"><Skeleton type="" lines={[52]} /></b><span className="cap"><Skeleton type="" lines={[w]} /></span></p>)}</div>
     <div className="say-list">
       <Skeleton type="section-head" lines={["11rem"]} />
       <ul>{[["8rem", "11rem"], ["6rem", "9rem"], ["9rem", "7rem"], ["7rem", "12rem"]].map(([a, b]) => <li key={a} className="say-row"><span className="go-row"><span className="say-pair"><Skeleton type="say-was" lines={[a]} /><Skeleton type="say-is" lines={[b]} /></span></span></li>)}</ul>

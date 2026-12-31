@@ -115,7 +115,7 @@ export function newsBefore(p: { left: number | null; game: boolean; boss: boolea
   return p.boss ? "No score today, and I\u00a0can’t check your points." : "This one gets stars, not a score. Scores are back at midnight.";
 }
 
-/** Everything the one line over the key could have to say, the first that is true. With nothing to add it is empty: how long is at the end of the line of dots, and Today has just said it. */
+/** Everything the one note on the recorder could have to say, the first that is true: under the clock in the booth, over the key in a game's room. Each is a sentence and has its stop, but for the one that is only going on ("Waiting for the mic"). With nothing to add it is empty: how long is on the clock, and Today has just said it. */
 interface OverRecord {
   text: string;
   /** which one it is, for a camera and a test */
@@ -148,16 +148,16 @@ export function overRecord(p: {
   best?: string | null;
 }): OverRecord {
   if (p.waiting) return { kind: "wait", text: p.waiting === "camera" ? "Waiting for the camera" : "Waiting for the mic" };
-  if (p.online === false) return { kind: "offline", text: `You’re offline. ${(p.sends ?? saidYes()) ? "It\u00a0sends\u00a0itself\u00a0when\u00a0you’re\u00a0online" : "It’s\u00a0kept\u00a0safe\u00a0here"}` };
+  if (p.online === false) return { kind: "offline", text: `You’re offline. ${(p.sends ?? saidYes()) ? "It\u00a0sends\u00a0itself\u00a0when\u00a0you’re\u00a0online." : "It’s\u00a0kept\u00a0safe\u00a0here."}` };
   if (p.thinking) return { kind: "none", text: "" };
-  if (p.noVideo) return { kind: "no-video", text: "Video couldn’t load. Voice works" };
+  if (p.noVideo) return { kind: "no-video", text: "Video couldn’t load. Voice works." };
   if (p.video) return { kind: "video", text: "The video never leaves this device.", privacy: true };
   if (p.news) return { kind: "first", text: "The mic is only on while you record.", privacy: true };
   if (p.inApp) return { kind: "browser", text: inAppLine(p.inApp) };
-  if (p.crowdNoise) return { kind: "noise", text: "Headphones on, or the café bleeds into your mic" };
-  if (p.repair) return { kind: "keep", text: repairCue(p.repair) };
-  if (p.spent) return { kind: "spent", text: "This one gets stars, not a score" };
-  if (p.best) return { kind: "best", text: asTitle(p.best) };
+  if (p.crowdNoise) return { kind: "noise", text: "Headphones on, or the café bleeds into your mic." };
+  if (p.repair) return { kind: "keep", text: `${repairCue(p.repair)}.` };
+  if (p.spent) return { kind: "spent", text: "This one gets stars, not a score." };
+  if (p.best) return { kind: "best", text: p.best };
   return { kind: "none", text: "" };
 }
 

@@ -3,8 +3,9 @@
 /**
  * How a game ended, before what it scored. It is one of his, so he is the one who lost it: he is
  * on the end of the line they made, as big as there is room for, and he goes down when they win and
- * laughs when they do not. The verdict, that game's own number, and the one place in the recording
- * that decided it, with its name on it. The line plays, as on the score.
+ * laughs when they do not. The verdict is the title. That game's own number stands in the booth with
+ * him, over the line, and on the line is the one place in the recording that decided it, with its
+ * name on it. The line plays, as on the score, whose booth sets out from where this one stands.
  *
  * The weekly boss has a page of his own (components/games/BossRound.tsx). What a round came to is
  * lib/result-round.ts.
@@ -13,6 +14,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 import { Demos } from "@/components/demos/Demos";
 import { useShow } from "@/components/press/beats";
+import { Booth } from "@/components/rep/Room";
 import { Print } from "@/components/rep/Stage";
 import { comeFrom, leaveAt } from "@/components/press/carry";
 import { Foot, Go, TOP } from "@/components/press/Flow";
@@ -38,6 +40,8 @@ const his = (el: RefObject<HTMLElement | null>) => (el.current?.querySelector(".
 
 /** ms: the place that decided it, the verdict with its number, what the number counts, the way on */
 const AT = [340, 780, 1120, 1560] as const;
+/** how many places of the line his paw print takes (components/rep/Stage.tsx) */
+const PAW = 4;
 const WON: readonly Cue[] = [{ sound: "round", atMs: AT[1], slot: "head" }];
 
 export function Round({ view, next, take, ums, clips, places, bars, seconds, quiets, busy = false, go }: {
@@ -77,30 +81,33 @@ export function Round({ view, next, take, ums, clips, places, bars, seconds, qui
   const hues = useMemo(() => {
     const all = new Map<number, string>();
     for (const q of quiets) for (let i = on(q.t); i <= on(q.t + q.len - 0.05); i++) if (!line[i]) all.set(i, "var(--quiet)");
-    if (view.left && told) for (let i = on(view.left.from) + 1; i < SLOTS; i++) all.set(i, "var(--good)");
+    if (view.left && told) for (let i = on(view.left.from) + 1; i < SLOTS; i++) all.set(i, "var(--good-ink)");
+    /* his paw came down on four places of it (`Print`), and there it stands on the booth, with its rings, and not on a patch of it */
+    if (marked) for (const m of view.marks) if (m.says === CUT) for (let i = Math.min(SLOTS - PAW, Math.max(0, on(m.t) - PAW / 2 + 1)), k = 0; k < PAW; i++, k++) all.set(i, "transparent");
     return all;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [quiets, line, view, told]);
-  const leave = () => { leaveAt("line", row.current); leaveAt("him", his(him)); go.onClick(); };
+  }, [quiets, line, view, told, marked]);
+  /* the line goes on to the score's booth, and he does not: he is not on that page */
+  const leave = () => { leaveAt("line", row.current); go.onClick(); };
   const pops = hurried ? "" : "land";
   return (
     <>
       <div data-round={view.won ? "won" : "lost"} data-points="" className="score round" style={{ paddingTop: TOP }}>
         <p className="sr-only" role="status">{told ? `${view.title}. ${view.number} ${view.counts}` : ""}</p>
-        <div ref={stage} className="score-stage">
-          <div ref={words} className="score-words">
-            <div key={told ? "told" : "wait"} className={told ? pops : ""} style={{ transformOrigin: "0 50%", visibility: told ? undefined : "hidden" }}>
-              <h1 ref={head} tabIndex={-1} className="round-title outline-none!">{curly(view.title)}</h1>
-              <p className="huge">{view.number}</p>
+        <h1 ref={head} tabIndex={-1} className="round-title outline-none!"><span key={told ? "told" : "wait"} className={`block ${told ? pops : ""}`} style={{ transformOrigin: "0 50%", visibility: told ? undefined : "hidden" }}>{curly(view.title)}</span></h1>
+        <Booth className="round-booth" rings>
+          <div ref={stage} className="score-stage">
+            <div ref={words} className="score-words">
+              <p key={told ? "told" : "wait"} className={`huge ${told ? pops : ""}`} style={{ transformOrigin: "0 50%", visibility: told ? undefined : "hidden" }}>{view.number}</p>
+              <p className={`round-counts ${counted && !hurried ? "rise" : ""}`} style={{ visibility: counted ? undefined : "hidden" }}>{curly(view.counts)}</p>
             </div>
-            <p className={`round-counts ${counted && !hurried ? "rise" : ""}`} style={{ visibility: counted ? undefined : "hidden" }}>{curly(view.counts)}</p>
+            <div ref={him} className="score-him"><Demos pose={!told ? "focused" : view.won ? "beaten" : "smug"} size="var(--him)" /></div>
           </div>
-          <div ref={him} className="score-him"><Demos pose={!told ? "focused" : view.won ? "beaten" : "smug"} size="var(--him)" /></div>
-        </div>
-        <div style={{ position: "relative" }}>
-          <TakeLine ref={row} take={take} ums={ums} clips={clips} places={pink} seconds={seconds} long={long} bars={line} hues={hues} height="var(--tall-line)" label={`Your recording, ${clock(seconds)}`} />
-          {marked ? view.marks.map((m) => <Mark key={m.t} at={(on(m.t) + 0.5) / SLOTS} says={m.says} />) : null}
-        </div>
+          <div className="round-line">
+            <TakeLine ref={row} take={take} ums={ums} clips={clips} places={pink} seconds={seconds} long={long} bars={line} hues={hues} height="var(--tall-line)" tone="var(--voice)" label={`Your recording, ${clock(seconds)}`} />
+            {marked ? view.marks.map((m) => <Mark key={m.t} at={(on(m.t) + 0.5) / SLOTS} says={m.says} />) : null}
+          </div>
+        </Booth>
         <p className={`round-next ${counted && !hurried ? "rise" : ""}`} style={{ visibility: counted ? undefined : "hidden" }}>{next}</p>
       </div>
       <Foot>{busy ? <Key busy>{go.label}</Key> : <Go after={0} ready={ready} wants="One moment" onClick={leave}>{go.label}</Go>}</Foot>

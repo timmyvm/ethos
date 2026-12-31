@@ -100,8 +100,8 @@ function Standing({ set, gone, ref }: { set: RoomSet; gone: boolean; ref?: Ref<H
   );
 }
 
-/** Where the last booth stood and where its clock did, and when it went: the next one's come from there. */
-let left: { at: DOMRect; clock: DOMRect | null; when: number } | null = null;
+/** Where the last booth stood and where its clock did, and when it went: the next one's come from there. And whose it was, with where everything in it was laid out: one of the same kind takes its place whole (the page as it wakes). */
+let left: { at: DOMRect; clock: DOMRect | null; of: string; stood: Map<string, Laid> | null; when: number } | null = null;
 /** Longer ago than this and it was another page's. */
 const LEFT_MS = 500;
 /** as long as the line takes to get to its place in it (components/press/carry.ts `ride`), on the same spring: so the line is never outside it on the way */
@@ -114,12 +114,45 @@ function travel(el: Element, from: Keyframe, to: Keyframe) {
   catch { el.animate([from, to], { ...move, easing: "cubic-bezier(0.23, 1, 0.32, 1)" }); }
 }
 
+/** What hangs from its top edge, by name: what goes with that edge when it moves. The key does not, and nor does the ring round it: they stand on its foot. */
+const HANGS = { clock: ".stage > .clock", over: ".stage > .over", line: ".stage > :is(.stage-line, .stage-player)", cam: ".key.cam" };
+interface Laid { left: number; top: number; height: number; /** how big its figures are */ type: number }
+/** Where the panel and each of those is laid out on the screen, whatever it is in the middle of doing: a move is a transform, and is not in it. */
+function laidOut(booth: HTMLElement): Map<string, Laid> {
+  const flow = booth.closest(".flow"), all = new Map<string, Laid>();
+  const add = (name: string, el: HTMLElement | null) => {
+    if (!el?.offsetHeight) return;
+    let left = 0, top = 0;
+    for (let e: HTMLElement | null = el; e && e !== flow; e = e.offsetParent as HTMLElement | null) { left += e.offsetLeft; top += e.offsetTop; }
+    all.set(name, { left, top, height: el.offsetHeight, type: parseFloat(getComputedStyle(el).fontSize) });
+  };
+  add("booth", booth);
+  for (const [name, at] of Object.entries(HANGS)) add(name, booth.querySelector<HTMLElement>(at));
+  return all;
+}
+/** What stands in it goes from where it was to where it is. One that is still on its way goes on from there. */
+function takesAlong(booth: HTMLElement, was: Map<string, Laid>, is: Map<string, Laid>) {
+  for (const [name, at] of Object.entries(HANGS)) {
+    const el = booth.querySelector<HTMLElement>(at), [a, b] = [was.get(name), is.get(name)];
+    if (!el || !a || !b) continue;
+    /* a row of dots is where its middle is, however tall the bars may be that stand up in it */
+    const x = a.left - b.left, y = a.top - b.top + (name === "line" ? (a.height - b.height) / 2 : 0), k = name === "clock" ? a.type / b.type : 1;
+    if (Math.abs(x) < 1 && Math.abs(y) < 1 && Math.abs(k - 1) < 0.01) continue;
+    const now = new DOMMatrixReadOnly(getComputedStyle(el).transform);
+    travel(el, { transformOrigin: "0 0", transform: `translate(${x + now.m41}px, ${y + now.m42}px) scale(${k})` }, { transformOrigin: "0 0", transform: "none" });
+  }
+}
+
 /**
  * What every other recording is made in (DESIGN.md, section 5 `.booth`): the one ink panel on
  * the page, from under the words down to just over whatever stands under the key. What is
  * measured stands in it and reads the dark tokens: the clock, the line, and the key with the
- * minute round it. It is the same booth before they talk and while they do, so nothing moves
- * on Talk.
+ * minute round it. It is the same booth before they talk and while they do, and as tall: so
+ * nothing moves on Talk (components/rep/Minute.tsx `Topic`, `stands`).
+ *
+ * Where the words over it do take another room (half a minute to think, the topic after the
+ * sentence that was said first, news that has only just come) its top edge goes there on the
+ * spring, and what hangs from that edge goes with it. It never snaps.
  *
  * It is one room from Talk to the score. The wait has a booth of its own, round the line they
  * made (components/rep/Wait.tsx), and that one's edges set out from where this one's stood:
@@ -142,6 +175,7 @@ export function Booth({ on = true, rings = false, className = "", ref, children 
 }) {
   const fill = useRef<HTMLDivElement | null>(null);
   const here = useRef<{ at: DOMRect; clock: DOMRect | null } | null>(null);
+  const kind = useRef(className);
   const clockOf = (el: HTMLElement) => el.parentElement?.querySelector<HTMLElement>(".clock") ?? null;
   /* from where the one before it stood, before it is painted */
   useLayoutEffect(() => {
@@ -154,12 +188,34 @@ export function Booth({ on = true, rings = false, className = "", ref, children 
     /* each edge by its own name: an old phone moves the four it knows and would not move the one word for them all */
     travel(el, { top: `${(was.at.top - to.top) / k}px`, right: `${(to.right - was.at.right) / k}px`, bottom: `${(to.bottom - was.at.bottom) / k}px`, left: `${(was.at.left - to.left) / k}px` }, { top: "0px", right: "0px", bottom: "0px", left: "0px" });
     /* and the clock from where that one's was, as big as it was there: it is the same clock, stopped */
-    const clock = clockOf(el), is = clock?.getBoundingClientRect();
-    if (clock && is?.height && was.clock?.height) travel(clock, { transformOrigin: "0 0", transform: `translate(${(was.clock.left - is.left) / k}px, ${(was.clock.top - is.top) / k}px) scale(${was.clock.height / is.height})` }, { transformOrigin: "0 0", transform: "none" });
+    const clock = clockOf(el), is = clock?.getBoundingClientRect(), booth = el.parentElement;
+    if (booth && was.stood && was.of === kind.current) takesAlong(booth, was.stood, laidOut(booth));
+    else if (clock && is?.height && was.clock?.height) travel(clock, { transformOrigin: "0 0", transform: `translate(${(was.clock.left - is.left) / k}px, ${(was.clock.top - is.top) / k}px) scale(${was.clock.height / is.height})` }, { transformOrigin: "0 0", transform: "none" });
+  }, [on]);
+  /* and from where it stood itself, where the words over it are another length than they were the last time it was drawn */
+  const stood = useRef<Map<string, Laid> | null>(null);
+  useLayoutEffect(() => {
+    const el = fill.current, booth = el?.parentElement, was = stood.current;
+    if (!el || !booth) return;
+    const is = laidOut(booth), [from, to] = [was?.get("booth"), is.get("booth")];
+    stood.current = is;
+    if (!was || !from || !to || still()) return;
+    const [top, bottom] = [from.top - to.top, to.top + to.height - from.top - from.height], now = getComputedStyle(el);
+    if (Math.abs(top) >= 1 || Math.abs(bottom) >= 1) travel(el, { top: `${top + (parseFloat(now.top) || 0)}px`, bottom: `${bottom + (parseFloat(now.bottom) || 0)}px` }, { top: "0px", bottom: "0px" });
+    /* and with its edges where they were, what is in it may still have made room: for their own picture, or where the clock was */
+    takesAlong(booth, was, is);
+  });
+  /* A window that is another size, or letters that come late, are not a move: from there it is where it is. */
+  useEffect(() => {
+    const booth = fill.current?.parentElement;
+    if (!booth) return;
+    const watch = new ResizeObserver(() => { stood.current = laidOut(booth); });
+    watch.observe(booth);
+    return () => watch.disconnect();
   }, [on]);
   /* Where it is, as of the last time it was drawn: by the time it is taken away the words over it have gone, and it is not there any more. */
   useLayoutEffect(() => { const el = fill.current; if (el) here.current = { at: el.getBoundingClientRect(), clock: clockOf(el)?.getBoundingClientRect() ?? null }; });
-  useLayoutEffect(() => () => { left = here.current ? { ...here.current, when: performance.now() } : null; }, []);
+  useLayoutEffect(() => () => { left = here.current ? { ...here.current, of: kind.current, stood: stood.current, when: performance.now() } : null; }, []);
   if (!on) return <>{children}</>;
   return (
     <div className={`booth ${className}`} data-dark="">

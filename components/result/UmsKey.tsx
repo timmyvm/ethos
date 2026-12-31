@@ -2,10 +2,11 @@
 
 /**
  * How many ums, on the key that plays every one of them, one after another. While they go by it
- * says how many have. It is on the score, on the page of a recording and on Today, and it is the same key.
+ * says how many have. On the score the count is a figure in a pane, and the key stands in that pane
+ * with only its mark (`mark`): the figure is what counts them as they go by.
  *
  *   const ums = useUms(take, clips);          on a page that has the recording (./use-ums.ts)
- *   <UmsKey ums={ums} n={7} />
+ *   <UmsKey ums={ums} n={7} mark />
  *
  *   const day = useStoredUms(rep);            on one that has only its row: the link is asked for by the page, so a press sounds at once
  *   {day.plays ? <UmsKey ums={day.ums} n={day.n} busy={day.waits} /> : null}{day.element}
@@ -20,11 +21,11 @@ import { umClips } from "@/lib/result-ums";
 import { PlayMark } from "./PlayMark";
 import { useUms, type Ums } from "./use-ums";
 
-export function UmsKey({ ums, n, busy }: { ums: Ums; /** how many there are */ n: number; /** its sound is still on its way. Where that is never so it is left out, and the key is no wider than its number. */ busy?: boolean }) {
+export function UmsKey({ ums, n, busy, mark = false }: { ums: Ums; /** how many there are */ n: number; /** the page says how many beside it, and it is only the mark */ mark?: boolean; /** its sound is still on its way. Where that is never so it is left out, and the key is no wider than its number. */ busy?: boolean }) {
   const on = ums.run !== null;
   return (
-    <Key tone="plain" size="s" className="ums-key" busy={busy} data-on={on ? "" : undefined} aria-pressed={on} aria-label={on ? "Stop" : n === 1 ? "Hear it" : `Hear all ${n}, one after another`} onClick={ums.all}>
-      <PlayMark on={on} size={11} /><b className="figures-fixed" style={{ minWidth: `${String(n).length}ch` }}>{ums.run ?? n}</b>
+    <Key tone="plain" size="s" className="ums-key" busy={busy} data-mark={mark ? "" : undefined} data-on={on ? "" : undefined} aria-pressed={on} aria-label={on ? "Stop" : n === 1 ? "Hear it" : `Hear all ${n}, one after another`} onClick={ums.all}>
+      <PlayMark on={on} size={mark ? 14 : 11} />{mark ? null : <b className="figures-fixed" style={{ minWidth: `${String(n).length}ch` }}>{ums.run ?? n}</b>}
     </Key>
   );
 }

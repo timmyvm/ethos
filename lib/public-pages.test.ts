@@ -33,7 +33,7 @@ const terms = () => html(import("@/app/(marketing)/terms/page"));
 describe("About", () => {
   it("is all there before any code is: the sentence, the three things, the plans and the key", async () => {
     const said = words(await about());
-    for (const line of ["Speaking practice that counts your ums.", "A minute is a line", "A recording is a groove", "A day is a stripe", "What you get", "your turn"]) expect(said).toContain(line);
+    for (const line of ["Speaking practice that counts your ums", "A minute is a line", "A recording is a groove", "A day is a stripe", "What you get", "your turn"]) expect(said).toContain(line);
     expect(said.match(/Get started/g)).toHaveLength(2);
   });
 

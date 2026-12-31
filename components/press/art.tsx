@@ -1,7 +1,8 @@
 /**
  * The flat pictures beside words: one base, one shade, one small light, no
  * outline, on a 48 grid. The same recipe as the stat marks (components/icons/flat),
- * so a briefcase, a record and an ice cube look drawn by one hand.
+ * so a briefcase, a record and a coin look drawn by one hand. The answers of the first
+ * run are drawn in the line instead (`Bars`).
  */
 import type { ReactNode } from "react";
 
@@ -177,7 +178,19 @@ export const cover = {
 /** The same on its own wall, where there is no card round it: a row of the Log, the label of a record. */
 const Sleeved = ({ on, children }: { on: string; children: ReactNode }) => <span aria-hidden="true" style={{ display: "block", width: "100%", height: "100%", overflow: "hidden", borderRadius: "17%", background: on }}>{children}</span>;
 
-const PAGE = <Ink><path d="M14 8h14l8 8v24H14a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z" /><path d="M28 8v8h8" /><path d="M18 24h12M18 30h8" /></Ink>;
+/*
+ * The answers of the first run, and the same questions in Settings: what each of them is, said in
+ * the line (components/press/Line.tsx), as a recording draws it. A bar is what somebody has said and
+ * a dot what nobody has. What it names is in the colour of the skill that is counted for it, as a
+ * groove is cut in it (`trait`, content/portfolio.ts), so the five colours are met here first; all
+ * the rest is ink.
+ */
+const SAID = "var(--voice)", YET = "var(--voice-2)";
+const PINK = "var(--dot-pink)", BLUE = "var(--dot-blue)", AMBER = "var(--dot-amber)", TEAL = "var(--dot-teal)", VIOLET = "var(--dot-violet)";
+/** So many bars side by side, each how tall it is and in what. One no taller than it is wide is a dot. */
+const Bars = ({ of, mid = 24, wide = 5, from = 2.5, step = 7.6 }: { of: readonly (readonly [tall: number, hue: string])[]; mid?: number; wide?: number; from?: number; step?: number }) => <>{of.map(([tall, hue], i) => <rect key={i} x={from + i * step} y={mid - tall / 2} width={wide} height={tall} rx={wide / 2} fill={hue} />)}</>;
+/** the same three again */
+const ONCE = [[16, VIOLET], [38, VIOLET], [24, VIOLET]] as const;
 
 /**
  * Him asleep, curled round his own tail, in a coin of night blue: a day off. The same drawing
@@ -188,24 +201,27 @@ const PAGE = <Ink><path d="M14 8h14l8 8v24H14a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z" /
 const NAP = <S><circle cx="24" cy="24" r="24" fill="#2a2623" /><g transform="scale(.0992) translate(58 -10.400) scale(.88)"><path d="M92 430C74 330 150 236 284 232 394 230 442 318 438 386 436 416 420 430 398 430Z" fill="#ec6438" /><path d="M300 416C276 372 316 316 372 318 420 320 442 360 438 396" fill="none" stroke="#f57f55" strokeWidth="11" strokeLinecap="round" /><g fill="none" strokeWidth="66"><path d="M396 392C350 398 250 398 96 397" stroke="#ec6438" /><path d="M396 392C350 398 250 398 96 397" stroke="#fbcfa2" strokeDasharray="0 34 28 26 28 26 28 26 28 999" /><path d="M150 397H96" stroke="#6e2518" strokeLinecap="round" /></g><g transform="translate(-64 128) rotate(-5 200 262)"><path d="M80 122C54 76 50 30 72 16c22-12 70 12 92 48zM320 122c26-46 30-92 8-106-22-12-70 12-92 48z" fill="#fbcfa2" /><path d="M94 108C80 76 76 48 88 41c14-6 40 13 54 37zM306 108c14-32 18-60 6-67-14-6-40 13-54 37z" fill="#6e2518" /><path d="M200 46C278 46 332 92 339 158C340 170 346 178 358 183C351 193 343 197 335 198C337 207 333 215 324 219C304 252 256 272 200 272C144 272 96 252 76 219C67 215 63 207 65 198C57 197 49 193 42 183C54 178 60 170 61 158C68 92 122 46 200 46Z" fill="#ec6438" /><path d="M92 172c-22 12-26 50-2 70 22 16 48 20 56 12-24-22-32-54-24-78-8-10-22-10-30-4zM308 172c22 12 26 50 2 70-22 16-48 20-56 12 24-22 32-54 24-78 8-10 22-10 30-4zM200 176c34 0 62 22 62 52 0 28-28 42-62 42s-62-14-62-42c0-30 28-52 62-52z" fill="#fff3e3" /><path d="M124 163q22 21 44 0M232 163q22 21 44 0" fill="none" stroke="#2a1310" strokeWidth="13" strokeLinecap="round" /><path d="M176 196q24-9 48 0q3 15-17 26q-7 4-14 0q-20-11-17-26z" fill="#2a1310" /><ellipse cx="137" cy="108" rx="25" ry="12" fill="#fff3e3" transform="rotate(15 137 108)" /><ellipse cx="263" cy="108" rx="25" ry="12" fill="#fff3e3" transform="rotate(-15 263 108)" /></g></g><path d="M32.700 13.900h2.400l-2.400 3.200h2.400M36.900 8.600h3l-3 4h3" fill="none" stroke="#d6d1cd" strokeWidth="1.500" strokeLinecap="round" strokeLinejoin="round" /></S>;
 
 export const art = {
-  /** sharper at work or class: a page, one line of it ringed, and the pencil that did it. Two colours, and each of them holds on white and in the dark. */
-  page: PAGE,
-  stage: <Ink><rect x="8" y="10" width="32" height="20" rx="2" /><path d="M16 38h16M24 30v8" /><path d="M14 16h8M14 21h12" /></Ink>,
-  feet: <Ink><path d="M12 14h24a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H22l-8 6v-6h-2a4 4 0 0 1-4-4V18a4 4 0 0 1 4-4z" /></Ink>,
-  people: <Ink><circle cx="18" cy="16" r="5" /><path d="M9 36c0-6 4-9 9-9s9 3 9 9" /><circle cx="32" cy="18" r="4.2" /><path d="M26 36c.4-4.5 3.2-7 7.2-7 3.6 0 6.3 2.2 7.3 6" /></Ink>,
-  um: <Ink><path d="M12 14h24a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H22l-8 6v-6h-2a4 4 0 0 1-4-4V18a4 4 0 0 1 4-4z" /><path d="M18 24h.1M24 24h.1M30 24h.1" /></Ink>,
-  rush: <Ink><path d="M10 30a14 14 0 0 1 28 0" /><path d="M24 30 33 20" /><circle cx="24" cy="30" r="2" fill="currentColor" stroke="none" /></Ink>,
-  trail: <Ink><path d="M10 16h20" /><path d="M10 24h12" /><path d="M10 32h6" /><path d="M34 18 38 32" /></Ink>,
+  /** sharper at work or class: the ums go down as the voice comes up */
+  page: <S><Bars of={[[26, PINK], [18, PINK], [12, PINK], [24, SAID], [34, SAID], [42, SAID]]} /></S>,
+  /** a room held: an even pace, over the heads of whoever is in it */
+  stage: <S><Bars mid={15} of={[[14, TEAL], [22, TEAL], [30, TEAL], [26, TEAL], [30, TEAL], [18, TEAL]]} />{[0, 1, 2, 3].map((i) => <g key={i} transform={`translate(${i * 11.2} 0)`} fill={SAID}><circle cx="7.6" cy="38" r="3.4" /><path d="M3 46a4.6 4.6 0 0 1 9.2 0z" /></g>)}</S>,
+  /** asked something, a pause, and then the answer */
+  feet: <S><text x="8.5" y="35" textAnchor="middle" fill={SAID} style={{ font: "800 31px var(--font-lexend), system-ui, sans-serif" }}>?</text><Bars wide={6} from={18} step={7} of={[[6, BLUE], [6, BLUE]]} /><Bars from={33.5} step={7.5} of={[[22, SAID], [38, SAID]]} /></S>,
+  /** anyone at all: the other one's words, and theirs, which are other ones */
+  people: <S><path d="M8 3h19a6.500 6.500 0 0 1 6.500 6.500v9A6.500 6.500 0 0 1 27 25H15.500l-6 5.200c-.8.700-2 .1-2-.9V25A6.500 6.500 0 0 1 1.500 18.500v-9A6.500 6.500 0 0 1 8 3z" fill={SAID} /><Bars mid={14} wide={3.6} from={9.2} step={6.5} of={[[9, "var(--sleeve)"], [14, "var(--sleeve)"], [7, "var(--sleeve)"]]} /><path d="M40 19H23a6.500 6.500 0 0 0-6.500 6.500v8A6.500 6.500 0 0 0 23 40h11l5.500 4.800c.8.700 2 .1 2-.9V40a6.500 6.500 0 0 0 5-6.300v-8.200A6.500 6.500 0 0 0 40 19z" fill={VIOLET} stroke="var(--sleeve)" strokeWidth="2.4" /><Bars mid={29.5} wide={3.6} from={23.2} step={6.5} of={[[8, "#fff"], [13, "#fff"], [6, "#fff"]]} /></S>,
+  um: <S><Bars of={[[14, SAID], [38, PINK], [20, SAID], [38, PINK], [12, SAID], [38, PINK]]} /></S>,
+  rush: <S><Bars wide={3.2} from={2.4} step={4.45} of={[[18, TEAL], [30, TEAL], [24, TEAL], [38, TEAL], [28, TEAL], [42, TEAL], [32, TEAL], [40, TEAL], [26, TEAL], [34, TEAL]]} /></S>,
+  trail: <S><Bars of={[[40, AMBER], [30, AMBER], [20, AMBER], [11, AMBER], [5, AMBER], [5, YET]]} /></S>,
   /** a day off: a night's sleep */
   dayoff: NAP,
-  freeze: <Ink><path d="M18 14v20M30 14v20" /></Ink>,
-  ramble: <Ink><path d="M8 16c8 0 8 8 16 8s8-8 16-8" /><path d="M8 28c8 0 8 8 16 8s8-6 16-6" /></Ink>,
-  /** the same thing said again: one bubble in front of its double */
-  twice: <Ink><path d="M10 12h16a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-8l-5 4v-4h0a3 3 0 0 1-3-3v-8a3 3 0 0 1 3-3z" /><path d="M20 20h16a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-1v4l-5-4h-10a3 3 0 0 1-3-3v-8a3 3 0 0 1 3-3z" /></Ink>,
+  freeze: <S><Bars of={[[24, SAID], [38, SAID]]} /><Bars wide={6.2} from={17.1} of={[[6.2, BLUE], [6.2, BLUE], [6.2, BLUE]]} /><Bars from={40.5} of={[[20, SAID]]} /></S>,
+  ramble: <S><Bars mid={13} of={[[12, AMBER], [18, AMBER], [10, AMBER], [20, AMBER], [14, AMBER], [18, AMBER]]} /><Bars mid={36} of={[[16, AMBER], [10, AMBER], [18, AMBER], [12, AMBER], [5, AMBER], [5, YET]]} /></S>,
+  /** the same thing said again */
+  twice: <S><Bars from={2} step={6.8} of={ONCE} /><Bars from={27.4} step={6.8} of={ONCE} /></S>,
   /** what he listens on */
   phones: <Ink><path d="M12 28v-5a12 12 0 0 1 24 0v5" /><rect x="8" y="26" width="8" height="12" rx="3" /><rect x="32" y="26" width="8" height="12" rx="3" /></Ink>,
   /** a voice, never a phone signal: five bars on a centre line, and a dot where there is none */
-  voice: (hs: readonly number[]) => <S>{hs.map((h, i) => <rect key={i} x={3 + i * 9} y={24 - h / 2} width="6" height={h} rx="3" fill={h > 6 ? "var(--ink-2)" : "var(--voice-2)"} />)}</S>,
+  voice: (hs: readonly number[]) => <S><Bars wide={6} from={3} step={9} of={hs.map((h) => [h, h > 6 ? SAID : YET] as const)} /></S>,
   length: (time: string, dots: number) => <Length time={time} dots={dots} />,
   /** the Log: a record half out of its sleeve, and apart from it (`tab-slides`) */
   sleeve: <S moves><g className="tab-slides"><circle cx="30" cy="24" r="16" fill="#2a2523" stroke="#6a615c" strokeWidth="1.4" /><circle cx="30" cy="24" r="6.5" fill="#ff4d90" /></g><rect x="2" y="6" width="28" height="36" rx="5" fill="#2b66ff" /><path d="M25 6a5 5 0 0 1 5 5v26a5 5 0 0 1-5 5h-2V6z" fill="#1c49c4" /><path d="M8 15h10M8 21h7" stroke="#fff" strokeWidth="3.4" strokeLinecap="round" opacity=".9" /></S>,

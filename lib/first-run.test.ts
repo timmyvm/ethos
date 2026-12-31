@@ -169,7 +169,8 @@ describe("the landing", () => {
   it("says its sentence once to a screen reader, and what Ethos is", () => {
     expect(html).toMatch(/<h1[^>]*aria-label="Um, so I, like, just wanted to um, say"/);
     expect(html.match(/<span aria-hidden="true" class="row">/g)).toHaveLength(4);
-    expect(html).toContain("Speaking practice that counts your ums.");
+    /* as the title of the page it has no stop (COPY-RULES.md, #454): `asTitle` takes it off where it is drawn */
+    expect(html).toContain('<p class="opening-what">Speaking practice that counts your ums</p>');
   });
   it("counts every um in it, in order", () => {
     expect([...html.matchAll(/<mark[^>]*><em>([^<]+)<\/em><b[^>]*>(\d)<\/b><\/mark>/g)].map((m) => [m[1], m[2]])).toEqual([["Um,", "1"], ["like,", "2"], ["um,", "3"]]);
@@ -186,8 +187,13 @@ describe("the landing", () => {
     for (const n of [1, 2, 3]) expect(rule(".demos[data-tally]")).toContain(`--c${n}: ${beat.replace("--i", `--n${n}`)};`);
     for (const part of [".d-tally", ".d-tally > text"]) expect(rule(`.demos[data-tally] ${part}`)).toContain(beat);
     for (const part of [".d-plunge", ".d-head"]) expect(rule(`.demos[data-tally] ${part}`).match(/var\(--c[123]\)/g)).toEqual(["var(--c1)", "var(--c2)", "var(--c3)"]);
-    /* and what Ethos is lands with the last of them, in ink */
-    expect(rule(".opening-what")).toMatch(new RegExp(`color: var\\(--ink\\);.*calc\\(${places[2]} \\* 118ms`));
+    /* the pane under it counts on that beat too: its figure, and the number over each bar of the line they make */
+    const look = readFileSync(path.resolve(__dirname, "../app/look/front.css"), "utf8");
+    for (const part of [".opening-count i {", ".opening-count i:not(:last-child) {", ".opening-line > i > b {"]) { const at = look.indexOf(part); expect(at, part).toBeGreaterThan(0); expect(look.slice(at, look.indexOf("}", at)), part).toContain(beat); }
+    expect([...html.matchAll(/<i data-um="" style="--i:(\d+);--h:1.00"><b>(\d)<\/b><\/i>/g)].map((m) => [m[1], m[2]])).toEqual(places.map((p, n) => [p, String(n + 1)]));
+    /* and what Ethos is, in ink, waits for none of it: all of the page is there in its first frame, and only what is being said moves */
+    expect(rule(".opening-what")).toMatch(/color: var\(--ink\);/);
+    expect(rule(".opening-what")).not.toMatch(/animation|opacity/);
   });
   it("and it ends as it stands with less motion: 3 in his window, on top of the rest, and his eyes on you", () => {
     for (const part of ["", " .d-tally", " .d-tally > text", " .d-plunge", " .d-head", " .d-gaze"]) expect(rule(`.demos[data-tally]${part}`), part).not.toMatch(/\b(both|forwards)\b/);

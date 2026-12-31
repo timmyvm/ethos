@@ -28,8 +28,9 @@ const keepAnswers = () => void import("@/lib/answers-sync").then((m) => m.syncOn
 /**
  * The account, asked for as what it is: a name on a record that has none. It
  * comes once somebody has something to put their name on, their first recording,
- * with its score on the label and "by" with nothing after it. The whole record is the field:
- * a press anywhere on it writes on the label.
+ * with its score on the label and "by" with nothing after it. It stands in a booth, as it does
+ * on every page about an account (components/auth/Made.tsx), and the whole record is the field: a
+ * press anywhere on it writes on the label.
  * The results render it last, for somebody with no account (components/result/ResultFlow.tsx),
  * and app/welcome/name is the same screen as a page.
  *
@@ -102,9 +103,15 @@ export function PutYourName({ score, groove, returnTo, line, waiting = false, on
 
 /** What a phone's keyboard covers before it has said how much: about four tenths, on every iPhone there is. */
 const KEYS = 0.4;
-/** The label is clear of the key by this, and the key of the keyboard. */
+/** The booth is this far from the title and from the key, as it is on every page about an account. */
 const CLEAR = 16;
+/** All of the label is in sight, with this much of the record over it and under it. */
+const RIM = 8;
+/** The key is this far over the keyboard. */
 const OVER_KEYS = 12;
+/** How long its edges go on being drawn in for once it is on its way back: until it is there. */
+const BACK_MS = 700;
+const REST = { by: 0, cut: 0, over: "" as "" | "line" | "all" };
 
 /**
  * The record they have just cut, whole, and its label, which is what is written on. The record is
@@ -113,7 +120,8 @@ const OVER_KEYS = 12;
  * for nothing else. What is written stands on the label as it is written, with the pen where it is.
  *
  * The label goes down and stays down meanwhile, with its rim in ink. The key comes up on to the
- * keyboard, and the record as far as it has to for all of the label to be over the key. Done, or a
+ * keyboard, and the booth has the room that is left between the title and the key, with the label in
+ * the middle of it: the small words go, and on the smallest phones the title does too. Done, or a
  * press anywhere else, and they are where they were; and if there is a name on it now, the record
  * turns a quarter round.
  */
@@ -124,8 +132,10 @@ function Label({ score, groove, name, onName, onSigned, waiting }: { score: numb
   /** how many letters into the name the pen is; null while nobody is writing */
   const [pen, setPen] = useState<number | null>(null);
   const writing = pen !== null;
-  /** how far up it has gone, for the keyboard, and what that is over: the small words, or on the smallest phones the title too */
-  const [up, setUp] = useState<{ by: number; over: "" | "line" | "all" }>({ by: 0, over: "" });
+  /** for the keyboard: how far up the booth has gone, how much of its top and as much of its foot is out of sight, and which of the words are under something now */
+  const [up, setUp] = useState(REST);
+  /** Its edges are only drawn in while they write, and until it is back: before that the record comes to it from the page before, and after it that record grows into the one on Today. */
+  const [cuts, setCuts] = useState(false);
   const [turns, setTurns] = useState(0);
 
   useEffect(() => {
@@ -133,16 +143,26 @@ function Label({ score, groove, name, onName, onSigned, waiting }: { score: numb
     const visual = window.visualViewport, own = window.matchMedia("(pointer: coarse)").matches;
     let was = -1;
     /* where they are with nothing done about it yet */
-    const record = label.current!.closest<HTMLElement>("[data-carries]")!, flow = record.closest<HTMLElement>(".flow")!, key = flow.querySelector(".shelf > .key")!;
-    const foot = label.current!.getBoundingClientRect().bottom, top = record.getBoundingClientRect().top, keys = key.getBoundingClientRect();
-    const words = record.parentElement!.previousElementSibling!, title = words.firstElementChild!.getBoundingClientRect().bottom, line = words.getBoundingClientRect().bottom;
+    const booth = label.current!.closest<HTMLElement>(".name-booth")!, flow = booth.closest<HTMLElement>(".flow")!, words = booth.parentElement!.previousElementSibling!;
+    const at = booth.getBoundingClientRect(), keys = flow.querySelector(".shelf > .key")!.getBoundingClientRect(), title = words.firstElementChild!.getBoundingClientRect(), line = words.getBoundingClientRect().bottom;
+    /* on a computer, and on a tablet on its side, the key is not under it */
+    const beside = keys.left >= at.right, needs = label.current!.offsetHeight + 2 * RIM;
+    const room = (lift: number) => {
+      /* nothing is over anything */
+      if (!lift) return REST;
+      const foot = beside ? keys.bottom - lift : keys.top - lift - CLEAR, under = title.bottom + CLEAR;
+      const head = beside ? CLEAR : foot - under >= needs ? under : title.top;
+      const cut = Math.max(0, Math.round((at.height - (foot - head)) / 2)), by = Math.max(0, Math.round(at.bottom - cut - foot));
+      const over = beside ? keys.top - lift : at.top - by + cut;
+      return { by, cut, over: over < title.bottom ? "all" as const : over < line ? "line" as const : "" as const };
+    };
     const rise = () => {
       const seen = visual && window.innerHeight - visual.height > 120 ? visual.height : own ? window.innerHeight * (1 - KEYS) : window.innerHeight;
       if (seen !== was) {
         was = seen;
-        const lift = Math.max(0, Math.round(keys.bottom + OVER_KEYS - seen)), need = Math.max(0, Math.round(foot + CLEAR - (keys.top - lift)));
+        const lift = Math.max(0, Math.round(keys.bottom + OVER_KEYS - seen));
         flow.style.setProperty("--lift", `${-lift}px`);
-        setUp({ by: need, over: top - need < title ? "all" : top - need < line ? "line" : "" });
+        setUp(room(lift));
       }
       /* an iPhone slides a page up to show a field, and leaves it there: this one has already made room */
       window.scrollTo(0, 0);
@@ -165,8 +185,13 @@ function Label({ score, groove, name, onName, onSigned, waiting }: { score: numb
       document.removeEventListener("mousedown", stay, true);
       flow.removeAttribute("data-signing");
       flow.style.removeProperty("--lift");
-      setUp({ by: 0, over: "" });
+      setUp(REST);
     };
+  }, [writing]);
+  useEffect(() => {
+    if (writing) return setCuts(true);
+    const back = window.setTimeout(() => setCuts(false), BACK_MS);
+    return () => window.clearTimeout(back);
   }, [writing]);
   const done = () => {
     setPen(null);
@@ -179,21 +204,24 @@ function Label({ score, groove, name, onName, onSigned, waiting }: { score: numb
   const toEnd = (el: HTMLInputElement) => { el.setSelectionRange(el.value.length, el.value.length); setPen(el.value.length); };
   return (
     <div className="name-room">
-      {/* Later, it grows into the one on Today (components/press/carry.ts) */}
-      <div ref={scaled} className="signed-record rise" data-press-ok="the words are pressed and the paper under them goes down, lip and all: it is by itself, to come from the record they were looking at" data-carries="" data-over={up.over || undefined} style={{ "--up": `${-up.by}px`, "--turn": `${turns * 90}deg` } as CSSProperties}>
-        <SignedFace groove={groove} rise />
-        {/* the paper by itself, because it opens out of the smaller label on the record they were looking at, and then there is something on it */}
-        <span ref={label} className="signed-label face-label" aria-hidden="true" />
-        <span className="signed-print" aria-hidden="true">
-          <span className="signed-words">
-            {score === null ? null : <b>{score}</b>}
-            {/* before there is a name, a pen is left where it goes */}
-            <By name={name} pen={pen ?? (name ? null : 0)} />
+      <div className="name-booth booth" data-dark="" data-gap-stage="" data-over={up.over || undefined} data-cuts={cuts ? "" : undefined} style={{ "--up": `${-up.by}px`, "--cut": `${up.cut}px` } as CSSProperties}>
+        <span className="booth-rings" aria-hidden="true" />
+        {/* Later, it grows into the one on Today (components/press/carry.ts) */}
+        <div ref={scaled} className="signed-record rise" data-press-ok="the words are pressed and the paper under them goes down, lip and all: it is by itself, to come from the record they were looking at" data-carries="" style={{ "--turn": `${turns * 90}deg` } as CSSProperties}>
+          <SignedFace groove={groove} rise />
+          {/* the paper by itself, because it opens out of the smaller label on the record they were looking at, and then there is something on it */}
+          <span ref={label} className="signed-label face-label" aria-hidden="true" />
+          <span className="signed-print" aria-hidden="true">
+            <span className="signed-words">
+              {score === null ? null : <b>{score}</b>}
+              {/* before there is a name, a pen is left where it goes */}
+              <By name={name} pen={pen ?? (name ? null : 0)} />
+            </span>
           </span>
-        </span>
-        <input ref={field} className="signed-box" data-press="" data-haptic="select" inert={waiting || undefined} aria-label="Your name" value={name} maxLength={MAX_NAME} autoComplete="given-name" autoCapitalize="words" autoCorrect="off" spellCheck={false} enterKeyHint="done"
-          onFocus={(e) => toEnd(e.target)} onClick={(e) => toEnd(e.currentTarget)} onBlur={done} onChange={(e) => { onName(e.target.value); setPen(e.target.selectionEnd ?? e.target.value.length); }}
-          onSelect={({ currentTarget: el }) => { if (document.activeElement === el) setPen(el.selectionEnd ?? el.value.length); }} onKeyDown={(e) => { if (e.key === "Enter") field.current?.blur(); }} />
+          <input ref={field} className="signed-box" data-press="" data-haptic="select" inert={waiting || undefined} aria-label="Your name" value={name} maxLength={MAX_NAME} autoComplete="given-name" autoCapitalize="words" autoCorrect="off" spellCheck={false} enterKeyHint="done"
+            onFocus={(e) => toEnd(e.target)} onClick={(e) => toEnd(e.currentTarget)} onBlur={done} onChange={(e) => { onName(e.target.value); setPen(e.target.selectionEnd ?? e.target.value.length); }}
+            onSelect={({ currentTarget: el }) => { if (document.activeElement === el) setPen(el.selectionEnd ?? el.value.length); }} onKeyDown={(e) => { if (e.key === "Enter") field.current?.blur(); }} />
+        </div>
       </div>
     </div>
   );

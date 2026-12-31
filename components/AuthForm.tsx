@@ -11,7 +11,7 @@ import { TermsLine } from "@/components/TermsLine";
 import { AuthPage } from "@/components/auth/AuthPage";
 import { Counting, Inbox } from "@/components/auth/Inbox";
 import { ItsYours } from "@/components/auth/ItsYours";
-import { RecordBooth, theirsFrom, type Theirs } from "@/components/auth/Made";
+import { theirsFrom, type Theirs } from "@/components/auth/Made";
 import { Sentences } from "@/components/auth/Sentences";
 import { Ways, WaysLine, waysWrong } from "@/components/auth/Ways";
 import { Key, KeyLink } from "@/components/press/Key";
@@ -372,14 +372,14 @@ export function AuthForm({ mode }: { mode: "signup" | "signin" }) {
     return <Shut onBack={leave} />;
   }
 
-  /* The question is asked, the booth is there, and everything there is to press is where it will be, down and grey. Signing in, the record is in it too: for nearly everybody it is the one that stays. A sign-up has three different questions, so its words are still on their way, and most who come to it have made a recording here: whose record it is comes with the words, and until then the booth has none. */
+  /* The question is asked, the booth is there, and everything there is to press is where it will be, down and grey. Signing in, the record is in it too: for nearly everybody it is the one that stays. A sign-up has three different questions, so its words are still on their way, and most who come to it have made a recording here: whose record it is comes with the words, and until then the one in the booth is dots. */
   if (!ready) {
     const down = <Ways apple={{ ...apple, pending: false }} google={{ ...google, pending: false }} showGoogle={showGoogle} email={{ press: () => {} }} waiting />;
     const words = waysWords("signin", null);
     return mode === "signin"
-      ? <AuthPage busy title={words.title} line={<WaysLine wrong={null}>{words.line}</WaysLine>} onBack={leave} stands={<RecordBooth />} foot={<>{down}<Key tone="quiet" disabled>Create an account</Key></>} />
+      ? <AuthPage busy title={words.title} line={<WaysLine wrong={null}>{words.line}</WaysLine>} onBack={leave} foot={<>{down}<Key tone="quiet" disabled>Create an account</Key></>} />
       : (
-        <AuthPage busy onBack={leave} stands={<RecordBooth waiting />} foot={<>{down}<Key tone="quiet" disabled>I already have an account</Key></>}
+        <AuthPage busy onBack={leave} reading foot={<>{down}<Key tone="quiet" disabled>I already have an account</Key></>}
           title={<SkeletonRegion label="Create your account"><Skeleton type="under" lines={["84%"]} /></SkeletonRegion>}
           line={<Skeleton type="tip" lines={["72%"]} />}
         />
@@ -393,6 +393,7 @@ export function AuthForm({ mode }: { mode: "signup" | "signin" }) {
     return (
       <Inbox
         to={sent.to}
+        theirs={theirs}
         onFix={edit}
         note={sent.note}
         asked={sent.at}
@@ -430,7 +431,7 @@ export function AuthForm({ mode }: { mode: "signup" | "signin" }) {
         title={words.title}
         line={<WaysLine wrong={waysWrong(apple, google)}>{words.line}</WaysLine>}
         onBack={leave}
-        stands={<RecordBooth theirs={theirs} />}
+        theirs={theirs}
         foot={<><Ways apple={apple} google={google} showGoogle={showGoogle} email={{ press: () => { flushSync(() => go("#email")); emailRef.current?.focus(); } }} />{door}</>}
       >
         {terms()}
@@ -471,7 +472,7 @@ export function AuthForm({ mode }: { mode: "signup" | "signin" }) {
         : picked ? PICKED_IT
         : mode === "signin" && theirs ? comesWith(theirs) : undefined}
       onBack={back}
-      stands={<RecordBooth theirs={theirs} />}
+      theirs={theirs}
       by={elsewhere ? GOOGLE_ELSEWHERE : undefined}
       foot={<>
         {signingIn ? <Ways apple={apple} google={google} showGoogle={showGoogle} /> : null}

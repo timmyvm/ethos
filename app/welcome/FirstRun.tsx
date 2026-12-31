@@ -30,6 +30,7 @@
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { HisBooth, leaveBooth } from "@/components/auth/HisBooth";
 import { Sentences } from "@/components/auth/Sentences";
 import { art } from "@/components/press/art";
 import { arriveStep, crossTo, leaveAt, leaveFoot } from "@/components/press/carry";
@@ -66,7 +67,7 @@ const AiConsentGate = dynamic(() => loadGate().then((m) => m.AiConsentGate, () =
 /* ------------------------------------------------------------- the pictures beside the words */
 
 const GOAL_ART = { sharper: art.page, present: art.stage, feet: art.feet, anyone: art.people };
-const LEVEL_ART = { never: art.voice([6, 6, 6, 6, 6]), some: art.voice([6, 18, 10, 6, 6]), often: art.voice([14, 30, 40, 24, 12]) };
+const LEVEL_ART = { never: art.voice([6, 6, 6, 6, 6]), some: art.voice([6, 20, 11, 6, 6]), often: art.voice([16, 32, 44, 26, 14]) };
 const PAIN_ART = { fillers: art.um, rushing: art.rush, trailing: art.trail, freezing: art.freeze, flat: art.twice, rambling: art.ramble };
 /** The bands first, and then, with a space before it, the one that is not one of them: nobody's thumb lands on it by itself, and nothing says which of the five gets in. */
 const AGES: readonly Option[] = [...AGE_BANDS.map(({ id, label }) => ({ id, label })), { ...AGE_FLOOR, apart: true }];
@@ -159,6 +160,7 @@ export function FirstRun() {
       /* "Get started", pressed before this was here to hear it, or on About. */
       first = "hello";
       leaveAt("host", document.querySelector(".landing .demos"));
+      leaveBooth(document.querySelector(".landing .opening-booth"));
     }
     if (!stop) {
       note(first, "replace");
@@ -414,7 +416,8 @@ export function FirstRun() {
   const screen = (): WalkStep => {
     switch (id) {
       case "landing":
-      case "hello": return { id, at: "middle", pose: "hello", say: "Hi, I’m Demos.\nI’ll listen, then tell you what I heard.", note: QUICK };
+      /* as he was on the landing, with his headphones on and his counter in his paw, and nothing on it yet: he is about to listen */
+      case "hello": return { id, at: "middle", pose: "count", count: 0, say: "Hi, I’m Demos.\nI’ll listen, then tell you what I heard.", note: QUICK };
       case "goal": return q(ASKS.goal, said(GOALS, answers.goal), replies(GOALS), {
         body: <Choices fill label={ASKS.goal} options={GOALS.map((g) => ({ id: g.id, label: g.label, art: GOAL_ART[g.id] }))} value={answers.goal ? [answers.goal] : []} onPick={(g) => isGoal(g) && answer({ goal: g })} />,
       });
@@ -457,34 +460,15 @@ export function FirstRun() {
   /* its key is one object from the first press: it slides to where it is on every screen after the landing's */
   const stage = useRef<HTMLElement>(null);
   useLayoutEffect(() => { queueMicrotask(() => arriveStep(stage.current)); }, [id]);
-  /* Where he says hello he stands in front of a booth, which has all the room between his words and the key: how far down his words come on this phone is measured, and the stylesheet does the rest (app/look/front.css `.hello-booth`). */
-  useLayoutEffect(() => {
-    const flow = stage.current, room = flow?.querySelector<HTMLElement>(".walk-stage");
-    if (id !== "hello" || !flow || !room) return;
-    /* his words now, and never those of the page that is on its way out: come back to, this one is drawn a moment after that one is let go of */
-    const look = () => {
-      const words = room.querySelector<HTMLElement>(".walk-scene:not([data-out]) > .walk-says");
-      if (!words) return;
-      flow.style.setProperty("--booth-from", `${room.offsetTop + words.offsetTop + words.offsetHeight}px`);
-      flow.style.setProperty("--booth-to", `${room.offsetTop + room.offsetHeight}px`);
-    };
-    look();
-    const sized = new ResizeObserver(look), drawn = new MutationObserver(look);
-    sized.observe(room);
-    drawn.observe(room, { childList: true });
-    /* opened cold, before Lexend is in */
-    void document.fonts?.ready.then(look);
-    return () => { sized.disconnect(); drawn.disconnect(); };
-  }, [id, awake, away, stopped]);
-  if (!awake || (id === "landing" && !stopped && !away)) return <Landing going={going} account={account} been={awake && way !== 1} onStart={awake ? () => { leaveAt("host", document.querySelector(".landing .demos")); leaveFoot(document.querySelector<HTMLElement>(".landing")); leave(() => { setGoing(false); go("hello"); }); } : undefined} />;
+  if (!awake || (id === "landing" && !stopped && !away)) return <Landing going={going} account={account} been={awake && way !== 1} onStart={awake ? () => { leaveAt("host", document.querySelector(".landing .demos")); leaveBooth(document.querySelector(".landing .opening-booth")); leaveFoot(document.querySelector<HTMLElement>(".landing")); leave(() => { setGoing(false); go("hello"); }); } : undefined} />;
   if (away) return <Flow>{null}</Flow>;
   if (stopped) return <Shut />;
   return (
     <>
       <Flow ref={stage} data-wide="" data-halves="" data-going={going ? "" : undefined} data-step={id}>
         <Walk step={screen()} beat={beat} way={way} halves onNext={id === "remind" ? knockYes : next} onBack={back} />
-        {/* the booth he says hello in front of: it is there on that page and gone, without a jolt, on the next */}
-        <span className="hello-booth booth" data-dark="" aria-hidden="true"><span className="booth-rings" /></span>
+        {/* the booth he says a line of his own in front of */}
+        <HisBooth on={id === "hello" || id === "remind" ? id : null} />
       </Flow>
       {id === "start" || id === "daily" ? <AiConsentGate place="first" /> : null}
     </>

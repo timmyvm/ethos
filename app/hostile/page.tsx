@@ -598,11 +598,11 @@ export default function HostilePage() {
   const goneFor = leaveRound({ turn, at: leaving?.live ? "live" : phase === "kept" ? "kept" : phase === "thinks" ? "sending" : "his", counted, inLog: bank.current?.state === "stored" ? true : bank.current?.state === "lost" ? false : null });
 
   /* --------------------------------------------------------------- the screens */
-  const turnTo = (then: () => void) => {
+  const turnTo = (then: () => void, stays = true) => {
     silenceAll();
     if (still()) return then();
-    /* he stays while the rest goes, and walks to where he is on the next one, as after any recording */
-    leaveStep(flow.current, "him");
+    /* he stays while the rest goes, and walks to where he is on the next one, as after any recording. But not back into his room: he leans there, and half of him is only ever behind the ledge, so he goes with the page and comes up from behind that (app/look/say.css) */
+    if (stays) leaveStep(flow.current, "him");
     setGoing(true);
     window.setTimeout(() => { if (!gone.current) { then(); setGoing(false); } }, GOES_MS);
   };
@@ -618,7 +618,7 @@ export default function HostilePage() {
       /* the round is over, so the way out takes nothing with it and asks nothing. With no more of them today it is the one key. */
       spent ? <Key disabled={!ready} busy={waits} onClick={done}>Done</Key> : (
         <>
-          <Key disabled={!ready || starts} data-held={starts ? "" : undefined} onClick={() => { if (going) return; setStarts(true); turnTo(() => { setStarts(false); startAgain(); }); }}>Another claim</Key>
+          <Key disabled={!ready || starts} data-held={starts ? "" : undefined} onClick={() => { if (going) return; setStarts(true); turnTo(() => { setStarts(false); startAgain(); }, false); }}>Another claim</Key>
           <Key tone="quiet" busy={waits} disabled={!ready} style={{ visibility: ready ? undefined : "hidden" }} onClick={done}>Done</Key>
         </>
       )

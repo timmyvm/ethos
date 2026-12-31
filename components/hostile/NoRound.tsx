@@ -1,9 +1,10 @@
 "use client";
 
 /**
- * Nobody to argue with. Either his rounds are had, and then the page is when the next one is and
- * he is asleep on the way back; or there is no signal to reach him over. It is drawn as every page
- * is that has one thing to say: the words, him, and the key he is on.
+ * Nobody to argue with. Either his rounds are had, and then the page is when the next one is, on
+ * the wall where the clock is while they talk, and he is asleep under it; or there is no signal to
+ * reach him over. It is drawn as every page is that has one thing to say: the words, him, and the
+ * key he is on.
  */
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -35,7 +36,7 @@ export function NoRound({ next, away, parent, onLeave, onPremium }: {
     <>
       <FlowBar onClose={onLeave} label={`Back to ${parent.label}`} />
       <div className="flow-stands" data-no-round={away ? "away" : ""}>
-        <Says title={title} line={line} long={!!away}>{away ? <Theirs {...away} /> : null}</Says>
+        <Says title={title} long={!!away}>{away ? <Theirs {...away} /> : line ? <When next={next} line={line} /> : null}</Says>
         <StandsOn pose="asleep" says={onSale ? <Under><Door costs aria-haspopup="dialog" onClick={onPremium}>More rounds with Premium</Door></Under> : null}>
           <KeyLink href={parent.href}>Back to {parent.label}</KeyLink>
         </StandsOn>
@@ -59,7 +60,7 @@ export function NoSignal({ parent, onLeave }: { parent: Way; onLeave: () => void
     <>
       <FlowBar onClose={onLeave} label={`Back to ${parent.label}`} />
       <div className="flow-stands" data-no-round="signal">
-        <Says title={title} line={body} />
+        <Says title={title}><p className="hq-line-under">{body}</p></Says>
         <StandsOn pose={UNPLUGGED}><Key busy={looking} onClick={() => setLooking(true)}>Try again</Key></StandsOn>
       </div>
     </>
@@ -67,19 +68,34 @@ export function NoSignal({ parent, onLeave }: { parent: Way; onLeave: () => void
 }
 
 /** The heading takes the focus as it lands, so a screen reader starts there. */
-function Says({ title, line, long = false, children }: { title: string; line: string | null; long?: boolean; children?: ReactNode }) {
+function Says({ title, long = false, children }: { title: string; /** a sentence, and not a name */ long?: boolean; children?: ReactNode }) {
   const el = useRef<HTMLHeadingElement>(null);
   useEffect(() => { el.current?.focus({ preventScroll: true }); }, []);
   return (
     <div className="flow-stands-words rise">
-      <h1 ref={el} tabIndex={-1} className={`${long ? "head" : "under"} outline-none!`}>{title}</h1>
-      {line ? <p className="mt-1 text-body text-pretty text-ink-2">{line}</p> : null}
+      <h1 ref={el} tabIndex={-1} className="hq-shut outline-none!" data-long={long ? "" : undefined}>{title}</h1>
       {children}
     </div>
   );
 }
 
+/** When he is up again: the time, as big as the wall lets it be, and what it is under it. One that has no time in it ("at midnight") is the sentence. */
+function When({ next, line }: { next: string; line: string }) {
+  const at = /(\d{1,2}[:.]\d{2})\s*([ap]\.?m\.?)?/i.exec(next);
+  if (!at) return <p className="hq-line-under">{line}</p>;
+  return (
+    <>
+      <p className="sr-only">{line}</p>
+      <div className="hq-when" data-long={at[1].length > 4 ? "" : undefined} aria-hidden="true">
+        <p><b>{at[1]}</b>{at[2] ? <span>{at[2]}</span> : null}</p>
+        <p>the next one{/^tomorrow/.test(next) ? ", tomorrow" : ""}</p>
+      </div>
+    </>
+  );
+}
+
+/** What they said in good faith, as big as a voice can be drawn there: this screen is the only place it is. */
 function Theirs({ url, seconds, levels }: { url: string; seconds: number; levels: number[] }) {
   const sound = useRecording(url, seconds);
-  return <div className="mt-5"><Player sound={sound} name="your opening" bars={lineOf(levels)} length title="Your opening" /></div>;
+  return <div className="hq-mine"><Player sound={sound} name="your opening" bars={lineOf(levels)} length title="Your opening" /></div>;
 }

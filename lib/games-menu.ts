@@ -50,18 +50,18 @@ export type Rounds = readonly LadderRow[] | null | "failed";
  * `He`, in the only line that has one, is whoever wants a pen sold to him. `cover` is the
  * wall of the room behind it (components/rep/sets, and the pen man's own in
  * app/globals.css): a card is its room in small, so what is pressed is what they get.
- * `lit` is the same wall with the lights up, which is how its tile has it in Games: in a
- * room the lights are low, and on a white page beside an orange key that was dusty and
- * grey (Timothy, 31 Dec, #989). A room's colour is that game's and nothing else's. Pressed,
- * the tile goes down to `cover`, so the wall that grows out of it is the one it had.
+ * `lit` is that wall on its tile in Games, and is the same colour: the lights were lower in
+ * the rooms than on the tiles, and beside them a room was dusty and grey (Timothy, 31 Dec,
+ * #989). A room's colour is that game's and nothing else's: on its tile, on its sleeve in the
+ * Log (components/press/art.tsx) and round whoever is in it.
  */
 export const MENU = {
-  qa: { name: "Interrupted", line: "I cut in. Hold your nerve", cover: "#1F4A44", lit: "#17594F" },
-  hostile: { name: "Hostile Q&A", line: "Pick a side. I attack it", cover: "#6E2518", lit: "#7A2417" },
+  qa: { name: "Interrupted", line: "I cut in. Hold your nerve", cover: "#17594F", lit: "#17594F" },
+  hostile: { name: "Hostile Q&A", line: "Pick a side. I attack it", cover: "#7A2417", lit: "#7A2417" },
   /* The practice interview (lib/room-script.ts). It goes by its first line, so it is never taken for the Premium game called Interview, and nobody passes it. */
-  room: { name: "Sell me this pen", line: "He says no to everybody", cover: "#5B4D86", lit: "#5A45A0" },
-  rush: { name: "Speed rush", line: "Finish before time runs out", cover: "#1E2A52", lit: "#1B2F6E" },
-  interview: { name: "Interview", line: "Finish while the clock is green", cover: "#465166", lit: "#3F5578" },
+  room: { name: "Sell me this pen", line: "He says no to everybody", cover: "#5A45A0", lit: "#5A45A0" },
+  rush: { name: "Speed rush", line: "Finish before time runs out", cover: "#1B2F6E", lit: "#1B2F6E" },
+  interview: { name: "Interview", line: "Finish while the clock is green", cover: "#3F5578", lit: "#3F5578" },
 } as const;
 
 /** Upload is not a game, so it is a row at the foot of them, beside their scores. What a file may be is said there, before one is chosen (lib/upload.ts). */

@@ -1,1 +1,227 @@
-/* Say it better, the pages a game has where no round is on, and what the rooms have in common: how they look. */
+/* Say it better, the pages a game has where no round is on, and what the rooms have in common: how they look, on top of
+   app/globals.css.
+
+   A phrase said aloud (app/say/test) is said in the recorder's booth. How big each thing in it is, and where it stands, is
+   app/look/recorder.css `.rec-booth`, and here is only what is not the same: what stands in its corner before they talk, and
+   what the row of dots and the key become once they have. */
+
+/* -------------------------------------------------------------- the list */
+/* (app/say.) What it comes to is held over it, and the list itself has nothing round it. */
+.say-held { grid-template-columns: 1fr 1fr; margin-top: 16px; }
+/* what a figure is out of, on its own line and half as big: it adds nothing to how tall that line is */
+.say-all { font-size: 24px; line-height: 1; }
+/* Every one of them is theirs: the count is as big as the page allows, on the booth, and he is in it behind its foot with his paws over the top. */
+.say-won { --at-x: calc(100% - 96px); --at-y: 66%; --r1: 78px; --w2: 34px; --w3: 40px; display: flex; align-items: flex-end; height: 172px; margin-top: 32px; padding: 18px; }
+.say-won .fig { font-size: 80px; line-height: 64px; --hue-ink: var(--good-ink); }
+.say-won .say-all { font-size: 32px; }
+.say-won .cap { display: block; margin-top: 14px; font-size: 15px; line-height: 20px; }
+.say-cheers { position: absolute; right: 0; bottom: 0; width: 192px; height: calc(100% + 20px); overflow: hidden; border-bottom-right-radius: 28px; }
+.say-cheers > .demos { position: absolute; left: 0; top: 0; }
+/* a day is a word: as heavy as a figure, and as big as the longest of them has room to be */
+.say-held > .pane > .fig[data-day] { font-size: 27px; font-family: var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; }
+/* What they said is small and struck; the better way is the row. */
+.say-pair > :is(s, .skeleton:first-child), .say-was { font: 500 15px/20px var(--font-lexend), system-ui, sans-serif; }
+.say-pair > b, .say-is { font: 700 22px/28px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.01em; }
+@media (max-width: 359px) {
+  .say-held { margin-top: 12px; }
+  .say-held > .pane { padding: 12px 14px; }
+  .say-held > .pane > .fig[data-day] { font-size: 23px; }
+  .say-pair > b, .say-is { font-size: 20px; line-height: 26px; }
+  .say-won { height: 150px; padding: 16px; --at-x: calc(100% - 80px); --r1: 66px; }
+  .say-won .fig { font-size: 64px; line-height: 52px; }
+  .say-won .say-all { font-size: 26px; }
+  .say-cheers { width: 160px; }
+}
+
+/* The sheet of one. Them saying it, the old way and then the better one: a key and its day, the line across the booth under them, and the words of it under that. */
+.say-both { display: flex; flex-direction: column; gap: 24px; }
+.say-both.booth { padding: 16px; }
+:is(.say-both, .hq-mine) > .player { --tall: 62px; display: grid; grid-template: auto calc(var(--tall) + 10px) auto / auto minmax(0, 1fr); align-items: center; column-gap: 12px; }
+:is(.say-both, .hq-mine) > .player > .play-key { grid-area: 1 / 1; margin-bottom: 3px; }
+:is(.say-both, .hq-mine) > .player > div { display: contents; }
+:is(.say-both, .hq-mine) .play-name { grid-area: 1 / 2; margin: 0; font: 600 17px/22px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.004em; }
+:is(.say-both, .hq-mine) :is(.play-line, .play-lost) { grid-area: 2 / 1 / 3 / 3; align-self: end; }
+:is(.say-both, .hq-mine) .play-line { height: var(--tall); }
+:is(.say-both, .hq-mine) .play-line > .line { height: 100% !important; --dot: 4.5px !important; }
+.say-both .play-words { margin: 0; font: 400 18px/27px var(--font-lexend), system-ui, sans-serif; }
+.say-both > .player > .play-words { grid-area: 3 / 1 / 4 / 3; margin-top: 10px; }
+.say-both.booth .key[data-tone="plain"] { --face: #fff; --lip: rgb(255 255 255 / 0.62); --line: #fff; --on: #1c1a19; }
+.say-both.booth .key[data-tone="plain"]:is(:disabled, [aria-disabled="true"]) { --face: var(--off); --line: var(--off); --on: var(--off-ink); }
+/* where they said the better words, and only there: in the first of the two nobody did */
+.say-now { --point: var(--good-ink); }
+/* one that came with no sentence of theirs is only the words it replaces, as big as in the booth it is said in */
+.say-old { font: 600 22px/28px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.008em; color: var(--ink-2); }
+.say-old > s { text-decoration-thickness: 0.09em; }
+
+/* ------------------------------------------------- what is over the booth */
+/* What there is to do, and what came of it, are one line in one place, and together they are as tall: 32 from the top of either to the sentence, which never moves. */
+.say-asks { height: 30px; font: 500 17px/30px var(--font-lexend), system-ui, sans-serif; }
+.say-asks[data-wrong] { font-weight: 700; }
+.say-verdict { height: 36px; margin-block: -8px 4px; font: 800 30px/36px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; }
+/* The sentence is the page's one thing, and a long one steps down once. A phrase with none round it is as big as it can be: the fewer its letters the bigger, and never so big that its longest word is wider than the page. */
+.say-sentence { margin-top: 2px; font: 800 30px/35px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; }
+.say-sentence[data-size="l"] { --most: 80px; font-size: min(max(40px, var(--most) - var(--n) * 2px), (100cqw - 2 * var(--gutter)) / (var(--long) * 0.64)); line-height: 1.14; }
+.say-sentence[data-size="s"] { font-size: 26px; line-height: 31px; }
+@container (max-height: 760px) {
+  .say-sentence { font-size: 26px; line-height: 31px; }
+  .say-sentence[data-size="l"] { --most: 68px; }
+  .say-sentence[data-size="s"] { font-size: 22px; line-height: 27px; }
+}
+@container (max-height: 600px) {
+  .say-first > p { font-size: 17px; line-height: 22px; }
+  .say-first > p[data-long] { font-size: 15px; line-height: 20px; }
+  .say-asks { height: 26px; line-height: 26px; }
+  .say-verdict { height: 30px; margin-block: -6px 4px; line-height: 30px; }
+  .say-sentence { font-size: 22px; line-height: 27px; }
+  .say-sentence[data-size="l"] { --most: 56px; }
+  .say-sentence[data-size="s"] { font-size: 19px; line-height: 23px; }
+}
+
+/* ------------------------------------------------------------- the booth */
+/* Its foot is 16 over the key that takes them on, which is there once they have been heard; the words that stand there until then are in the middle of the same room. So the booth is one size from the first reading to the answer. */
+.say-booth { margin-bottom: 2px; --point: var(--good-ink); }
+/* The line hangs under the corner whatever is in that, a clock or a key or nothing: where it stands is said here once for every moment of it, as the recorder says it for when it has a clock. So what they say stands up where the first time was. */
+.say-booth.rec-booth > .stage.minute { --clock: min(72px, 30cqh); --head: calc(16px + var(--clock) * 0.7 + min(38px, 12cqh)); --bars: min(176px, 100cqh - var(--head) - 10px); --base: calc(100cqh - var(--head) - var(--bars) / 2); }
+/* the first time, as far as it has been heard */
+.say-booth .stage-line > .line > i[data-heard] { background: var(--ink); transition: none; }
+.say-feet { flex: none; height: calc(78px + var(--safe-b)); }
+/* How they said it the first time, where the clock is while they talk. A key on the booth is cut from white, as the two are on the page that says what he heard (app/look/result.css). */
+.say-first { position: absolute; z-index: 2; left: 16px; right: 16px; top: 16px; animation: comes 200ms ease-out 180ms backwards; }
+.say-first > p { font: 600 22px/28px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.008em; text-wrap: balance; color: var(--ink-2); }
+.say-first > p[data-long] { font-size: 17px; line-height: 23px; }
+.say-first s { text-decoration-thickness: 0.09em; }
+/* gone as the press goes down, and back once the clock has gone: two things are never in one corner */
+.say-first[data-away] { visibility: hidden; animation: none; }
+.say-booth .key[data-tone="plain"] { --face: #fff; --lip: rgb(255 255 255 / 0.62); --line: #fff; --on: #1c1a19; }
+.say-booth .key[data-tone="plain"]:is(:disabled, [aria-disabled="true"]) { --face: var(--off); --line: var(--off); --on: var(--off-ink); }
+/* It comes back once they have been heard, and is a key that was not there a moment ago. */
+.say-back .rec { animation: land 215ms linear backwards; }
+
+/* What they said, in the row's own box, to the pixel: the booth carries whatever is in the line's place from where the last thing in it was (components/rep/Room.tsx `takesAlong`), and this is where it was. And the key that plays it, in the middle of the rings, where Talk and Stop are: `.stage` ends clear of the ring, so the ring's middle is half of it and 8 under the stage's foot. */
+.say-plays { flex: none; height: calc(var(--rec-w) + var(--rec-depth)); }
+.say-booth .stage-player { --tall: var(--bars); left: 16px; right: 16px; bottom: calc(var(--base) - var(--bars) / 2); height: var(--bars); }
+.say-booth .player { display: block; height: 100%; }
+.say-booth .play-line { position: absolute; inset: calc(50% - var(--tall) / 2) 0 auto; height: var(--tall); }
+.say-booth .play-line > .line { height: 100% !important; --dot: 5px !important; }
+.say-booth .play-key { --size: calc(var(--rec-w) * 0.74); position: absolute; left: calc(50% - var(--size) / 2); top: calc(50% + var(--base) + var(--ring) / 2 + 8px - var(--size) / 2); width: var(--size); height: var(--size); animation: land 215ms linear backwards; }
+.say-booth .play-key > svg { width: 38%; height: auto; }
+/* The better words, over the second he heard them at, on a pole down to its bar: both are the one green there is. The words are under their pole wherever it is on the line, so they never leave it at either end. */
+.say-booth .play-words { position: absolute; left: calc(var(--at) * 100%); bottom: calc(50% + var(--tall) / 2 + 6px); margin: 0; translate: calc(var(--at) * -100%) 0; font: 700 17px/22px var(--font-lexend), system-ui, sans-serif; white-space: nowrap; color: var(--good-ink); animation: land 215ms linear 200ms backwards; }
+.say-booth .play-words::before { content: ""; position: absolute; left: calc(var(--at) * 100% - 1px); top: calc(100% + 1px); width: 2px; height: calc(3px + var(--tall) * (1 - var(--up)) / 2); border-radius: 1px; background: currentColor; }
+/* On the shortest phones there is not the height for a key, the words and the line one over another: the bars draw in and leave the words their room. */
+@container (max-height: 200px) { .say-booth .player:has(> .play-words) { --tall: calc(var(--bars) - 26px); } .say-booth .play-line { transition: height 215ms var(--out), top 215ms var(--out); } }
+
+/* ------------------------------------------------- the page after the last */
+/* The title of every page of this flow that has no phrase on it. */
+.say-title, .say-stuck > .text-lead { font: 800 30px/35px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; text-wrap: balance; }
+/* How many: the biggest thing on the page, what it is out of beside it on its own line, and what it is under both. */
+.say-count { display: flex; flex-wrap: wrap; align-items: baseline; }
+.say-count > .huge { --big: 112px; color: var(--good-ink); }
+.say-of { margin-left: 2px; font: 800 44px/1 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.005em; white-space: pre; color: var(--ink-2); }
+.say-how { flex: 0 0 100%; margin-top: 8px; font: 800 27px/32px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; }
+.say-ends { margin-top: 12px; }
+.say-ends > li { min-height: 52px; padding-block: 6px; }
+.say-ends b { font: 700 22px/28px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.01em; }
+.say-later { font: 500 15px/20px var(--font-lexend), system-ui, sans-serif; }
+@container (max-height: 760px) {
+  .say-title, .say-stuck > .text-lead { font-size: 27px; line-height: 32px; }
+  .say-count > .huge { --big: 88px; }
+  .say-of { font-size: 36px; }
+  .say-how { font-size: 22px; line-height: 27px; }
+}
+@container (max-height: 600px) {
+  .say-title, .say-stuck > .text-lead { font-size: 24px; line-height: 29px; }
+  .say-count > .huge { --big: 96px; }
+  .say-of { font-size: 38px; }
+  .say-how { margin-top: 6px; }
+  .say-ends { margin-top: 8px; }
+  /* three of them with two keys under them leave him no room on the shortest phones, so what there is goes to those and to how many */
+  [data-say-end="again"] .say-count:has(+ .say-ends > :nth-child(3)) > .huge { --big: 112px; }
+  [data-say-end="again"] .say-count + .say-ends:has(> :nth-child(3)) > li { min-height: 60px; }
+}
+/* Where the room over the key is low, here and under a short list, so is the booth behind him, and his head is over the top of it. With less room than he needs to be anybody neither is there: he would be a small figure on an empty strip. */
+@container (min-height: 132px) { :is([data-say-end], .say-room) .stands-booth { display: block; } }
+@container (max-height: 131.98px) { [data-say-end] .stands-him, .say-him { display: none; } }
+
+/* ================================ Hostile Q&A, where there is nobody to argue with
+   (components/hostile/NoRound.tsx.) His room with the lamp out. What it says is as big as a claim is there, the time he is
+   up again is on the wall where the clock is while they talk, and he is as big as the ledge is wide: a wall with a line of
+   words at the top of it and him at its foot was 290 of nothing. */
+.hq-shut { font: 800 min(40px, 10.2cqw)/1.1 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; text-wrap: balance; }
+.hq-shut[data-long] { font-size: min(30px, 3.9cqh); line-height: 1.18; }
+.hq-line-under { margin-top: 8px; font: 400 17px/24px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.003em; color: var(--ink-2); text-wrap: pretty; }
+.hq-when { --time: min(120px, 30cqw); margin-top: min(26px, 3cqh); }
+.hq-when[data-long] { --time: min(96px, 24cqw); }
+.hq-when > p:first-child { display: flex; align-items: baseline; gap: 8px; font: 800 calc(var(--time) * 0.36)/1 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.005em; color: var(--ink); }
+.hq-when b { margin-left: calc(var(--time) * -0.035); font: 800 var(--time)/0.8 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.005em; }
+.hq-when > p + p { margin-top: 10px; font: 600 15px/20px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); }
+.hq-mine { margin-top: 20px; }
+.hq-mine > .player { --tall: min(104px, 13cqh); }
+.flow[data-room="hostile"] .stands-room > .stands-him { width: min(380px, 100cqw, (100cqh - 16px) * 0.977); }
+@container (max-height: 700px) { .hq-shut { font-size: 30px; } .hq-shut[data-long] { font-size: 23px; } .hq-when { --time: 84px; margin-top: 16px; } .hq-when[data-long] { --time: 74px; } .hq-mine { margin-top: 14px; } }
+
+/* From the verdict to another claim: the lights go down on the page there was, and he comes up from behind the ledge for more. */
+.flow:has(> .hq-front[data-after]) > .hq > .hq-him .hq-body { animation: hq-rises 380ms cubic-bezier(0.2, 0.9, 0.3, 1) 160ms backwards; }
+@keyframes hq-rises { from { transform: translateY(80%); } }
+
+/* =============================================== Hostile Q&A, the verdict
+   (components/hostile/Verdict.tsx.) The room has gone and the page is every result's: how it went, in the app's own white or
+   black, over the booth it was measured in. In that are the number, their line, as much of it lit as is still theirs, and
+   him on it. While he pushes the booth has all the page there is; then it draws in, and what he made of it is under it. */
+.hq-said { display: grid; }
+.hq-said > * { grid-area: 1 / 1; }
+.hq-how { font: 800 30px/36px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; text-wrap: balance; }
+.hq-went > .flow-stands-words { display: flex; flex: 1 1 0; flex-direction: column; margin-top: -1px; padding-bottom: 14px; border-top: 1px solid transparent; }
+.hq-went > .flow-stands-words[data-over] { border-top-color: var(--edge); }
+/* until it is settled there is nothing to scroll, and he may stand as tall as he likes */
+.hq-went:not([data-told]) > .flow-stands-words { overflow: visible; padding-bottom: 16px; }
+/* it is in front of what it stands on, so as it draws in it uncovers that */
+.hq-booth { z-index: 1; --bars: min(92px, 11cqh); --him: min(250px, 29cqh); --at-x: 72%; --at-y: calc(100% - 120px); --r1: 104px; --w2: 44px; --w3: 52px; display: flex; flex: 1 1 0; flex-direction: column; justify-content: space-between; min-height: 0; margin-top: 16px; padding: 16px; background: none; }
+.hq-number > .huge { --big: min(92px, 12cqh); }
+[data-verdict="held"] .hq-number > .huge { --hue-ink: var(--good-ink); }
+.hq-number > .cap { display: block; margin-top: 6px; }
+.hq-best { margin-top: 2px; font: 700 15px/20px var(--font-lexend), system-ui, sans-serif; color: var(--gold-ink); }
+/* The push: how much of the line is still theirs, and him on the part that is not. `--across` is how long the line is. */
+.tug { --across: calc(100cqw - 2 * var(--gutter) - 32px); position: relative; }
+.tug-him { position: relative; z-index: 1; width: var(--him); margin-bottom: calc(var(--bars) * -0.5 - var(--him) * 0.0476); transform: translateX(clamp(-8px, var(--ground) * var(--across) - var(--him) * 0.2, var(--across) - var(--him) + 8px)); translate: 0 calc(var(--lift, 0) * var(--bars) / -2); transition: transform 330ms var(--move), translate 330ms var(--move); }
+/* It is settled: the booth has a share of the phone and never of what is left over, so a row that is opened under it moves nothing over it; he is at his own end of the line, with his ears over the top; and what is said of the number keeps clear of him. */
+.hq-went[data-told] .hq-booth { --bars: min(60px, 7cqh); --him: min(196px, 20.6cqh); --at-x: calc(100% - 88px); --at-y: 58%; --r1: 74px; --w2: 32px; --w3: 38px; flex: none; min-height: 23.5cqh; gap: 10px; margin-top: 30px; padding: 14px 16px; }
+.hq-went[data-told] .hq-booth > :has(> * > .hq-number) { padding-right: calc(var(--him) * 0.84); }
+.hq-went[data-told] .tug { position: static; }
+.hq-went[data-told] .hq-number > .huge { --big: min(84px, 12cqh); }
+.hq-went .hq-note { min-height: max(48px, 6.1cqh); }
+.hq-went[data-told] .tug-him { position: absolute; right: 8px; bottom: calc(14px + var(--bars) / 2 - var(--him) * 0.0476); margin: 0; transform: none; transition: none; }
+.hq-advice { margin-top: 16px; font: 700 20px/26px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.01em; text-wrap: balance; }
+.hq-advice[data-long] { font: 600 17px/23px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.004em; text-wrap: pretty; }
+@container (max-width: 350px) { .hq-how { font-size: 25px; line-height: 30px; } }
+@container (max-height: 700px) { .hq-went[data-told] .hq-booth { margin-top: 20px; } .hq-advice { margin-top: 12px; font-size: 18px; line-height: 24px; } .hq-advice[data-long] { font-size: 15px; line-height: 20px; } }
+
+/* ================================================================ the pen game
+   (components/room/Room.tsx.) What comes up at the foot of his office. While it is their turn the mic is open, so it is a
+   booth: the app's one ink, with their line in it. Once it is over it is the page's own ground again, and the two things that
+   were measured in there are held under what Demos says of it. */
+.room-panel.booth { padding-top: min(22px, 2.6cqh); border-top: 0; border-radius: 28px 28px 0 0; background: var(--booth); }
+.room-panel > .head { font-size: min(30px, 4cqh); line-height: 1.15; }
+.room-panel > .tip { margin-top: 2px; font: 400 17px/24px var(--font-lexend), system-ui, sans-serif; }
+.room-panel [data-room-demos] > .bub { font: 800 min(26px, 6.9cqw)/1.22 var(--font-lexend), system-ui, sans-serif; }
+.room-fact { grid-template-columns: 1fr 1fr; margin-top: min(16px, 1.8cqh); }
+.room-fact > .pane { gap: 4px; padding: 12px 14px; }
+/* a figure and what it is, as every pane has them (`.fig`, `.cap`): drawn from the sentence they are in, which is there for whoever hears it */
+.room-fact > .pane::before { content: attr(data-figure); font: 800 var(--figure, 44px)/1 var(--font-digits), var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.005em; font-variant-numeric: tabular-nums; }
+.room-fact > .pane::after { content: attr(data-is); font: 600 13px/16px var(--font-lexend), system-ui, sans-serif; text-transform: lowercase; color: var(--ink-2); }
+@container (max-height: 700px) { .room-fact { --figure: 32px; } .room-fact > .pane { padding: 9px 12px; } }
+
+/* ----------------------------------------------------------- on a computer */
+/* The booth is as wide as the room there (app/look/recorder.css), and so is what is in it. */
+@media (min-width: 900px) {
+  /* the ground under the list's key ends where the window does: 2 lower and the page could be scrolled by them, so the key had a rule over it with nothing under it */
+  .say-foot::after { height: calc(var(--safe-b) + 1px); }
+  .say-booth.rec-booth > .stage.minute { --clock: min(88px, 30cqh); --bars: min(232px, 100cqh - var(--head) - 10px); }
+  .say-first { left: 24px; right: 24px; top: 22px; }
+  .say-booth .stage-player { left: 24px; right: 24px; }
+  /* the way on is as wide as it is under everything else that uses the window (a result, the boss) */
+  .say-feet > .shelf > .key { width: min(100%, 400px); margin-inline: auto; }
+  .say-booth .play-line > .line { --dot: 8px !important; }
+  .say-sentence { font-size: 40px; line-height: 46px; }
+  .say-sentence[data-size="s"] { font-size: 32px; line-height: 38px; }
+}

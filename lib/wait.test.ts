@@ -131,8 +131,9 @@ describe("the wait on screen (#472 review)", () => {
     const heavy = html(run({ stage: "measured", early: early({ transcript: "Some days I want to kill myself and I do not know who to tell." }) }));
     for (const [out, dots] of [[html(WAIT_START), true], [html(landed), false], [heavy, false], [html(WAIT_START, { attempt: 1 }), false]] as const) expect(out.includes("wait-dots")).toBe(dots);
     expect(text(heavy)).not.toMatch(/kill|Counting|Timing/);
-    /* and then he has all the room himself */
+    /* and then the line has all the room, and nobody stands on it */
     expect(heavy).toContain("data-alone");
+    expect(heavy).not.toMatch(/data-pose=/);
     expect(html(landed)).not.toContain("data-alone");
   });
 
@@ -148,8 +149,10 @@ describe("the wait on screen (#472 review)", () => {
     expect(text(out)).toMatch(/Your \d:\d\d is safe/);
     /* whose trouble it was is only said once a server has answered so (lib/rep-outbox.ts `ladder`) */
     expect(text(out.split('class="wait-says"')[1])).toBe(">That didn’t go through. Trying again");
-    /* the waveform owns the wait, and nothing goes along the line while it is stuck */
-    expect(out).not.toMatch(/data-pose=/);
+    /* the waveform owns the wait. Stuck, nothing goes along it, and he stands on its booth with the plug, as on the page that comes if it never gets through (components/rep/Kept.tsx): it was an empty dark box, two thirds of the screen (31 Dec, #989) */
+    expect(html(WAIT_START)).not.toMatch(/data-pose=/);
+    expect(out.match(/data-pose="unplugged"/g)).toHaveLength(1);
+    expect(out).toContain('data-safe=""');
     expect(out).toContain("wait-stage");
     expect(out).not.toContain('class="reads"');
     expect(html(WAIT_START)).toContain('class="reads"');

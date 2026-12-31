@@ -2,7 +2,10 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { RecordKey } from "@/components/rep/Minute";
 import { Reading } from "@/components/rep/Reading";
+import { Stage } from "@/components/rep/Stage";
+import { shapeOf } from "@/components/rep/Warmup";
 import { LESSONS } from "@/content/lessons";
 import type { Cue } from "./carried-cue";
 import type { RepRow } from "./client-data";
@@ -217,12 +220,17 @@ describe("overRecord: one line, in its order", () => {
     expect(overRecord({ spent: true }).privacy).toBeUndefined();
   });
 
-  it("takes no full stop where it is a name for the key, and is short enough to be read before pressing it", () => {
-    for (const p of [{ online: false }, { noVideo: true }, { crowdNoise: true }, { spent: true }, { best: "Your best at level 2: 712." }]) {
+  /* It stood right over the key without one, as a name for it, and "You're offline. It sends itself when you're online" had one stop here and two once it was kept (31 Dec, #989). It stands under the clock now, on the line's own left edge. */
+  it("is a sentence, with its full stop, whichever it is, and is short enough to be read before pressing it", () => {
+    for (const p of [{ online: false, sends: true }, { online: false, sends: false }, { noVideo: true }, { video: true }, { news: true }, { crowdNoise: true }, { repair: { run: 5, counted: 1 } }, { spent: true }, { best: "Your best at level 2: 712." }] as Parameters<typeof overRecord>[0][]) {
       const { text } = overRecord(p);
-      expect(text, text).not.toMatch(/\.$|—|–/);
+      expect(text, text).toMatch(/[^.]\.$/);
+      expect(text, text).not.toMatch(/—|–/);
       expect(text.length, text).toBeLessThan(70);
     }
+    expect(overRecord({ inApp: "Instagram" }).text).toMatch(/\.$/);
+    /* and one that is only going on is no sentence */
+    for (const waiting of ["mic", "camera"] as const) expect(overRecord({ waiting }).text).toBe(`Waiting for the ${waiting}`);
   });
 });
 
@@ -237,7 +245,7 @@ describe("newsBefore: what they will not get for this one", () => {
   });
   it("leaves a round's own rule where it is, and says it over the key", () => {
     expect(newsBefore({ left: 0, game: true, boss: false })).toBeNull();
-    expect(overRecord({ spent: true }).text).toBe("This one gets stars, not a score");
+    expect(overRecord({ spent: true }).text).toBe("This one gets stars, not a score.");
     const page = readFileSync("app/rep/page.tsx", "utf8");
     expect(page).toContain("spent: left === 0 && !!game,");
     expect(page).not.toMatch(/scores? left|scoredLeftToday/);
@@ -266,10 +274,10 @@ describe("a repair carried from take to take on one screen", () => {
     wayOn({ repair, scorable: true, heavy: false, guest: false, game: null, boss: false, close: false, ride: null, walk: null, from: null }).key.label;
 
   it("asks for one more after the first, and for nothing after the second, with no read between", () => {
-    expect(line(open).text).toBe("Two recordings today keep your 5\u00a0days");
+    expect(line(open).text).toBe("Two recordings today keep your 5\u00a0days.");
     const first = repairAfterTake(open, { scorable: true, stored: true, at });
     expect(key(first)).toBe(ONE_MORE);
-    expect(line(first).text).toBe("One more today keeps your 5\u00a0days");
+    expect(line(first).text).toBe("One more today keeps your 5\u00a0days.");
     // The second take is judged from what the first left, not the opening state.
     const second = repairAfterTake(first, { scorable: true, stored: true, at });
     expect(second).toBeNull();
@@ -303,7 +311,7 @@ describe("liveSays: under the topic while they talk", () => {
     /* and in the last ten seconds, when it will stop by itself: a red key with a square on it needs no words of its own */
     expect(liveSays({ ...p, seconds: 79 })).toMatch(/^That’s your minute/);
     for (const seconds of [80, 89]) expect(liveSays({ ...p, seconds, tip: "One moment only" })).toBe("It stops at 1:30.");
-    expect(readFileSync("app/rep/page.tsx", "utf8")).toContain('over={live || warming ? "" :');
+    expect(readFileSync("app/rep/page.tsx", "utf8")).toContain('over: live || warming ? "" :');
   });
   it("leaves a round to its own words: the clock is the game, and its topic has said how long", () => {
     expect(liveSays({ ...p, seconds: 28, goal: 30, cap: 30, tip: "Last line is the one they keep." })).toBe("Last line is the one they keep.");
@@ -484,6 +492,64 @@ describe("leaving the score cuts its sound and haptic at once (plan section 4)",
   });
 });
 
+/* The booth is where every recording starts from, and at rest it was a grey number over an empty dark box (31 Dec, #989). */
+describe("the recorder's instrument, before they talk and while they do", () => {
+  const stage = (over: Partial<Parameters<typeof Stage>[0]>) => renderToStaticMarkup(createElement(Stage, { at: "off", pose: "listen", line: { current: null }, seconds: 0, end: 60, showHim: false, asks: 60, ...over } as Parameters<typeof Stage>[0]));
+  const scale = (html: string) => [.../class="stage-scale"[^>]*>(.*?)<\/span>/.exec(html)?.[1].matchAll(/>(\d:\d\d)</g) ?? []].map((m) => m[1]);
+
+  it("stands at the time they are asked for, with a few round times over the row, and once they talk at what they have said beside it", () => {
+    const rest = stage({});
+    expect(rest).toMatch(/<p class="clock" aria-hidden="true">1:00<\/p>/);
+    expect(scale(rest)).toEqual(["0:15", "0:30", "0:45"]);
+    expect(scale(stage({ asks: 30 }))).toEqual(["0:10", "0:20"]);
+    expect(scale(stage({ asks: 90 }))).toEqual(["0:30", "1:00"]);
+    const live = stage({ live: true, seconds: 4 });
+    expect(live).toMatch(/class="clock" data-clock="" data-on=""[^>]*data-goal="1:00" role="timer">0:04</);
+    expect(scale(live)).toEqual([]);
+  });
+  it("has the note where the scale would be, and no words at all while the mic is open", () => {
+    const told = stage({ over: "You’re offline.", kind: "offline" });
+    expect(told).toMatch(/<p class="over" data-record-cue="" data-kind="offline"><span>You’re offline\.<\/span><\/p>/);
+    expect(scale(told)).toEqual([]);
+    expect(scale(stage({ over: "", kind: "none" }))).toHaveLength(3);
+    expect(stage({ over: "", live: true })).toContain('<p class="over" data-record-cue=""><span></span></p>');
+  });
+  it("never stands at nothing: with the half minute to think gone it is what they are asked for again", () => {
+    expect(stage({ think: { left: 12, of: 30 } })).toMatch(/aria-label="12 seconds to think">0:12</);
+    expect(stage({ think: { left: 0, of: 30 } })).toMatch(/<p class="clock" aria-hidden="true">1:00<\/p>/);
+  });
+  it("turns every tick gold at what was asked for and not a second before, and starts no second lap", () => {
+    const ring = (seconds: number, of: number, prize = true) => { const html = renderToStaticMarkup(createElement(RecordKey, { state: "live", minute: { seconds, of, prize } })); return [html.match(/data-on="" data-there=""/g)?.length ?? 0, html.match(/<line [^>]*data-on=""/g)?.length ?? 0]; };
+    expect(ring(59, 60)).toEqual([0, 59]);
+    for (const [seconds, of] of [[60, 60], [83, 60], [30, 30], [41, 30]] as const) expect(ring(seconds, of), `${seconds} of ${of}`).toEqual([60, 60]);
+    /* where the time is all there is, getting to the end of it is no prize */
+    expect(ring(90, 90, false)).toEqual([0, 60]);
+  });
+  it("says the minute in gold and the end in the red of Stop: no green, and one red, on the booth", () => {
+    const css = readFileSync("app/look/recorder.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(css).not.toMatch(/--good/);
+    expect(css).toMatch(/\.rec-ring > line\[data-there\] \{ stroke: var\(--gold\);/);
+    expect(css).toMatch(/\.rec-booth \.clock\[data-late\] \{ color: var\(--bad\); \}/);
+    /* and somebody who asked their phone for more contrast has the paler one */
+    expect(css).toMatch(/@media \(prefers-contrast: more\) \{ \.rec-booth \.clock\[data-late\] \{ color: var\(--bad-ink\); \} \}/);
+    expect(readFileSync("app/globals.css", "utf8")).toMatch(/\.over\[data-kind="keep"\] \{ color: var\(--gold-ink\); \}/);
+  });
+  it("draws the sentence to say first as it is said: a bar for every word, and nothing but quiet where the pause is", () => {
+    const cue = { kind: "filler", word: "like", from: 9, last: 9, givenOn: "2026-12-30", answeredOn: null, tries: 0, line: { text: "The thing about habits is, ‖ they compound quietly.", at: 3 } } as Cue;
+    const { bars, quiets } = shapeOf(cue), hush = [...quiets].sort((a, b) => a - b);
+    expect(bars).toHaveLength(48);
+    expect(hush.length).toBeGreaterThan(5);
+    expect(hush.at(-1)! - hush[0]).toBe(hush.length - 1);
+    for (const i of hush) expect(bars[i]).toBe(0);
+    /* words on both sides of it, and it is unlit: nobody has said it yet */
+    expect(bars.slice(0, hush[0]).some((h) => h > 0.5) && bars.slice(hush.at(-1)! + 1).some((h) => h > 0.5)).toBe(true);
+    const html = stage({ asks: null, short: true, shape: shapeOf(cue) });
+    expect(html).toContain("--bar:var(--unlit)");
+    expect(html.match(/background:var\(--quiet\)/g)).toHaveLength(hush.length);
+    expect(html).not.toMatch(/class="clock"|stage-scale/);
+  });
+});
+
 describe("tipRooms: what else can come to stand under the topic", () => {
   it("is that they have done the time they were asked for, where they may go on past it", () => {
     expect(tipRooms("Finish, then pause.", 60, 90)).toEqual(["Finish, then pause.", "That’s your minute. Finish your point."]);
@@ -491,6 +557,9 @@ describe("tipRooms: what else can come to stand under the topic", () => {
     expect(tipRooms("Finish, then pause.", 60, 60)).toEqual(["Finish, then pause."]);
   });
   it("is asked of here by the recorder", () => {
-    expect(readFileSync("app/rep/page.tsx", "utf8")).toContain("tipRoom={thinking ? undefined : tipRooms(ask.also || ask.tip, goal, config.maxSeconds)}");
+    const page = readFileSync("app/rep/page.tsx", "utf8");
+    expect(page).toContain("tips: game ? [atRest] : [...tipRooms(goesOn, goal, config.maxSeconds), ");
+    /* and what stands there before they talk and what will while they do are kept room for on both sides of Talk: it jumped 24 as they began to speak, in three kinds of start (31 Dec, #989) */
+    expect(page).toMatch(/stands=\{thinking \? \[\{ topic: topics\.before, tips: \[THINK_SAYS, THOUGHT_SAYS\] \}\] : \[before, during\]\}\s*held=\{live \|\| !!opening\}/);
   });
 });

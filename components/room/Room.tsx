@@ -532,10 +532,11 @@ export function Room() {
       </div>
 
       {panel ? (
-        <div className="room-panel" data-room-turn={panel.id} data-out={panel.out ? "" : undefined}>
+        /* the mic is open, so it is a booth: the one that comes up at the foot of the room */
+        <div className="room-panel booth" data-dark="" data-room-turn={panel.id} data-out={panel.out ? "" : undefined}>
           <p className="head">{ROOM_COPY.yourTurn}</p>
-          <p className="tip" style={{ fontSize: 16, lineHeight: "23px", marginTop: 2 }}>{ROOM_COPY.turnHint}</p>
-          <VoiceLine key={panel.id} ref={row} live to={0} height="min(64px, 10cqh)" dot={4.5} style={{ margin: "min(14px, 1.6cqh) 0 min(18px, 2cqh)" }} />
+          <p className="tip">{ROOM_COPY.turnHint}</p>
+          <VoiceLine key={panel.id} ref={row} live to={0} height="min(80px, 11cqh)" dot={5} style={{ margin: "min(16px, 1.8cqh) 0 min(20px, 2.2cqh)" }} />
           <Key ref={doneKey} disabled={panel.out} onClick={() => endTurn.current?.()}>{ROOM_COPY.done}</Key>
         </div>
       ) : null}
@@ -547,7 +548,7 @@ export function Room() {
               ? <Bubble key={line} told bare say={line} from={40} onTalk={setTalking} />
               : <div key={line} className="bub" data-bare="" aria-hidden="true" style={{ visibility: "hidden" }}><span className="said">{line}</span></div>))}
             {/* its room is there from the start as well */}
-            {demos.fact ? <p className={demos.upTo > demos.lines.length ? "room-fact rise" : "room-fact"} style={{ visibility: demos.upTo > demos.lines.length ? undefined : "hidden" }}>{demos.fact}</p> : null}
+            {demos.fact ? <p className={demos.upTo > demos.lines.length ? "room-fact bento rise" : "room-fact bento"} style={{ visibility: demos.upTo > demos.lines.length ? undefined : "hidden" }}><Held>{demos.fact}</Held></p> : null}
           </div>
           {/* whoever froze has one thing to do, and it is that again; everybody else is told what the next one is for */}
           <div className="flex flex-col" style={{ gap: 8, marginTop: "min(22px, 2.6cqh)" }}>
@@ -558,4 +559,12 @@ export function Room() {
       ) : null}
     </Flow>
   );
+}
+
+/** What was measured. It is one sentence (lib/room-script.ts `keptHim`), and that is what is on the page to be read out or read back; drawn, each of its two numbers is held with what it is under it (app/look/say.css). */
+function Held({ children: fact }: { children: string }) {
+  const at = /^(.+?) (\d+:\d\d)\. (\S+) (.+?)\.$/.exec(fact);
+  if (!at) return fact;
+  const [, him, kept, quiet, silence] = at;
+  return <><span className="sr-only">{fact}</span>{[[kept, him], [quiet, silence]].map(([figure, is]) => <span key={is} className="pane" aria-hidden="true" data-figure={figure} data-is={is} />)}</>;
 }

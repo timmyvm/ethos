@@ -1,9 +1,10 @@
 "use client";
 
 /**
- * How the week's boss went, before what it scored. His points stand up one after another on the row at
- * the foot, him hopping along beside them, and in the list over it each is ticked with what they said
- * that did it. Then it is said what it came to, the list sorts itself, and what they left out is first.
+ * How the week's boss went, before what it scored. His points stand in the booth, as what is measured
+ * does everywhere, and get up one after another, him hopping along beside them; and in the list under it
+ * each is ticked with what they said that did it. Then it is said what it came to, the list sorts itself,
+ * and what they left out is first. A phone too short for him at his size has the points and the list.
  *
  * Every other game's end is components/result/Round.tsx. What it came to is lib/result-boss.ts, and
  * the line under it lib/boss-page.ts.
@@ -18,11 +19,13 @@ import { comeFrom, leaveAt } from "@/components/press/carry";
 import { Foot, Go, TOP } from "@/components/press/Flow";
 import { Key } from "@/components/press/Key";
 import { besideOf, wentLine } from "@/lib/boss-page";
+import { bossCameTo } from "@/lib/games-menu";
 import { hapticsForCues } from "@/lib/haptic-cues";
 import { preloadHaptics } from "@/lib/haptics";
 import { bossCues, bossShow, bossVerdict, type ListedPoint, type WrongPoint } from "@/lib/result-boss";
 import { useHapticCues } from "@/lib/use-haptic-cues";
 import { useSoundCues } from "@/lib/use-sound-cues";
+import { Booth } from "@/components/rep/Room";
 
 const his = (el: RefObject<HTMLElement | null>) => (el.current?.querySelector(".demos") as HTMLElement | null) ?? null;
 
@@ -74,7 +77,13 @@ export function BossRound({ topic, fight, of, listed, index, last, beaten, repId
   useLayoutEffect(() => {
     const box = words.current;
     if (!box) return;
-    if (told) { box.scrollTop = 0; return; }
+    if (told) {
+      /* The scroll to the last of them can still be on its way, and what it has left to go is added after this: on the smallest phone the list ended up to 34 down, over the name of what they left out. So it is said again once that has been let go of. */
+      const top = () => { box.scrollTop = 0; };
+      top();
+      let id = requestAnimationFrame(() => { top(); id = requestAnimationFrame(top); });
+      return () => cancelAnimationFrame(id);
+    }
     const li = stood && !hurried ? box.querySelector<HTMLElement>(`[data-point="${show.order[stood - 1]}"]`) : null;
     if (li && tallIn(box) > box.clientHeight + 1) box.scrollTo({ top: Math.max(0, downIn(box, li) - (box.clientHeight - li.offsetHeight) / 2), behavior: "smooth" });
   }, [stood, told, hurried, show]);
@@ -97,9 +106,11 @@ export function BossRound({ topic, fight, of, listed, index, last, beaten, repId
   }, [down, told, listed]);
 
   const checked = fight !== null;
-  const verdict = bossVerdict({ beaten, checked });
+  /* one truth, in the words Games, his own page and the Log have for it: every point, or a score over the last one. Where nobody could check them that comes first, and what the score did is the line under it. */
+  const verdict = checked ? bossCameTo({ beaten, all: fight.covered === fight.points.length }) : bossVerdict({ beaten, checked });
   const line = wentLine({ covered: fight?.covered ?? null, of, index, last, beaten });
-  const leave = () => { leaveAt("him", his(him)); go.onClick(); };
+  /* the line they made is on the score again, and it comes up out of the row his points stood in: from where the wait had it, it would cross a white page on its way */
+  const leave = () => { leaveAt("line", him.current?.querySelector<HTMLElement>(".bout-dots") ?? null); go.onClick(); };
   return (
     <>
       <div data-round={beaten ? "won" : "lost"} data-boss="" data-step-down={down || undefined} className="bout" style={{ paddingTop: TOP }}>
@@ -108,15 +119,18 @@ export function BossRound({ topic, fight, of, listed, index, last, beaten, repId
           {told || !checked ? <span key="told" className={told && checked && !hurried ? "land" : ""} data-won={beaten && checked ? "" : undefined}>{verdict}</span> : <span key="count"><span className="figures-fixed">{stood}</span> of {of} points</span>}
         </h1>
         <p className={`round-counts ${lined && !hurried ? "rise" : ""}`} style={{ visibility: lined ? undefined : "hidden" }}>{line}</p>
+        {/* From the wait to the score they are in one room: its edges set out from where the wait's booth stood, and the score's from where this one does. */}
+        <Booth className="bout-booth" rings={!checked}>
+          <div ref={him} className="bout-floor">
+            <BossRow of={checked ? of : 0} up={[...up]} at={besideOf(show.on[stood], of)} pose={!checked ? "neutral" : !told ? "focused" : beaten ? "beaten" : "smug"} tall={!checked ? "min(300px, 44cqh)" : down > 1 ? "120px" : "clamp(120px, 19cqh, 150px)"} felt={!hurried} />
+          </div>
+        </Booth>
         {listed ? (
           <div ref={words} data-under={under ? "" : undefined} className="bout-words">
             <BossPoints points={listed.points} other={listed.other} up={told ? undefined : up} short={down ? 38 : 68} />
             <p className="take-whose">AI-generated feedback. <AiReport where="Results, the points" id={repId} /></p>
           </div>
         ) : null}
-        <div ref={him} className="bout-floor">
-          <BossRow of={checked ? of : 0} up={[...up]} at={besideOf(show.on[stood], of)} pose={!checked ? "neutral" : !told ? "focused" : beaten ? "beaten" : "smug"} tall={!checked ? "min(300px, 44cqh)" : down > 1 ? "min(118px, 16cqh)" : "min(150px, 19cqh)"} felt={!hurried} />
-        </div>
       </div>
       <Foot>{busy ? <Key busy>{go.label}</Key> : <Go after={0} ready={ready} wants={checked ? "Counting your points" : undefined} onClick={leave}>{go.label}</Go>}</Foot>
     </>

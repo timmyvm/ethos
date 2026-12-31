@@ -25,11 +25,11 @@ let left: TraitId | null = null;
 const lineOf = (lesson: Lesson) => asTitle(curly(lesson.blurb));
 
 /**
- * The lessons, under the record. The five skills, each a record with as much of it cut as is
- * done, and under them the three lessons of the skill that is open, which is the one they are on.
- * The one that is next stands among its three as the big one, a key with a record of its own, so
- * its name is on the sheet once and it is seen where it comes. The other two have a small one,
- * with a ring lit for each practice that is done: having done a thing is no reason for a tick
+ * The lessons, under the record. The five skills in a booth, each a record with as much of it cut
+ * as is done, and under them the three lessons of the skill that is open, which is the one they are
+ * on: a record each, and their names on one left edge. The one that is next stands among its three as
+ * the big one, a key, so its name is on the sheet once and it is seen where it comes. On each record a
+ * ring is lit for a practice that is done: having done a thing is no reason for a tick
  * (components/result/Groove.tsx has the tick, for a lesson whose last went better than its first).
  * Nothing here is locked and nothing is counted. Once all fifteen are done there is no next one, and every record is whole.
  *
@@ -53,11 +53,11 @@ export function LessonsSheet({ life, from, onClose }: { life: Life; /** the page
   const hue = (id: TraitId) => ({ "--cut": `var(--dot-${SKILLS.find((k) => k.id === id)!.hue})` }) as CSSProperties;
   return (
     <SheetPage id="lessons" look="lessons" label="Lessons" title="Lessons" onClose={onClose}>
-      <div className="lesson-skills" role="tablist" aria-label="Skills">
+      <div className="lesson-skills booth" data-dark="" role="tablist" aria-label="Skills">
         {SKILLS.map((k, i) => (
           <button key={k.id} type="button" role="tab" id={`skill-${k.id}`} aria-controls={`lessons-${k.id}`} {...getItemProps(i)} aria-selected={k.id === open} aria-label={`${k.name}, ${doneOf(k.id)} of ${BAND} done`} data-press="" className="lesson-skill" style={hue(k.id)} onClick={() => { haptic("select"); setOpen(k.id); }}>
             <span className="skill-disc"><Mini size={64} rings={BAND} own lit={(n) => n < doneOf(k.id)} /></span>
-            <small aria-hidden="true">{k.name}</small>
+            <small className="cap" aria-hidden="true">{k.name}</small>
           </button>
         ))}
       </div>
@@ -75,8 +75,8 @@ export function LessonsSheet({ life, from, onClose }: { life: Life; /** the page
                 </Link>
               ) : (
                 <Link key={l.id} href={lessonHref(l, life, from)} prefetch={false} data-lesson={l.id} data-done={done ? "" : undefined} data-press="row" className="go-row lesson-row" onClick={go}>
-                  <span className="min-w-0 flex-1">{l.title}<small>{lineOf(l)}</small></span>
-                  <span className="lesson-rings" style={hue(l.trait)}><Mini size={32} rings={3} lit={(n) => whole || life.practices[l.id].includes(n + 1)} />{done ? <span className="sr-only">Done</span> : null}</span>
+                  <span className="lesson-rings" style={hue(l.trait)}><Mini size={48} rings={3} lit={(n) => whole || life.practices[l.id].includes(n + 1)} /></span>
+                  <span className="min-w-0 flex-1">{l.title}{done ? <span className="sr-only">, done. </span> : null}<small>{lineOf(l)}</small></span>
                   <Chevron className="flex-none" />
                   <Coming />
                 </Link>

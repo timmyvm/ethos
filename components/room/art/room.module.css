@@ -11,7 +11,7 @@
   inset: 0;
   overflow: hidden;
   container-type: size;
-  background: #5b4d86;
+  background: #5a45a0;
   user-select: none;
   -webkit-user-select: none;
 }
@@ -82,7 +82,7 @@
   position: absolute;
   left: 60%;
   bottom: 34.4%;
-  width: min(117px, 30cqw);
+  width: min(140px, 40cqw);
   transform: translate(-50%, 4.7%);
   pointer-events: auto;
 }

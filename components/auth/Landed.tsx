@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { Demos, type DemosPose } from "@/components/demos/Demos";
 import { AuthPage, HIS } from "@/components/auth/AuthPage";
-import { HeldUp, Kept, type Theirs } from "@/components/auth/Made";
+import type { Theirs } from "@/components/auth/Made";
 import { KeyLink } from "@/components/press/Key";
 
 interface To { href: string; label: string }
@@ -28,17 +28,21 @@ export type Wrong = "unplugged" | "expired";
  * its key whatever the answer was.
  *
  * The key was down while it was being found out (`Waiting`), and comes up with the answer.
- * If what went well is that somebody's recording has their name on it now, he is holding it
- * up. When it did not go well he shows what let them down, the lead that came out or the
- * letter that is spent; and if they have made a recording it is there behind him, because
- * whether that is safe is the only question they have.
+ * When it went well he is holding their record up: the one recording that has their name on it
+ * now, or all of them. When it did not he shows what let them down, the lead that came out or
+ * the letter that is spent, and what they have made is there beside him
+ * (components/auth/Made.tsx `RecordBooth`). `pose` is for an answer that is neither: it is on
+ * its way, and there is one more thing to do.
  */
 export function Landed({ title, line, pose, wrong, theirs, action, quiet }: { title: string; line: ReactNode; /** it went well */ pose?: DemosPose; /** it did not */ wrong?: Wrong; theirs?: Theirs | null; action: To; quiet?: To }) {
+  const held = !wrong && (pose ?? "celebrate") === "celebrate";
   return (
     <AuthPage
       title={title}
       line={line}
-      stands={wrong ? (theirs ? <Kept theirs={theirs}>{LET_DOWN[wrong]("100%")}</Kept> : LET_DOWN[wrong](HIS)) : theirs ? <HeldUp theirs={theirs} /> : <Demos pose={pose ?? "celebrate"} size={HIS} arrive />}
+      theirs={theirs}
+      held={held}
+      stands={wrong ? LET_DOWN[wrong](HIS) : <Demos pose={pose ?? "celebrate"} size={held ? "66.7%" : HIS} arrive />}
       foot={<>
         <KeyLink href={action.href} className="comes-up">{action.label}</KeyLink>
         {quiet ? <KeyLink tone="quiet" href={quiet.href}>{quiet.label}</KeyLink> : null}

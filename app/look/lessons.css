@@ -1,1 +1,168 @@
-/* The skills told and played (/practice), and the sheet of lessons: how they look. What they do is in components/lessons/. */
+/* The skills told and played (/practice), and the sheet of lessons: how they look. What they do is in components/lessons/.
+   It is imported after app/globals.css and is in no layer. */
+
+/* ------------------------------------------------ a skill, told: what it is
+   components/demos/SkillScene.tsx. Its name in its own colour and what it is, and under them a booth in all the room there
+   is, 16 under the words and 16 over the key, with the skill happening on the line that runs across it. He is in the booth
+   and nowhere else on the walk: he comes with it, and goes with it. */
+.skill-walk .walk-him { display: none; }
+.skill-walk .walk-picture { padding-top: 4px; animation-delay: 0ms; }
+.skill-walk .walk-scene[data-out] > .walk-picture .demos { visibility: visible; }
+/* From this booth to the two after it, and back, it is ink to ink: what stood on the old one goes at once, and its ink is there until the new are over it, so there is never a white page between them. */
+.skill-walk .walk-scene[data-out] > .walk-picture, .skill-walk .walk-scene[data-out] > .walk-body[data-way="-1"]:has(> .two-ways) { animation: booth-goes 200ms linear both; }
+@keyframes booth-goes { 45% { opacity: 1; } to { opacity: 0; } }
+.skill-walk .walk-scene[data-out] > .walk-picture .scene > div, .skill-walk .walk-scene[data-out] > .walk-body[data-way="-1"] .player { animation: gone 90ms linear both; }
+/* the booth cuts what runs past its sides, and what is under this is laid out from the middle of it, whatever its size */
+.scene.booth { overflow: hidden; }
+.scene.booth > div { left: 50%; width: 0; transform-origin: 0 100%; }
+.scene-at { position: absolute; left: 0; top: 0; height: 240px; transition: transform 0ms linear; }
+.scene.booth .scene-him { transform-origin: 0 0; }
+/* he drops into the quiet from over the booth's top edge, and is not seen before he comes past it */
+.scene.booth .scene-drops { animation-name: drops-in; }
+@keyframes drops-in { from { transform: translateY(-262px); } }
+/* the name is the page's one thing, and what it is comes a clear step under it */
+.skill-walk .bub[data-bare][data-tail="down"] { font-size: min(24px, 6.2cqw, 3.1cqh); line-height: 1.26; }
+.skill-walk .bub[data-bare][data-tail="down"] b[data-hue="go"] { font-size: min(46px, 11.8cqw, 5.8cqh); line-height: 1.1; font-weight: 800; letter-spacing: -0.012em; }
+.skill-walk .bub[data-bare][data-tail="down"] .sentence + .sentence { margin-top: min(6px, 0.8cqh); }
+
+/* --------------------------------------------------- what he asks, without him
+   The question is the one thing its page says: across the whole page, each sentence of it on lines of its own, and there as
+   soon as what there is to answer is. It is as big as lets the longest of the five ("Which is easier to follow?") be one line. */
+.skill-walk .walk-scene { --late: 0ms !important; }
+.skill-walk .walk-scene[data-whole] .speak > .bub { animation: none; }
+.skill-walk .walk-says .bub[data-bare][data-tail="left"] { margin-right: 0; font-size: min(30px, (100cqw - 2 * var(--gutter)) / 13.05, 3.9cqh); line-height: 1.17; font-weight: 800; }
+
+/* ---------------------------------------------- the same thing said two ways
+   components/lessons/TwoWays.tsx. Each of them in a booth: its key and its name, its line, and its words. The two have all the
+   room between the question and the keys, and one line is as tall as the other, because they are held against each other. */
+.walk-body:has(> .two-ways) { padding: min(8px, 0.9cqh) var(--gutter) 4px; }
+/* Under the grey line and one line of his the walk keeps room for him to lean in (lib/walk-stage.ts), and he is not here: so for the right answer the two stand where they stood. */
+.walk-body:has(> .two-ways[data-told]) { transition: top 400ms var(--move), margin-top 400ms var(--move); }
+.skill-walk[data-answered="right"] .walk-body:has(> .two-ways) { margin-top: -18px; }
+.two-ways { display: flex; flex-direction: column; min-height: 100%; }
+/* what is marked on them is in the light colours that read on ink: an um, a quiet, what the sentence turns on */
+.two-ways > .booth { --point: var(--skill-ink); --quiet: var(--blue-ink); display: flex; flex: 1 1 auto; flex-direction: column; padding: 12px 16px 14px; }
+.two-ways .play-line i[data-up][data-um] { background: var(--pink-ink); }
+.two-ways > .booth + .booth { margin-top: 8px; }
+.two-ways .player { --least: 70px; display: grid; flex: 1 1 auto; grid-template: auto minmax(var(--least), 1fr) auto / auto minmax(0, 1fr); align-items: center; column-gap: 12px; }
+.two-ways:not([data-asks]) .player { --least: 54px; }
+.two-ways .player > div { display: contents; }
+.two-ways .play-key { grid-area: 1 / 1; }
+.two-ways .play-name { grid-area: 1 / 2; margin: 0; font: 600 17px/22px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.004em; color: var(--ink); }
+.two-ways :is(.play-line, .play-lost) { grid-area: 2 / 1 / 3 / 3; align-self: center; margin-top: 10px; }
+.two-ways .play-line { height: min(100% - 10px, 170px); }
+.two-ways .play-line > .line { height: 100% !important; }
+.two-ways .play-words { grid-area: 3 / 1 / 4 / 3; margin-top: 10px; font: 400 17px/25px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.003em; text-wrap: balance; }
+/* on a booth a key is cut from white, as every key on a coloured ground is */
+.two-ways .play-key { --face: #fff; --lip: rgb(255 255 255 / 0.62); --line: #fff; --on: #1c1a19; }
+/* What a sentence turns on is in the skill's colour, on its line as in its words, and as quiet as the rest of it until it is heard. All of it can be read before he has got to it: the words are lit, and the one being said has a light behind it. */
+.two-ways .play-line i[data-later] { --point: color-mix(in oklab, var(--skill-ink) 38%, var(--ground)); }
+.two-ways .play-words [data-word] { border-radius: 4px; }
+.two-ways .play-words [data-later]:not([data-kind="left"]) { color: inherit; }
+.two-ways .play-words [data-kind="point"]:not([data-later]) { color: var(--skill-ink); }
+.two-ways .play-words [data-now]:not(:has(> .chip)) { background: var(--skill-tint); box-shadow: 0 0 0 3px var(--skill-tint); }
+/* answered, they have their own names, and the better one its tick */
+.way-name { display: inline-flex; align-items: center; gap: 8px; transform-origin: 0 50%; }
+.way-name > svg { color: var(--good-ink); }
+.way-name > small { font: 600 13px/18px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); }
+/* what is different: its room opens under them, and the two of them give it up together */
+.way-why { display: grid; flex: none; grid-template-rows: 0fr; transition: grid-template-rows 400ms var(--move); }
+.way-why[data-open] { grid-template-rows: 1fr; }
+.way-why > .way-note { min-height: 0; overflow: hidden; padding: 0; }
+.two-ways[data-told] .way-note { animation: comes 200ms ease-out 160ms backwards; }
+.way-why > .way-note::before { content: ""; display: block; height: 12px; }
+/* on a short phone the key stands beside its line, under its name, and the words are a size down */
+@container (max-height: 700px) {
+  .two-ways > .booth { padding: 10px 14px 12px; }
+  .two-ways .player, .two-ways:not([data-asks]) .player { --least: 42px; }
+  .two-ways .play-key { grid-area: 1 / 1 / 3 / 2; }
+  .two-ways .play-name { font-size: 15px; line-height: 20px; }
+  .two-ways :is(.play-line, .play-lost) { grid-area: 2 / 2 / 3 / 3; margin-top: 4px; }
+  .two-ways .play-line { height: 100%; }
+  .two-ways .play-words { margin-top: 8px; font-size: 16px; line-height: 22px; }
+  .way-why > .way-note::before { height: 8px; }
+}
+@container (max-height: 600px) {
+  /* the shortest there is has no room for the question once it has been answered */
+  .skill-walk .walk-now > .walk-asked { display: none; }
+  .two-ways > .booth { padding: 8px 12px 10px; border-radius: 22px; }
+  .two-ways > .booth + .booth { margin-top: 6px; }
+  .two-ways .player, .two-ways:not([data-asks]) .player { --least: 32px; }
+  .two-ways .play-words { margin-top: 6px; font-size: 15px; line-height: 20px; }
+}
+
+/* ------------------------------------------------------------ how to do it
+   Three answers, on paper, in all the room there is; and over the key where they are now, held in the skill's own tint: the
+   figure, and what it is beside it. */
+.skill-walk .walk-body:has(> .choices-room) { padding-top: min(8px, 0.9cqh); padding-bottom: 4px; }
+.skill-walk .choices[data-fill] { max-height: none; }
+.skill-walk .shelf > .tip:has(> .how-last) { padding-bottom: 8px !important; }
+.how-last { flex-direction: row; align-items: center; justify-content: flex-start; gap: 14px; padding: 10px 16px 11px; }
+.how-last > .fig { flex: none; }
+.how-last > .cap { text-wrap: balance; }
+@container (max-height: 700px) { .how-last { padding-block: 6px 7px; border-radius: 16px; } .how-last > .fig { font-size: 32px; line-height: 34px; } }
+
+/* ------------------------------------------------ the number it comes back with
+   components/lessons/SkillAfter.tsx. The verdict, the number as the page's one thing, in Ethos's own digits and green only where
+   it is better, and what it is of. Under them a booth in all the room that is left, down to 16 over the key. */
+.skill-after { display: flex; flex: 1; flex-direction: column; min-height: 0; padding-inline: var(--gutter); }
+.skill-title { margin-top: min(14px, 1.4cqh); font: 800 min(30px, 7.7cqw)/1.14 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; text-wrap: balance; }
+.skill-after .huge { --big: clamp(80px, 12.4cqh, 104px); margin-top: min(8px, 0.9cqh); margin-left: calc(var(--big) * -0.06); font-family: var(--font-digits), var(--font-lexend), system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.skill-of { margin-top: min(8px, 0.9cqh); font: 400 17px/24px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.003em; color: var(--ink-2); text-wrap: balance; }
+/* The booth, with a ledge along its foot that the bars stand on, and him in front of all of it at the right: his feet over the
+   booth's foot and the end of his tail over its side. `--him` is how wide he is, `--past` how far over the side he goes, and
+   `--room` what he leaves the bars: all there is up to where he is seen to begin, which is a tenth of the way in, and at once
+   where he has his arms up (`data-up`). */
+.skill-stage.booth { --him: min(252px, 68cqw, 88cqh); --past: 8px; --begins: 0.12; --ledge: 44px; --room: calc(100cqw + var(--past) - var(--him) * (1 - var(--begins)) - 26px); --before: color-mix(in oklch, var(--cut) 58%, var(--ground)); flex: 1 1 0; min-height: 0; margin: min(20px, 2.3cqh) 0 4px; container-type: size; }
+.skill-stage.booth[data-up] { --him: min(244px, 66cqw, 88cqh); --past: 14px; --begins: 0.03; }
+@supports (color: oklch(from red l c h)) { .skill-stage.booth { --before: oklch(from var(--cut) 0.55 0.13 h); } }
+.skill-stage > .booth-rings { --at-x: calc(100% + var(--past) - var(--him) * 0.5); --at-y: calc(100% + 10px - var(--him) * 0.6); --r1: calc(var(--him) * 0.56); --w2: calc(var(--him) * 0.24); --w3: calc(var(--him) * 0.3); }
+.skill-him { position: absolute; z-index: 2; right: calc(var(--past) * -1); bottom: calc(-10px - var(--him) * 0.0476); width: var(--him); pointer-events: none; }
+.skill-him > .demos { width: 100% !important; }
+/* The bars: thirteen of them have all the room there is, and with fewer each is wider, up to 28. */
+.skill-bars-stand { --pitch: min(41px, var(--room) / var(--n)); --wide: calc(var(--pitch) * 0.68); position: absolute; z-index: 1; left: 20px; bottom: var(--ledge); width: calc(var(--pitch) * (var(--n) - 0.32)); height: min(100cqh - var(--ledge) - 28px, 300px); }
+.skill-bars-stand > .line > i[data-up] { border-radius: 8px 8px 0 0; }
+.skill-bars-stand > .line > i:not([data-up]) { width: min(var(--wide), 6px); height: min(var(--wide), 6px); margin: 0 calc((var(--wide) - min(var(--wide), 6px)) / 2) 8px; }
+/* the front of the ledge, as the Shop's: where they began is written on it, clear of his feet */
+.skill-ledge { position: absolute; inset: auto 0 0; display: flex; align-items: center; height: var(--ledge); padding: 0 calc(var(--him) * 0.62) 0 20px; border-top: 4px solid var(--booth-3); border-radius: 0 0 28px 28px; background: color-mix(in srgb, var(--booth) 76%, #000); text-wrap: balance; }
+:root[data-theme="dark"] .skill-ledge { border-top-color: var(--booth-4); background: var(--booth-2); }
+.skill-ledge b { font-weight: 800; color: var(--ink); }
+
+/* --------------------------------------------------- the lessons, on their sheet
+   components/lessons/LessonsSheet.tsx. The five skills are five records in a booth, each with as much of it cut in its own
+   colour as is done, and the one that is open stands in a step of the booth's own ink. */
+.lesson-skills.booth { display: flex; gap: 2px; margin: 4px 0 16px; padding: 6px; border-radius: 24px; }
+.lesson-skill { flex: 1 1 0; min-width: 0; display: grid; justify-items: center; gap: 8px; padding: 10px 0 9px; border-radius: 18px; cursor: pointer; }
+.lesson-skill[aria-selected="true"], .lesson-skill[data-down] { opacity: 1; background: var(--booth-4); }
+.lesson-skill[aria-selected="true"] > .cap { color: var(--ink); }
+.lesson-skill[data-down] > .skill-disc { transform: scale(0.92); transition: none; }
+/* on ink a record is a step under the booth with an edge round it, and what is not cut on it yet is a step over: one with nothing on it is still a record */
+.skill-disc { --vinyl: #100e0e; --ghost: #6b635e; display: block; width: min(58px, 100% - 8px); aspect-ratio: 1; border-radius: 50%; box-shadow: 0 0 0 2px var(--booth-edge); transition: transform var(--let-go-ms) var(--let-go); }
+.skill-disc > svg { width: 100%; height: 100%; }
+/* The three of them: a record each, in one column, so their names begin on one edge. The big one's is as big as the column is. */
+.lesson-rings { display: grid; flex: none; place-items: center; width: 64px; margin-left: 14px; }
+.lesson-row { gap: 13px; min-height: 68px; }
+@media (max-width: 350px) {
+  /* five names in a row have no room to spare: the booth is a little wider than the words over it */
+  .lesson-skills.booth { gap: 0; margin-inline: -8px; padding: 5px 4px; }
+  .lesson-skill > .cap { letter-spacing: -0.012em; }
+  .lesson-rings { margin-left: 12px; }
+  .lesson-row { gap: 12px; }
+}
+
+/* ------------------------------------------------------------ all fifteen done
+   components/lessons/AllDone.tsx. The five whole records stand in the booth, over him with his arms up: he is as big as leaves
+   them their row. The row is 14 in from the booth's own edge, which is 16 under the words (app/globals.css `.stands-booth`). */
+[data-all-lessons] .topic { font-weight: 800; font-size: min(32px, 8.1cqw); line-height: 1.14; }
+.all-five { position: relative; z-index: 1; display: flex; flex: none; justify-content: center; gap: 12px; height: 0; padding: 0 16px; }
+.all-five > span { position: relative; top: 32px; flex: 0 1 58px; height: max-content; border-radius: 50%; box-shadow: 0 0 0 2px var(--booth-edge); }
+.all-five svg { display: block; width: 100%; height: auto; }
+[data-all-lessons] .stands-him { width: min(318px, 100cqw, (100cqh - 120px) * 0.977); }
+
+/* ------------------------------------------------------------ on a computer
+   The same pages, a column in the middle of the window: the booth is wider there, and he and the bars go with it. */
+@media (min-width: 900px) {
+  .skill-stage.booth { --him: min(330px, 60cqw, 74cqh); }
+  .skill-stage.booth[data-up] { --him: min(320px, 58cqw, 72cqh); }
+  .skill-bars-stand { height: min(100cqh - var(--ledge) - 28px, 420px); }
+}

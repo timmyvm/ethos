@@ -86,13 +86,14 @@ describe("the boss", () => {
     expect(weeks.map((w) => w.id)).toEqual(["mon", "sun"]);
   });
 
+  /* "All points covered" stood beside "3 of 4" (31 Dec, #989): he is beaten by every point or by a score over the last one, and the Log says which in the words Games and his own page have */
   it("says how many of his points, and whether he was beaten: on all of them, or over the last one's number", () => {
     const rows = gamesPlayed([boss("a", at(9, 5), 600, 2), boss("b", at(9, 13), 612, 3), boss("c", at(9, 20), 590, 3), boss("d", at(9, 27), 580, POINTS)]);
     expect(rows.every((r) => r.game === "boss" && r.name === "The boss")).toBe(true);
     expect(rows.map((r) => [r.id, r.verdict, r.number, r.won])).toEqual([
       ["d", "All points covered", `${POINTS} of ${POINTS}`, true],
       ["c", "Some points were missed", `3 of ${POINTS}`, false],
-      ["b", "All points covered", `3 of ${POINTS}`, true],
+      ["b", "Won on score", `3 of ${POINTS}`, true],
       ["a", "Some points were missed", `2 of ${POINTS}`, false],
     ]);
     expect(rows.filter((r) => r.best).map((r) => r.id)).toEqual(["d"]);
@@ -100,8 +101,9 @@ describe("the boss", () => {
   });
 
   it("has only its own number where nobody checked the points, and none where it was too short", () => {
-    const rows = gamesPlayed([boss("a", at(9, 5), 600), boss("b", at(9, 13), null)]);
-    expect(rows).toMatchObject([{ id: "b", verdict: "Too short to count", number: null, won: false }, { id: "a", number: "600" }]);
+    /* and nothing is said to have been missed by somebody nobody checked */
+    const rows = gamesPlayed([boss("a", at(9, 5), 600), boss("b", at(9, 13), null), boss("c", at(9, 20), 640)]);
+    expect(rows).toMatchObject([{ id: "c", verdict: "Won on score", number: "640", won: true }, { id: "b", verdict: "Too short to count", number: null, won: false }, { id: "a", verdict: null, number: "600", won: false }]);
   });
 
   /* The topic turns on a Monday, so what the calendar works out for a week is not always what was taken in it. */

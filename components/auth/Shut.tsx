@@ -1,5 +1,6 @@
 "use client";
 
+import { HisBooth } from "@/components/auth/HisBooth";
 import { Flow } from "@/components/press/Flow";
 import { Walk } from "@/components/press/Walk";
 import { AGE_STOP } from "@/lib/age-gate";
@@ -20,6 +21,7 @@ export function Shut({ onBack }: { onBack?: () => void }) {
         onNext={() => {}}
         onBack={() => onBack?.()}
       />
+      <HisBooth on="young" />
     </Flow>
   );
 }

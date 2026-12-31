@@ -5,7 +5,7 @@ import { useAppleSignIn } from "@/components/AppleButton";
 import { AuthPage, HIS } from "@/components/auth/AuthPage";
 import { Landed, waysOn } from "@/components/auth/Landed";
 import { Waiting } from "@/components/auth/Waiting";
-import { Signed, useTheirs, type Theirs } from "@/components/auth/Made";
+import { useTheirs, type Theirs } from "@/components/auth/Made";
 import { Ways, WaysLine, waysWrong } from "@/components/auth/Ways";
 import { Demos } from "@/components/demos/Demos";
 import { KeyLink } from "@/components/press/Key";
@@ -290,7 +290,9 @@ function Taken({ attempt, next, theirs }: { attempt: OAuthAttempt | null; next: 
     <AuthPage
       title={words.title}
       line={<WaysLine wrong={waysWrong(google, apple)}>{words.line}</WaysLine>}
-      stands={made && theirs ? <Signed theirs={theirs} /> : <Demos pose="hello" size={HIS} arrive />}
+      /* what they recorded comes with them, so it is what there is to look at; and with nothing to bring he says hello */
+      theirs={made && theirs}
+      stands={made && theirs ? undefined : <Demos pose="hello" size={HIS} arrive />}
       foot={<>
         {/* Google's first, and Apple's under it, where everywhere else Apple is first: this is that Google account's own sign-in, and the line says so */}
         <Ways apple={apple} google={google} showGoogle first="google" />

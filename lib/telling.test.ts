@@ -102,7 +102,7 @@ describe("which of the two was better", () => {
     for (const t of TRAITS) expect(answerTo(t.id, true)).toBe("That’s the one.");
   });
   const drawn = (picked: number | null) => {
-    const html = renderToStaticMarkup(createElement(TwoWays, { ways: TRAIT.pause.walkthrough, picked, onTalk: () => {} }));
+    const html = renderToStaticMarkup(createElement(TwoWays, { ways: TRAIT.pause.walkthrough, picked }));
     const each = html.split('data-telling="').slice(1).map((c) => c.split('class="way-note')[0]);
     return { html, name: each.map((c) => c.match(/class="play-name">(.*?)<\/p>/)![1].replace(/<svg.*?<\/svg>/g, " [tick]").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()) };
   };

@@ -37,7 +37,7 @@ export type RoomArtProps = {
    * both follow the anchor as it glides between poses.
    */
   bubble?: ReactNode;
-  /** Somebody standing on the desk, in the same light: Demos, 120 tall, his feet on the slab and clear of the hand that has the door. As wide as what holds him, so give him `size="100%"`. */
+  /** Somebody standing on the desk, in the same light: Demos, 140 wide, his feet on the slab and clear of the hand that has the door. As wide as what holds him, so give him `size="100%"`. */
   guest?: ReactNode;
 };
 

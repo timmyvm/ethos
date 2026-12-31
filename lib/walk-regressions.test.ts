@@ -30,7 +30,7 @@ describe("the wait after one he cut in on", () => {
 
 describe("the topic's words on Record", () => {
   it("change in place: whatever else could stand there keeps its room, so nothing under them moves", () => {
-    expect(page).toMatch(/room=\{\[ask\.topic\]\}/);
+    expect(page).toMatch(/const topics = \{ before: [^\n]*ask\.topic, during: config\.hidePrompt \? "From memory now" : ask\.topic \};/);
     const long = "Tell me about a time you led without being asked", minute = "That’s your minute. Finish your point.";
     const drawn = (now: string) => renderToStaticMarkup(createElement(Topic, { children: now, room: [long], tip: "One thing", tipRoom: ["One thing", minute] }));
     for (const now of ["From memory now", long]) {
@@ -42,5 +42,15 @@ describe("the topic's words on Record", () => {
       expect(seen.match(new RegExp(now, "g")), now).toHaveLength(1);
       expect(seen).not.toContain(minute);
     }
+  });
+  it("and a topic that goes leaves its room to the line that comes under it: each is kept with its own lines, the same before Talk as after it", () => {
+    const before = { topic: "The best decision you made for a bad reason", tips: ["The topic hides when you start."] };
+    const during = { topic: "From memory now", tips: ["Don’t say “um” right before or after a pause.", "That’s your minute. Finish your point."] };
+    const kept = (now: string, tip: string) => /<div class="invisible" aria-hidden="true">(.*?)<\/div>/.exec(renderToStaticMarkup(createElement(Topic, { children: now, tip, stands: [before, during] })))?.[1] ?? "";
+    expect(kept(before.topic, before.tips[0])).toBe(kept(during.topic, during.tips[0]));
+    /* two sets, one over the other, and never the long topic over the two lines that only come once it has gone */
+    const sets = kept(during.topic, during.tips[0]).split('<span class="topic block"').slice(1);
+    expect(sets).toHaveLength(2);
+    expect(sets.map((s) => [s.includes(before.topic), s.includes("right before or after")])).toEqual([[true, false], [false, true]]);
   });
 });

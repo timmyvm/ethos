@@ -14,8 +14,9 @@
  *
  * Under the count is the stretch to the next mark and no other (lib/streak-moment.ts `stretchTo`): a
  * row of capsules the shape of a stripe, gold for a day they talked, only its gold edge for one a day
- * off saved, an outline for a day to come, and the mark's number at the end of it. One mark: it is
- * a meter, and never a map of stops.
+ * off saved, an outline for a day to come, and the mark's number at the end of it. The day it is
+ * reached that number is the count itself, so a gold tick lands in its place. One mark: it is a meter,
+ * and never a map of stops.
  *
  * A tap brings the stripe early, with the short note on it. Motion off, it is all
  * there from the start; the sound and what is felt keep their own time.
@@ -33,6 +34,7 @@ import { art, Coin } from "@/components/press/art";
 import { useShow } from "@/components/press/beats";
 import { plainLine } from "@/components/press/Bubble";
 import { Flow, Foot, Go, TOP } from "@/components/press/Flow";
+import { Tick } from "@/components/press/icons";
 import { still } from "@/components/press/still";
 import { haptic, hapticAt, preloadHaptics, type Moment } from "@/lib/haptics";
 import { holdAwake, playSound, type Playing } from "@/lib/sound";
@@ -110,7 +112,7 @@ function Beside({ stripes, hollow, named = [], pose }: Tailed) {
       <span className="bare" data-on="" style={{ top: feet }} aria-hidden="true" />
       <BigTail grows days={stripes} hollow={hollow} w={w} feet={feet - 13 * k} k={k} cx={cx} onCrest={crest} />
       <Days named={named} lies={lies} />
-      <div ref={him} style={{ position: "absolute", left: 12, top: feet - size * (430 / 420), width: "min(140px, 18cqh)", transformOrigin: FEET, zIndex: 2 }}><Demos ref={demos} pose={pose} days={-1} size="100%" /></div>
+      <div ref={him} style={{ position: "absolute", left: 12, top: feet - size * (430 / 420), width: "clamp(120px, 18cqh, 140px)", transformOrigin: FEET, zIndex: 2 }}><Demos ref={demos} pose={pose} days={-1} size="100%" /></div>
     </div>
   );
 }
@@ -198,7 +200,7 @@ export function Stripe({ moment, coins = null, under, onContinue }: { moment: St
   const meter = (
     <p className="streak-meter" role="img" aria-label={`${now} of ${reach.mark} days`} style={{ maxWidth: besides }}>
       {reach.days.map((day, i) => <i key={i} data-day={day} className={n && i === reach.today ? "land" : undefined} />)}
-      <b data-there={now >= reach.mark ? "" : undefined}>{reach.mark}</b>
+      {now >= reach.mark ? <b key="there" data-there="" className={n ? "land" : undefined}><Tick size={13} /></b> : <b key="mark">{reach.mark}</b>}
     </p>
   );
   const words = (

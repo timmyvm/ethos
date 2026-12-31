@@ -18,13 +18,16 @@ import { doneIn } from "@/lib/lesson-view";
 import { isWhole, skillOf, type Life } from "@/lib/life";
 import { WHAT_IT_IS } from "@/lib/numbers";
 import { PLACE_FROM } from "@/lib/trait-readings";
-import { FIVE, JUDGED, LINE_BARS, ROW_BARS, WORTH, isCounted, placed, placesOf, practiseHref, practiseLabel, skillLine, skillName, skillRows, type SkillKey, type SkillLine, type SkillRow } from "@/lib/trait-sheet";
+import { FIVE, JUDGED, LINE_BARS, ROW_BARS, WORTH, isCounted, placed, placesOf, practiseHref, practiseLabel, skillHue, skillLine, skillName, skillRows, type SkillKey, type SkillLine, type SkillRow } from "@/lib/trait-sheet";
 import type { You } from "./useYou";
 
 /** The door to the four the coach judges, for somebody who can have them and does not: all four by name, in one row. */
 const FOUR = JUDGED.map((k, i) => (i ? skillName(k).toLowerCase() : skillName(k))).join(", ");
-/* The four that Premium shows have no colour on the record, so they are ink. Grey is what cannot be had. */
-const toneOf = (hue: SkillRow["hue"]) => (hue ? `var(--dot-${hue})` : "var(--ink)");
+/* A skill's line is in the skill's colour: on a pane the one that pane says (app/look/you.css `--on-tint`), and anywhere else the dot's. The four that Premium shows have no colour on the record, so they are ink. Grey is what cannot be had. */
+const toneOf = (hue: SkillRow["hue"]) => (hue ? `var(--on-tint, var(--dot-${hue}))` : "var(--ink)");
+/** As many bars as a pane has room for: the same line in so many steps, the first and the last of them kept. */
+const PANE_BARS = 7;
+const few = (bars: readonly number[]): readonly number[] => (bars.length <= PANE_BARS ? bars : Array.from({ length: PANE_BARS }, (_, i) => bars[Math.round((i * (bars.length - 1)) / (PANE_BARS - 1))]));
 
 /** How it went, in one of three words, the same as on the recording itself. The one to do something about is the one that stands out, and no colour says that anybody did well: the line beside it does. */
 const Went = ({ band }: { band: Band | null }) => <span className="went" data-band={band ?? undefined}>{band ? BAND_WORD[band] : null}</span>;
@@ -42,19 +45,22 @@ function useStood(ready: boolean): boolean {
 }
 
 /**
- * What am I better at, and where is it taught. First the way to all fifteen lessons, which
- * is always here. Then five rows on the ground: a skill, what it is in plain words, its line,
- * and how the last one went. Up is good on every line, whatever is counted (lib/trait-sheet.ts
- * `barsOf`), so nobody has to know which way is better, and no number stands on a row: that is
- * one press away, in a sentence.
+ * What am I better at, and where is it taught. The five skills are five panes side by side,
+ * each in its own colour: its line, the number its last recording had, and its name under
+ * it. Up is good on every line, whatever is counted (lib/trait-sheet.ts `barsOf`), so nobody
+ * has to know which way is better to see how it is going; what the number is, and which way
+ * is better, is one press away in a sentence, and is what a screen reader is told. The one
+ * to work on has a ring of ink round it. Under them is the way to all fifteen lessons, which
+ * is always here.
  *
  * A line is a bar for each recording in the skill's colour and a dot for the ones still to
- * come, and past fourteen of them the whole way from the first, in as many steps. It stands up
+ * come, and past seven of them the whole way from the first, in as many steps. It stands up
  * out of its dots the first time they look, and is there after that.
  *
- * Before there is anything to say of them they are what they are, and their dots. Premium has
- * the coach's four under them, the same rows; where it is for sale and they do not have it,
- * one row names all four, and where it is not nothing is said of them.
+ * Before there is anything to say of them they are their names and their dots. Premium has
+ * the coach's four under the lessons, as rows: a skill, what it is in plain words, its line and
+ * how the last one went. Where it is for sale and they do not have it, one row names all four,
+ * and where it is not nothing is said of them.
  */
 export function Five({ you, onSale, onOpen, onLessons, onPremium }: { you: You; onSale: boolean; onOpen: (key: SkillKey) => void; onLessons: () => void; onPremium: () => void }) {
   const { rows, dayOne, premium, ways, life } = you;
@@ -64,9 +70,12 @@ export function Five({ you, onSale, onOpen, onLessons, onPremium }: { you: You; 
   return (
     <section aria-labelledby="your-five" className="mt-8" data-look={none ? "you-none" : "you-five"}>
       <h2 id="your-five" className="section-head">Your skills</h2>
-      <div className="mt-1.5" aria-busy={rows || none || you.missing ? undefined : true}>
+      <div className="bento you-skills" aria-busy={rows || none || you.missing ? undefined : true}>
+        {rows && !none ? skillRows(FIVE, rows, dayOne, ways === "failed" ? null : ways).map((r) => <Pane key={r.key} row={r} up={up} onOpen={onOpen} />) : FIVE.map((key) => <PaneToCome key={key} skill={key} coming={!none} />)}
+      </div>
+      <div className="mt-2">
         <Lessons life={life} onOpen={onLessons} />
-        {rows && !none ? skillRows(premium === true ? [...FIVE, ...JUDGED] : FIVE, rows, dayOne, ways === "failed" ? null : ways).map((r) => <Row key={r.key} row={r} up={up} onOpen={onOpen} />) : FIVE.map((key) => <RowToCome key={key} skill={key} coming={!none} />)}
+        {rows && !none && premium === true ? skillRows(JUDGED, rows, dayOne, ways === "failed" ? null : ways).map((r) => <Row key={r.key} row={r} up={up} onOpen={onOpen} />) : null}
         {rows && !none && premium === false && onSale ? (
           <button type="button" className="go-row" aria-haspopup="dialog" data-look="you-four" onClick={onPremium}>
             <span className="min-w-0 flex-1">Four more skills<small className="text-balance">{FOUR}</small></span>
@@ -79,7 +88,7 @@ export function Five({ you, onSale, onOpen, onLessons, onPremium }: { you: You; 
   );
 }
 
-/** All fifteen lessons, behind one row that is always in the same place: it was one row on Today, on some days. Its picture is the lesson they are on, as it is in the sheet it opens (components/lessons/LessonsSheet.tsx), or a gold record for as long as all fifteen are done, and at its end is how many are. */
+/** All fifteen lessons, behind one row that is always in the same place, under the five: it was one row on Today, on some days. Its picture is the lesson they are on, as it is in the sheet it opens (components/lessons/LessonsSheet.tsx), or a gold record for as long as all fifteen are done, and at its end is how many are. */
 function Lessons({ life, onOpen }: { /** null is not read yet, and then there is nothing to open */ life: Life | null; onOpen: () => void }) {
   const next = life?.next.lesson, whole = !!life && isWhole(life);
   const done = life ? LESSONS.filter((l) => doneIn(life, l).length === l.practices.length).length : 0;
@@ -93,8 +102,35 @@ function Lessons({ life, onOpen }: { /** null is not read yet, and then there is
   );
 }
 
-const Bars = ({ bars, up, hue }: { bars: readonly number[]; up: boolean; hue: SkillRow["hue"] }) => <span className="skill-bars"><Line stands bars={bars} to={up ? bars.length : 0} slots={ROW_BARS} height={26} dot="clamp(2px, 4cqw, 5px)" tone={toneOf(hue)} /></span>;
-/** Its name, its line and how that went on one line, and under all three what it is. */
+const Bars = ({ bars, up, hue, slots = ROW_BARS, height = 26, dot = "clamp(2px, 4cqw, 5px)" }: { bars: readonly number[]; up: boolean; hue: SkillRow["hue"]; slots?: number; height?: number; dot?: string }) => <span className="skill-bars"><Line stands bars={bars} to={up ? bars.length : 0} slots={slots} height={height} dot={dot} tone={toneOf(hue)} /></span>;
+/** a pane's: seven of them, as thick as there is room for */
+const PANE_LINE = { slots: PANE_BARS, height: 30, dot: "clamp(3px, 9cqw, 5px)" } as const;
+
+/** One of the five, held: its line, its number, and its name under them. What a screen reader is told is the sentence its sheet opens with, which says what the number is and which way is better, and how the last one went. */
+function Pane({ row, up, onOpen }: { row: SkillRow; up: boolean; onOpen: (key: SkillKey) => void }) {
+  return (
+    <button type="button" className="you-skill" data-press="row" aria-haspopup="dialog" data-skill={row.key} data-work={row.band === "work" ? "" : undefined} onClick={() => onOpen(row.key)} aria-label={`${row.name}. ${row.says ?? `${WHAT_IT_IS[row.key]}.`}${row.band ? ` ${BAND_WORD[row.band]}` : ""}`}>
+      <span className="pane" data-hue={row.hue ?? undefined}>
+        <Bars bars={few(row.bars)} up={up} hue={row.hue} {...PANE_LINE} />
+        <b className="fig" data-size="s">{row.value ?? "\u00a0"}</b>
+      </span>
+      <span className="cap">{row.name}</span>
+    </button>
+  );
+}
+
+/** One with nothing to say yet: its colour and its name are known, and its line is the dots it will stand up out of. `coming` is that there is something on its way. */
+const PaneToCome = ({ skill, coming }: { skill: SkillKey; coming: boolean }) => (
+  <div className="you-skill" data-skill={skill} data-still="" aria-hidden={coming || undefined}>
+    <span className="pane" data-hue={skillHue(skill) ?? undefined}>
+      <Bars bars={[]} up={false} hue={null} {...PANE_LINE} />
+      <b className="fig" data-size="s">{coming ? <Skeleton type="" lines={[28]} /> : "\u00a0"}</b>
+    </span>
+    <span className="cap">{skillName(skill)}<span className="sr-only">. {WHAT_IT_IS[skill]}</span></span>
+  </div>
+);
+
+/** One of the coach's four, as a row: its name, its line and how that went on one line, and under all three what it is. */
 const Said = ({ skill, bars, went }: { skill: SkillKey; bars: ReactNode; went: ReactNode }) => <span className="skill-words"><span>{skillName(skill)}</span>{bars}{went}<small>{WHAT_IT_IS[skill]}</small></span>;
 
 function Row({ row, up, onOpen }: { row: SkillRow; up: boolean; onOpen: (key: SkillKey) => void }) {
@@ -105,13 +141,6 @@ function Row({ row, up, onOpen }: { row: SkillRow; up: boolean; onOpen: (key: Sk
     </button>
   );
 }
-
-/** One with nothing to say yet: what it is is known, and its line is the dots it will stand up out of. `coming` is that there is something on its way. */
-const RowToCome = ({ skill, coming }: { skill: SkillKey; coming: boolean }) => (
-  <div className="go-row" data-skill={skill} data-still="" aria-hidden={coming || undefined}>
-    <Said skill={skill} bars={<Bars bars={[]} up={false} hue={null} />} went={coming ? <span className="went"><Skeleton type="" lines={[56]} /></span> : null} />
-  </div>
-);
 
 /**
  * One skill: its number, in a sentence that says which way is better, how the last one went,

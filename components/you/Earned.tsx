@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Chevron } from "@/components/press/icons";
 import { Key, KeyLink } from "@/components/press/Key";
 import { SheetPage } from "@/components/ui/SheetPage";
@@ -12,20 +12,16 @@ import { canDeliver, claimBadge, owedBadge, seenBadges } from "@/lib/owed-once";
 import { playSound } from "@/lib/sound";
 import { practiseLabel } from "@/lib/trait-sheet";
 import { earnedFirst, stillToCome, wonOn } from "@/lib/you";
-import { EARNED, EDGE } from "./pictures";
+import { EARNED } from "./pictures";
 
-/** A drawing stands on its own ink, and not on the corner of its box: so a shelf of them, and the words under them, begin at one edge. */
-const edge = (id: string, more?: CSSProperties) => ({ "--ink-at": EDGE[id], ...more }) as CSSProperties;
-
-/** as many as stand on the page itself */
-const ON_PAGE = 3;
-/** letters of a name that are one line under a picture on every phone: one says what it counted, and takes three */
+/** letters of a name that are one line under a disc on every phone: one says what it counted, and takes two */
 const ONE_LINE = 13;
 
 /**
- * What they have earned: the newest three on the page, and under them the one that is
- * nearest, with what it takes and how far they are. The heading opens all of them
- * (`EarnedSheet`); nothing else they have not got is shown on the page.
+ * What they have earned, as things: every one of them a mark on an ink disc, on a shelf
+ * that goes off the side of the phone, the newest first. After the last of them is the
+ * one that is nearest, the same disc with its colour still to come. The heading opens all
+ * fourteen (`EarnedSheet`); nothing else they have not got is shown on the page.
  *
  * One this phone has not shown them yet is at the front, and lands when it is in front of
  * them, on its own sound, once (lib/owed-once.ts). A phone that could not sound it or be
@@ -61,20 +57,21 @@ export function Earned({ all, onOpen, onAll }: { all: readonly Achievement[]; on
       <h2 id="earned" className="section-head">
         <button type="button" className="go-row" aria-haspopup="dialog" data-look="you-all" aria-label={`Earned, ${have.length} of ${all.length}`} onClick={onAll}><span className="min-w-0 flex-1">Earned<span className="section-head-count">{have.length} of {all.length}</span></span><Chevron className="flex-none" /></button>
       </h2>
-      <ul ref={mark} role="list" className="you-shelf">
-        {have.slice(0, ON_PAGE).map((a) => <Won key={a.id} a={a} onOpen={onOpen} here={a.id === fresh ? here : "is"} />)}
+      {/* it goes along under a thumb, so the tabs stay where they are (components/TabSwipe.tsx) */}
+      <ul ref={mark} role="list" className="you-shelf" data-no-swipe="">
+        {have.map((a) => <Won key={a.id} a={a} onOpen={onOpen} here={a.id === fresh ? here : "is"} />)}
+        {next ? <Next a={next} onOpen={onOpen} /> : null}
       </ul>
-      {next ? <ToCome a={next} onOpen={onOpen} /> : null}
     </section>
   );
 }
 
-/** One they have: its picture, its name, and the day they got it. */
+/** One they have: its disc, its name, and the day they got it. */
 function Won({ a, here = "is", at = false, onOpen }: { a: Achievement; here?: "waits" | "lands" | "is"; /** the one they were just looking at */ at?: boolean; onOpen: (a: Achievement) => void }) {
   return (
     <li>
-      <button type="button" className="you-thing" data-press="" data-badge={a.id} data-at={at ? "" : undefined} aria-haspopup="dialog" onClick={() => onOpen(a)}>
-        <span aria-hidden="true" className={here === "lands" ? "land" : undefined} style={edge(a.id, here === "waits" ? { opacity: 0 } : undefined)}>{EARNED[a.id]}</span>
+      <button type="button" className="you-thing" data-press="row" data-badge={a.id} data-at={at ? "" : undefined} aria-haspopup="dialog" onClick={() => onOpen(a)}>
+        <span aria-hidden="true" className={here === "lands" ? "land" : undefined} style={here === "waits" ? { opacity: 0 } : undefined}>{EARNED[a.id]}</span>
         <b data-long={a.name.length > ONE_LINE ? "" : undefined}>{a.name}</b>
         <small><span className="sr-only">Earned </span>{wonOn(a.won!.at)}</small>
       </button>
@@ -82,7 +79,19 @@ function Won({ a, here = "is", at = false, onOpen }: { a: Achievement; here?: "w
   );
 }
 
-/** One they have not: the same picture with its colour still to come, what it takes, and how far they are where that is a count. */
+/** The nearest one they have not, at the end of the shelf: the same disc with its colour still to come, and its name. What it takes is one press away. */
+function Next({ a, onOpen }: { a: Achievement; onOpen: (a: Achievement) => void }) {
+  return (
+    <li>
+      <button type="button" className="you-thing you-not" data-press="row" data-look="you-next" data-badge={a.id} data-not="" aria-haspopup="dialog" aria-label={`${a.name}. Not yet`} onClick={() => onOpen(a)}>
+        <span aria-hidden="true">{EARNED[a.id]}</span>
+        <b data-long={a.name.length > ONE_LINE ? "" : undefined}>{a.name}</b>
+      </button>
+    </li>
+  );
+}
+
+/** One they have not, in the list of all of them: the same disc with its colour still to come, what it takes, and how far they are where that is a count. */
 function ToCome({ a, at = false, onOpen }: { a: Achievement; at?: boolean; onOpen: (a: Achievement) => void }) {
   return (
     <button type="button" className="go-row you-next" data-look="you-next" data-badge={a.id} data-not="" data-at={at ? "" : undefined} aria-haspopup="dialog" onClick={() => onOpen(a)}>
@@ -135,7 +144,7 @@ export function EarnedSheet({ all, one, here, wayTo, onOne, onAll, onClose }: {
   const way = of.won ? heard : <KeyLink href={wayTo(of)}>{practiseLabel(of.skill)}</KeyLink>;
   return (
     <SheetPage id={of.id} look="earned-sheet" label={of.name} title={of.name} say={of.name} onClose={onClose} foot={way || back ? <>{way}{back}</> : undefined}>
-      <span className={`you-close-up ${of.earned ? "land" : "you-not"}`} aria-hidden="true" style={edge(of.id)}>{EARNED[of.id]}</span>
+      <span className={`you-close-up ${of.earned ? "land" : "you-not"}`} aria-hidden="true">{EARNED[of.id]}</span>
       <p className="text-lead text-balance">{of.won ? `${earnedLine(of.id, of.won)}.` : `${of.requirement}.`}</p>
       {of.won ? null : of.sofar ? <p className="mt-1 text-body text-ink-2">{of.sofar}.</p> : null}
     </SheetPage>
@@ -148,7 +157,7 @@ function All({ all, at, onOne }: { all: readonly Achievement[]; at: string | nul
   const [have, rest] = [earnedFirst(all), stillToCome(all)];
   return (
     <div ref={box}>
-      {have.length ? <ul role="list" className="you-shelf">{have.map((a) => <Won key={a.id} a={a} at={a.id === at} onOpen={onOne} />)}</ul> : null}
+      {have.length ? <ul role="list" className="you-grid">{have.map((a) => <Won key={a.id} a={a} at={a.id === at} onOpen={onOne} />)}</ul> : null}
       {rest.length ? (
         <section aria-labelledby="to-come" className={have.length ? "mt-8" : "mt-2"}>
           <h3 id="to-come" className="section-head">Still to come</h3>

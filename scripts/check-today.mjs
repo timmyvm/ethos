@@ -5,7 +5,9 @@
  *
  *   fits      nothing scrolls and nothing is under the fold on any iPhone there has
  *             been a build for, with and without its insets, on the first day and after
- *             a year; the words are never cut, and nothing lies over anything
+ *             a year; the words are never cut, and nothing lies over anything. The record
+ *             is in its booth, the microphone is over the booth's top edge, and the arrows
+ *             and what says how full it is are in the booth's corners, clear of the record
  *   still     the record does not move or change size when the topic changes, whatever it
  *             is, or when something else takes the row. Every topic there is stands whole in
  *             its three lines, and all of them are one size but the odd long one
@@ -30,7 +32,8 @@
  *   first     a fresh open has the whole record on it with nothing read: the dots the server
  *             drew stand up into what the phone kept
  *   reads     with nothing of it on the phone it is rings of dots, lit, and can be pressed
- *   days      the days in a row say whether today is one of them, and open his whole tail;
+ *   days      the days in a row say whether today is one of them, in the last stripe of their
+ *             week, and open his whole tail; with none there is the week and no number;
  *             the score says that it is their last one, no game or boss moves it, and it opens the Log
  *   held      a recording that has not been sent says that it is safe, and leads to the Log
  *   lost      one that nobody was heard in is offered again, on what it was about
@@ -56,8 +59,8 @@ const ok = (what, pass, detail = "") => heard.push([what, !!pass, detail]);
 
 /** every topic there is to talk about, as it is printed */
 const TOPICS = [...readFileSync(new URL("../lib/topics.ts", import.meta.url), "utf8").matchAll(/prompt:\s*"((?:[^"\\]|\\.)*)"/g)].map((m) => JSON.parse(`"${m[1]}"`).replace(/'/g, "’"));
-/** how big a topic is (app/globals.css, .today-ask .head): on a phone, and on one laid out no wider than the smallest */
-const sizeOf = (wide) => (wide <= 350 ? 20 : 23);
+/** how big a topic is (app/globals.css, .today-ask .head): on a phone, on one laid out no wider than the smallest, and on the smallest and shortest there is (app/look/today.css) */
+const sizeOf = (wide, high = 852) => (wide <= 350 ? (high <= 600 ? 22 : 26) : 30);
 /** what Today has said on this phone, and when (lib/once-a-day.ts). Unless a case is about it, the day has been lit already. */
 const dayKey = (ago = 0) => new Date(Date.now() - ago * 86_400_000).toLocaleDateString("en-CA", { timeZone: "Australia/Melbourne" });
 const told = (day, ...said) => JSON.stringify({ day, said });
@@ -103,9 +106,16 @@ const layout = (page) => page.evaluate(() => {
   const r = (sel) => { const el = document.querySelector(sel); if (!el) return null; const b = el.getBoundingClientRect(); return { x: Math.round(b.x * 2) / 2, y: Math.round(b.y * 2) / 2, w: Math.round(b.width * 2) / 2, b: Math.round(b.bottom * 2) / 2, r: Math.round(b.right * 2) / 2 }; };
   const nav = [...document.querySelectorAll("nav")].map((n) => n.getBoundingClientRect()).filter((b) => b.height > 30 && b.top > innerHeight / 2).at(-1);
   const h1 = document.querySelector("h1"), topic = document.querySelector(".today-topic");
-  /* and not the number and the days themselves: what a finger can press of them is wider than they are */
-  const cut = [...document.querySelectorAll(".today h1, .today-number > *, .today-days > b, .today-ask .tip, .up-next b, .up-next small, .rc-label > span > span")].filter((e) => e.getClientRects().length && !e.classList.contains("sr-only") && (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== "inline" || e.getBoundingClientRect().right > innerWidth)).map((e) => e.textContent.slice(0, 40));
+  /* what is in the panes, and not the panes themselves: what a finger can press of them is wider than their words are */
+  const cut = [...document.querySelectorAll(".today h1, .today-top .fig, .today-top .cap, .today-top [data-name], .today-ask .tip, .up-next b, .up-next small, .boss-key b, .today-swap > small, .today-full > *, .rc-label > span > span")].filter((e) => e.getClientRects().length && !e.classList.contains("sr-only") && (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== "inline" || e.getBoundingClientRect().right > innerWidth)).map((e) => e.textContent.slice(0, 40));
+  /* the record, lip and all, as two circles; and how far into either of them each thing in the booth's corners is */
+  const disc = document.querySelector("button.rc-disc")?.getBoundingClientRect(), deck = document.querySelector(".today > .rc-deck")?.getBoundingClientRect();
+  const lip = disc ? parseFloat(getComputedStyle(document.querySelector("button.rc-disc")).getPropertyValue("--depth")) || 0 : 0;
+  const into = (el) => { const b = el.getBoundingClientRect(), R = disc.width / 2, cx = disc.left + R; return Math.max(...[disc.top + R, disc.top + R + lip].map((cy) => R - Math.hypot(Math.max(b.left - cx, 0, cx - b.right), Math.max(b.top - cy, 0, cy - b.bottom)))); };
+  const corners = disc ? [...document.querySelectorAll(".today-swap > .swap-key, .today-swap > small, .today-full")].filter((e) => e.getClientRects().length).map((e) => ({ what: e.textContent.trim() || "the arrows", into: Math.round(into(e) * 10) / 10, out: deck ? Math.round(Math.max(deck.left - e.getBoundingClientRect().left, e.getBoundingClientRect().right - deck.right, e.getBoundingClientRect().bottom - deck.bottom) * 10) / 10 : 0 })) : [];
+  const arm = [...document.querySelectorAll(".rc-swing")].at(-1)?.getBoundingClientRect();
   return {
+    booth: deck && disc && arm ? { in: disc.left >= deck.left && disc.right <= deck.right && disc.top >= deck.top && disc.bottom + lip <= deck.bottom, mic: Math.round(deck.top - arm.top) } : null, corners, high: innerHeight,
     wide: innerWidth, over: { w: document.documentElement.scrollWidth - innerWidth, h: document.documentElement.scrollHeight - innerHeight }, top: r(".today-top"), h1: r("h1"), size: parseFloat(getComputedStyle(h1).fontSize), room: topic.clientHeight, tall: h1.offsetHeight,
     number: r(".today-number"), days: r(".today-days"), disc: r("button.rc-disc"), him: r(".rc-him"), row: r("[data-look='today-row']"), lines: Math.round(document.querySelector(".up-next small").getBoundingClientRect().height / parseFloat(getComputedStyle(document.querySelector(".up-next small")).lineHeight)), swap: r("[aria-label='Another topic']"), word: parseFloat(getComputedStyle(document.querySelector(".rc-label > span")).fontSize), nav: nav?.top ?? innerHeight, cut,
   };
@@ -115,7 +125,10 @@ const fitting = (l) => [
   l.row.b > l.nav + 0.5 && `the row ends at ${l.row.b}, the tabs start at ${l.nav}`, l.disc.b + 11 > l.row.y + 5 && `the record is ${Math.round(l.disc.b + 12 - l.row.y)} into the row`, l.him && l.him.y < l.h1.b - 14 /* the top of his drawing is air, that much of it */ && `he is over the topic by ${Math.round(l.h1.b - l.him.y)}`,
   l.days && l.number.r > l.days.x - 6 && `the number is ${Math.round(l.days.x - l.number.r)} from the days`,
   l.lines > 1 && l.wide >= 360 && "the row's line does not fit on one line",
-  l.h1.r > l.swap.x && l.h1.y < l.swap.b && "the topic is under the swap key", l.disc.x < 0 && "the record is off the side", l.size < sizeOf(l.wide) - 6 && `the topic is ${l.size} px`, l.word < 19 && `the word on the label is ${l.word} px, and white on orange needs 19`,
+  l.h1.r > l.swap.x && l.h1.x < l.swap.r && l.h1.b > l.swap.y && l.h1.y < l.swap.b && "the topic is under the swap key", l.disc.x < 0 && "the record is off the side", l.size < sizeOf(l.wide, l.high) - 6 && `the topic is ${l.size} px`,
+  /* the booth: the record is in it, the microphone crosses its top edge and nothing else does, and what is in its corners is clear of the record and inside it */
+  l.booth && !l.booth.in && "the record is out of its booth", l.booth && l.wide < 1080 && l.booth.mic < 8 && `the microphone is ${l.booth.mic} over the booth's edge`,
+  ...l.corners.flatMap((c) => [c.into > -2 && `in the booth, ${c.what} is ${c.into + 2} into the record`, c.out > 0 && `${c.what} is ${c.out} out of the booth`]), l.word < 19 && `the word on the label is ${l.word} px, and white on orange needs 19`,
 ].filter(Boolean);
 
 /* 320x692 and 349x755 are a 390 iPhone with its text turned up two steps and one (lib/text-size.ts lays it out as a narrower phone) */
@@ -160,9 +173,9 @@ const CHECKS = {
         }
         return got;
       }, TOPICS);
-      const cut = all.filter((x) => !x.whole), little = all.filter((x) => x.size !== sizeOf(w));
+      const cut = all.filter((x) => !x.whole), little = all.filter((x) => x.size !== sizeOf(w, h));
       ok(`${at}: every one of the ${all.length} there are is whole`, all.length > 300 && !cut.length, cut.slice(0, 3).map((x) => x.t).join(" | "));
-      ok(`${at}: and all of them ${sizeOf(w)} px, but the longest two`, little.length <= 2 && all.every((x) => x.size >= 15), little.map((x) => `${x.size}: ${x.t}`).join(" | "));
+      ok(`${at}: and all of them ${sizeOf(w, h)} px, but the longest two`, little.length <= 2 && all.every((x) => x.size >= 15), little.map((x) => `${x.size}: ${x.t}`).join(" | "));
     });
     /* whatever has the row, and whether the day is done */
     const where = [];
@@ -256,7 +269,7 @@ const CHECKS = {
       ok("fourteen of them are fourteen", new Set(seen.map(([t]) => t)).size === 14, String(new Set(seen.map(([t]) => t)).size));
       ok("and never the one they talked about last", last === "lesson:the-landing:3" && seen.every(([t]) => !/something you changed your mind/i.test(t)), last);
       /* the last few are still there, one after another */
-      const back = page.locator(".today-swap .text-link");
+      const back = page.locator(".today-back");
       await back.click(); await landed(page);
       ok("Back brings the last one back", (await topic(page)) === seen.at(-2)[0], `${await topic(page)} / ${seen.at(-2)[0]}`);
       await back.click(); await landed(page);
@@ -426,9 +439,10 @@ const CHECKS = {
   async days() {
     const DAYS = "button.today-days";
     for (const [how, label, today] of [[{}, "11 days in a row, not yet today", false], [{ spoke: "now" }, "11 days in a row", true]]) await on(how, async (page) => {
-      const got = await page.evaluate((sel) => { const a = document.querySelector(sel); const hit = a && getComputedStyle(a, "::after"); return { label: a?.getAttribute("aria-label"), hollow: !!a?.querySelector('path[stroke="var(--ground)"]'), tall: a && a.getBoundingClientRect().height - parseFloat(hit.top) - parseFloat(hit.bottom) }; }, DAYS);
+      /* a pane is as big as it looks; one with a reach of its own past its edges has that as well */
+      const got = await page.evaluate((sel) => { const a = document.querySelector(sel); const hit = a && getComputedStyle(a, "::after"), past = (v) => (hit && hit.content !== "none" && Number.isFinite(parseFloat(v)) ? parseFloat(v) : 0); return { label: a?.getAttribute("aria-label"), hollow: !!a?.querySelector(".today-week i[data-today]:not([data-spoken])"), gold: a?.querySelectorAll(".today-week i[data-spoken]").length, tall: a && a.getBoundingClientRect().height - past(hit.top) - past(hit.bottom) }; }, DAYS);
       ok(`${today ? "spoken" : "not yet"}: it says so`, got.label === label, got.label);
-      ok(`${today ? "spoken" : "not yet"}: and it is seen, in the stripe at the tip`, got.hollow === !today, JSON.stringify(got));
+      ok(`${today ? "spoken" : "not yet"}: and it is seen, in the stripe at the end of the week`, got.hollow === !today && got.gold === (today ? 7 : 6), JSON.stringify(got));
       ok(`${today ? "spoken" : "not yet"}: 44 to a finger`, got.tall >= 44, `${got.tall}`);
       if (today) return;
       await page.click(DAYS);
@@ -441,7 +455,7 @@ const CHECKS = {
       await page.click("a.today-number"); await page.waitForURL((u) => u.pathname === "/history", { timeout: 60000 });
       ok("and pressing it goes to the Log", true);
     });
-    await on({ spoke: "4" }, async (page) => ok("with none in a row there is no tail and no nought", (await page.locator(".today-top > *").count()) === 1));
+    await on({ spoke: "4" }, async (page) => ok("with none in a row there is no number and no nought: the week by itself", (await page.locator(".today-days").count()) === 0 && /^([SMTWF]\s*){7}$/.test(await page.locator(".today-seven").innerText()), await page.locator(".today-top").innerText()));
     await on({ spoke: "now", routes: { [`${REST}reps*`]: (r) => r.fulfill(json(lifeRows(12, "now").map((x, i, all) => (i === all.length - 1 ? { ...x, lesson_id: "boss:el-nino", mode: "boss", ethos_index: 401 } : x)).reverse())) } }, async (page) => {
       const score = (await page.locator(".today-number").innerText()).trim();
       ok("losing to the boss does not move it", !/^401/.test(score) && /last score$/.test(score), score);
@@ -549,7 +563,7 @@ const CHECKS = {
   async boss() {
     /* the last they were here was before this week's Monday, whatever day it is */
     await on({ spoke: "9", phone: { set: { "ethos.today.once": told(dayKey(9), "lit") } } }, async (page) => {
-      ok("the week's boss has the row the first time they are here in his week", (await page.getAttribute(ROW, "data-row")) === "boss" && /^This week’s boss: /.test(await page.locator(ROW).innerText()), await page.locator(ROW).innerText());
+      ok("the week's boss has the row the first time they are here in his week", (await page.getAttribute(ROW, "data-row")) === "boss" && /^This week’s boss\s+\S/.test(await page.locator(ROW).innerText()) && /^This week’s boss: /.test(await page.getAttribute(ROW, "aria-label")), await page.locator(ROW).innerText());
       ok("and leads to him, and back here", (await page.getAttribute(ROW, "href")) === "/boss?from=today");
       await page.click("nav a[href='/games']");
       await page.waitForURL((u) => u.pathname === "/games", { timeout: 60000 });

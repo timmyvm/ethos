@@ -81,23 +81,101 @@ const MEANT = <>
 </>;
 
 const Ink = ({ children }: { children: ReactNode }) => <S><g fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">{children}</g></S>;
-/** A game's cover: a muted field, one geometric mark, and a light glyph. Full to the edges of a square. */
-const Field = ({ children }: { children: ReactNode }) => <svg viewBox="0 0 48 48" width="100%" height="100%" aria-hidden="true">{children}</svg>;
-const Mark = ({ children }: { children: ReactNode }) => <g fill="none" stroke="#f7f3ee" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{children}</g>;
+/**
+ * A game's cover: its room in small (components/rep/sets, components/hostile/Room.tsx, components/room/art). What stands
+ * in the room stands on the foot of a square, as tall as there is wall, and there is nothing where the wall is: the wall
+ * is the card's own colour (`MENU`, lib/games-menu.ts). Flat shapes one in front of another, no line round any of them,
+ * and one light in each: what falls out of the door, the lamp's, the window's, the sand, the day in the panes. He is not
+ * in any of them: he is on the boss's poster. What is wider than the square is only there where a card is (`overflow`),
+ * and is what the card may cut.
+ */
+const Room = ({ children }: { children: ReactNode }) => <svg viewBox="0 0 120 120" width="100%" height="100%" aria-hidden="true">{children}</svg>;
+/** the sole of one of his shoes, up on the desk, and the end of the trouser leg behind it */
+const Sole = ({ x, turn }: { x: number; turn: number }) => (
+  <g transform={`translate(${x} 64) rotate(${turn})`}>
+    <path d="M-11-36h22v20h-22z" fill="#1E275C" />
+    <path d="M0-27C9-27 14.500-19 14.500-7 14.500 2 12 8 12 14 12 23 7.500 27 0 27S-12 23-12 14C-12 8-14.500 2-14.500-7-14.500-19-9-27 0-27Z" fill="#4A2C17" />
+    <path d="M0-23.500C7-23.500 11.200-17 11.200-7 11.200 1 9 6.500 9 12.500H-9C-9 6.500-11.200 1-11.200-7-11.200-17-7-23.500 0-23.500Z" fill="#D9A871" />
+    <path d="M-9 15h18c0 6.200-3 9-9 9s-9-2.800-9-9z" fill="#B27D49" />
+    <path d="M-6.500-17.500C-4-20 4-20 6.500-17.500 3-18.500-3-18.500-6.500-17.500Z" fill="#EAC08F" />
+  </g>
+);
+/** the two who sit across the table from them: a shape against the wall, and two pale marks for eyes */
+const SAT = "#1D2946", COLLAR = "#34476F", DAY = "#CFE0EF";
 export const cover = {
-  /** Interrupted: a door, cut across */
-  qa: <Field><rect width="48" height="48" fill="#1F4A44" /><circle cx="38" cy="10" r="14" fill="#2d635b" /><Mark><path d="M16 36V14.5A2 2 0 0 1 18 12.5h10v23.5H18A2 2 0 0 1 16 34" /><path d="M28 13.2 35 16v20l-7 2.8" /><circle cx="25.4" cy="24" r="0.8" fill="#f7f3ee" stroke="none" /></Mark></Field>,
-  /** Hostile Q&A: two marks facing */
-  hostile: <Field><rect width="48" height="48" fill="#6E2518" /><path d="M0 32h48v16H0z" fill="#541c12" /><Mark><path d="M11 15h12a2.5 2.5 0 0 1 2.5 2.5v6A2.5 2.5 0 0 1 23 26h-5l-3.5 3V26H11a2.5 2.5 0 0 1-2.5-2.5v-6A2.5 2.5 0 0 1 11 15z" /><path d="M25 22h12a2.5 2.5 0 0 1 2.5 2.5v6A2.5 2.5 0 0 1 37 33h-1v3l-3.5-3H25a2.5 2.5 0 0 1-2.5-2.5v-6A2.5 2.5 0 0 1 25 22z" /></Mark></Field>,
-  /** Sell me this pen */
-  room: <Field><rect width="48" height="48" fill="#5B4D86" /><circle cx="12" cy="36" r="10" fill="#4a3e6e" /><Mark><path d="M29.5 12.5 35.5 18.5 19 35h-6v-6z" /><path d="M27 15 33 21" /></Mark></Field>,
-  /** Interview: a case */
-  interview: <Field><rect width="48" height="48" fill="#465166" /><rect x="0" y="0" width="48" height="14" fill="#3a4456" /><Mark><rect x="11" y="18" width="26" height="16" rx="2" /><path d="M19 18v-3a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v3" /><path d="M11 25h26" /></Mark></Field>,
-  /** Speed rush: the glass */
-  rush: <Field><rect width="48" height="48" fill="#1E2A52" /><path d="M28 0h20v48H34z" fill="#182344" /><Mark><path d="M16 11h16M16 37h16" /><path d="M18 11c0 7 6 9 6 13s-6 6-6 13" /><path d="M30 11c0 7-6 9-6 13s6 6 6 13" /></Mark></Field>,
+  /** Interrupted: the door is ajar, and the light in there falls out across the wall */
+  qa: <Room>
+    <path d="M57 26V120H-26Z" fill="#2C7A66" />
+    <path d="M49 120V22a6 6 0 0 1 6-6h48a6 6 0 0 1 6 6v98z" fill="#0C3832" />
+    <path d="M55 22h48v98H55z" fill="#F7C98B" /><path d="M55 99h48v21H55z" fill="#E2A765" /><path d="M55 22h17L55 66z" fill="#FBDCAE" />
+    <path d="M103 22v98L80 111V30z" fill="#2C8975" /><path d="M80 30l2.600-.800v82.700L80 111z" fill="#4BA892" />
+    <path d="M86 35 98 31.200v33H86zM86 70h12v42.300l-12-4.200z" fill="#1F6C5C" />
+    <path d="M73.500 66.200h11a2.300 2.300 0 0 1 0 4.600h-11a2.300 2.300 0 0 1 0-4.600z" fill="#FFC53D" /><path d="M71.500 68.800h15a2.300 2.300 0 0 1-2 2h-11a2.300 2.300 0 0 1-2-2z" fill="#E09E00" />
+    <circle cx="85" cy="68.500" r="4.200" fill="#E09E00" /><circle cx="84.600" cy="68" r="3.500" fill="#FFC53D" />
+  </Room>,
+  /** Hostile Q&A: one lamp, and its light on whoever has to answer */
+  hostile: <Room>
+    <path d="M39 45H81L128 120H-8Z" fill="#A04A2B" /><path d="M-5.500 116H125.500L128 120H-8Z" fill="#DC9C66" />
+    <path d="M59-4h2v29h-2z" fill="#230803" /><path d="M54 27v-3.500a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2V27z" fill="#230803" />
+    <circle cx="60" cy="45.500" r="7" fill="#FFE9BD" />
+    <path d="M37 45C38 32 46 26 53 26h14c7 0 15 6 16 19z" fill="#34100A" /><path d="M83 45C82 32 74 26 67 26h-5c6.500 3 10.500 9.500 11 19z" fill="#230803" />
+    <path d="M41.500 41C43 33.500 48 29.300 54.500 28.600l-.300 2.300C49.500 31.600 45.800 35 44.300 41z" fill="#8A4030" />
+    <path d="M35.800 43h48.400a2.200 2.200 0 0 1 0 4.400H35.800a2.200 2.200 0 0 1 0-4.400z" fill="#F2C489" />
+  </Room>,
+  /** Sell me this pen: his feet are up on the desk, and the pen is on it. The desk is as wide as the square here; a card draws its own instead, from one side of it to the other (`cover-desk`, app/look/games.css). */
+  room: <Room>
+    <g className="cover-desk"><path d="M0 84h120v36H0z" fill="#33265F" /><path d="M0 84h120v3H0z" fill="#7B68C2" /></g>
+    <path d="M-4 16a3 3 0 0 1 3-3h34a3 3 0 0 1 3 3v46H-4z" fill="#3F2F82" />
+    <path d="M0 17h14v19H0z" fill="#9C8BE3" /><path d="M18 17h14v19H18z" fill="#AC95E6" /><path d="M0 40h14v21H0z" fill="#CC9EDE" /><path d="M18 40h14v21H18z" fill="#E3ACD4" />
+    <path d="M-7 61h46v3a2 2 0 0 1-2 2H-5a2 2 0 0 1-2-2z" fill="#2F2367" />
+    <Sole x={50} turn={-9} /><Sole x={80} turn={9} />
+    <g transform="translate(98 103) rotate(-13) scale(.205)">
+      <path d="M-196 40H214Q226 40 226 50 226 62 206 62H-150Q-196 62-196 40Z" fill="#251A4A" />
+      <path d="M-244 0L-164-27V27Z" fill="#E8EDF4" /><path d="M-244 0L-164 8V27Z" fill="#B9C3D1" /><path d="M-252 0L-222-9V9Z" fill="#6D7988" />
+      <path d="M-166-34H-132V34H-166Z" fill="#FFC21A" /><path d="M-166 12H-132V34H-166Z" fill="#D18F00" />
+      <path d="M-134-38H156V38H-134Z" fill="#2B66FF" /><path d="M-134 14H156V38H-134Z" fill="#1C49C4" />
+      <path d="M-108-27.500H20a5.500 5.500 0 0 1 0 11H-108a5.500 5.500 0 0 1 0-11z" fill="#8FB0FF" />
+      <path d="M156-38H206Q232-38 232-12V12Q232 38 206 38H156Z" fill="#2B66FF" /><path d="M156 14H231Q228 38 206 38H156Z" fill="#1C49C4" />
+      <path d="M148-40H168V40H148Z" fill="#FFC21A" /><path d="M148 14H168V40H148Z" fill="#D18F00" />
+      <path d="M66-58H196Q208-58 208-48 208-38 196-38H66Q56-38 56-48 56-58 66-58Z" fill="#FFC21A" /><path d="M58-43H206Q203-38 196-38H66Q61-38 58-43Z" fill="#D18F00" />
+    </g>
+  </Room>,
+  /** Interview: the two who sit across the table, the day in the window behind them, and the clock with a third of its face green */
+  interview: <Room>
+    <path d="M38 15a4 4 0 0 1 4-4h36a4 4 0 0 1 4 4v52H38z" fill="#2A3A5C" />
+    <path d="M42 15h16v21H42zM62 15h16v21H62zM42 40h16v24H42zM62 40h16v24H62z" fill={DAY} /><path d="M50 15h5l-6 21h-5zM72 40h4l-7 24h-4z" fill="#EAF3FA" />
+    <path d="M34 65h52v3a2 2 0 0 1-2 2H36a2 2 0 0 1-2-2z" fill="#22304E" />
+    <circle cx="105" cy="27" r="14" fill="#1A2440" /><circle cx="105" cy="27" r="11.500" fill="#fff" /><path d="M105 27 95.040 32.750A11.500 11.500 0 0 1 105 15.500Z" fill="#2FB765" />
+    <path d="M104 27.600 110.300 35.400a1.300 1.300 0 0 0 2-1.600L106 26z" fill="#1A2440" /><circle cx="105" cy="27" r="2.200" fill="#1A2440" />
+    <g transform="translate(13 120) scale(.37)">
+      <path d="M-76 8C-76-44-58-66-28-74-14-78 14-78 28-74 58-66 74-44 74 8Z" fill={SAT} /><path d="M-11-104H11V-70H-11Z" fill={SAT} /><circle cx="3" cy="-179" r="17" fill={SAT} />
+      <path d="M0-166C23-166 35-148 34-124 33-101 18-86 0-86-18-86-33-101-34-124-35-148-23-166 0-166Z" fill={SAT} />
+      <path d="M-21-126.500h13a2.500 2.500 0 0 1 0 5h-13a2.500 2.500 0 0 1 0-5zM8-126.500h13a2.500 2.500 0 0 1 0 5H8a2.500 2.500 0 0 1 0-5z" fill={DAY} />
+      <path d="M-17-79Q0-68 17-79V-70Q0-58-17-70Z" fill={COLLAR} /><path d="M-30-3H34L30-9H-26Z" fill="#DFE8F1" />
+    </g>
+    <g transform="translate(107 120) scale(.37)">
+      <path d="M-86 8C-86-42-70-70-34-76H34C70-70 88-42 88 8Z" fill={SAT} /><path d="M-17-100H17V-70H-17Z" fill={SAT} />
+      <path d="M0-160C24-160 37-147 37-126V-110C37-90 22-78 0-78-22-78-37-90-37-110V-126C-37-147-24-160 0-160Z" fill={SAT} />
+      <path d="M-35-123Q-46-124-45-112-44-102-35-104ZM35-123Q46-124 45-112 44-102 35-104Z" fill={SAT} />
+      <circle cx="-14.500" cy="-119" r="12.200" fill={DAY} /><circle cx="14.500" cy="-119" r="12.200" fill={DAY} /><circle cx="-14.500" cy="-119" r="7.800" fill={SAT} /><circle cx="14.500" cy="-119" r="7.800" fill={SAT} />
+      <path d="M-20-82L0-66 20-82 26-72 9-52 0-62-9-52-26-72Z" fill={COLLAR} /><path d="M-5.500-60H5.500L4-51 8-14 0-5-8-14-4-51Z" fill={COLLAR} /><path d="M-36-3H26L22-9H-32Z" fill="#DFE8F1" />
+    </g>
+  </Room>,
+  /** Speed rush: the glass, with half its sand down, and the light it stands in */
+  rush: <Room>
+    <circle cx="60" cy="64" r="52" fill="#fff" fillOpacity=".06" />
+    <path d="M90 16C90 47 65.500 55.500 65.500 64S90 81 90 112H30C30 81 54.500 72.500 54.500 64S30 47 30 16Z" fill="#5670C8" />
+    <path d="M87.500 16C87.500 46 63 55 63 64S87.500 82 87.500 112H32.500C32.500 82 57 73 57 64S32.500 46 32.500 16Z" fill="#2C4396" />
+    <path d="M35.500 35Q60 41 84.500 35C82.500 48 63 56 63 64H57C57 56 37.500 48 35.500 35Z" fill="#F3D9A4" /><path d="M60 38.300Q73 38 84.500 35C82.500 48 63 56 63 64H60Z" fill="#DCB876" />
+    <path d="M58.600 63h2.800v34h-2.800z" fill="#F3D9A4" />
+    <path d="M33.500 112C38 103.500 48.500 96.500 60 92.500 71.500 96.500 82 103.500 86.500 112Z" fill="#F3D9A4" /><path d="M60 92.500C71.500 96.500 82 103.500 86.500 112H68C68 104 65 97.500 60 92.500Z" fill="#DCB876" />
+    <path d="M38.500 21c.300 8.500 3.600 15 8.500 20l-2.300 2C39.500 37.500 36 30 35.800 21zM38 108c.800-7 3.800-12.500 8-16.500l2 2c-3.800 3.700-6.300 8.500-7 14.500z" fill="#8CA3F0" />
+    <path d="M28 8h64a4 4 0 0 1 4 4v1a4 4 0 0 1-4 4H28a4 4 0 0 1-4-4v-1a4 4 0 0 1 4-4zM28 111h64a4 4 0 0 1 4 4v5H24v-5a4 4 0 0 1 4-4z" fill="#1C49C4" />
+    <path d="M28 8h64a4 4 0 0 1 4 4v1.500H24V12a4 4 0 0 1 4-4zM28 111h64a4 4 0 0 1 4 4v1.500H24V115a4 4 0 0 1 4-4z" fill="#2B66FF" />
+  </Room>,
 };
 /** The same on its own wall, where there is no card round it: a row of the Log, the label of a record. */
-const Sleeved = ({ children }: { on?: string; children: ReactNode }) => <span aria-hidden="true" style={{ display: "grid", placeItems: "center", width: "100%", height: "100%", overflow: "hidden", borderRadius: "17%", background: "transparent", color: "#f7f3ee" }}>{children}</span>;
+const Sleeved = ({ on, children }: { on: string; children: ReactNode }) => <span aria-hidden="true" style={{ display: "block", width: "100%", height: "100%", overflow: "hidden", borderRadius: "17%", background: on }}>{children}</span>;
 
 const PAGE = <Ink><path d="M14 8h14l8 8v24H14a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z" /><path d="M28 8v8h8" /><path d="M18 24h12M18 30h8" /></Ink>;
 
@@ -152,13 +230,13 @@ export const art = {
   record: <S><circle cx="21" cy="28.5" r="18.5" fill="var(--deck-lip, #bf4300)" /><circle cx="21" cy="25.5" r="18.5" fill="var(--deck, #f5600a)" /><g className="tab-turns"><circle cx="21" cy="25.5" r="15.8" fill="#2a2523" /><g className="tab-turning" opacity="0"><path d="M21 25.500 16.900 11.900A14.200 14.200 0 0 1 25.100 11.900ZM21 25.500 25.100 39.100A14.200 14.200 0 0 1 16.900 39.100Z" fill="#fff" opacity=".2" /><path d="M33.500 21v4M10 32.300l2.400-2M29.400 37.300l-1.800-2.600" stroke="#fff" strokeWidth="2.400" strokeLinecap="round" /></g><circle cx="21" cy="25.5" r="11.2" fill="none" stroke="#6a615c" strokeWidth="1.5" /><circle cx="21" cy="25.5" r="6.4" fill="var(--deck-label, #f5600a)" /><circle cx="21" cy="25.5" r="1.7" fill="#fff" /></g><path d="M41 10.5 38.5 20 32 26.5" stroke="#8894a3" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" fill="none" /><circle cx="42" cy="7.5" r="5.5" fill="#6d7988" /></S>,
   games: <S moves><g className="tab-hops"><path d="M24 4 44 15v18L24 44 4 33V15z" fill="#8a4dff" /><path d="M24 24 44 15v18L24 44z" fill="#6530c8" /><path d="M24 24 4 15l20-11 20 11z" fill="#b08aff" /><g className="tab-face-a"><circle cx="24" cy="14.5" r="3.2" fill="#fff" /><circle cx="14" cy="27" r="2.9" fill="#fff" /><circle cx="30.5" cy="35" r="2.6" fill="#d8c6ff" /><circle cx="37.5" cy="24" r="2.6" fill="#d8c6ff" /></g><g className="tab-face-b" opacity="0"><circle cx="15" cy="15" r="2.8" fill="#fff" /><circle cx="24" cy="14.5" r="2.8" fill="#fff" /><circle cx="33" cy="14.500" r="2.8" fill="#fff" /><circle cx="9.500" cy="22.500" r="2.6" fill="#fff" /><circle cx="18.500" cy="34" r="2.6" fill="#fff" /><circle cx="34" cy="29.500" r="2.900" fill="#d8c6ff" /></g></g></S>,
   /* the games, each on the wall of its own room (`cover`) */
-  qa: <Sleeved>{cover.qa}</Sleeved>,
-  horns: <Sleeved>{cover.hostile}</Sleeved>,
-  pen: <Sleeved>{cover.room}</Sleeved>,
+  qa: <Sleeved on="#17594F">{cover.qa}</Sleeved>,
+  horns: <Sleeved on="#7A2417">{cover.hostile}</Sleeved>,
+  pen: <Sleeved on="#5A45A0">{cover.room}</Sleeved>,
   /** something recorded somewhere else */
   tape: <Ink><path d="M10 30c4-10 8-10 12 0s8 10 12 0" /><path d="M12 36h24l-3 6H15z" /></Ink>,
-  sand: <Sleeved>{cover.rush}</Sleeved>,
-  brief: <Sleeved>{cover.interview}</Sleeved>,
+  sand: <Sleeved on="#1B2F6E">{cover.rush}</Sleeved>,
+  brief: <Sleeved on="#3F5578">{cover.interview}</Sleeved>,
   /* what becomes of a recording (components/AiConsentGate.tsx) */
   /** a voice, and the words it turns into */
   heard: <S><g fill="var(--voice)"><rect x="1" y="17" width="5" height="14" rx="2.5" /><rect x="9" y="8" width="5" height="32" rx="2.5" /><rect x="17" y="14" width="5" height="20" rx="2.5" /></g><path d="M30.7 14.7h13.600M30.7 24h7.600M30.7 33.300h11.600" stroke="#2b66ff" strokeWidth="5.4" strokeLinecap="round" /></S>,

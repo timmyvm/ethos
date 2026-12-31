@@ -56,7 +56,7 @@ function address(view: LogView) {
   } catch {}
 }
 
-/** The switch under the Log's title: Daily, and Games (every game they have played, components/log/GamesList.tsx). */
+/** The Log's two sides: Daily, and Games (every game they have played, components/log/GamesList.tsx). It follows the title in the page, and is drawn as two small keys at the other end of the title's row (app/look/log.css). */
 export function LogSwitch({ view, onChange }: { view: LogView; onChange: (view: LogView) => void }) {
   return (
     <Segmented

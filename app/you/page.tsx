@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { TailSheet } from "@/components/demos/TailSheet";
 import { LessonsSheet } from "@/components/lessons/LessonsSheet";
@@ -7,6 +8,7 @@ import { KeyLink } from "@/components/press/Key";
 import { LinkRow } from "@/components/settings/Rows";
 import { ErrorLine } from "@/components/ui/ErrorState";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { useYouAvatar } from "@/components/you/Avatar";
 import { Earned, EarnedComing, EarnedSheet } from "@/components/you/Earned";
 import { Five, SkillSheet } from "@/components/you/Five";
@@ -16,33 +18,31 @@ import { useYou } from "@/components/you/useYou";
 import { Gear, KeepIt, Name, NameSheet, Since, Unsigned, Who } from "@/components/you/Who";
 import type { Achievement } from "@/lib/achievements";
 import { practiseHref, type SkillKey } from "@/lib/trait-sheet";
-import { coinsValue, sayNote, sayValue } from "@/lib/you";
+import { bestScore, coinsHeld, figSize, recordingsHeld, sayNote, sayValue, type Held } from "@/lib/you";
 
-const bestScore = (spine: readonly { ethos_index: number | null }[] | null) => {
-  if (!spine) return "–";
-  let best = 0;
-  for (const r of spine) if (r.ethos_index != null && r.ethos_index > best) best = r.ethos_index;
-  return best ? String(best) : "–";
-};
+/** A number, held (DESIGN.md, section 5): the figure and under it what it is. One that is not known yet is dots where it will be, and never a nought. */
+const Fig = ({ of, big = false }: { /** null is not read yet */ of: Held | null; /** the one the others stand beside: as big as a figure in a pane is, but for a thousand */ big?: boolean }) => <b className="fig" data-size={big ? (of && of.n.length > 3 ? "m" : undefined) : of ? figSize(of.n) : "m"}>{of ? of.n : <Skeleton type="" lines={[big ? 72 : 40]} />}</b>;
 
 /** What is up over the page. One at a time: two sheets are one Escape for two, and a page that cannot be scrolled after either. */
 type Sheet = { is: "name" } | { is: "tail" } | { is: "lessons" } | { is: "skill"; key: SkillKey } | { is: "earned"; /** null is all of them */ one: string | null };
 
 /**
  * You. It is a mirror before it is a list: their picture and their name, and then his tail,
- * all of it, a gold stripe for every day in a row. Under it what they are better at and the
- * lessons that teach it, what they have earned, and the doors. All of it stands on the
- * ground, 32 apart, and every number on it is the one Today, the Log and Settings say
- * (lib/you.ts).
+ * all of it, a gold stripe for every day in a row with the count set on it. Under it the
+ * three numbers they have built, each held in a pane, then what they are better at, the five
+ * in their own colours, and the lessons that teach it; what they have earned, as things on
+ * a shelf; and the doors. Every number is on the page once, and is the one Today, the Log
+ * and Settings say (lib/you.ts).
  *
- * The page is the same from the first day: before anybody has talked his tail has the four
- * stripes he was born with, the skills are names and dots, and there is the one key that
- * changes that. What did not load keeps its place, and one line under his tail says so.
+ * The page is the same from the first day: before anybody has talked he stands at the root
+ * of the four stripes he was born with, the skills are names and dots, and there is the one
+ * key that changes that. What did not load keeps its place, and one line under his tail
+ * says so.
  */
 export default function YouPage() {
   const you = useYou();
   const { life } = you;
-  const avatar = useYouAvatar({ name: you.name, nameKnown: you.nameKnown, size: 72 });
+  const avatar = useYouAvatar({ name: you.name, nameKnown: you.nameKnown, size: 64 });
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [unsent, setUnsent] = useState<string | null>(null);
   const shut = () => setSheet(null);
@@ -54,6 +54,11 @@ export default function YouPage() {
   const wayTo = (a: Achievement) => practiseHref(a.skill ?? life!.next.skill, life!, you.spine!, you.pool);
   const earned = Array.isArray(you.badges) ? you.badges : null;
   const saying = you.saying === "failed" ? null : you.saying;
+  /* their best score: not read yet is dots, and one who has no score yet has no pane for it */
+  const best = you.spine ? bestScore(you.spine) : undefined;
+  const made = you.spine ? recordingsHeld(you.spine) : null;
+  /* the coins are paid from the recordings, so with those unread they are not known either */
+  const coins = typeof you.coins === "number" ? coinsHeld(you.coins) : null;
 
   return (
     <main className="px-4 pb-[var(--nav-clear)] pt-7">
@@ -62,25 +67,30 @@ export default function YouPage() {
         barTitle="You"
         barTrailing={<Gear />}
         around={(heading) => (
-          <>
-            <PlanNews money={money} />
-            <Who coin={avatar.coin} heading={heading}>
-              {avatar.problem ? <p className="you-line">{avatar.problem}</p> : nobodys ? <Unsigned asked={you.asked} wrong={unsent} /> : <Since spine={you.spine} />}
-            </Who>
-          </>
+          <Who coin={avatar.coin} heading={heading}>
+            {avatar.problem ? <p className="you-line">{avatar.problem}</p> : nobodys ? <Unsigned asked={you.asked} wrong={unsent} /> : <Since spine={you.spine} />}
+          </Who>
         )}
       />
+      <PlanNews money={money} />
       {nobodys ? <KeepIt asked={you.asked} onWrong={setUnsent} /> : null}
 
-      <div className="you-stats" aria-label="Overview">
-        <div><b>{you.life?.recordings ?? "–"}</b><span>recordings</span></div>
-        <div><b>{bestScore(you.spine)}</b><span>best score</span></div>
-        <div><b>{you.tail?.days ?? "–"}</b><span>in a row</span></div>
-        <div><b>{typeof you.coins === "number" ? you.coins : "–"}</b><span>coins</span></div>
+      {/* his tail, and beside it on a computer what they have built */}
+      <div className="you-top">
+        <Tail run={you.tail} failed={you.nothing} onOpen={() => setSheet({ is: "tail" })} />
+        {none ? <KeyLink href="/" className="mt-4">Talk for a minute</KeyLink> : null}
+        {you.missing ? <ErrorLine className="mt-3" onRetry={you.retry}>Some of this didn’t load.</ErrorLine> : null}
+
+        {/* what they have built, held: no number here is anywhere else on the page */}
+        {none ? null : (
+          <div className="bento you-held" data-look="you-held" data-panes={best === null ? 2 : 3}>
+            {best === null ? null : <div className="pane" data-dark=""><Fig of={best ?? null} big /><span className="cap">best score</span></div>}
+            <div className="pane"><Fig of={made} /><span className="cap">{made?.of ?? "recordings"}</span></div>
+            {/* it is spent in the Shop, so it goes there */}
+            <Link href="/shop" className="pane" data-hue="gold" data-press="row" data-look="you-coins" aria-label={coins ? `${coins.n} ${coins.of}. Shop` : "Shop"}><Fig of={coins} /><span className="cap">{coins?.of ?? "coins"}</span></Link>
+          </div>
+        )}
       </div>
-      <Tail run={you.tail} failed={you.nothing} onOpen={() => setSheet({ is: "tail" })} />
-      {none ? <KeyLink href="/" className="mt-4">Talk for a minute</KeyLink> : null}
-      {you.missing ? <ErrorLine className="mt-3" onRetry={you.retry}>Some of this didn’t load.</ErrorLine> : null}
 
       {/* one under the other on a phone, and side by side on a computer */}
       <div className="you-halves">
@@ -90,7 +100,7 @@ export default function YouPage() {
           <nav aria-label="More" className="mt-8" data-look="you-doors">
             <PlanRow money={money} at="top" />
             <LinkRow href="/say" label="Say it better" value={saying ? sayValue(saying.saved) : null} note={saying ? sayNote(saying.saved, saying.due) : null} look="say-door" />
-            <LinkRow href="/shop" label="Shop" value={typeof you.coins === "number" ? coinsValue(you.coins) : null} look="shop-door" />
+            <LinkRow href="/shop" label="Shop" look="shop-door" />
             <PlanRow money={money} at="foot" />
           </nav>
         </div>

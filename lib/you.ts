@@ -17,23 +17,41 @@ const many = (n: number, one: string) => `${n.toLocaleString("en-AU")} ${one}${n
 /* ---------------------------------------------------------------- their name */
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-/** Under it: "82 recordings since 16 October", with the year where that is not this one. It turns after the count and nowhere else. `all` is every one of them, the oldest first. */
+/** Under it: "Since 16 October", with the year where that is not this one, on one line. How many there have been is a figure of its own on the page, and is said once. `all` is every one of them, the oldest first. */
 export function recordedSince(all: readonly { created_at: string }[], now: Date = new Date()): string {
   if (!all.length) return "Nothing recorded yet";
   const d = new Date(all[0].created_at);
-  const day = `${d.getDate()} ${MONTHS[d.getMonth()]}${d.getFullYear() === now.getFullYear() ? "" : ` ${d.getFullYear()}`}`;
-  return `${many(all.length, "recording")} since ${day}`.replace(/ (?!since)/g, "\u00a0");
+  return `Since ${d.getDate()} ${MONTHS[d.getMonth()]}${d.getFullYear() === now.getFullYear() ? "" : ` ${d.getFullYear()}`}`.replace(/ /g, "\u00a0");
 }
+
+/* ------------------------------------------------------- the numbers that are held */
+
+/** A figure and the words under it that say what it is. */
+export interface Held { n: string; of: string }
+const held = (n: number, one: string): Held => ({ n: n.toLocaleString("en-AU"), of: n === 1 ? one : `${one}s` });
+/** How many recordings there have been: the ones the Log has, and Privacy and data would delete. */
+export const recordingsHeld = (all: readonly unknown[]): Held => held(all.length, "recording");
+export const coinsHeld = (n: number): Held => held(n, "coin");
+/** Their best score, or null where nothing has been scored yet: then there is no figure, and never a nought. */
+export function bestScore(all: readonly { ethos_index: number | null }[]): Held | null {
+  let best = 0;
+  for (const r of all) if (r.ethos_index != null && r.ethos_index > best) best = r.ethos_index;
+  return best ? { n: String(best), of: "best score" } : null;
+}
+/** How big a figure beside the first of them is drawn: four places and more step down, so 1,366 stands in the same pane 22 did. */
+export const figSize = (n: string): "m" | "s" => (n.length > 3 ? "s" : "m");
 
 /* ---------------------------------------------------------------- his tail */
 
-/** Under it: how many days it is, and the most it has been, or that this is the most. With none on it, what puts the first one on. */
+/** On it: how many days it is, and the most it has been, or that this is the most. With none on it, what puts the first one on. */
 export function tailSays({ days, best }: Pick<TailRun, "days" | "best">): { says: string; aside: string | null } {
   const was = best > 1 ? `Best ${best}` : null;
   /* with none on it, a week or more is worth remembering, and two days are not */
   if (days === 0) return { says: "Talk today and the first stripe goes on.", aside: best >= 7 ? was : null };
   return { says: days === 1 ? "1 day" : `${days} days in a row`, aside: days < best ? was : days > 1 ? "Your longest yet" : null };
 }
+/** The same count as a figure set on his tail, and the words beside it: "6", "days in a row". Null with none on it: there is no nought to set. */
+export const tailFigure = ({ days }: Pick<TailRun, "days">): Held | null => (days === 0 ? null : { n: String(days), of: days === 1 ? "day" : "days in a row" });
 
 /* ------------------------------------------------------------------ earned */
 

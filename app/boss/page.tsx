@@ -92,12 +92,14 @@ function looksAt(what: string) {
  * recording is scored on delivery by the ordinary engine and checked against the
  * topic's own facts.
  *
- *  - He is what the page is, and he stands on the floor alone, as big as it lets
- *    him be. Start brings him down on to the key, where he watches them read. Once
- *    he is taken this is the same page, and him beaten on it, or not. His points
- *    were a row of grey dots over his feet that nobody could name before the end:
- *    how many there are is said in the words over the key, and what they are after
- *    the recording (components/games/BossRound.tsx).
+ *  - He is what the page is. Under his topic is his room, in the ink his poster in
+ *    Games has, and he stands on the ledge of it alone, as big as it lets him be.
+ *    Start brings him down on to the key, where he watches them read. Once he is
+ *    taken this is the same page, and him beaten on it, or not. His points were a
+ *    row of grey dots over his feet, and then grey slips that said "Point 1", and
+ *    nobody could name either before the end: how many there are is said in words
+ *    on the front of the room, and what they are after the recording
+ *    (components/games/BossRound.tsx).
  *  - Everyone starts on the week's topic. Free gets two spins a week, and one
  *    more earned, and one boss a week; premium runs any topic, any time. The topic
  *    they had before a spin is one press away, and costs nothing.
@@ -357,15 +359,17 @@ export default function BossPage() {
               </div>
             </div>
           )}
-          <div className="boss-room" data-gap-stage="" data-sat={done && taken?.beaten ? "" : undefined}>
-            {done ? null : (
-              <ol className="boss-points" aria-label={`${points} points, covered until you speak`}>
-                {Array.from({ length: points }, (_, i) => <li key={i}><i /><span>Point {i + 1}</span></li>)}
-              </ol>
-            )}
-            <span className="boss-stands"><Demos pose={!done ? "focused" : unsaid ? "neutral" : taken?.beaten ? "beaten" : "smug"} size="100%" /></span>
+          {/* his room, in the ink his poster in Games has: him on the ledge with the light behind him, and what it takes on the front of it, in words */}
+          <div className="boss-den booth" data-dark="" data-done={done ? "" : undefined}>
+            <span className="booth-rings" aria-hidden="true" />
+            <div className="boss-room" data-gap-stage="" data-sat={done && taken?.beaten ? "" : undefined}>
+              <span className="boss-stands"><Demos pose={!done ? "focused" : unsaid ? "neutral" : taken?.beaten ? "beaten" : "smug"} size="100%" /></span>
+            </div>
+            {/* the front of the room, under the ledge he stands on: it is there before its words are */}
+            <div className="boss-front">
+              {done ? null : <p className={topic && !reel.rolling && known ? "boss-beats" : "boss-beats invisible"} data-no-check={unscored ? "" : undefined}>{over.map((s) => <span key={s}>{s} </span>)}</p>}
+            </div>
           </div>
-          {done ? null : <p className={topic && !reel.rolling && known ? "boss-beats" : "boss-beats invisible"} data-no-check={unscored ? "" : undefined}>{over.map((s) => <span key={s}>{s} </span>)}</p>}
         </FlowBody>
         <Foot>
           {!online && !done ? <p role="status" data-says="offline" className="text-caption text-ink-2">You’re offline. {saidYes() ? "It sends itself when you’re online." : "It’s kept safe here."}</p> : null}

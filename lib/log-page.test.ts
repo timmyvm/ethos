@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { RepSpine } from "./client-data";
 import { CUT } from "./groove";
 import type { Said } from "./life";
-import { logCaption, logLine, logList } from "./log";
+import { lineScale, logCaption, logLine, logList } from "./log";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/history", useRouter: () => ({ push: () => {}, prefetch: () => {} }) }));
 
@@ -46,22 +46,51 @@ describe("the top of the Log", () => {
     expect(places(top(Array.from({ length: 12 }, (_, i) => 600 + i)))).toHaveLength(13);
   });
 
-  it("stands on a floor, has no numbers under it, and keeps a sideways thumb to itself", () => {
+  /* It had no axis and no legend, and read as a flat grey comb (31 Dec, #989). It is an instrument now: in a booth, with a scale. */
+  it("stands on a floor in its booth, has no numbers on its bars, and keeps a sideways thumb to itself", () => {
     const html = top([611, 690, 662]);
+    expect(html).toMatch(/^<section data-look="log-top" class="log-top booth" data-dark=""/);
     expect(html).toContain('data-stands=""');
     expect(html).toContain('data-no-swipe=""');
-    expect(text(html.slice(html.indexOf('<div class="log-line"')))).toBe("");
+    /* the line a thumb has is the bars and nothing else */
+    const line = html.slice(html.indexOf('<div class="log-line"'));
+    expect(text(line.slice(0, line.indexOf("</div></div>")))).toBe("");
     expect(readFileSync("app/globals.css", "utf8")).toMatch(/\.log-line \{[^}]*touch-action: pan-y/);
   });
 
-  /* All three judges: the colours looked as if they meant something, and nobody could say what. */
-  it("is one ink: dark for the one the number is about, gold for their best, and no colour of a skill anywhere in it", () => {
+  it("is read against round scores and their usual one, with the first day and the last under it, and says once what its marks mean", () => {
+    const n = [611, 690, 662], scale = lineScale(logLine(n.map((v, i) => row(i, { ethos_index: v })))!.bars, 662);
+    const html = top(n, { scale, ends: ["1 Nov", "3 Nov"], meant: [{ mark: "usual", says: "your usual score", at: 662 }, { mark: "good", says: "up on the one before" }] });
+    /* 650 would stand on their usual's own figure, so it is not drawn */
+    expect(text(html.slice(html.indexOf('<div class="log-scale"')))).toBe("600 700 662 1 Nov 3 Nov your usual score, 662 up on the one before");
+    expect(html).toMatch(/<i data-usual="" style="--at:0\.813"><b>662<\/b><\/i>/);
+    expect(html).toMatch(/<span data-mark="usual">your usual score<span class="sr-only">, 662<\/span><\/span><span data-mark="good">up on the one before<\/span>/);
+    /* and none of it is the slider's: that is still the bars alone */
+    expect(html).toMatch(/<div class="log-scale" aria-hidden="true">/);
+    /* while it is read there is room for all of it, and nothing in it */
+    const reading = renderToStaticMarkup(createElement(LogTop, { number: null, caption: null, line: null, tell: () => ({ number: "", when: "" }), scale, ends: ["1 Nov", "3 Nov"] }));
+    expect(reading).toContain('<div class="log-ends" aria-hidden="true"></div><p class="log-meant" aria-hidden="true"></p>');
+    expect(reading).not.toContain("log-scale");
+  });
+
+  /* All three judges: the colours looked as if they meant something, and nobody could say what. So each of its three means one thing, and it is said under the line. */
+  it("is the booth's ink: at rest, at full strength for the one the number is about, gold for their best and green for one that went up, and no colour of a skill or of a key anywhere in it", () => {
     const css = readFileSync("app/globals.css", "utf8");
-    expect(css).toMatch(/\.log-line \.line > i\[data-up\] \{ background: var\(--ink-2\); \}/);
+    expect(css).toMatch(/\.log-line \.line > i\[data-up\] \{ background: var\(--voice-2\); \}/);
     expect(css).toMatch(/\.log-line \.line > i\[data-up\]\[data-best\] \{ background: var\(--gold\); \}/);
     expect(css).toMatch(/\.log-line \.line > i\[data-this\]:not\(\[data-best\]\) \{ background: var\(--ink\) !important; \}/);
-    for (const f of ["components/log/LogTop.tsx", "components/log/LogSides.tsx"]) expect(readFileSync(f, "utf8")).not.toMatch(/var\(--(?:pink|blue|amber|teal|violet)\)/);
+    /* in dark the gold was lost under the theme's own ink at rest: no theme has a say in it now, the booth does */
+    expect(css).not.toMatch(/data-theme="dark"\] \.log-line \.line > i\[data-up\]/);
+    expect(readFileSync("app/look/log.css", "utf8")).toMatch(/\.log-top \.log-line \.line > i\[data-up\]\[data-best\] \{ background: var\(--gold\); \}/);
+    for (const f of ["components/log/LogTop.tsx", "components/log/LogSides.tsx", "components/log/LogCalendar.tsx"]) expect(readFileSync(f, "utf8")).not.toMatch(/var\(--(?:pink|blue|amber|teal|violet|go)\b/);
+    /* green is what went up: a cap on a bar that is still ink, and never on their best. The stylesheet draws it, so nothing of a recording's colour is written into the page. */
+    expect(readFileSync("components/log/LogTop.tsx", "utf8")).toContain('el.toggleAttribute("data-higher", !!bars[k]?.up && k !== best)');
+    expect(readFileSync("app/look/log.css", "utf8")).toMatch(/\.log-line \.line > i\[data-up\]\[data-higher\]:not\(\[data-this\]\) \{ box-shadow: inset 0 4px 0 var\(--good-ink\); \}/);
     expect(top([611, 690, 662])).not.toContain("background:");
+    /* and how far up they are is in that green only where they are up */
+    expect(top([611, 690, 662])).toContain('<p class="log-news" data-tone="good">Up 51 since day\u00a01</p>');
+    expect(top([690, 684, 655])).toContain('<p class="log-news">Your best is 690</p>');
+    expect(top([611, 640, 690])).toContain('<p class="log-news" data-tone="gold">');
   });
 
   it("is a slider to somebody who cannot see it, with a day and what it was for at every step", () => {

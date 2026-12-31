@@ -39,7 +39,7 @@ const shelf = async (page) => { await page.evaluate(() => document.querySelector
 /** so many ms into the next page, and no further */
 const into = (sel, path, ms) => async (page) => { await hold(page); await page.locator(sel).first().click(); if (!(await crossed(page, path))) throw new Error("a plain change of page"); await at(page, ms); };
 const talk = (ms) => ({ life: 12, run: into("button.rc-disc", "/rep", ms), wait: 0 });
-const home = (ms) => ({ life: 12, run: async (page) => { await page.locator("button.rc-disc").click(); await page.waitForSelector("[data-record=start]", { timeout: 40000 }); await sleep(1200); await into(".key[data-under=not-now]", "/", ms)(page); }, wait: 0 });
+const home = (ms) => ({ life: 12, run: async (page) => { await page.locator("button.rc-disc").click(); await page.waitForSelector("[data-record=start]", { timeout: 40000 }); await sleep(1200); await into(".flow-bar button, .flow-bar a", "/", ms)(page); }, wait: 0 });
 /** The way in waits for the letters (components/SplashLift.tsx), and here they are held until it has had its picture. */
 function heldUp() { let go; const held = new Promise((r) => { go = r; }), fonts = document.fonts, real = fonts.ready; window.__lift = go; Object.defineProperty(fonts, "ready", { configurable: true, get: () => Promise.all([real, held]).then(() => fonts) }); }
 const wayIn = (lifts) => ({ life: 12, path: "/?splash", still: true, first: heldUp, wait: 0, run: async (page) => {

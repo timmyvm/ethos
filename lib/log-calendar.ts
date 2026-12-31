@@ -56,6 +56,30 @@ export function daysOf(rows: readonly { created_at: string; ethos_index: number 
   return out;
 }
 
+/** The weeks of a month that have a day of it in them: five of them, or six, and four in a February that begins on a Monday. A week that is all another month's is not drawn. */
+export function monthWeeks(grid: readonly DayCell[]): DayCell[] {
+  const weeks: DayCell[] = [];
+  for (let i = 0; i < grid.length; i += 7) { const week = grid.slice(i, i + 7); if (week.some((c) => c.inMonth)) weeks.push(...week); }
+  return weeks;
+}
+
+/**
+ * The days whose score is over that of the practised day before it, whichever month that was in:
+ * those went up, and are the only ones that are green. A day with nothing scored on it is neither
+ * side of that: it is not counted against the next one.
+ */
+export function daysUp(byDay: ReadonlyMap<string, { score: number | null }>): Set<string> {
+  const up = new Set<string>();
+  let before: number | null = null;
+  for (const key of [...byDay.keys()].sort()) {
+    const { score } = byDay.get(key)!;
+    if (score === null) continue;
+    if (before !== null && score > before) up.add(key);
+    before = score;
+  }
+  return up;
+}
+
 export function monthName(year: number, month: number, now: Date): string {
   const d = new Date(year, month, 1);
   return d.toLocaleDateString("en-AU", { month: "long", ...(year === now.getFullYear() ? {} : { year: "numeric" }) });

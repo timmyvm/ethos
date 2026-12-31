@@ -118,7 +118,7 @@ export function useYourPlan({ profile, failed, clear, setPremium, again }: {
   };
 }
 
-/** The first thing on the page for as long as somebody has paid and it has not shown: what is happening to it, and after two minutes somebody to write to, with when it was and whose it is in the letter already. */
+/** The first thing under their name for as long as somebody has paid and it has not shown: what is happening to it, and after two minutes somebody to write to, with when it was and whose it is in the letter already. */
 export function PlanNews({ money }: { money: Money }) {
   const { account } = useAccount();
   const { news } = money;

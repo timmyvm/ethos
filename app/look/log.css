@@ -1,1 +1,199 @@
 /* log: its look, on top of app/globals.css. Phone rules that size or place things go inside @media (max-width: 899.98px), so the computer keeps its own. */
+
+/*
+ * The Log is the line, with its scale, in a booth (DESIGN.md, sections 2, 3 and 6).
+ *
+ *   one row      "Log", and Daily and Games as two small paper keys at the other end of it
+ *   the booth    their last score, what it is, how far up they are, and the line of every score
+ *                as an instrument: bars on a floor, three rules at round scores, their usual as
+ *                dashes, the first and the last day, and what the marks mean
+ *   three panes  their best and its day (gold), the average and how many it is of, this week
+ *   the month    a day with nothing on it is a date over a dot; a practised day is a round key
+ *                with a ring that is its score; today, before it is recorded, is the one orange key
+ *
+ * Three inks, and none of them is orange: ink is what was measured, green went up, gold is their
+ * best. Orange is only ever today's key, which is pressed.
+ */
+
+/* ------------------------------------------------------------ the booth */
+.log-top.booth { padding: 20px 16px 16px; }
+/* The score, heavy. Ethos Digits are Lexend's own figures, each on the widest one's advance; this number is on wheels that stand each figure where it goes (components/log/Roll.tsx), so it is set in Lexend itself: the same figures, and no wheel's box lies on the next one's. */
+.log-number { font: 800 var(--big)/0.88 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.005em; }
+/* what it is, in the smallest words there are, and then the one thing there is to say about it: two lines always */
+.log-said { height: 46px; margin-top: 8px; font: 600 17px/24px var(--font-lexend), system-ui, sans-serif; color: var(--ink); }
+.log-said > .cap { margin: 0 0 6px; overflow: hidden; text-overflow: ellipsis; }
+/* green is what went up, and gold is their best: the other things it says are ink */
+.log-news { font-weight: 600; color: var(--ink); }
+.log-news[data-tone="good"] { color: var(--good-ink); }
+.log-news[data-tone="gold"] { color: var(--gold-ink); }
+
+/* The line and what it is read against. The bars are the line's own, and a thumb has only those; the rules stand behind them and their figures beside them. */
+/* A round score just over their best stands a tenth of the line's height over the line at the most (lib/log.ts `lineScale`): there is that much room over it, and a little for its figure. */
+.log-plot { --scale: 0px; position: relative; margin-top: calc(var(--log-tall) * 0.1 + 10px); padding-right: var(--scale); }
+.log-top[data-look="daily"] .log-plot { --scale: 38px; }
+.log-plot > .log-line { margin-top: 0; border-radius: 0; }
+/* the floor they stand on */
+.log-plot::after { content: ""; position: absolute; left: 0; right: var(--scale); bottom: -1px; height: 1px; background: var(--edge); pointer-events: none; }
+/* a bar has a flat foot and a top that is only eased: an instrument, and not a row of pills */
+.log-line .line > i[data-up] { border-radius: 3px 3px 0 0; }
+/* their best is gold in both themes, whatever stands at rest */
+.log-top .log-line .line > i[data-up][data-best] { background: var(--gold); }
+/* One that stands over the one before it went up, and has a green cap: it is ink like the rest, with the mark a meter leaves at a peak. Not the one the number is about, which is one ink all the way up. */
+.log-line .line > i[data-up][data-higher]:not([data-this]) { box-shadow: inset 0 4px 0 var(--good-ink); }
+.log-scale { position: absolute; inset: 0 var(--scale) 0 0; pointer-events: none; }
+.log-scale > i { position: absolute; left: 0; right: 0; bottom: calc(var(--at) * 100%); height: 0; border-top: 1px solid var(--edge); }
+.log-scale > i > b { position: absolute; left: 100%; top: -9px; width: var(--scale); font: 500 13px/16px var(--font-digits), var(--font-lexend), system-ui, sans-serif; font-variant-numeric: tabular-nums; text-align: right; color: var(--ink-2); }
+/* their usual score: a line of dashes over the bars, and its figure the one that is not grey */
+.log-scale > i[data-usual] { z-index: 1; border-top: 1px dashed var(--ink-2); }
+.log-scale > i[data-usual] > b { font-weight: 700; color: var(--ink); }
+/* the first day and the last, under the floor; then what the marks mean. Both are as tall as they will be before there is anything in them. */
+.log-ends { display: flex; justify-content: space-between; height: 16px; margin-top: 7px; padding-right: var(--scale, 0px); font: 500 13px/16px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); }
+.log-top[data-look="daily"] .log-ends { --scale: 38px; }
+.log-meant { display: flex; flex-wrap: wrap; gap: 2px 16px; min-height: 16px; margin: 10px 0 0; font: 500 13px/16px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); }
+.log-meant > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+/* each mark is drawn as it is on the line: a bar with its green cap (all green on the games' side, where one that was won is), a gold one, the dashes */
+.log-meant > span::before { content: ""; flex: none; width: 6px; height: 11px; border-radius: 2px 2px 0 0; background: var(--voice-2); }
+.log-meant > [data-mark="good"]::before { box-shadow: inset 0 4px 0 var(--good-ink); }
+.log-top[data-look="games"] .log-meant > [data-mark="good"]::before { background: var(--good-ink); }
+.log-meant > [data-mark="gold"]::before { background: var(--gold); }
+.log-meant > [data-mark="usual"]::before { width: 16px; height: 0; border-radius: 0; border-top: 1px dashed var(--ink-2); background: none; }
+
+/* ------------------------------------------------------ three numbers, held */
+/* three panes of the kit's bento; the four grey boxes this replaced, and You's with them, are gone from app/globals.css */
+.log-sum { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 8px 0 0; }
+.log-sum .pane { padding: 12px 12px 13px; border-radius: 20px; background: var(--well); text-align: left; }
+.log-sum .pane[data-hue="gold"] { background: var(--gold-tint); }
+.log-sum .fig { font: 800 32px/34px var(--font-digits), var(--font-lexend), system-ui, sans-serif; }
+.log-sum .cap { font: 600 13px/16px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); }
+
+/* ---------------------------------------------------------------- the month */
+.log-cal { --cal-gap: 6px; }
+.log-cal-nav { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+.log-cal-nav > h2 { flex: 1; min-width: 0; margin: 0; font: 700 20px/26px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; color: var(--ink); }
+/* the two ways along the months: square paper keys, 36 with their lip. The one that cannot go further is down and grey (the kit's own). */
+.key.log-cal-key { --depth: 3px; flex: none; width: 36px; min-width: 36px; height: 33px; min-height: 0; padding: 0; border-radius: 10px; }
+.key.log-cal-key::after { inset: -6px -4px calc(var(--depth) * -1 - 5px); }
+.key.log-cal-key[data-down]::after { inset: calc(var(--depth) * -1 - 6px) -4px -5px; }
+.log-cal-week, .log-cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); column-gap: var(--cal-gap); }
+.log-cal-week { margin-bottom: 8px; font: 500 13px/16px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); text-align: center; }
+.log-cal-grid { row-gap: 10px; container-type: inline-size; }
+/* a day: its date, and under it a dot, a key or the microphone. A key is as wide as its column has room for, and 44 at the most. */
+.log-cell { --disc: min(44px, calc((100cqw - 6 * var(--cal-gap)) / 7)); display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.log-date { margin-bottom: 4px; font: 500 13px/16px var(--font-digits), var(--font-lexend), system-ui, sans-serif; font-variant-numeric: tabular-nums; color: var(--off-ink); }
+.log-cell:has(> .log-day) > .log-date { color: var(--ink-2); }
+.log-cell[data-today] > .log-date { font-weight: 700; color: var(--ink); }
+/* Nothing on it: the dot nobody has said yet. In a week with a key in it the dot is level with the middle of the keys; a week with nothing in it at all is only as tall as its dates and its dots, so a month somebody has just begun is not a page of nothing. */
+.log-none { position: relative; display: block; flex: 1; width: var(--disc); min-height: 14px; }
+.log-none::before { content: ""; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: var(--off); }
+/* a practised day: a round key of paper with a lip of 3, and its score inside the ring */
+.key.log-day { --depth: 3px; flex: none; width: var(--disc); min-width: 0; height: var(--disc); min-height: 0; padding: 0; border-radius: 50%; font: 700 15px/18px var(--font-digits), var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.005em; font-variant-numeric: tabular-nums; }
+/* 44 to a finger wherever the key is smaller, and the date over it is part of it (the 1 is the key's own edge, which its reach is measured from the inside of) */
+.key.log-day::after { inset: -20px min(-1px, calc((var(--disc) - 44px) / 2 - 1px)) calc(var(--depth) * -1); border-radius: 0; }
+.key.log-day[data-down]::after { inset: calc(-20px - var(--depth)) min(-1px, calc((var(--disc) - 44px) / 2 - 1px)) 0; }
+.log-day > b { position: relative; font: inherit; }
+.log-day > b[data-wide] { font-size: 13px; letter-spacing: -0.03em; }
+.log-ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); pointer-events: none; }
+.log-ring > circle { fill: none; stroke: var(--sleeve-lip); stroke-width: 3; }
+.log-ring > circle + circle { stroke: var(--ink); stroke-linecap: round; }
+.log-day[data-ink="good"] .log-ring > circle + circle { stroke: var(--good-ink); }
+.log-day[data-ink="gold"] .log-ring > circle + circle { stroke: var(--gold); }
+.log-spoke { position: relative; fill: currentColor; }
+/* a recording landed on it while they were looking: it was not there a moment ago (DESIGN.md, section 8). Nothing of the move is left on it once it is over, so the key still goes down. */
+.key.log-day[data-arriving] { animation: land 215ms linear backwards; }
+/* the day of the bar that was left chosen on the line: the same key, with ink round it */
+.key.log-day[data-lit] { outline: 2px solid var(--ink); outline-offset: 2px; }
+/* (today, before it is recorded, is the kit's own orange key with these same rules: round, 44, a lip of 3. It is the one thing on the Log that is orange, and nothing here has to say so.) */
+/* one the plan holds back: the same disc, flat and grey, where a key that is down would be, with no ring */
+button.log-day[data-shut] { position: relative; display: grid; flex: none; place-items: center; width: var(--disc); height: var(--disc); margin: 3px 0 0; padding: 0; border: 0; border-radius: 50%; background: var(--well); color: var(--off-ink); font: 700 15px/18px var(--font-digits), var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.005em; font-variant-numeric: tabular-nums; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+button.log-day[data-shut][aria-disabled="true"] { cursor: default; }
+button.log-day[data-shut]::after { content: ""; position: absolute; inset: -23px min(0px, calc((var(--disc) - 44px) / 2)) 0; }
+/* it said no: the row under the month is what says why, so its words stand out with it */
+.log-cal:has(.log-day[data-says-no]) .log-older [data-why] { color: var(--ink) !important; transition: none; }
+.log-cal > .log-older { margin-top: 16px; }
+
+/* ------------------------------------- nothing on it yet, or it did not load */
+/* On a tab the one thing a screen says is 30 or more, and heavy (DESIGN.md, section 4). He is as wide as the page has room for, so less of it is nothing. */
+.log-page :is(.log-empty, .log-short) > h2, .log-page .log-stuck > .text-lead { font: 800 30px/36px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; }
+@media (max-width: 899.98px) { .log-page .stands-him { width: min(361px, 100cqw, (100cqh - 16px) * 0.977); } }
+
+/* ------------------------------------------------- the games' side, and a row */
+.log-month { padding: 0 0 8px; font: 700 20px/26px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; color: var(--ink); }
+/* the number a row is about: heavy, and in Lexend's own figures, because "82", "5.0s" and "4 of 5" stand under each other and none of them changes where it stands */
+.log-n { font: 800 22px/26px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.005em; }
+.go-row.log-row .log-n > small { font: 700 13px/16px var(--font-lexend), system-ui, sans-serif; letter-spacing: 0; }
+
+/*
+ * One row at the top, on a phone and where a computer has the Log in two halves: its name, and its two sides as two
+ * small keys at the other end. (Between 900 and 1080 wide the page is a column beside the rail, and keeps its bar
+ * and its switch under the title, as every tab does there.)
+ */
+@media (max-width: 899.98px), (min-width: 1080px) {
+  .log-page > .log-halves { grid-template-columns: repeat(2, max-content); justify-content: end; gap: 6px; }
+  /* two small keys: 34 with their lip, and 44 to a finger */
+  .log-halves > .segmented-option { --depth: 3px; min-height: 31px; padding: 0 14px; font: 600 15px/20px var(--font-lexend), system-ui, sans-serif; }
+  .log-halves > .segmented-option::after { inset: -5px 0 calc(var(--depth) * -1 - 5px); }
+  .log-halves > .segmented-option[data-down]::after { inset: calc(var(--depth) * -1 - 5px) 0 -5px; }
+  /* the three numbers stand on the booth's lower edge, with the ground showing round each: the one place on the page where one thing is in front of another */
+  .log-page .log-top:has(+ .log-sum) { padding-bottom: 50px; }
+  .log-page .log-sum { position: relative; z-index: 1; margin: -32px 0 0; }
+  .log-page .log-sum .pane { box-shadow: 0 0 0 4px var(--ground); }
+}
+
+@media (max-width: 899.98px) {
+  /* the line is 160 tall, and a little more on a tall phone */
+  .log-page { --big: 60px; --log-tall: clamp(160px, 20dvh - 10px, 180px); }
+  /* The bar over the title holds nothing on a phone. What is left of it is the ground under the clock, so what goes up the page goes under that. */
+  .log-page > .screen-bar { --bar-h: 0px; border-bottom-width: 0; }
+  .log-page > .screen-bar > * { display: none; }
+  .log-page > .large-title-row { padding-top: 8px; }
+  .log-page > .log-halves { align-self: flex-end; margin: -36px 0 0; }
+
+  /* ---- the parts of the page, and what is between them ---- */
+  .log-page .log-waits { margin-top: 14px; }
+  .log-page .log-top { margin-top: 14px; }
+  .log-page .log-list { margin-top: 28px; }
+  /* The bar that said which month the games' list had got to is gone, so each month's name stays under the clock while its own rows go by. */
+  .log-page .log-month { position: sticky; top: var(--safe-t); z-index: 2; margin: 0 calc(var(--gutter) * -1); padding: 10px var(--gutter) 8px; background: var(--ground); }
+  .log-page .log-part + .log-part { margin-top: 4px; }
+  .log-page :is(.log-empty, .log-short, .log-stuck) { margin-top: 24px; }
+}
+
+/* A window too short for them has the line and not the three numbers; with a recording that waits over it, sooner. */
+@media (min-width: 1080px) and (max-height: 599.98px) {
+  .log-page .log-left .log-sum { display: none; }
+  .log-page .log-top:has(+ .log-sum) { padding-bottom: 16px; }
+  .log-page:has(.log-top) { --log-else: 390px; }
+}
+@media (min-width: 1080px) and (max-height: 719.98px) {
+  .log-page:has(.log-waits) .log-left .log-sum { display: none; }
+  .log-page:has(.log-waits) .log-top:has(+ .log-sum) { padding-bottom: 16px; }
+  .log-page:has(.log-waits) { --log-else: 498px; }
+}
+
+/* in a half of a window a day has more room: its key is bigger, and its score with it */
+@media (min-width: 1080px) {
+  .log-cal { --cal-gap: 8px; }
+  .log-cal-grid { row-gap: 14px; }
+  .log-cal .log-cell { --disc: min(52px, calc((100cqw - 6 * var(--cal-gap)) / 7)); }
+  .log-cal .log-day { font-size: 17px; line-height: 20px; }
+}
+
+/* a short phone, or a narrow one: the line gives way first, then the score */
+@media (max-width: 899.98px) and (max-height: 700px) {
+  .log-page { --big: 56px; --log-tall: 112px; }
+  .log-top.booth { padding-top: 16px; }
+}
+@media (max-width: 359.98px) {
+  .log-page { --big: 56px; }
+  .log-top.booth { padding-inline: 14px; }
+  .log-sum .pane { padding: 10px 8px 11px; }
+  .log-sum .fig { font-size: 24px; line-height: 28px; }
+}
+/* Seven keys of 44 do not go into 288. So on the narrowest phone the month is 6 from each side and its days stand shoulder to shoulder. */
+@media (max-width: 339.98px) {
+  .log-cal { --cal-gap: 0px; }
+  .log-cal-week, .log-cal-grid { margin-inline: -10px; }
+  /* 40 of key in 44 of column: the finger still has all 44 */
+  .log-cal .log-cell { --disc: 40px; }
+  .log-cal .log-day { font-size: 14px; }
+}

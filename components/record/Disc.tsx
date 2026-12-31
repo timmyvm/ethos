@@ -202,6 +202,10 @@ interface DiscProps {
   pose?: DemosPose;
   /** false where he is already on the screen, saying something */
   him?: boolean;
+  /** He is at moments, never furniture (DESIGN.md, section 6): down behind the record, his paws with him, and up only while it is lit or cut as they look, or while the page has something for him (`up`). The microphone and the needle are the record's, and stay. */
+  shy?: boolean;
+  /** there is something on the page for him: words going by to read, ums to listen to */
+  up?: boolean;
   /** what it can be pressed for: today, which is still to be spoken, or one more on a day that is done */
   deck?: "lit" | "done";
   /** the day it is lit for, where this is the first they see of it: the orange comes on as they look */
@@ -233,7 +237,7 @@ function whenSeen(go: () => void): () => void {
   return () => { eye.disconnect(); window.clearTimeout(id); };
 }
 
-export function Disc({ grooves, gold = NONE, cutting = false, hush = false, fresh = null, from, onCut, onPress, onGold, children, label, pose = "hello", him = true, deck = "lit", lights = null, rise = 0, plain = false, going = false, unread = null, turns = false, whose, he }: DiscProps) {
+export function Disc({ grooves, gold = NONE, cutting = false, hush = false, fresh = null, from, onCut, onPress, onGold, children, label, pose = "hello", him = true, shy = false, up: wanted = false, deck = "lit", lights = null, rise = 0, plain = false, going = false, unread = null, turns = false, whose, he }: DiscProps) {
   const n = grooves.length;
   const last = n - 1;
   const top = grooves[last];
@@ -494,8 +498,10 @@ export function Disc({ grooves, gold = NONE, cutting = false, hush = false, fres
   /* where the next one goes is orange while it can be pressed, and in a picture of a record nothing is */
   const waits = onPress ? "var(--go)" : "var(--cut-cream)";
   const needle = under !== null ? places[under].r : on ? r : Math.max(next, R.label + 11);
+  /* he is down behind it, or up; how long he stays up once a moment is over is the stylesheet's (record.css, `data-him`) */
+  const where = !shy ? undefined : !wanted && act !== "lights" && cuts === null ? "down" : "up";
   return (
-    <div ref={all} className="rc" data-at={Math.round(at)} data-phase={phase} data-deck={onPress ? deck : undefined} data-act={act ?? undefined} data-cutting={cutting ? "" : undefined} data-cuts={cuts ?? undefined} data-stands={stands ? "" : undefined} data-held={under === null ? undefined : ""} style={css({ "--pressed": vinyl, "--uncut": ghost, "--needle": swing(needle).at, ...(stands ? { "--stands": `${stands}ms`, "--inner": n1(next / 2 - 2) / 100 } : null) })}>
+    <div ref={all} className="rc" data-at={Math.round(at)} data-phase={phase} data-deck={onPress ? deck : undefined} data-him={where} data-act={act ?? undefined} data-cutting={cutting ? "" : undefined} data-cuts={cuts ?? undefined} data-stands={stands ? "" : undefined} data-held={under === null ? undefined : ""} style={css({ "--pressed": vinyl, "--uncut": ghost, "--needle": swing(needle).at, ...(stands ? { "--stands": `${stands}ms`, "--inner": n1(next / 2 - 2) / 100 } : null) })}>
       {!gold.length ? null : onGold ? <button type="button" className="rc-gold" data-press="" aria-label={`${shelved} gold ${shelved === 1 ? "record" : "records"}`} onClick={onGold}><Pile gold={gold} /></button> : <span className="rc-gold"><Pile gold={gold} /></span>}
       {him ? <div className="rc-him"><Demos ref={demos} pose={hush ? "neutral" : phase === "turn" || phase === "curl" ? "listen" : cutting && phase === "on" ? "celebrate" : pose} days={-1} size="100%" /></div> : null}
       {/* his forearm, coming up from behind the record to the microphone */}

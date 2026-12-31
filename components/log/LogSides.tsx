@@ -7,10 +7,9 @@ import type { PaywallAsk } from "@/components/Paywall";
 import { GamesGhost, GamesList } from "@/components/log/GamesList";
 import { Held } from "@/components/log/Held";
 import { LogEmpty } from "@/components/log/LogEmpty";
-import { LogCalendar } from "@/components/log/LogCalendar";
-import { LogList, type LogRep } from "@/components/log/LogList";
-import { LogRowGhost } from "@/components/log/LogRow";
-import { LogTop, type Told } from "@/components/log/LogTop";
+import { LogCalendar, LogCalendarGhost } from "@/components/log/LogCalendar";
+import type { LogRep } from "@/components/log/LogList";
+import { LogTop, type Meant, type Told } from "@/components/log/LogTop";
 import { useGames } from "@/components/log/useGames";
 import { useLog } from "@/components/log/useLog";
 import { Key, KeyLink } from "@/components/press/Key";
@@ -25,9 +24,10 @@ import { FREE_DAYS } from "@/lib/allowance-copy";
 import { heldSpine } from "@/lib/client-data";
 import { held, hold, phoneAccount } from "@/lib/held";
 import { waitingState, type WaitingState } from "@/lib/home-modes";
-import type { Said } from "@/lib/life";
-import { dayKey } from "@/lib/days";
-import { dayWords, lineSaid, logCaption, madeFor, type Listed } from "@/lib/log";
+import { resting } from "@/lib/account-gate";
+import { wallAt } from "@/lib/games-wall";
+import { isOnRecord, type Said } from "@/lib/life";
+import { dayWords, lineSaid, lineScale, logCaption, madeFor, shortDay, wentUp, type Listed, type LogSum } from "@/lib/log";
 import { gamesCaption, gamesLine } from "@/lib/log-games";
 import { wentWrong } from "@/lib/log-held";
 import { holdLast, lastInLog } from "@/lib/log-last";
@@ -37,6 +37,7 @@ import { poolHere } from "@/lib/pool";
 import { tabStore } from "@/lib/store";
 import { tabPlace } from "@/lib/tab-places";
 import { TAKE_DELETED } from "@/lib/take-outcome";
+import { todayHrefHere } from "@/lib/today-here";
 import { curly } from "@/lib/typeset";
 import { useOnSale } from "@/lib/use-on-sale";
 import { usePaywallReturn } from "@/lib/use-paywall-return";
@@ -62,6 +63,9 @@ const WAITING = "log-waiting";
 
 /** "4 Oct" */
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+/** The days at the two ends of a line, the oldest first: with one bar there is only the first. */
+const endsOf = (bars: readonly { created_at: string }[], now: Date): readonly [string, string | null] | null =>
+  bars.length ? [shortDay(bars[0].created_at, now), bars.length > 1 ? shortDay(bars[bars.length - 1].created_at, now) : null] : null;
 
 /**
  * What is under the Log's two halves: a recording that waits, if there is one; the number and
@@ -140,17 +144,27 @@ export const LogSides = memo(function LogSides({ view, at, onMonth }: { view: Lo
     return { number: r.number ?? NONE, when: `${dayWords(r.created_at, now)}, ${r.game === "boss" ? "the boss" : r.name}`, more: r.verdict ? { says: curly(r.verdict), tone: r.won ? "good" : undefined } : undefined };
   }, [gone, now]);
   /* the same bars until there are others: they are only stood up once */
-  const dailyBars = useMemo(() => line && { bars: line.bars.map((b) => ({ id: b.r.id, h: b.h })), places: line.places, now: line.now, best: line.best }, [line]);
+  const dailyBars = useMemo(() => { const up = line ? wentUp(line.bars) : []; return line && { bars: line.bars.map((b, i) => ({ id: b.r.id, h: b.h, up: up[i] })), places: line.places, now: line.now, best: line.best }; }, [line]);
   const gamesBars = useMemo(() => ({ bars: gone.bars.map(({ r, h }) => ({ id: r.id, h, won: r.won })), places: gone.places, now: null, best: null }), [gone]);
+  /* what the line is read against, the days at its two ends, and what its marks mean: only the marks that are on it */
+  const { usual } = log;
+  const dailyScale = useMemo(() => (line ? lineScale(line.bars, usual) : null), [line, usual]);
+  const dailyEnds = useMemo(() => (line ? endsOf(line.bars.map((b) => b.r), now) : null), [line, now]);
+  const dailyMeant = useMemo<Meant[]>(() => [
+    ...(dailyScale?.usual ? [{ mark: "usual", says: "your usual score", at: dailyScale.usual.v } as const] : []),
+    ...(dailyBars?.bars.some((b, i) => b.up && i !== dailyBars.best) ? [{ mark: "good", says: "up on the one before" } as const] : []),
+  ], [dailyScale, dailyBars]);
+  const gamesEnds = useMemo(() => endsOf(gone.bars.map((b) => b.r), now), [gone, now]);
+  const gamesMeant = useMemo<Meant[]>(() => (gone.bars.some((b) => b.r.won) ? [{ mark: "good", says: "won" }] : []), [gone]);
   useEffect(() => { if (line) holdLast({ id: line.bars[line.now].r.id, number: String(line.last), caption: logCaption(line) }); }, [line]);
   const under = useRef<HTMLElement>(null);
-  /** The list has gone somewhere else, and is seen to: it comes up under the line, as a page that was turned to. */
+  /** The games' list has gone somewhere else, and is seen to: it comes up under the line, as a page that was turned to. The month only turns to the day, which is seen by itself. */
   const goTo = useCallback((id: string | null) => {
     setFrom((was) => {
-      if (was !== id && !still()) requestAnimationFrame(() => under.current?.animate([{ opacity: 0, transform: "translateY(14px)" }, { opacity: 1, transform: "none" }], { duration: 240, easing: "cubic-bezier(0.23, 1, 0.32, 1)" }));
+      if (was !== id && view === "games" && !still()) requestAnimationFrame(() => under.current?.animate([{ opacity: 0, transform: "translateY(14px)" }, { opacity: 1, transform: "none" }], { duration: 240, easing: "cubic-bezier(0.23, 1, 0.32, 1)" }));
       return id;
     });
-  }, []);
+  }, [view]);
   /*
    * Asked for by name, it is just under the bar in the first frame there is, or the row that says how
    * many are held back is, if it is one of those. After everything else that has a say in where a page
@@ -174,9 +188,17 @@ export const LogSides = memo(function LogSides({ view, at, onMonth }: { view: Lo
     document.addEventListener("click", on);
     return () => document.removeEventListener("click", on);
   }, [goTo]);
-  /* a thumb on the line has gone to one of them, and the list goes on from there. From now, it is all of it. */
-  const listed = useMemo(() => ({ ...list, rows: fromHere(list.rows, line?.bars.find((b) => b.r.id === from)?.r) }), [list, line, from]);
+  /* a thumb on the line has gone to one of them. The games' list goes on from there; the month turns to its day, and has every day in it still. */
+  const opened = useMemo(() => [...list.rows, ...(list.first ? [list.first] : [])], [list]);
   const listedGames = useMemo(() => fromHere(played, played.find((r) => r.id === from)), [played, from]);
+  /*
+   * Today, with nothing recorded on it yet, is the one orange key the Log has, and it goes where the record on
+   * Today goes (lib/today-here.ts). Not while one waits to be sent, which has the page's key; not for somebody
+   * the gate would stop on the way (lib/games-wall.ts); and not once the support line has come up: nothing is
+   * asked of them then.
+   */
+  const { every } = log, { online } = waiting, boxed = box !== null;
+  const talk = useMemo(() => (known && !boxed && !resting() && wallAt("/rep", { spoken: every.some(isOnRecord), online }) === null ? todayHrefHere(now) : null), [known, boxed, every, online, now]);
 
   /** With nothing else on the Log, one that waits is the page: what it needs is the title, and what gives it that is the key. */
   const alone = view === "daily" && log.empty && box !== null;
@@ -191,7 +213,7 @@ export const LogSides = memo(function LogSides({ view, at, onMonth }: { view: Lo
     else if (!played.length) body = <LogEmpty title="No games yet" body="How each one went ends up here." pose="asleep"><KeyLink href="/games">Go to Games</KeyLink></LogEmpty>;
     else {
       const { number, is, back } = gamesCaption(played);
-      top = { look: "games", number, caption: { is, news: null }, back, line: gamesBars, said: `${played.length === 1 ? "One bar, for your first game" : `A bar for each of your ${played.length} games`}. ${number} ${is}`, tell: tellGames, chosen: from, onChoose: goTo };
+      top = { look: "games", number, caption: { is, news: null }, back, line: gamesBars, ends: gamesEnds, meant: gamesMeant, said: `${played.length === 1 ? "One bar, for your first game" : `A bar for each of your ${played.length} games`}. ${number} ${is}`, tell: tellGames, chosen: from, onChoose: goTo };
       body = (
         <section ref={under} aria-labelledby="log-recordings" className="log-list">
           <h2 id="log-recordings" className="sr-only">Games you’ve played</h2>
@@ -203,7 +225,7 @@ export const LogSides = memo(function LogSides({ view, at, onMonth }: { view: Lo
   else if (reading) {
     const was = warm ? lastInLog() : null;
     top = { look: "daily", number: was?.number ?? null, caption: was?.caption ?? null, line: null, tell: NOTHING };
-    body = <ListGhost />;
+    body = <SkeletonRegion label="Loading your Log" className="log-list"><LogCalendarGhost now={now} /></SkeletonRegion>;
   } else if (alone) {
     const { title, key } = waitsSay(waits);
     body = (
@@ -216,13 +238,14 @@ export const LogSides = memo(function LogSides({ view, at, onMonth }: { view: Lo
     body = (
       <div className="log-short">
         <h2 className="text-title">{MIN_WORDS_TO_SCORE} words make a score</h2>
-        {recordings()}
+        {/* the page's one orange key is under it, so today is a day like any other in the month */}
+        {recordings(null)}
         <StandsOn pose="listen"><KeyLink href="/">Talk for a minute</KeyLink></StandsOn>
       </div>
     );
   } else {
-    top = { look: "daily", number: String(line.last), caption: logCaption(line), back: `${line.last} now`, line: dailyBars, said: lineSaid(line), tell: tellDaily, chosen: from, onChoose: goTo };
-    body = recordings();
+    top = { look: "daily", number: String(line.last), caption: logCaption(line), back: `${line.last} now`, line: dailyBars, scale: dailyScale, ends: dailyEnds, meant: dailyMeant, said: lineSaid(line), tell: tellDaily, chosen: from, onChoose: goTo };
+    body = recordings(talk);
   }
 
   return (
@@ -232,7 +255,7 @@ export const LogSides = memo(function LogSides({ view, at, onMonth }: { view: Lo
         <div className="log-left">
           {alone ? null : waitingBox}
           {top ? <LogTop {...top} /> : null}
-          {view === "daily" && line ? <LogSummary rows={list.rows} now={now} /> : null}
+          {view === "daily" && line && log.sum ? <LogSummary sum={log.sum} now={now} /> : null}
         </div>
         <div className="log-right">{body}</div>
       </div>
@@ -243,16 +266,18 @@ export const LogSides = memo(function LogSides({ view, at, onMonth }: { view: Lo
     </>
   );
 
-  function recordings() {
+  /** The month of days. `talk` is where today's key goes, where today is the Log's one orange key. */
+  function recordings(talk: string | null) {
+    const held = log.premium === false && list.hidden > 0;
     return (
       <section ref={under} aria-labelledby="log-recordings" className="log-list">
         <h2 id="log-recordings" className="sr-only">Recordings</h2>
         {/* from the last visit: what is here is theirs and safe, and there may be newer ones */}
         {!log.failed ? null : waiting.online ? <ErrorLine className="log-note" onRetry={log.retry}>The newest ones didn’t load.</ErrorLine> : <p className="log-note text-body text-ink-2" data-says="offline">From the last time you were online.</p>}
         <LogCalendar
-          rows={[...listed.rows, ...(listed.first ? [listed.first] : [])]}
-          openIds={new Set([...listed.rows, ...(listed.first ? [listed.first] : [])].map((r) => r.id))}
-          dayOne={listed.dayOne}
+          every={every}
+          rows={opened}
+          dayOne={list.dayOne}
           now={now}
           pool={pool}
           said={log.said}
@@ -260,8 +285,11 @@ export const LogSides = memo(function LogSides({ view, at, onMonth }: { view: Lo
           beaten={log.beaten}
           landed={log.landed}
           startAt={opens}
+          chosen={from}
+          talk={talk}
           onOpen={keepPlace}
-          older={log.premium === false && list.hidden > 0 ? <Older list={list} held={log.held} order={log.order} onPress={onSale ? older : null} /> : null}
+          onShut={held && onSale ? older : null}
+          older={held ? <Older list={list} held={log.held} order={log.order} onPress={onSale ? older : null} /> : null}
         />
       </section>
     );
@@ -291,29 +319,21 @@ function Older({ list, held, order, onPress }: { list: Listed<LogRep>; held: rea
     : <button type="button" data-press="row" data-no="" aria-disabled="true" className="go-row log-row log-older">{words}</button>;
 }
 
-/** The list while it is read: a plain record and dots, where the first of them will be. */
-/** Best, the average, this week, and the change since the first score. */
-function LogSummary({ rows, now }: { rows: readonly { created_at: string; ethos_index: number | null }[]; now: Date }) {
-  const scored = rows.filter((r) => r.ethos_index != null).sort((a, b) => a.created_at.localeCompare(b.created_at));
-  if (!scored.length) return null;
-  const best = Math.max(...scored.map((r) => r.ethos_index!));
-  const avg = Math.round(scored.reduce((n, r) => n + r.ethos_index!, 0) / scored.length);
-  const week = new Set<string>();
-  for (let i = 0; i < 7; i++) { const d = new Date(now); d.setDate(d.getDate() - i); week.add(dayKey(d)); }
-  const n = scored.filter((r) => week.has(dayKey(new Date(r.created_at)))).length;
-  const change = scored[scored.length - 1].ethos_index! - scored[0].ethos_index!;
+/**
+ * Three numbers, held under the line (DESIGN.md, section 2: a number is held): their best and its
+ * day, in the gold of what is earned; the average of every score, and how many that is; and this
+ * week's recordings (or this month's, in a week with none yet: a nought is never said). All three
+ * are worked out from every recording there is (lib/log.ts `logSum`), as the line over them is. How
+ * far up they are since day 1 is said once, over the line.
+ */
+function LogSummary({ sum, now }: { sum: LogSum; now: Date }) {
+  const { n, when } = sum.made;
   return (
-    <div className="log-sum" aria-label="Summary">
-      <div><b>{best}</b><span>best</span></div>
-      <div><b>{avg}</b><span>average</span></div>
-      <div><b>{n}</b><span>this week</span></div>
-      <div><b>{change > 0 ? `+${change}` : change}</b><span>since day 1</span></div>
+    <div className="log-sum bento" role="group" aria-label="Summary">
+      <div className="pane" data-hue="gold"><b className="fig" data-size="m">{sum.best.score}</b><span className="cap">your best<br />{shortDay(sum.best.at, now)}</span></div>
+      <div className="pane"><b className="fig" data-size="m">{sum.average.score}</b><span className="cap">average<br />{sum.average.of} scores</span></div>
+      <div className="pane"><b className="fig" data-size="m">{n}</b><span className="cap">{n === 1 ? "recording" : "recordings"}<br />{when}</span></div>
     </div>
   );
 }
 
-const ListGhost = () => (
-  <SkeletonRegion label="Loading your Log" className="log-list">
-    <div className="log-stretch">{[["82%", "56%", 92], ["74%", "40%", 104], ["88%", "48%", 92]].map((lines, i) => <LogRowGhost key={i} lines={lines} />)}</div>
-  </SkeletonRegion>
-);

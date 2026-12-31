@@ -3,7 +3,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TodayState } from "@/components/home/useToday";
 import type { RepSpine } from "./client-data";
-import { ROW_ORDER, type RowKind } from "./home";
+import { ROW_ORDER, bestScore, weekStrip, type RowKind } from "./home";
+import { bestRecording } from "./log";
 import type { Said } from "./life";
 
 /*
@@ -140,8 +141,8 @@ describe("a day that is done", () => {
 describe("what it says when it does not know", () => {
   it("says nothing of theirs while it reads, and never looks wiped: rings of dots, on a record that is lit and can be pressed", () => {
     const { text, record, rows, deck, html } = draw({ ...NOT_READ, reading: true });
-    /* the arrows are there and down, with their word under them, and nothing else is said */
-    expect(text).toBe("S M T W T F S Another Talk");
+    /* the week is seven empty stripes with their letters, the arrows are there and down with their word beside them, and nothing else is said */
+    expect(text).toBe("S M T W T F S Talk Another");
     expect(deck).toBe("lit");
     expect(label(record)).toBe("Talk for a minute");
     expect(record).not.toMatch(/aria-disabled|data-low/);
@@ -188,9 +189,33 @@ describe("what it says when it does not know", () => {
 describe("the score at the top", () => {
   it("says that it is their last one, and is the way to the Log", () => {
     const { html, text } = draw();
-    expect(html).toMatch(/<a[^>]*class="today-number"[^>]*href="\/history"/);
+    /* a number, held: a pane in the booth's own ink, and it is pressed */
+    expect(html).toMatch(/<a[^>]*data-dark=""[^>]*class="today-number pane booth"[^>]*href="\/history"/);
     expect(html).toContain('aria-label="Your last score, 611 out of 1000. Open the Log"');
     expect(text).toMatch(/^611 last score/);
+  });
+  it("stands beside its dial, which holds it against their usual score and their best without a word about either", () => {
+    const dial = (over: Over = {}) => draw(over).html.match(/<a[^>]*class="today-number pane booth"[\s\S]*?<\/a>/)?.[0] ?? "";
+    /* twelve scores, 600 to 611: the last is the best, and the middle of the last seven is 608 */
+    expect(dial()).toMatch(/class="dial-tick"[^>]*data-best=""/);
+    expect(dial()).toMatch(/class="dial-usual"/);
+    expect(dial().match(/data-on=""/g)).toHaveLength(Math.round((611 / 1000) * 24));
+    expect(draw().text).not.toMatch(/usual|best|under|over your/i);
+    /* one score is not yet a best, and it is its own usual */
+    const one = spoken(1);
+    expect(dial(one)).not.toMatch(/data-best/);
+    expect(dial(one)).toMatch(/class="dial-usual"/);
+    /* and after words the support line came up for it is held against nothing */
+    at.resting = true;
+    const after = dial(spoken(12, 0));
+    expect(after).not.toMatch(/data-best|dial-usual/);
+  });
+  it("is our name over a dial with nothing lit on it until there is one", () => {
+    const { html } = draw({ spine: [], said: { rows: [], weakest: [] }, streak: { current: 0 } as never });
+    const pane = html.match(/<p[^>]*class="today-number pane booth"[\s\S]*?<\/p>/)?.[0] ?? "";
+    expect(pane).toContain('<b data-name="">ethos</b>');
+    expect(pane).toMatch(/class="dial-tick"/);
+    expect(pane).not.toMatch(/data-on|data-best|dial-usual/);
   });
   it("is not moved by the boss, a game or Hostile Q&A, and is not there with only those", () => {
     const { spine, said } = spoken(3, 0);
@@ -201,7 +226,7 @@ describe("the score at the top", () => {
 });
 
 describe("the days in a row", () => {
-  const days = (over: Partial<TodayState>) => draw(over).html.match(/<button[^>]*class="today-days"[^>]*>/)?.[0] ?? null;
+  const days = (over: Partial<TodayState>) => draw(over).html.match(/<button[^>]*class="today-days pane"[^>]*>/)?.[0] ?? null;
   const run = (current: number) => ({ streak: { current } as never });
 
   it("open his whole tail, and say whether today is one of them", () => {
@@ -213,31 +238,31 @@ describe("the days in a row", () => {
     expect(days({ ...spoken(1, 0), ...run(1) })).toMatch(/aria-label="1 day in a row"/);
   });
 
-  const tail = (over: Partial<TodayState>) => draw(over).html.match(/<span class="today-tail"[^>]*>.*?<\/svg>/)?.[0] ?? "";
-  it("are seen to change: the stripe at the tip is only its edge until they have spoken, and then it swings", () => {
-    const hollow = /stroke="var\(--ground\)"/;
-    expect(tail({})).toMatch(hollow);
-    expect(tail({})).not.toMatch(/data-swings/);
-    expect(tail(spoken(12, 0))).toContain("#ffc21a");
-    expect(tail(spoken(12, 0))).not.toMatch(hollow);
-    expect(tail(spoken(12, 0))).toMatch(/data-swings/);
+  /* the last seven days in the days' own pane, oldest first: "s" a gold stripe, "v" one that is only its gold edge, "-" a grey one, and "t" on today's */
+  const week = (over: Over) => [...(draw(over).html.match(/class="today-week"[\s\S]*?<\/(?:span|ol)>/)?.[0] ?? "").matchAll(/<i[^>]*>/g)].map(([i]) => `${/data-spoken/.test(i) ? "s" : /data-saved/.test(i) ? "v" : "-"}${/data-today/.test(i) ? "t" : ""}${/data-lands/.test(i) ? "!" : ""}`);
+  it("are seen to change: the stripe at the end is only its ring until they have spoken, and then it is gold and lands", () => {
+    expect(week({})).toEqual(["s", "s", "s", "s", "s", "s", "-t"]);
+    expect(week(spoken(12, 0))).toEqual(["s", "s", "s", "s", "s", "s", "st!"]);
+    /* nothing lands after words the support line came up for: but a day they spoke on is a day they spoke on */
+    at.resting = true;
+    expect(week(spoken(12, 0))).toEqual(["s", "s", "s", "s", "s", "s", "st"]);
   });
 
-  it("are on a tail that is whole: its round end is inside its own box, and its stripes come after it", () => {
-    const svg = tail(spoken(12, 0));
-    const [left, top, , high] = (svg.match(/viewBox="([^"]+)"/)?.[1] ?? "").split(" ").map(Number);
-    const coat = svg.match(/<path d="M([\d.]+) ([\d.]+)[^"]*" stroke="#ec6438" stroke-width="(\d+)" stroke-linecap="round"/);
-    expect(coat, svg).not.toBeNull();
-    const [x, y, wide] = coat!.slice(1).map(Number);
-    expect(x - wide / 2).toBeGreaterThanOrEqual(left);
-    expect(y + wide / 2).toBeLessThanOrEqual(top + high);
-    /* nothing, then a gap, and only then the first of them */
-    expect(svg).toMatch(/stroke="#ffc21a"[^>]*stroke-dasharray="0 [1-9]/);
+  it("are a week of stripes in his tail's own language: gold for a day they spoke on, grey for one they did not, and no green dot or curled tail", () => {
+    /* three in a row, the last of them yesterday */
+    expect(week({ ...spoken(3), ...run(3) })).toEqual(["-", "-", "-", "s", "s", "s", "-t"]);
+    const { html } = draw();
+    expect(html).not.toMatch(/week-strip|today-tail|#1F4A44/i);
+    /* inside the key they are a picture of what its name says */
+    expect(html).toMatch(/<span class="today-week" aria-hidden="true">/);
   });
 
   it("are not there when there are none, and nothing says it failed", () => {
     const back = draw({ ...spoken(12, 5), ...run(0) });
     expect(back.html).not.toMatch(/today-tail|today-days/);
+    /* the pane is the week by itself: its letters, and no number at all */
+    expect(back.html).toMatch(/<div class="today-seven pane"><ol class="today-week" aria-label="The last seven days">/);
+    expect(back.html.match(/<div class="today-seven pane">[\s\S]*?<\/div>/)![0].replace(/<[^>]+>/g, "")).toMatch(/^[SMTWF]{7}$/);
     expect(back.text).toContain("There you are.");
     expect(back.text).not.toMatch(/broke|lost|missed|again|ended|\bago\b/i);
   });
@@ -255,6 +280,51 @@ describe("the week's boss", () => {
     expect(draw({ here: "2026-11-09" }).rows).toEqual(["lessons"]);
     expect(draw({ ...spoken(1, 1), here: "2026-11-08", signs: true }).rows).toEqual([]);
   });
+  it("is a key of its own: his face on its cover, what it is over what it is about, and all of it in one name for somebody who cannot see it", () => {
+    const { row, text } = draw({ here: "2026-11-08" });
+    expect(row).toMatch(/^<a[^>]*data-cover=""[^>]*class="choice pk boss-key"/);
+    expect(row).toMatch(/aria-label="This week’s boss: [^".]+\. Read it, then say it from memory"/);
+    expect(row).toMatch(/<span class="pk-cover" aria-hidden="true"><span><svg/);
+    expect(row).toMatch(/<span class="cap">This week’s boss<\/span><b>[^<]+<\/b><small>Read it, then say it from memory<\/small>/);
+    expect(text).toMatch(/This week’s boss \S[^:]* Read it, then say it from memory/);
+  });
+});
+
+describe("the booth the record stands in", () => {
+  it("is the one ink panel on the page, with the record, its arrows and how full it is in it", () => {
+    const { html, text } = draw();
+    expect(html.match(/class="(?:[^"]* )?booth(?: [^"]*)?"/g)).toEqual(['class="today-number pane booth"', 'class="rc-deck booth"']);
+    expect(html).toMatch(/<div class="rc-deck booth" data-dark=""[^>]*><span class="booth-rings" aria-hidden="true"><\/span><div class="rc"/);
+    expect(html).toMatch(/<div class="today-swap"><button[^>]*aria-label="Another topic"/);
+    expect(text).toContain("12 of 45 grooves");
+  });
+  it("says how full it is once: not where the words over it say which groove today's is, not before there is one, not while it reads, and not after words the support line came up for", () => {
+    expect(draw(spoken(12, 0)).text.match(/of 45/g)).toHaveLength(1);
+    expect(draw({ waiting: { ...TAKE, at: NOW.getTime() } }).text).toContain("12 of 45 grooves");
+    expect(draw({ spine: [], said: { rows: [], weakest: [] }, streak: { current: 0 } as never }).text).not.toMatch(/grooves/);
+    expect(draw({ ...NOT_READ, reading: true }).text).not.toMatch(/grooves/);
+    expect(draw({ ...NOT_READ, failed: true }).text).not.toMatch(/grooves/);
+    at.resting = true;
+    expect(draw(spoken(12, 0)).text).not.toMatch(/groove/);
+  });
+  it("has him down behind the record at rest: he is at moments, and never furniture", () => {
+    for (const over of [{}, spoken(12, 0), { ...NOT_READ, reading: true }, { here: "2026-11-08" }] as Over[]) expect(draw(over).html).toMatch(/<div class="rc"[^>]*data-him="down"/);
+  });
+});
+
+describe("what the top of it is worked out from", () => {
+  const at0 = (ago: number, n: number | null) => ({ created_at: day(ago), ethos_index: n });
+  it("has the same best as the Log's line has in gold: the highest of all there are, once there are two", () => {
+    for (const rows of [[], [at0(3, 640)], [at0(3, 640), at0(2, null)], [at0(3, 640), at0(2, 612)], [at0(4, 612), at0(3, 702), at0(2, 702), at0(1, null)]]) expect(bestScore(rows), JSON.stringify(rows)).toBe(bestRecording(rows)?.ethos_index ?? null);
+  });
+  it("has a day a run got over without a recording as saved, never as spoken, and never one they spoke on as saved", () => {
+    const { spine } = spoken(3, 2);
+    const strip = weekStrip(spine, NOW, [new Date(NOW.getTime() - 86_400_000), new Date(NOW.getTime() - 2 * 86_400_000)]);
+    /* spoken four, three and two days ago; yesterday and the day before were got over, and the day before was one they spoke on anyway */
+    expect(strip.map((d) => (d.spoken ? "s" : d.saved ? "v" : "-")).join("")).toBe("--sssv-");
+    expect(strip.at(-1)).toMatchObject({ today: true, spoken: false, saved: false });
+    expect(strip.filter((d) => d.spoken && d.saved)).toEqual([]);
+  });
 });
 
 describe("what in the row can be pressed", () => {
@@ -264,7 +334,9 @@ describe("what in the row can be pressed", () => {
       const { row } = draw(BRINGS[kind]);
       expect(row, kind).toMatch(/^<a/);
       expect(row, kind).toContain(`href="${to}`);
-      expect(row.slice(0, row.indexOf("</a>")), kind).toMatch(chevron);
+      /* the boss's is a key, paper with a lip: that says press me, and a key has no chevron */
+      if (kind === "boss") expect(row.slice(0, row.indexOf("</a>")), kind).not.toMatch(chevron);
+      else expect(row.slice(0, row.indexOf("</a>")), kind).toMatch(chevron);
     }
     const { row } = draw();
     expect(row).toMatch(/^<button[^>]*aria-haspopup="dialog"/);

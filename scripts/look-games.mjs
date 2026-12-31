@@ -135,9 +135,9 @@ const STATES = [
   ["boss", "/boss", { rows: [LAST], then: see("a score over 648") }],
   ["boss-first", "/boss", { then: see("2 more topics") }],
   ["boss-long", "/boss", { rows: [LAST], plan: "code", then: (p) => picked(p, "cosmic", "The cosmic microwave background") }],
-  ["boss-turning", "/boss", { then: async (p) => { await see("2 more topics")(p); await sleep(NEW); await p.locator('[aria-label^="Spin"]').click(); await sleep(380); }, settle: 0 }],
+  ["boss-turning", "/boss", { then: async (p) => { await see("2 more topics")(p); await sleep(NEW); await p.locator('[aria-label^="Another topic"]').click(); await sleep(380); }, settle: 0 }],
   /* the topic they had is one press away, and costs nothing */
-  ["boss-spun", "/boss", { then: async (p) => { await see("2 more topics")(p); await sleep(NEW); await p.locator('[aria-label^="Spin"]').click(); await see("Back to El Niño")(p); await see("1 more topic")(p); } }],
+  ["boss-spun", "/boss", { then: async (p) => { await see("2 more topics")(p); await sleep(NEW); await p.locator('[aria-label^="Another topic"]').click(); await see("Back to El Niño")(p); await see("1 more topic")(p); } }],
   ["boss-reading", "/boss", { then: async (p) => { await see("2 more topics")(p); await press(p, "Start reading"); } }],
   ["boss-reading-most", "/boss", { plan: "code", then: async (p) => { await picked(p, "position", "The Global Positioning System"); await press(p, "Start reading"); } }],
   ["boss-late", "/boss", { fast: true, then: async (p) => { await see("2 more topics")(p); await press(p, "Start reading"); await p.locator("text=/^0:0[5-9]$/").waitFor(); }, settle: 0 }],

@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Mic } from "@/components/press/brand";
 import { Flow } from "@/components/press/Flow";
 import { Disc } from "@/components/record/Disc";
+import { Dial } from "@/components/ui/Dial";
 import { doneWords } from "@/lib/home";
 import { haptic } from "@/lib/haptics";
 import { PER_RECORD, grooveOf, onRecord, seeded, type Hue } from "@/lib/record";
@@ -36,12 +37,17 @@ function Bench() {
   const words = doneWords({ seconds, groove: cut });
   return (
     <Flow className="today">
-      <header className="today-top"><p className="today-number"><b>746</b><span>last score</span></p></header>
+      <header className="today-top bento">
+        <p className="today-number pane booth" data-dark=""><span className="today-reads"><b className="fig">746</b><span className="cap">last score</span></span><Dial value={746} usual={702} best={771} size={66} /></p>
+        {/* the week as the page has it on a day that is done: the last four spoken, and today's among them */}
+        <div className="today-seven pane"><ol className="today-week" aria-label="The last seven days">{["S", "M", "T", "W", "T", "F", "S"].map((label, i) => <li key={i}><i aria-hidden="true" data-spoken={i > 2 ? "" : undefined} data-today={i === 6 ? "" : undefined} /><span>{label}</span></li>)}</ol></div>
+      </header>
       <button type="button" className="today-ask" data-words="" data-again="" style={{ textAlign: "left" }} onClick={() => { setOn(false); setTake((x) => x + 1); }}>
-        <span className="min-w-0 flex-1"><b className="head block">{words.title}</b><span key={on ? "on" : "cuts"} className={`tip block ${on ? "rise" : ""}`} style={{ visibility: on ? undefined : "hidden" }}>{words.line}</span></span>
+        <span className="today-says min-w-0 flex-1"><b className="head block">{words.title}</b><span key={on ? "on" : "cuts"} className={`tip block ${on ? "rise" : ""}`} style={{ visibility: on ? undefined : "hidden" }}>{words.line}</span></span>
       </button>
-      <div className="rc-deck">
-        <Disc key={take} grooves={take ? grooves : grooves.slice(0, -1)} gold={golds} deck={deck} fresh={take ? `take-${take}` : null} pose={on || !take ? "pleased" : "waiting"} label="One more" onCut={() => { setOn(true); playSound("ding"); haptic("ding"); }} onPress={() => {}}>
+      <div className="rc-deck booth" data-dark="">
+        <span className="booth-rings" aria-hidden="true" />
+        <Disc key={take} shy grooves={take ? grooves : grooves.slice(0, -1)} gold={golds} deck={deck} fresh={take ? `take-${take}` : null} pose={on || !take ? "pleased" : "waiting"} label="One more" onCut={() => { setOn(true); playSound("ding"); haptic("ding"); }} onPress={() => {}}>
           <span data-two=""><Mic /><span>{deck === "lit" ? "Talk" : "One more"}</span></span>
         </Disc>
       </div>

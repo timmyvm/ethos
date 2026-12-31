@@ -1,1 +1,196 @@
 /* games: its look, on top of app/globals.css. Phone rules that size or place things go inside @media (max-width: 899.98px), so the computer keeps its own. */
+
+/*
+ * Games is the rooms, with the boss as their poster (DESIGN.md, sections 2 and 6; DECISIONS #989).
+ *
+ *   the page's name, and the day's fact on its line
+ *   the poster   a room in ink: what he asks, the score to beat, him behind the front of it, and the one orange key
+ *   the tiles    each game's room in small, in that game's colour from edge to edge: the wall, what stands on its
+ *                ledge, and the front of it, where its name is. The whole tile is the key.
+ *   two rows     what is not a game
+ *
+ * A room's colour is that game's and nothing else's. Nothing here is orange but the key on the poster.
+ */
+
+/* ------------------------------------------------------------------ the page's name */
+/* what is left of the day's scores stands on the line of the name, at the right: the figure, then what it is a figure of */
+main[data-page="games"] .large-title-row { align-items: flex-end; }
+main[data-page="games"] .large-title-trailing { min-height: 0; margin-block: 0; }
+.games-left { max-width: 216px; padding-bottom: 2px; text-align: right; text-wrap: balance; }
+.games-left > .fig { display: inline; }
+.games-left:not(:has(.fig)) { padding-bottom: 5px; }
+
+@media (max-width: 899.98px) {
+  /* The bar over the name has nothing in it on a tab, so it has no room of its own: the name is 8 under the phone's own
+     clock. What is left of it is the strip the clock stands on, so nothing goes by under that, and once the name has gone
+     up it comes down as the bar it always was, with the name in it. */
+  main[data-page="games"] > .screen-bar { margin-bottom: -44px; transform: translateY(calc(var(--bar-h) * -1)); transition: transform 180ms var(--out); }
+  main[data-page="games"] > .screen-bar[data-collapsed] { transform: none; }
+}
+/* his ears are over the top of the poster, in the room this leaves under the name */
+main[data-page="games"] > .games-boss { margin-top: 24px; }
+
+/* ------------------------------------------------------------------ the poster */
+/* components/games/BossKey.tsx. Everything on it keeps step with how wide it is, so it is one picture on every phone.
+   Today has a key by this name too, a sleeve (components/home/Row.tsx, app/look/today.css): none of this is that one's. */
+.boss-key:not(.pk) { --him: 46.900cqw; --sunk: 2.500cqw; --cut: 5cqw; --room: calc(32.200cqw + 22px); --band: 76px; container-type: inline-size; position: relative; }
+.boss-wall { position: absolute; inset: 0; z-index: 0; border-radius: 24px; }
+/* the light behind him: three flat rings in the wall's own steps */
+.boss-wall > .booth-rings { --at-x: 79%; --at-y: 42%; --r1: 15cqw; --w2: 9cqw; --w3: 11cqw; }
+/* He stands behind the front of the room: his feet are under its ledge, his ears are over the top of the poster, and the
+   side of the poster cuts his tail. Cut by its edge he is bigger than it is, which a whole one standing in a corner never was. */
+.boss-him { position: absolute; z-index: 1; top: auto; right: calc(var(--cut) * -1); bottom: calc(var(--band) - var(--him) * 0.0476 - var(--sunk)); width: var(--him); clip-path: inset(-60% var(--cut) -20% -60%); pointer-events: none; transition: transform var(--let-go-ms) var(--let-go); }
+.boss-key:has(> [data-down]) .boss-him { transform: translateY(4px); transition: none; }
+/* the poster is the link, and it has no lip: the key on its front has */
+.boss-face { position: relative; z-index: 2; display: grid; grid-template-rows: minmax(var(--room), 1fr) var(--band); border-radius: 24px; color: #fff; text-decoration: none; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.boss-says { display: flex; flex-direction: column; align-items: flex-start; width: 60.400cqw; padding: 3.900cqw 0 0 5cqw; color: var(--ink); }
+/* what he asks: as big as leaves its longest word whole beside him (lib/games-menu.ts `askFit`) */
+.boss-ask { margin-top: 0.800cqw; font: 800 var(--ask, 8.310cqw)/1.1 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; text-wrap: balance; }
+.boss-ask[data-fit="m"] { --ask: 7.202cqw; }
+.boss-ask[data-fit="s"] { --ask: 6.094cqw; }
+.boss-ask[data-fit="xs"] { --ask: 5.263cqw; }
+.boss-says > .pk-fact { margin-top: 1.400cqw; }
+/* the front of it: a step darker under a ledge, with the key on it and the score to beat beside that */
+.boss-band { position: relative; display: flex; align-items: flex-start; gap: 14px; padding: 10px 16px 0 5cqw; border-top: 4px solid var(--booth-3); border-radius: 0 0 24px 24px; background: color-mix(in srgb, var(--booth) 76%, #000); color: var(--ink); }
+.boss-beat { display: grid; flex: none; align-content: center; min-width: 46px; height: 48px; white-space: nowrap; }
+.boss-beat > .fig { font-size: 30px; line-height: 28px; }
+.boss-beat > .cap { line-height: 15px; }
+.boss-go { flex: 1; width: auto; pointer-events: none; }
+.boss-face[data-down] { opacity: 1; }
+.boss-face[data-down] .boss-go { transform: translateY(var(--depth)); box-shadow: 0 0 0 var(--lip); transition: none; }
+/* its words give way to three dots while the page is on its way, and he goes on holding it */
+.boss-face[data-late] .boss-go { color: transparent; }
+.boss-face[data-late] .boss-go > .coming { display: flex; }
+/* one of his paws is over the ledge */
+.boss-paw { position: absolute; top: calc(var(--him) * -0.0767 - 4px); right: calc(var(--him) * 0.669 - var(--cut)); width: calc(var(--him) * 0.2055); height: calc(var(--him) * 0.1595); }
+/* taken, he is up on the ledge, all of him: sat down, or on his feet with his arms folded */
+.boss-key:is([data-week="beaten"], [data-week="standing"], [data-week="done"]) > .boss-him { z-index: 3; right: 3cqw; bottom: calc(var(--band) - var(--him) * 0.0476 - 3px); clip-path: none; }
+.boss-key[data-week="beaten"] { --him: 44cqw; }
+.boss-key:is([data-week="standing"], [data-week="done"]) { --him: 40cqw; }
+/* beaten, the room is gold until Monday, and its words are ink */
+.boss-key[data-week="beaten"] > .boss-wall { background: var(--gold); }
+.boss-key[data-week="beaten"] > .boss-wall > .booth-rings { display: none; }
+.boss-face[data-tone="gold"] > .boss-says { --ink: #3d2700; --ink-2: #6e4b00; }
+.boss-face[data-tone="gold"] > .boss-band { border-top-color: var(--gold-edge); background: var(--gold-lip); }
+
+/* ------------------------------------------------------------------ the tiles */
+/* components/press/PictureKey.tsx, as it is in Games: a room in small. Two side by side, and one that would be alone on its row lies across both (app/games/page.tsx says which). */
+main[data-page="games"] .game-keys { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: auto; gap: 12px; margin-top: 16px; }
+main[data-page="games"] .game-keys > div { min-width: 0; }
+main[data-page="games"] .game-keys > :is([data-across], [data-error-line]) { grid-column: 1 / -1; }
+main[data-page="games"] .pk[data-cover] {
+  --wall: var(--lit, var(--cover)); --front: color-mix(in srgb, var(--wall) 68%, #000); --depth: 4px;
+  display: grid; grid-template-rows: 122px 82px; align-items: stretch; gap: 0; min-height: 0; padding: 0; border: 0; border-radius: 18px;
+  background: var(--wall); box-shadow: 0 var(--depth) 0 color-mix(in srgb, var(--wall) 58%, #0c0b0a); color: #fff; text-wrap: wrap;
+  transition: transform var(--let-go-ms) var(--let-go), box-shadow var(--let-go-ms) var(--let-go), background-color 200ms linear;
+}
+/* in the dark a room is a step lighter, so it parts from the page */
+:root[data-theme="dark"] main[data-page="games"] .pk[data-cover]:not([aria-disabled="true"]) { --wall: color-mix(in srgb, var(--lit, var(--cover)) 92%, #fff); }
+/* Pressed, it goes down and its lights go down with it, to the room's own (`cover`): the wall that grows out of it a moment
+   later is the room's, and is the colour the tile already is (components/press/carry.ts). The key is down in the first frame;
+   only the light takes a moment. */
+main[data-page="games"] .pk[data-cover]:is([data-down], [aria-busy="true"], [data-coming]):not([aria-disabled="true"]),
+:root[data-theme="dark"] main[data-page="games"] .pk[data-cover]:is([data-down], [aria-busy="true"], [data-coming]):not([aria-disabled="true"]) { --wall: var(--cover); box-shadow: 0 0 0 color-mix(in srgb, var(--wall) 58%, #0c0b0a); transition: background-color 140ms linear; }
+/* the wall, and what stands in the room: as tall as the wall is, in the middle of it, and cut by the tile where it is wider */
+main[data-page="games"] .pk-cover { width: auto; margin: 0; border-radius: 18px 18px 0 0; background: none; box-shadow: none; }
+main[data-page="games"] .pk-cover > span { z-index: 1; overflow: hidden; }
+main[data-page="games"] .pk-cover > span > svg { min-width: 0; overflow: visible; }
+/* Sell me this pen: the desk goes on from one side of the tile to the other, so the tile draws it and the picture's own is not needed */
+main[data-page="games"] .pk[data-set="room"] .pk-cover::before { content: ""; position: absolute; inset: 70% 0 0; border-top: 3px solid #7b68c2; background: #33265f; }
+main[data-page="games"] .pk-cover .cover-desk { display: none; }
+/* the front of the room, under its ledge: the wall gone towards black, with the name on it */
+main[data-page="games"] .pk[data-cover] > .pk-words { display: flex; flex-direction: column; min-width: 0; padding: 9px 12px 0; border-top: 3px solid color-mix(in srgb, var(--wall) 80%, #fff); border-radius: 0 0 18px 18px; background: var(--front); transition: background-color 140ms linear, border-color 140ms linear; }
+main[data-page="games"] .pk-name { display: block; font: 800 17px/22px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.01em; }
+main[data-page="games"] .pk[data-cover] small { margin-top: 2px; font: 500 13px/17px var(--font-lexend), system-ui, sans-serif; letter-spacing: 0; color: rgb(255 255 255 / 0.72); text-wrap: balance; }
+/* its level is the line of three, and its word is for whoever cannot see that (PictureKey.tsx); what costs money says so on the wall */
+main[data-page="games"] .pk[data-cover] .pk-fact.text-royal-ink { position: absolute; z-index: 2; top: 10px; left: 10px; padding: 2px 8px; border-radius: 8px; background: var(--royal); color: #fff; font: 700 13px/18px var(--font-lexend), system-ui, sans-serif; }
+/* three dots at the top of the wall while it is on its way */
+main[data-page="games"] .pk[data-cover] .pk-name > .coming { z-index: 2; top: 14px; right: 12px; margin: 0; color: #fff; }
+main[data-page="games"] .pk[data-cover] .pk-name { position: static; }
+/* its level, as the line, at the end of its name: a bar for each one that is open */
+main[data-page="games"] .pk[data-played] .pk-name { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pk-level { --bar: #fff; --off: rgb(255 255 255 / 0.34); flex: none; width: 23px; }
+/* its figure: the best score a round of it had, and under the name where its line was */
+.pk-best { display: flex; align-items: baseline; gap: 5px; min-width: 0; margin-top: 5px; white-space: nowrap; }
+.pk-best > .fig { color: #fff; }
+.pk-best > .cap { color: rgb(255 255 255 / 0.72); }
+/* shut: the same room with the lights off, in the page's greys, and its line says when it opens */
+main[data-page="games"] .pk[data-cover][aria-disabled="true"] { --wall: var(--well); --front: var(--well); box-shadow: none; color: var(--off-ink); }
+main[data-page="games"] .pk[data-cover][aria-disabled="true"] > .pk-words { border-top-color: var(--edge); }
+main[data-page="games"] .pk[data-cover][aria-disabled="true"] small { color: var(--ink-2); }
+/* the one that lies across both columns: the room at its left, and the front of it beside that */
+main[data-page="games"] .pk[data-cover][data-across] { grid-template-rows: 112px; grid-template-columns: 132px minmax(0, 1fr); }
+main[data-page="games"] .pk[data-cover][data-across] > .pk-cover { border-radius: 18px 0 0 18px; }
+main[data-page="games"] .pk[data-cover][data-across] > .pk-words { justify-content: center; padding: 0 16px; border-top: 0; border-left: 3px solid color-mix(in srgb, var(--wall) 80%, #fff); border-radius: 0 18px 18px 0; }
+main[data-page="games"] .pk[data-cover][data-across][aria-disabled="true"] > .pk-words { border-left-color: var(--edge); }
+
+/* ------------------------------------------------------------------ his own page */
+/* app/boss/page.tsx. Under his topic, the room his poster is a picture of: him on the ledge with the light behind him, as big
+   as the room lets him be, and under the ledge the front of it, where what it takes is said in words. His topic stays on the
+   page, where it is on the reading and the recorder, so it goes from one to the next as one block. */
+.boss-den { --front: 100px; position: relative; display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; margin-top: 14px; }
+.boss-den > .booth-rings { --at-x: 50%; --at-y: calc(100% - var(--front) - min(132px, 19cqh)); --r1: min(25cqw, 104px); --w2: min(13cqw, 54px); --w3: min(15cqw, 62px); }
+/* he stands on the ledge, and the ledge is the top of the front */
+.boss-den > .boss-room { --tall: min(300px, 100cqh - 20px, 100cqw * 0.9); min-height: 104px; }
+.boss-den > .boss-room[data-sat] { --tall: min(300px, (100cqh - 20px) * 1.16, 100cqw * 0.9); }
+.boss-den > .boss-room::after { display: none; }
+.boss-front { flex: none; min-height: var(--front); padding: 14px 20px 16px; border-top: 4px solid var(--booth-3); border-radius: 0 0 28px 28px; background: color-mix(in srgb, var(--booth) 76%, #000); }
+.boss-front > .boss-beats { margin: 0; font: 600 17px/24px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.003em; color: var(--ink); }
+/* taken, there is nothing to say on it: it is only the ledge he is on, and he has the more room */
+.boss-den[data-done] { --front: 30px; }
+.boss-den[data-done] > .boss-room { --tall: min(360px, 100cqh - 20px, 100cqw * 0.94); }
+.boss-den[data-done] > .boss-room[data-sat] { --tall: min(360px, (100cqh - 20px) * 1.16, 100cqw * 0.94); }
+/* a paper key on the front of a room is the room's own colour a step up, with its lip */
+.boss-band { --sleeve: var(--booth-3); --sleeve-lip: var(--booth-edge); --sleeve-off: var(--booth-2); }
+
+/* ------------------------------------------------------------------ the narrowest phone */
+@media (max-width: 350px) {
+  /* a tile is as tall as on any phone: the room gives the front of it the lines a narrow one needs */
+  main[data-page="games"] .pk[data-cover] { grid-template-rows: 108px 96px; }
+  main[data-page="games"] .pk-name { font-size: 16px; line-height: 21px; }
+  /* no room for its level beside its name: it stands at the end of the figure's line, and what the figure is goes under that */
+  main[data-page="games"] .pk[data-played] .pk-name { display: block; }
+  main[data-page="games"] .pk[data-played] .pk-level { position: absolute; right: 12px; bottom: 41px; }
+  .pk-best { flex-wrap: wrap; row-gap: 0; }
+  .pk-best > .cap { flex-basis: 100%; }
+  /* the one that lies across both has the room */
+  main[data-page="games"] .pk[data-cover][data-across] { grid-template-rows: 112px; grid-template-columns: 116px minmax(0, 1fr); }
+  main[data-page="games"] .pk[data-played][data-across] .pk-name { display: flex; }
+  main[data-page="games"] .pk[data-played][data-across] .pk-level { position: static; }
+  main[data-page="games"] .pk[data-across] .pk-best { flex-wrap: nowrap; }
+  main[data-page="games"] .pk[data-across] .pk-best > .cap { flex-basis: auto; }
+}
+
+/* ------------------------------------------------------------------ on a computer */
+/* Two halves from 1080 (app/globals.css, the area `computer`): his poster at the left, as tall as the rooms beside it. It is
+   the same poster stood on end: what he asks across the top of it, and under that him, as big as it is wide. */
+@media (min-width: 1080px) {
+  main[data-page="games"] .game-keys { margin-top: 0; }
+  main[data-page="games"] .pk[data-cover] { grid-template-rows: 132px 82px; }
+  main[data-page="games"] .pk[data-cover][data-across] { grid-template-rows: 112px; grid-template-columns: 180px minmax(0, 1fr); }
+  .games-boss > .boss-key { --him: 78cqw; --cut: 7cqw; --sunk: 3cqw; }
+  .games-boss .boss-wall > .booth-rings { --at-x: 60%; --at-y: calc(100% - var(--band) - var(--him) * 0.6); --r1: 27cqw; --w2: 14cqw; --w3: 16cqw; }
+  .games-boss .boss-says { width: auto; padding: 6cqw 6cqw 0; }
+  .games-boss .boss-ask { --ask: 9.500cqw; margin-top: 1.500cqw; }
+  .games-boss .boss-ask[data-fit="m"] { --ask: 8.500cqw; }
+  .games-boss .boss-ask[data-fit="s"] { --ask: 7.250cqw; }
+  .games-boss .boss-ask[data-fit="xs"] { --ask: 6.250cqw; }
+  .games-boss .boss-band { padding-left: 6cqw; padding-right: 6cqw; }
+  .games-boss > .boss-key:is([data-week="beaten"], [data-week="standing"], [data-week="done"]) { --him: 70cqw; }
+  .games-boss > .boss-key:is([data-week="beaten"], [data-week="standing"], [data-week="done"]) > .boss-him { right: 15cqw; }
+  /* his own page is the window (app/globals.css): the room is as wide as it, and he is as tall as the room */
+  .flow[data-boss] .boss-den > .boss-room { --tall: min(440px, 100cqh - 24px); }
+  .flow[data-boss] .boss-den > .boss-room[data-sat] { --tall: min(440px, (100cqh - 24px) * 1.16); }
+  .flow[data-boss] .boss-den[data-done] > .boss-room { --tall: min(480px, 100cqh - 24px); }
+  .flow[data-boss] .boss-den[data-done] > .boss-room[data-sat] { --tall: min(480px, (100cqh - 24px) * 1.16); }
+  .boss-den > .booth-rings { --at-y: calc(100% - var(--front) - min(210px, 25cqh)); --r1: 156px; --w2: 80px; --w3: 96px; }
+}
+/* from 900 his page is wide, and what it takes is one line on the front of the room */
+@media (min-width: 900px) { .boss-den { --front: 72px; } }
+
+/* ------------------------------------------------------------------ under a mouse */
+/* a room answers a mouse as it passes: its lights come up a little, and so does the key on the poster */
+@media (hover: hover) {
+  main[data-page="games"] .pk[data-cover]:hover:not([aria-disabled="true"], [data-down], [aria-busy="true"]) { filter: brightness(1.07); }
+  .boss-face:hover:not([data-down]) .boss-go { filter: brightness(1.06); }
+}

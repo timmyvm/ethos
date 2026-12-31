@@ -40,8 +40,8 @@ describe("no total of stars on any screen", () => {
   it("takes the count off Today's header, the Log's stage and You's road card", () => {
     const today = readFileSync("components/home/Today.tsx", "utf8");
     expect(today).not.toMatch(/IconStar|\bstars\b/);
-    /* what stands there is the days in a row, on his tail */
-    expect(today).toContain("{art.tail(true, spokeToday, run)}");
+    /* what stands there is the days in a row, over a week of his tail's stripes */
+    expect(today).toContain('<span className="today-reads"><b className="fig" data-size={run > 999 ? "m" : undefined}>{run}</b><span className="cap">{inARow(run)}</span></span>');
 
     const card = readFileSync("components/log/LogTop.tsx", "utf8");
     expect(card).not.toMatch(/\bstars\??:\s*number/);

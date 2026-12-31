@@ -6,11 +6,18 @@ import { PictureKey } from "@/components/press/PictureKey";
 import { LinkRow } from "@/components/settings/Rows";
 import { dayKey } from "./days";
 import { askedIdsFrom, gameById, gameOfTheDay, GAMES, needsPremium, type Game } from "./games";
+import { COLD_TOPICS, inSentence } from "./cold-topics";
 import {
+  askFit,
+  askTurned,
+  BEST_SCORE,
   bossSays,
   bossWeek,
+  BOSS_GO,
   BOSS_HERE,
+  BOSS_WENT,
   dayState,
+  figureFirst,
   hostileKey,
   lessonIdsNewestFirst,
   levelFact,
@@ -23,6 +30,7 @@ import {
   premiumAsk,
   premiumKey,
   scoresLine,
+  tileStats,
   UPLOAD_ROW,
 } from "./games-menu";
 import { HOSTILE_TAKE_ID } from "./hostile";
@@ -67,11 +75,86 @@ describe("a game's level", () => {
   });
 });
 
+/* A tile said what its game was to somebody who had played it forty times, and nothing of how they had got on (31 Dec, #989). */
+describe("what a tile says once its game has a score", () => {
+  const spine = [{ lesson_id: HOSTILE_TAKE_ID, ethos_index: 641 }, { lesson_id: HOSTILE_TAKE_ID, ethos_index: 598 }, { lesson_id: "topic:t1", ethos_index: 900 }, { lesson_id: "boss:crispr", ethos_index: 880 }];
+  it("is the best score a round of it had, and never another game's, the boss's or a day's own", () => {
+    expect(tileStats("hostile", { rows: spine, rounds: [], now: NOW })).toEqual({ best: 641, level: null });
+    const rounds = [{ ...row(1, round("qa", 1)), ethos_index: 588 }, { ...row(2, round("qa", 1)), ethos_index: 652 }, { ...row(3, round("rush", 1)), ethos_index: 700 }];
+    expect(tileStats("qa", { rows: spine, rounds, now: NOW })).toEqual({ best: 652, level: { open: 2, mastered: false } });
+    expect(tileStats("rush", { rows: null, rounds, now: NOW })?.best).toBe(700);
+  });
+  it("has its level where the game has levels and they are read, and says mastered when it is", () => {
+    const all = [...climbed, ...[5, 6, 7].map((d) => row(d, round("rush", 3)))];
+    expect(tileStats("rush", { rows: null, rounds: all, now: on(9) })).toEqual({ best: 640, level: { open: 3, mastered: true } });
+    /* the rounds did not load, but every recording did: the score is known and the level is not */
+    expect(tileStats("rush", { rows: [{ lesson_id: "game:rush:ru1", ethos_index: 640 }], rounds: "failed", now: NOW })).toEqual({ best: 640, level: null });
+  });
+  it("is nothing until then: never played, played and not scored, or not read. A nought is never said", () => {
+    expect(tileStats("qa", { rows: [], rounds: [], now: NOW })).toBeNull();
+    expect(tileStats("qa", { rows: null, rounds: null, now: null })).toBeNull();
+    expect(tileStats("qa", { rows: null, rounds: [{ ...row(1, round("qa", 1)), ethos_index: null }], now: NOW })).toBeNull();
+    /* the pen keeps nothing, so it never has one */
+    expect(tileStats("room", { rows: spine, rounds: climbed, now: NOW })).toBeNull();
+  });
+  it("is drawn where the line was: the figure, what it is a figure of, and the level as the line. A score is a score", () => {
+    expect(BEST_SCORE).toBe("best score");
+    const draw = (p: Partial<ComponentProps<typeof PictureKey>>) => renderToStaticMarkup(h(PictureKey, { cover: "#1F4A44", title: "Interrupted", line: "I cut in. Hold your nerve", onClick: () => {}, ...p }));
+    const played = draw({ stats: { best: 652, is: BEST_SCORE, level: { open: 2, mastered: false } }, fact: "Level 2" });
+    expect(played).toMatch(/<b class="fig" data-size="s">652<\/b> <span class="cap">best score<\/span>/);
+    expect(played).not.toContain("I cut in");
+    expect(played).toContain('data-played=""');
+    /* two of its three levels are open: two bars and a dot, and the word for it is said once, by the fact */
+    expect(played.match(/<i data-up=""/g)).toHaveLength(2);
+    expect(played.match(/Level 2/g)).toHaveLength(1);
+    /* nobody has a score on it yet: what the game is */
+    expect(draw({ stats: null })).toContain("I cut in. Hold your nerve");
+    /* shut, it says when it opens and nothing else */
+    const shut = draw({ stats: { best: 652, is: BEST_SCORE, level: null }, shut: true, line: "Opens tomorrow" });
+    expect(shut).toContain('data-why="">Opens tomorrow<');
+    expect(shut).not.toMatch(/652|data-played/);
+  });
+});
+
+describe("the line of the page's name", () => {
+  it("is the figure first, then what it is a figure of; a line with none is all words", () => {
+    expect(figureFirst(scoresLine({ premium: false, used: 1 })!)).toEqual({ figure: "2", is: "scores left today" });
+    expect(figureFirst("648 to beat")).toEqual({ figure: "648", is: "to beat" });
+    expect(figureFirst("Stars only until midnight")).toEqual({ figure: null, is: "Stars only until midnight" });
+    expect(figureFirst(GAMES_NEED_NAME).figure).toBeNull();
+  });
+});
+
+describe("the boss's poster", () => {
+  /* He was an orange slab with two lines on it, and then a card that said nothing of what pressing it did. As the boss he is him. */
+  it("has a key that says what pressing it does, in two to four words, and he is him", () => {
+    expect(BOSS_GO).toBe("Take him on");
+    expect(BOSS_WENT).toBe("See how it went");
+    for (const says of [BOSS_GO, BOSS_WENT]) { expect(says.split(" ").length).toBeGreaterThanOrEqual(2); expect(says.split(" ").length).toBeLessThanOrEqual(4); expect(says).not.toMatch(/\bme\b|[.!—]/); }
+  });
+  /* Beside him there is a column a little over half the poster wide. "Explain superconductivity" at the size of "Explain CRISPR" ran under his chin. */
+  it("says every topic there is as big as leaves its longest word whole beside him, and never bigger", () => {
+    const sizes = COLD_TOPICS.map((t) => askFit(askTurned(`Explain ${inSentence(t.title)}`)));
+    expect(askFit("Explain CRISPR")).toBe("l");
+    expect(askFit("Explain plate tectonics")).toBe("l");
+    expect(askFit("Explain the cosmic microwave background")).toBe("s");
+    /* a word that is wider than the column whatever its size is turned where a dictionary turns it, and so it is not said small */
+    expect(askFit("Explain superconductivity")).toBe("xs");
+    expect(askTurned("Explain superconductivity")).toBe("Explain super\u00adconductivity");
+    expect(askFit(askTurned("Explain superconductivity"))).toBe("l");
+    expect(askTurned("Explain the Dunning\u2013Kruger effect")).toBe("Explain the Dunning\u2013Kruger effect");
+    expect(sizes).not.toContain("xs");
+    /* most of them are said at the biggest, and what it says once he is taken always is */
+    expect(sizes.filter((s) => s === "l").length).toBeGreaterThan(COLD_TOPICS.length / 2);
+    for (const went of ["All points covered", "Some points were missed", "Done this week", "A new topic"]) expect(askFit(went), went).toBe("l");
+  });
+});
+
 describe("the boss's key", () => {
   /* "New boss" is a new manager to somebody at work, and "Weekly boss" is a name nobody asked for. */
   it("calls him this week's", () => {
     expect(BOSS_HERE).toBe("This week’s boss");
-    expect(readFileSync("components/games/BossKey.tsx", "utf8")).toContain("<span>{BOSS_HERE}</span>");
+    expect(readFileSync("components/games/BossKey.tsx", "utf8")).toContain('<span className="cap">{BOSS_HERE}</span>');
   });
   const free = { asks: "Explain El Niño", premium: false };
   it("is what he asks, and the number to beat where there is one: no countdown, no days left (#486)", () => {
@@ -294,10 +377,21 @@ describe("the page", () => {
     expect(page).toMatch(/const comesUp = Math\.min\(\.\.\.\[hostile, \.\.\.paid\.map\(\(p\) => p\.key\)\]/);
     expect(page).toMatch(/window\.setTimeout\(\(\) => setNow\(new Date\(\)\), Math\.min\(2_147_483_647, Math\.max\(0, comesUp - Date\.now\(\)\) \+ 250\)\)/);
   });
-  it("has what is shut last of them, and says how many scores are left under the page's name, only to whoever counts them", () => {
+  it("has what is shut last of them, and says how many scores are left on the line of the page's name, only to whoever counts them", () => {
     expect(page).toMatch(/\{hostile\.off \? null : qanda\}/);
     expect(page).toMatch(/\{!walled && hostile\.off \? qanda : null\}\s*<\/section>/);
     expect(page).toMatch(/const left = walled \? GAMES_NEED_NAME : !now \? null : scoresLine\(\{ premium, used: scoredUsedToday\(/);
+  });
+  it("stands them two to a row, and lays the one that would be alone on its row across both", () => {
+    /* the page says which: the last of an odd number, and the one over the line that says the plan did not load */
+    expect(page).toMatch(/const across = \{ room: split && first % 2 === 1, last: \(split \? rest : first \+ rest\) % 2 === 1 \}/);
+    expect(page).toMatch(/const split = stuck && online && !roundsFailed;/);
+    expect(page).toMatch(/<div key=\{g\.id\} data-across=\{wide \? "" : undefined\}/);
+    const draw = (across: boolean) => renderToStaticMarkup(h(PictureKey, { cover: "#1F4A44", title: "Interview", line: "Finish while the clock is green", onClick: () => {}, across }));
+    expect(draw(true)).toContain('data-across=""');
+    expect(draw(false)).not.toContain("data-across");
+    const look = readFileSync("app/look/games.css", "utf8");
+    expect(look).toMatch(/\.game-keys > :is\(\[data-across\], \[data-error-line\]\) \{ grid-column: 1 \/ -1; \}/);
   });
   it("has each of them in the sleeve of its own room, in the colour its wall is", () => {
     const walls = readFileSync("app/globals.css", "utf8") + ["index", "Door", "Glass", "Panel"].map((f) => { try { return readFileSync(`components/rep/sets/${f}.tsx`, "utf8"); } catch { return ""; } }).join("") + readFileSync("lib/game-sets.ts", "utf8");

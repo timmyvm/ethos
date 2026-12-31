@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { Coming } from "@/components/press/Coming";
+import { Face } from "@/components/press/art";
 import { Chevron } from "@/components/press/icons";
 import { useSecondTap } from "@/components/press/second-tap";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { BOSS_IS, bossName, bossWords } from "@/lib/home";
 
 /**
  * The row under the record: one thing (lib/home.ts ROW_ORDER). Where it takes them
@@ -51,6 +53,36 @@ export function Row({ title, line, picture, plays, tall = false, href, onGo, onP
   }
   if (onPress) return <button type="button" aria-haspopup="dialog" onClick={(e) => { if (!second(e)) onPress(); }} data-press="row" {...shared}>{inside}</button>;
   return <div role="status" {...shared}>{inside}</div>;
+}
+
+/**
+ * The week's boss, on the first day they are here in his week. The week has one event, and this is it: so it is
+ * a key of its own, paper with a lip, and the only thing on the page with one but the record. His face is to the
+ * edges of its cover, as a game's room is on its sleeve (components/press/PictureKey.tsx), and what it is stands
+ * over what it is about. The line under them is there where there is room for it: a name of two lines has the key
+ * to itself, and nothing on it is ever cut.
+ */
+export function BossKey({ topic }: { topic: string }) {
+  const words = bossWords(topic);
+  const says = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const box = says.current, name = box?.querySelector("b"), line = box?.querySelector("small");
+    if (!box || !name || !line) return;
+    const lines = (el: Element) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight));
+    const fit = () => { box.removeAttribute("data-full"); if (lines(name) > 1 || lines(line) > 1) box.setAttribute("data-full", ""); };
+    fit();
+    /* and again in its own letters, if they come after it does */
+    document.fonts?.addEventListener("loadingdone", fit);
+    const watch = new ResizeObserver(fit);
+    watch.observe(box);
+    return () => { document.fonts?.removeEventListener("loadingdone", fit); watch.disconnect(); };
+  }, [topic]);
+  return (
+    <Link href="/boss?from=today" prefetch={false} data-press="" data-look="today-row" data-row="boss" data-cover="" className="choice pk boss-key" aria-label={`${words.title}. ${words.line}`}>
+      <span className="pk-cover" aria-hidden="true"><span><Face mean size="100%" /></span></span>
+      <span ref={says} className="pk-words min-w-0 flex-1"><span className="cap">{BOSS_IS}</span><b>{bossName(topic)}</b><small>{words.line}</small></span>
+    </Link>
+  );
 }
 
 /** The row while what goes in it is being read. */

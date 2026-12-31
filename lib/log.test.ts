@@ -15,8 +15,10 @@ import {
   LOG_BARS,
   NO_TOPIC,
   lineSaid,
+  lineScale,
   logCaption,
   logLine,
+  logSum,
   madeFor,
   logList,
   placesFor,
@@ -24,8 +26,11 @@ import {
   recordingTopic,
   recordingTrait,
   shareOut,
+  shortDay,
   sinceDayOne,
+  wentUp,
 } from "./log";
+import { yourLine } from "./your-line";
 
 /*
  * The Log's reads: what a recording is called and what it was about, the line of
@@ -371,8 +376,10 @@ describe("logLine", () => {
 /* What stands under the score: what it is, and then how far they have come, or where they have not, the best they have done. */
 describe("logCaption", () => {
   const says = (n: number[]) => logCaption(logLine(n.map((ethos_index, i) => ({ id: `r${i}`, created_at: new Date(Date.UTC(2026, 10, 1 + i)).toISOString(), lesson_id: null, ethos_index })))!);
-  it("says what it is, and how far up they are", () => {
-    expect(says([611, 690, 662])).toEqual({ is: "your last score, out of 1000", news: "Up 51 since day\u00a01" });
+  it("says what it is, and how far up they are, which is the one thing it says in green", () => {
+    expect(says([611, 690, 662])).toEqual({ is: "your last score, out of 1000", news: "Up 51 since day\u00a01", up: true });
+    /* their best is not something that went up, and gold is the best's own */
+    for (const n of [[690, 684, 655], [611, 858, 662], [611, 640, 690], [640, 610, 640], [604]]) expect(says(n).up, String(n)).toBeUndefined();
   });
   it("says in gold that the last one is their best, and how far up that is", () => {
     expect(says([611, 640, 690])).toEqual({ is: "your last score, out of 1000", news: "Your best, up 79 since day\u00a01", gold: true });
@@ -389,6 +396,117 @@ describe("logCaption", () => {
   });
   it("gives a first one something to beat", () => {
     expect(says([604])).toEqual({ is: "your first score, out of 1000", news: "This is the one to beat" });
+  });
+});
+
+/*
+ * What the line is read against (31 Dec, #989): it had no scale, so a run of 611 to 690 was a flat grey comb.
+ * Round scores somebody would count in, their usual score, and nothing that stands on anything else.
+ */
+describe("lineScale", () => {
+  const bars = (n: readonly number[]) => logLine(n.map((ethos_index, i) => ({ id: `r${i}`, created_at: new Date(Date.UTC(2026, 10, 1 + i)).toISOString(), lesson_id: null, ethos_index })))!.bars;
+  /* The look loop's person: 611 to 662, their best 690, their usual 662. */
+  const WEEKS = [611, 627, 643, 644, 660, 631, 632, 648, 664, 665, 636, 652, 653, 669, 685, 641, 657, 673, 674, 690, 661, 662];
+
+  it("has three rules at the most, on round scores, each as high as a bar with that score would stand", () => {
+    const { lines } = lineScale(bars(WEEKS));
+    expect(lines.map((l) => l.v)).toEqual([600, 650, 700]);
+    /* a bar is a third as tall at a hundred under their best, and the rules go by the same reckoning */
+    const tall = new Map(bars(WEEKS).map((b) => [b.n, b.h]));
+    expect(lines[1].at).toBeGreaterThan(tall.get(648)!);
+    expect(lines[1].at).toBeLessThan(tall.get(652)!);
+    expect(lineScale(bars([590, 690])).lines.find((l) => l.v === 590 + 10)!.at).toBeCloseTo(1 / 3 + (2 / 3) * 0.1);
+    for (const n of [[604], [611, 690, 662], WEEKS, [548, 700, 868], [0, 1000], [990, 1000], [12, 40], Array.from({ length: 372 }, (_, i) => Math.round(548 + 298 * (i / 371)))]) {
+      const got = lineScale(bars(n)).lines;
+      expect(got.length, String(n.slice(0, 4))).toBeGreaterThanOrEqual(2);
+      expect(got.length).toBeLessThanOrEqual(3);
+      for (const l of got) {
+        expect(l.v % 10).toBe(0);
+        expect(l.v).toBeGreaterThanOrEqual(0);
+        expect(l.v).toBeLessThanOrEqual(1000);
+        /* clear of the floor, and no further over their best than there is room over the line */
+        expect(l.at).toBeGreaterThanOrEqual(0.14);
+        expect(l.at).toBeLessThanOrEqual(1.1);
+      }
+      /* evenly, so it reads as a scale */
+      if (got.length === 3) expect(got[2].v - got[1].v).toBe(got[1].v - got[0].v);
+    }
+  });
+
+  it("draws their usual score where a bar with it would end, and no rule so near it that the two figures touch", () => {
+    const usual = yourLine(WEEKS.map((ethos_index, i) => ({ ethos_index, created_at: new Date(Date.UTC(2026, 10, 1 + i)).toISOString() })));
+    expect(usual).toBe(662);
+    const scale = lineScale(bars(WEEKS), usual);
+    expect(scale.usual).toEqual({ v: 662, at: bars(WEEKS).find((b) => b.n === 662)!.h });
+    /* 650 is twelve under it */
+    expect(scale.lines.map((l) => l.v)).toEqual([600, 700]);
+    for (const l of scale.lines) expect(Math.abs(l.at - scale.usual!.at)).toBeGreaterThanOrEqual(0.1);
+  });
+
+  it("has no usual to draw for one score, and nothing at all for none", () => {
+    expect(lineScale(bars([604]), 604).usual).toBeNull();
+    expect(lineScale(bars([604, 640]), 622).usual?.v).toBe(622);
+    expect(lineScale(bars(WEEKS)).usual).toBeNull();
+    expect(lineScale([], 600)).toEqual({ lines: [], usual: null });
+  });
+});
+
+/* Green is what went up (DESIGN.md, section 3): a bar is green only where its score is over the one before it. */
+describe("wentUp", () => {
+  it("is the bars that stand over the one before them, and never the first", () => {
+    expect(wentUp([611, 690, 662, 662, 663].map((n) => ({ n })))).toEqual([false, true, false, false, true]);
+    expect(wentUp([{ n: 604 }])).toEqual([false]);
+    expect(wentUp([])).toEqual([]);
+  });
+});
+
+/*
+ * The three numbers under the line. They were worked out from the free plan's seven days while the line over them
+ * was all of it, so the page said "Up 51 since day 1" and "+5 since day 1" at once. Now both are every recording.
+ */
+describe("logSum", () => {
+  /* a Thursday */
+  const now = new Date(2026, 11, 31, 9);
+  const day = (ago: number, ethos_index: number | null, over: { scorable?: boolean } = {}) => ({ id: `d${ago}`, created_at: new Date(2026, 11, 31 - ago, 18).toISOString(), ethos_index, ...over });
+
+  it("is their best and its day, the average of every score and how many that is, and this week's recordings", () => {
+    const rows = [day(26, 611), day(6, 657), day(5, 673), day(4, 674), day(3, 690), day(2, 661), day(1, 662)];
+    expect(logSum(rows, now)).toEqual({ best: { score: 690, at: rows[4].created_at }, average: { score: 661, of: 7 }, made: { n: 3, when: "this week" } });
+    /* the same best the line has in gold */
+    const line = logLine(rows.map((r) => ({ ...r, lesson_id: null })))!;
+    expect(logSum(rows, now)!.best.score).toBe(line.top);
+  });
+
+  it("begins the week on Monday, as the month under it does, and counts what is on the record", () => {
+    /* Monday the 28th is three days ago; Sunday the 27th is last week's */
+    expect(logSum([day(4, 600), day(3, 610)], now)!.made).toEqual({ n: 1, when: "this week" });
+    expect(logSum([day(4, 600), day(3, 610), day(0, null), day(0, null, { scorable: false })], now)).toMatchObject({ made: { n: 2, when: "this week" }, average: { score: 605, of: 2 } });
+  });
+
+  /* "0 this week" on a Monday morning was a jab, and a nought is never said */
+  it("says this month's, this year's or all of them in a week with none yet, and never a nought", () => {
+    const rows = [day(400, 590), day(40, 600), day(20, 610), day(10, 620)];
+    /* Thursday 31 December: nothing since Monday the 28th, two in December */
+    expect(logSum(rows, now)!.made).toEqual({ n: 2, when: "this month" });
+    /* Monday 4 January, at seven: nothing this week, this month or this year yet */
+    expect(logSum(rows, new Date(2027, 0, 4, 7))!.made).toEqual({ n: 4, when: "so far" });
+    /* in February, what there is of this year */
+    expect(logSum([...rows, day(-10, 630)], new Date(2027, 1, 10, 7))!.made).toEqual({ n: 1, when: "this year" });
+    for (const at of [now, new Date(2027, 0, 4, 7), new Date(2030, 5, 1)]) expect(logSum(rows, at)!.made.n).toBeGreaterThan(0);
+  });
+
+  it("is nothing under two scores: a best of one is only the number", () => {
+    expect(logSum([], now)).toBeNull();
+    expect(logSum([day(1, 640)], now)).toBeNull();
+    expect(logSum([day(2, 640), day(1, null)], now)).toBeNull();
+  });
+});
+
+describe("shortDay", () => {
+  it("is the day and the month, and the year where it is not this one", () => {
+    const now = new Date(2026, 11, 31, 9);
+    expect(shortDay(new Date(2026, 11, 5, 18).toISOString(), now)).toMatch(/^(5 Dec|Dec 5)$/);
+    expect(shortDay(new Date(2025, 11, 5, 18).toISOString(), now)).toMatch(/2025/);
   });
 });
 

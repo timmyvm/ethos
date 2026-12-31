@@ -268,18 +268,26 @@ describe("its line in the row", () => {
     expect(five).toMatch(/let stood = false;/);
     expect(five).toMatch(/useState\(\(\) => stood \|\| still\(\)\)/);
     expect(five).toMatch(/if \(!ready \|\| up\) return;/);
-    expect(five).toMatch(/to=\{up \? bars\.length : 0\} slots=\{ROW_BARS\}/);
+    /* as many places as a row has room for, and the seven a pane has */
+    expect(five).toMatch(/slots = ROW_BARS, /);
+    expect(five).toMatch(/to=\{up \? bars\.length : 0\} slots=\{slots\}/);
     /* and not before all of it is here, or it would stand up as one line and turn into another */
     expect(five).toMatch(/useStood\(rows !== null && ways !== null\)/);
   });
   it("stands on a floor, there and on the sheet, because each bar is a recording and not a voice", () => {
     expect(readFileSync("components/you/Five.tsx", "utf8").match(/<Line stands /g)).toHaveLength(2);
   });
-  it("says what it is and how it went, to somebody who cannot see it as well, and no number", () => {
+  it("says what it is and how it went, to somebody who cannot see it as well: a row has no number, and a pane's number is said in the sentence that says which way is better", () => {
     const five = readFileSync("components/you/Five.tsx", "utf8");
+    /* one of the coach's four, as a row */
     expect(five).toMatch(/aria-label=\{`\$\{row\.name\}\. \$\{WHAT_IT_IS\[row\.key\]\}\$\{row\.band \? `\. \$\{BAND_WORD\[row\.band\]\}` : ""\}`\}/);
-    const row = five.slice(five.indexOf("function Row("), five.indexOf("const RowToCome"));
+    const row = five.slice(five.indexOf("function Row("), five.indexOf("/**", five.indexOf("function Row(")));
+    expect(row).toMatch(/<Went band=\{row\.band\} \/>/);
     expect(row).not.toMatch(/row\.value|row\.says/);
+    /* one of the five, as a pane (31 Dec, #989: a number is held): the figure is the number its sheet states, and nobody can tell from a number which way is better, so its name to a screen reader is that sheet's own sentence, and how the last one went */
+    const pane = five.slice(five.indexOf("function Pane("), five.indexOf("const PaneToCome"));
+    expect(pane).toMatch(/<b className="fig" data-size="s">\{row\.value \?\? "\\u00a0"\}<\/b>/);
+    expect(pane).toMatch(/aria-label=\{`\$\{row\.name\}\. \$\{row\.says \?\? `\$\{WHAT_IT_IS\[row\.key\]\}\.`\}\$\{row\.band \? ` \$\{BAND_WORD\[row\.band\]\}` : ""\}`\}/);
   });
 });
 

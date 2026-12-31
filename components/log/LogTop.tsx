@@ -7,10 +7,12 @@ import { Line } from "@/components/press/Line";
 import { still } from "@/components/press/still";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { haptic } from "@/lib/haptics";
-import type { Caption } from "@/lib/log";
+import type { Caption, LineScale } from "@/lib/log";
 
-/** One recording on the line: a third to the whole of its height, and whether it was won, where it is a game. */
-export interface Bar { id: string; h: number; won?: boolean }
+/** One recording on the line: a third to the whole of its height, whether it was won, where it is a game, and whether it stands over the one before it. */
+export interface Bar { id: string; h: number; won?: boolean; up?: boolean }
+/** What a mark on the line means, said once under it: the dashes are their usual score, green went up (or was won), and their best is gold. */
+export interface Meant { mark: "usual" | "good" | "gold"; says: string; /** the figure it stands at, for somebody who cannot see where the dashes are */ at?: number }
 /** What is said of the one that is chosen: its number, its day and what it was for, and what else there is to say of it. */
 export interface Told {
   number: string;
@@ -34,23 +36,30 @@ const FEW = 5;
 let stood = false;
 
 /**
- * The top of the Log: a number, and under it the line of it all, a bar a recording, each as
- * tall as its number. It is in one ink. The bar the number is about is dark, the rest are the
- * same ink at rest, and their best is gold, which is the only colour in it. A dot is one nobody
- * has made yet. (On the games' side the ones they won are green, and the number is about all of
- * them, so none is dark until it is chosen.)
+ * The top of the Log, in its booth (DESIGN.md, sections 3 and 5): a score, and under it the line
+ * of it all as an instrument, a bar a recording, each as tall as its score. Its inks are the
+ * booth's own and none of them is orange, because all of it is read. A bar is the booth's ink at
+ * rest and at full strength where it is the one the number is about; one that stands over the
+ * one before it has a green cap, which is what went up; and their best is gold, in both themes.
+ * A dot is one nobody has made yet. (On the games' side the ones they won are green, and the
+ * number is about all of them, so none is at full strength until it is chosen.)
  *
- * A thumb on the line has the line, and the page under it stays where it is. The dark goes with
- * it, the number rolls to that recording's, and its day and what it was for stand under that.
- * Let go, and it stays, and the list under it goes on from there; where they are now stands
+ * It has a scale (`scale`, lib/log.ts): three hairlines at round scores with their figures at the
+ * right, their usual score as a line of dashes, the first and the last day under the floor
+ * (`ends`), and under those what each mark means, said once (`meant`). The judges could not say
+ * what its colours meant when nothing did.
+ *
+ * A thumb on the line has the line, and the page under it stays where it is. The full strength
+ * goes with it, the number rolls to that recording's, and its day and what it was for stand under
+ * that. Let go, and it stays, and the list under it goes on from there; where they are now stands
  * across from it, and pressing either number runs along the line to now.
  *
- * It is the same object as one recording's own line (components/press/Line.tsx), so it has no
- * axis and no legend, and its bars stand on a floor: it is a climb, and not a voice.
+ * Its bars are the same object as one recording's own line (components/press/Line.tsx), and they
+ * stand on a floor: it is a climb, and not a voice.
  *
  * With no `line` it is still being read: a row of dots, and the bars stand up out of those.
  */
-export function LogTop({ number, caption, back, line, said, tell, chosen = null, onChoose, look = "log-top" }: {
+export function LogTop({ number, caption, back, line, said, tell, chosen = null, onChoose, scale = null, ends = null, meant = NOTHING_MEANT, look = "log-top" }: {
   /** What stands there while nobody touches it; null until it is known. */
   number: string | null;
   caption: Caption | null;
@@ -65,6 +74,12 @@ export function LogTop({ number, caption, back, line, said, tell, chosen = null,
   chosen?: string | null;
   /** It was let go of, on this one, or it is back at now. */
   onChoose?: (id: string | null) => void;
+  /** What the bars are read against: round scores, and their usual one. The games' bars are not scores, and have none. */
+  scale?: LineScale | null;
+  /** The day of the first bar and of the last, under the floor: "5 Dec", "30 Dec". With one bar there is only the first. */
+  ends?: readonly [string, string | null] | null;
+  /** What the marks mean, under the line. */
+  meant?: readonly Meant[];
   look?: string;
 }) {
   const bars = line?.bars ?? NONE;
@@ -200,14 +215,21 @@ export function LogTop({ number, caption, back, line, said, tell, chosen = null,
   const picked = past ? null : told;
   const shown = told ? told.number : number;
   const here = on < 0 ? now ?? n - 1 : on;
-  const hues = useMemo(() => new Map(bars.flatMap((b, i) => (b.won ? [[i, "var(--good)"] as const] : []))), [bars]);
-  const heights = useMemo(() => bars.map((b) => b.h), [bars]);
   const best = line?.best ?? null;
+  /* a game that was won is green, all of it */
+  const hues = useMemo(() => new Map(bars.flatMap((b, i) => (b.won ? [[i, "var(--good-ink)"] as const] : []))), [bars]);
+  /*
+   * One that stands over the one before it has a green cap, which is what went up: it is still ink, as every recording
+   * is. Written straight to the page, as which one is at full strength is: the line is the kit's, and has no word for
+   * it. Their best is gold whether it went up or not.
+   */
+  useEffect(() => { if (row.current) [...row.current.children].forEach((el, k) => el.toggleAttribute("data-higher", !!bars[k]?.up && k !== best)); }, [bars, best, up]);
+  const heights = useMemo(() => bars.map((b) => b.h), [bars]);
   const drawn = useMemo(() => <Line ref={row} stands bars={heights} to={up} slots={places} hues={hues} best={best} dot="var(--bar-wide)" height="100%" />, [heights, up, places, hues, best]);
 
   return (
     /* with only a few of them the line is no taller than it is wide, on a window that has room for more */
-    <section data-look={look} className="log-top" data-few={n && n < FEW ? "" : undefined}>
+    <section data-look={look} className="log-top booth" data-dark="" data-few={n && n < FEW ? "" : undefined}>
       {shown === null ? (
         <div className="log-number"><Skeleton type="" lines={["1.8em"]} /></div>
       ) : (
@@ -218,21 +240,37 @@ export function LogTop({ number, caption, back, line, said, tell, chosen = null,
       )}
       {/* two lines of it, whatever they say, so nothing under a thumb moves as it goes along */}
       <div className="log-said">
-        {picked ? <><p>{picked.when}</p><More {...picked.more} /></> : shown === null ? <Skeleton type="" lines={["62%", "44%"]} /> : <><p>{caption?.is}</p>{caption?.news ? <p className="log-news" data-tone={caption.gold ? "gold" : undefined}>{caption.news}</p> : null}</>}
+        {picked ? <><p className="cap">{picked.when}</p><More {...picked.more} /></> : shown === null ? <Skeleton type="" lines={["62%", "44%"]} /> : <><p className="cap">{caption?.is}</p>{caption?.news ? <p className="log-news" data-tone={caption.gold ? "gold" : caption.up ? "good" : undefined}>{caption.news}</p> : null}</>}
       </div>
-      <div
-        ref={track}
-        className="log-line"
-        style={{ "--places": places, "--n": n } as CSSProperties}
-        data-no-swipe=""
-        {...(n ? { role: "slider", tabIndex: 0, "aria-label": said, "aria-valuemin": 1, "aria-valuemax": n, "aria-valuenow": here + 1, "aria-valuetext": toldAloud(tell(here)), onPointerEnter, onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp, onPointerLeave, onKeyDown } : { "aria-hidden": true })}
-      >
-        {drawn}
+      {/* the scale stands behind the bars, and its figures beside them: neither is the line's own, so a thumb on the line has only the bars */}
+      <div className="log-plot">
+        {scale && n ? (
+          <div className="log-scale" aria-hidden="true">
+            {scale.lines.map((l) => <i key={l.v} style={{ "--at": c3(l.at) } as CSSProperties}><b>{l.v}</b></i>)}
+            {scale.usual ? <i data-usual="" style={{ "--at": c3(scale.usual.at) } as CSSProperties}><b>{scale.usual.v}</b></i> : null}
+          </div>
+        ) : null}
+        <div
+          ref={track}
+          className="log-line"
+          style={{ "--places": places, "--n": n } as CSSProperties}
+          data-no-swipe=""
+          {...(n ? { role: "slider", tabIndex: 0, "aria-label": said, "aria-valuemin": 1, "aria-valuemax": n, "aria-valuenow": here + 1, "aria-valuetext": toldAloud(tell(here)), onPointerEnter, onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp, onPointerLeave, onKeyDown } : { "aria-hidden": true })}
+        >
+          {drawn}
+        </div>
       </div>
+      {/* both are there from the first frame, with nothing in them yet, so nothing under them moves when the bars come */}
+      <div className="log-ends" aria-hidden="true">{ends && n ? <><span>{ends[0]}</span>{ends[1] ? <span>{ends[1]}</span> : null}</> : null}</div>
+      <p className="log-meant" aria-hidden={meant.length && n ? undefined : true}>
+        {n ? meant.map((m) => <span key={m.mark} data-mark={m.mark}>{m.says}{m.at === undefined ? null : <span className="sr-only">, {m.at}</span>}</span>) : null}
+      </p>
     </section>
   );
 }
 const NONE: readonly Bar[] = [];
+const NOTHING_MEANT: readonly Meant[] = [];
+const c3 = (n: number) => Math.round(n * 1000) / 1000;
 
 /** What else there is to say of the one that is chosen: that it is their best, how a round of it went, that it is kept safe, or what opens it. */
 const More = ({ says, tone, onPress }: Partial<NonNullable<Told["more"]>>) =>

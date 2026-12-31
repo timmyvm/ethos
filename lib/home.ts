@@ -33,7 +33,20 @@ export function lastScore(rows: readonly { created_at: string; ethos_index: numb
   return last?.n ?? null;
 }
 
+/**
+ * Their best score, for the gold tick on the dial beside the last one: the highest there has been, of
+ * everything that has a score, once there are two of them. The Log's line has the same one in gold
+ * (lib/log.ts `bestRecording`), and a first score is not yet a best.
+ */
+export function bestScore(rows: readonly { ethos_index: number | null }[]): number | null {
+  let best: number | null = null, scored = 0;
+  for (const r of rows) if (r.ethos_index !== null) { scored += 1; if (best === null || r.ethos_index > best) best = r.ethos_index; }
+  return scored >= 2 ? best : null;
+}
+
 const many = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+/** What the figure in the days' pane is, under it: the number is over it, and is never said twice. */
+export const inARow = (run: number): string => `${run === 1 ? "day" : "days"} in a row`;
 
 /**
  * The days in a row beside his tail, for somebody who cannot see it: the stripe at its
@@ -46,16 +59,21 @@ export const daysWords = (run: number, today: boolean, held = false): string => 
 export const clock = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s)) % 60).padStart(2, "0")}`;
 
 const WEEK = ["S", "M", "T", "W", "T", "F", "S"] as const;
-/** The last seven days, oldest first, and whether a recording that counts was made on each. */
-export function weekStrip(rows: readonly { created_at: string; scorable?: boolean | null }[], now: Date): { key: string; label: string; spoken: boolean; today: boolean }[] {
+/**
+ * The last seven days, oldest first, and whether a recording that counts was made on each. `kept` are the
+ * days a run got over without one (a day off, or two recordings the day after: lib/freeze-sync.ts): such a
+ * day is `saved`, which his tail draws as a stripe that is only its gold edge, and never spoken.
+ */
+export function weekStrip(rows: readonly { created_at: string; scorable?: boolean | null }[], now: Date, kept: readonly Date[] = []): { key: string; label: string; spoken: boolean; saved: boolean; today: boolean }[] {
   const spoken = new Set(rows.filter((r) => isOnRecord(r)).map((r) => dayKey(new Date(r.created_at))));
+  const over = new Set(kept.map((d) => dayKey(d)));
   const today = dayKey(now);
   return Array.from({ length: 7 }, (_, i) => {
     const d = new Date(now);
     d.setHours(12, 0, 0, 0);
     d.setDate(d.getDate() - (6 - i));
     const key = dayKey(d);
-    return { key, label: WEEK[d.getDay()], spoken: spoken.has(key), today: key === today };
+    return { key, label: WEEK[d.getDay()], spoken: spoken.has(key), saved: !spoken.has(key) && over.has(key), today: key === today };
   });
 }
 
@@ -117,6 +135,8 @@ export const doneWords = (on: { seconds: number; groove: number } | null, { quie
   title: "That’s today done",
   line: quiet ? null : !on ? "It goes on the record once it’s sent." : `Your ${clock(on.seconds)} is groove ${on.groove} of ${PER_RECORD}.${on.groove === PER_RECORD ? " It’s gold now." : ""}`,
 });
+/** How full the record is, in the corner of what it stands in: a groove for each recording on it, of the forty five it has room for. One thing said, "12 of 45 grooves": on one line where there is room, and the count over what it counts where there is not. */
+export const fullWords = (cut: number): { count: string; what: string } => ({ count: `${cut} of ${PER_RECORD}`, what: "grooves" });
 /** For whoever said Later. "Put your name on it" is the page behind this one (app/welcome/name) and is said there and nowhere else: a good line once, and by the fourth time a sales line. So this is the fact, and what it costs, which is nothing. */
 export const signWords = (): { title: string; line: string | null } => ({ title: "The next one needs an account", line: "It’s free, and it keeps your first one too." });
 
@@ -189,8 +209,12 @@ export function waitingWords(seconds: number | null, state: WaitingState): RowWo
 }
 /** One the server heard nobody in. It is gone, and what it was about is still to say. */
 export const unheardWords = (seconds: number | null): RowWords => ({ title: seconds ? `I couldn’t hear your ${clock(seconds)}` : "I couldn’t hear that one", line: "Say it again and it counts" });
-/** The week's boss, on the first day they open Ethos in his week. What he is about is one name: a short one is never broken in two at the end of a line. */
-export const bossWords = (topic: string): RowWords => ({ title: `This week’s boss: ${topic.length > 18 ? topic : topic.replace(/ /g, "\u00a0")}`, line: "Read it, then say it from memory" });
+/** What the week's boss is, said over his topic on the key that opens him. */
+export const BOSS_IS = "This week’s boss";
+/** What he is about is one name: a short one is never broken in two at the end of a line. */
+export const bossName = (topic: string): string => (topic.length > 18 ? topic : topic.replace(/ /g, "\u00a0"));
+/** The week's boss, on the first day they open Ethos in his week: all of it in one breath, for somebody who cannot see the key. */
+export const bossWords = (topic: string): RowWords => ({ title: `${BOSS_IS}: ${bossName(topic)}`, line: "Read it, then say it from memory" });
 
 /* ------------------------------------------------------------- the shelf */
 

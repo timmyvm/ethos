@@ -12,9 +12,10 @@ import { useWarm } from "@/lib/use-warm";
 /**
  * The Log: every recording they have made (docs/duo/audit/tabs-pages.md 4.6).
  *
- * Daily is their score, the line of it all, and every recording newest first,
- * each with its own groove. Games is every game they have played and how it went.
- * The title and the switch stand still whatever is under them.
+ * Daily is their score and the line of it all in its booth, three numbers held under
+ * that, and a month of days, each practised day a key that opens its recordings. Games
+ * is every game they have played and how it went. The title and the switch are one row
+ * (app/look/log.css), and stand still whatever is under them.
  */
 export default function HistoryPage() {
   const warm = useWarm();

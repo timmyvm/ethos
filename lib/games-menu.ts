@@ -3,9 +3,10 @@
  * whether it can be played today. Pure, so the page (app/games/page.tsx) only lays the
  * words out and every state can be read here.
  *
- *  - At a key's right end there is one kind of thing: the level it is played at
- *    (lib/ladder.ts), or that it is mastered. Unknown is never said as Level 1: while
- *    the rounds are read, or when they did not load, there is nothing there.
+ *  - A key has one kind of fact: the level it is played at (lib/ladder.ts), or that it
+ *    is mastered. Unknown is never said as Level 1: while the rounds are read, or when
+ *    they did not load, there is nothing there. Once a game has a score its tile says
+ *    the best of them, and its level as a line of three (`tileStats`).
  *  - One that cannot be played today is down, and its line says when it opens, or what
  *    it wants. A free account plays one Premium game a day, in rotation (lib/games.ts
  *    `gameOfTheDay`), and so many rounds of Hostile Q&A in any 24 hours (lib/hostile.ts).
@@ -25,7 +26,7 @@ import { BOSS_DONE_LINE } from "./boss";
 import { bossVerdict } from "./result-boss";
 import { dayKey } from "./days";
 import { DAY_ROTATION, gameOfTheDay, gameOpen, type Game } from "./games";
-import { hostileAllowance } from "./hostile";
+import { HOSTILE_TAKE_ID, hostileAllowance } from "./hostile";
 import { ladderState, roundsToday, type LadderRow } from "./ladder";
 import { DAILY_GRANT } from "./metering";
 import type { PaywallAsk } from "@/components/Paywall";
@@ -46,15 +47,19 @@ export type Rounds = readonly LadderRow[] | null | "failed";
  * read one after another none can be taken for another. Demos says them, so `I` is him;
  * `He`, in the only line that has one, is whoever wants a pen sold to him. `cover` is the
  * wall of the room behind it (components/rep/sets, and the pen man's own in
- * app/globals.css): a card is its room's sleeve, so what is pressed is what they get.
+ * app/globals.css): a card is its room in small, so what is pressed is what they get.
+ * `lit` is the same wall with the lights up, which is how its tile has it in Games: in a
+ * room the lights are low, and on a white page beside an orange key that was dusty and
+ * grey (Timothy, 31 Dec, #989). A room's colour is that game's and nothing else's. Pressed,
+ * the tile goes down to `cover`, so the wall that grows out of it is the one it had.
  */
 export const MENU = {
-  qa: { name: "Interrupted", line: "I cut in. Hold your nerve", cover: "#1F4A44" },
-  hostile: { name: "Hostile Q&A", line: "Pick a side. I attack it", cover: "#6E2518" },
+  qa: { name: "Interrupted", line: "I cut in. Hold your nerve", cover: "#1F4A44", lit: "#17594F" },
+  hostile: { name: "Hostile Q&A", line: "Pick a side. I attack it", cover: "#6E2518", lit: "#7A2417" },
   /* The practice interview (lib/room-script.ts). It goes by its first line, so it is never taken for the Premium game called Interview, and nobody passes it. */
-  room: { name: "Sell me this pen", line: "He says no to everybody", cover: "#5B4D86" },
-  rush: { name: "Speed rush", line: "Finish before time runs out", cover: "#1E2A52" },
-  interview: { name: "Interview", line: "Finish while the clock is green", cover: "#465166" },
+  room: { name: "Sell me this pen", line: "He says no to everybody", cover: "#5B4D86", lit: "#5A45A0" },
+  rush: { name: "Speed rush", line: "Finish before time runs out", cover: "#1E2A52", lit: "#1B2F6E" },
+  interview: { name: "Interview", line: "Finish while the clock is green", cover: "#465166", lit: "#3F5578" },
 } as const;
 
 /** Upload is not a game, so it is a row at the foot of them, beside their scores. What a file may be is said there, before one is chosen (lib/upload.ts). */
@@ -67,8 +72,83 @@ export const GAMES_NEED_NAME = "All but the pen one need an account. It’s fre
 export const NEEDS_NAME = "Needs an account";
 /** What the boss's key is called here. "New boss" is a new manager to somebody at work, and this one is only this week's. */
 export const BOSS_HERE = "This week’s boss";
+/** The one orange key on his poster, in what pressing it does: as the boss he is him, never me. Once he is taken there is nothing left to press for, so it is paper, and how it went is behind it. */
+export const BOSS_GO = "Take him on";
+export const BOSS_WENT = "See how it went";
+
 /**
- * What is left of the day's three scores, under the page's name, for whoever counts them: it is
+ * How wide each letter of Lexend at its heaviest is, in thousandths of its size: enough of
+ * them to say how long a word is before it is drawn. What is not here is as wide as an n.
+ */
+const WIDE: Record<string, number> = Object.fromEntries("A692 B706 C691 D773 E659 F610 G778 H788 I590 J675 K742 L613 M884 N813 O805 P675 Q805 R705 S638 T661 U767 V711 W991 X713 Y662 Z694 a641 b651 c520 d633 e553 f393 g678 h653 i338 j338 k652 l328 m981 n653 o602 p651 q641 r478 s492 t405 u653 v620 w849 x626 y638 z580 –631 -472 ’292 ñ653".split(" ").map((p) => [p[0], Number(p.slice(1))]));
+WIDE[" "] = 338;
+const ADVANCE = 653;
+/** The column the poster's words have beside him, and the lines they may take, at each of the sizes they can be said in: what it is drawn at on a phone 393 wide (app/look/games.css `.boss-ask`), and everything on the poster keeps step with its width. */
+const ASK_FITS = [["l", 30, 3], ["m", 26, 3], ["s", 22, 4], ["xs", 19, 4]] as const;
+const ASK_COLUMN = 196;
+const wide = (word: string, size: number) => ([...word].reduce((sum, c) => sum + (WIDE[c] ?? ADVANCE), 0) / 1000 - 0.012 * word.length) * size;
+
+/** The few words that are longer than the column is wide at any size worth reading: where each may be turned, as a dictionary has it. */
+const TURNS: Record<string, string> = { superconductivity: "super\u00adconductivity", containerisation: "container\u00adisation", gerrymandering: "gerry\u00admandering" };
+/** What the poster says, with a place to turn in a word that is too long for it: seen only where a line ends there, as a hyphen. */
+export const askTurned = (says: string): string => says.replace(/[A-Za-z]{13,}/g, (word) => TURNS[word.toLowerCase()] ?? word);
+
+/**
+ * How big the boss's ask is said on his poster: as big as leaves its longest word whole on a
+ * line beside him, and all of it in the lines there are. Worked out from the words alone, so
+ * it is right in the first frame and on a page that is drawn before it is looked at
+ * (components/TabPictures.tsx): nothing is measured.
+ */
+export function askFit(says: string): (typeof ASK_FITS)[number][0] {
+  /* a line may turn after a space, a hyphen or a dash, and where a long word says it may: the space counted after those is only room to spare */
+  const words = says.replace(/\u00ad/g, "-").replace(/([–-])/g, "$1 ").split(/\s+/).filter(Boolean);
+  for (const [name, size, most] of ASK_FITS) {
+    const space = wide(" ", size);
+    let lines = 1, at = 0, fits = true;
+    for (const w of words) {
+      const long = wide(w, size);
+      if (long > ASK_COLUMN) { fits = false; break; }
+      if (at && at + space + long > ASK_COLUMN) { lines++; at = long; } else at += (at ? space : 0) + long;
+    }
+    if (fits && lines <= most) return name;
+  }
+  return "xs";
+}
+
+/** A line that begins with how many, as the two things it is: the figure, and the words that say what it is a figure of ("2", "scores left today"). One with no figure is all words. */
+export function figureFirst(line: string): { figure: string | null; is: string } {
+  const m = /^(\d+)\s+(.+)$/.exec(line);
+  return m ? { figure: m[1], is: m[2] } : { figure: null, is: line };
+}
+
+/** How far somebody has got with a game, for its tile: the best score a round of it had, and the level it is played at where it has levels. */
+export interface TileStats {
+  /** out of 1000 */
+  best: number;
+  /** 1 to 3, the highest that is open; null where the game has none, or they are not read */
+  level: { open: number; mastered: boolean } | null;
+}
+/** what the figure on a tile is: a score is a score wherever it is big */
+export const BEST_SCORE = "best score";
+/** the games that are played in levels (lib/ladder.ts): Hostile Q&A and the pen have none */
+const HAS_LEVELS: readonly string[] = ["qa", "rush", "interview"];
+
+/**
+ * What a tile says once its game has been played and scored: its best score, and its level.
+ * Null until then, and null while nothing is read: a tile nobody has a score on says what
+ * the game is, and a nought is never said. `rows` are every recording (the spine), which
+ * has Hostile's rounds in it; `rounds` are the three games' own, with what was measured.
+ */
+export function tileStats(gameId: string, p: { rows: readonly { lesson_id: string | null; ethos_index?: number | null }[] | null; rounds: Rounds; now: Date | null }): TileStats | null {
+  const mine = (id: string | null) => (gameId === "hostile" ? id === HOSTILE_TAKE_ID : !!id?.startsWith(`game:${gameId}:`));
+  const rounds = Array.isArray(p.rounds) ? p.rounds : null;
+  const scores = [...(p.rows ?? []), ...(rounds ?? [])].flatMap((r) => (mine(r.lesson_id) && typeof r.ethos_index === "number" ? [r.ethos_index] : []));
+  if (!scores.length) return null;
+  const at = rounds && p.now && HAS_LEVELS.includes(gameId) ? ladderState(rounds, gameId, p.now) : null;
+  return { best: Math.max(...scores), level: at && { open: at.open, mastered: at.mastered } };
+}
+/**
+ * What is left of the day's three scores, on the line of the page's name, for whoever counts them: it is
  * the one thing that changes what they are about to get, and two people found it out afterwards.
  * With all three there it changes nothing, so nothing is said; nor on Premium, nor until both
  * the plan and what has been used are known.

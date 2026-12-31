@@ -1,23 +1,28 @@
 "use client";
 
+import Link from "next/link";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Demos, type DemosPose } from "@/components/demos/Demos";
 import { comeFrom, isComing, leaveAt } from "@/components/press/carry";
-import { KeyLink } from "@/components/press/Key";
+import { Coming } from "@/components/press/Coming";
 import { inSentence, type ColdTopic } from "@/lib/cold-topics";
-import { BOSS_HERE, bossSays, type BossWeek } from "@/lib/games-menu";
+import { askFit, askTurned, BOSS_GO, BOSS_HERE, BOSS_WENT, bossSays, figureFirst, type BossWeek } from "@/lib/games-menu";
 
 /** What it was last time shows on his face: he leans on this week's from behind and means it, and once he is taken he is up on it, sat down laughing, or with his arms folded. */
 const HIS: Record<Exclude<BossWeek, null>, DemosPose> = { open: "focused", beaten: "beaten", standing: "smug", done: "neutral" };
 
 /**
- * This week's boss: the one orange thing in Games, because it is the one that
- * changes every week. It says what it asks ("Explain plate tectonics") and the
- * number to beat, and Demos leans on it from behind, as he does on the page it
- * opens. He goes down with it.
+ * This week's boss, as the poster of Games: a room in ink, what he asks in big words at its
+ * left ("Explain plate tectonics"), and him at its right, behind the front of it, with his
+ * ears over its top edge. He is on this page once, and it is here: a boss is waiting.
  *
- * Once the week's is done there is nothing left to press for, so it says how that
- * went and the orange goes. One they beat is gold until Monday. It still opens: how
+ * The front of the room holds the page's one orange key, which says what pressing it does,
+ * and beside it the score to beat, as a figure. The poster is the link, so a press anywhere
+ * on it presses that key, and the poster itself has no lip: a lip never sits in a lip. He
+ * goes down with the key.
+ *
+ * Once the week's is done there is nothing left to press for, so it says how that went and
+ * the orange goes: the key is paper. One they beat is gold until Monday. It still opens: how
  * it went is behind it, and on Premium another.
  */
 export function BossKey({ topic, week, last, premium, arrive, href = "/boss" }: {
@@ -34,25 +39,37 @@ export function BossKey({ topic, week, last, premium, arrive, href = "/boss" }: 
   /** where it leads, for somebody who has to sign before the next one (lib/games-wall.ts) */
   href?: string;
 }) {
-  const { says, fact } = bossSays(week, { asks: topic ? `Explain ${inSentence(topic.title)}` : "A new topic", last, premium });
+  const { says: plain, fact } = bossSays(week, { asks: topic ? `Explain ${inSentence(topic.title)}` : "A new topic", last, premium });
+  /* a word longer than the column beside him may turn where a dictionary turns it, so it is not said small */
+  const says = askTurned(plain);
   const done = week !== null && week !== "open";
   /* He hops off it on to the floor of the page it opens, and back on to it from there (app/boss/page.tsx): he was here all along, and does not turn up as well. */
   const him = useRef<HTMLSpanElement>(null);
   const [back] = useState(() => isComing("him"));
   const turnsUp = arrive && !back;
   useLayoutEffect(() => comeFrom("him", him.current?.querySelector<HTMLElement>(".demos") ?? null), []);
+  /* the score to beat is a figure, and it stands on the front of the room beside the key; when the next one comes is only words, under how it went */
+  const beat = fact ? figureFirst(fact) : null;
   return (
     <div className="boss-key" data-week={week ?? undefined}>
-      <span ref={him} className="boss-him" data-behind={done ? undefined : ".boss-face"} aria-hidden="true"><Demos key={turnsUp ? "arrive" : "here"} pose={HIS[week ?? "open"]} size="100%" arrive={turnsUp} /></span>
-      <KeyLink href={href} tone={week === "beaten" ? "gold" : done ? "plain" : "go"} className="boss-face" onClick={(e) => { if (href === "/boss" && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) leaveAt("him", e.currentTarget.parentElement?.querySelector(".demos")); }}>
-        <span className="pk-name w-full">
-          <span>{BOSS_HERE}</span>
-          {fact ? <span className="pk-fact">{fact}</span> : null}
+      {/* the room: one flat wall, and the light behind him drawn on it as rings */}
+      <span className="boss-wall booth" data-dark="" aria-hidden="true"><span className="booth-rings" /></span>
+      {/* in a room of ink he has the colours he has in the dark, as he has on the page it opens; on gold he has the day's */}
+      <span ref={him} className="boss-him" data-dark={week === "beaten" ? undefined : ""} data-behind={done ? undefined : ".boss-band"} aria-hidden="true"><Demos key={turnsUp ? "arrive" : "here"} pose={HIS[week ?? "open"]} size="100%" arrive={turnsUp} /></span>
+      <Link href={href} className="boss-face" data-tone={week === "beaten" ? "gold" : done ? "plain" : "go"} data-press="row" data-haptic={done && week !== "beaten" ? "tap" : "primary"} onClick={(e) => { if (href === "/boss" && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) leaveAt("him", e.currentTarget.parentElement?.querySelector(".demos")); }}>
+        <span className="boss-says" data-dark="">
+          <span className="cap">{BOSS_HERE}</span>
+          {/* a server does not know the week, so the line keeps its place and says nothing yet */}
+          <span className="boss-ask" data-fit={askFit(says)} style={{ visibility: topic ? undefined : "hidden" }}>{says}</span>
+          {beat && !beat.figure ? <span className="pk-fact cap">{beat.is}</span> : null}
         </span>
-        {/* a server does not know the week, so the line keeps its place and says nothing yet */}
-        <span className="boss-ask" style={{ visibility: topic ? undefined : "hidden" }}>{says}</span>
-        {done ? null : <Paw />}
-      </KeyLink>
+        {/* the front of the room, a step darker under its ledge: the key is on it, and his paw is over its edge */}
+        <span className="boss-band" data-dark="">
+          {beat?.figure ? <span className="pk-fact boss-beat"><b className="fig" data-size="s">{beat.figure}</b> <span className="cap">{beat.is}</span></span> : null}
+          <span className="key boss-go" data-tone={done ? "plain" : "go"} data-press-ok="the poster round it is the link, so a press anywhere on the poster presses this key">{done ? BOSS_WENT : BOSS_GO}<Coming /></span>
+          {done ? null : <Paw />}
+        </span>
+      </Link>
     </div>
   );
 }

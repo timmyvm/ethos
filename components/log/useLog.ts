@@ -18,12 +18,14 @@ import { forgetProfile, heldMark, restoreHeld } from "@/lib/held";
 import { heldGrooves, keepGrooves } from "@/lib/kept-grooves";
 import { isOnRecord, type Said } from "@/lib/life";
 import { readable } from "@/lib/load";
-import { bestRecording, logLine, logList } from "@/lib/log";
+import { bestRecording, logLine, logList, logSum } from "@/lib/log";
 import { LANDED_EVENT, type Landing } from "@/lib/rep-outbox";
 import { useRevalidate } from "@/lib/use-revalidate";
 import { useWarm } from "@/lib/use-warm";
+import { yourLine } from "@/lib/your-line";
 
 const NONE: readonly RepRow[] = [];
+const NOBODY: readonly RepSpine[] = [];
 
 export function useLog() {
   /* Never while the server's page wakes up: that was drawn without any of it, and the two have to agree. */
@@ -102,6 +104,9 @@ export function useLog() {
   const list = useMemo(() => logList<LogRep>(spine ?? [], whole, cutoff), [spine, whole, cutoff]);
   const line = useMemo(() => logLine(spine ?? []), [spine]);
   const best = useMemo(() => bestRecording(spine ?? [])?.id ?? null, [spine]);
+  /* what the line is held against, and the three numbers under it: from every recording there is, as the line is, so the page says one thing once */
+  const usual = useMemo(() => yourLine(spine ?? []), [spine]);
+  const sum = useMemo(() => (now ? logSum(spine ?? [], now) : null), [spine, now]);
   const beaten = useMemo(() => beatenBosses(spine ?? []), [spine]);
   const said = useMemo(() => new Map<string, Said>([...kept, ...whole].map((r) => [r.id, r])), [kept, whole]);
   const order = useMemo(() => new Map((spine ?? []).filter(isOnRecord).map((r, i) => [r.id, i])), [spine]);
@@ -125,7 +130,9 @@ export function useLog() {
     nowOn,
     /** the newest ninety, whole, are among what `said` has */
     whole: whole.length > 0,
-    list, line, best, beaten, said, order, held, landed,
+    /** every recording the account holds, the oldest first: the month marks all of them, whatever the plan opens */
+    every: spine ?? NOBODY,
+    list, line, best, usual, sum, beaten, said, order, held, landed,
   };
 }
 /** Never seen: there is no list before there is a clock. */

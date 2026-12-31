@@ -94,7 +94,7 @@ const end = async ({ page }) => { await scroll(page, "end"); };
 const SCENES = {
   many: {},
   foot: { then: end },
-  /* everything on it: a month's name in the bar, and day one at the end of it all */
+  /* everything on it: the whole month, and day one's key in it */
   all: { plan: premium, then: async ({ page }) => scroll(page, 520) },
   dayone: { plan: premium, then: end },
   one: { rows: [take(0)] },
@@ -122,9 +122,10 @@ const SCENES = {
   short: { rows: [take(1, short), take(0, short)] },
   none: { rows: [] },
   long: { rows: YEAR, plan: premium },
-  longlist: { rows: YEAR, plan: premium, then: async ({ page }) => { await page.waitForFunction(() => document.querySelectorAll("a.log-row").length > 300, null, { timeout: 15000 }); await scroll(page, 9000); await sleep(700); } },
+  /* a month of it, a year in: every day a key, and the way back along the months */
+  longlist: { rows: YEAR, plan: premium, then: async ({ page }) => { await page.waitForFunction(() => document.querySelectorAll("button.log-day[data-spoken]").length > 5, null, { timeout: 15000 }); await scroll(page, "end"); await sleep(700); } },
   /* opened at one of them, from a full record on Today */
-  at: { rows: YEAR, plan: premium, path: "/history?at=log-150", then: async ({ page }) => { await page.waitForFunction(() => scrollY > 900, null, { timeout: 15000 }); await sleep(500); } },
+  at: { rows: YEAR, plan: premium, path: "/history?at=log-150", then: async ({ page }) => { await page.locator("[data-look=log-day]").waitFor({ timeout: 15000 }); await sleep(500); } },
   waiting: { before: async ({ page }) => hold(page), then: held },
   offline: { before: async ({ page }) => hold(page), then: async ({ page, context }) => { await held({ page }); await context.setOffline(true); await sleep(900); } },
   /* a round of a game or of the boss is sent from here; anything else goes to the recorder, and has its wait there (lib/late-show.ts) */

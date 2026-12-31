@@ -16,7 +16,7 @@ import { dayKey } from "@/lib/days";
 import { fetchGameRounds, fetchProfile, fetchRepSpine, heldGameRounds, heldPremium, heldSpine, type RepSpine } from "@/lib/client-data";
 import { expectDraw, markDrawn } from "@/lib/first-draw";
 import { askedIdsFrom, drawFresh, gameById, gameOfTheDay, GAMES, needsPremium, type Game } from "@/lib/games";
-import { bossWeek, dayState, GAMES_NEED_NAME, hostileKey, lessonIdsNewestFirst, levelFact, MENU, NEEDS_NAME, NEEDS_NET, premiumAsk, premiumKey, scoresLine, UPLOAD_ROW, type BossWeek, type Fact, type Rounds } from "@/lib/games-menu";
+import { BEST_SCORE, bossWeek, dayState, figureFirst, GAMES_NEED_NAME, hostileKey, lessonIdsNewestFirst, levelFact, MENU, NEEDS_NAME, NEEDS_NET, premiumAsk, premiumKey, scoresLine, tileStats, UPLOAD_ROW, type BossWeek, type Fact, type Rounds } from "@/lib/games-menu";
 import { wallAt } from "@/lib/games-wall";
 import { forgetProfile, restoreHeld } from "@/lib/held";
 import { ladderState } from "@/lib/ladder";
@@ -33,13 +33,17 @@ import { useRevalidate } from "@/lib/use-revalidate";
 import { useWarm } from "@/lib/use-warm";
 
 /**
- * Games: a column of big keys, each one game. The week's boss first, bigger than
- * the rest and the only orange one; then the rest, each the sleeve of the room it is
- * played in, all of one height and one distance; and flat under them, because neither
- * is one, a file of their own and their scores. What each says is lib/games-menu.ts.
+ * Games: the rooms, with the week's boss as their poster. He is first, in a room of ink
+ * with the page's one orange key on the front of it; then the games, each a tile that is
+ * its own room in small, two side by side, in that game's colour from edge to edge; and
+ * flat under them, because neither is one, a file of their own and their scores. What each
+ * says is lib/games-menu.ts, and how it looks app/look/games.css.
  *
- *  - Under the page's name is what is left of the day's scores, once one is gone: a
- *    game takes one, and nobody should find that out from the one that has none.
+ *  - On the line of the page's name is what is left of the day's scores, once one is gone:
+ *    a game takes one, and nobody should find that out from the one that has none.
+ *  - A tile says what its game is until somebody has a score on it, and then the best of
+ *    those and its level. They stand two to a row, and one that would be alone on its row
+ *    lies across both: the last of them, which is the one that is shut where one is.
  *  - Nothing is guessed. The week and the day are the device's, read after
  *    mount; a level is said once it is known, and the keys never move for it. A
  *    press that lands before then waits for it, and the key stays down: a player
@@ -64,8 +68,8 @@ import { useWarm } from "@/lib/use-warm";
 const SEEN_KEY = "ethos.practice.bossSeen";
 /** A press that opened nothing (the network went as it was pressed) lets its key up again. */
 const GIVE_UP_MS = 6000;
-/** A game's name, its cover and what is on it, which is the thing in its room. What it says today is said where it is drawn. */
-const sleeve = (id: keyof typeof MENU) => ({ title: MENU[id].name, cover: MENU[id].cover, picture: cover[id] });
+/** A game's name, its cover and what is on it, which is its room in small. What it says today is said where it is drawn. */
+const sleeve = (id: keyof typeof MENU) => ({ title: MENU[id].name, cover: MENU[id].cover, lit: MENU[id].lit, picture: cover[id], set: id });
 
 export default function GamesPage() {
   const router = useRouter();
@@ -189,17 +193,26 @@ export default function GamesPage() {
   const left = walled ? GAMES_NEED_NAME : !now ? null : scoresLine({ premium, used: scoredUsedToday({ entry: readScoredLeft(), uid: phoneAccount(), now, rows: spine && spine.map((r) => ({ created_at: r.created_at, ethos_index: r.ethos_index ?? null })) }) });
 
   const said = (f: Fact | null) => (f ? { fact: f.say, tone: f.tone } : {});
+  /** how far they have got with one, once it has a score: that stands on its tile where the line saying what it is was */
+  const got = (id: keyof typeof MENU) => { const stats = tileStats(id, { rows: spine, rounds, now }); return { stats: stats && { ...stats, is: BEST_SCORE } }; };
+  /* the day's fact, on the line of the page's name: the figure first, then what it is a figure of */
+  const fact = left ? figureFirst(left) : null;
   const roundsFailed = rounds === "failed";
-  /* its day's rounds had, it is with the others that are shut */
-  const qanda = <PictureKey {...sleeve("hostile")} line={online ? hostile.line : NEEDS_NET} href="/hostile" shut={!online || hostile.off} />;
   /** what the two Premium ones are waiting for, if they are: a plan nobody knows */
   const stuck = planFailed && premium === null;
+  /* They stand two to a row, and one that would be alone on its row lies across both: the last of them, and the one over the line that says what did not load. */
+  const split = stuck && online && !roundsFailed;
+  /* its day's rounds had, Hostile Q&A is with the others that are shut, at the end */
+  const moved = !walled && hostile.off;
+  const first = moved ? 2 : 3;
+  const rest = paid.length + (moved ? 1 : 0);
+  const across = { room: split && first % 2 === 1, last: (split ? rest : first + rest) % 2 === 1 };
+  const qanda = <PictureKey {...sleeve("hostile")} {...got("hostile")} line={online ? hostile.line : NEEDS_NET} href="/hostile" shut={!online || hostile.off} across={moved && across.last} />;
 
   return (
     <main data-page="games" className="px-4 pb-[var(--nav-clear)] pt-7">
-      <ScreenHeader title="Games" />
-      {/* in the room beside him, so nothing moves for it */}
-      {left ? <p className="games-left">{left}</p> : null}
+      {/* on the line of the page's name, which has the room for it, so nothing moves when it comes */}
+      <ScreenHeader title="Games" trailing={fact ? <p className="games-left">{fact.figure ? <><b className="fig" data-size="s">{fact.figure}</b> <span className="cap">{fact.is}</span></> : <span className="cap">{fact.is}</span>}</p> : undefined} />
 
       {/* the two halves of it on a computer (app/globals.css, the area `computer`); on a phone they are one under the other and nothing more */}
       <div className="games-boss"><BossKey topic={now ? bossCardTopic(spine, now) : null} week={week} last={lastBossIndex(spine)} premium={premium} arrive={arrive} href={wall("/boss") ?? "/boss"} /></div>
@@ -218,21 +231,24 @@ export default function GamesPage() {
           </>
         ) : (
           <>
-            <PictureKey {...sleeve("qa")} line={MENU.qa.line} {...said(levelFact(rounds, "qa", now))} busy={pressed?.id === "qa"} onClick={() => setPressed(gameById("qa"))} />
+            <PictureKey {...sleeve("qa")} {...got("qa")} line={MENU.qa.line} {...said(levelFact(rounds, "qa", now))} busy={pressed?.id === "qa"} onClick={() => setPressed(gameById("qa"))} />
             {hostile.off ? null : qanda}
           </>
         )}
-        <PictureKey {...sleeve("room")} line={MENU.room.line} href="/interview" />
-        {stuck && online && !roundsFailed ? <ErrorLine onRetry={readPlan} className="my-1">Your plan didn’t load, so these two have to wait.</ErrorLine> : null}
-        {paid.map(({ g, key }) => {
+        <PictureKey {...sleeve("room")} line={MENU.room.line} href="/interview" across={across.room} />
+        {split ? <ErrorLine onRetry={readPlan} className="my-1">Your plan didn’t load, so these two have to wait.</ErrorLine> : null}
+        {paid.map(({ g, key }, i) => {
           const id = g.id as keyof typeof MENU;
+          const wide = !moved && across.last && i === paid.length - 1;
           return walled ? (
-            <PictureKey key={g.id} {...sleeve(id)} line={MENU[id].line} href={wall(`/rep?game=${g.id}`) ?? "/rep"} />
+            <PictureKey key={g.id} {...sleeve(id)} line={MENU[id].line} href={wall(`/rep?game=${g.id}`) ?? "/rep"} across={wide} />
           ) : (
             /* which of the two is first is the day's to say, and a server does not know the day: unseen until it is known, so neither changes places under a finger */
-            <div key={g.id} style={{ visibility: now ? undefined : "hidden" }}>
+            <div key={g.id} data-across={wide ? "" : undefined} style={{ visibility: now ? undefined : "hidden" }}>
               <PictureKey
                 {...sleeve(id)}
+                across={wide}
+                {...got(id)}
                 line={!stuck ? key.line : online ? undefined : NEEDS_NET}
                 {...said(key.fact)}
                 shut={stuck || key.off}

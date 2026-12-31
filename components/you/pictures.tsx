@@ -1,33 +1,95 @@
 /**
- * What somebody has earned, each as a line mark in a circle (lib/achievements.ts names them).
- * One family: 48 grid, round caps, currentColor. The joke is in the name, so the drawing stays plain.
+ * What somebody has earned, each a mark on an ink disc (lib/achievements.ts names them).
+ * One family, made of the app's own instruments and nothing else: the line (a bar is what
+ * somebody said, a dot is what nobody has), the dial's ticks for a score, his tail's stripes
+ * for days in a row, the record's grooves for recordings, a pause. One hue each, in three
+ * flat tones of it: gold for days, scores and recordings, and the skill's own colour for a
+ * skill (`HUE`). The joke is in the name, so the drawing stays plain.
+ *
+ * A disc is the same in both themes: ink in the light, and lifted off the ground in the dark
+ * (`--booth`). One not yet earned is the same disc in the page's off with its mark in off-ink:
+ * whoever draws it says so with `--disc`, `--m`, `--m-lo` and `--m-hi` (app/look/you.css
+ * `.you-not`). Drawn with none of them it is itself, so it can stand on a record's label too
+ * (components/result/Groove.tsx).
  */
 import type { CSSProperties, ReactNode } from "react";
 
+export type MarkHue = "gold" | "pink" | "blue" | "teal";
+/** the mark, its shade, its light: the mark is the colour a skill has at the size of a dot (app/globals.css `--dot-…`), and gold is gold */
+const TONES: Record<MarkHue, readonly [string, string, string]> = {
+  gold: ["#ffb800", "#b47a00", "#ffe08a"],
+  pink: ["#ff4d90", "#c8195e", "#ffb3d0"],
+  blue: ["#3f7dff", "#2450c8", "#b3c8ff"],
+  teal: ["#19c2cf", "#0a8f99", "#9ae8ee"],
+};
+const tones = (hue: MarkHue) => ({ m: `var(--m, ${TONES[hue][0]})`, lo: `var(--m-lo, ${TONES[hue][1]})`, hi: `var(--m-hi, ${TONES[hue][2]})` });
+
 const S = ({ children }: { children: ReactNode }) => (
-  <svg viewBox="0 0 48 48" width="100%" height="100%" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <circle cx="24" cy="24" r="22.2" strokeWidth="1.5" />
+  <svg viewBox="0 0 48 48" width="100%" height="100%" fill="none" aria-hidden="true">
+    <circle cx="24" cy="24" r="24" fill="var(--disc, var(--booth, #1c1a19))" />
+    <circle cx="24" cy="24" r="23.2" stroke="var(--disc-rim, var(--booth-edge, #4a4542))" strokeWidth="1.6" />
     {children}
   </svg>
 );
-const digits = (size: number): CSSProperties => ({ font: `700 ${size}px var(--font-lexend), system-ui, sans-serif`, letterSpacing: "-0.03em" });
+const digits = (size: number): CSSProperties => ({ font: `800 ${size}px var(--font-digits), var(--font-lexend), system-ui, sans-serif` });
+const Count = ({ y, size, fill, children }: { y: number; size: number; fill: string; children: string }) => <text x="24" y={y} textAnchor="middle" fill={fill} style={digits(size)}>{children}</text>;
+
+/** A score: the dial's sweep of ticks, lit as far as the score goes, and the score in the middle of it. */
+function Dial({ score }: { score: 700 | 800 }) {
+  const { m, lo, hi } = tones("gold");
+  const n = 13, lit = Math.round((score / 1000) * n);
+  return (
+    <S>
+      {Array.from({ length: n }, (_, i) => {
+        const a = ((-120 + (i * 240) / (n - 1)) * Math.PI) / 180;
+        const at = (r: number) => `${(24 + r * Math.sin(a)).toFixed(2)} ${(25.5 - r * Math.cos(a)).toFixed(2)}`;
+        return <path key={i} d={`M${at(13.4)}L${at(i === lit - 1 ? 18.6 : 17.4)}`} stroke={i === lit - 1 ? hi : i < lit ? m : lo} strokeWidth="2.1" strokeLinecap="round" />;
+      })}
+      <Count y={30.2} size={10.5} fill={hi}>{String(score)}</Count>
+    </S>
+  );
+}
+
+/** Days in a row: his tail's gold stripes, one for each day, all the way round the count. */
+function Stripes({ days }: { days: 7 | 14 }) {
+  const { m, lo, hi } = tones("gold");
+  return (
+    <S>
+      <circle cx="24" cy="24" r="15.4" stroke={lo} strokeWidth="5.4" />
+      <circle cx="24" cy="24" r="15.4" stroke={m} strokeWidth="5.4" pathLength={days * 2} strokeDasharray="1.16 0.84" transform="rotate(-90 24 24)" />
+      <Count y={days === 7 ? 30.4 : 29.6} size={days === 7 ? 18 : 15} fill={hi}>{String(days)}</Count>
+    </S>
+  );
+}
+
+const gold = tones("gold"), pink = tones("pink"), blue = tones("blue"), teal = tones("teal");
+const bar = (x: number, top: number, foot: number, fill: string, w = 3.4) => <rect x={x} y={top} width={w} height={foot - top} rx={w / 2} fill={fill} />;
 
 export const EARNED: Record<string, ReactNode> = {
-  first: <S><path d="M16 28c0-6 3.6-10 8-10s8 4 8 10" /><path d="M18 22.5c.4-3 2.4-5 6-5s5.6 2 6 5" /><path d="M24 18v-4" /></S>,
-  minute: <S><circle cx="24" cy="24" r="10" /><path d="M24 18.5V24l4 2.5" /></S>,
-  nolike: <S><path d="M15 20h18v10H21l-5 4v-4h-1a3 3 0 0 1-3-3v-4a3 3 0 0 1 3-3z" /><path d="M18 28.5 30 19.5" /></S>,
-  between: <S><path d="M14 18h20M14 24h14M14 30h8" /><circle cx="32" cy="30" r="4.5" /></S>,
-  under3: <S><path d="M16 30c2-8 6-12 8-12s6 4 8 12" /><path d="M18 30h12" /></S>,
-  clean: <S><path d="M16 28c2.5-8 13.5-8 16 0" /><path d="M18 28h12" /><path d="M20 22.5h8" /></S>,
-  silence: <S><path d="M17 30V20h14v10" /><path d="M15 30h18" /><path d="M20 20v-3h8v3" /></S>,
-  seven: <S><text x="24" y="28.5" textAnchor="middle" fill="currentColor" stroke="none" style={digits(13)}>700</text></S>,
-  zone: <S><circle cx="24" cy="24" r="10" /><circle cx="24" cy="24" r="3.2" /><path d="M24 24 32 16" /></S>,
-  held: <S><path d="M24 16v10" /><path d="M18 30h12" /><circle cx="24" cy="16" r="2.2" /></S>,
-  week: <S><text x="24" y="28.5" textAnchor="middle" fill="currentColor" stroke="none" style={digits(15)}>7</text></S>,
-  eight: <S><text x="24" y="28.5" textAnchor="middle" fill="currentColor" stroke="none" style={digits(13)}>800</text></S>,
-  thirty: <S><rect x="15" y="16" width="18" height="16" rx="2" /><path d="M15 21h18" /><path d="M20 16v-2M28 16v-2" /></S>,
-  fortnight: <S><path d="M16 30c8 2 16-2 16-10 0-6-6-9-10-7-5 2.5-4 9 1 10" /></S>,
+  /** the first bar to stand up out of the dots */
+  first: <S>{bar(13.6, 13, 35, gold.m, 5.2)}<rect x="13.6" y="13" width="5.2" height="8" rx="2.6" fill={gold.hi} /><circle cx="26.4" cy="32.4" r="2.6" fill={gold.lo} /><circle cx="34.4" cy="32.4" r="2.6" fill={gold.lo} /></S>,
+  /** a whole minute of the line, every bar of it said */
+  minute: <S>{[[11, 8, gold.lo], [15, 15, gold.m], [19, 22, gold.hi], [23, 13, gold.m], [27, 19, gold.m], [31, 11, gold.m], [35, 6, gold.lo]].map(([x, h, fill]) => <rect key={x as number} x={(x as number) - 1.3} y={24 - (h as number) / 2} width="2.6" height={h as number} rx="1.3" fill={fill as string} />)}</S>,
+  /** the chip an um or a like is drawn as, struck out */
+  nolike: <S><rect x="10" y="17" width="28" height="14" rx="7" fill={pink.m} /><path d="M24 17h7a7 7 0 0 1 0 14h-7z" fill={pink.lo} /><path d="M12.5 33.5 35.5 14.5" stroke="var(--disc, var(--booth, #1c1a19))" strokeWidth="6.4" strokeLinecap="round" /><path d="M12.5 33.5 35.5 14.5" stroke={pink.hi} strokeWidth="3" strokeLinecap="round" /></S>,
+  /** two sentences, and the quiet between them */
+  between: <S>{bar(10.3, 19, 29, blue.lo)}{bar(15.5, 15, 33, blue.m)}<circle cx="24" cy="24" r="2.9" fill={blue.hi} />{bar(29.1, 16, 32, blue.m)}{bar(34.3, 20, 28, blue.lo)}</S>,
+  /** two, and no third */
+  under3: <S><circle cx="13" cy="24" r="4.3" fill={pink.m} /><circle cx="24" cy="24" r="4.3" fill={pink.m} /><circle cx="35" cy="24" r="3.3" stroke={pink.lo} strokeWidth="2" /><circle cx="11.8" cy="22.8" r="1.3" fill={pink.hi} /><circle cx="22.8" cy="22.8" r="1.3" fill={pink.hi} /></S>,
+  clean: <S><path d="M22 12.5Q23.6 23.4 34.5 25 23.6 26.6 22 37.5 20.4 26.6 9.5 25 20.4 23.4 22 12.5Z" fill={pink.m} /><path d="M34.5 10Q35.1 13.9 39 14.5 35.1 15.1 34.5 19 33.9 15.1 30 14.5 33.9 13.9 34.5 10Z" fill={pink.hi} /><circle cx="33.6" cy="34.6" r="1.7" fill={pink.lo} /></S>,
+  /** pauses, kept clean */
+  silence: <S><rect x="14.4" y="13" width="7.2" height="22" rx="3.6" fill={blue.m} /><rect x="26.4" y="13" width="7.2" height="22" rx="3.6" fill={blue.lo} /><rect x="16.2" y="15.4" width="1.8" height="9" rx=".9" fill={blue.hi} /></S>,
+  seven: <Dial score={700} />,
+  /** the same pace, five times over, under one line */
+  zone: <S>{[11.3, 16.8, 22.3, 27.8, 33.3].map((x, i) => <rect key={x} x={x} y="19" width="3.4" height="16" rx="1.7" fill={i % 4 ? teal.m : teal.lo} />)}<path d="M11.3 14.4h25.4" stroke={teal.hi} strokeWidth="2.2" strokeLinecap="round" /></S>,
+  /** the sign a musician reads as: hold it */
+  held: <S><path d="M11.5 27.5a12.5 12.5 0 0 1 25 0" stroke={blue.m} strokeWidth="4.4" strokeLinecap="round" /><circle cx="24" cy="27" r="3.4" fill={blue.hi} /><path d="M16 35h16" stroke={blue.lo} strokeWidth="2.6" strokeLinecap="round" /></S>,
+  week: <Stripes days={7} />,
+  eight: <Dial score={800} />,
+  /** thirty of them, cut into a record */
+  thirty: <S><circle cx="24" cy="24" r="16.6" stroke={gold.m} strokeWidth="2.4" /><circle cx="24" cy="24" r="12.8" stroke={gold.lo} strokeWidth="1.8" /><Count y={28.6} size={12.5} fill={gold.hi}>30</Count></S>,
+  fortnight: <Stripes days={14} />,
 };
 
-/** Where the ink of each begins, of its 48: the circle is centred, so a shelf of them starts at one edge. */
-export const EDGE: Record<string, number> = { first: 1.8, minute: 1.8, nolike: 1.8, between: 1.8, under3: 1.8, clean: 1.8, silence: 1.8, seven: 1.8, zone: 1.8, held: 1.8, week: 1.8, eight: 1.8, thirty: 1.8, fortnight: 1.8 };
+/** The hue of each: gold for what is counted in days, scores and recordings, and a skill's own for a skill. */
+export const HUE: Record<string, MarkHue> = { first: "gold", minute: "gold", nolike: "pink", between: "blue", under3: "pink", clean: "pink", silence: "blue", seven: "gold", zone: "teal", held: "blue", week: "gold", eight: "gold", thirty: "gold", fortnight: "gold" };

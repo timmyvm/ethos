@@ -54,14 +54,17 @@ describe("the boss says what it asks, not its clocks", () => {
     const html = (week: BossWeek, last?: number | null) => renderToStaticMarkup(createElement(BossKey, { topic: COLD_TOPICS.find((t) => t.id === "dunning-kruger")!, week, last, premium: false, arrive: false })).replace(/<svg[\s\S]*?<\/svg>/g, "");
     expect(html("open")).toContain(">This week’s boss<");
     expect(html("open")).toContain("Explain the Dunning\u2013Kruger effect");
-    /* open or unread it is the one orange key, and it says what there is to beat; done, there is nothing left to press for */
-    expect(html("open", 621)).toMatch(/data-tone="go"[\s\S]*621 to beat/);
+    /* open or unread it is the one orange key, and it says what there is to beat, as a figure and the words that say what it is; done, there is nothing left to press for */
+    expect(html("open", 621)).toMatch(/data-tone="go"[\s\S]*>621<\/b> <span class="cap">to beat</);
+    expect(html("open", 621)).toMatch(/<span class="key boss-go" data-tone="go"[^>]*>Take him on</);
     expect(html("open", null)).not.toMatch(/to beat/);
     expect(html(null, 621)).toContain('data-tone="go"');
     for (const week of ["done", "beaten", "standing"] as const) expect(html(week, 621)).not.toMatch(/Explain|to beat/);
     /* and then it is how it went that is said as big as it was asked, with him up on it as it left him. Beaten, it is gold until Monday. */
-    expect(html("beaten", 621)).toMatch(/data-pose="beaten"[\s\S]*data-tone="gold"[\s\S]*New one on Monday[\s\S]*All points covered/);
-    expect(html("standing", 621)).toMatch(/data-pose="smug"[\s\S]*data-tone="plain"[\s\S]*New one on Monday[\s\S]*Some points were missed/);
+    expect(html("beaten", 621)).toMatch(/data-pose="beaten"[\s\S]*data-tone="gold"[\s\S]*All points covered[\s\S]*New one on Monday/);
+    expect(html("standing", 621)).toMatch(/data-pose="smug"[\s\S]*data-tone="plain"[\s\S]*Some points were missed[\s\S]*New one on Monday/);
+    /* and the key on it is paper: the orange has gone with what there was to press for */
+    for (const week of ["done", "beaten", "standing"] as const) expect(html(week, 621)).toMatch(/<span class="key boss-go" data-tone="plain"[^>]*>See how it went</);
     expect(html("done", 621)).toMatch(/data-pose="neutral"[\s\S]*data-tone="plain"[\s\S]*Done this week/);
   });
 
@@ -104,7 +107,7 @@ describe("the boss says what it asks, not its clocks", () => {
     expect(minute).toMatch(/<h1 className="topic" [^>]*data-boss=\{boss \? "" : undefined\} data-long=\{long\}/);
     expect(readFileSync("app/rep/page.tsx", "utf8")).toMatch(/boss=\{!!config\.topic\}\s*long=\{config\.topic \? longTopic\(config\.topic\.title\) : undefined\}/);
     /* one rule sets it on all three, from one size at each height of phone, for a short one and for the two kinds of long */
-    expect(css).toMatch(/:is\(\.boss-title, \.topic\[data-boss\]\) \{ font: 700 var\(--size\)\/1\.22 /);
+    expect(css).toMatch(/:is\(\.boss-title, \.topic\[data-boss\]\) \{ font: 800 var\(--size\)\/1\.22 /);
     const sizes = (who: RegExp) => [...css.matchAll(who)].map((m) => Number(m[1]));
     const [here, there] = [sizes(/:is\(\.boss-head, \.boss-title\)(?:, \.topic\[data-boss\]:not\(\[data-long\]\))? \{ --size: (\d+)px; \}/g), sizes(/\.topic\[data-boss\]:not\(\[data-long\]\) \{ --size: (\d+)px; \}/g)];
     expect(here).toEqual([30, 28, 23]);

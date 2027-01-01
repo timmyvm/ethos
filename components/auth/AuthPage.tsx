@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type AnimationEvent, type FormEvent, type ReactNode } from "react";
-import { RecordBooth, type Theirs } from "@/components/auth/Made";
+import { RecordBooth } from "@/components/auth/Made";
+import type { Theirs } from "@/components/auth/theirs";
 import { Sentences } from "@/components/auth/Sentences";
 import { Flow, FlowBar } from "@/components/press/Flow";
 import { useKeyboardUp } from "@/lib/keyboard-up";

@@ -6,7 +6,7 @@ import { NewPasswordField, PASSWORD_HELP, passwordWants } from "@/components/New
 import { AuthPage } from "@/components/auth/AuthPage";
 import { ItsYours } from "@/components/auth/ItsYours";
 import { Landed, waysOn } from "@/components/auth/Landed";
-import { useTheirs } from "@/components/auth/Made";
+import { useTheirs } from "@/components/auth/theirs";
 import { Sentences } from "@/components/auth/Sentences";
 import { Key } from "@/components/press/Key";
 import { Address } from "@/components/settings/Address";

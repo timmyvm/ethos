@@ -71,7 +71,7 @@ function Bench({ q }: { q: Query }) {
     <Flow data-room={set?.game} data-dark={set ? "" : undefined} data-live={on ? "" : undefined}>
       <Room set={set} />
       <FlowBar onClose={() => setState("ready")} label="Leave" />
-      <Topic tip={live ? "" : at.direction} tipRoom={[at.direction]} room={[asked]} cut={live ? cut : null} cutRoom={at.cutIns.length ? game.cutInLines : undefined} quiet={kept} onTalk={setTalking}>{kept ? "The question comes when you press Record" : asked}</Topic>
+      <Topic tip={live ? "" : at.direction} tipRoom={[at.direction]} room={[asked]} cut={live ? cut : null} cutRoom={at.cutIns.length ? game.cutInLines : undefined} onTalk={setTalking}>{kept ? "The question comes when you press Record" : asked}</Topic>
       <Stage bare line={row} live={live} seconds={seconds} end={cap} mark={id === "interview" ? INTERVIEW_WINDOW[0] : null} cuts={cut ? [seconds] : []} self={<span style={{ display: "block", width: 84, height: 112, borderRadius: 16, background: "#5a6472" }} />} selfShown={live && q.seen === "1"} />
       <RecordKey state={live ? "live" : "ready"} over="" onRecord={() => { setState("opening"); window.setTimeout(() => { setSeconds(first); setState("live"); }, 180); }} onStop={() => setState("gone")} />
       {live ? <UnderKey name="over">Start over</UnderKey> : <UnderKey />}

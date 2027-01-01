@@ -3,7 +3,7 @@
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
-import { tabIcon } from "@/components/press/art";
+import { tabIcon } from "@/components/press/tab-icon";
 import { isComing, isCrossing } from "@/components/press/carry";
 import { Wordmark } from "@/components/press/Wordmark";
 import { useSecondTap } from "@/components/press/second-tap";

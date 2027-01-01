@@ -56,6 +56,8 @@
 .today-seven .today-week > li { display: grid; justify-items: center; gap: var(--seven-gap, 6px); font: 600 13px/16px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); }
 .today-seven .today-week > li:has(> [data-today]) { color: var(--ink); }
 .today-seven .today-week i { width: var(--seven-w, var(--stripe-w, 14px)); height: var(--seven-h, 32px); }
+/* One that was missed is a foot high and not another colour of the same bar: in grey, or to somebody who sees no colour, gold and grey were one. */
+.today-seven .today-week:not([data-unread]) i:not([data-spoken], [data-saved], [data-today]) { height: 8px; margin-top: calc(var(--seven-h, 32px) - 8px); background: var(--unlit); }
 
 /* ------------------------------------------------------------------ the ask */
 /* the line over the topic, and at its end the last topic back: 44 to a finger, most of it over the line */
@@ -103,6 +105,8 @@
 .boss-key > .pk-cover > span > svg { top: -52%; height: 206%; }
 .boss-key > .pk-words { display: flex; flex-direction: column; justify-content: center; height: var(--boss, 56px); padding-block: 0 2px; }
 .boss-key > .pk-words > b { font: 700 17px/21px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.008em; text-wrap: balance; }
+/* measured as it is set (components/home/Row.tsx), so it has no transition, which with less motion on everything has */
+.boss-key > .pk-words, .boss-key > .pk-words > * { transition: none; }
 /* a long name steps down to stay on its line (components/home/Row.tsx): three lines were on the key's top and on its lip */
 .boss-key > .pk-words[data-step="1"] > b { font-size: 15.500px; }
 .boss-key > .pk-words[data-step="2"] > b { font-size: 14px; line-height: 20px; }
@@ -183,9 +187,11 @@
 /* There is no topic to give three lines to, so the panes have the room it does not use: the numbers are new, and they are what
    the page they come home to is about. What the panes gain (`--more`) the words give up, so the record does not move by a
    pixel. The figure and its dial are bigger for it, and the week has the letter of each day under its stripe, as it has
-   where there is no number. Only in a phone's column: on a computer the panes have their room on any day. */
+   where there is no number. Only in a phone's column: on a computer the panes have their room on any day.
+   Its four parts are named: a rule after :has() that reaches anything has the whole page worked out again at every press, on
+   every screen there is (lib/css-has.test.ts, which reads every one of these files). */
 @media (max-width: 1079.98px) {
-  .today:has(.rc[data-deck="done"]) > * { --more: 44px; --topic: 58px; }
+  .today:has(.rc[data-deck="done"]) > :is(.today-top, .today-ask, .rc-deck, .today-foot) { --more: 44px; --topic: 58px; }
   .today:has(.rc[data-deck="done"]) > .today-top { height: calc(var(--pane) + var(--more)); --fig: 52px; --dial: 84px; --pane-y: 12px; --stripe-h: 32px; --days: block; --days-room: 22px; }
   @container (max-height: 700px) { .today:has(.rc[data-deck="done"]) > .today-top { --fig: 44px; --dial: 72px; --pane-y: 10px; --cap-top: 2px; --stripe-w: 12px; --stripe-h: 26px; --days-room: 21px; } }
   @container (max-height: 610px) { .today:has(.rc[data-deck="done"]) > .today-top { --dial: 68px; --pane-y: 9px; --stripe-h: 24px; } }
@@ -193,9 +199,9 @@
   @container (max-height: 526px) or (max-width: 350px) { .today:has(.rc[data-deck="done"]) > .today-top { --fig: 36px; --dial: 60px; --pane-y: 9px; --stripe-w: 10px; --stripe-h: 22px; --days: none; --days-room: 0px; } }
 }
 /* the narrowest has less of a topic's room to give (app/globals.css), and the smallest phone there is less again: a line of two lines still has 16 over it there */
-@media (max-width: 350px) { .today:has(.rc[data-deck="done"]) > * { --more: 30px; --topic: 60px; } }
+@media (max-width: 350px) { .today:has(.rc[data-deck="done"]) > :is(.today-top, .today-ask, .rc-deck, .today-foot) { --more: 30px; --topic: 60px; } }
 @container (max-width: 350px) and (max-height: 526px) {
-  .today:has(.rc[data-deck="done"]) > * { --more: 22px; --topic: 56px; }
+  .today:has(.rc[data-deck="done"]) > :is(.today-top, .today-ask, .rc-deck, .today-foot) { --more: 22px; --topic: 56px; }
   .today:has(.rc[data-deck="done"]) > .today-top { --fig: 34px; --dial: 50px; --stripe-h: 14px; --ring-w: 2px; --week-set: flex-start; --week-gap: 6px; }
   /* and the week is under its number again, where the pane now has the room, whatever the number is */
   .today:has(.rc[data-deck="done"]) .today-days > .today-week { position: static; display: flex; width: 100%; }

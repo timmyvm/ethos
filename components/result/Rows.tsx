@@ -97,7 +97,7 @@ function One({ row, bars, open, onOpen }: { row: Folds; bars: boolean; open: boo
         <span data-row-name="">{name}</span>
         {count === null ? null : <b style={{ "--num": INK[ink] } as CSSProperties}>{count}{mark ? <small><span aria-hidden="true">/</span><span className="sr-only"> out of </span>100</small> : null}</b>}
         {band && !(share && band === "okay") ? <span data-band-word="">{BAND_WORD[band]}</span> : null}
-        {share ? <span className="num-share" style={{ "--got": share.got / MOST, "--can": share.of / MOST, "--bar": ink === "ink" ? "var(--ink)" : `var(--dot-${ink})` } as CSSProperties}><i aria-hidden="true" /><span><b>{share.got}</b> of {share.of}</span></span> : null}
+        {share ? <span className="num-share" style={{ "--got": share.got / MOST, "--can": share.of / MOST, "--bar": ink === "ink" ? "var(--ink)" : `var(--dot-${ink})` } as CSSProperties}><i aria-hidden="true" /><span><b>{share.got}</b> of {share.of}<span className="sr-only"> points</span></span></span> : null}
         <Disclosure open={open} />
       </button>
       <div id={id} className="folds" data-open={open ? "" : undefined} inert={!open}><div><div className="num-inside pane" data-hue={ink === "ink" ? undefined : ink}>{row.inside}</div></div></div>

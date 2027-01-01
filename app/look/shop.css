@@ -71,8 +71,8 @@
    Each thing is a key with its lip: the thing itself, big, on the paper of the key, and what it costs at its foot. */
 .tiles { flex: none; }
 .tiles > .tile { align-items: stretch; justify-content: flex-start; gap: 0; height: 124px; min-height: 0; padding: 0; border-radius: 16px; }
-/* where the keyboard is: inside the key, so the shelf's edge never cuts it */
-.tiles > .tile:focus-visible { outline-offset: -3px; }
+/* where the keyboard is: inside the key, so the shelf's edge never cuts it, and inside the ring of the one that is chosen, which is where it always is */
+.tiles > .tile:focus-visible { outline-offset: -9px; }
 /* The one that is on is still up: the same paper with 3 of ink round it, and never another height (DESIGN.md, section 1.4). A shelf of twelve is not one of two. It goes down under a finger as any key does. */
 .tiles > .tile[aria-checked="true"]:not([data-down]) { transform: none; box-shadow: 0 var(--depth) 0 var(--lip); }
 /* What is theirs is gold, as what is earned is: its paper, its lip, and the tick where its price was. The shelf gets more gold the longer they stay. */

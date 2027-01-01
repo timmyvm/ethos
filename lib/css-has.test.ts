@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 /*
@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
  * is on everybody's: every element that came or went, anywhere in the app, restyled the
  * whole page. Name what it reaches, by a class, an attribute or its tag.
  */
-const FILES = ["app/globals.css", "components/record/record.css", "components/demos/demos.css"];
+const FILES = ["app/globals.css", "components/record/record.css", "components/demos/demos.css", ...readdirSync("app/look").map((f) => `app/look/${f}`)];
 
 /** From `at`, which is an opening bracket, to the one that closes it. */
 function closes(text: string, at: number): number {

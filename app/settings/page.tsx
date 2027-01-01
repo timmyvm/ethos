@@ -2,7 +2,8 @@
 
 import { useEffect, useLayoutEffect, useState } from "react";
 import { PlanLink } from "@/components/premium/PlanLink";
-import { Figured, GOAL_ART, MinuteRings, NO_GOAL, Setting, SkillRecord, Watch } from "@/components/settings/Practice";
+import { Figured, MinuteRings, NO_GOAL, Setting, SkillRecord, Watch } from "@/components/settings/Practice";
+import { GOAL_ART } from "@/components/settings/goal-art";
 import { LinkRow, PAGE_CLASS, Section, Toggle } from "@/components/settings/Rows";
 import { Them } from "@/components/settings/Them";
 import { useReminderRings } from "@/components/settings/useReminderRings";

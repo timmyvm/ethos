@@ -1,4 +1,9 @@
-@import "tailwindcss";
+@import "tailwindcss" source(none);
+/* where a class can be written, and nowhere else: left to itself it reads every document in the repository, and sent 594 classes that only they mention to every phone */
+@source "../app";
+@source "../components";
+@source "../content";
+@source "../lib";
 
 /*
  * Ethos, in one stylesheet. DESIGN.md is the reading of it.
@@ -111,6 +116,8 @@
 @media (prefers-contrast: more) {
   :root { --sleeve-line: var(--ink-3); --edge: #8c8681; --off-ink: #6f6964; --ink: #000000; --ink-2: #4b4642; --ink-3: #6f6964; --go: #b83e00; --go-lip: #7d2a00; --go-edge: #b83e00; }
   :root[data-theme="dark"], [data-dark] { --sleeve-line: var(--ink-3); --edge: #8c8681; --off-ink: #aaa49f; --ink: #ffffff; --ink-2: #d6d1cd; --ink-3: #aaa49f; --go-edge: #ff9d66; }
+  /* a booth has its own steps, said above for either theme, and they would win. Its line, and not the step it is cut from: a key in a booth can have that for its face (app/look/settings.css) */
+  .booth[data-dark] { --edge: #8c8681; }
 }
 
 /* The palette as utilities. It is all there is: Tailwind's own colours are switched off, so nothing can wear one by accident. */
@@ -807,6 +814,8 @@ body {
 /* Focus: found on any ground, and off for the tap that already told you where you are. */
 /* 3 wide in ink and 3 clear of the thing, everywhere: orange is for what is pressed, and where the keyboard is was the same drawing as where they are. */
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+/* A booth that is a key by itself has its own ink, which is light, and 3 clear of it that was white on a white page: there it is inside. */
+.booth[data-dark]:focus-visible { outline-offset: -6px; }
 .field:focus-visible { outline: none; }
 
 /* ============================================== the pieces every screen shares */
@@ -3340,11 +3349,11 @@ button.tr-disc { --depth: 4px; --face: var(--sleeve); --on-label: var(--ink); --
 /* ==== end: door ==== */
 
 /* ==== area: computer ==== */
+/* a row that has the keyboard is never behind the bar at either end, on a phone with one as on a computer */
+html:has(nav.tabs) { scroll-padding: calc(var(--safe-t) + 60px) 0 calc(var(--nav-h) + var(--safe-b) + 14px); }
 /* Wider than any phone: the app is a phone's column in the middle of it. */
 @media (min-width: 481px) {
   :root { --app: 430px; }
-  /* a row that has the keyboard is never behind the bar at either end */
-  html:has(nav.tabs) { scroll-padding: calc(var(--safe-t) + 60px) 0 calc(var(--nav-h) + var(--safe-b) + 14px); }
 }
 /* An iPad held upright. A phone's 430 stood there with 185 of nothing at either side of it, so the column is as wide as leaves it a margin, and what a phone measures by its own width is bigger with it. (A phone on its side is as wide, and has not the height for that.) */
 @media (min-width: 700px) and (max-width: 899.98px) and (min-height: 700px) {
@@ -3958,3 +3967,11 @@ a.toast[data-down] { background: var(--well); opacity: 1; }
 /* the Log's month of days is drawn in app/look/log.css */
 .log-day-takes { display: flex; flex-direction: column; }
 
+/* A theme that has two or three colours of its own and takes everybody else's off (Windows, Contrast themes). A lip, a fill and a bar are all three gone there: what is pressed has a line round it, and what is drawn with a fill keeps one. */
+@media (forced-colors: active) {
+  .key, .rec, .switch { border: 2px solid ButtonText; }
+  .today-week i, .streak-meter > i { border: 1px solid CanvasText; }
+  .switch::after, .rec > .square, .line > i[data-up], .today-week i[data-spoken], .streak-meter > i[data-day="spoken"] { forced-color-adjust: none; background: CanvasText; }
+  .switch[data-on] { forced-color-adjust: none; background: Highlight; }
+  .switch[data-on]::after { background: HighlightText; }
+}

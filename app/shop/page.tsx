@@ -23,6 +23,7 @@ import { readPrefs, writePrefs } from "@/lib/prefs";
 import { playSound } from "@/lib/sound";
 import { ALL_OF_IT, HAD_IT, ASK_FOR, SHOP, buyFailed, cameFrom, firstUp, gotWords, inShop, itemById, keyNow, lineOf, newsOf, ownedFrom, reasonFor, sellsFrom, stands, theirs, timesBought, type ShopItem } from "@/lib/shop";
 import { useOnline } from "@/lib/use-online";
+import "../look/shop.css";
 
 /** Two of them on one line where there is room, and never broken in the middle of the first. */
 const sentences = (words: string) => (words.match(/[^.]+\.?/g) ?? []).map((s) => s.trim());

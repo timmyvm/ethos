@@ -11,7 +11,7 @@ import { TermsLine } from "@/components/TermsLine";
 import { AuthPage } from "@/components/auth/AuthPage";
 import { Counting, Inbox } from "@/components/auth/Inbox";
 import { ItsYours } from "@/components/auth/ItsYours";
-import { theirsFrom, type Theirs } from "@/components/auth/Made";
+import { theirsFrom, type Theirs } from "@/components/auth/theirs";
 import { Sentences } from "@/components/auth/Sentences";
 import { Ways, WaysLine, waysWrong } from "@/components/auth/Ways";
 import { Key, KeyLink } from "@/components/press/Key";

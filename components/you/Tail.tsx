@@ -129,7 +129,10 @@ const onPhone = (w: number): Block => ({ w, out: GUTTER, whole: false });
 /** How far past the booth's right edge the bend of it goes. A phone's edge cuts a third of it off, however thick it is: cut by as much on the smallest phone, where it is half as thick, it lost the end of a short run. Where there is no edge to cut it (a computer, a phone's column in a wider window) the bend goes a gutter out of the booth, whole. */
 const pastFor = ({ out, whole }: Block, band: number) => (whole ? GUTTER : out + Math.round(band / 3));
 function blockHere(el: HTMLElement): Block {
-  const gap = Math.round(document.documentElement.clientWidth - el.getBoundingClientRect().right);
+  /* where it is laid out, and not where it is drawn: back on You by a page's own arrow the page is still 24 px to one side, and that was taken for a computer's room */
+  let right = el.offsetWidth;
+  for (let e: HTMLElement | null = el; e; e = e.offsetParent as HTMLElement | null) right += e.offsetLeft;
+  const gap = document.documentElement.clientWidth - right;
   return gap <= GUTTER + 1 ? { w: el.clientWidth, out: Math.max(0, gap), whole: false } : { w: el.clientWidth, out: 3 * GUTTER, whole: true };
 }
 const hollow = (run: TailRun) => run.all.flatMap((d, i) => (d.how === "spoke" ? [] : [i]));

@@ -143,6 +143,8 @@ function tileOf(cover: Element): Tile | null {
     is.append(copy);
     things.set(el.getAttribute("data-lands")!, { at, is });
   }
+  /* pressed while its room was still shutting: what is on it was hidden for that, and these are not */
+  for (const it of [rest, ...[...things.values()].map((t) => t.is)]) it.style.visibility = "";
   return { round: [css.borderTopLeftRadius, css.borderTopRightRadius, css.borderBottomRightRadius, css.borderBottomLeftRadius].map((r) => parseFloat(r) || 0), things, rest: { at: all, is: rest } };
 }
 /** What in a room has a name on its tile as well, and where it stands. */

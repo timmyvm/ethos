@@ -5,7 +5,7 @@ import { useAppleSignIn } from "@/components/AppleButton";
 import { AuthPage, HIS } from "@/components/auth/AuthPage";
 import { Landed, waysOn } from "@/components/auth/Landed";
 import { Waiting } from "@/components/auth/Waiting";
-import { useTheirs, type Theirs } from "@/components/auth/Made";
+import { useTheirs, type Theirs } from "@/components/auth/theirs";
 import { Ways, WaysLine, waysWrong } from "@/components/auth/Ways";
 import { Demos } from "@/components/demos/Demos";
 import { KeyLink } from "@/components/press/Key";

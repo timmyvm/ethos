@@ -117,6 +117,8 @@
 .key.log-day[data-arriving] { animation: land 215ms linear backwards; }
 /* the day of the bar that was left chosen on the line: the same key, with ink round it */
 .key.log-day[data-lit] { outline: 2px solid var(--ink); outline-offset: 2px; }
+/* and with the keyboard on that very day the ring is twice as thick: one round that one lay across its date */
+.key.log-day[data-lit]:focus-visible { outline-width: 4px; }
 /* (today, before it is recorded, is the kit's own orange key with these same rules: round, 44, a lip of 3. It is the one thing on the Log that is orange, and nothing here has to say so.) */
 /* One the plan holds back: the same disc, flat, where a key that is down would be, with no ring and no lip, which is what says that it does not open. It is gold's own tint, because a day they practised is gold wherever a day is one (Today, You, his tail), and two days in three of a free month are these: in grey, a month of showing up looked like a month switched off. The day of their best is the stronger gold. A day with only what was too short to score is not one they practised, and is grey. */
 button.log-day[data-shut] { position: relative; display: grid; flex: none; place-items: center; width: var(--disc); height: var(--disc); margin: 3px 0 0; padding: 0; border: 0; border-radius: 50%; background: var(--off); color: var(--ink-2); font: 600 15px/18px var(--font-digits), var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.005em; font-variant-numeric: tabular-nums; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: manipulation; }

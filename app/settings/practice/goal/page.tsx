@@ -1,7 +1,7 @@
 "use client";
 
 import { AskedPage, useKept } from "@/components/settings/AnswerPicker";
-import { GOAL_ART } from "@/components/settings/Practice";
+import { GOAL_ART } from "@/components/settings/goal-art";
 import { Choices, type Option } from "@/components/press/Choices";
 import { GOALS } from "@/content/portfolio";
 import { isGoal, readOnboarding, writeOnboarding } from "@/lib/answers";

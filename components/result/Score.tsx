@@ -287,7 +287,7 @@ function Got({ better }: { better: NonNullable<ScoreView["better"]> }) {
   /* what is said before the numbers stands at the left by itself, so the comma it ends on is said, straight after its word, and not drawn: a line does not end on one */
   const lead = two ? /^(.*?)(,\s*)$/.exec(two[1]) : null;
   return (
-    <p className="score-fact pane" data-hue="good" data-better="" data-two={two ? "" : undefined}>
+    <p className="score-fact pane" data-hue="good" data-better="" data-two={two ? "" : undefined} data-alone={two && !two[1].trim() ? "" : undefined}>
       <span><Figures of={better.title} /></span>
       {two ? <small>{two[1].trim() ? <i data-lead="">{lead ? <>{lead[1]}<span style={{ clipPath: "inset(100%)" }}>{lead[2]}</span></> : two[1]}</i> : null}<em><b className="fig">{two[2]}</b> to <b className="fig">{two[3]}</b></em>{two[4].trim() ? <i data-unit="">{two[4]}</i> : null}</small> : <small><Figures of={better.line} /></small>}
     </p>

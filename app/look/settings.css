@@ -210,8 +210,9 @@
 /* ------------------------------------------------------------------ how it looks */
 /* app/settings/appearance. A theme is an answer with Today in it, and what Fewer moving things does is Demos under its switch: in a booth in all the room there is, and as tall as it is. */
 .looks > .segmented-option { border-radius: 16px; }
-.shows { flex: 1 1 0; min-height: 0; margin-top: 12px; container-type: size; }
-.shows-room { --at-y: calc(100% - var(--him) * 0.56); --r1: 112px; --w2: 52px; --w3: 64px; --him: min(100cqh * 0.97, 92cqw, 400px); height: 100%; overflow: hidden; }
+/* It is laid on that room and not given 100% of it: up to iOS 26 a height that a column shares out counts as not known, 100% of it is none, and the whole booth was not there. */
+.shows { position: relative; flex: 1 1 0; min-height: 0; margin-top: 12px; container-type: size; }
+.shows-room { --at-y: calc(100% - var(--him) * 0.56); --r1: 112px; --w2: 52px; --w3: 64px; --him: min(100cqh * 0.97, 92cqw, 400px); position: absolute; inset: 0; overflow: hidden; }
 .shows-him { position: absolute; bottom: 0; left: 50%; width: calc(var(--him) * 0.98); translate: -50% 4.6%; }
 /* Under 160 he is not made small enough to fit in it: its foot cuts him, clear of his mouth and the hand he waves. And where there is not the room for those he is not there. */
 @container (max-height: 159.98px) { .shows-room { --him: min(100cqh * 1.44, 170px); --at-y: 52%; } .shows-him { top: 4px; bottom: auto; width: var(--him); translate: -50% 0; } }

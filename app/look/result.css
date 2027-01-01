@@ -26,6 +26,16 @@
 .score-booth { --pad: 16px; --side: 16px; --foot: 12px; z-index: 1; background: none; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) auto; flex: 1 1 0; min-height: 0; padding: var(--pad) var(--side) var(--foot); container: score-booth / size; }
 /* how tall the line they made is, of the booth's own height: said to what is in it, because nothing in a container can measure itself */
 .score-booth > * { --tall-line: min(56px, 16cqh); }
+/* A window lower than any phone held up: one on its side, a small one with its words turned up, a laptop zoomed in. What is under
+   the booth gives nothing up, so the booth was what was left, and at 400 there was no score in it. There it is never less than
+   a score needs, and the page goes under a finger. Until the counts open it has all the room there is, for the words he goes
+   through. (On a computer the counts are beside it, and it has the height of the window.) */
+@media (max-width: 899.98px) { @container (max-height: 520px) {
+  .score { overflow-y: auto; }
+  .score-top { flex: 1 0 auto; }
+  .score-booth { flex: 1 0 200px; }
+  .score-facts { flex: none; }
+} }
 
 /* The stars, in its top corner: as big as an earned thing is, gold where one was and the booth's own grey where it was not, close
    enough to be one row, and each with a finger's room, which goes 2 over the dial's part of the booth. Beside them, what the
@@ -181,7 +191,7 @@
 .score .score-fact[data-two] em { grid-area: 1 / 2; justify-self: end; }
 .score .score-fact[data-two] [data-unit] { grid-area: 2 / 2; justify-self: end; align-self: start; }
 /* with nothing said before the numbers, what got better has both rows to itself */
-.score .score-fact[data-two]:not(:has([data-lead])) > span { grid-row: 1 / 3; align-self: center; }
+.score .score-fact[data-two][data-alone] > span { grid-row: 1 / 3; align-self: center; }
 /* said another way (an answer to what he asked for): its figures where they stand in the words */
 .score .score-fact[data-better]:not([data-two]) > small { line-height: 30px; }
 .score .score-fact[data-better]:not([data-two]) .fig { margin-inline: 1px; font-size: 24px; vertical-align: -2px; }
@@ -241,7 +251,7 @@
 
 /* ============================================================ what he heard
    components/result/Heard.tsx. What to do next time, or the phrase they said, at the top left; then the booth, which has the
-   room that is left: a line each that plays, with how long it is, and its words under it. He is not on this page. */
+   room that is left: a line each that plays, with how long it is, and its words under it. He is not on this page but where there is nothing to hear. */
 .heard { overflow-y: auto; overscroll-behavior: contain; }
 .heard > .heard-words { flex: none; margin: 0; padding: 0; overflow: visible; }
 .heard-title { font: 800 30px/34px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; text-wrap: balance; }
@@ -276,10 +286,12 @@
 /* two of them, each with its words, and the key that sends both, are all on an ordinary phone at once */
 @container (min-height: 701px) { .heard-sounds[data-two].booth { gap: 14px; padding: 14px 16px; } .heard-sounds[data-two] .play-words { margin-top: 10px; font-size: 17px; line-height: 24px; } }
 @container (max-height: 830px) { .heard-sounds[data-two].booth { gap: 10px; padding-block: 12px; } .heard-sounds[data-two] .play-words { margin-top: 8px; font-size: 16px; line-height: 23px; } }
-/* nothing to hear: he is the page, as big as it has room for, on the middle of the key */
-.heard[data-alone] > .heard-room { justify-content: center; }
-.heard[data-alone] .heard-him { width: min(220px, 78cqh); }
-.heard-booth { display: none; }
+/* Nothing to hear: the booth is his, and he is as big in it as it has room for, at its foot. He stood on the key of an empty page, and the page cut his feet off. */
+.heard[data-alone] > .heard-room { --demos-dark: #9a3e29; --demos-dark-lo: #7a2b19; justify-content: center; margin: min(20px, 2.4cqh) 0 8px; }
+.heard-booth { position: absolute; inset: 0; z-index: -1; }
+.heard-booth > .booth-rings { --at-y: calc(100% - 130px); --r1: 130px; --w2: 60px; --w3: 76px; }
+.heard[data-alone] .heard-him { width: min(300px, 84cqw, (100cqh - 40px) * 0.977); margin-bottom: 8px; translate: none; transform: none !important; }
+@container (max-height: 119.98px) { .heard[data-alone] > .heard-room > * { visibility: hidden; } }
 
 /* ========================================================= the days in a row
    components/StreakMoment.tsx, and what a guest is asked to keep (components/result/Asks.tsx). One booth, from where the score's
@@ -304,6 +316,8 @@
 @container days-booth (max-width: 320px) { .stripe-day { display: none; } }
 @container days-booth (max-height: 470px) { .days-booth[data-over] .stripe-day { display: none; } .days-booth[data-over][data-saved] > .days-said { top: calc(8px + var(--band) + min(20px, 3cqh)); } }
 @container days-booth (max-height: 540px) { .days-booth[data-saved] .days-said .tip { display: none; } }
+/* in a window lower than any phone held up it would be under 10, and behind his ears */
+@container days-booth (max-height: 300px) { .days-said .tip { display: none; } }
 /* One figure is as tall as two fifths of the booth. Two and three are as wide as the room they have, and a quarter of it tall. */
 .days-booth { --count: min(41cqh, 88cqw); }
 .days-booth[data-places="2"] { --count: min(30cqh, 47cqw); }
@@ -316,12 +330,13 @@
 .streak-unit { margin-top: min(12px, 2cqh); font-size: min(30px, 6.4cqh); line-height: 1.18; }
 .days-said .tip { margin-top: min(10px, 1.6cqh); font-size: min(17px, 3.8cqh, 5.5cqw); line-height: 1.4; text-wrap: balance; }
 /* What the day paid, once: beside him, in the bend of his tail and standing over it, as things and not as words with a speck before them. */
-.days-beside { position: absolute; z-index: 1; right: calc(var(--band) + 3px); display: grid; justify-items: center; align-content: end; gap: min(12px, 2cqh); padding-bottom: min(28px, 4.6cqh); pointer-events: none; }
-.days-paid { display: grid; justify-items: center; gap: 3px; font: 700 15px/19px var(--font-lexend), system-ui, sans-serif; white-space: nowrap; }
+.days-beside { position: absolute; z-index: 1; right: calc(var(--band) + 3px); display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: end; gap: min(12px, 2cqh); padding-bottom: min(28px, 4.6cqh); pointer-events: none; }
+/* One with more to say turns: on one line, "3 coins for coming back" lay across his tail and went off the edge of the phone. */
+.days-paid { display: grid; justify-items: center; gap: 3px; font: 700 15px/19px var(--font-lexend), system-ui, sans-serif; text-align: center; text-wrap: balance; }
 .days-paid > span { width: min(34px, 5.4cqh); aspect-ratio: 1; }
 /* two of them have no room to stand over one another beside him where he is small: each lies down there */
 .days-beside[data-low]:has(> :nth-child(2)) { justify-items: start; gap: 5px; }
-.days-beside[data-low] > .days-paid:not(:only-child) { display: flex; align-items: center; gap: 6px; }
+.days-beside[data-low] > .days-paid:not(:only-child) { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .days-beside[data-low] > .days-paid:not(:only-child) > span { width: 22px; }
 /* on a day that was saved, what saved it is the title. It turns early: the end of his tail, or the name of the day, is up beside it */
 .days-said > * > .topic { max-width: 58cqw; margin-bottom: min(16px, 2.6cqh); font-size: min(28px, 5.6cqh); line-height: 1.24; }
@@ -620,11 +635,10 @@
   .heard-sounds .play-line > .line { --dot: calc((100cqw - 456px) * 0.0115) !important; }
   .heard-sounds .play-name { font-size: 19px; line-height: 26px; }
   .heard-sounds .play-words, .heard-sounds[data-two] .play-words { font-size: 20px; line-height: 30px; }
-  /* and where there is nothing to hear the booth is his, as it is on every page that is words, him and a key: he is not on that key here, so he does not go down with it */
-  .heard[data-alone] > .heard-room { --demos-dark: #9a3e29; --demos-dark-lo: #7a2b19; grid-area: 1 / 2 / 3 / 3; z-index: 0; margin: 0; }
-  .heard-booth { display: block; position: absolute; inset: 0; z-index: -1; }
+  /* and where there is nothing to hear the booth is his, as it is on every page that is words, him and a key */
+  .heard[data-alone] > .heard-room { grid-area: 1 / 2 / 3 / 3; z-index: 0; margin: 0; }
   .heard-booth > .booth-rings { --at-y: calc(100% - 210px); --r1: 210px; --w2: 96px; --w3: 124px; }
-  .heard[data-alone] .heard-him { width: min(440px, 84cqw, (100cqh - 64px) * 0.977); margin-bottom: 8px; translate: none; transform: none !important; }
+  .heard[data-alone] .heard-him { width: min(440px, 84cqw, (100cqh - 64px) * 0.977); }
 
   /* ---- the days in a row, and what a guest is asked to keep: the count is on the page, over the key, as big as anything in the app is, and the booth is his, with his tail up the side of it and back over his head (components/StreakMoment.tsx measures which of the two it is) */
   .flow:has(> .days-booth) { --page-ink: var(--ink); --page-ink-2: var(--ink-2); --page-ink-3: var(--ink-3); --page-unlit: var(--unlit); --page-gold: var(--gold-ink); --page-blue: var(--blue-ink); }

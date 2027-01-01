@@ -270,3 +270,24 @@ describe("the record a groove is cut into, and Today’s", () => {
     for (const rule of [/\.flow:has\(> \.over-record\) \{ padding-bottom: calc\(var\(--nav-h\) \+ var\(--safe-b\)\); \}/, /\.today \.rc-deck, \.over-record \+ \.rc-deck \{/]) expect(css).toMatch(rule);
   });
 });
+
+/* Four that were filmed on 31 Dec (the last reading of the branch), each in one hand's reach on an ordinary day. */
+describe("what is taken along, and what is left", () => {
+  const src = (file: string) => readFileSync(file, "utf8");
+  it("a booth taken away on its way hands on where its ink has got to, and not where it set out from: Stop with no signal hopped", () => {
+    expect(src("components/rep/Room.tsx")).toMatch(/at: new DOMRect\(h\.at\.left \+ by\("left"\), h\.at\.top \+ by\("top"\), h\.at\.width - by\("left"\) - by\("right"\), h\.at\.height - by\("top"\) - by\("bottom"\)\)/);
+  });
+  it("a tile pressed again while its room is still shutting goes with what is on it", () => {
+    expect(src("components/press/carry.ts")).toContain('for (const it of [rest, ...[...things.values()].map((t) => t.is)]) it.style.visibility = "";');
+  });
+  it("his tail on You is laid out by where the booth stands, whatever the page is on its way from", () => {
+    const tail = src("components/you/Tail.tsx"), here = tail.slice(tail.indexOf("function blockHere"), tail.indexOf("const hollow"));
+    expect(here).toMatch(/right \+= e\.offsetLeft;/);
+    expect(here).not.toMatch(/getBoundingClientRect/);
+  });
+  it("a phrase that is skipped takes its light off the row, which is the next one's as well", () => {
+    const first = src("app/say/test/page.tsx").split("function First({")[1];
+    expect(first).toMatch(/const lit = useRef\(-2\);/);
+    expect(first).toMatch(/if \(far === lit\.current\) return;/);
+  });
+});

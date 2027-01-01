@@ -43,7 +43,9 @@
    the row's scale. `--head` is what is over the tallest bar: the figures, which begin 16 down as the key in the other corner
    does, and that room. A shorter topic or a taller phone leaves the booth more room, and it is the clock that takes it: 72
    under three lines on most phones, and up to a quarter of the booth's width. The stage ends clear of the ring round the key. */
-.rec-booth > .stage { --clock: min(max(72px, 40cqh - 64px), 24cqw, 30cqh); --head: calc(16px + var(--clock) * 0.7 + min(36px, 12cqh)); --bars: min(176px, 100cqh - var(--head) - 10px); --base: calc(100cqh - var(--head) - var(--bars) / 2); margin-bottom: calc(var(--ring) / 2 - var(--rec-w) / 2 + 8px); }
+.rec-booth > .stage { --clock: max(30px, min(max(72px, 40cqh - 64px), 24cqw, 30cqh)); --head: calc(16px + var(--clock) * 0.7 + min(36px, 12cqh)); --bars: min(176px, 100cqh - var(--head) - 10px); --base: calc(100cqh - var(--head) - var(--bars) / 2); margin-bottom: calc(var(--ring) / 2 - var(--rec-w) / 2 + 8px); }
+/* Lower than any phone held up, the clock is what there is: never under 30, and the row and its times are not laid over it. */
+@container (max-height: 90px) { .rec-booth :is(.stage-scale, .stage-line) { display: none; } }
 /* Top left, in Lexend's own figures and not in Ethos Digits: as big as this, figures all as wide as the widest stood apart
    ("0:3 9"), and only the last of them turns each second, with nothing after it that is pushed (what was asked for is
    pinned). Before anybody talks it is that time, in ink like any figure that is a fact: that the mic is open is said by the

@@ -91,10 +91,13 @@ main[data-page="games"] > .games-boss { margin-top: 24px; }
 /* ------------------------------------------------------------------ where the first screen ends */
 /* It ends on a whole line of words (DESIGN.md, section 2). Whichever phone it is, the tabs' edge is somewhere down a tile
    (`--at`), and on a tile are three lines: its name and the two of its line. Where the edge is in one of them the poster
-   gives way until that line is over it, which is a line's height at the most, and where it is in none it gives nothing. */
+   gives way until that line is over it, which is a line's height at the most, and where it is in none it gives nothing. A short
+   phone ends in the first row of them, and any other in the second (`--row`). It is measured with Safari's bars there, `svh`, so
+   nothing moves as they come and go. */
 @media (max-width: 480px) {
   main[data-page="games"] {
-    --at: calc(100dvh - var(--nav-h) - var(--safe-t) - var(--safe-b) - 38.830vw - 197.600px - var(--more, 0px) - var(--row, 220px));
+    --row: clamp(0px, (100svh - 620px) * 999, 220px);
+    --at: calc(100svh - var(--nav-h) - var(--safe-t) - var(--safe-b) - 38.830vw - 197.600px - var(--more, 0px) - var(--row));
     --give: calc(max(0px, min(156px - var(--at), 99 * (var(--at) - 136px))) + max(0px, min(175px - var(--at), 99 * (var(--at) - 160px))) + max(0px, min(192px - var(--at), 99 * (var(--at) - 177px))));
   }
 }
@@ -102,8 +105,6 @@ main[data-page="games"] > .games-boss { margin-top: 24px; }
 @media (max-width: 368px) {
   main[data-page="games"] { --give: calc(max(0px, min(141px - var(--at), 99 * (var(--at) - 122px))) + max(0px, min(160px - var(--at), 99 * (var(--at) - 145px))) + max(0px, min(175.500px - var(--at), 99 * (var(--at) - 162px)))); }
 }
-/* a short one ends in the first row of them, and any other in the second */
-@media (max-width: 480px) and (max-height: 620px) { main[data-page="games"] { --row: 0px; } }
 
 /* ------------------------------------------------------------------ the tiles */
 /* components/press/PictureKey.tsx, as it is in Games: a room in small. Two side by side, and one that would be alone on its row lies across both (app/games/page.tsx says which). They are a part of the page: as far under the poster as a part is from the next, and nearer to a line that is about them. */
@@ -231,6 +232,10 @@ main[data-page="games"] .pk[data-cover][data-across][aria-disabled="true"] > .pk
 @media (prefers-contrast: more) { .read-clock[data-late] { color: var(--bad-ink); } }
 /* On a phone narrower than any that is sold (its text turned up as far as it goes) the most there is to read is a line or two over, and is a thumb away in here. */
 .facts { display: grid; flex: 1 1 0; grid-auto-rows: max-content; align-content: space-evenly; gap: var(--read-gap); min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: min(16px, 2cqh) 0 0; padding: 0; list-style: none; font: 400 var(--read)/var(--read-line) var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.003em; color: var(--ink); }
+/* and where it is over it begins at the top: up to iOS 18.1 what cannot be shared out is put in the middle, and half of it was over the edge, where no thumb reaches */
+.boss-reads[data-step="7"] .facts { align-content: start; }
+/* They are measured as they are set (app/boss/page.tsx `fit`), and with less motion on every change is a transition: a size read inside one is the size before it, and everybody who had asked for less was given the smallest there is. */
+.facts, .facts * { transition: none; }
 /* Each is cut by its own box, so nothing of it reaches below the list as it comes: how big they can all be is being measured then. */
 .facts > li { display: grid; grid-template-columns: calc(var(--read-n) * 0.62 + 12px) minmax(0, 1fr); overflow: hidden; text-wrap: pretty; }
 .facts > li > .fig { font-size: var(--read-n); line-height: var(--read-line); }

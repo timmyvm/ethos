@@ -1,5 +1,5 @@
 import { Landed, waysOn } from "@/components/auth/Landed";
-import type { Theirs } from "@/components/auth/Made";
+import type { Theirs } from "@/components/auth/theirs";
 import { Address } from "@/components/settings/Address";
 import type { backToApp } from "@/lib/auth";
 import { called } from "@/lib/auth-words";

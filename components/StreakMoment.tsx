@@ -116,8 +116,8 @@ function useCrest(demos: RefObject<DemosHandle | null>) {
   }, [demos]);
 }
 
-/** how much of his drawing is him, of how wide it is, and how far in from its left edge the middle of him is */
-const HIS = { tall: 430 / 420, middle: 208 / 420, left: 4 } as const;
+/** how much of his drawing is him, of how wide it is; how far in from its left edge the middle of him is, and his cheek, with nothing of him past it */
+const HIS = { tall: 430 / 420, middle: 208 / 420, cheek: 0.86, left: 4 } as const;
 type Named = readonly { at: number; says: string }[];
 const COMES = { after: 200, ms: 640 } as const;
 const NONE = { hollow: [] as readonly number[], named: [] as Named };
@@ -181,7 +181,7 @@ export function DaysBooth({ stripes, of = stripes, hollow = NONE.hollow, named =
       </div>
       {/* it is only read, and his tail goes up beside it: a finger on that is not on this. Where it stands on the page there is no bend of his tail beside it, and what the day paid is said under the rest. */}
       <div ref={said} className="days-said">{children}{beside && room.beside ? <div className="days-paid-by">{beside}</div> : null}</div>
-      {beside && !room.beside ? <div ref={paid} className="days-beside" data-low={room.low ? "" : undefined} style={{ left: HIS.left + size, bottom: INSET + band }}>{beside}</div> : null}
+      {beside && !room.beside ? <div ref={paid} className="days-beside" data-low={room.low ? "" : undefined} style={{ left: HIS.left + Math.round(size * (room.low ? 1 : HIS.cheek)), bottom: INSET + band }}>{beside}</div> : null}
       <div ref={him} className="days-him" style={{ left: HIS.left, bottom: INSET - size * (450 / 420 - HIS.tall), width: size, transformOrigin: FEET }}><Demos ref={demos} pose={pose} days={-1} size="100%" /></div>
     </div>
   );

@@ -31,7 +31,7 @@ import { SpeedVitals } from "@/components/SpeedVitals";
 import { WebAttribution } from "@/components/WebAttribution";
 import { OG_BASE, OG_IMAGE } from "@/lib/og";
 import "./globals.css";
-/* each screen's own look, after the stylesheet it stands on, in the order they are met */
+/* each screen's own look, after the stylesheet it stands on, in the order they are met. The Shop's is with the Shop (app/shop/page.tsx): nothing else wears any of it */
 import "./look/front.css";
 import "./look/today.css";
 import "./look/recorder.css";
@@ -39,7 +39,6 @@ import "./look/result.css";
 import "./look/games.css";
 import "./look/log.css";
 import "./look/you.css";
-import "./look/shop.css";
 import "./look/lessons.css";
 import "./look/say.css";
 import "./look/settings.css";

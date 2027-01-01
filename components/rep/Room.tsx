@@ -213,9 +213,13 @@ export function Booth({ on = true, rings = false, holds = false, className = "",
     watch.observe(booth);
     return () => watch.disconnect();
   }, [on]);
-  /* Where it is, as of the last time it was drawn: by the time it is taken away the words over it have gone, and it is not there any more. */
-  useLayoutEffect(() => { const el = fill.current; if (el) here.current = { at: el.getBoundingClientRect(), clock: clockOf(el)?.getBoundingClientRect() ?? null }; });
-  useLayoutEffect(() => () => { left = here.current ? { ...here.current, of: kind.current, stood: stood.current, when: performance.now() } : null; }, []);
+  /* Where it is, as of the last time it was drawn: by the time it is taken away the words over it have gone, and it is not there any more. Its ink may still be on its way (stopped with no signal, the wait is a tenth of a second long), so that is added as it goes: how far its four edges have left. The next one set out from where this one's had, and hopped. */
+  useLayoutEffect(() => { const el = fill.current; if (el) here.current = { at: (el.parentElement ?? el).getBoundingClientRect(), clock: clockOf(el)?.getBoundingClientRect() ?? null }; });
+  useLayoutEffect(() => () => {
+    const h = here.current, ink = fill.current && getComputedStyle(fill.current);
+    const by = (edge: "top" | "right" | "bottom" | "left") => parseFloat(ink?.[edge] ?? "") || 0;
+    left = h ? { ...h, at: new DOMRect(h.at.left + by("left"), h.at.top + by("top"), h.at.width - by("left") - by("right"), h.at.height - by("top") - by("bottom")), of: kind.current, stood: stood.current, when: performance.now() } : null;
+  }, []);
   if (!on) return <>{children}</>;
   return (
     <div className={`booth ${className}`} data-dark="" {...marks}>

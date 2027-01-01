@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AuthPage, HIS } from "@/components/auth/AuthPage";
-import type { Theirs } from "@/components/auth/Made";
+import type { Theirs } from "@/components/auth/theirs";
 import { Sentences } from "@/components/auth/Sentences";
 import { Demos } from "@/components/demos/Demos";
 import { Key, KeyLink } from "@/components/press/Key";

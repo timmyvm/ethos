@@ -36,7 +36,7 @@ export interface Stands { topic: string; tips: readonly string[] }
  * When he cuts in, what he says is the topic for as long as he says it: in its place, as
  * big as it was, a word at a time. It is not a sound, because the mic is open.
  */
-export function Topic({ children, tip, news, comes = false, cut, onTalk, boss = false, long, quiet = false, stands, room = [], tipRoom = [], held = false, cutRoom = [] }: {
+export function Topic({ children, tip, news, comes = false, cut, onTalk, boss = false, long, stands, room = [], tipRoom = [], held = false, cutRoom = [] }: {
   children: string;
   tip?: string;
   /** in the line's place: what came of the last one, or what will not come of this one */
@@ -49,8 +49,6 @@ export function Topic({ children, tip, news, comes = false, cut, onTalk, boss = 
   /** the boss's, which breaks where it did on the two screens before this one, and is as big as it was there (lib/cold-topics.ts longTopic) */
   boss?: boolean;
   long?: "" | "very";
-  /** it is not the topic itself, but a word about where the topic is */
-  quiet?: boolean;
   /** everything that will stand here, before they talk and while they do */
   stands?: readonly Stands[];
   /** the same where there is one set of lines for whatever topic there is: the other topics, and the other lines */
@@ -104,7 +102,7 @@ export function Topic({ children, tip, news, comes = false, cut, onTalk, boss = 
         </div>
         {cutRoom.length ? <p className="topic invisible" aria-hidden="true"><span className="cut-room"><Room of={[...cutRoom]} /></span></p> : null}
         <div key={topic} className={topic === was.current ? undefined : "rise"}>
-          <h1 className="topic" data-boss={boss ? "" : undefined} data-long={long} data-quiet={quiet ? "" : undefined}>
+          <h1 className="topic" data-boss={boss ? "" : undefined} data-long={long}>
             <span className="keeps"><span>{topic}</span>{cut ? <span key={cut} className="cut-words" aria-hidden="true"><Bubble say={curly(cut)} bare mute told from={60} onTalk={onTalk} style={{ font: "inherit", letterSpacing: "inherit" }} /></span> : null}</span>
           </h1>
           {news ? <div className="tip rise" style={UNDER}>{news}</div> : line ? <p className="tip" style={UNDER}>{inWhole(line)}</p> : null}

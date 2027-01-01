@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { Demos, type DemosPose } from "@/components/demos/Demos";
 import { AuthPage, HIS } from "@/components/auth/AuthPage";
-import type { Theirs } from "@/components/auth/Made";
+import type { Theirs } from "@/components/auth/theirs";
 import { KeyLink } from "@/components/press/Key";
 
 interface To { href: string; label: string }

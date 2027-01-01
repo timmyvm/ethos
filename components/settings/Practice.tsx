@@ -9,12 +9,9 @@ import { Mini } from "@/components/record/Mini";
 import { splitHour } from "@/components/settings/Hours";
 import { Skeleton } from "@/components/ui/Skeleton";
 import type { TraitId } from "@/content/traits";
-import type { GoalId } from "@/lib/answers";
 import { skillOf } from "@/lib/life";
 import { BAND } from "@/lib/record";
 
-/** What each goal is, drawn in the line: the same on the page it is picked on (app/settings/practice/goal). */
-export const GOAL_ART: Record<GoalId, ReactNode> = { sharper: art.page, present: art.stage, feet: art.feet, anyone: art.people };
 /** And where nobody has said one it is the line with nothing said on it: a dot is what nobody has said yet (components/press/Line.tsx). */
 export const NO_GOAL = art.voice([6, 6, 6, 6, 6]);
 

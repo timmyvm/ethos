@@ -331,6 +331,7 @@ for (const theme of ["light", "dark"]) {
   const next = new URL(page.url()).searchParams.get("next");
   await page.locator("#email").fill("new@example.com");
   await page.locator('input[type="password"]').first().fill("correct horse 42");
+  await sleep(420);
   await page.getByRole("button", { name: "Create my account", exact: true }).click();
   await page.getByRole("heading", { name: "Check your inbox" }).waitFor({ timeout: 10000 });
   await sleep(700);
@@ -363,6 +364,7 @@ for (const theme of ["light", "dark"]) {
   await settle(page);
   await page.locator("#email").fill("new@example.com");
   await page.locator('input[type="password"]').first().fill("correct horse 42");
+  await sleep(420);
   await page.getByRole("button", { name: "Create my account", exact: true }).click();
   await page.getByRole("heading", { name: "Check your inbox" }).waitFor({ timeout: 10000 });
   await sleep(500);
@@ -378,6 +380,7 @@ for (const theme of ["light", "dark"]) {
   await settle(page);
   await page.locator("#email").fill("new@example.com");
   await page.locator('input[type="password"]').first().fill("correct horse 42");
+  await sleep(420);
   await page.getByRole("button", { name: "Create my account", exact: true }).click();
   await page.getByRole("heading", { name: "Check your inbox" }).waitFor({ timeout: 10000 }).catch(() => {});
   const to = seen.redirect[0] ? new URL(seen.redirect[0]) : null;

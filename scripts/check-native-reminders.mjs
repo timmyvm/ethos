@@ -495,8 +495,8 @@ for (const theme of ["light", "dark"]) {
     const planPage = (u) => u.pathname === "/settings/plan" || (u.pathname === "/settings" && u.searchParams.has("plan"));
     await page.waitForURL((u) => planPage(u) || u.pathname === "/settings", { timeout: 45000 }).catch(() => {});
     /* the address is put right as the sheet comes up, and on a finished build that is before anybody can read it */
-    const plan = await page.getByRole("dialog", { name: /plan/i }).first().waitFor({ timeout: 8000 }).then(() => true, () => false);
-    ok("trial: a tap on its reminder opens Settings, Plan", planPage(new URL(page.url())) || plan, page.url());
+    const sheetUp = await page.getByRole("dialog", { name: /plan/i }).first().waitFor({ timeout: 8000 }).then(() => true, () => false);
+    ok("trial: a tap on its reminder opens Settings, Plan", planPage(new URL(page.url())) || sheetUp, page.url());
     ok("trial: no page errors beside the daily reminder", errors.length === 0, errors.join(" | "));
     await context.close();
   }

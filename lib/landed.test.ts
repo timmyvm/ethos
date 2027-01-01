@@ -98,6 +98,14 @@ describe("where it is said", () => {
   });
 });
 
+/* The Log became a month of days, and the strip went on looking for a row in a list: what had just landed on today's day, with its score over the line, was said a third time under it (1 Jan). */
+it("what the Log shows as it lands is not said on the strip as well: its row, its day, or its score over the line", () => {
+  const seen = readFileSync("components/OutboxRetry.tsx", "utf8").split("const inSight =")[1].split("\n});")[0];
+  expect(seen).toContain('main a[data-rep="${id}"]');
+  expect(seen).toContain("main .log-day[data-arriving]");
+  expect(seen).toContain('main .log-top[data-look="daily"] .log-wheels');
+});
+
 describe("words the support line comes up for, in a recording that lands with nobody there", () => {
   const HEAVY = "I don't know. Some days I just want to kill myself and nobody would notice.";
   const form = (recordedAt: number) => { const f = new FormData(); f.set("clientId", "k1"); f.set("lessonId", "topic:t2"); f.set("recordedAt", String(recordedAt)); return f; };

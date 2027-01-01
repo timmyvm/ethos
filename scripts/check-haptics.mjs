@@ -628,9 +628,11 @@ if (!ONLY.length) {
   const cdp = await context.newCDPSession(page);
   const touch = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y, id: 1 }] });
   const at = (await vib(page)).length;
-  await touch("touchStart", 300, 100);
+  /* on the line over the topic, which is only read: whatever can be pressed is felt as a finger comes down on it */
+  const words = await page.locator(".today-ask .tip").first().boundingBox(), y = words.y + words.height / 2;
+  await touch("touchStart", 300, y);
   for (let i = 1; i <= 10; i++) {
-    await touch("touchMove", 300 - 24 * i, 100);
+    await touch("touchMove", 300 - 24 * i, y);
     await sleep(16);
   }
   await touch("touchEnd", 0, 0);

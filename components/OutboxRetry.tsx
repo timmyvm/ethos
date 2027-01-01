@@ -113,11 +113,18 @@ const useNews = (): Landing[] => useSyncExternalStore(onNews, newsNow, noNews);
 
 /** The Log has read the list again by now, and the recording is in it. */
 const LISTED_MS = 1100;
-/** Whether one of these can be seen on the page as it is: between the bar that has the page's name and the tabs. */
+/** The bar that has the page's name. */
 const BAR = 110;
-const inSight = (of: Landing[]): boolean => of.some(({ repId }) => {
-  const r = repId ? document.querySelector(`main a[data-rep="${CSS.escape(repId)}"], main a[href^="/rep/${CSS.escape(repId)}"]`)?.getBoundingClientRect() : null;
-  return !!r && r.top > BAR && r.bottom < window.innerHeight - (document.querySelector("nav.tabs")?.clientHeight ?? 0);
+/** Between that and the tabs: all of it, or for a number any of it. */
+const shows = (el: Element | null, all = true): boolean => {
+  const r = el?.getBoundingClientRect();
+  return !!r && r.height > 0 && (all ? r.top : r.bottom) > BAR && r.bottom < window.innerHeight - (document.querySelector("nav.tabs")?.clientHeight ?? 0);
+};
+/** Whether one of these can be seen on the page as it is: in a list, as the day of the month it has just landed on, or as the score over the line, which is its own now. */
+const inSight = (of: Landing[]): boolean => of.some(({ repId, ethosIndex }) => {
+  if (!repId) return false;
+  const id = CSS.escape(repId), number = document.querySelector('main .log-top[data-look="daily"] .log-wheels');
+  return shows(document.querySelector(`main a[data-rep="${id}"], main a[href^="/rep/${id}"], main .log-day[data-arriving]`)) || (ethosIndex !== null && number?.textContent === String(ethosIndex) && shows(number, false));
 });
 
 /**

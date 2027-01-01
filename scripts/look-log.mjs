@@ -159,7 +159,7 @@ const SCENES = {
     },
     then: async ({ page }) => { await page.locator("[data-arriving]").first().waitFor({ timeout: 20000 }); await sleep(650); },
   },
-  deleted: { before: async ({ page }) => hold(page), then: async (o) => { await openHeld(o); await o.page.getByRole("button", { name: "Delete this recording" }).click(); await o.page.getByRole("button", { name: "Delete it" }).click(); await o.page.locator(".toast").waitFor(); await sleep(500); } },
+  deleted: { before: async ({ page }) => hold(page), then: async (o) => { await openHeld(o); await o.page.getByRole("button", { name: "Delete this recording" }).click(); await sleep(1200); await o.page.getByRole("button", { name: "Delete it" }).click(); await o.page.locator(".toast").waitFor(); await sleep(500); } },
   reading: { net: "slow" },
   didnt: { net: "fail" },
   /* no network: what the phone kept is all here, and says when it is from */

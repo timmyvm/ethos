@@ -30,7 +30,7 @@ const HIS: Record<Exclude<BossWeek, null>, DemosPose> = { open: "focused", beate
  * (lib/kept-count.ts): that keeps its place beside it while the recordings are read. The place
  * was kept for everybody, and the one orange key on the page jumped as it woke.
  */
-export function BossKey({ topic, week, last, premium, arrive, all = false, waits = false, href = "/boss" }: {
+export function BossKey({ topic, week, last, premium, arrive, all = false, waits = false, quiet = false, href = "/boss" }: {
   /** null until the device's clock is read: a server does not know the week */
   topic: ColdTopic | null;
   /** null while the recordings are read */
@@ -45,6 +45,8 @@ export function BossKey({ topic, week, last, premium, arrive, all = false, waits
   all?: boolean;
   /** there is a score to beat, this phone says, and it is still being read: its place is kept. Not once the read has failed: nothing is coming */
   waits?: boolean;
+  /** the support line came up in this visit (lib/account-gate.ts `resting`): it can be pressed as ever, and it does not ask to be */
+  quiet?: boolean;
   /** where it leads, for somebody who has to sign before the next one (lib/games-wall.ts) */
   href?: string;
 }) {
@@ -65,7 +67,7 @@ export function BossKey({ topic, week, last, premium, arrive, all = false, waits
       <span className="boss-wall booth" data-dark="" aria-hidden="true"><span className="booth-rings" /></span>
       {/* in a room of ink he has the colours he has in the dark, as he has on the page it opens; on gold he has the day's */}
       <span ref={him} className="boss-him" data-dark={week === "beaten" ? undefined : ""} data-behind={done ? undefined : ".boss-band"} aria-hidden="true"><Demos key={turnsUp ? "arrive" : "here"} pose={HIS[week ?? "open"]} size="100%" arrive={turnsUp} /></span>
-      <Link href={href} className="boss-face" data-tone={week === "beaten" ? "gold" : done ? "plain" : "go"} data-press="row" data-haptic={done && week !== "beaten" ? "tap" : "primary"} onClick={(e) => { if (href === "/boss" && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) leaveAt("him", e.currentTarget.parentElement?.querySelector(".demos")); }}>
+      <Link href={href} className="boss-face" data-tone={week === "beaten" ? "gold" : done || quiet ? "plain" : "go"} data-press="row" data-haptic={done && week !== "beaten" ? "tap" : "primary"} onClick={(e) => { if (href === "/boss" && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) leaveAt("him", e.currentTarget.parentElement?.querySelector(".demos")); }}>
         <span className="boss-says" data-dark="">
           <span className="cap">{BOSS_HERE}</span>
           {/* A server does not know the week, so the line keeps its place and says nothing yet. Not rows of dots: Games is there at once when it is opened cold, with nothing on it that waits (scripts/check-held.mjs holds it to that), and the phone says the week before it is first drawn. */}
@@ -76,7 +78,7 @@ export function BossKey({ topic, week, last, premium, arrive, all = false, waits
         <span className="boss-band" data-dark="">
           {/* the score to beat, as big as any figure the app holds; its place is kept while it is on its way, so the key beside it is as wide when it comes */}
           {beat?.figure ? <span className="pk-fact boss-beat"><b className="fig">{beat.figure}</b> <span className="cap">{beat.is}</span></span> : waits ? <span className="boss-beat" aria-hidden="true" /> : null}
-          <span className="key boss-go" data-tone={done ? "plain" : "go"} data-press-ok="the poster round it is the link, so a press anywhere on the poster presses this key">{done ? BOSS_WENT : BOSS_GO}<Coming /></span>
+          <span className="key boss-go" data-tone={done || quiet ? "plain" : "go"} data-press-ok="the poster round it is the link, so a press anywhere on the poster presses this key">{done ? BOSS_WENT : BOSS_GO}<Coming /></span>
           {done ? null : <Paw />}
         </span>
       </Link>

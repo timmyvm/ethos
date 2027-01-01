@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { FREE_DAYS } from "./allowance-copy";
+import { FREE_DAYS, freeFrom } from "./allowance-copy";
 import { GAMES } from "./games";
 import { DAILY_GRANT } from "./metering";
 import { FREE_GIVES, appGives, webGives, type Given } from "./paywall-gives";
@@ -80,8 +80,10 @@ describe("the app's lines", () => {
     /* ten in the free Log's own days are theirs already */
     expect(log(appGives(spineFacts(rows(Array.from({ length: 12 }, () => at(2026, 12, 15)))), NOW)).count).toBeUndefined();
   });
-  it("cut where the Log cuts: seven times 24 hours back from now", () => {
-    const edge = NOW.getTime() - FREE_DAYS * 86_400_000;
+  it("cut where the Log cuts: at the midnight seven days back, so no day is half open", () => {
+    const edge = freeFrom(NOW).getTime();
+    expect(new Date(edge).getHours()).toBe(0);
+    expect(Math.round((NOW.getTime() - edge) / 86_400_000 - 0.5)).toBe(FREE_DAYS);
     const since = (ms: number) => spineFacts(rows([new Date(ms), ...Array.from({ length: 11 }, () => at(2026, 12, 15))]));
     expect(log(appGives(since(edge + 60_000), NOW)).count).toBeUndefined();
     expect(log(appGives(since(edge - 60_000), NOW)).count).toBe("12 recordings");

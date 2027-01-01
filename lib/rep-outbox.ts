@@ -15,7 +15,7 @@
  * product's floor is the old behavior, never a crash.
  */
 
-import { markScored } from "./account-gate";
+import { letRest, lineUpSince, markScored } from "./account-gate";
 import { AI_CONSENT_STATUS, aiConsentHere, askAiConsent, deviceConsentHeaders, isAiConsentRefusal, waitsForYes } from "./ai-consent";
 import { STREAM_TYPE, readAnalyze, type AnalyzeEvent } from "./analyze-stream";
 import { parseEnvelope } from "./envelope";
@@ -23,6 +23,7 @@ import { forgetRecordings } from "./held";
 import { phoneToken, phoneUser } from "./phone-session";
 import { openStore } from "./store";
 import { supabaseBrowser } from "./supabase-browser";
+import { needsSupport } from "./support-line";
 
 export interface OutboxRep {
   /** Client-generated: `<timestamp>-<lessonId>-<random>`. */
@@ -192,6 +193,8 @@ export interface Landing {
   dropped?: boolean;
   /** Let go because no speech was heard in it. */
   unheard?: boolean;
+  /** Its words sound like somebody thinking of harming themselves, and nobody was there when they came back: the support line comes up wherever this is said, before it is (components/OutboxRetry.tsx). In memory and nowhere else (#562). */
+  heavy?: boolean;
   at: number;
 }
 
@@ -217,7 +220,7 @@ function spokenAt(form: FormData): number | null {
 }
 
 function announce(name: string, landing: Landing): void {
-  landings = [...landings.filter((l) => Date.now() - l.at < LANDING_KEEP_MS), landing].slice(-3);
+  landings = [...landings.filter((l) => l.heavy || Date.now() - l.at < LANDING_KEEP_MS), landing].slice(-3);
   try {
     if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
       window.dispatchEvent(new CustomEvent(name, { detail: landing }));
@@ -229,9 +232,13 @@ function announce(name: string, landing: Landing): void {
 
 /** A held take landed: the toast says so once, on the screen the person is on or the next Today or Log. */
 export function reportLanded(form: FormData, data: unknown): void {
-  const body = (data ?? {}) as { repId?: unknown; ethosIndex?: unknown; metrics?: { wordCount?: unknown } | null };
+  const body = (data ?? {}) as { repId?: unknown; ethosIndex?: unknown; transcript?: unknown; metrics?: { wordCount?: unknown } | null };
   const words = body.metrics?.wordCount;
+  /* The wait and the results read the words for this, and nobody is on either: they had left, or there was no signal. Before it is announced, so whatever reads it again finds a quiet visit. */
+  const heavy = typeof body.transcript === "string" && needsSupport(body.transcript);
+  if (heavy) letRest();
   announce(LANDED_EVENT, {
+    ...(heavy && !lineUpSince(spokenAt(form)) ? { heavy } : null),
     id: typeof form.get("clientId") === "string" ? (form.get("clientId") as string) : null,
     repId: typeof body.repId === "string" ? body.repId : null,
     lessonId: form.get("lessonId") as string | null,
@@ -261,7 +268,7 @@ export function reportDropped(form: FormData, data: unknown): void {
 
 /** Every landing not yet said (the newest last), taken: each is said once. */
 export function takeLandings(): Landing[] {
-  const fresh = landings.filter((l) => Date.now() - l.at < LANDING_KEEP_MS);
+  const fresh = landings.filter((l) => l.heavy || Date.now() - l.at < LANDING_KEEP_MS);
   landings = [];
   return fresh;
 }

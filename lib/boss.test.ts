@@ -14,7 +14,7 @@ import {
 } from "./boss";
 import * as boss from "./boss";
 import { COLD_TOPICS, inSentence, longTopic, weeklyTopic } from "./cold-topics";
-import { gamesPlayed } from "./log-games";
+import { bossWeeks, gamesPlayed } from "./log-games";
 import { recordingName } from "./log";
 import { BOSS_RULE } from "./boss-page";
 import { MENU, bossCameTo, bossFigures, bossSays, bossTakes, type BossWeek } from "./games-menu";
@@ -174,7 +174,7 @@ describe("the boss says what it asks, not its clocks", () => {
     expect(css).not.toMatch(/\.boss-title\[data-won\]/);
     expect(css).toMatch(/\.boss-den\[data-won\] \{ background: var\(--gold\); \}/);
     /* and where nobody can say how it went he is asleep on the ledge */
-    expect(first).toMatch(/unsaid \? "asleep" : taken\?\.beaten \? "beaten" : "smug"/);
+    expect(first).toMatch(/unsaid \|\| quiet \? "asleep" : won \? "beaten" : "smug"/);
   });
 
   it("has one title, the topic, and the reel turns in its place", () => {
@@ -291,14 +291,20 @@ describe("this week's take", () => {
     ethos_index,
   });
 
-  it("finds this week's take, its first scored one, for See your take", () => {
+  it("finds this week's take, its first scored one, or the one that beat him where there was another go", () => {
     expect(takeThisWeek([take(at(2026, 9, 27), 648, "last")], NOW)).toBeNull();
     expect(
       takeThisWeek(
-        [take(at(2026, 10, 3), null, "short"), take(at(2026, 10, 4), 684, "scored"), take(at(2026, 10, 5), 690, "later")],
+        [take(at(2026, 10, 3), null, "short"), take(at(2026, 10, 4), 684, "scored"), take(at(2026, 10, 5), 640, "later")],
         NOW
       )?.id
     ).toBe("scored");
+    /* another go with Premium that beats him is the week's: the topic, the points and the score under "Won on score" were the first go's, which had lost */
+    expect(takeThisWeek([take(at(2026, 10, 4), 590, "lost"), take(at(2026, 10, 5), 655, "won"), take(at(2026, 10, 6), 610, "after")], NOW)?.id).toBe("won");
+    const goes = [{ ...take(at(2026, 10, 4), 590, "lost"), lesson_id: "boss:crispr", coverage: 0.5 }, { ...take(at(2026, 10, 5), 580, "all"), lesson_id: `boss:${weeklyTopic(NOW).id === "crispr" ? "gps" : weeklyTopic(NOW).id}`, coverage: 1 }];
+    expect(takeThisWeek(goes, NOW)?.id).toBe("all");
+    expect(bossCardTopic(goes, NOW).id).toBe(goes[1].lesson_id.slice(5));
+    expect(bossWeeks(goes.map((g) => ({ ...g, id: g.id! }))).map((g) => g.id)).toEqual(["all"]);
   });
 
   /* P3 (the premium-states plan, L1-08): a take too short to score has no

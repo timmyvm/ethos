@@ -213,6 +213,11 @@ let rested = false;
 /** The support line came up for what they said, so they are asked nothing more until Ethos is next opened (lib/result-steps.ts). Here and never on the phone: nothing is kept about those words, not even that there were any (#562). */
 export const letRest = (): void => { rested = true; };
 export const resting = (): boolean => rested;
+let lineUp = -Infinity;
+/** The sheet with the line on it is on the screen (components/SupportSheet.tsx). That is enough, whatever raised it and by whichever way out they leave: it used to be the results' own Continue that said so, and by any other the tabs cheered the recording those words were in. */
+export const lineIsUp = (): void => { rested = true; lineUp = Date.now(); };
+/** It has been up since this was said, so it is not raised for the same words again. */
+export const lineUpSince = (at: number | null): boolean => at !== null && lineUp >= at;
 
 /** What the gate needs of the walk (lib/answers.ts keeps it), read as it lies: this runs on every page, and must not carry the whole answers table. */
 function walkHere(): { done: boolean; ageBand: unknown; settled: boolean } {

@@ -89,7 +89,7 @@ export function Came({ result, topic = null, best = false, beaten = false, plain
       <div className="take-top" data-came="">
         <div className="min-w-0">
           {view.stars ? <div className="stars" role="img" aria-label={`${view.stars} of 3 stars`} style={{ gap: big.kind === "stars" ? 8 : undefined, visibility: waits ? "hidden" : undefined } as CSSProperties}>{view.goals.map((g, i) => <span key={g} style={{ width: stars }}>{i < view.stars ? art.star : art.slot}</span>)}</div> : null}
-          {big.kind === "none" ? <h2 className="take-says">{curly(short ? view.under : big.title)}</h2> : big.kind === "score" ? <Dial value={plain ? null : big.value} size={148}><b className="huge" data-long={String(big.value).length > 3 ? "" : undefined}>{big.value}</b></Dial> : null}
+          {big.kind === "none" ? <h2 className="take-says">{curly(short ? view.under : big.title)}</h2> : big.kind === "score" ? <Dial value={plain || waits ? null : big.value} size={148}><b className="huge" data-long={String(big.value).length > 3 ? "" : undefined}>{big.value}</b></Dial> : null}
           {short ? null : <p className="take-under">{curly(view.under)}</p>}
           {view.earned ? <p className="take-earned" style={waits ? { visibility: "hidden" } : undefined}>{view.earned}</p> : null}
           {view.more ? <p className="take-under">{curly(view.more)}</p> : null}

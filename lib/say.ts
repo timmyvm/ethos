@@ -541,7 +541,8 @@ export function usesOf(swap: Swap, takes: readonly TakeText[]): SwapUse[] {
     if (from.has(t.id) || !(Date.parse(t.created_at) > saved)) continue;
     if (t.ethos_index === null && t.capped !== true) continue;
     const times = timesIn(t.transcript, swap.better, swap.said);
-    if (times === 0) continue;
+    /* nor is anything counted, or quoted back as a good way to have said it, out of words the support line comes up for (asked last: it is the slow one, and every phrase goes through every recording) */
+    if (times === 0 || needsSupport(t.transcript)) continue;
     let at: number | null = null;
     if (t.words !== undefined) {
       const hit = phraseAt(t.words, swap.better, swap.said);

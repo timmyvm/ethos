@@ -117,8 +117,8 @@ function row(key: SinceKey, from: number | null, to: number | null, places: numb
 
 /** The colour of the skill each is about, as You draws it; a score has none of its own. */
 export const SINCE_HUE: Record<SinceKey, string | null> = { ethos: null, fillers: "pink", wpm: "teal", pause: "blue" };
-/** What a number is a number of, as it stands under its figure. */
-export const sinceOf = (r: SinceRow): string => `${r.label[0].toLowerCase()}${r.label.slice(1)}`;
+/** What a number is a number of, as it stands under its figure. One of them is one. */
+export const sinceOf = (r: SinceRow): string => (r.key === "pause" && r.b === "1" ? "pause between sentences" : `${r.label[0].toLowerCase()}${r.label.slice(1)}`);
 /** How far it has come, as a figure, "−5.4" or "+54", and only where it is better. It is taken off the two numbers as they are drawn, so it is what anybody gets who takes one of them from the other. */
 export function sinceGain(r: SinceRow): string | null {
   if (r.better !== true) return null;

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Key, KeyLink } from "@/components/press/Key";
 import { Overlay, useOverlayClose } from "@/components/ui/Overlay";
 import { SheetHead } from "@/components/ui/SheetHead";
+import { lineIsUp } from "@/lib/account-gate";
 import { SUPPORT_COPY, supportLineHere, type SupportLine } from "@/lib/support-line";
 import { curly } from "@/lib/typeset";
 
@@ -23,9 +24,11 @@ export function SupportSheet({
   back = "results",
 }: {
   onClose: () => void;
-  /** Where the sheet's own exit returns: the wait, the results, or Games. */
+  /** Where the sheet's own exit returns: the wait, the results, Games, or the page a recording landed on by itself. */
   back?: keyof typeof SUPPORT_COPY.back;
 }) {
+  /* from here to the next time Ethos is opened nothing cheers and nothing asks (lib/account-gate.ts `resting`), however they leave */
+  useEffect(lineIsUp, []);
   return (
     <Overlay label={SUPPORT_COPY.title} onClose={onClose} className="w-full max-w-[var(--app)]">
       <Line onClose={onClose} back={SUPPORT_COPY.back[back]} />

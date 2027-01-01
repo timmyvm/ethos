@@ -48,7 +48,8 @@ describe("the days", () => {
     const spine = Array.from({ length: 12 }, (_, i) => rep(11 - i));
     const opens = (premium: boolean | null) => tailRun({ spine, premium, now: NOW }).all.filter((d) => d.opens).length;
     expect([opens(true), opens(null)]).toEqual([12, 12]);
-    expect(opens(false)).toBe(7);
+    /* today and the seven days before it, whole, and day 1 */
+    expect(opens(false)).toBe(9);
   });
 });
 

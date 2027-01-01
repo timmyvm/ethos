@@ -121,7 +121,13 @@ export function Today() {
   /* ------------------------------------------------ what is on it, and what is next */
   const known = !t.reading && spine !== null && said !== null;
   const life = useMemo(() => (known ? lifeOf(spine, { focus: me.focus, weakest: said.weakest }) : null), [known, spine, said, me.focus]);
-  const grooves = useMemo(() => (life && said ? groovesOf(life.on, said.rows, life.beaten) : NOTHING), [life, said]);
+  /* A boss they beat is cut in gold. In the visit in which the support line came up one from the last day is not: it may be what those words were in, and for the rest of it that groove has the colour of its skill (lib/account-gate.ts `resting`) */
+  const cutGold = useMemo(() => {
+    if (!life || !resting()) return life?.beaten;
+    const since = Date.now() - 86_400_000, lately = new Set((spine ?? []).filter((r) => Date.parse(r.created_at) > since).map((r) => r.id));
+    return new Set([...life.beaten].filter((id) => !lately.has(id)));
+  }, [life, spine]);
+  const grooves = useMemo(() => (life && said ? groovesOf(life.on, said.rows, cutGold) : NOTHING), [life, said, cutGold]);
   /* how many there are, where that is all the phone can say of them */
   const count = known || t.counted === null ? null : onRecord(t.counted);
   const unread = known ? null : (count?.cut ?? SOME);
@@ -369,7 +375,7 @@ export function Today() {
             <div className="today-days pane" aria-hidden="true"><span className="today-reads"><Skeleton type="fig" lines={[30]} /><Skeleton type="cap" lines={[84]} /></span><span className="today-week" data-unread="">{week.map((d) => <i key={d.key} {...stripe(d, false)} />)}</span></div>
           ) : (
             /* none in a row, or it could not be read: the week as it is, and no number at all. A day nobody could read is an outline, and so is every one before there is anything of theirs to read: neither is ever the drawing of a day that was missed */
-            <div className="today-seven pane"><ol className="today-week" data-unread={spine?.length ? undefined : ""} aria-label="The last seven days">{week.map((d) => <li key={d.key}><i aria-hidden="true" {...stripe(d, false)} /><span>{d.label}</span></li>)}</ol></div>
+            <div className="today-seven pane"><ol className="today-week" data-unread={spine?.length ? undefined : ""} aria-label="The last seven days">{week.map((d) => <li key={d.key}><i aria-hidden="true" {...stripe(d, false)} /><span>{d.label}</span>{spine?.length ? <span className="sr-only">{d.spoken ? ", talked" : d.saved ? ", a day off" : d.today ? ", not yet" : ", nothing"}</span> : null}</li>)}</ol></div>
           )}
         </header>
         {/* What to talk about, in the room three lines of it have, and standing on the foot of that room: so it is the booth's own heading whatever it says, and the air is over it. */}

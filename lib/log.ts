@@ -370,8 +370,10 @@ export function logSum<T extends { created_at: string; ethos_index: number | nul
   const scored = oldestFirst.filter((r) => r.ethos_index !== null);
   const last = theLast(scored), over = last.ethos_index as number, day1 = scored[0];
   /* what the gold pane holds: their best, or the best there was before the one that is over the line, the first to get that far where two did */
-  const isNew = top === last, peak = isNew ? scored.filter((r) => r !== last).reduce((a, b) => ((b.ethos_index as number) > (a.ethos_index as number) ? b : a)) : top;
-  const best = quiet || peak.ethos_index === over || (isNew && peak === day1) ? null : { score: peak.ethos_index as number, at: peak.created_at, old: isNew };
+  /* and before it is before it: a game they played since can be the higher of the others, and is no old best */
+  const isNew = top === last, before = isNew ? scored.slice(0, scored.indexOf(last)) : [];
+  const peak = !isNew ? top : before.length ? before.reduce((a, b) => ((b.ethos_index as number) > (a.ethos_index as number) ? b : a)) : null;
+  const best = quiet || !peak || peak.ethos_index === over || (isNew && peak === day1) ? null : { score: peak.ethos_index as number, at: peak.created_at, old: isNew };
   const on = oldestFirst.filter(isOnRecord);
   const first = day1.ethos_index === over || (best !== null && peak === day1) ? null : { score: day1.ethos_index as number, at: day1.created_at, dayOne: dayKey(new Date(day1.created_at)) === dayKey(new Date((on[0] ?? day1).created_at)) };
   const made = on.map((r) => new Date(r.created_at).getTime());
@@ -387,7 +389,7 @@ export function logSum<T extends { created_at: string; ethos_index: number | nul
  * green of what went up (components/log/LogTop.tsx). It is a sentence only aloud (`upSaid`), and under the most a
  * score can be, which has no room beside it.
  */
-export interface Caption { is: string; news: string | null; gold?: boolean; up?: number }
+export interface Caption { is: string; news: string | null; gold?: boolean; up?: number; /** what `up` is counted from, where that is not day 1: "28 Dec" (`scoredFrom`) */ since?: string }
 /**
  * What stands under their score, and how far they have come. Where they are further from
  * their best than from day 1, the line under it has a cliff in it that anybody can see, and
@@ -398,17 +400,25 @@ export interface Caption { is: string; news: string | null; gold?: boolean; up?:
  *
  * With `quiet` it only says what the number is: there is no news, no gold and nothing that went up
  * in the visit in which the support line came up for what they said (lib/account-gate.ts `resting`).
+ * `since` is the day their first score is of, where that was not day 1.
  */
-export function logCaption({ first, last, top }: Pick<LogLine<unknown>, "first" | "last" | "top">, quiet = false): Caption {
+export function logCaption({ first, last, top }: Pick<LogLine<unknown>, "first" | "last" | "top">, quiet = false, since: string | null = null): Caption {
+  const from = since === null ? {} : { since };
   const is = top === null ? "your first score, out of 1000" : "your last score, out of 1000";
   if (quiet) return { is, news: null };
   if (top === null) return { is, news: "This is the one to beat" };
   /* a score of four places has no room beside it for a second figure, so there how far up they are is said in the sentence, as it was */
-  if (last === top) return last <= first ? { is, news: "That’s your best", gold: true } : last > 999 ? { is, news: `Your best, ${upSaid(last - first)}`, gold: true } : { is, news: "Your best", gold: true, up: last - first };
-  return last > first && last - first >= top - last ? { is, news: null, up: last - first } : { is, news: null };
+  if (last === top) return last <= first ? { is, news: "That’s your best", gold: true } : last > 999 ? { is, news: `Your best, ${upSaid(last - first, since)}`, gold: true } : { is, news: "Your best", gold: true, up: last - first, ...from };
+  return last > first && last - first >= top - last ? { is, news: null, up: last - first, ...from } : { is, news: null };
 }
 /** How far up they are, for somebody who cannot see the figure: "up 51 since day 1". */
-export function upSaid(by: number): string { return `up ${by} since day\u00a01`; }
+export function upSaid(by: number, since: string | null = null): string { return `up ${by} since ${since ?? "day\u00a01"}`; }
+
+/** The day of their first score, where it was made on another day than their first recording: the coach does not always answer, and then "since day 1" is not what it is counted from. */
+export function scoredFrom(oldestFirst: readonly { created_at: string; ethos_index: number | null; scorable?: boolean | null }[], now: Date): string | null {
+  const one = oldestFirst.find(isOnRecord), first = oldestFirst.find((r) => r.ethos_index !== null);
+  return !one || !first || dayKey(new Date(one.created_at)) === dayKey(new Date(first.created_at)) ? null : shortDay(first.created_at, now).replace(/ /g, "\u00a0");
+}
 
 /** All of it in one line, for somebody who cannot see it. With `quiet` it does not name the best (`logCaption`). */
 export function lineSaid({ bars, of, first, last, top }: LogLine<unknown>, quiet = false): string {
@@ -449,7 +459,7 @@ export function bestRecording<T extends { created_at: string; ethos_index: numbe
 export interface Listed<T> {
   /** what is listed, the newest first */
   rows: T[];
-  /** how many the free plan's seven days hold back, and the day of the oldest of them: never day one's, and never the newest */
+  /** how many the free plan's seven days hold back, and the day of the oldest of them: never one of day one's, and never the newest */
   hidden: number;
   back: string | null;
   /** day one's, when those days would have held it back: it is listed on every plan, under the rest */
@@ -465,9 +475,10 @@ export interface Listed<T> {
  * it, so a round keeps its level and Hostile its claim, and the spine's own row
  * past them.
  *
- * Day one's is never held back. "In three months you can play day one back" is
- * said to everybody in the first run, before anybody has a plan (app/welcome),
- * and this is where it is true. Neither is the newest: somebody back after two
+ * Day one is never held back, and that is the day: all they said on it. "In three
+ * months you can play day one back" is said to everybody in the first run, before
+ * anybody has a plan (app/welcome), and this is where it is true. (Its first was
+ * the only one that opened, under a day that said it had three and was their best.) Neither is the newest: somebody back after two
  * weeks is met with the last thing they said, and not with an offer in its place.
  */
 export function logList<T extends { id: string; created_at: string; scorable?: boolean | null }>(
@@ -481,6 +492,7 @@ export function logList<T extends { id: string; created_at: string; scorable?: b
   const on = every.filter(isOnRecord);
   const dayOne = on[0] ?? null;
   const newest = on[on.length - 1];
+  const thatDay = dayOne && dayKey(new Date(dayOne.created_at));
   const rows: T[] = [];
   let first: T | null = null;
   let back: string | null = null;
@@ -489,6 +501,7 @@ export function logList<T extends { id: string; created_at: string; scorable?: b
     const r = every[i];
     if (r === newest || new Date(r.created_at).getTime() >= cutoff) rows.push(out(r));
     else if (r === dayOne) first = out(r);
+    else if (thatDay !== null && dayKey(new Date(r.created_at)) === thatDay) rows.push(out(r));
     else {
       hidden += 1;
       back = r.created_at;

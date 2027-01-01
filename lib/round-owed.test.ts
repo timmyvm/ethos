@@ -46,7 +46,7 @@ describe("the page that owes it", () => {
     expect(page).toContain("b.owed = owed; before.current = readBefore();");
   });
   it("owes nothing once the support line has come up, and he has nothing on from there: nothing is won after words like those", () => {
-    expect(page).toMatch(/if \(data\.support\) \{\n {6}startAgain\(\);\n {6}setPlain\(true\);\n {6}setSupport\(true\);/);
+    expect(page).toMatch(/if \(data\.support \|\| needsSupport\(data\.transcript\)\) \{\n {6}startAgain\(\);\n {6}setPlain\(true\);\n {6}setSupport\(true\);/);
     expect(page).toContain('const owes = (what: "stripe" | "badge") => (plain ? null : ');
     expect(page.match(/bare=\{plain\}/g)).toHaveLength(2);
     for (const f of ["Floor", "Verdict"]) {

@@ -12,14 +12,14 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { LogRep } from "@/components/log/LogList";
 import { fetchProfile, fetchRepSpine, fetchReps, heldPremium, heldReps, heldSpine, type RepRow, type RepSpine } from "@/lib/client-data";
 import { resting } from "@/lib/account-gate";
-import { FREE_DAYS } from "@/lib/allowance-copy";
+import { FREE_DAYS, freeFrom } from "@/lib/allowance-copy";
 import { beatenBosses } from "@/lib/boss-fight";
 import { limit } from "@/lib/entitlement";
 import { forgetProfile, heldMark, restoreHeld } from "@/lib/held";
 import { heldGrooves, keepGrooves } from "@/lib/kept-grooves";
 import type { Said } from "@/lib/life";
 import { readable } from "@/lib/load";
-import { bestRecording, logLine, logList, logSum } from "@/lib/log";
+import { bestRecording, logLine, logList, logSum, scoredFrom } from "@/lib/log";
 import { LANDED_EVENT, type Landing } from "@/lib/rep-outbox";
 import { useRevalidate } from "@/lib/use-revalidate";
 import { useWarm } from "@/lib/use-warm";
@@ -91,10 +91,12 @@ export function useLog() {
     void load();
     askPlan();
   }, [load, askPlan]);
+  const [quiet, setQuiet] = useState(resting);
   useEffect(() => {
     const on = (e: Event) => {
       const id = (e as CustomEvent<Landing>).detail?.repId ?? null;
       if (id) setLanded(id);
+      setQuiet(resting());
       void load();
     };
     window.addEventListener(LANDED_EVENT, on);
@@ -102,19 +104,20 @@ export function useLog() {
   }, [load]);
 
   const days = premium === false ? limit(FREE_DAYS, false) : null;
-  const cutoff = days === null || !now ? -Infinity : now.getTime() - days * 86_400_000;
+  const cutoff = days === null || !now ? -Infinity : freeFrom(now, days).getTime();
   const list = useMemo(() => logList<LogRep>(spine ?? [], whole, cutoff), [spine, whole, cutoff]);
   const line = useMemo(() => logLine(spine ?? []), [spine]);
   /*
    * The support line came up in this visit for what they said (lib/account-gate.ts), and nothing on the
    * Log is held up as won: no best, nothing gold, nothing that went up. What they made and what it scored
-   * are all there, plainly, for somebody who looks. It is read once: it cannot begin while the Log is up.
+   * are all there, plainly, for somebody who looks. It can begin while the Log is up, with a recording
+   * that lands by itself.
    */
-  const [quiet] = useState(resting);
   const best = useMemo(() => (quiet ? null : bestRecording(spine ?? [])?.id ?? null), [spine, quiet]);
   /* what the line is held against, and the numbers held under it: from every recording there is, as the line is, so the page says one thing once */
   const usual = useMemo(() => yourLine(spine ?? []), [spine]);
   const sum = useMemo(() => (now ? logSum(spine ?? [], now, quiet) : null), [spine, now, quiet]);
+  const from = useMemo(() => (now ? scoredFrom(spine ?? [], now) : null), [spine, now]);
   const beaten = useMemo(() => (quiet ? NONE_BEATEN : beatenBosses(spine ?? [])), [spine, quiet]);
   const said = useMemo(() => new Map<string, Said>([...kept, ...whole].map((r) => [r.id, r])), [kept, whole]);
 
@@ -134,6 +137,8 @@ export function useLog() {
     /** every recording the account holds, the oldest first: the month marks all of them, whatever the plan opens */
     every: spine ?? NOBODY,
     list, line, best, usual, sum, beaten, said, landed,
+    /** the day how far up they are is counted from, where that is not day 1 */
+    from,
     /** nothing on the page is praised, in this visit */
     quiet,
   };

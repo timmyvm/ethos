@@ -13,9 +13,10 @@
  *   heavy     the support line came up: the way home asks for nothing, and nothing says why
  *             on the phone; the next time Ethos opens it asks as it does everybody
  *   praise    the same, on an account with nine days behind it, where the recording is their best
- *             by far: on the Log and on You nothing is gold for it, nothing went up, no medal lands
- *             or sounds, and on the Log its score is there, plainly; and an ordinary one has all of
- *             those
+ *             by far, and which beat this week's boss this morning: on the Log and on You nothing is
+ *             gold for it, nothing went up, no medal lands or sounds, and on the Log its score is
+ *             there, plainly; Games and the boss's own page cheer nothing either, and no key there is
+ *             lit; and an ordinary one has all of those
  *   refused   the sign-in server will not give a guest a session: nothing is sent that could
  *             not be kept, the recording waits here and says so, and goes once there is one
  *   late      the answer to "have they spoken?" comes while they are talking: nobody is moved
@@ -193,6 +194,9 @@ const FINE = "One thing I would change about my school is the bell because it cu
 if (want("praise")) for (const heavy of [true, false]) {
   const is = heavy ? "after the support line" : "after an ordinary one";
   const week = [600, 637, 674, 621, 658, 605, 642, 679, 626].map((n, i) => ({ ...reps.at(-1), id: `week-${i}`, client_id: `week-${i}`, created_at: dayIso(9 - i, 9), ethos_index: n, lesson_id: "lesson:the-cold-open:1", fillers: [{ word: "um", t: 4 }, { word: "like", t: 9 }, { word: "um", t: 20 }, { word: "um", t: 31 }], filler_count: 4, stars: 2, scorable: true }));
+  /* the boss, with every one of his points, this morning; and a game from the day before */
+  week.splice(8, 0, { ...week[8], id: "game-0", client_id: "game-0", created_at: dayIso(1, 8), lesson_id: "game:qa:q1", mode: "game", ethos_index: 588 });
+  week.push({ ...week.at(-1), id: "boss-0", client_id: "boss-0", created_at: dayIso(0, 0), lesson_id: "boss:gps", mode: "boss", ethos_index: 640, coverage: 1, accuracy: { score: 90, coverage: 1 } });
   const words = heavy ? HEAVY : FINE;
   const s = await stage({ who: OLD, rows: week, row: AGED("18_24"), set: { ...walked(["old"]), "ethos.badges.seen": JSON.stringify({ uid: "old", value: [] }) }, says: () => ({ transcript: words, words: words.split(" ").map((w, i) => ({ word: w, start: i * 0.4, end: i * 0.4 + 0.3 })), ethosIndex: 905, metrics: { ...analyzeBody.metrics, stars: 3, fillerCount: 0, fillers: [], fillerCounts: {}, durationS: 62, wordCount: 120 } }) });
   /* every sound that starts, from here on */
@@ -234,6 +238,14 @@ if (want("praise")) for (const heavy of [true, false]) {
   /* and the number held there, which is this recording's as long as it is their best (app/you/page.tsx) */
   const held = await s.page.evaluate(() => [...document.querySelectorAll("[data-look=you-held] .pane")].map((e) => `${e.dataset.hue ?? "plain"} ${e.innerText.replace(/\s+/g, " ").trim()}`));
   ok(heavy ? `${is}: nor is its score held up on You as their best` : `${is}: and its score is held on You as their best, in gold`, held.some((x) => /^gold 905 best score$/.test(x)) === !heavy, held.join(" | "));
+  await tab("/games");
+  const games = await s.page.evaluate(() => ({ boss: document.querySelector(".boss-key")?.dataset.week, key: document.querySelector(".boss-face")?.dataset.tone, says: document.querySelector(".boss-ask")?.textContent, best: [...document.querySelectorAll(".games-rest .pk-best")].map((e) => e.innerText.replace(/\s+/g, " ").trim()) }));
+  if (heavy) ok(`${is}: Games holds nothing up as won: he is done, no tile has a best, and no key is lit`, games.boss === "done" && games.key === "plain" && games.best.length === 0, JSON.stringify(games));
+  else ok(`${is}: Games has him in gold, and the best of a game on its tile`, games.boss === "beaten" && games.key === "gold" && games.best.some((x) => /588/.test(x)), JSON.stringify(games));
+  await s.page.locator(".boss-face").click({ timeout: 9000 }); await s.page.waitForURL((u) => u.pathname === "/boss", { timeout: 40000 }); await sleep(1800);
+  const boss = await s.page.evaluate(() => ({ is: document.querySelector("[data-boss]")?.dataset.boss, gold: !!document.querySelector(".boss-den[data-won]"), he: document.querySelector(".boss-stands .demos")?.dataset.pose, says: document.querySelector(".boss-title")?.textContent, figs: [...document.querySelectorAll(".boss-fig")].map((e) => e.innerText.replace(/\s+/g, " ").trim()) }));
+  if (heavy) ok(`${is}: and his page says that it is done, with its figures in ink and him asleep`, !boss.gold && boss.he === "asleep" && !/covered|won/i.test(boss.says) && boss.figs.length > 0, JSON.stringify(boss));
+  else ok(`${is}: and his page is a room of gold with him beaten`, boss.gold && boss.he === "beaten", JSON.stringify(boss));
   await s.close();
 }
 

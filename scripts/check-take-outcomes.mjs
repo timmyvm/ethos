@@ -429,7 +429,7 @@ const LEG = {
   async over(at, theme) {
     const it = await start(theme); const { page, wire } = it;
     await page.click(RECORD); await page.waitForSelector(STOP, { timeout: 15000 }); await sleep(11_000);
-    const ask = async () => { await page.click('main [data-under="over"]'); await page.waitForSelector("[data-look=leave]", { timeout: 5000 }); await sleep(500); };
+    const ask = async () => { await page.click('main [data-under="over"]'); await page.waitForSelector("[data-look=leave]", { timeout: 5000 }); await sleep(1150); };
     await ask();
     const r = await sheet(page);
     ok(`${at}: it asks, and says what goes`, r.title === "Start over?" && /^Your 0:1[12] goes\.$/.test(r.line) && r.keys.join() === "Keep talking,Start over", JSON.stringify(r));
@@ -451,10 +451,14 @@ const LEG = {
   async "over-twice"(at, theme) {
     const it = await start(theme); const { page, wire } = it;
     await page.click(RECORD); await page.waitForSelector(STOP, { timeout: 15000 }); await sleep(11_000);
-    const b = await page.locator('main [data-under="over"]').boundingBox(), [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
-    await page.touchscreen.tap(x, y); await sleep(260); await page.touchscreen.tap(x, y); await sleep(1200);
-    const hears = await page.evaluate(() => window.__hears()), up = await page.locator("[data-look=leave]").count();
-    ok(`${at}: the recording is still there, whether the sheet is up or has been put away`, (await page.locator(STOP).count()) === 1 && hears.live === 1 && (await clockOf(page)) >= 11, `${up} sheet, ${JSON.stringify(hears)}, ${await clockOf(page)}`);
+    /* a slow one as well: what throws a recording away has to have been there a second before it is meant */
+    for (const gap of [260, 600]) {
+      const b = await page.locator('main [data-under="over"]').boundingBox(), [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
+      await page.touchscreen.tap(x, y); await sleep(gap); await page.touchscreen.tap(x, y); await sleep(1200);
+      const hears = await page.evaluate(() => window.__hears()), up = await page.locator("[data-look=leave]").count();
+      ok(`${at}: ${gap} ms apart, the recording is still there, whether the sheet is up or has been put away`, (await page.locator(STOP).count()) === 1 && hears.live === 1 && (await clockOf(page)) >= 11, `${up} sheet, ${JSON.stringify(hears)}, ${await clockOf(page)}`);
+      if (up) { await page.locator("[data-look=leave] .key", { hasText: "Keep talking" }).click(); await sleep(1600); }
+    }
     ok(`${at}: and nothing was sent`, wire.sends === 0, `${wire.sends} sends`);
     return it;
   },

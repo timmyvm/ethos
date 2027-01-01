@@ -278,24 +278,27 @@ const OWN: Readonly<Record<number, string>> = {
   12: "Twelve days.\nTwo short of a fortnight.",
   13: "Thirteen days.\nOne short of a fortnight.",
   14: "Two weeks of talking\non purpose.",
+  20: "Twenty days.\nOne short of three weeks.",
+  21: "Three weeks of talking\non purpose.",
+  26: "Twenty-six days.\nTwo short of four weeks.",
   29: "Four weeks, and a day\ninto the next.",
   50: "Fifty days.\nThat’s a lot of talking.",
   100: "A hundred days: three bands\nand sixteen stripes.",
   200: "Two hundred days.\nThat’s real practice.",
   365: "A whole year, out loud.",
 };
-/** From the fifteenth day until four weeks are full it is round him, and these take turns. This page is seen every day, so there are enough of them that none is back within a week. */
+/** From the fifteenth day until four weeks are full it is round him, and on a day with no line of its own these take turns, so each of them is true whatever day it is. This page is seen every day, so there are enough of them that none is back within a week. */
 const ROUND = [
   "Another day on the record.",
   "Still going.\nThat’s the hard part.",
   "Somewhere, an um\nis getting nervous.",
   "Another day spoken.\nOn to the next.",
   "Another one done.\nKeep it steady.",
-  "Three weeks in sight.\nKeep talking.",
   "Day after day.\nIt adds up.",
   "Still at it.\nGood.",
-  "Nearly four weeks.\nKeep going.",
 ] as const;
+/** Whose turn it is: how many days since the fortnight had no line of their own. */
+const turnOf = (to: number): number => Array.from({ length: Math.max(0, to - 15) }, (_, i) => 15 + i).filter((d) => !OWN[d]).length;
 /** Every four full weeks are woven into one band (components/demos/tail.ts), and the days since then are stripes of their own after it. */
 const FOUR_WEEKS = 28;
 const ONES = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"] as const;
@@ -308,7 +311,7 @@ const asStart = (s: string) => s[0].toUpperCase() + s.slice(1);
 export function streakCheer(to: number): string {
   if (OWN[to]) return OWN[to];
   if (to > 365 && to % 365 === 0) return "Another year, out loud.";
-  if (to <= FOUR_WEEKS) return ROUND[Math.max(0, to) % ROUND.length];
+  if (to <= FOUR_WEEKS) return ROUND[turnOf(to) % ROUND.length];
   const [bands, past] = [Math.floor(to / FOUR_WEEKS), to % FOUR_WEEKS];
   return past % 2 ? `${asStart(inWords(past))} ${past === 1 ? "stripe" : "stripes"} since\nthe last band.` : `${asStart(inWords(FOUR_WEEKS - past))} more and that’s\n${inWords(bands + 1)} bands.`;
 }

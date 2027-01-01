@@ -316,12 +316,14 @@ export function skillLine(key: SkillKey, rows: readonly RepRow[], dayOne: RepRow
   const theirs = from === dayOne?.created_at;
   const rulesOf = (r: RepRow | null | undefined) => (r ? restartRulesOf(r.dimensions) : null);
   const alike = key !== "repairs" || rulesOf(theirs ? dayOne : rows.find((r) => r.created_at === from)) === rulesOf(rows.find((r) => r.id === last.id));
+  /* the first end is read off the recording itself where it is theirs, as the gain over it is: the ways keep two places, and 9.247 rounded twice is 9.3 under a gain that was taken from 9.2 */
+  const start = (theirs && dayOne ? readingOf(key, dayOne) : null) ?? shown[0];
   return {
     bars: barsOf(key, shown, LINE_BARS),
     places: placesOf(shown.length),
     whole: !!way,
     ends: shown.length < 2 ? [{ n: null, at: theirs ? "day\u00a01" : onThat(from, now).replace(/^on /, "") }] : [
-      { n: alike ? figureOf(key, shown[0]) : null, at: theirs ? "on day\u00a01" : onThat(from, now) },
+      { n: alike ? figureOf(key, start) : null, at: theirs ? "on day\u00a01" : onThat(from, now) },
       { n: figureOf(key, last.v), at: onThat(last.at, now) },
     ],
   };

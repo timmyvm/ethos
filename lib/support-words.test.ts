@@ -178,7 +178,7 @@ const WHERE: Record<string, string> = {
   "app/rep/[id]/page.tsx": "draws RepResult",
   "app/rep/page.tsx": "hands them to Reading and ResultFlow",
   "app/say/page.tsx": "draws what sayable leaves",
-  "app/say/test/page.tsx": "draws what sayable leaves",
+  "app/say/test/page.tsx": "asks it of what it hears, and draws of what they said before only what sayable leaves",
   "app/settings/data/page.tsx": "their own file, asked for by them, whole",
   "app/upload/page.tsx": "draws RepResult; marks nothing on the line, and asks for no more",
   "components/RepResult.tsx": "leaves out all that quotes them",

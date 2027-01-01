@@ -3,6 +3,7 @@ import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Achievement } from "./achievements";
+import type { BossWeek } from "./games-menu";
 import type { GameTake } from "./log-games";
 
 /**
@@ -43,6 +44,8 @@ const { letRest, resting } = await import("./account-gate");
 const { achievements } = await import("./achievements");
 const { BADGES_SEEN } = await import("./owed-once");
 const { tailSays } = await import("./you");
+const { BossKey } = await import("@/components/games/BossKey");
+const { COLD_TOPICS } = await import("./cold-topics");
 
 const plain = (html: string) => html.replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 const daily = (open: string | null = null) => renderToStaticMarkup(createElement(LogSides, { view: "daily", at: open, onMonth: () => {} }));
@@ -133,6 +136,20 @@ describe("the Log and You, on any day and in the visit in which the support line
     expect(readFileSync("components/demos/TailSheet.tsx", "utf8")).toContain("{longest && resting() ? null : <p");
     expect(readFileSync("app/you/page.tsx", "utf8")).toContain("const best = resting() ? null : ");
     expect(readFileSync("components/you/Five.tsx", "utf8")).toContain("gain={resting() ? null : row.gain}");
+  });
+
+  it("nor on Games, where Continue leads from a game: the boss is only done, no tile has a best, and no key asks to be pressed", () => {
+    const poster = (week: BossWeek, quiet: boolean) => renderToStaticMarkup(createElement(BossKey, { topic: COLD_TOPICS[0], week, last: 640, premium: true, arrive: false, quiet }));
+    expect(poster("open", false)).toMatch(/class="boss-face" data-tone="go"/);
+    expect(poster("open", true)).toMatch(/class="boss-face" data-tone="plain"/);
+    expect(poster("open", true)).not.toMatch(/data-tone="go"/);
+    const page = readFileSync("app/games/page.tsx", "utf8");
+    expect(page).toContain("bossWeek(take, { beaten: !quiet && beatenThisWeek(spine, now), share: quiet ? null : share })");
+    expect(page).toContain("const stats = quiet ? null : tileStats(");
+    expect(page).toMatch(/<BossKey [^\n]*quiet=\{quiet\}/);
+    /* and his own page, and the groove on Today's record */
+    expect(readFileSync("app/boss/page.tsx", "utf8")).toContain("const quiet = done && resting(), won = done && !quiet && !!taken?.beaten;");
+    expect(readFileSync("components/home/Today.tsx", "utf8")).toContain("groovesOf(life.on, said.rows, cutGold)");
   });
 
   it("nor what this phone has not shown them yet, whatever day it was won: a visit can go past midnight", () => {

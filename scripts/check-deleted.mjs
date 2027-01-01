@@ -64,7 +64,7 @@ async function press({ page, said }, before = async () => {}) {
   await sleep(900);
   await before();
   await page.getByRole("button", { name: "Delete this recording" }).tap();
-  await sleep(900);
+  await sleep(1200); /* a red key takes no press in its first second (components/press/second-tap.ts) */
   await page.getByRole("button", { name: "Delete it" }).tap();
   await page.waitForURL(/\/history/, { timeout: 20000 });
   await page.waitForSelector("[data-strip=undo] .toast", { timeout: 9000 });

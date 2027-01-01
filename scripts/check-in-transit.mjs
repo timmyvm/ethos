@@ -539,6 +539,7 @@ if (want("j")) {
   /* deleting it is on its own sheet, and is asked */
   await page.locator("main [data-log-waiting] .on-its-way-press").click({ timeout: 5000 }).catch(() => {});
   await page.locator("[role=dialog] button", { hasText: "Delete this recording" }).click({ timeout: 8000 }).catch(() => {});
+  await sleep(1200); /* a red key takes no press in its first second (components/press/second-tap.ts) */
   await page.locator("[role=dialog] .key[data-tone=bad], [role=alertdialog] .key[data-tone=bad]").click({ timeout: 8000 }).catch(() => {});
   await sleep(1200);
   const toast = (await page.locator(".toast").first().innerText().catch(() => "")).trim();

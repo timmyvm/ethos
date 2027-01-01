@@ -150,6 +150,13 @@ describe("which way it has gone since day one", () => {
 describe("its own line over time", () => {
   const rows = Array.from({ length: 60 }, (_, i) => rep({ filler_count: Math.max(0, 12 - Math.floor(i / 5)) }));
   /* "Under 9.3 to 2.8 the bars climb from short to tall, and the picture says the opposite of its number" (two of the last reviewers, 31 Dec, #995): a bar is how many there were, and it comes down with them */
+  it("says at its first end the number the gain over it was taken from, however the ways were rounded", () => {
+    /* 7 ums in 45.42 seconds is 9.247 a minute: kept to two places it is 9.25, and that is 9.3 */
+    const rows = [rep({ duration_s: 45.42, filler_count: 7 }), rep({ duration_s: 60, filler_count: 3 })];
+    expect(readingOf("fillers", rows[0])!.toFixed(3)).toBe("9.247");
+    expect(skillLine("fillers", rows, rows[0], waysOf(rows))!.ends[0].n).toBe(figureOf("fillers", readingOf("fillers", rows[0])!));
+    expect(skillLine("fillers", rows, rows[0], waysOf(rows))!.ends[0].n).toBe("9.2");
+  });
   it("is a bar a recording, as many as the line has places for, and the ums come down as there are fewer", () => {
     const line = skillLine("fillers", rows, rows[0])!;
     expect(line.bars).toHaveLength(LINE_BARS);

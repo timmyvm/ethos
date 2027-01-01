@@ -37,6 +37,7 @@ import { spendFresh } from "@/lib/result-fresh";
 import { owedAfter, readBefore, type Before, type Owed } from "@/lib/round-owed";
 import { holdAwake as holdSoundAwake, silenceAll } from "@/lib/sound";
 import { ensureSession, sessionToken } from "@/lib/supabase-browser";
+import { needsSupport } from "@/lib/support-line";
 import type { TakeOutcome } from "@/lib/take-outcome";
 import { backAt, useClockLabel } from "@/lib/time-label";
 import { curly } from "@/lib/typeset";
@@ -314,7 +315,7 @@ export default function HostilePage() {
       return setPhase("floor");
     }
     /* The round ends without an argument and is given back (#562). */
-    if (data.support) {
+    if (data.support || needsSupport(data.transcript)) {
       startAgain();
       setPlain(true);
       setSupport(true);

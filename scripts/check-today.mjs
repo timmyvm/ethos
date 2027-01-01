@@ -242,7 +242,7 @@ const CHECKS = {
       const b = await box(page, DISC), said = () => page.locator(".rc-label").innerText();
       await page.mouse.move(...at(b, 0.88)); await page.mouse.down(); await sleep(560);
       const first = (await said()).replace(/\s+/g, " ");
-      ok("a finger that rests on a ring is told whose it is", /^(Today|Yesterday|\w{3} \d+ \w{3}) (Fillers|Pausing|Restarts|Pace|Variety)$/.test(first), first);
+      ok("a finger that rests on a ring is told whose it is", /^(Today|Yesterday|\w{3} \d+ \w{3}|\d+ \w{3} \d{4}) (Fillers|Pausing|Restarts|Pace|Variety)$/.test(first), first);
       ok("and it has come back up under it", Math.abs((await box(page, DISC)).y - b.y) < 1);
       await page.mouse.move(...at(b, 0.6), { steps: 8 }); await sleep(80);
       ok("it goes from one to the next", (await said()).replace(/\s+/g, " ") !== first && !/Talk/.test(await said()), await said());

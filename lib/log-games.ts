@@ -9,8 +9,8 @@
  *  - Its number is the game's own, because that is the one to compare: how long was left
  *    on the clock, how long they held their pause, how many of the boss's points. The
  *    score of the same recording is on the other side, and on its own page.
- *  - The week's boss is one a week: the first of that week with a score, or else the
- *    first, as Games counts it (lib/boss.ts `takeThisWeek`).
+ *  - The week's boss is one a week: the one that beat him, or else the first of that
+ *    week with a score, or else the first, as Games counts it (lib/boss.ts `takeThisWeek`).
  *
  * Whether one was won is asked of whoever decided it on the result (lib/round-copy.ts,
  * lib/boss-fight.ts, lib/hostile-view.ts), so the Log can never say otherwise. Pure: the
@@ -88,7 +88,8 @@ export function roundWent(game: Game, round: unknown): Went {
 
 /** The boss: how it ended, in the words Games and his own page have for it (lib/games-menu.ts bossCameTo), and how many of his points. Where nobody checked them there is only the score he was held to, and whether that won it: nothing is said to have been missed. */
 export function bossWent(r: GameTake, won: boolean): Went {
-  if (r.ethos_index === null) return { verdict: "Too short to count", number: null, much: 0, won: false };
+  /* with a star it was long enough: the day's three scores were had, or the coach never answered */
+  if (r.ethos_index === null) return { verdict: r.stars ? "Not scored" : "Too short to count", number: null, much: 0, won: false };
   const of = topicFromLessonId(r.lesson_id)?.truth.length ?? 0;
   const covered = coverageOf(r), checked = covered !== null && of > 0;
   return { verdict: won || checked ? bossCameTo({ beaten: won, all: covered === 1 }) : null, number: checked ? `${Math.round(covered * of)} of ${of}` : String(r.ethos_index), much: checked ? share(covered, 1) : share(r.ethos_index, 1000), won };
@@ -134,14 +135,14 @@ function bestBy(rows: readonly GameTake[], much: (r: GameTake) => number | null)
 }
 
 /** The boss of each week they took one, newest first. A week with none is not there: a missed week is never a row, and never a nought. */
-export function bossWeeks(rows: readonly GameTake[]): GameTake[] {
+export function bossWeeks(rows: readonly GameTake[], beaten: ReadonlySet<string> = beatenBosses(rows)): GameTake[] {
   const weeks = new Map<number, GameTake[]>();
   for (const r of newestFirst(rows).reverse()) {
     if (!isBossTake(r) || !Number.isFinite(time(r))) continue;
     const key = weekStart(new Date(r.created_at)).getTime();
     weeks.set(key, [...(weeks.get(key) ?? []), r]);
   }
-  return [...weeks.values()].map((takes) => takes.find((t) => t.ethos_index !== null) ?? takes[0]).reverse();
+  return [...weeks.values()].map((takes) => takes.find((t) => beaten.has(t.id)) ?? takes.find((t) => t.ethos_index !== null) ?? takes[0]).reverse();
 }
 
 const topic = (r: GameTake, mode: "daily" | "boss" = "daily") => recordingTopic({ lesson_id: r.lesson_id, mode, round: r.round });
@@ -153,7 +154,7 @@ const topic = (r: GameTake, mode: "daily" | "boss" = "daily") => recordingTopic(
 export function gamesPlayed(read: readonly GameTake[]): Played[] {
   /* a row that came in both reads is one row */
   const rows = [...new Map(read.map((r) => [r.id, r])).values()];
-  const weeks = bossWeeks(rows), beaten = beatenBosses(rows);
+  const beaten = beatenBosses(rows), weeks = bossWeeks(rows, beaten);
   const bestBoss = bestBy(weeks, (r) => (r.ethos_index === null ? null : coverageOf(r)));
   const hostile = rows.filter((r) => r.lesson_id === HOSTILE_TAKE_ID);
   const bestHeld = bestBy(hostile, (r) => hostileRecordOf(r.round)?.verdict.held.score ?? null);

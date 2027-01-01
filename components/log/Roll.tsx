@@ -16,7 +16,7 @@ import type { CSSProperties } from "react";
 const FIGURES = "0123456789";
 /** How wide each of the ten is in Lexend at 800, in ems: measured in a browser, unkerned. */
 const FIGURE = [0.705, 0.589, 0.548, 0.619, 0.681, 0.609, 0.589, 0.558, 0.607, 0.588];
-const OTHER: Record<string, number> = { ".": 0.27, ":": 0.27, s: 0.502, " ": 0.24, o: 0.652, f: 0.393 };
+const OTHER: Record<string, number> = { ".": 0.27, ":": 0.27, s: 0.502, " ": 0.24, o: 0.652, f: 0.393, "—": 0.963 };
 const wide = (ch: string) => (FIGURES.includes(ch) ? FIGURE[Number(ch)] : OTHER[ch] ?? 0.6);
 /** As many wheels as the longest there is ("4 of 5"), so one that is not needed is only shut. */
 const WHEELS = 6;

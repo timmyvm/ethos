@@ -2415,7 +2415,8 @@ function RepScreen() {
 
   /** Off this screen: back a step where the screen under it is the one it goes to (lib/back.ts), so that one is found as it was left, and in its place otherwise. A microphone they have finished with is never what the phone's own back opens. */
   const go = () => (backRetraces(backHref) ? goBack() : router.replace(backHref));
-  const leave = () => (owedMoment ? setIdleExit(backHref) : go());
+  /* nor is a run of days cheered over words the support line came up for: the results leave it out as well */
+  const leave = () => (owedMoment && !heavy ? setIdleExit(backHref) : go());
   /* The cross and Not now. With nothing said there is nothing to ask about; with something said they are asked. */
   const wayOut = () => { if (!happens("cross").leaves) return; if (backHref === "/") crossTo("/"); leave(); };
   /* The second key of the sheet: Leave, or Start over. */
@@ -2598,7 +2599,6 @@ function RepScreen() {
                 comes={!!warmCue && warmupGone}
                 boss={!!config.topic}
                 long={config.topic ? longTopic(config.topic.title) : undefined}
-                quiet={topicNow !== ask.topic}
                 /* Whatever else will stand here keeps its room, so nothing under it moves when it does. Half a minute to think is as tall as its own words: the three things to do are under them. */
                 stands={thinking ? [{ topic: topics.before, tips: [THINK_SAYS, THOUGHT_SAYS] }] : [before, during]}
                 held={live || !!opening}

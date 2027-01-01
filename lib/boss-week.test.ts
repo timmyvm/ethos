@@ -42,7 +42,7 @@ describe("last week across a clock change", () => {
     const early = "2026-10-26T07:30:00.000Z";
     const rows = [
       { id: "a", created_at: early, lesson_id: "boss:t1", ethos_index: 612 },
-      { id: "b", created_at: "2026-10-28T19:00:00.000Z", lesson_id: "boss:t2", ethos_index: 640 },
+      { id: "b", created_at: "2026-10-28T19:00:00.000Z", lesson_id: "boss:t2", ethos_index: 600 },
     ];
     const weeks = bossWeeks(rows);
     expect(weeks.map((w) => w.id)).toEqual(["a"]);

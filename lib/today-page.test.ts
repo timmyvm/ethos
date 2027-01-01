@@ -276,10 +276,10 @@ describe("the days in a row", () => {
   it("are not there when there are none, and nothing says it failed", () => {
     const back = draw({ ...spoken(12, 5), ...run(0) });
     expect(back.html).not.toMatch(/today-tail|today-days/);
-    /* the pane is the week by itself: its letters, and no number at all. Nothing in a row has been earned, so it is not gold; and it was read, so a day with nothing on it is one that was missed */
+    /* the pane is the week by itself: its letters, what was done on each for whoever hears it, and no number at all. Nothing in a row has been earned, so it is not gold; and it was read, so a day with nothing on it is one that was missed */
     expect(back.html).toMatch(/<div class="today-seven pane"><ol class="today-week" aria-label="The last seven days">/);
     expect(back.html).not.toMatch(/data-hue="gold"|data-unread/);
-    expect(back.html.match(/<div class="today-seven pane">[\s\S]*?<\/div>/)![0].replace(/<[^>]+>/g, "")).toMatch(/^[SMTWF]{7}$/);
+    expect(back.html.match(/<div class="today-seven pane">[\s\S]*?<\/div>/)![0].replace(/<[^>]+>/g, "")).toMatch(/^(?:[SMTWF], (?:talked|nothing)){6}[SMTWF], not yet$/);
     expect(back.text).toContain("There you are.");
     expect(back.text).not.toMatch(/broke|lost|missed|again|ended|\bago\b/i);
   });

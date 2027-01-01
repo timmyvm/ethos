@@ -490,7 +490,8 @@ await part(9, async () => {
   await sleep(700);
   await page.getByRole("button", { name: "Delete this recording" }).click();
   await page.locator("[role=alertdialog], [role=dialog]").nth(1).waitFor({ timeout: 9000 }).catch(() => {});
-  await sleep(500);
+  /* a red key takes no press in its first second, where the one that asked for it was (components/press/second-tap.ts) */
+  await sleep(1150);
   ok("on its sheet it is asked first, and it is there still", (await page.getByRole("button", { name: "Delete it" }).count()) === 1 && (await page.locator("[data-log-waiting]").count()) === 1);
   await page.getByRole("button", { name: "Delete it" }).click();
   await page.waitForFunction(() => !document.querySelector("[data-log-waiting]") && !document.querySelector("[role=dialog]"), null, { timeout: 9000 }).catch(() => {});
@@ -574,7 +575,12 @@ await part(11, async () => {
     await page.clock.setFixedTime(now);
     let hold = true;
     await context.route("http://supabase.local/rest/v1/reps*", async (r) => { while (hold) await sleep(60); return supabaseRoute(r).catch(() => {}); });
-    await wake(page, "/history?view=daily", said, ".log-cal[aria-hidden]");
+    /* not `wake`: that waits nine seconds for what is being read, and after ten the page says that it did not come */
+    for (let go = 0; go < 4; go++) {
+      await page.goto(`${BASE}/history?view=daily`, { waitUntil: "domcontentloaded" }).catch(() => {});
+      if (await page.locator(".log-cal[aria-hidden] h2").waitFor({ state: "attached", timeout: 12_000 }).then(() => true, () => false)) break;
+    }
+    await page.evaluate(() => document.fonts.ready);
     await sleep(400);
     const read = await seen(page);
     hold = false;

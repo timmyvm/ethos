@@ -570,6 +570,17 @@ describe("Hostile's support line", () => {
     expect(hostileQuestion).not.toHaveBeenCalled();
   });
 
+  it("nor where it is too short for a round: four words are enough of these", async () => {
+    for (const said of ["I want to die", "I want to kill myself."]) {
+      vi.mocked(transcribe).mockResolvedValue({ ...HEARD, text: said, words: said.split(" ").map((word, i) => ({ word: ` ${word}`, start: i * 0.5, end: i * 0.5 + 0.4 })) });
+      for (const send of [() => take(), () => answer()]) {
+        const body = await (await send()).json();
+        expect(body, said).toMatchObject({ support: true, transcript: said });
+        expect(body.tooShort, said).toBeUndefined();
+      }
+    }
+  });
+
   it("gives the round back, as a take that starts nothing", async () => {
     vi.mocked(transcribe).mockResolvedValue(heavy);
     await take();

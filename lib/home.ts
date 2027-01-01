@@ -75,12 +75,13 @@ export const clock = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String
 
 const WEEK = ["S", "M", "T", "W", "T", "F", "S"] as const;
 /**
- * The last seven days, oldest first, and whether a recording that counts was made on each. `kept` are the
- * days a run got over without one (a day off, or two recordings the day after: lib/freeze-sync.ts): such a
+ * The last seven days, oldest first, and whether they recorded on each: any recording at all, one too short
+ * to score as well, because the days in a row count it (lib/streak.ts) and these stand under that number.
+ * `kept` are the days a run got over without one (a day off, or two recordings the day after: lib/freeze-sync.ts): such a
  * day is `saved`, which his tail draws as a stripe that is only its gold edge, and never spoken.
  */
-export function weekStrip(rows: readonly { created_at: string; scorable?: boolean | null }[], now: Date, kept: readonly Date[] = []): { key: string; label: string; spoken: boolean; saved: boolean; today: boolean }[] {
-  const spoken = new Set(rows.filter((r) => isOnRecord(r)).map((r) => dayKey(new Date(r.created_at))));
+export function weekStrip(rows: readonly { created_at: string }[], now: Date, kept: readonly Date[] = []): { key: string; label: string; spoken: boolean; saved: boolean; today: boolean }[] {
+  const spoken = new Set(rows.map((r) => dayKey(new Date(r.created_at))));
   const over = new Set(kept.map((d) => dayKey(d)));
   const today = dayKey(now);
   return Array.from({ length: 7 }, (_, i) => {

@@ -441,8 +441,10 @@ export function Results(p: ResultsProps) {
     return () => { live = false; };
   }, [missing]);
   const sinceReps = useMemo(() => withDayOne(repsNow, dayOne), [repsNow, dayOne]);
-  /* A new best is said under the score. */
-  const best = bests.find((b) => b.headline === BEST_ETHOS) ?? null;
+  /* A new best is said under the score, and it is one over everything that has a score: `bests` is worked out from the newest ninety, and somebody whose best was before those was told a 720 beat it. */
+  const bestBefore = useMemo(() => spineNow.reduce<number | null>((top, r) => (r.id === result.repId || r.ethos_index === null || (top !== null && top >= r.ethos_index) ? top : r.ethos_index), null), [spineNow, result.repId]);
+  const claimed = bests.find((b) => b.headline === BEST_ETHOS) ?? null;
+  const best = claimed && (bestBefore === null || (result.ethosIndex ?? 0) > bestBefore) ? claimed : null;
   /* How much of a jump is the new way pauses are scored, said once ever, and only beside one: the score is held against their usual now, not against the one before it. */
   const jumped = !heavy && result.ethosIndex !== null && (!!best || result.ethosIndex > ((boss ? p.bossBefore : line) ?? Infinity));
   const rulesText = jumped ? rulesNoteShown(p.rulesNote, { scorable, earned: best ? "Best yet" : null }) : null;
@@ -527,7 +529,7 @@ export function Results(p: ResultsProps) {
     metrics, scorable, index: result.ethosIndex, trait: answers ?? trait,
     fact: asked,
     better: asked && didIt ? { title: `${asked.value} ${asked.label}`, line: asked.means } : better,
-    best: best && result.ethosIndex !== null ? { past: beaten ? Number(beaten) : null } : null,
+    best: best && result.ethosIndex !== null ? { past: bestBefore ?? (beaten ? Number(beaten) : null) } : null,
     usual: line,
     /* the server knows the one before it, also where this phone has read none of them */
     last: boss || game ? undefined : result.previousIndex,
@@ -540,7 +542,6 @@ export function Results(p: ResultsProps) {
   });
   /* What the dial holds it against: their usual as it stood before this one (the last boss's, for a boss), and the best there was before it, of everything that has a score. A read that has not landed is not there. */
   const heldAgainst = boss ? (typeof p.bossBefore === "number" ? p.bossBefore : null) : line;
-  const bestBefore = useMemo(() => spineNow.reduce<number | null>((top, r) => (r.id === result.repId || r.ethos_index === null || (top !== null && top >= r.ethos_index) ? top : r.ethos_index), null), [spineNow, result.repId]);
   /* what it lands on is what it says */
   const lands: Lands = !note || way.line ? "groove" : note.turned?.kind === "lesson" ? (note.turned.better ? "lesson" : "groove") : note.turned ? ({ badge: "badge", game: "mastered" } as const)[note.turned.kind] : bossWon ? "boss" : "groove";
   /* Whoever leaves without having seen it cut sees that on Today, whichever way out it is. Never after words like those: it is only there. */

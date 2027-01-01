@@ -7,7 +7,7 @@ import { FlowBar } from "@/components/press/Flow";
 import { Choices } from "@/components/press/Choices";
 import { Key, KeyLink } from "@/components/press/Key";
 import { PictureKey } from "@/components/press/PictureKey";
-import { isSecond } from "@/components/press/second-tap";
+import { RED_MS, isSecond } from "@/components/press/second-tap";
 
 /**
  * The system the whole app is made of (DESIGN.md), held where it can be read
@@ -238,9 +238,14 @@ it("on a computer nothing is cut at the rail while one page turns into another, 
 it("the second half of a double tap is never a press on the page that came", () => {
   const rule = readFileSync(path.join(ROOT, "components/press/second-tap.ts"), "utf8");
   /* a keyboard's click has no detail */
-  expect(rule).toMatch(/e\.detail > 0 && isSecond\(last, before, came\.current, rose\.current\)/);
+  expect(rule).toMatch(/e\.detail > 0 && isSecond\(last, before, came\.current, rose\.current, least\)/);
   const tap = (at: number, x = 200, y = 700) => ({ x, y, at });
   expect(isSecond(tap(200), tap(0), 60), "as quick as a thumb").toBe(true);
+  /* What cannot be taken back is held to longer (31 Dec): the question's red key came up under the finger that had asked it, and a slow double press threw a recording away */
+  expect(isSecond(tap(480), tap(0), 60, 60, RED_MS), "the red key of a question that has just come").toBe(true);
+  expect(isSecond(tap(480), tap(0), 60), "which any other key would have taken").toBe(false);
+  expect(isSecond(tap(1100), tap(0), 60, 60, RED_MS), "read, and meant").toBe(false);
+  expect(code("components/press/Key.tsx")).toMatch(/useSecondTap\(true, !disabled, danger \|\| tone === "bad" \? RED_MS : undefined\)/);
   expect(isSecond(tap(900), tap(0), 800), "pressed for again, just as a slow page came").toBe(true);
   expect(isSecond(tap(900), tap(0), 300), "there long enough to be seen").toBe(false);
   expect(isSecond(tap(200, 200, 300), tap(0), 60), "somebody quick, on something else").toBe(false);
@@ -253,7 +258,6 @@ it("the second half of a double tap is never a press on the page that came", () 
   expect(isSecond(tap(960), tap(0), 200, 580), "up long enough to be seen").toBe(false);
   expect(isSecond(tap(650, 200, 300), tap(0), 200, 580), "somebody quick, on something else").toBe(false);
   expect(isSecond(tap(4100), tap(3900), 200, 4000), "down until they had done something, and pressed as it comes up").toBe(false);
-  expect(code("components/press/Key.tsx")).toMatch(/useSecondTap\(true, !disabled\)/);
   expect(code("components/press/PressRoot.tsx")).toMatch(/watchTaps\(\)/);
   for (const f of ["components/press/Key.tsx", "components/press/PictureKey.tsx", "components/auth/Way.tsx", "components/Nav.tsx", "components/home/Row.tsx", "components/settings/Rows.tsx", "components/log/LogRow.tsx"]) {
     const src = code(f), name = src.match(/const (\w+) = useSecondTap\(/)?.[1];

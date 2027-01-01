@@ -97,3 +97,57 @@ describe("where it is said", () => {
     expect(readFileSync("app/history/page.tsx", "utf8")).toContain("<OutboxLandedToast again={againHref} passing />");
   });
 });
+
+describe("words the support line comes up for, in a recording that lands with nobody there", () => {
+  const HEAVY = "I don't know. Some days I just want to kill myself and nobody would notice.";
+  const form = (recordedAt: number) => { const f = new FormData(); f.set("clientId", "k1"); f.set("lessonId", "topic:t2"); f.set("recordedAt", String(recordedAt)); return f; };
+  const landed = (recordedAt: number, transcript: string) => { reportLanded(form(recordedAt), { repId: "r1", ethosIndex: 905, transcript, metrics: { wordCount: 60 } }); return takeLandings().at(-1)!; };
+
+  it("say so on the landing, and the visit is a quiet one before anybody hears of it; and not a word of it is kept", async () => {
+    vi.resetModules();
+    const outbox = await import("./rep-outbox"), gate = await import("./account-gate");
+    outbox.reportLanded(form(1000), { repId: "r0", ethosIndex: 700, transcript: "The bell cuts everybody off in the middle of a sentence.", metrics: { wordCount: 60 } });
+    expect(outbox.takeLandings().at(-1)!.heavy).toBeUndefined();
+    expect(gate.resting()).toBe(false);
+    outbox.reportLanded(form(2000), { repId: "r1", ethosIndex: 905, transcript: HEAVY, metrics: { wordCount: 60 } });
+    const one = outbox.takeLandings().at(-1)!;
+    expect(one).toMatchObject({ repId: "r1", heavy: true });
+    expect(JSON.stringify(one)).not.toMatch(/kill|notice/);
+    expect(gate.resting()).toBe(true);
+    /* one that nobody got to in ten minutes is still said */
+    vi.useFakeTimers({ now: Date.now() });
+    outbox.reportLanded(form(3000), { repId: "r2", ethosIndex: 905, transcript: HEAVY });
+    vi.setSystemTime(Date.now() + 20 * 60_000);
+    expect(outbox.takeLandings().map((l) => l.repId)).toEqual(["r2"]);
+    vi.useRealTimers();
+  });
+
+  it("raise it once: not again where the sheet has been up since they were said, and again for the next time", async () => {
+    vi.resetModules();
+    const outbox = await import("./rep-outbox"), gate = await import("./account-gate");
+    gate.lineIsUp();
+    outbox.reportLanded(form(Date.now() - 5000), { repId: "r1", ethosIndex: 905, transcript: HEAVY });
+    expect(outbox.takeLandings().at(-1)!.heavy).toBeUndefined();
+    outbox.reportLanded(form(Date.now() + 5000), { repId: "r2", ethosIndex: 905, transcript: HEAVY });
+    expect(outbox.takeLandings().at(-1)!.heavy).toBe(true);
+    /* and where nobody knows when it was said, it is raised */
+    outbox.reportLanded(new FormData(), { repId: "r3", ethosIndex: 905, transcript: HEAVY });
+    expect(outbox.takeLandings().at(-1)!.heavy).toBe(true);
+  });
+
+  it("are answered by the sheet before the strip says a word, and the strip counts nothing up", () => {
+    const strip = readFileSync("components/OutboxRetry.tsx", "utf8");
+    expect(strip).toMatch(/if \(support\) return <SupportSheet back=\{passing \? "log" : "today"\} onClose=\{\(\) => setShut\(key\)\} \/>;\n  if \(!say \|\| waits\) return null;/);
+    expect(strip).toContain("resting() ? say.number : <Lands n={say.number} />");
+    /* wherever the sheet is, it is what makes the visit quiet: not the one way out that used to */
+    expect(readFileSync("components/SupportSheet.tsx", "utf8")).toContain("useEffect(lineIsUp, []);");
+  });
+
+  it("and every page that listens to them listens for these", () => {
+    expect(readFileSync("app/rep/page.tsx", "utf8")).toContain("const leave = () => (owedMoment && !heavy ? setIdleExit(backHref) : go());");
+    expect(readFileSync("app/say/test/page.tsx", "utf8")).toMatch(/if \(needsSupport\(body\.text\)\) \{ setLine\(null\); setPhase\("ask"\); return setSupport\(true\); \}/);
+    /* and a stored one lights nothing until its words are there */
+    expect(readFileSync("components/RepResult.tsx", "utf8")).toContain("<Dial value={plain || waits ? null : big.value} size={148}>");
+    expect(landed(NOW.getTime(), "An ordinary minute about the bell at school.").heavy).toBeUndefined();
+  });
+});

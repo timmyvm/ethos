@@ -18,6 +18,8 @@ import { DAILY_GRANT } from "./metering";
  * Log does not keep.
  */
 export const FREE_DAYS = 7;
+/** Where that window begins: at a midnight, so a day is open or kept safe and never half of each. */
+export const freeFrom = (now: Date, days = FREE_DAYS): Date => new Date(now.getFullYear(), now.getMonth(), now.getDate() - days);
 
 /** What Premium gives over the allowance. What free keeps of it stands beside it on the sheet (lib/paywall-gives.ts `FREE_A_DAY`). */
 export const SCORED_BENEFIT = "Every recording scored";

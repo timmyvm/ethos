@@ -15,6 +15,7 @@ import { boxOf, comeFrom, crossTo, isComing, leaveAt, leaveCopy } from "@/compon
 import { Reel, useReel } from "@/components/Reel";
 import { Door, Under } from "@/components/result/Under";
 import { ErrorLine } from "@/components/ui/ErrorState";
+import { resting } from "@/lib/account-gate";
 import { saidYes } from "@/lib/ai-consent";
 import { backRetraces, goBack } from "@/lib/back";
 import { BOSS_DONE_LINE, BOSS_RESEARCH_SECONDS, bossCardTopic, takeThisWeek } from "@/lib/boss";
@@ -339,18 +340,18 @@ export default function BossPage() {
   const toBeat = !unscored && typeof last === "number" ? last : null;
   /* taken: how it went, as the figures on the front of his room. One nobody knows is not there */
   const went = done ? bossFigures({ covered: taken?.share == null ? null : Math.round(taken.share * points), of: points, index: taken?.index ?? null }) : [];
-  /* one they beat has a room of gold until Monday, as his poster in Games has */
-  const won = done && !!taken?.beaten;
+  /* one they beat has a room of gold until Monday, as his poster in Games has. Not in the visit in which the support line came up: then it is done, his figures are there in ink, and he is asleep */
+  const quiet = done && resting(), won = done && !quiet && !!taken?.beaten;
   return (
     <>
-      <Flow data-boss={done ? (taken?.beaten ? "beaten" : "standing") : "open"}>
+      <Flow data-boss={done ? (won ? "beaten" : "standing") : "open"}>
         <FlowBar onBack={leave} label={`Back to ${parent.label}`} />
         {/* all of it is always there, because he gives way: nothing scrolls, and he may stand over the edge of it. His room is 16 over the key, as every booth is */}
         <FlowBody style={{ overflowY: "visible", paddingBottom: 2 }}>
           {done ? (
             <div className="boss-head" data-done="">
               {/* in ink, like every title: green is for what went up, and a win is the gold of his room */}
-              <h1 className="boss-title" data-won={taken?.beaten ? "" : undefined}>{unsaid ? (takeId ? bossVerdict({ beaten: false, checked: false }) : BOSS_DONE_LINE) : bossCameTo({ beaten: !!taken?.beaten, all: taken?.share === 1 })}</h1>
+              <h1 className="boss-title" data-won={won ? "" : undefined}>{quiet ? BOSS_DONE_LINE : unsaid ? (takeId ? bossVerdict({ beaten: false, checked: false }) : BOSS_DONE_LINE) : bossCameTo({ beaten: !!taken?.beaten, all: taken?.share === 1 })}</h1>
               {/* which one it was, and when there is another: how it went is the figures on the front of his room, so it is said once */}
               <p className="tip">{takenLine({ title: shown.title, covered: null, of: points }).map((s) => <span key={s} className="inline-block whitespace-pre-wrap">{s} </span>)}</p>
             </div>
@@ -373,9 +374,9 @@ export default function BossPage() {
           {/* his room, in the ink his poster in Games has: him on the ledge with the light behind him, and what it takes on the front of it, in words. One they beat is that poster's gold */}
           <div className="boss-den booth" data-dark={won ? undefined : ""} data-done={done ? "" : undefined} data-won={won ? "" : undefined}>
             <span className="booth-rings" aria-hidden="true" />
-            <div className="boss-room" data-gap-stage="" data-sat={won ? "" : undefined} data-curled={unsaid ? "" : undefined}>
+            <div className="boss-room" data-gap-stage="" data-sat={won ? "" : undefined} data-curled={unsaid || quiet ? "" : undefined}>
               {/* where nobody can say how it went he is asleep on the ledge: resting till Monday */}
-              <span className="boss-stands"><Demos pose={!done ? "focused" : unsaid ? "asleep" : taken?.beaten ? "beaten" : "smug"} size="100%" /></span>
+              <span className="boss-stands"><Demos pose={!done ? "focused" : unsaid || quiet ? "asleep" : won ? "beaten" : "smug"} size="100%" /></span>
             </div>
             {/* the front of the room, under the ledge he stands on: it is there before its words are. Before, what it takes, and beside that the score to beat; after, how it went, each a figure and what it is a figure of */}
             <div className="boss-front" data-bare={done && !went.length ? "" : undefined}>

@@ -1,3 +1,4 @@
+import { beatenBosses } from "./boss-fight";
 import { weeklyTopic, type ColdTopic } from "./cold-topics";
 import { weekStart } from "./level";
 import { BOSS_XP_BASE, topicFromLessonId } from "./rep-config";
@@ -44,6 +45,10 @@ export interface BossTakeRow {
   created_at: string;
   lesson_id: string | null;
   ethos_index: number | null;
+  /** and how it went, on the rows that have it: whether it beat him is worked out from these (lib/boss-fight.ts) */
+  stars?: number;
+  coverage?: number | null;
+  accuracy?: { score: number; coverage?: number } | null;
 }
 
 /** A boss recording, by the lesson id it is filed under (`boss:<topic>`). */
@@ -74,6 +79,11 @@ function takesIn<T extends BossTakeRow>(rows: readonly T[], from: Date, to: Date
  * Ethos score. A free account's spent week opens it ("See your take")
  * rather than running the reading clock for nothing. Null before one.
  *
+ * Somebody on Premium can have another go at him in the same week, and then it is
+ * the one that beat him, where one did. His topic, how many of his points, the
+ * score and whether he was beaten are all read off this one recording: the first
+ * go's numbers stood under the second go's win.
+ *
  * A take too short to score (or one with no score for any other reason)
  * never takes the week (P3, the premium-states plan's L1-08): it read
  * "the first scored, else the first", so a 9-second boss take spent a
@@ -92,7 +102,8 @@ export function takeThisWeek<T extends BossTakeRow>(
   const monday = weekStart(now);
   const next = addWeeks(monday, 1);
   const inWeek = takesIn(rows, monday, next);
-  return inWeek.find((r) => r.ethos_index !== null) ?? takesIn(spent() as unknown as T[], monday, next)[0] ?? null;
+  const won = inWeek.length > 1 ? beatenBosses(rows.filter((r): r is T & { id: string } => !!r.id && isBossTake(r))) : null;
+  return inWeek.find((r) => !!r.id && !!won?.has(r.id)) ?? inWeek.find((r) => r.ethos_index !== null) ?? takesIn(spent() as unknown as T[], monday, next)[0] ?? null;
 }
 
 /**

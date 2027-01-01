@@ -20,7 +20,8 @@ export interface Told {
   when: string;
   more?: { says: string; tone?: "gold" | "good"; onPress?: () => void };
 }
-export const toldAloud = ({ number, when, more }: Told) => [number, when, more?.says].filter(Boolean).join(", ");
+/** aloud, one with no number of its own is not called a dash */
+export const toldAloud = ({ number, when, more }: Told) => [number === "—" ? null : number, when, more?.says].filter(Boolean).join(", ");
 
 /** In a page that scrolls, a scroll that starts on the line must not light it (as in components/press/engine.ts). */
 const SCROLL_WAIT_MS = 45;
@@ -238,9 +239,9 @@ export function LogTop({ number, caption, back, line, said, tell, chosen = null,
       {shown === null ? (
         <div className="log-number"><Skeleton type="" lines={["1.8em"]} /></div>
       ) : (
-        <button type="button" className="log-number" data-press="number" aria-label={picked ? `${picked.number}. Back to ${back}` : [number, caption?.is, far === null ? null : upSaid(far), rest].filter(Boolean).join(", ")} onClick={run}>
+        <button type="button" className="log-number" data-press="number" aria-label={picked ? `${picked.number}. Back to ${back}` : [number, caption?.is, far === null ? null : upSaid(far, caption?.since), rest].filter(Boolean).join(", ")} onClick={run}>
           <Roll text={shown} ms={told ? (past ? 60 : 90) : 260} />
-          {picked && on !== now ? <span className="log-now text-link" aria-hidden="true">{back}</span> : far === null ? null : <span className="log-up"><b className="fig">+{far}</b><span className="cap">since day{"\u00a0"}1</span></span>}
+          {picked && on !== now ? <span className="log-now text-link" aria-hidden="true">{back}</span> : far === null ? null : <span className="log-up"><b className="fig">+{far}</b><span className="cap">since {caption?.since ?? "day\u00a01"}</span></span>}
         </button>
       )}
       {/* two lines of it, whatever they say, so nothing under a thumb moves as it goes along */}

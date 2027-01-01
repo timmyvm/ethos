@@ -303,7 +303,8 @@ export default function RepDetail({ params, searchParams }: { params: Promise<{ 
 function CameThen({ rep, place }: Kept) {
   const view = useMemo(() => viewOf(wordless(rep)), [rep]);
   const beaten = !!place?.beaten;
-  const groove = useMemo(() => grooveFor({ ...rep, beaten }), [rep, beaten]);
+  /* in the colour of its skill until its words are here, as the dial is unlit: what was said may take the gold back */
+  const groove = useMemo(() => grooveFor(rep), [rep]);
   const none = useTakeAudio(null, rep.duration_s);
   const sound = useTakeSound(none, rep.duration_s);
   return <Came waits result={view} topic={topicFromLessonId(rep.lesson_id)} best={!!place?.best} beaten={beaten} record={<TakeRecord waits take={none} sound={sound} groove={groove} seconds={rep.duration_s} no={place?.no} />} />;

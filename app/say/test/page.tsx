@@ -44,6 +44,7 @@ import { Booth } from "@/components/rep/Room";
 import { Stage } from "@/components/rep/Stage";
 import { OneLine, Sentence } from "@/components/say/parts";
 import { useMoment, useMoments, type Ask } from "@/components/say/useMoments";
+import { SupportSheet } from "@/components/SupportSheet";
 import { ErrorState, useStuck } from "@/components/ui/ErrorState";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { StandsOn } from "@/components/ui/StandsOn";
@@ -60,6 +61,7 @@ import { fetchSay, heldSay, saveSwapState, type SayItem, type SayRead } from "@/
 import { LISTENING, READ_IT, againSays, answerSays, around, canRecord, endSays, gapOf, keptAs, shortHeard, troubleSays, wasSaid, wholeOf, type Answer, type Trouble } from "@/lib/say-view";
 import { playSound } from "@/lib/sound";
 import { sessionToken } from "@/lib/supabase-browser";
+import { needsSupport } from "@/lib/support-line";
 import { backAt } from "@/lib/time-label";
 import { todayHrefHere } from "@/lib/today-here";
 import { curly } from "@/lib/typeset";
@@ -140,6 +142,8 @@ function Aloud({ queue, takes, online, onLeave }: { queue: SayItem[] | null; tak
     if (!go?.second) void saveSwapState(item.swap, afterTest(item.state, keptAs(result), dayOf(new Date()))).catch(() => {});
   }, [item, go]);
 
+  /** what they said sounds like somebody thinking of harming themselves (lib/support-line.ts) */
+  const [support, setSupport] = useState(false);
   /** Back to the recorder, with what there is to say about it over the sentence. */
   const back = useCallback((why: Trouble) => { setTrouble(why); setPhase("ask"); }, []);
 
@@ -164,6 +168,8 @@ function Aloud({ queue, takes, online, onLeave }: { queue: SayItem[] | null; tak
       }
       if (!res.ok) return back("failed");
       const body = (await res.json()) as LineCheck;
+      /* Words like those are not an answer to anything: they are never read back, right or wrong, and the way on is out of here */
+      if (needsSupport(body.text)) { setLine(null); setPhase("ask"); return setSupport(true); }
       if (!body.text.trim() || (taken.lost && !body.heard)) return quiet();
       setCheck(body);
       const { said, sentence } = item.swap;
@@ -295,6 +301,7 @@ function Aloud({ queue, takes, online, onLeave }: { queue: SayItem[] | null; tak
           onLeave={() => setLeaving("yes")}
         />
       ) : null}
+      {support ? <SupportSheet back="say" onClose={onLeave} /> : null}
     </Flow>
   );
 }
@@ -315,7 +322,8 @@ const TITLES = [30, 28, 26, 24, 22, 20, 18, 16, 15];
 /** How they said it the first time, in the corner of the booth that the clock has while they talk: a key that plays it, and lights it on the row as it goes; or where no sound of it was kept the words, struck through as they are on the list. Its place is kept, and nothing sounds into an open mic. */
 function First({ moment, said, row, away }: { moment: Moment | null | undefined; said: string; row: RefObject<HTMLDivElement | null>; away: boolean }) {
   const sound = useMoment(moment);
-  const lit = useRef(-1);
+  /* not one of the places there are: the row was the last phrase's as well, so the first look at it takes off whatever of that is still lit */
+  const lit = useRef(-2);
   useAlong(sound, (where) => {
     const far = sound.on ? Math.floor((where / sound.seconds) * SLOTS) : -1;
     if (far === lit.current) return;

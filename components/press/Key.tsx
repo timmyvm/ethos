@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type AnchorHTMLAttributes, type ButtonHTML
 import { TapTick } from "@/components/ui/TapTick";
 import type { Moment } from "@/lib/haptics";
 import { Coming } from "./Coming";
-import { useSecondTap } from "./second-tap";
+import { RED_MS, useSecondTap } from "./second-tap";
 
 /**
  * What a key is for, and there is one `go` on a screen.
@@ -91,7 +91,7 @@ export function Key({ tone = "go", size, danger = false, busy: working, disabled
     const id = window.setTimeout(() => setRise(false), RISE_MS);
     return () => window.clearTimeout(id);
   }, [rise]);
-  const second = useSecondTap(true, !disabled);
+  const second = useSecondTap(true, !disabled, danger || tone === "bad" ? RED_MS : undefined);
   /* It cannot be pressed yet, and says so (engine.ts). One that was just pressed is down as well (`data-held`), and wants nothing more of anybody. A key that has asked for something once goes on being drawn as one that can. */
   const no = disabled && !busy && (rest as { "data-held"?: string })["data-held"] === undefined ? "" : undefined;
   const asks = no === "" && !!wants;

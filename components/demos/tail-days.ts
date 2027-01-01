@@ -6,10 +6,11 @@
  * nothing in it, and adds nothing.
  */
 
-import { FREE_DAYS } from "@/lib/allowance-copy";
+import { freeFrom } from "@/lib/allowance-copy";
 import { heldPremium, heldReps, heldSpine } from "@/lib/client-data";
 import { heldFreezes } from "@/lib/freeze-sync";
 import { clock } from "@/lib/home";
+import { isOnRecord } from "@/lib/life";
 import { dayWords } from "@/lib/log";
 
 /** `spoke` that day; a day `off` covered it; two recordings the day after `kept` it; or it is today, and `open`. */
@@ -32,7 +33,7 @@ export interface TailRun {
   all: TailDay[];
 }
 
-type Spoken = { id: string; created_at: string };
+type Spoken = { id: string; created_at: string; scorable?: boolean | null };
 interface From {
   spine: readonly Spoken[];
   /** the newest of them, whole: how long each was */
@@ -56,15 +57,16 @@ export function tailRun({ spine, rows = [], frozenDays = [], keptDays = [], best
   const long = new Map((rows ?? []).map((r) => [r.id, r.duration_s]));
   const [off, kept] = [new Set(frozenDays.map(key)), new Set(keptDays.map(key))];
   const newest = spine.reduce<Spoken | null>((a, r) => (!a || r.created_at > a.created_at ? r : a), null);
-  /* what the Log shows them on the plan they have (lib/log.ts `logList`) */
-  const edge = premium === false ? now.getTime() - FREE_DAYS * 86_400_000 : -Infinity;
+  /* what the Log shows them on the plan they have (lib/log.ts `logList`): the last days of it, whole, and day 1 */
+  const edge = premium === false ? freeFrom(now).getTime() : -Infinity;
+  const one = spine.reduce<Spoken | null>((a, r) => (isOnRecord(r) && (!a || r.created_at < a.created_at) ? r : a), null), dayOne = one && key(new Date(one.created_at));
   const all: TailDay[] = [];
   for (let i = 0; ; i++) {
     const at = back(now, i);
     const here = said.get(key(at));
     if (here) {
       const most = here.reduce((a, r) => ((long.get(r.id) ?? 0) > (long.get(a.id) ?? 0) ? r : a));
-      all.push({ at, how: "spoke", rep: most.id, seconds: long.get(most.id) ?? null, opens: most === newest || new Date(most.created_at).getTime() >= edge });
+      all.push({ at, how: "spoke", rep: most.id, seconds: long.get(most.id) ?? null, opens: most === newest || new Date(most.created_at).getTime() >= edge || key(at) === dayOne });
     } else if (off.has(key(at))) all.push({ at, how: "off", rep: null, seconds: null, opens: false });
     else if (kept.has(key(at))) all.push({ at, how: "kept", rep: null, seconds: null, opens: false });
     /* today is not missed until midnight */

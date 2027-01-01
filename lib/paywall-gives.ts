@@ -16,7 +16,7 @@
  *  - what the camera saw, only where this device can record it (lib/pose-client.ts
  *    `videoOffered`): a sheet sells nothing the phone it is on cannot give (2.3.1).
  */
-import { FREE_DAYS, SCORED_BENEFIT } from "./allowance-copy";
+import { FREE_DAYS, SCORED_BENEFIT, freeFrom } from "./allowance-copy";
 import { DAILY_GRANT } from "./metering";
 
 export type GiveId = "scored" | "video" | "log" | "skills" | "boss" | "games";
@@ -67,8 +67,8 @@ export interface SpineFacts {
 
 /** Fewer than this are no reason to buy anything, and are not held up as one. */
 const WORTH_COUNTING = 10;
-/** Older than the free Log's window: its own cut, `FREE_DAYS` times 24 hours back from now (app/history). */
-const outsideFreeLog = (first: Date, now: Date) => first.getTime() < now.getTime() - FREE_DAYS * 86_400_000;
+/** Older than the free Log's window: its own cut (components/log/useLog.ts). */
+const outsideFreeLog = (first: Date, now: Date) => first.getTime() < freeFrom(now).getTime();
 
 /**
  * The app's: the same five. The Log's says how many recordings the whole of it holds, from

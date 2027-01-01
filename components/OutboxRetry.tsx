@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { still } from "@/components/press/still";
+import { SupportSheet } from "@/components/SupportSheet";
 import { Strip } from "@/components/ui/Strip";
+import { resting } from "@/lib/account-gate";
 import { settleYes } from "@/lib/ai-consent";
 import { newsNow, noNews, onNews, said, sayingOf } from "@/lib/landed";
 import { comingOfAge, flushOutbox as flush, keepTrying } from "@/lib/outbox-flush";
@@ -127,6 +129,10 @@ const inSight = (of: Landing[]): boolean => of.some(({ repId }) => {
  * `passing` is the Log, where the recording itself has just come in at the top of the
  * list, with its number over it. The strip says it only to somebody who cannot see that
  * (they are further down, or on the games), and on its way by; what was lost still stands.
+ *
+ * Where its words sound like somebody thinking of harming themselves the support line comes up
+ * first, as it does on the wait and over the results: this is the first page they are on since
+ * those words were read. Then it is said, and its number is only there: nothing counts up at them.
  */
 export function OutboxLandedToast({ again, passing = false }: { again: (lessonId: string | null) => string; passing?: boolean }) {
   const news = useNews();
@@ -136,7 +142,9 @@ export function OutboxLandedToast({ again, passing = false }: { again: (lessonId
   useEffect(() => () => { said(up.current.filter((l) => !l.unheard)); up.current = []; }, []);
   const key = say?.of.map((l) => l.id ?? l.at).join() ?? null;
   const [unseen, setUnseen] = useState<string | null>(null);
-  const waits = passing && !!say && !say.again && unseen !== key;
+  const [shut, setShut] = useState<string | null>(null);
+  const support = !!say?.of.some((l) => l.heavy) && shut !== key;
+  const waits = passing && !!say && !say.again && unseen !== key && !support;
   useEffect(() => {
     if (!waits) return;
     const id = window.setTimeout(() => (inSight(say.of) ? said(say.of) : setUnseen(key)), LISTED_MS);
@@ -144,12 +152,13 @@ export function OutboxLandedToast({ again, passing = false }: { again: (lessonId
     // the news it is about is what `key` is
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [waits, key]);
+  if (support) return <SupportSheet back={passing ? "log" : "today"} onClose={() => setShut(key)} />;
   if (!say || waits) return null;
   return (
     <Strip
       key={key}
       look={say.again ? "lost" : "landed"}
-      number={say.number === null ? undefined : <Lands n={say.number} />}
+      number={say.number === null ? undefined : resting() ? say.number : <Lands n={say.number} />}
       title={say.title}
       line={say.line}
       href={say.href ?? undefined}

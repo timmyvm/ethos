@@ -12,10 +12,12 @@ const NEAR = 44;
 const AGAIN_MS = 2000;
 let before = NONE;
 let last = NONE;
+/** How long a red key has been there before a press in the same place as the last one is meant for it: long enough to have been read. */
+export const RED_MS = 1000;
 /** A key comes up a moment after its page does. One that was down for longer than this was waiting for something they did. */
 const ARRIVING_MS = 1500;
-/** This tap, the one before it, when what is under it came on the screen, and when it came up, where it was down to begin with. */
-export const isSecond = (tap: Tap, first: Tap, came: number, up = came) => (came > first.at || (up > came && up - came < ARRIVING_MS)) && tap.at - up < NEW_MS && tap.at - first.at < AGAIN_MS && Math.hypot(tap.x - first.x, tap.y - first.y) < NEAR;
+/** This tap, the one before it, when what is under it came on the screen, and when it came up, where it was down to begin with. `least` is how long it has to have been up. */
+export const isSecond = (tap: Tap, first: Tap, came: number, up = came, least = NEW_MS) => (came > first.at || (up > came && up - came < ARRIVING_MS)) && tap.at - up < least && tap.at - first.at < AGAIN_MS && Math.hypot(tap.x - first.x, tap.y - first.y) < NEAR;
 
 /** Hears every tap, and before whatever was tapped does (PressRoot.tsx). */
 export function watchTaps(): () => void {
@@ -43,8 +45,11 @@ export function watchTaps(): () => void {
  * A key is on its page before it can be pressed (`up`), so for a key it is counted from when
  * it comes up: Continue, pressed twice in a hurry, went clean past the one page worth reading,
  * because the advice's own had been there for half a second and up for a tenth of one.
+ *
+ * What cannot be taken back asks for longer (`least`, `RED_MS`): the question's red key comes up where the
+ * thing that opened it was, and a slow double press on "Start over" threw a recording away.
  */
-export function useSecondTap(here = true, up = true): (e: { detail: number }) => boolean {
+export function useSecondTap(here = true, up = true, least = NEW_MS): (e: { detail: number }) => boolean {
   const came = useRef(-Infinity), rose = useRef(-Infinity), was = useRef(true);
   useLayoutEffect(() => {
     if (here) came.current = rose.current = performance.now();
@@ -53,5 +58,5 @@ export function useSecondTap(here = true, up = true): (e: { detail: number }) =>
     if (up !== was.current) (up ? rose : came).current = performance.now();
     was.current = up;
   }, [up]);
-  return (e) => e.detail > 0 && isSecond(last, before, came.current, rose.current);
+  return (e) => e.detail > 0 && isSecond(last, before, came.current, rose.current, least);
 }

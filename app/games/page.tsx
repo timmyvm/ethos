@@ -10,6 +10,7 @@ import { cover } from "@/components/press/art";
 import { LinkRow } from "@/components/settings/Rows";
 import { ErrorLine } from "@/components/ui/ErrorState";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
+import { resting } from "@/lib/account-gate";
 import { bossCardTopic, takeThisWeek } from "@/lib/boss";
 import { beatenThisWeek, coverageOf, lastBossIndex } from "@/lib/boss-fight";
 import { dayKey } from "@/lib/days";
@@ -161,7 +162,9 @@ export default function GamesPage() {
   const take = spine && now ? takeThisWeek(spine, now) : null;
   /** how much of him this week's covered: null where nobody checked, and only all of it is 1 */
   const share = take && coverageOf(take);
-  const week: BossWeek = !spine || !now ? null : bossWeek(take, { beaten: beatenThisWeek(spine, now), share });
+  /* In the visit in which the support line came up nothing is held up as won, here as on the other tabs (lib/account-gate.ts `resting`): Continue leads here from a game, and the recording those words were in stood in gold on its tile. A boss that is done is only done, a tile says what its game is, and no key is lit */
+  const quiet = resting();
+  const week: BossWeek = !spine || !now ? null : bossWeek(take, { beaten: !quiet && beatenThisWeek(spine, now), share: quiet ? null : share });
   const hostile = hostileKey({ now, premium, rows: spine, sells });
   const today = now ? dayKey(now) : null;
   const dayGame = today ? gameById(gameOfTheDay(today)) : null;
@@ -209,7 +212,7 @@ export default function GamesPage() {
 
   const said = (f: Fact | null) => (f ? { fact: f.say, tone: f.tone } : {});
   /** how far they have got with one, once it has a score: that stands on its tile where the line saying what it is was */
-  const got = (id: keyof typeof MENU) => { const stats = tileStats(id, { rows: spine, rounds, now }); return { stats: stats && { ...stats, is: BEST_SCORE } }; };
+  const got = (id: keyof typeof MENU) => { const stats = quiet ? null : tileStats(id, { rows: spine, rounds, now }); return { stats: stats && { ...stats, is: BEST_SCORE } }; };
   /* the day's fact, on the line of the page's name: the figure first, then what it is a figure of. What somebody with no account has to know is a sentence, so it is not there: it is over the games it is about */
   const fact = left && !walled ? figureFirst(left) : null;
   /** how many times they have played: what the row at the foot leads to */
@@ -232,7 +235,7 @@ export default function GamesPage() {
       <ScreenHeader title="Games" trailing={fact ? <p className="games-left" data-words={fact.figure ? undefined : ""}>{fact.figure ? <><b className="fig" data-size="s">{fact.figure}</b> <span className="cap">{fact.is}</span></> : <span className="cap">{fact.is}</span>}</p> : undefined} />
 
       {/* the two halves of it on a computer (app/globals.css, the area `computer`); on a phone they are one under the other and nothing more */}
-      <div className="games-boss"><BossKey topic={now ? bossCardTopic(spine, now) : null} week={week} last={last} premium={premium} arrive={arrive} all={share === 1} waits={owed && !spine && !spineFailed} href={wall("/boss") ?? "/boss"} /></div>
+      <div className="games-boss"><BossKey topic={now ? bossCardTopic(spine, now) : null} week={week} last={last} premium={premium} arrive={arrive} all={share === 1} waits={owed && !spine && !spineFailed} quiet={quiet} href={wall("/boss") ?? "/boss"} /></div>
 
       <div className="games-rest">
       {/* somebody with no account, who has had their one: what they have to know before they press, in whole words, over the games it is about */}

@@ -158,7 +158,7 @@ export const LogSides = memo(function LogSides({ view, at, onMonth }: { view: Lo
     ...(gone.bars.some((b) => b.r.won) ? [{ mark: "good", says: "won" } as const] : []),
     ...(gone.bars.length > 1 ? [{ mark: "tall", says: "the taller, the closer" } as const] : []),
   ], [gone]);
-  useEffect(() => { if (line) holdLast({ id: line.bars[line.now].r.id, number: String(line.last), caption: logCaption(line, quiet) }); }, [line, quiet]);
+  useEffect(() => { if (line) holdLast({ id: line.bars[line.now].r.id, number: String(line.last), caption: logCaption(line, quiet, log.from) }); }, [line, quiet, log.from]);
   const under = useRef<HTMLElement>(null);
   /** The games' list has gone somewhere else, and is seen to: it comes up under the line, as a page that was turned to. The month only turns to the day, which is seen by itself. */
   const goTo = useCallback((id: string | null) => {
@@ -256,7 +256,7 @@ export const LogSides = memo(function LogSides({ view, at, onMonth }: { view: Lo
       </div>
     );
   } else {
-    top = { look: "daily", number: String(line.last), caption: logCaption(line, quiet), back: `${line.last} now`, line: dailyBars, scale: dailyScale, ends: dailyEnds, meant: dailyMeant, said: lineSaid(line, quiet), tell: tellDaily, chosen: from, onChoose: goTo };
+    top = { look: "daily", number: String(line.last), caption: logCaption(line, quiet, log.from), back: `${line.last} now`, line: dailyBars, scale: dailyScale, ends: dailyEnds, meant: dailyMeant, said: lineSaid(line, quiet), tell: tellDaily, chosen: from, onChoose: goTo };
     body = recordings(talk);
   }
 
@@ -310,8 +310,8 @@ export const LogSides = memo(function LogSides({ view, at, onMonth }: { view: Lo
     );
   }
 });
-/** For one that has no number of its own to say: the round ended before there was one. */
-const NONE = "0";
+/** For one that has no number of its own to say: the round ended before there was one. A dash, and never a nought. */
+const NONE = "—";
 const NOTHING = (): Told => ({ number: "", when: "" });
 /** What the dashes on the line are (COPY-RULES.md: never an average). */
 const USUAL = "your usual score";

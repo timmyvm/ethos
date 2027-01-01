@@ -136,6 +136,8 @@ describe("you now say: only a later real recording counts", () => {
 
   it("never counts the recording the swap came from, or one before it was saved", () => {
     expect(usesOf(s, [take("rep-src", "2026-11-17", "the point is")])).toEqual([]);
+    /* nor out of words the support line comes up for: they were quoted back, with the better phrase green in them */
+    expect(usesOf(s, [take("r2", "2026-11-18", "The point is I just want to kill myself.")])).toEqual([]);
     expect(usesOf(s, [take("r0", "2026-11-15", "the point is")])).toEqual([]);
     expect(usesOf(s, [{ id: "r0", created_at: s.savedAt, transcript: "the point is" }])).toEqual([]);
   });

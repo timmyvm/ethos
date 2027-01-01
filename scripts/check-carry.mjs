@@ -235,6 +235,8 @@ const toLast = async (page) => { await sleep(1600); await page.locator(".choice"
 
 /** A game's card, pressed: its cover grows from the square on the card to the whole window, with Games behind it, and is the wall of the room that game is played in. */
 async function intoRoom(page, { w, h, card, to }) {
+  /* on the smallest phone the tabs lie over the foot of it, and the press would bring it up before it is pressed */
+  await page.locator(card).first().scrollIntoViewIfNeeded(); await sleep(120);
   const b = await page.locator(`${card} .pk-cover`).first().boundingBox();
   const wall = () => page.evaluate(() => { const r = document.querySelector(".game-wall")?.getBoundingClientRect(); return { box: r ? [r.left, r.top, r.width, r.height].map(Math.round) : null, games: !!document.querySelector(".last-page .last-place h1") }; });
   await hold(page);

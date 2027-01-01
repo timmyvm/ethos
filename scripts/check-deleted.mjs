@@ -18,7 +18,7 @@
  *
  *   node scripts/check-deleted.mjs [scene ...]        (the server as for scripts/peek.mjs)
  */
-import { json, supabaseRoute } from "./look-fixtures.mjs";
+import { json, reps, supabaseRoute } from "./look-fixtures.mjs";
 import { LAUNCH, phone, playwright, sleep, wake } from "./phone.mjs";
 
 const { chromium } = await playwright();
@@ -53,13 +53,17 @@ async function start({ says = () => json({ ok: true, deleted: 1 }), slow = 0, ..
   });
   return s;
 }
-const listed = (page, id = ID) => page.locator(`a.log-row[href*="/rep/${id}"]`).count();
+/* The Log is a month of days (DECISIONS #987), and each of these was made on a day of its own: so a recording is in it where a day has its score. */
+const DAYS = ".log-day[data-spoken]";
+const scoreOf = (id) => String(reps.find((r) => r.id === id).ethos_index);
+const listed = (page, id = ID) => page.locator(DAYS).evaluateAll((days, score) => days.filter((d) => d.textContent.trim() === score).length, scoreOf(id));
 const strip = (page) => page.evaluate(() => document.querySelector("[data-strip=refused] .toast")?.innerText.replace(/\s+/g, " ").trim() ?? "");
 const owed = (page) => page.evaluate(() => (JSON.parse(localStorage.getItem("ethos.going") ?? "[]")).map((g) => g.id).join());
 /** From the Log into it, as people do, and deleted there: the red words, the question, and back in the Log without it. */
 async function press({ page, said }, before = async () => {}) {
-  await wake(page, "/history?view=daily", said, "a.log-row");
-  await page.locator(`a.log-row[href*="/rep/${ID}"]`).tap();
+  await wake(page, "/history?view=daily", said, DAYS);
+  await page.locator(DAYS, { hasText: scoreOf(ID) }).first().tap();
+  await page.locator(`[data-look=log-day] a[href*="/rep/${ID}"]`).tap();
   await page.waitForSelector('[data-stored=""]', { timeout: 30000 });
   await sleep(900);
   await before();
@@ -71,7 +75,7 @@ async function press({ page, said }, before = async () => {}) {
   await sleep(700);
 }
 const leave = async (page) => { await page.locator('nav.tabs a[href="/you"]').tap(); await page.waitForURL(/\/you/, { timeout: 20000 }); await sleep(700); };
-const toLog = async (page) => { await page.locator("nav.tabs a", { hasText: "Log" }).tap(); await page.waitForURL(/\/history/, { timeout: 20000 }); await page.waitForSelector("a.log-row", { timeout: 20000 }); };
+const toLog = async (page) => { await page.locator("nav.tabs a", { hasText: "Log" }).tap(); await page.waitForURL(/\/history/, { timeout: 20000 }); await page.waitForSelector(DAYS, { timeout: 20000 }); };
 
 const SCENES = {
   async log() {
@@ -88,7 +92,7 @@ const SCENES = {
     const s = await start();
     await press(s);
     await s.page.locator("[data-strip=undo] .toast .key").tap(); await sleep(900);
-    ok("undo: it is in its place again", (await listed(s.page)) === 1 && (await s.page.locator("a.log-row").first().getAttribute("data-rep")) === ID && (await owed(s.page)) === "");
+    ok("undo: it is in its place again", (await listed(s.page)) === 1 && (await s.page.locator(DAYS).last().innerText()).trim() === scoreOf(ID) && (await owed(s.page)) === "");
     await leave(s.page); await sleep(1500);
     ok("undo: and nothing is ever asked", s.asked.length === 0, s.asked.join());
     return s;
@@ -129,7 +133,7 @@ const SCENES = {
   async later() {
     const s = await start();
     await s.page.addInitScript(() => { if (sessionStorage.getItem("later")) return; sessionStorage.setItem("later", "1"); const at = Date.now() - 90_000; localStorage.setItem("ethos.going", JSON.stringify([{ id: "rep-21", sent: null, of: "u1", at, offered: true }, { id: "rep-20", sent: null, of: "somebody-else", at, offered: false }])); });
-    await wake(s.page, "/history", s.said, "a.log-row"); await sleep(4000);
+    await wake(s.page, "/history", s.said, DAYS); await sleep(4000);
     ok("later: finished on the next open", s.asked.join() === "rep-21" && (await listed(s.page, "rep-21")) === 0, s.asked.join());
     ok("later: never as somebody else, whose own it goes on waiting for", (await owed(s.page)) === "rep-20", await owed(s.page));
     return s;

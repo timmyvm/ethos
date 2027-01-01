@@ -228,6 +228,9 @@ export function LogTop({ number, caption, back, line, said, tell, chosen = null,
   const rest = caption?.news ?? (now !== null && n ? tell(now).when : null);
   /* how far up they are since day 1, across from the score: only where that is the news, and not while one of them is in their hand */
   const far = !picked && shown !== null && typeof caption?.up === "number" ? caption.up : null;
+  /* it is there with the number it is about, from the first frame of the page, and comes back only where it has made way for one of them */
+  const away = useRef(false);
+  if (picked) away.current = true;
   /* a game that was won is green, all of it */
   const hues = useMemo(() => new Map(bars.flatMap((b, i) => (b.won ? [[i, "var(--good-ink)"] as const] : []))), [bars]);
   const heights = useMemo(() => bars.map((b) => b.h), [bars]);
@@ -241,7 +244,7 @@ export function LogTop({ number, caption, back, line, said, tell, chosen = null,
       ) : (
         <button type="button" className="log-number" data-press="number" aria-label={picked ? `${picked.number}. Back to ${back}` : [number, caption?.is, far === null ? null : upSaid(far, caption?.since), rest].filter(Boolean).join(", ")} onClick={run}>
           <Roll text={shown} ms={told ? (past ? 60 : 90) : 260} />
-          {picked && on !== now ? <span className="log-now text-link" aria-hidden="true">{back}</span> : far === null ? null : <span className="log-up"><b className="fig">+{far}</b><span className="cap">since {caption?.since ?? "day\u00a01"}</span></span>}
+          {picked && on !== now ? <span className="log-now text-link" aria-hidden="true">{back}</span> : far === null ? null : <span className="log-up" data-again={away.current ? "" : undefined}><b className="fig">+{far}</b><span className="cap">since {caption?.since ?? "day\u00a01"}</span></span>}
         </button>
       )}
       {/* two lines of it, whatever they say, so nothing under a thumb moves as it goes along */}

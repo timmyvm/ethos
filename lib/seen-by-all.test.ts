@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { AS_IT_COMES } from "./topic-lines";
 
 /*
  * What a picture cannot show anybody who looks at it on an ordinary phone (31 Dec, the last reading of the branch):
@@ -48,6 +49,13 @@ describe("everybody has it", () => {
     expect(more).toMatch(/\.booth\[data-dark\] \{ --edge: #8c8681; \}/);
     /* and not the step it is cut from, which is the face of a key in one */
     expect(more).not.toMatch(/--booth-edge:/);
+  });
+  it("with the phone's text turned up a topic is as big on the glass as it was: it took a step down there that it does not take on a wider page (scripts/check-text-size.mjs)", () => {
+    const [base, long, more] = AS_IT_COMES.map(([size, line]) => `font-size: ${size}px; line-height: ${line}px;`);
+    expect(all).toContain(`.today-ask .head { ${base}`);
+    expect(all).toContain(`.today-topic .head[data-long] { ${long} }`);
+    expect(all).toContain(`.today-topic .head[data-long="more"] { ${more} }`);
+    expect(all).toMatch(/\.today-topic \.head\[data-glass\]\[data-glass\] \{ font-size: calc\(var\(--size\) \* 1px\);/);
   });
   it("in a theme that takes every fill off, what is pressed has a line and what is drawn with a fill keeps one", () => {
     const forced = block(all, "@media (forced-colors: active)");

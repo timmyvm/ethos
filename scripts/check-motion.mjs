@@ -209,7 +209,7 @@ ok("a press: what was there goes to the left, and what is next comes in from the
 ok("and back it is the other way about", backTo.out > 15 && backTo.from < -15 && backTo.there !== null && !backTo.left, JSON.stringify(backTo));
 ok("and in between the page is empty for two frames at the most", forth.empty.length <= 2 && backTo.empty.length <= 2, JSON.stringify([forth.empty, backTo.empty]));
 
-/* He is on that stage from the landing to the last line (components/demos/Demos.tsx, components/press/Walk.tsx): he hops over from where he was, no change of pose takes him off it, and the line he waits on goes from where it was. */
+/* He is on the landing and on the page after it, and on no question (DECISIONS #998): he hops over from where he was, the change of pose does not take him off it, and the line he waits on goes from where it was. */
 await page.evaluate(() => localStorage.removeItem("ethos.onboarding"));
 await page.reload({ waitUntil: "domcontentloaded" });
 await page.waitForFunction(() => !document.documentElement.hasAttribute("data-walk") && !!document.querySelector(".landing .demos"));
@@ -249,7 +249,7 @@ for (const [at, pick] of [["hello"], ["goal", 0], ["level", 1], ["pains", 0]]) {
 await sleep(900);
 const him = await page.evaluate(() => ({ ...window.__stage, poses: [...window.__stage.poses] }));
 ok("he hops onto the key from where he was on the landing", !!him.landing && !!him.first && him.landing.every((n, i) => Math.abs(n - him.first[i]) < 40), `${him.landing} to ${him.first}`);
-ok("he never leaves the stage: through every change of pose there is no frame he is gone from", him.poses.length >= 3 && him.gone.length === 0, him.gone.slice(0, 3).join(", ") || him.poses.join(" "));
+ok("and between the two there is no frame he is gone from", him.poses.length >= 2 && him.gone.length === 0, him.gone.slice(0, 3).join(", ") || him.poses.join(" "));
 ok("the line he waits on never jumps while it can be seen", him.jumps.length === 0, him.jumps.slice(0, 3).join(", "));
 await leftOn(13, true);
 
@@ -333,7 +333,8 @@ await page.click('button[data-record="start"]');
 await page.waitForSelector('button[data-record="stop"]');
 await sleep(350);
 const down = await anim(page, 'button[data-record="stop"]');
-ok("the key latches half way down and stays there", down.transform === "matrix(1, 0, 0, 1, 0, 4)", down.transform);
+const lip = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('button[data-record="stop"]')).getPropertyValue("--depth")));
+ok("the key latches half way down and stays there", lip > 0 && down.transform === `matrix(1, 0, 0, 1, 0, ${lip / 2})`, `${down.transform} of ${lip}`);
 await sleep(3000);
 /* The page keeps its own clock from here: when each thing first came, in ms. */
 await page.evaluate(() => {
@@ -440,7 +441,8 @@ await leftOn(3);
 await page.goto(`${BASE}/welcome`);
 await page.waitForSelector("main .slide");
 a = await anim(page, "main .slide");
-ok("under reduced motion the next question is simply there", a.duration === "0.001s" && a.delay === "0s", `${a.duration} ${a.delay}`);
+/* over before its first frame (app/globals.css) */
+ok("under reduced motion the next question is simply there", a.duration === "0.001s" && a.delay === "-0.001s", `${a.duration} ${a.delay}`);
 await page.evaluate(() => localStorage.removeItem("ethos.prefs"));
 
 await page.close();

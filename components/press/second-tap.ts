@@ -19,13 +19,25 @@ const ARRIVING_MS = 1500;
 /** This tap, the one before it, when what is under it came on the screen, and when it came up, where it was down to begin with. `least` is how long it has to have been up. */
 export const isSecond = (tap: Tap, first: Tap, came: number, up = came, least = NEW_MS) => (came > first.at || (up > came && up - came < ARRIVING_MS)) && tap.at - up < least && tap.at - first.at < AGAIN_MS && Math.hypot(tap.x - first.x, tap.y - first.y) < NEAR;
 
-/** Hears every tap, and before whatever was tapped does (PressRoot.tsx). */
+let page = -Infinity;
+/** Another page is on the screen (components/PageTransition.tsx). */
+export const pageCame = (): void => { page = performance.now(); };
+
+/**
+ * Hears every tap, and before whatever was tapped does (PressRoot.tsx). What is on a page that has only just
+ * come hears nothing of the second half of a double one, whatever it is: a key has a rule of its own, and a
+ * link, a picture or a row had it only where somebody had thought of it. "Back to Today", pressed twice, opened
+ * the week's boss, and only on a real build, where a page is there before a thumb has come up. The tabs are on
+ * no page: they were there all along.
+ */
 export function watchTaps(): () => void {
   const hear = (e: MouseEvent) => {
     /* a keyboard's click has no detail, and is nobody's thumb */
     if (!e.detail) return;
+    const tap = { x: e.clientX, y: e.clientY, at: performance.now() };
+    if (isSecond(tap, last, page) && (e.target as Element | null)?.closest?.("[data-page]")) { e.preventDefault(); return e.stopImmediatePropagation(); }
     before = last;
-    last = { x: e.clientX, y: e.clientY, at: performance.now() };
+    last = tap;
   };
   window.addEventListener("click", hear, true);
   return () => window.removeEventListener("click", hear, true);

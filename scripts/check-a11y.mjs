@@ -145,7 +145,7 @@ const heard = (el) => {
     const el = document.querySelector("main .log-top"), line = el?.querySelector("[role='slider']");
     return { said: el?.querySelector("button")?.getAttribute("aria-label") ?? "", line: line?.getAttribute("aria-label") ?? "", on: line?.getAttribute("aria-valuetext") ?? "", marks: /[▲▼]/.test(el?.textContent ?? "") };
   });
-  ok("the Log says the number and how far up it is in words, with no triangle", /^\d+, your last score, out of 1000(, up \d+ since day 1)?$/i.test(top.said.replace(/\s/g, " ")) && !top.marks, JSON.stringify(top));
+  ok("the Log says the number and how far up it is in words, with no triangle", /^\d+, your last score, out of 1000(, up \d+ since (day 1|\d+ \w+))?(, .+)?$/i.test(top.said.replace(/\s/g, " ")) && !top.marks, JSON.stringify(top));
   ok("its line is one thing, named with its two ends, and says which bar it is on", /^A bar for each of your (last )?\d+ scores, from \d+ to \d+/.test(top.line) && /^\d+, .+, .+/.test(top.on), `${top.line} / ${top.on}`);
 
   // ---- 5. a Log row says every number it shows --------------------------------
@@ -157,7 +157,7 @@ const heard = (el) => {
   const row = await page.evaluate(() => {
     const a = document.querySelector('[role="dialog"] a[href^="/rep/"]');
     if (!a) return null;
-    return { label: a.getAttribute("aria-label"), title: a.querySelector(".log-title")?.textContent.trim() ?? "", day: a.querySelector("small")?.textContent.trim() ?? "", number: a.querySelector(".log-n")?.textContent.trim() ?? "", hidden: a.querySelector(".groove")?.getAttribute("aria-hidden") };
+    return { label: a.getAttribute("aria-label"), title: a.querySelector(".log-title")?.textContent.trim() ?? "", day: a.querySelector("small")?.textContent.trim() ?? "", number: a.querySelector(".log-n")?.textContent.trim() ?? "", hidden: a.querySelector(".log-mark svg")?.getAttribute("aria-hidden") };
   });
   ok(
     "a Log row's name starts with its topic and carries its day and its score",

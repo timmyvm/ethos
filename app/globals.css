@@ -1715,6 +1715,8 @@ body {
 /* the handful too long for that, a step down, in three lines as well */
 .today-topic .head[data-long] { font-size: 26px; line-height: 30px; }
 .today-topic .head[data-long="more"] { font-size: 22px; line-height: 26px; }
+/* with the phone's text turned up it may be as big as it was before, and that is reckoned with the words (lib/topic-lines.ts) */
+.today-topic .head[data-glass][data-glass] { font-size: calc(var(--size) * 1px); line-height: calc(var(--line) * 1px); }
 /* where there is no topic, because there is nothing left to say or a name to be put on it */
 .today-ask[data-words] .tip { margin-top: 6px; min-height: 0; font-size: 17px; line-height: 24px; text-wrap: balance; }
 /* it is not known yet what they have come home with, so they are asked nothing */
@@ -3249,7 +3251,7 @@ button.tr-disc { --depth: 4px; --face: var(--sleeve); --on-label: var(--ink); --
 .on-key.fills > .on-key-him { display: flex; flex: 1 1 0; width: 100%; aspect-ratio: auto; align-items: flex-end; justify-content: center; container-type: size; }
 .on-key.fills > .key[data-tone="quiet"] { margin-top: 8px; }
 /* Right under the password's box, though it comes after the key (components/AuthForm.tsx): the way to a new one, or why this one opened nothing. There is room for two lines of it, so nothing moves. */
-.on-key.fills > .auth-under { order: -1; align-self: flex-start; min-height: 42px; margin-top: -6px; font: 400 15px/21px var(--font-lexend), system-ui, sans-serif; text-wrap: pretty; }
+.on-key.fills > .auth-under { position: relative; z-index: 2; /* the booth under it lay over the foot of what a finger has */ order: -1; align-self: flex-start; min-height: 42px; margin-top: -6px; font: 400 15px/21px var(--font-lexend), system-ui, sans-serif; text-wrap: pretty; }
 .on-key.fills:has(> .key[data-down]) > .on-key-him { transform: none; }
 /* something they should know, over the key, and whoever stands there is beside it */
 .on-key-by { margin: 0; padding: 0 0 14px; font: 400 17px/24px var(--font-lexend), system-ui, sans-serif; color: var(--ink); text-wrap: pretty; }

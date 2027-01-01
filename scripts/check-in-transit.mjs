@@ -288,7 +288,7 @@ for (const theme of THEMES) {
       if (!el) return null;
       const box = el.getBoundingClientRect();
       const number = document.querySelector("main .log-top")?.getBoundingClientRect();
-      const row = document.querySelector("main .log-row")?.getBoundingClientRect();
+      const row = document.querySelector("main .log-day")?.getBoundingClientRect();
       return {
         says: el.innerText.replace(/\s+/g, " ").trim(),
         state: el.getAttribute("data-state"),
@@ -307,7 +307,7 @@ for (const theme of THEMES) {
     await today(page);
     await page.waitForSelector(WAITS, { timeout: 10000 }).catch(() => {});
     const again = await waitingRow(page);
-    ok(`${theme} c. back on Today, still there, and it has not been sent`, again?.line === "I’ll keep trying" && again.to === "/history", JSON.stringify(again));
+    ok(`${theme} c. back on Today, still there, and it has not been sent`, again?.line === "I'll keep trying" && again.to === "/history", JSON.stringify(again));
     ok(`${theme} c. and nothing on Today deletes it`, again?.del === false);
     // e. offline
     await context.setOffline(true);
@@ -326,13 +326,14 @@ for (const theme of THEMES) {
     await context.setOffline(true);
     await sleep(300);
     await context.setOffline(false);
-    await page.waitForSelector('main a[data-rep="rep-live"]', { timeout: 20000 }).catch(() => {});
+    /* the Log is a month of days (DECISIONS #987): it lands on today's */
+    await page.waitForSelector("main .log-cell[data-today] .log-day[data-spoken]", { timeout: 20000 }).catch(() => {});
     ok(`${theme} d. the take lands by itself, sent once under its own key`, wire.sends.length === before + 1 && wire.sends.at(-1)?.clientId === wire.sends[0]?.clientId, JSON.stringify(wire.sends.map((s) => s.clientId)));
     const landedRow = await page.evaluate(() => {
-      const a = document.querySelector('main a[data-rep="rep-live"]');
-      return a ? { arrive: a.hasAttribute("data-arriving"), first: a === document.querySelector("main .log-row") } : null;
+      const a = document.querySelector("main .log-cell[data-today] .log-day[data-spoken]");
+      return a ? { arrive: a.hasAttribute("data-arriving"), last: a === [...document.querySelectorAll("main .log-day[data-spoken]")].at(-1) } : null;
     });
-    ok(`${theme} d. on the Log its row goes, and the stored take arrives first in the list`, (await page.locator("main [data-log-waiting]").count()) === 0 && !!landedRow?.arrive && !!landedRow?.first, JSON.stringify(landedRow));
+    ok(`${theme} d. on the Log its row goes, and the stored take arrives on today`, (await page.locator("main [data-log-waiting]").count()) === 0 && !!landedRow?.arrive && !!landedRow?.last, JSON.stringify(landedRow));
     await shot(page, `d-log-landed-${theme}`);
     await sleep(3000);
     ok(`${theme} d. and no strip says it again over it, where it can be seen`, (await page.locator(".toast").count()) === 0);
@@ -394,7 +395,7 @@ for (const theme of THEMES) {
     ok(`${theme} g. the one row says it, and that nothing is lost, with the way to try again`, g.text === "Your record didn't load It's safe. Try again" && g.rows === 1, JSON.stringify(g));
     ok(`${theme} g. on the first screen at 390x844`, g.bottom !== null && g.bottom < 844 - 60, `bottom ${g.bottom}`);
     ok(`${theme} g. the record is still the key, and still up`, /^Talk for a minute/.test(g.talks) && !g.down, JSON.stringify(g));
-    ok(`${theme} g. no number and no days in a row are made up`, g.head === "ethos", g.head);
+    ok(`${theme} g. no number and no days in a row are made up`, /^ethos\s+([SMTWF]\s*){7}$/.test(g.head), g.head);
     await shot(page, `g-today-failed-${theme}`);
     await context.close();
   }
@@ -404,18 +405,21 @@ for (const theme of THEMES) {
     F.extraReps.length = 0;
     F.extraReps.push({
       ...F.reps[F.reps.length - 1], id: "rep-short", client_id: "k-short",
-      created_at: new Date(Date.now() - 3600_000).toISOString(), ethos_index: null, stars: 0,
+      /* on a day with nothing else on it: today's key is still today's until something counts */
+      created_at: F.dayIso(7), ethos_index: null, stars: 0,
       transcript: "Okay so the thing is", words: [], scorable: false, word_count: 5, distinct_words: 5,
     });
     const { context, page } = await open(theme);
     await page.goto(`${BASE}/history`);
-    await page.waitForSelector("main .log-row", { timeout: 20000 }).catch(() => {});
+    await page.waitForSelector("main .log-day[data-short]", { timeout: 20000 }).catch(() => {});
     await sleep(1200);
+    await page.locator("main .log-day[data-short]").first().click({ timeout: 8000 }).catch(() => {});
+    await page.waitForSelector('[data-look=log-day] a[href^="/rep/rep-short"]', { timeout: 8000 }).catch(() => {});
     const h = await page.evaluate(() => {
-      const row = document.querySelector('main a[href="/rep/rep-short"]');
-      return row ? { says: row.querySelector("small")?.textContent ?? "", number: !!row.querySelector(".log-n"), label: row.getAttribute("aria-label") } : null;
+      const row = document.querySelector('[data-look=log-day] a[href^="/rep/rep-short"]');
+      return row ? { day: document.querySelector("main .log-day[data-short]")?.getAttribute("aria-label"), says: row.querySelector("small")?.textContent ?? "", number: !!row.querySelector(".log-n"), label: row.getAttribute("aria-label") } : null;
     });
-    ok(`${theme} h. the Log says "too short to score" after its day, and gives it no number`, /, too short to score$/.test(h?.says ?? "") && h?.number === false && /too short to score$/.test(h?.label ?? ""), JSON.stringify(h));
+    ok(`${theme} h. the Log says "too short to score" of its day and of it, and gives it no number`, /, too short to score$/.test(h?.day ?? "") && h?.number === false && /too short to score$/.test(h?.label ?? ""), JSON.stringify(h));
     await shot(page, `h-log-short-${theme}`);
     await context.close();
     F.extraReps.length = 0;
@@ -524,7 +528,7 @@ if (want("j")) {
   /* it is sent once by itself, three seconds in, and refused */
   await sleep(4500);
   const here = await waitingRow(page);
-  ok(`j. Today's row says it has not been sent, and nothing there deletes it`, here?.line === "I’ll keep trying" && !here.del, JSON.stringify(here));
+  ok(`j. Today's row says it has not been sent, and nothing there deletes it`, here?.line === "I'll keep trying" && !here.del, JSON.stringify(here));
   await page.locator(WAITS).click({ timeout: 5000 }).catch(() => {});
   await page.waitForURL((u) => new URL(u).pathname === "/history", { timeout: 20000 }).catch(() => {});
   await page.waitForSelector("main [data-log-waiting]", { timeout: 20000 }).catch(() => {});
@@ -708,9 +712,10 @@ if (want("n")) {
   await sleep(1500);
   /* by the tab, not a reload: what is still owed is only known to the page that is open. The row on Today may be the boss's that day, so it is the Log that is asked. */
   await page.locator('nav a[href="/history"]').first().click();
-  await page.waitForSelector(`main a[data-rep="${F.analyzeBody.repId}"]`, { timeout: 20000 }).catch(() => {});
+  await page.locator("main .log-cell[data-today] .log-day[data-spoken]").click({ timeout: 20000 }).catch(() => {});
+  await page.waitForSelector(`[data-look=log-day] a[data-rep="${F.analyzeBody.repId}"]`, { timeout: 8000 }).catch(() => {});
   await sleep(600);
-  const links = await page.evaluate(() => [...document.querySelectorAll("main a")].map((a) => a.getAttribute("href")).filter((h) => /late=|^\/rep\/[\w-]+/.test(h ?? "")));
+  const links = await page.evaluate(() => [...document.querySelectorAll("[data-look=log-day] a")].map((a) => a.getAttribute("href")).filter((h) => /late=|^\/rep\/[\w-]+/.test(h ?? "")));
   await shot(page, "n-after");
   ok("n. once: after that it is a recording like any other", links.length > 0 && links.every((h) => !/late=/.test(h)), links.join(" "));
   await context.close();

@@ -302,12 +302,13 @@ for (const agent of ["instagram", "safari"]) {
   await settle(page);
   await page.locator("#email").fill("taken@example.com");
   await page.locator('input[type="password"]').first().fill("correct horse 42");
+  await sleep(420); /* a key that has only just come up takes no press for a third of a second (components/press/second-tap.ts) */
   await page.getByRole("button", { name: "Create my account", exact: true }).click();
   await page.getByRole("heading", { name: "Welcome back" }).waitFor({ timeout: 10000 }).catch(() => {});
   await sleep(600);
   const said = await text(page);
   /* under the field it is about */
-  const alert = plain((await page.locator("#password-wrong").allInnerTexts().catch(() => [])).join(" "));
+  const alert = plain((await page.locator("#password-under[role=alert]").allInnerTexts().catch(() => [])).join(" ")).replace(/\s+/g, " ").replace(/ Forgot it\?$/, "");
   if (agent === "instagram") {
     ok("instagram signup meeting an account: says where Google works", (await lines(page)) === 1 && (await googleKeys(page)) === 0, said.slice(0, 220));
     ok("instagram signup meeting an account: the wrong password names no Google", alert === "This password doesn't match that account." && !/Try Google|or Google/.test(said), alert || said.slice(0, 220));

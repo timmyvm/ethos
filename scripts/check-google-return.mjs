@@ -42,7 +42,7 @@ import { byEmail, plain } from "./auth-form.mjs";
 import { reps } from "./look-fixtures.mjs";
 import { patient } from "./phone.mjs";
 
-const BASE = process.env.BASE ?? "http://localhost:3123";
+const BASE = process.env.LOOK_BASE ?? process.env.BASE ?? "http://localhost:3123";
 const SHOTS = process.env.SHOTS ?? "";
 const OUT = new URL("../docs/look/feedback/auth/", import.meta.url).pathname;
 if (SHOTS) mkdirSync(OUT, { recursive: true });

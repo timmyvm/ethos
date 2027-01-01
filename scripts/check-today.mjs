@@ -456,7 +456,7 @@ const CHECKS = {
       await page.click("a.today-number"); await page.waitForURL((u) => u.pathname === "/history", { timeout: 60000 });
       ok("and pressing it goes to the Log", true);
     });
-    await on({ spoke: "4" }, async (page) => ok("with none in a row there is no number and no nought: the week by itself", (await page.locator(".today-days").count()) === 0 && /^([SMTWF]\s*){7}$/.test(await page.locator(".today-seven").innerText()), await page.locator(".today-top").innerText()));
+    await on({ spoke: "4" }, async (page) => ok("with none in a row there is no number and no nought: the week by itself, and what was done on each day of it for whoever hears it", (await page.locator(".today-days").count()) === 0 && /^([SMTWF]\s*, (talked|nothing|not yet)\s*){7}$/.test(await page.locator(".today-seven").innerText()), await page.locator(".today-top").innerText()));
     await on({ spoke: "now", routes: { [`${REST}reps*`]: (r) => r.fulfill(json(lifeRows(12, "now").map((x, i, all) => (i === all.length - 1 ? { ...x, lesson_id: "boss:el-nino", mode: "boss", ethos_index: 401 } : x)).reverse())) } }, async (page) => {
       const score = (await page.locator(".today-number").innerText()).trim();
       ok("losing to the boss does not move it", !/^401/.test(score) && /last score$/.test(score), score);

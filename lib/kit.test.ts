@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { FlowBar } from "@/components/press/Flow";
 import { Choices } from "@/components/press/Choices";
 import { Key, KeyLink } from "@/components/press/Key";
@@ -265,6 +265,37 @@ it("the second half of a double tap is never a press on the page that came", () 
     expect(src, f).toMatch(new RegExp(`\\b${name}\\(e\\)`));
   }
   expect(code("components/Nav.tsx")).toMatch(/useSecondTap\(!hidden\)/);
+});
+
+/* "Back to Today", pressed twice on the page that is not there, opened the week's boss: a link with no rule of its own, and only on a real build, where the page is there before the thumb has come up (1 Jan). */
+it("and nothing at all on a page that has only just come, whether or not it has a rule of its own", async () => {
+  vi.resetModules();
+  let hear = (_: unknown) => {};
+  vi.stubGlobal("window", { addEventListener: (_: string, on: (e: unknown) => void) => { hear = on; }, removeEventListener: () => {} });
+  const now = vi.spyOn(performance, "now");
+  const { pageCame, watchTaps } = await import("@/components/press/second-tap");
+  watchTaps();
+  /* is it kept from whatever is under it */
+  const kept = (at: number, { y = 700, on = "page", detail = 1 } = {}) => {
+    now.mockReturnValue(at);
+    const e = { detail, clientX: 200, clientY: y, target: { closest: () => (on === "page" ? {} : null) }, preventDefault: vi.fn(), stopImmediatePropagation: vi.fn() };
+    hear(e);
+    return e.preventDefault.mock.calls.length === 1 && e.stopImmediatePropagation.mock.calls.length === 1;
+  };
+  expect(kept(1000), "the press that brings the page").toBe(false);
+  now.mockReturnValue(1100); pageCame();
+  expect(kept(1180), "the second half of it").toBe(true);
+  expect(kept(1260), "and the third").toBe(true);
+  expect(kept(1280, { detail: 0 }), "a keyboard").toBe(false);
+  expect(kept(1300, { on: "tabs" }), "a tab, which was there all along").toBe(false);
+  now.mockReturnValue(5000); pageCame();
+  expect(kept(5100), "the first for a long time").toBe(false);
+  now.mockReturnValue(5150); pageCame();
+  expect(kept(5250, { y: 300 }), "somebody quick, on something else").toBe(false);
+  now.mockReturnValue(9000); kept(9000); now.mockReturnValue(9100); pageCame();
+  expect(kept(9500), "there long enough to be seen").toBe(false);
+  now.mockRestore(); vi.unstubAllGlobals();
+  expect(readFileSync(path.join(ROOT, "components/PageTransition.tsx"), "utf8")).toMatch(/page\.current = el;\s*pageCame\(\);/);
 });
 
 /* On an iPad and on a laptop a line, his office and what is earned stopped at the sides of a column, in the middle of a white page: "a phone left lying there" (the review of 31 Dec). */

@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTabSwipe } from "@/components/TabSwipe";
 import { cross, crossOff, isCrossing } from "@/components/press/carry";
+import { pageCame } from "@/components/press/second-tap";
 import { still as lessMotion } from "@/components/press/still";
 import { finishEntrances } from "@/lib/entrances";
 import { reuseHeld } from "@/lib/held";
@@ -152,6 +153,7 @@ export function PageTransition({ children }: { children: React.ReactNode }) {
   /* React lets go of a page just before it takes it away, and that is the last anybody sees of him on it. */
   const hold = useCallback((el: HTMLDivElement | null) => {
     page.current = el;
+    pageCame();
     return () => { page.current = null; };
   }, []);
 

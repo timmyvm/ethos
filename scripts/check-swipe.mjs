@@ -142,7 +142,7 @@ if (want("follow")) {
   ok("its neighbour is beside it, a page's width to the right", held.paneShown && near(held.pane, held.page + 390), `pane at ${held.pane}`);
   /* a build's alone: under next dev it is bare ground (components/TabPictures.tsx) */
   if (DEV) console.log("SKIP  the neighbour nobody has opened is Games as it would open, with what this phone knows on it (a build's alone)");
-  else ok("the neighbour nobody has opened is Games as it would open, with what this phone knows on it", held.paneKind === "drawn" && /Games/.test(held.paneText) && /Weekly boss/.test(held.paneText) && /Interrupted/.test(held.paneText), `${held.paneKind}: ${held.paneText.slice(0, 90)}`);
+  else ok("the neighbour nobody has opened is Games as it would open, with what this phone knows on it", held.paneKind === "drawn" && /Games/.test(held.paneText) && /This week’s boss/.test(held.paneText) && /Interrupted/.test(held.paneText), `${held.paneKind}: ${held.paneText.slice(0, 90)}`);
   ok("the bar's well is under the same thumb", near(held.well, (110 / 390) * held.step, 0.8), `well at ${held.well?.toFixed(1)} of a ${held.step.toFixed(1)} step`);
   ok("nothing has navigated while the finger is down", held.path === "/");
   ok("the button under the finger is not held down by a swipe", held.swiping && !held.down);
@@ -492,15 +492,15 @@ if (want("lands")) {
   await sleep(1500);
   const film = (await p.page.evaluate(() => window.__film)).filter((f) => f.picture !== null && f.page !== null), last = film.at(-1);
   ok("as its picture goes, everything on it is where the picture has it, and it is never seen through", !!last && Math.abs(last.picture - last.page) < 0.6 && film.every((f) => f.o > 0.99), last ? `${last.picture.toFixed(1)} on ${last.page.toFixed(1)}, ${film.filter((f) => f.o <= 0.99).length} faint` : "no picture");
-  /* and the first row, pressed as soon as the page is there */
+  /* and its other half, pressed as soon as the page is there (the days of its month begin under the tabs on a phone this tall) */
   await p.page.locator('.tab[href="/games"]').click(); await p.landed("/games");
   const spot = await p.page.evaluate(() => { const r = document.querySelector(".swipe-pane")?.getBoundingClientRect(); return r ? 1 : 0; });
   await p.finger.down(300, 200); await p.finger.move(300, 120, { y: 200, steps: 6, gap: 0 }); await p.finger.up();
-  await p.page.waitForFunction(() => location.pathname === "/history" && document.querySelector("[data-page] a[data-rep]"), null, { timeout: 8000 }).catch(() => {});
-  const row = await p.page.evaluate(() => { const r = document.querySelector("[data-page] a[data-rep]").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+  await p.page.waitForFunction(() => location.pathname === "/history" && document.querySelector("[data-page] [role=radio][aria-checked=false]"), null, { timeout: 8000 }).catch(() => {});
+  const row = await p.page.evaluate(() => { const r = document.querySelector("[data-page] [role=radio][aria-checked=false]").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
   await p.finger.down(...row); await sleep(60); await p.finger.up();
-  const opened = await p.page.waitForFunction(() => /^\/rep\//.test(location.pathname), null, { timeout: 6000 }).then(() => true, () => false);
-  ok("and a row pressed the moment it is there opens", opened, spot ? new URL(p.page.url()).pathname : "no picture");
+  const opened = await p.page.waitForFunction(() => /view=games/.test(location.search), null, { timeout: 6000 }).then(() => true, () => false);
+  ok("and what is pressed the moment it is there answers", opened, spot ? p.page.url() : "no picture");
   await p.context.close();
 }
 

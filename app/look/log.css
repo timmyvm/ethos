@@ -26,7 +26,8 @@
 /* How far up they are since day 1, across from the score and on its line: the one green thing in the booth, and a figure, because it is what the Log is for. Under a thumb the way back to now stands there in its place. */
 .log-number:has(> .log-up) { width: 100%; }
 /* (the score's own line is 0.8025 of its size down its box, and a figure stands 0.8625 of its size down its own: so the two stand on one line, and what each is, on one line under them) */
-.log-up { --up: 44px; position: absolute; right: 0; top: calc(var(--big) * 0.8025 - var(--up) * 0.8625); display: grid; justify-items: end; row-gap: calc(var(--big) * 0.0775 + 8px - var(--up) * 0.1375); text-align: right; animation: log-comes 120ms ease-out; }
+.log-up { --up: 44px; position: absolute; right: 0; top: calc(var(--big) * 0.8025 - var(--up) * 0.8625); display: grid; justify-items: end; row-gap: calc(var(--big) * 0.0775 + 8px - var(--up) * 0.1375); text-align: right; }
+.log-up[data-again] { animation: log-comes 120ms ease-out; }
 .log-up > .fig { font-size: var(--up); line-height: var(--up); color: var(--good-ink); }
 .log-up > .cap { white-space: nowrap; }
 /* what it is, in the smallest words there are, and then the one thing there is to say about it: two lines always */

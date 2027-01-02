@@ -2,7 +2,7 @@
 
 Ethos has been live on speakethos.com since 28 November 2026 and on the App Store in Australia since 19 December. The engine, the daily loop, and streaks and progress have shipped. In the app Apple sells Premium. On the web the paywall is built but checkout is switched off, so nobody can pay there yet. The look of 31 December has been live since 2 January 2027 (DECISIONS #989 to #1025).
 
-How to use this file: read it top to bottom. Sections and the lines inside them are in priority order. Each line names an owner ([Timothy], [Claude] or [either]) and a size (S, M or L). Delete a line when it ships, and log each decision in DECISIONS.md (the next free number is #1026). The house rules are in CLAUDE.md and are not repeated here: push to main only when Timothy says "push", one batch at a time; work on the session branch; run the look loop on every UI task; read COPY-RULES.md before writing any string; keep the banned words out.
+How to use this file: read it top to bottom. Sections and the lines inside them are in priority order. Each line names an owner ([Timothy], [Claude] or [either]) and a size (S, M or L). Delete a line when it ships, and log each decision in DECISIONS.md (the next free number is #1027). The house rules are in CLAUDE.md and are not repeated here: push to main only when Timothy says "push", one batch at a time; work on the session branch; run the look loop on every UI task; read COPY-RULES.md before writing any string; keep the banned words out.
 
 ## The new look is live: what is left of it
 

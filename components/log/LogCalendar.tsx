@@ -9,7 +9,7 @@ import { SheetPage } from "@/components/ui/SheetPage";
 import { dayKey } from "@/lib/days";
 import { phoneAccount } from "@/lib/held";
 import { dayWords, madeFor, recordingTopic } from "@/lib/log";
-import { daysOf, daysUp, firstDays, monthDay, monthDrawn, monthName, shiftMonth, WEEKDAYS, type DayCell, type DayOf } from "@/lib/log-calendar";
+import { daysOf, daysUp, firstDays, gridName, monthDay, monthDrawn, shiftMonth, WEEKDAYS, type DayCell, type DayOf } from "@/lib/log-calendar";
 import { recordingHref } from "@/lib/late-show";
 import { logTurnedTo, turnLog } from "@/lib/tab-places";
 import { curly } from "@/lib/typeset";
@@ -138,7 +138,7 @@ export function LogCalendar({ every, rows, dayOne, now, pool, said, best, quiet 
   return (
     <section className="log-cal" aria-label="Recordings by day">
       <div className="log-cal-nav">
-        <h2>{monthName(cursor.year, cursor.month, now)}</h2>
+        <h2>{gridName(grid, cursor.year, cursor.month, now)}</h2>
         {/* with one month of it there is nowhere to go, and two keys that are both down say nothing */}
         {ahead && behind ? null : (
           <>
@@ -202,13 +202,13 @@ export function LogCalendar({ every, rows, dayOne, now, pool, said, best, quiet 
 export function LogCalendarGhost({ now }: { now: Date }) {
   const half = useHalf();
   if (now.getTime() <= 0) return null;
-  const { year, month } = monthOf(now), both = firstDays(year, month, now);
+  const { year, month } = monthOf(now), both = firstDays(year, month, now), grid = monthDrawn({ year, month, now, byDay: NO_DAYS, since: null, half });
   return (
     <section className="log-cal" aria-hidden="true">
-      <div className="log-cal-nav"><h2>{monthName(year, month, now)}</h2></div>
+      <div className="log-cal-nav"><h2>{gridName(grid, year, month, now)}</h2></div>
       <div className="log-cal-week">{WEEKDAYS.map((d) => <span key={d}>{d}</span>)}</div>
       <div className="log-cal-grid">
-        {monthDrawn({ year, month, now, byDay: NO_DAYS, since: null, half }).map((cell) => (cell.inMonth || both
+        {grid.map((cell) => (cell.inMonth || both
           ? <div key={cell.key} className="log-cell" data-today={cell.today ? "" : undefined} data-ahead={cell.ahead ? "" : undefined}><DateOf cell={cell} /><i className="log-none" /></div>
           : <span key={cell.key} className="log-cell" />))}
       </div>
@@ -235,8 +235,8 @@ function Day({ cell, open, ink, lit, arriving, talk, onOpen, onShut }: { cell: D
     );
   }
   const many = cell.spoken ? cell.takes : cell.short;
-  /* a day of the month before says so: the heading over it is this one's */
-  const name = `${cell.inMonth ? cell.day : monthDay(cell.key)}, ${cell.score ?? (cell.spoken ? "not scored" : "too short to score")}${many > 1 ? `, ${many} recordings` : ""}`;
+  /* a day of the month before says so, and so does the 1st where it says it to somebody who sees it: the heading has both their names */
+  const name = `${cell.inMonth && !cell.of ? cell.day : monthDay(cell.key)}, ${cell.score ?? (cell.spoken ? "not scored" : "too short to score")}${many > 1 ? `, ${many} recordings` : ""}`;
   const inside = cell.score === null ? SAID : <b data-wide={cell.score > 999 ? "" : undefined}>{cell.score}</b>;
   /* which kind of day it is, for whoever counts them: one they practised on, or one with only what was too short */
   const kind = cell.spoken ? { "data-spoken": "" } : { "data-short": "" };

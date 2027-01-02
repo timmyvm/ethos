@@ -140,17 +140,17 @@ describe("the stars at rest", () => {
   });
   it("otherwise count what the stars count, all of it and nothing else, and say what the next one takes", () => {
     /* a judge had 3 um and 1 like, 3 restarts nobody told them of, and “under 5” over a 4 */
-    expect(restGoal({ ...m(4, 3, 2), fillers: [...said("um", 3), ...said("like", 1)] })).toEqual({ text: "7 ums, likes and restarts. Under 4 for the next star", met: false });
-    expect(restGoal({ ...m(5, 0, 2), fillers: said("um", 5) })?.text).toBe("5 ums. Under 4 for the next star");
-    expect(restGoal({ ...m(20, 0, 1), fillers: [...said("um", 19), ...said("like", 1)] })?.text).toBe("20 ums and likes. Under 12 for the next star");
-    expect(restGoal({ ...m(4, 0, 2), fillers: said("like", 4) })?.text).toBe("4 likes. Under 4 for the next star");
-    expect(restGoal({ ...m(4, 1, 2), fillers: said("um", 4) })?.text).toBe("5 ums and restarts. Under 4 for the next star");
+    expect(restGoal({ ...m(4, 3, 2), fillers: [...said("um", 3), ...said("like", 1)] })).toEqual({ text: "7 ums, likes and restarts. Under 4 for the next star.", met: false });
+    expect(restGoal({ ...m(5, 0, 2), fillers: said("um", 5) })?.text).toBe("5 ums. Under 4 for the next star.");
+    expect(restGoal({ ...m(20, 0, 1), fillers: [...said("um", 19), ...said("like", 1)] })?.text).toBe("20 ums and likes. Under 12 for the next star.");
+    expect(restGoal({ ...m(4, 0, 2), fillers: said("like", 4) })?.text).toBe("4 likes. Under 4 for the next star.");
+    expect(restGoal({ ...m(4, 1, 2), fillers: said("um", 4) })?.text).toBe("5 ums and restarts. Under 4 for the next star.");
     /* and names nothing that is not in it */
-    expect(restGoal({ ...m(7, 0, 2), fillers: [...said("um", 3), ...said("basically", 3), ...said("like", 1)] })?.text).toBe("7 filler words. Under 4 for the next star");
-    expect(restGoal({ ...m(4, 1, 2), fillers: [...said("um", 2), ...said("you know", 2)] })?.text).toBe("5 filler words and restarts. Under 4 for the next star");
-    expect(restGoal(m(0, 4, 2))?.text).toBe("4 restarts. Under 4 for the next star");
+    expect(restGoal({ ...m(7, 0, 2), fillers: [...said("um", 3), ...said("basically", 3), ...said("like", 1)] })?.text).toBe("7 filler words. Under 4 for the next star.");
+    expect(restGoal({ ...m(4, 1, 2), fillers: [...said("um", 2), ...said("you know", 2)] })?.text).toBe("5 filler words and restarts. Under 4 for the next star.");
+    expect(restGoal(m(0, 4, 2))?.text).toBe("4 restarts. Under 4 for the next star.");
     /* one that was so short that the next takes none at all */
-    expect(restGoal({ ...m(1, 0, 2, 10), fillers: said("um", 1) })?.text).toBe("1 um. The next star takes none");
+    expect(restGoal({ ...m(1, 0, 2, 10), fillers: said("um", 1) })?.text).toBe("1 um. The next star takes none.");
   });
   it("never have more in the count than stands in the row under it", () => {
     for (const [ums, restarts] of [[4, 3], [0, 2], [6, 0], [1, 1]]) {

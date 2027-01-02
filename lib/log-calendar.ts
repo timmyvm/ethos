@@ -103,7 +103,7 @@ export function monthDrawn({ year, month, now, byDay, since, half = false }: { y
   const before = weeks.slice(0, FIVE - 1).filter(theirs).slice(-Math.max(2, half ? FIVE - mine.length : 0));
   const from = since === null ? 0 : before.findIndex((w) => w.some((c) => c.spoken || c.short)), behind = from < 0 ? [] : before.slice(from);
   const grid = [...behind, ...(half ? own.slice(0, Math.max(mine.length, FIVE - behind.length)) : mine)].flat();
-  /* the heading says this month's name, so it is the days of another that have to: on the first there is of one, and where this one's own begin */
+  /* and which of the two a day is of stands over it: on the first there is of the one before, and where this one's own begin */
   return grid.map((c, i) => ((c.day === 1 ? i > 0 || !c.inMonth : i === 0 && !c.inMonth) ? { ...c, of: monthShort(c.key) } : c));
 }
 /** Whether it is this month, and in its first two weeks: then its days and those of the one before stand in one grid. */
@@ -135,6 +135,17 @@ export const monthDay = (key: string) => named(key, { day: "numeric", month: "lo
 export function monthName(year: number, month: number, now: Date): string {
   const d = new Date(year, month, 1);
   return d.toLocaleDateString("en-AU", { month: "long", ...(year === now.getFullYear() ? {} : { year: "numeric" }) });
+}
+
+/**
+ * What the grid is called. In the first two weeks of a month it begins with the days of the one before
+ * (`monthDrawn`), and with "January" over them the first thing under that name was 14 December, which
+ * reads as a fault (2 Jan). So it has both their names, wherever a whole week of the
+ * one before is up or something was said in it. Somebody who began on the 1st has this month and no other.
+ */
+export function gridName(grid: readonly DayCell[], year: number, month: number, now: Date): string {
+  const name = monthName(year, month, now), before = firstDays(year, month, now) ? grid.slice(0, grid.findIndex((c) => c.inMonth)) : [];
+  return before.length >= 7 || before.some((c) => c.spoken || c.short) ? `${named(before.at(-1)!.key, { month: "long" })} and ${name}` : name;
 }
 
 export function shiftMonth(year: number, month: number, by: number): { year: number; month: number } {

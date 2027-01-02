@@ -303,16 +303,18 @@ describe("the month", () => {
   it("has the last two weeks in it on the first of the next, each day a key as it was, and says whose day it is", () => {
     const every = Array.from({ length: 40 }, (_, i) => on(2026, 10, 22 + i, i)), now = new Date(2027, 0, 1, 9);
     const html = month(every, now), here = cells(html);
-    expect(html).toContain("<h2>January</h2>");
+    expect(html).toContain("<h2>December and January</h2>");
     expect(here).toHaveLength(21);
     expect(here.filter((c) => c.says?.includes(", 6"))).toHaveLength(18);
-    /* the heading over them is January, so a day of December says that it is one, and one of January only its number */
+    /* the heading over them is both, so a day of December says that it is one, the 1st says where January begins, and after it a day is only its number */
     expect(here[17].says).toMatch(/^31 December, 639/);
     expect(here[18]).toMatchObject({ talk: true, says: "Talk for a minute" });
-    expect(month([...every, on(2027, 0, 1, 40)], now)).toMatch(/aria-label="1, 640/);
+    expect(month([...every, on(2027, 0, 1, 40)], now)).toMatch(/aria-label="1 January, 640/);
+    expect(month([...every, on(2027, 0, 2, 41)], new Date(2027, 0, 2, 20))).toMatch(/aria-label="2, 641/);
     /* and while it is read it has the same days in the same places */
     const ghost = renderToStaticMarkup(createElement(LogCalendarGhost, { now }));
     expect(ghost).toMatch(/^<section class="log-cal" aria-hidden="true">/);
+    expect(ghost).toContain("<h2>December and January</h2>");
     expect(cells(ghost).map((c) => c.date)).toEqual(here.map((c) => c.date));
     expect(here.map((c) => c.date).filter((d) => /[A-Z]/.test(d!))).toEqual(["14 Dec", "1 Jan"]);
     /* a week is as tall with nothing in it as with a key, so nothing moves when the keys land, whichever weeks they were away */
@@ -322,6 +324,7 @@ describe("the month", () => {
   it("has no week there is nothing to see in", () => {
     const html = month([on(2026, 11, 29, 0), on(2026, 11, 30, 1), on(2026, 11, 31, 2)], new Date(2027, 0, 1, 9)), here = cells(html);
     expect(here).toHaveLength(7);
+    expect(html).toContain("<h2>December and January</h2>");
     expect(here.map((c) => c.says).filter(Boolean)).toEqual(["29 December, 600", "30 December, 601, up on the one before", "31 December, 602, up on the one before", "Talk for a minute"]);
   });
 

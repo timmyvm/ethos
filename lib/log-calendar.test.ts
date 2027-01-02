@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { daysOf, daysUp, firstDays, monthDay, monthDrawn, monthGrid, shiftMonth, type DayCell } from "./log-calendar";
+import { daysOf, daysUp, firstDays, gridName, monthDay, monthDrawn, monthGrid, shiftMonth, type DayCell } from "./log-calendar";
 
 /** Which weeks there are, each as its first day. */
 const weeks = (grid: DayCell[]) => grid.filter((_, i) => i % 7 === 0).map((c) => c.key);
@@ -112,6 +112,24 @@ describe("the Log's month", () => {
       expect(named(at(2027, 2, 1), "2027-03-01", true)).toEqual(["1 Apr"]);
       /* and to somebody who hears it, its whole name */
       expect(monthDay("2026-12-31")).toBe("31 December");
+    });
+
+    it("is called by both months while the days of both are in it, and by its own where there is nothing of the other", () => {
+      const called = (now: Date, since: string | null, half = false, byDay = sixty(now)) => gridName(drawn(now, since, half, byDay), now.getFullYear(), now.getMonth(), now);
+      expect(called(at(2027, 0, 2), "2026-10-01")).toBe("December and January");
+      expect(called(at(2027, 0, 14), "2026-10-01")).toBe("December and January");
+      /* five weeks of it in half a window go back into November, and it is still the two */
+      expect(called(at(2027, 0, 2), "2026-10-01", true)).toBe("December and January");
+      /* before anything has been read it is drawn with the two weeks most people have, and says what they will */
+      expect(called(at(2027, 0, 2), null, false, NO_DAYS)).toBe("December and January");
+      /* said in the last days of the one before */
+      expect(called(at(2027, 0, 2), "2026-12-30", false, daysOf([{ created_at: at(2026, 11, 30).toISOString(), ethos_index: 611 }]))).toBe("December and January");
+      /* a Monday the 1st has none of those, and nor has somebody who began this month: three empty days are not December */
+      expect(called(at(2027, 1, 1), "2027-02-01", false, daysOf([{ created_at: at(2027, 1, 1).toISOString(), ethos_index: 611 }]))).toBe("February");
+      expect(called(at(2027, 0, 2), "2027-01-01", false, daysOf([{ created_at: at(2027, 0, 1).toISOString(), ethos_index: 611 }]))).toBe("January");
+      /* from the fifteenth it is a month like any other, and so is one they have turned back to */
+      expect(called(at(2027, 0, 15), "2026-10-01")).toBe("January");
+      const now = at(2027, 0, 2); expect(gridName(monthDrawn({ year: 2026, month: 11, now, byDay: sixty(now), since: "2026-10-01" }), 2026, 11, now)).toBe("December 2026");
     });
 
     /* Two rows of days before they had ever opened the app is the empty sheet again, over the three days they have. */

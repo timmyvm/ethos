@@ -70,7 +70,7 @@ export function restGoal(m: Pick<RepMetrics, "fillerCount" | "repairCount" | "du
   const n = m.fillerCount + (m.repairCount ?? 0);
   if (!n) return null;
   const under = /^Under (\d+)/.exec(goals[m.stars === 1 ? 1 : 2])?.[1];
-  return { text: `${n} ${slipsWord(m.fillers, m.fillerCount, m.repairCount ?? 0)}. ${under ? `Under ${under} for the next star` : "The next star takes none"}`, met: false };
+  return { text: `${n} ${slipsWord(m.fillers, m.fillerCount, m.repairCount ?? 0)}. ${under ? `Under ${under} for the next star.` : "The next star takes none."}`, met: false };
 }
 
 /** What a score is held against: theirs, and only what it is. */

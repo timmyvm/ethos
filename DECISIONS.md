@@ -1982,6 +1982,8 @@ The build had a critic and a fix round of 16 items. It passed 2478 tests and the
 
 1029. 2027-01-02 · **find-skills is one of this repo's skills** · Timothy, 2 Jan: "Then download the find skills skill". It is Vercel's (`vercel-labs/skills`, `npx skills add vercel-labs/skills --skill find-skills`), read before it was put in and byte for byte theirs: asked for a skill, Claude looks on skills.sh, says what it found with who made it and how many use it, and puts nothing in without a yes. The installer is a version on and wrote `skills-lock.json` over in a new format, dropping what six of the other seven are checked against; only the new one's entry was kept, in the format the file has.
 
+1030. 2027-01-02 · **Four small things the pictures showed in the app itself** · The Log is called "December and January" while both months are in it: with "January" over them the first two weeks were December's, and two of the three who read the pictures took it for a fault (`gridName` in `lib/log-calendar.ts`). The number on the score page says "score, out of 1000", as the Log does, where its plate has room for it: to somebody who has never used the app 664 is neither good nor bad. The two sentences beside the stars have a stop each. And the shoes on the interviewer's desk have brown heels: in ink they were a pair of slippers, and that the way in.
+
 ## Open queue (research-once, decide, move up)
 - **From the Apple HIG pass (#440 to #448), Timothy's calls.** Each touches a call already logged, needs an account only he has, or is a taste decision; none is built.
   - ~~Sign in with Apple beside Google~~: **BUILT 14 Dec (#705)**, in the app only, above Google. Timothy, 11 Nov, "ill add a sign in with apple once we move to native".

@@ -210,8 +210,8 @@ export function Score({ view, bars, places, quiets, clips, take, ums, said, gold
                       {big.kind === "score" ? (
                         <span key={numberIn ? "in" : "out"} aria-hidden="true" className={`score-num ${comes(numberIn, "land")}`} style={{ visibility: numberIn ? undefined : "hidden" }}>
                           <b className="huge" data-long={digits > 3 ? "" : undefined}>{plain ? big.value : <Reel to={big.value} />}</b>
-                          {/* the word stands by it (COPY-RULES.md); after words like those the line under the booth says what it is, and nothing else does */}
-                          {plain ? null : <span className="cap">score</span>}
+                          {/* the word stands by it (COPY-RULES.md), and what it is out of, where the plate has room for that; after words like those the line under the booth says what it is, and nothing else does */}
+                          {plain ? null : <span className="cap score-of"><span>score</span><span>, out of 1000</span></span>}
                         </span>
                       ) : stars}
                     </Dial>

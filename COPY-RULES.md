@@ -54,7 +54,7 @@ own words (rep, take, trait, streak, freeze, index); nobody reads them aloud.
 | Say | For | Never |
 |---|---|---|
 | recording | what somebody makes by talking. A game has *rounds*; Hostile Q&A has *your opening* and two *answers*. Its length may stand for it only after "your": "Your 0:41 is safe" | take, rep, session, clip |
-| a score, with a small s | the one out of 1000, and the word stands by it wherever it is big. A free account has three a day: "today's 3 scores", "More at midnight", and the fourth is "stars only". A count of ums or days is a number | a number, the Ethos number, Ethos score, Index |
+| a score, with a small s | the one out of 1000, and the word stands by it wherever it is big, with what it is out of where there is room ("score, out of 1000"). A free account has three a day: "today's 3 scores", "More at midnight", and the fourth is "stars only". A count of ums or days is a number | a number, the Ethos number, Ethos score, Index |
 | your usual score | what it is held against: the middle one of the last seven | average, your line |
 | What made 746; What I counted | the small key under a score, and the sheet it opens; the second where there is no score | Every number |
 | Fillers, Pausing, Restarts, Pace, Variety | the five *skills*, and nothing else. Premium adds Structure, Credibility, Engagement, Steadiness: *all nine*. What each is, in one plain line, is `WHAT_IT_IS` in `lib/numbers.ts` and nowhere else | trait, dimension, Filler control, a level, XP |

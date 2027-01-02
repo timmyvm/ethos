@@ -31,6 +31,8 @@ const HAIR = ["#2a1310", "#1a0b09"] as const;
 const CHAIR = ["#3a2f63", "#30264f"] as const;
 const SHOE = ["#7a4a33", "#5d3626"] as const;
 const SOLE = ["#c99a72", "#a97a55"] as const;
+/** A darker brown than the sole it is on. In ink, as it was, a shoe this small was a slipper, and that the way into it. */
+const HEEL = ["#8f6244", "#754c33"] as const;
 const INK = "#2a1310";
 
 const ALL = "M-200-200H1100V1800H-200Z";
@@ -157,7 +159,7 @@ const Foot = ({ id, x, y, turn, tap }: { id: string; x: number; y: number; turn:
     <g className={tap ? s.tap : undefined} style={{ transformOrigin: "0px 70px" }}>
       <Form id={`${id}-shoe`} of={SHOE} by={[-10, -8]} d="M0-104C44-104 70-72 68-28 66 6 56 26 56 52 56 78 36 92 0 92-36 92-56 78-56 52-56 26-66 6-68-28-70-72-44-104 0-104Z" />
       <Form id={`${id}-sole`} of={SOLE} by={[-8, -7]} d="M0-90C34-90 56-64 54-28 52 0 42 16 42 26H-42C-42 16-52 0-54-28-56-64-34-90 0-90Z" />
-      <Form id={`${id}-heel`} of={[INK, "#1a0b09"]} by={[-6, -5]} d="M-40 38H40V54C40 70 26 78 0 78-26 78-40 70-40 54Z" />
+      <Form id={`${id}-heel`} of={HEEL} by={[-6, -5]} d="M-40 38H40V54C40 70 26 78 0 78-26 78-40 70-40 54Z" />
     </g>
   </g>
 );

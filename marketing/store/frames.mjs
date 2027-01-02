@@ -1,21 +1,24 @@
 /**
  * The eight App Store pictures: their words, and how each is laid out.
  *
- * Demos says all but one of them (the interviewer says his own), the way he talks in the
- * app, and then the app shows it is so. Every screen is a photograph of the app
- * (marketing/store/screens.mjs). Demos and his tail are drawn by the app's own code
- * (components/demos) and the colours are its own (app/globals.css), so when they change
- * these change with them. In the first and the seventh he has stepped out of the screen,
- * bigger, in the same place. A number in a picture is read off the screen in it, and
- * `proves` is what has to be on that screen for the words over it to be true.
+ * There is no phone in them and nothing behind them. A picture is the app itself, at its full
+ * size, under one line that Demos says the way he talks in the app; in two of them, a room, the
+ * screen is the whole picture. Every screen is a photograph of the app (marketing/store/screens.mjs).
+ * Demos is drawn by the app's own code (components/demos) and the colours are its own
+ * (app/globals.css), so when they change these change with them. He is in three of the eight,
+ * where something happens. A number in a picture is read off the screen in it, and `proves` is
+ * what has to be on that screen for the words over it to be true.
  *
- * His tail runs along the floor of all eight. Its first four stripes are his own, as they
- * always are; after them each is gold, one for every day in a row, and there are as many as
- * the phone in the last picture says, which dares them to count. So they are counted here
- * each time (`ledger`).
+ * They are one week of one person's. What she says in the first is what is scored in the second,
+ * and the score it gets is in the seventh's month, on its Friday.
  *
- * Everything is in units of a picture 1320 wide. What stands on a screen is placed by where
- * the app has it (`at`), so the smaller phone lays itself out.
+ * And one line goes through all of them: her. It begins with her first um, goes along the foot of
+ * every picture, and in the last it is cut into her record. Every um in it has its number, and that
+ * picture says how many there were, so they are counted here each time (`ledger`). The room with the
+ * pen has none: nothing is counted in there.
+ *
+ * Everything is in units of a picture 1320 wide, and the second size is the same one drawn smaller.
+ * What stands on a screen is placed by where the app has it (`at`).
  */
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -24,67 +27,75 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const { build } = createRequire(`${root}/package.json`)("esbuild");
-const { outputFiles } = await build({ stdin: { contents: `export * from "./components/demos/rig"; export * from "./components/demos/tail";`, resolveDir: root, loader: "ts" }, bundle: true, format: "esm", write: false, logLevel: "error" });
-const { cropBox, demosSvg, tailMarkup, tallied } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`);
+const { outputFiles } = await build({ stdin: { contents: `export * from "./components/demos/rig";`, resolveDir: root, loader: "ts" }, bundle: true, format: "esm", write: false, logLevel: "error" });
+const { cropBox, demosSvg, tallied } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`);
 
 export const W = 1320;
 const H = 2868;
+/** The phone they are photographed on, in its own points: both sizes the store asks for are its shape. */
+export const PHONE = { w: 402, h: 874 };
 /* The app's own colours, off its stylesheet, light and dark. */
 const css = readFileSync(`${root}/app/globals.css`, "utf8");
 const [light, dark] = [/^:root \{([^}]*)\}/m, /^\[data-dark\] \{([^}]*)\}/m].map((theme) => { const said = css.match(theme)[1]; return (name) => said.match(new RegExp(`--${name}: (#[0-9a-f]{6});`))[1]; });
-const [GO, INK, QUIET, UM, PINK, BLUE, TEAL, VIOLET] = ["go", "ink", "ink-2", "um-ink", "pink", "blue", "teal", "violet"].map(light);
-/* the vinyl's black, which is also the line round a phone; the top of the room's window; the rig's cream */
-const BLACK = "#2a2523", NIGHT = "#17132f", CREAM = "#fff3e3", WHITE = "#ffffff";
-/** Where the words and the phones start. */
-const LEFT = 84;
+const [INK, QUIET_INK, PINK, GOOD, GOLD, BLUE] = ["ink", "ink-2", "pink", "good", "gold", "blue-ink"].map(light), WHITE = "#ffffff";
+/* what stands in a booth reads the dark ones, in both themes, and so does the booth */
+const [BOOTH, RING1, RING2, EDGE, UNLIT, SAID, DIM, CHIP, CHIP_INK, QUIET] = ["booth", "booth-2", "booth-3", "booth-edge", "unlit", "ink", "ink-2", "um", "um-ink", "blue-ink"].map(dark);
+/** Where the words start, and the app under them. */
+const LEFT = 100, WIDE = W - LEFT * 2;
 
-/* ----------------------------------------------------------------- his tail */
+/* ---------------------------------------------------------------- the line */
 
-/** The middle of it, where it lies on the floor. */
-const FLOOR = 2682;
-/** How many gold stripes there are in each picture from the second to the seventh. The last has what is left. */
-const EACH = 13;
-/** Along the floor of one picture: a gentle swell, the same in each, so that each has room for as many. */
-const swell = (i) => [[0.25, 20], [0.5, 0], [0.75, -20], [1, 0]].map(([x, y]) => [(i + x) * W, FLOOR + y]);
-/** and up the side of the last one, as it goes up the side of the phone in the app */
-const UP = [[330, 20], [690, 4], [980, -74], [1150, -330], [1172, -640], [1140, -960], [1176, -1280], [1160, -1640], [1160, -2000]].map(([x, y]) => [7 * W + x, FLOOR + y]);
+/** The foot of every picture, and the middle of the line on it. */
+const FOOT = 2562, MID = 2728;
+/** So many of it to a picture, so that the side of one is always between two bars. */
+const SLOTS = 56, STEP = W / SLOTS, BAR = 15, DOT = 14;
+/** Where in each picture she says an um, in parts of it: her five in the first, and never one near a side. In the third nobody is counting, and in the fifth it is being recorded. */
+const UMS = [[0.083, 0.245, 0.46, 0.63, 0.81], [0.66], [], [0.74], [0.3, 0.72], [0.42], [0.6]];
+/** and in the last, how far round her record, in turns from the foot of it */
+const LAST = 0.44;
 
-/** A smooth line through points, which may be near each other or far apart (a centripetal spline, or a turn has corners): points 6 apart, and how far along it each one is. */
-function along(points) {
-  const pts = [], s = [], beyond = (p, q) => p.map((v, k) => 2 * v - q[k]);
-  const push = (q) => { const l = pts.at(-1); s.push(l ? s.at(-1) + Math.hypot(q[0] - l[0], q[1] - l[1]) : 0); pts.push(q); };
-  for (let i = 0; i < points.length - 1; i++) {
-    const [b, c] = [points[i], points[i + 1]], at = [points[i - 1] ?? beyond(b, c), b, c, points[i + 2] ?? beyond(c, b)];
-    const u = [0]; for (let j = 1; j < 4; j++) u.push(u[j - 1] + Math.hypot(at[j][0] - at[j - 1][0], at[j][1] - at[j - 1][1]) ** 0.5);
-    const n = Math.max(6, Math.round(Math.hypot(c[0] - b[0], c[1] - b[1]) / 6));
-    for (let j = 0; j < n; j++) {
-      const t = u[1] + ((u[2] - u[1]) * j) / n, mix = (p, q, from, to) => p.map((v, k) => ((to - t) * v + (t - from) * q[k]) / (to - from));
-      const [d, e, f] = [0, 1, 2].map((m) => mix(at[m], at[m + 1], u[m], u[m + 1]));
-      push(mix(mix(d, e, u[0], u[2]), mix(e, f, u[1], u[3]), u[1], u[2]));
-    }
+/** What she says, as the app draws talking: a bar for what somebody says and a dot for what nobody does, in words and breaths. After a sentence the quiet is a clean one, and those are blue. The same every time. */
+function talking(from, to, ums) {
+  let seed = 41; const any = (a, b) => { seed = (seed * 16807) % 2147483647; return a + ((seed % 9973) / 9973) * (b - a); }, whole = (a, b) => Math.floor(any(a, b + 1));
+  const all = []; let words = whole(3, 6);
+  while (all.length < to - from) {
+    const n = whole(2, 5), loud = any(0.5, 1);
+    for (let i = 0; i < n; i++) all.push(Math.max(0.2, loud * (0.45 + 0.55 * Math.sin((Math.PI * (i + 0.7)) / (n + 0.4))) * any(0.82, 1.1)));
+    if (--words > 0) all.push("."); else { const clean = any(0, 1) > 0.45; all.push(".", ...Array(whole(2, 4)).fill(clean ? "quiet" : "."), "."); words = whole(3, 6); }
   }
-  push(points.at(-1));
-  return { pts, s };
+  const line = all.slice(0, to - from);
+  /* an um stands by itself: a breath, the um, a breath */
+  for (const um of ums) { const i = um - from; if (i) line[i - 1] = "."; line[i] = "um"; line[i + 1] = "."; }
+  return line;
 }
 
-/** All of it, `days` long, from behind his hip in the first picture to its tip in the last. It goes down over the end of her line, `over`, and hides the time there whole. */
-function layTail([x, y], days, over) {
-  const down = Math.min(x + 146, over + 74), turn = Math.min(W - down, 200);
-  /* it turns on to the floor in a quarter of a circle, wide enough that its inside edge is round too */
-  const way = along([[x, y], [x + 92, y - 26], [x + 172, y + 18], [x + 186, y + 124], ...[0, 22.5, 45, 67.5].map((a) => [down + turn * (1 - Math.cos((a * Math.PI) / 180)), FLOOR - turn * (1 - Math.sin((a * Math.PI) / 180))]), [W, FLOOR], ...[1, 2, 3, 4, 5, 6].flatMap(swell), ...UP]);
-  const border = (i) => way.s[way.pts.findIndex((q) => q[0] >= i * W)];
-  const pitch = (border(2) - border(1)) / EACH, k = pitch / 44, stripe = 23 * k;
-  /* A border is always half way between two stripes, so that none is cut in two and counted twice. As many are in the first picture as there is tail for. */
-  const half = (pitch - stripe) / 2, first = Math.max(4, Math.round((border(1) + half - 66 * k) / pitch)), start = border(1) + half - first * pitch;
-  const where = (s) => { const q = way.pts[way.s.findIndex((v) => v >= s)]; return q ? Math.floor(q[0] / W) : -1; };
-  const each = Array.from({ length: 8 }, () => ({ own: 0, gold: 0 })), split = [];
-  for (let i = 0; i < 4 + days; i++) { const a = where(start + i * pitch), b = where(start + i * pitch + stripe); if (a < 0 || a !== b) split.push(i); else each[a][i < 4 ? "own" : "gold"]++; }
-  /* the proportions it has in the app (components/demos/tail.ts, `side`) */
-  const wide = 68 * k;
-  /* and where it is at the side of a picture without being on the floor: a scrap of it hangs in the one beside it */
-  const stray = [...new Set(way.pts.filter(([a, b]) => { const side = Math.round(a / W); return side > 0 && side < 8 && Math.abs(a - side * W) < wide / 2 + 12 && b < FLOOR - 80; }).map(([a]) => Math.round(a / W)))];
-  return { shape: { way, pitch, stripe, root: start, tip: 62 * k, wide, lift: 7 * k }, ledger: { each, split, stray, gold: each.reduce((n, e) => n + e.gold, 0) } };
+/** It, from her first um to the top of her record: what each place on it is, where, and which way is up there. Up is out from the record as it goes round it. */
+function layLine({ cx, cy, r }) {
+  const round = Math.round((2 * Math.PI * r) / STEP), straight = Math.ceil((7 * W + cx) / STEP) - 0.5, last = Math.round(straight + round * LAST);
+  const ums = [...UMS.flatMap((all, i) => all.map((part) => Math.floor((i + part) * SLOTS))), last], first = ums[0];
+  const said = talking(first, straight + round * 0.56, ums), places = [];
+  for (let j = first; ; j++) {
+    const x = (j + 0.5) * STEP, over = x - (7 * W + cx), is = said[j - first] ?? "ahead";
+    if (over <= 0) { places.push({ is, x, y: MID, turn: 0 }); continue; }
+    const a = over / r; if (a > Math.PI && cx + Math.sin(a) * r < -40) break;
+    places.push({ is, x: 7 * W + cx + Math.sin(a) * r, y: cy + Math.cos(a) * r, turn: -a, round: true });
+  }
+  const mine = places.filter((p) => p.is === "um").map((p) => (p.round ? 7 : Math.floor(p.x / W)));
+  return { places, ledger: { each: Array.from({ length: 8 }, (_, i) => mine.filter((m) => m === i).length), split: places.filter((p) => p.is === "um" && Math.min(p.x % W, W - (p.x % W)) < 60).length } };
 }
+/** What there is of it in picture `i`, its ums numbered. */
+function drawn(places, i) {
+  let n = 0;
+  const marks = places.map((p) => {
+    const um = p.is === "um" ? ++n : 0, x = p.x - i * W; if (x < -60 || x > W + 60 || (p.round && i < 7)) return "";
+    const at = `translate(${x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${((p.turn * 180) / Math.PI).toFixed(2)})`, tall = um ? 166 : typeof p.is === "number" ? Math.max(BAR, p.is * 148) : 0;
+    if (!tall) return `<circle transform="${at}" r="${DOT / 2}" fill="${p.is === "quiet" ? QUIET : p.is === "ahead" ? UNLIT : SAID}"/>`;
+    return `<g transform="${at}"><rect x="${-BAR / 2}" y="${-tall / 2}" width="${BAR}" height="${tall}" rx="${BAR / 2}" fill="${um ? PINK : SAID}"/>${um ? `<g transform="translate(0 ${-tall / 2 - 10}) rotate(${((-p.turn * 180) / Math.PI).toFixed(2)})"><circle r="29" fill="${PINK}"/><text y="12.500" text-anchor="middle" fill="#fff" style="font: 800 35px Lexend">${um}</text></g>` : ""}</g>`;
+  });
+  return `<svg class="line" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${marks.join("")}</svg>`;
+}
+/** What it stands on: the app's ink, right across. On a ground that is nearly as dark it has the line every booth has. */
+const foot = ({ ledge, is = BOOTH }) => `<div class="foot" style="${px({ top: FOOT, height: H + 6 - FOOT, background: is })}${ledge ? `;border-top:4px solid ${EDGE}` : ""}"></div>`;
 
 /* ----------------------------------------------------- what a picture is made of */
 
@@ -92,133 +103,111 @@ let uid = 0;
 const px = (o) => Object.entries(o).filter(([, v]) => v !== undefined).map(([k, v]) => `${k}:${typeof v === "number" ? `${Math.round(v * 100) / 100}px` : v}`).join(";");
 
 /** The words. Each line starts where the ink of its first letter does (`INKED`), so an I and a y stand on one edge. */
-const words = (lines, { size, y = 132, x = LEFT, color = WHITE, lead = 1 }) => `<h2 style="${px({ left: x, top: y, "font-size": size, color })};line-height:${lead}">${lines.map((l) => `<span>${l}</span>`).join("")}</h2>`;
+const words = (lines, { size, y = 112, x = LEFT, color = WHITE, lead = 1 }) => `<h2 style="${px({ left: x, top: y, "font-size": size, color })};line-height:${lead}">${lines.map((l) => `<span>${l}</span>`).join("")}</h2>`;
 const aside = (text, { y, color = WHITE }) => `<p style="${px({ left: LEFT, top: y, "font-size": 76, color })}">${text}</p>`;
+/** Those at the top of a picture, as big and as high up in every one that has them, and what he says after. Words the app wrote are as long as they are: where a line of them is wider than the app under it they are a size down. */
+const TOP = 90, SIZE = 204;
+const says = (lines, { size = SIZE, color = WHITE, then, quiet = DIM } = {}) => words(lines, { size, y: TOP + (SIZE - size) * 0.17, color }) + (then ? aside(then, { y: TOP + size * lines.length + 40, color: quiet }) : "");
 const INKED = `<script>document.fonts.ready.then(() => { const c = document.createElement("canvas").getContext("2d"); for (const l of document.querySelectorAll("h2 > span, p")) { const s = getComputedStyle(l); c.font = s.fontWeight + " " + s.fontSize + " Lexend"; l.style.marginLeft = c.measureText(l.textContent.trim()[0]).actualBoundingBoxLeft + "px"; } document.body.dataset.inked = ""; });</script>`;
 
-/** His feet, in parts of how tall he is; the middle of him and the tips of his ears, in parts of how wide. His tail comes from behind his right hip. */
-const FEET = 0.956, MIDDLE = 208 / 420, EARS = 0.02, TALL = 450 / 420, HIP = [0.575, 0.855];
-/**
- * Him, `w` wide, the top left of his box at x, y. `line` is the cream line he wears on a ground
- * that is nearly his own colour, `count` what his counter reads, `cut` how far down he is seen
- * when he is behind something, and `tail` whether he has his own short one with him.
- */
-function him(pose, { x, y, w, line = 0, count, cut, tail = false }) {
-  const box = cropBox(pose, "full"), wide = Number(box.split(" ")[2]);
-  const drawn = demosSvg(pose, `p${uid++}`, tail ? undefined : -1, "full", (line / w) * wide);
-  const svg = `<svg class="him" viewBox="${box}" style="${px({ left: x, top: y, width: w, height: w * TALL })}">${count ? tallied(drawn, Array(count).fill(0)) : drawn}</svg>`;
-  return cut === undefined ? svg : `<div class="behind" style="${px({ height: cut })}">${svg}</div>`;
+/** His feet, in parts of how tall he is; the middle of him and the tips of his ears, in parts of how wide. */
+const FEET = 0.956, TALL = 450 / 420;
+/** Him, `w` wide, the top left of his box at x, y. `count` is what his counter reads, and `mouth` which of his own he has on for it. */
+function him(pose, { x, y, w, count, mouth }) {
+  let svg = demosSvg(pose, `p${uid++}`, undefined, "full", 0);
+  if (mouth) svg = svg.replace(' data-rest=""', "").replace(`data-m="${mouth}"`, `data-m="${mouth}" data-rest=""`);
+  return `<svg class="him" viewBox="${cropBox(pose, "full")}" style="${px({ left: x, top: y, width: w, height: w * TALL })}">${count ? tallied(svg, Array(count).fill(0)) : svg}</svg>`;
 }
-/** Where what the screen says ends, so many units further down. */
-const below = (p, [, y, , h], room) => p.on(0, y + h)[1] + room;
-/** Where he stands when he has stepped out of a screen: on the same spot, `most` wide, or as big as he can be `under` what the screen says over him. */
-function stepped(s, p, most, under) {
-  const [x, y, sw, sh] = s.at.him, [mx, feet] = p.on(x + sw * MIDDLE, y + sh * FEET), w = Math.min(most, (feet - below(p, under, 24)) / (TALL * FEET - EARS));
-  return { x: mx - w * MIDDLE, y: feet - w * TALL * FEET, w };
-}
-/** A paw over the edge of something, as he has one over the edge of the record (components/record/Disc.tsx). */
-const paw = (x, y, w, turn) => `<svg class="him" viewBox="-15 -12 31 26" style="${px({ left: x - w / 2, top: y, width: w, height: (w * 26) / 31 })};transform:rotate(${turn}deg)"><ellipse cx="0.8" cy="1.8" rx="14" ry="11.5" fill="#561A10"/><ellipse rx="13.5" ry="11" fill="#6E2518"/><path d="M-4.6 4.5V9.4M4 4.8V9.6" stroke="#561A10" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>`;
-
-const EDGE = 18;
-/**
- * A screen in a phone, which is a flat line round it and the hole at its top. `k` is how many units
- * a point of the screen is, or `w` how wide the phone is; it ends at `to`, behind the tail. What the
- * app leaves empty at the sides of a very wide phone is not shown. `on` is where a point of the
- * screen is in the picture.
- */
-function phone(s, { x, y, k, w, to = FLOOR }) {
-  const [cx, , cw] = s.at.column, z = k ?? (w - EDGE * 2) / cw, wide = cw * z + EDGE * 2, round = `${Math.round(wide * 0.135)}px`;
-  return {
-    html: `<div class="phone" style="${px({ left: x, top: y, width: wide, height: to - y, "border-width": EDGE, "border-radius": `${round} ${round} 0 0` })}"><img src="${s.src}" style="${px({ left: -cx * z, width: s.w * z })}"><i style="${px({ width: cw * z * 0.29, height: cw * z * 0.085, top: cw * z * 0.03 })}"></i></div>`,
-    on: (sx, sy) => [x + EDGE + (sx - cx) * z, y + EDGE + sy * z],
-    k: z,
-  };
-}
-/** A piece of a screen with nothing round it: [x, y, width, height] in its points, k units to one. */
+/** A piece of a screen: [x, y, width, height] in its points, k units to one. */
 const piece = (s, [sx, sy, sw, sh], { x, y, k, ...style }) => `<div class="piece" style="${px({ left: x, top: y, width: sw * k, height: sh * k, ...style })}"><img src="${s.src}" style="${px({ left: -sx * k, top: -sy * k, width: s.w * k })}"></div>`;
+/** The app's own page from one height of it to another, its parts as wide as the words over them, ending at `to`: all of its width, or `beside` so much either side of them. */
+function page(s, from, until, to, beside = s.at.booth[0]) {
+  const [bx, , bw] = s.at.booth, k = WIDE / bw;
+  return piece(s, [bx - beside, from, bw + beside * 2, until - from], { x: LEFT - beside * k, y: to - (until - from) * k, k });
+}
+/** The whole of a screen, side to side, `down` so much. What is over it is the wall it has at its top. */
+const room = (s, down) => piece(s, [0, 0, s.w, s.h], { x: 0, y: down, k: W / s.w });
+/** the flat rings every instrument in the app stands in */
+const rings = (x, y, all) => `<svg class="line" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${all.map(([r, fill]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}"/>`).join("")}</svg>`;
+const bottom = ([, y, , h]) => y + h;
 
 /* --------------------------------------------------------------- the pictures */
 
-/** the first phone, which he and his tail come out of */
-const FIRST = { x: LEFT, y: 792, w: W - LEFT * 2, to: H + 6 };
-/** and him, his headphones just inside the edge, and so is his tail where it goes out furthest: what is over the edge of one picture comes in at the side of the next (`stray`) */
-const counting = (s) => { const d = stepped(s, phone(s, FIRST), 930, s.at.words); return { ...d, x: Math.min(d.x, W - d.w * 0.881 - 21, W - 292 - d.w * HIP[0]) }; };
+/** her record in the last one, and how far out from it the line goes round */
+const RECORD = { cx: W / 2, r: 752, rim: 604 };
+RECORD.cy = MID - RECORD.r;
 
 /**
  * Each: its name, its words as they are read out, the screen it is of, what that screen has to say
- * for them to be true, its ground, and what is drawn behind his tail (`back`) and in front of it.
+ * for them to be true, its ground, and what is drawn behind its foot (`back`) and in front of it.
  */
 export const FRAMES = [
   {
-    name: "ums", says: "I count your ums.", of: "count", proves: ["Once more, for the ums."], ground: GO, line: 12,
-    draw: (s) => ({
-      back: words(["I count", `your <b class="um">ums<i>${s.reads.ums}</i></b>`], { size: 226 }) + phone(s, FIRST).html,
-      front: him("count", { ...counting(s), count: s.reads.ums, line: 12 }),
-    }),
+    /* The booth fills the picture: what she said, and him on the ledge under it, who has every one of them. */
+    name: "ums", says: "I count your ums. Likes too. Like, constantly.", of: "count", proves: ["Um", "like"], ground: BOOTH, foot: { ledge: true },
+    draw: (s) => {
+      const [bx, , bw] = s.at.booth, [, sy, , sh] = s.at.says, z = WIDE / (bw - 32), from = 740, until = from + (sh + 12) * z, cy = 2080, w = 1150;
+      return {
+        back: rings(720, cy, [[Math.min(760, cy - until - 20), RING1], [Math.min(560, cy - until - 220), RING2]])
+          + says(["I count", `your <b class="um">ums<i>${s.reads.ums}</i></b>.`], { then: "Likes too. Like, constantly." })
+          + piece(s, [bx + 8, sy - 6, bw - 16, sh + 12], { x: LEFT - 8 * z, y: from, k: z }),
+        front: him("count", { x: 170, y: FOOT + 1 - w * TALL * FEET, w, count: s.reads.ums, mouth: "smirk" }),
+      };
+    },
+  },
+  {
+    name: "score", says: "Then I score it. Out of 1000. No pressure.", of: "score", proves: ["664", "of 1000", "Fillers", "Pace", "Pausing"], ground: WHITE,
+    draw: (s) => ({ back: says(["Then I", "score it."], { color: INK, then: "Out of 1000. No pressure.", quiet: QUIET_INK }) + page(s, s.at.booth[1], bottom(s.at.last), FOOT - 34) }),
   },
   {
     /* The room fills the phone, so it fills the picture, and he says it himself. */
-    name: "pen", says: "Sell me this pen.", of: "pen", proves: ["Sell me this pen."], ground: NIGHT,
+    name: "pen", says: "Sell me this pen.", of: "pen", proves: ["Sell me this pen."], ground: "#5a45a0",
     draw: (s) => {
-      const [cx, , cw] = s.at.column, box = { left: 52, top: 112, width: W - 104, height: 590 };
-      return { back: `${piece(s, [cx + 1, 0, cw - 2, s.h], { x: 0, y: 0, k: W / (cw - 2) })}<div class="bubble" style="${px(box)}"><svg viewBox="0 0 100 62" style="${px({ left: 262, top: box.height - 6, width: 156, height: 97 })}"><path d="M0 0H100L27 58Q18 64 17 53Z" fill="#fff"/></svg></div>${words(["Sell me", "this pen."], { size: 250, y: 152, x: 132, color: INK })}` };
+      const box = { left: LEFT, top: 100, width: WIDE, height: 504 };
+      return { back: room(s, 66) + `<div class="bubble" style="${px(box)}"><svg viewBox="0 0 100 62" style="${px({ left: 300, top: box.height - 6, width: 156, height: 97 })}"><path d="M0 0H100L27 58Q18 64 17 53Z" fill="#fff"/></svg></div>` + words(["Sell me", "this pen."], { size: 196, x: LEFT + 74, y: 100 + 54, color: INK }) };
     },
   },
   {
-    name: "said", says: "You said what?", of: "convince", proves: ["You said “it pays off eventually”", "Which year is eventually?"], ground: BLUE,
+    /* His room. What it says at its head is taken off it and said as big as everything else here is. */
+    name: "argue", says: "University is worth the debt. Take a side. I’ll take the other.", of: "argue", proves: ["University is worth the debt", "Take a side. I’ll take the other."], ground: "#55160c",
+    draw: (s) => ({ back: room(s, FOOT - 44 - (bottom(s.at.keys) * W) / s.w) + words(["University", "is worth", "the debt"], { size: SIZE, y: 190 }) + aside("Take a side. I’ll take the other.", { y: 190 + SIZE * 3 + 40 }) }),
+  },
+  {
+    /* What the app asked for, and the recorder it is said into, whole. */
+    name: "minute", says: "Explain how a group chat falls apart. You’ve got a minute.", of: "minute", proves: ["Explain how a group chat falls apart", "0:41"], ground: BLUE,
     draw: (s) => {
-      /* So near that the marks at the far end of its bar are off the picture whole. He is so high that the line she is making is behind the tips of his cheeks (183 of his 420 down) and his mouth is over the tail, and so big that both sides of him are off the picture alike, which is from 1762: as big as there is room for under what the screen says. */
-      const [cx] = s.at.column, [, ly, , lh] = s.at.line, p = phone(s, { x: LEFT, y: 632, k: (W + 6 - LEFT - EDGE) / (s.at.marks[0] - cx) });
-      const cheeks = 183 / 420, line = p.on(0, ly + lh / 2)[1], w = Math.min(1800, Math.max(1762, (line - below(p, s.at.tip, 14)) / (cheeks - EARS)));
+      const k = WIDE / s.at.booth[2];
+      return { back: says(["Explain how", "a group chat", "falls apart"], { size: 169, then: "You’ve got a minute.", quiet: WHITE }) + piece(s, s.at.booth, { x: LEFT, y: FOOT - 44 - s.at.booth[3] * k, k, "border-radius": `${28 * k}px` }) };
+    },
+  },
+  {
+    /* A better word is green in the app, and so is this. The sheet comes up from the foot, and he is asleep on the edge of it. */
+    name: "better", says: "Very tired? Running on fumes.", of: "word", proves: ["very tired", "running on fumes", "Say it like this"], ground: GOOD,
+    draw: (s) => {
+      const [x, y, wide] = s.at.sheet, [sx, sy, sw] = [x + 1, y + 1, wide - 2], k = WIDE / (wide - 32), sh = bottom(s.at.last) + 24 - sy, top = FOOT - sh * k;
+      /* asleep he is low in his box, and what he is dreaming is over him: the top of that is 0.313 of how wide he is down it */
+      const floor = TALL * 0.9625, w = (top - 738) / (floor - 0.313);
       return {
-        back: words(["You said", "what?"], { size: 240 }) + p.html + him("focused", { x: W / 2 - w * MIDDLE, y: line - w * cheeks, w }),
-        /* high enough that the foot of every stripe can still be seen, and counted */
-        front: paw(322, FLOOR - 206, 268, -6) + paw(998, FLOOR - 214, 268, 6),
+        back: says(["<s>Very tired</s>", "Running", "on fumes"]) + him("asleep", { x: W / 2 - w / 2, y: top + 5 - w * floor, w })
+          + piece(s, [sx, sy, sw, sh], { x: (W - sw * k) / 2, y: top, k, "border-radius": "64px 64px 0 0" }),
       };
     },
   },
   {
-    /* Her record with today's cut into it, and only the record of that screen, bigger than the phone. It stands on the tail. */
-    name: "record", says: "This is you talking. 21 times.", of: "record", proves: ["21"], ground: WHITE,
+    /* Gold is for a best, and she has one. The Log comes up from the foot as its own page. */
+    name: "log", says: "Up 51. So far.", of: "log", proves: ["since day 1", "first score"], ground: GOLD,
     draw: (s) => {
-      const [dx, dy, dw, dh] = s.at.disc, top = s.at.him[1] - 6, foot = dy + dh, k = 1392 / dw;
-      return { back: piece(s, [dx - 8, top, dw + 16, foot - top + 1], { x: W / 2 - (dw / 2 + 8) * k, y: FLOOR - 62 - (foot - top) * k, k }) + words(["This is you", "talking."], { size: 214, color: INK }) + aside(`${s.reads.recordings} times.`, { y: 600, color: QUIET }) };
+      const [, from, bw] = s.at.booth, to = FOOT - 34, until = s.reads.weeks[0] + 4, top = to - ((until - from) * WIDE) / bw - 48;
+      return { back: says([`Up ${s.reads.up}.`, "So far."], { color: INK }) + `<div class="sheet" style="${px({ left: LEFT - 48, top, width: WIDE + 96, height: FOOT - top + 4 })}"></div>` + page(s, from, until, to, 6) };
     },
   },
   {
-    name: "actually", says: "Well, actually…", of: "actually", proves: ["One thing you said was wrong.", "waiting for a marshmallow makes you successful"], ground: TEAL,
-    draw: (s) => {
-      /* He has come up behind the phone to say so. All of the card is over the tail, and his ears are under the words. */
-      const at = { x: 55, w: 1210 }, y = Math.min(1470, FLOOR - 150 - below(phone(s, { ...at, y: 0 }), s.at.card, 0)), edge = y + 10, w = Math.min(1180, (edge - 652) / (300 / 420 - EARS));
-      return { back: words(["Well,", "actually…"], { size: 236 }) + him("speak", { x: 700 - w * MIDDLE, y: edge - (w * 300) / 420, w, cut: edge }) + phone(s, { ...at, y }).html };
+    /* And it goes on her record. The line comes off the foot and round it: that is the next groove. */
+    name: "record", says: "This goes on the record. 11 ums and a like. I counted.", of: "record", proves: ["Talk", "41 of 45"], ground: BOOTH, foot: null,
+    draw: (s, { ums, likes }) => {
+      const { cx, cy, rim } = RECORD, [dx, dy, dw] = s.at.disc, k = (rim * 2) / dw;
+      return { back: rings(cx, cy, [[rim + 250, RING1], [rim + 34, RING2]]) + says(["This goes", "on the", "record."], { then: `${ums} ums and ${likes === 1 ? "a like" : `${likes} likes`}. I counted.` }) + piece(s, [dx, dy, dw, dw], { x: cx - rim, y: cy - rim, k, "border-radius": "50%" }) };
     },
-  },
-  {
-    /* The sheet alone, and him tucked up in it with his paws over the edge. All of him is inside its corners, and his own tail is under it: the one along the floor is the only one there is. */
-    name: "better", says: "Very tired? Shattered.", of: "word", proves: ["very tired", "shattered", "Say this instead"], ground: VIOLET,
-    draw: (s) => {
-      /* from a point inside its own edges, or a hair of the page behind it comes too */
-      const [x, y, wide] = s.at.sheet, [sx, sy, sw] = [x + 1, y + 1, wide - 2], [, ly, , lh] = s.at.last, k = 1228 / sw, top = FLOOR - 124 - (ly + lh - sy) * k, w = 980, nose = 600;
-      return {
-        back: words([`<s>very tired</s>`, "shattered."], { size: 232 }) + him("asleep", { x: nose - w * 0.356, y: top + 156 - w * TALL * FEET, w, tail: true })
-          + piece(s, [sx, sy, sw, (FLOOR - top) / k], { x: (W - sw * k) / 2, y: top, k, "border-radius": "60px 60px 0 0" })
-          + paw(nose - 202, top - 52, 167, -5) + paw(nose + 202, top - 52, 167, 5),
-      };
-    },
-  },
-  {
-    /* The recorder in the dark, from its topic down to its key and with no phone round it. */
-    name: "minute", says: "Got a minute?", of: "minute", proves: ["Whether you can leave a party without saying bye", "0:41", "1:00"], ground: dark("ground"), dark: true,
-    draw: (s) => {
-      const { topic, tip } = s.at, [lx] = s.at.line, [, ky, , kh] = s.at.key, from = topic[1] - 8, to = ky + kh + 26, y = 706, k = (FLOOR - 80 - y) / (to - from), x = LEFT - lx * k, p = { on: (sx, sy) => [x + sx * k, y + (sy - from) * k] };
-      /* as big as there is room for under the topic, or under what to do with it where that is long enough to reach him */
-      const most = stepped(s, p, 640, topic), he = p.on(tip[0] + tip[2], 0)[0] + 16 > most.x + most.w * 0.13 ? stepped(s, p, 640, tip) : most;
-      return { back: piece(s, [0, from, s.w, to - from], { x, y, k }) + words(["Got a", "minute?"], { size: 240 }) + him("clock", he) };
-    },
-  },
-  {
-    name: "stripe", says: "A stripe a day. Count them. I did.", of: "hundred", proves: ["days in a row"], ground: BLUE,
-    draw: (s) => ({ back: words(["A stripe", "a day."], { size: 240 }) + aside("Count them. I did.", { y: 654 }) + phone(s, { x: LEFT, y: 840, w: 960, to: FLOOR - 34 }).html }),
   },
 ];
 /** the screens they are made of */
@@ -232,25 +221,22 @@ const CSS = `
 * { margin: 0; box-sizing: border-box; }
 body { font-family: Lexend, sans-serif; text-rendering: geometricPrecision; }
 .frame { position: absolute; left: 0; top: 0; width: ${W}px; height: ${H + 6}px; overflow: hidden; transform-origin: 0 0; }
-h2 { position: absolute; font-weight: 800; letter-spacing: -0.018em; white-space: nowrap; }
+h2 { position: absolute; font-weight: 800; letter-spacing: -0.012em; white-space: nowrap; }
 h2 > span { display: block; width: fit-content; }
-p { position: absolute; font-weight: 700; line-height: 1.2; letter-spacing: -0.012em; white-space: nowrap; }
-.him, .tail { position: absolute; overflow: visible; }
-.behind { position: absolute; left: 0; top: 0; width: 100%; overflow: hidden; }
-.phone { position: absolute; overflow: hidden; border: 0 solid ${BLACK}; border-bottom: 0 !important; background: #fff; }
-.phone img, .piece img { position: absolute; top: 0; display: block; max-width: none; }
-.phone > i { position: absolute; left: 50%; transform: translateX(-50%); border-radius: 99px; background: ${BLACK}; }
+p { position: absolute; font-weight: 600; line-height: 1.2; letter-spacing: -0.008em; white-space: nowrap; }
+.him, .line { position: absolute; left: 0; top: 0; overflow: visible; }
+.foot { position: absolute; left: 0; width: 100%; }
+.piece img { position: absolute; top: 0; display: block; max-width: none; }
 .piece { position: absolute; overflow: hidden; }
 .bubble { position: absolute; border-radius: 72px; background: #fff; }
+.sheet { position: absolute; border-radius: 128px 128px 0 0; background: #fff; }
 .bubble svg { position: absolute; overflow: visible; }
-/* ums he has caught, marked as the app marks one, and how many */
-.um { position: relative; display: inline-block; margin-left: -0.03em; padding: 0 0.12em 0.03em 0.11em; border-radius: 0.17em; background: #fff; color: ${UM}; line-height: 0.98; font-weight: 800; }
-.um i { position: absolute; right: -0.7em; top: -0.66em; width: 1.5em; height: 1.5em; display: grid; place-items: center; border-radius: 50%; background: ${PINK}; box-shadow: 0 0 0 0.13em ${GO}; color: #fff; font: 800 0.3em/1 Lexend; letter-spacing: 0; }
+/* ums he has caught, marked as the front door marks one, and how many */
+.um { position: relative; display: inline-block; margin-left: -0.02em; padding: 0 0.11em 0.05em 0.1em; border-radius: 0.15em; background: ${CHIP}; color: ${CHIP_INK}; line-height: 1; font-weight: 800; }
+.um i { position: absolute; right: -0.72em; top: -0.5em; width: 1.5em; height: 1.5em; display: grid; place-items: center; border-radius: 50%; background: ${PINK}; color: #fff; font: 800 0.3em/1 Lexend; letter-spacing: 0; }
 /* what she said, struck out, as Say it better has it */
-s { position: relative; color: rgb(255 255 255 / 0.5); text-decoration: none; }
-s::after { content: ""; position: absolute; left: 0.02em; right: -0.03em; top: 0.685em; height: 0.08em; border-radius: 0.05em; background: #fff; }
-/* the dark theme lifts his darkest parts, so that he has feet (app/globals.css) */
-.frame[data-dark] { --demos-dark: ${dark("demos-dark")}; --demos-dark-lo: ${dark("demos-dark-lo")}; }
+s { position: relative; color: rgb(255 255 255 / 0.62); text-decoration: none; }
+s::after { content: ""; position: absolute; left: 0.02em; right: -0.02em; top: 0.655em; height: 0.075em; border-radius: 0.05em; background: #fff; }
 .d-mouth { display: none; } .d-mouth[data-rest] { display: inline; }
 .d-tally { display: none; } .d-tally:last-of-type { display: inline; }
 `;
@@ -260,17 +246,13 @@ s::after { content: ""; position: absolute; left: 0.02em; right: -0.03em; top: 0
  * `wide` by `tall` is how big a picture is in its own pixels.
  */
 export function pages({ shot, wide, tall }) {
-  const { days } = shot("hundred").reads, first = shot("count"), d = counting(first);
-  const { shape, ledger } = layTail([d.x + d.w * HIP[0], d.y + d.w * TALL * HIP[1]], days, phone(first, FIRST).on(first.at.end[0], 0)[0]);
-  const tail = (i, line) => {
-    const svg = tailMarkup(shape, days, `t${uid++}`), all = svg.match(/data-t="out" d="([^"]*)"/)[1];
-    return `<svg class="tail" width="${W}" height="${H}" viewBox="${i * W} 0 ${W} ${H}" style="left:0;top:0">${line ? `<path d="${all}" fill="${CREAM}" stroke="${CREAM}" stroke-width="${line * 2}" stroke-linejoin="round"/>` : ""}${svg}</svg>`;
-  };
+  const { places, ledger } = layLine(RECORD), counted = ledger.each.reduce((a, b) => a + b, 0), { ums, likes } = shot("count").reads;
   const html = FRAMES.map((f, i) => {
-    const s = shot(f.of), { back, front = "" } = f.draw(s);
-    return `<!doctype html><html lang="en"><meta charset="utf-8"><title>${f.says}</title><style>${CSS}html, body { width: ${wide}px; height: ${tall}px; overflow: hidden; } .frame { transform: scale(${wide / W}); }</style><section class="frame"${f.dark ? " data-dark" : ""} style="background:${f.ground}">${back}${tail(i, f.line)}${front}</section>${INKED}</html>`;
+    const { back, front = "" } = f.draw(shot(f.of), { ums: counted - likes, likes });
+    return `<!doctype html><html lang="en"><meta charset="utf-8"><title>${f.says}</title><style>${CSS}html, body { width: ${wide}px; height: ${tall}px; overflow: hidden; } .frame { transform: scale(${wide / W}); }</style><section class="frame" style="background:${f.ground}">${back}${f.foot === null ? "" : foot(f.foot ?? {})}${drawn(places, i)}${front}</section>${INKED}</html>`;
   });
   /** what a picture says that its screen does not */
-  const untrue = FRAMES.flatMap((f) => { const says = shot(f.of).text; return f.proves.filter((t) => !says.includes(t)).map((t) => `${f.name}: its screen does not say “${t}”`); });
-  return { html, ledger, days, untrue };
+  const untrue = FRAMES.flatMap((f) => { const has = shot(f.of).text; return f.proves.filter((t) => !has.includes(t)).map((t) => `${f.name}: its screen does not say “${t}”`); });
+  if (ledger.each[0] !== ums) untrue.push(`ums: the app counted ${ums} in what she says, and the line under it has ${ledger.each[0]}`);
+  return { html, ledger: { ...ledger, counted }, untrue };
 }

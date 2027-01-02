@@ -25,6 +25,12 @@
       "skillPath": "skills/taste-skill/SKILL.md",
       "computedHash": "6d838b246d0e35d0b53f4f23f98ba7a1dd561937e64f7d0c7553b0928e376c3e"
     },
+    "find-skills": {
+      "source": "vercel-labs/skills",
+      "sourceType": "github",
+      "skillPath": "skills/find-skills/SKILL.md",
+      "computedHash": "16186fd0279e0164d53f705e084a1dbbf45e4961f219639077922ac3665d68cd"
+    },
     "image-to-code": {
       "source": "leonxlnx/taste-skill",
       "sourceType": "github",

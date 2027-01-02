@@ -103,7 +103,7 @@ What there is to talk about: 381 topics (`lib/topics.ts`), the 45 practices' own
 ## 8. The app, reminders, emails, clocks, services, switches
 
 - **iPhone app** (`docs/native/ios.md`): `capacitor.config.ts` loads speakethos.com. Only that file, the icon, the launch screen, `native/www/index.html` and the Swift in `native/` are in the binary, which GitHub builds (`.github/workflows/ios.yml`) on a push that touches them and sends to TestFlight from `main`. The next is 1.0.1: the redrawn icon, launch screen and offline page.
-- **App Store pictures:** `marketing/store/render.mjs` draws all eight from the running app. They show the old look.
+- **App Store pictures:** `marketing/store/render.mjs` draws all eight in both sizes, and the one beside the three plans, from the running app in two minutes (#1027). The set of 2 January is in `marketing/store/drawn` and is not in App Store Connect yet. The review notes that go in with it are in `docs/native/app-review.md`, and `lib/app-review-notes.test.ts` holds them to what the app says.
 - **Reminders** (`docs/reminders-ops.md`): web push on the web (`app/api/push/cron`), local notifications in the app (`lib/native-reminders.ts`), one set of words (`lib/reminder-copy.ts`). One a day, never on a day they have spoken, never in quiet hours.
 - **Emails** (`docs/email.md`): Supabase Auth's three (confirm, reset, change address), from `supabase/auth-email-templates/`, pasted in by hand.
 - **Clocks:** in the database, `push-tick` at minute 1 of every hour and `sweep-kept-rows` at minute 31. On GitHub, `push-cron.yml` is the spare for the first, `ci.yml` tests and builds every push, `audit.yml` checks the packages on Mondays.

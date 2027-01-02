@@ -14,12 +14,14 @@
  * So a page can be told to hold still: its clocks stop, its animations stop where they are,
  * and it is photographed at leisure.
  */
+import { AWAY, moved } from "./day.mjs";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as F from "../../scripts/look-fixtures.mjs";
 import { BASE, LAUNCH, open, phone, playwright, sleep } from "../../scripts/phone.mjs";
 import { writeRoomWavs } from "../../scripts/room-wavs.mjs";
+import { STORE_SESSION, withStore } from "../../scripts/app-store-stub.mjs";
 import { IPHONE, VOICE, mic, stand } from "../../scripts/voice.mjs";
 
 F.profile.display_name = "Mina";
@@ -64,24 +66,23 @@ function timed(text, seconds) {
 /** What the scoring server answers for a recording of these words. */
 function scored(text, seconds, { metrics, ...over } = {}) {
   const A = F.analyzeBody, words = timed(text, seconds);
-  const fillers = words.filter((w) => /^(um|uh)$/i.test(w.word)).map((w) => ({ word: w.word.toLowerCase(), t: w.start }));
+  const fillers = words.filter((w) => /^(um|uh|like)$/i.test(w.word)).map((w) => ({ word: w.word.toLowerCase(), t: w.start }));
   const of = (word) => fillers.filter((f) => f.word === word).length, a = (n) => Math.round((n / seconds) * 60);
-  return { ...A, repId: "rep-live", transcript: text, words, ...over, metrics: { ...A.metrics, durationS: seconds, wordCount: words.length, wpm: a(words.length), fillerCount: fillers.length, fillers, fillersPerMin: a(fillers.length), fillerCounts: { um: of("um"), uh: of("uh") }, topFiller: "um", ...metrics } };
+  return { ...A, repId: "rep-live", transcript: text, words, ...over, metrics: { ...A.metrics, durationS: seconds, wordCount: words.length, wpm: a(words.length), fillerCount: fillers.length, fillers, fillersPerMin: a(fillers.length), fillerCounts: { um: of("um"), uh: of("uh"), like: of("like") }, topFiller: "um", ...metrics } };
 }
 
-const ADVICE = "Um, so the most overrated advice is, um, follow your passion. At sixteen my passion was, um, lying down. Nobody was, uh, hiring for that. So, um, do what pays.";
-const UNIVERSITY = "So I think university is worth the debt, because it pays off eventually. You meet people you would never have met, and you get three years to work out what you are for.";
-const WEDDING = "Um, the wedding was really nice. My uncle gave a speech that went on for forty minutes, and he cried at the part about the dog. So everybody cried at the part about the dog. I was very tired by the end, and I would go again tomorrow.";
-const PARKING = "The last time I laughed until it hurt was at my nan. She was trying to park. She got out to look at the gap, she said that will do, and she walked off and left the car in the road.";
-/** The week's boss, as the topic's own notes have it (lib/cold-topics.ts), with the one thing in it everybody gets wrong. */
-const MARSHMALLOW = "So the marshmallow test is from the early seventies, at Stanford. They put a kid in a room with one marshmallow and said, um, if you wait fifteen minutes you get two. Then they followed the kids for years, and the ones who waited did better at school. So basically, um, waiting for a marshmallow makes you successful. I had three on the way here, um, so you can see how that is going.";
-const CHECKED = {
-  score: 57, coverage: 0.75, covered: [0, 1, 2], missed: [], confidentlyWrong: 1,
-  claims: [
-    ...["the marshmallow test is from the early seventies, at Stanford", "if you wait fifteen minutes you get two", "the ones who waited did better at school"].map((quote, point) => ({ quote, verdict: "supported", hedged: false, why: "It is in the notes.", point })),
-    { quote: "waiting for a marshmallow makes you successful", verdict: "contradicted", hedged: false, why: "A 2018 study found the link mostly fades once you allow for family background.", point: 3 },
-  ],
-};
+/* Heard by the app's own counter (lib/metrics.ts) as five: um, um, like, uh, um. It is read by people of sixteen, so nothing in it has a second meaning. */
+const ADVICE = "Um, so the most overrated advice is, um, follow your passion. My passion is, like, naps. Nobody is, uh, hiring for naps. So, um, do what pays.";
+/* What she says in it that there is a better word for is a sentence of three words, so what it turns into goes on one line. */
+const WEDDING = "Um, the wedding was really nice. My uncle gave a speech that went on for forty minutes, and he cried at the part about the dog. So everybody cried at the part about the dog. I was very tired.";
+
+/** Her first week, a day at a time: what each recording came to. Every picture's numbers are from it, and the free plan opens all of it. */
+const WEEK = [[611, 628], [619, 637], [642, 631, 655], [648, 660], [639, 664], [671, 690, 653], [676, 662]];
+/** Her recordings as far as the one that came to `until`, and not that one; or all of them. */
+function week(until) {
+  const made = WEEK.flatMap((day, i) => day.map((score, j) => ({ score, at: F.dayIso(WEEK.length - 1 - i, [8, 18, 18.5][j] - (i % 3) * 0.4) }))), rows = F.lifeRows(made.length);
+  F.repsMode.rows = rows.map((r, i) => ({ ...r, created_at: made[i].at, ethos_index: made[i].score })).slice(0, until === undefined ? undefined : made.findIndex((m) => m.score === until));
+}
 
 /** So many seconds of nothing, for a key that plays something. */
 function quiet(seconds) {
@@ -101,50 +102,37 @@ async function talk(page, s) {
   await page.evaluate((s) => window.__fast(s), s); await page.waitForFunction(() => !window.__going, null, { timeout: 30_000 }); await sleep(400);
 }
 const stop = (page) => page.click(STOP);
-/** Her recordings up to yesterday, `n` of them, one or two a day. */
-const life = (n) => { F.repsMode.rows = F.lifeRows(n, "yesterday"); };
 const answers = (context, body) => context.route("**/api/analyze", async (r) => { await sleep(500); await r.fulfill(F.json(body)); });
-/** The same, and from then on it is one of her recordings, as it is once it is stored. */
-const landsAs = (context, body, row) => context.route("**/api/analyze", async (r) => {
-  await sleep(500); F.repsMode.rows = [...F.repsMode.rows, { ...F.reps.at(-1), id: "rep-live", client_id: "live", created_at: new Date().toISOString(), scorable: true, ...row }]; await r.fulfill(F.json(body));
-});
-/** From Stop to one of the screens that come after a recording, every one on the way gone through by its own key. */
-async function until(page, step) {
-  await page.waitForSelector("[data-results]", { timeout: 30_000 });
-  const at = () => page.evaluate(() => document.querySelector("[data-results]")?.dataset.step ?? null);
-  for (let i = 0; i < 9; i++) {
-    const is = await at(); if (is === step) return;
-    /* a tap brings all of it, and its key comes last */
-    await sleep(700); await page.mouse.click(200, 14);
-    await page.waitForFunction(() => { const k = document.querySelector(".flow .shelf .key"); return k && k.getAttribute("aria-disabled") !== "true"; }, null, { timeout: 9000 }).catch(() => {});
-    await sleep(450);
-    const keys = page.locator(".flow .shelf .key"), away = keys.filter({ hasText: /^(Not now|Later|Skip|Done for)/ });
-    await ((await away.count()) ? away : keys).first().click({ timeout: 5000 });
-    await page.waitForFunction((was) => document.querySelector("[data-results]")?.dataset.step !== was, is, { timeout: 15_000 });
-  }
-  throw new Error(`never got to ${step}`);
-}
-
 /* -------------------------------------------------------------- the screens */
 
 /**
- * name: { does, scale, theme, places, reads, out }. `does` leaves the page on the moment. `places` are
- * what the picture is laid out round, and `reads` the numbers it says. Where he is `out`, he has
- * stepped out of the screen: the picture draws him bigger, with the app's own code, and one of
- * him is enough. Nothing else on a screen is ever touched.
+ * name: { does, scale, theme, places, reads, off }. `does` leaves the page on the moment, `places` are
+ * what the picture is laid out round, and `reads` the numbers it says. What a picture draws itself, bigger,
+ * is taken `off` its screen: what the man with the pen says, and the needle, where the line in the picture is
+ * what it was cutting. Nothing else on a screen is ever touched.
  */
 export const SCREENS = {
-  /* He goes through it once more, for the ums, and has the last of them. */
+  /* He goes through it once more, for the ums, and has the last of them: what she said, and her line with each one numbered. */
   count: {
     does: async ({ page, context, said }) => {
-      life(5); await answers(context, scored(ADVICE, 21, { metrics: { stars: 1, repairCount: 0 } }));
+      week(664); await answers(context, scored(ADVICE, 21, { metrics: { stars: 2, repairCount: 0 } }));
       await open(page, "/rep?lesson=closed-mouth&q=2", said); await talk(page, 21); await stop(page);
       await page.waitForSelector(".wait-words[data-pass] .catch", { timeout: 30_000 });
       await page.evaluate(() => window.__at(() => !document.querySelector(".wait-words[data-pass] .catch:not([data-caught])"), 230));
     },
-    places: { him: ".perch .demos", words: "words .wait-words p", end: "words main .ends > :last-child" },
-    reads: { ums: () => document.querySelectorAll(".wait-words[data-pass] [data-caught]").length },
-    out: ".perch .demos",
+    places: { booth: "main .booth", says: "words main .booth .wait-words" }, off: "main .booth .topic",
+    reads: { ums: () => document.querySelectorAll(".wait-words[data-pass] [data-caught]").length, likes: () => [...document.querySelectorAll(".wait-words[data-pass] [data-caught]")].filter((e) => /like/i.test(e.textContent)).length },
+  },
+  /* The one he has just gone through, scored: the same five, where they were along it, and her best so far. On a phone a little shorter, so that there is room for what he says of it. */
+  score: {
+    h: 846,
+    does: async ({ page, context, said }) => {
+      const A = F.analyzeBody, { transcript, words, metrics: { fillers, fillerCount, fillerCounts, topFiller, fillersPerMin } } = scored(ADVICE, 62);
+      week(664); await answers(context, { ...A, repId: "rep-live", ethosIndex: 664, previousIndex: 639, transcript, words, metrics: { ...A.metrics, fillers, fillerCount, fillerCounts, topFiller, fillersPerMin, disfluenciesPerMin: fillersPerMin, repairCount: 0, repairsPerMin: 0 } });
+      await open(page, "/rep?topic=t2&back=%2F", said); await talk(page, 62); await stop(page); await page.waitForSelector("[data-results]", { timeout: 30_000 });
+      await sleep(2500); await page.mouse.click(200, 14); await page.waitForFunction(() => { const k = document.querySelector(".flow .shelf .key"); return k && k.getAttribute("aria-disabled") !== "true"; }, null, { timeout: 15_000 }); await sleep(1500);
+    },
+    places: { booth: "main .score-booth", last: "main .score .pane" },
   },
   /* The practice interview, as it opens. */
   pen: {
@@ -154,41 +142,26 @@ export const SCREENS = {
       await page.waitForFunction(() => document.querySelector(".room-bubble-text")?.textContent === "Sell me this pen.", null, { timeout: 40_000 });
       await sleep(700); await hold(page);
     },
+    off: ".room-bubble, main button:has(svg)",
   },
-  /* Her record, with the recording of the first picture just cut into it: the newest ring has the five ums he counted. It is drawn bigger than the phone, so it is photographed twice as fine. */
-  record: {
-    scale: 6,
-    does: async ({ page, context, said }) => {
-      const body = scored(ADVICE, 21, { metrics: { stars: 1, repairCount: 0 } }), m = body.metrics; life(20);
-      await landsAs(context, body, { lesson_id: "lesson:closed-mouth:2", duration_s: 21, transcript: ADVICE, words: body.words, fillers: m.fillers, filler_count: m.fillerCount, stars: 1 });
-      await open(page, "/rep?lesson=closed-mouth&q=2", said); await talk(page, 21); await stop(page); await until(page, "groove");
-      /* what he says over it comes once it is cut */
-      await page.waitForFunction(() => { const h = document.querySelector("[data-groove] h1"); return h && getComputedStyle(h).visibility === "visible"; }, null, { timeout: 30_000 }); await sleep(2600); await hold(page);
+  /* Hostile Q&A, before anybody has said a word. */
+  argue: {
+    does: async ({ page, said }) => {
+      await open(page, "/hostile", said); await page.waitForSelector(".pair .key", { timeout: 25_000 });
+      for (let i = 0; i < 60 && !/University/.test(await page.innerText("main h1")); i++) { await page.click('main [aria-label*="nother"]'); await sleep(700); }
+      await sleep(900); await hold(page);
     },
-    places: { disc: ".rc-disc", him: ".rc-him .demos" },
-    reads: { recordings: () => Number(document.querySelector(".rc-disc b").textContent) },
+    places: { keys: ".pair" }, off: ".hq-head, .flow-bar",
   },
-  /* Hostile Q&A: what he asked back about her opening, and her part of the way into an answer. */
-  convince: {
-    does: async ({ page, context, said }) => {
-      await context.route("**/api/hostile", async (r) => { await sleep(600); await r.fulfill(F.json({ question: { quoted: "it pays off eventually", question: "Which year is eventually?" }, transcript: UNIVERSITY, fillersPerMin: 0, midSentencePauses: 0, wordCount: 34, finished: false })); });
-      await answers(context, scored(UNIVERSITY, 44));
-      await open(page, "/hostile", said); await page.waitForSelector('main [role="radio"]', { timeout: 25_000 });
-      for (let i = 0; i < 40 && !/University/.test(await page.innerText("main h1")); i++) { await page.click('main [aria-label="Another claim"]'); await sleep(420); }
-      await page.getByRole("radio", { name: "For", exact: true }).click(); await sleep(500);
-      await talk(page, 44); await stop(page); await talk(page, 21); await hold(page);
+  /* The recorder, forty-one seconds into a minute. Its line is what the mic heard, so its clock is run at three times its speed and no faster: at `talk`'s eleven, a phrase is one bar. */
+  minute: {
+    h: 888,
+    theme: "dark",
+    does: async ({ page, said }) => {
+      week(662); await open(page, "/rep?topic=t35", said); await page.waitForSelector(RECORD, { timeout: 30_000 }); await sleep(1300); await page.click(RECORD); await page.waitForSelector(STOP, { timeout: 30_000 });
+      await page.evaluate(() => window.__pace(3)); await page.waitForFunction(() => document.querySelector("[data-clock][data-on]")?.textContent === "0:41", null, { timeout: 60_000 }); await hold(page);
     },
-    places: { tip: "words main .tip", line: "main .line", marks: ".round-marks" },
-    out: "main .demos",
-  },
-  /* The weekly boss, after its fact check. The coach had no shorter way to say any of it, as it often has not. */
-  actually: {
-    does: async ({ page, context, said }) => {
-      life(12); await answers(context, scored(MARSHMALLOW, 72, { mode: "boss", accuracy: CHECKED, coach: { ...F.analyzeBody.coach, supply: null } }));
-      await open(page, "/rep?boss=marshmallow-test", said); await talk(page, 72); await stop(page); await until(page, "heard"); await sleep(1700); await hold(page);
-    },
-    places: { card: "[data-heard] .flat" },
-    out: "[data-heard] .demos",
+    places: { topic: "words main .topic", booth: "main .booth", key: STOP },
   },
   /* A word pressed in yesterday's recording, and what to say instead. */
   word: {
@@ -196,31 +169,32 @@ export const SCREENS = {
       const { words, metrics: m } = scored(WEDDING, 38);
       F.extraReps.push({ ...F.reps.at(-1), id: "s-word", client_id: null, lesson_id: "lesson:the-landing:2", created_at: F.dayIso(1, 18), duration_s: 38, transcript: WEDDING, words, wpm: m.wpm, filler_count: m.fillerCount, fillers: m.fillers, pauses: [], stars: 3, ethos_index: 671, audio_path: "reps/x.webm", scorable: true });
       await context.route("**/api/audio**", (r) => r.fulfill(/\/sound$/.test(r.request().url()) ? { body: quiet(38), contentType: "audio/wav" } : F.json({ url: `${BASE}/api/audio/sound` })));
-      await context.route("**/api/words", (r) => r.fulfill(F.json({ v: 2, verdict: "swap", replaces: "very tired", alternatives: ["worn out", "shattered", "running on fumes"], note: "", source: "model" })));
+      await context.route("**/api/words", (r) => r.fulfill(F.json({ v: 2, verdict: "swap", replaces: "very tired", alternatives: ["running on fumes", "dead on my feet"], note: "", source: "model" })));
       await open(page, "/rep/s-word", said); await page.waitForSelector("[data-stored]", { timeout: 20_000 }); await sleep(1300);
-      await page.locator(".words .tw", { hasText: "tired" }).first().click(); await page.waitForSelector(".sheet-panel .text-link", { timeout: 9000 }); await sleep(1500); await hold(page);
+      await page.locator(".words [data-better]", { hasText: "very" }).first().click(); await page.waitForSelector(".sheet-panel .text-link", { timeout: 9000 });
+      /* it says the word as it opens, and its key is a key again once it has been told that will do */
+      await sleep(1700); const key = page.locator(".sheet-panel .hear-it[aria-pressed=true]"); if (await key.count()) await key.click(); await page.mouse.move(2, 2); await sleep(900); await hold(page);
     },
-    places: { sheet: ".sheet-panel", last: "words .sheet-panel .text-link" },
+    places: { sheet: ".sheet-panel", last: "words .sheet-panel .text-link", said: ".sheet-panel .key:not(.hear-it)" },
   },
-  /* The recorder, forty-one seconds into a minute. Its line is what the mic heard, so its clock is run at three times its speed and no faster: at `talk`'s eleven, a phrase is one bar. */
-  minute: {
-    scale: 6, theme: "dark",
-    does: async ({ page, said }) => {
-      life(12); await open(page, "/rep?topic=t241", said); await page.waitForSelector(RECORD, { timeout: 30_000 }); await sleep(1300); await page.click(RECORD); await page.waitForSelector(STOP, { timeout: 30_000 });
-      await page.evaluate(() => window.__pace(3)); await page.waitForFunction(() => document.querySelector("[data-clock][data-on]")?.textContent === "0:41", null, { timeout: 60_000 }); await hold(page);
-    },
-    places: { topic: "words main .topic", tip: "words main .tip", line: "main .line", key: STOP, him: "main .demos" },
-    out: "main .demos",
+  /* Her first week of it, on a phone a little shorter: the chart gives way, and there is air over it. */
+  log: {
+    h: 850,
+    does: async ({ page, said }) => { week(); await open(page, "/history", said); await page.waitForSelector("main .log-top"); await sleep(1900); await hold(page); },
+    places: { booth: "main .log-top" },
+    /* the foot of every week of the month, as far down as the phone goes */
+    reads: { weeks: () => [...new Set([...document.querySelectorAll("main .log-cal .log-day")].map((e) => Math.round(e.getBoundingClientRect().bottom)))].filter((y) => y > 0).sort((a, b) => a - b), up: () => Number(/\+(\d+)\s*since day 1/.exec(document.querySelector("main .log-top").innerText.replace(/\s+/g, " "))[1]) },
   },
-  /* The day's stripe, on the hundredth day in a row. */
-  hundred: {
-    does: async ({ page, context, said }) => {
-      const body = scored(PARKING, 34, { ethosIndex: 812, metrics: { stars: 3, repairCount: 0 } }); life(115);
-      await landsAs(context, body, { lesson_id: "lesson:the-cold-open:1", duration_s: 34, transcript: PARKING, words: body.words, stars: 3, ethos_index: 812 });
-      await open(page, "/rep?lesson=the-cold-open&q=1", said); await talk(page, 34); await stop(page); await until(page, "stripe");
-      await sleep(600); await page.mouse.click(200, 14); await sleep(2600); await hold(page);
-    },
-    reads: { days: () => Number(document.querySelector("[data-step=stripe] .huge").innerText) },
+  /* The record on Today, four short of gold. It is drawn bigger than the phone, so it is photographed twice as fine. */
+  record: {
+    finer: 2,
+    does: async ({ page, said }) => { F.repsMode.rows = F.lifeRows(41, "yesterday"); await open(page, "/", said); await page.waitForSelector("button.rc-disc"); await sleep(3200); await hold(page); },
+    places: { disc: "button.rc-disc" }, off: ".rc-arm",
+  },
+  /* Premium's page, as the app has it with Apple's own prices. It is in none of the eight: App Store Connect wants it beside each of the three plans. */
+  plans: {
+    store: { storefront: "AU", notify: "granted", intro: "trial" },
+    does: async ({ page, said }) => { await open(page, "/settings/plan?paywall=1", said); await page.waitForSelector('[role="dialog"] .sell', { timeout: 25_000 }); await sleep(3200); await hold(page); },
   },
 };
 
@@ -261,18 +235,20 @@ export async function shoot(names, { w, h, scale = 3, dir, log = console.log }) 
   for (const name of names) for (let go = 1; go; go++) {
     const s = SCREENS[name];
     F.resetPlan(); F.repsMode.rows = null; F.extraReps.length = 0;
-    const { context, page, said } = await phone(await browserFor(s.room ? hears.room : hears.her), { w, h, scale: s.scale ?? scale, theme: s.theme, ua: IPHONE.app });
+    const high = s.h ?? h, { context, page, said } = await phone(await browserFor(s.room ? hears.room : hears.her), { w, h: high, scale: (s.finer ?? 1) * scale, theme: s.theme, ua: IPHONE.app });
     try {
-      await context.addInitScript(holdable); await context.addInitScript(...(s.room ? [shell] : [stand, { app: true }]));
+      await context.addInitScript(moved, AWAY); await context.addInitScript(() => localStorage.setItem("ethos.welcomed", new Date(Date.now() - 6.4 * 86_400_000).toISOString())); await context.addInitScript(holdable);
+      if (s.store) { await context.addInitScript((who) => { for (const k of ["sb-supabase-auth-token", "sb-supabase.local-auth-token"]) localStorage.setItem(k, JSON.stringify(who)); }, STORE_SESSION); await withStore(context, s.store); }
+      else await context.addInitScript(...(s.room ? [shell] : [stand, { app: true }]));
       await context.route("**/api/ai-consent*", (r) => r.fulfill(F.json({ required: false, consent: true, version: 1 })));
       await context.route("**/_vercel/**", (r) => r.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
       await s.does({ page, context, said });
       const at = await placesOf(page, { column: "main", ...s.places }), reads = {};
       for (const [k, f] of Object.entries(s.reads ?? {})) reads[k] = await page.evaluate(f);
       const text = await page.evaluate(() => document.body.innerText.replace(/\s+/g, " "));
-      if (s.out) await page.locator(s.out).first().evaluate((e) => { e.style.visibility = "hidden"; });
+      if (s.off) await page.locator(s.off).evaluateAll((all) => all.forEach((e) => { e.style.visibility = "hidden"; }));
       await page.screenshot({ path: `${dir}${name}.png` });
-      writeFileSync(`${dir}${name}.json`, JSON.stringify({ w, h, at, reads, text, lines: await linesOf(page) }));
+      writeFileSync(`${dir}${name}.json`, JSON.stringify({ w, h: high, at, reads, text, lines: await linesOf(page) }));
       const heard = [...new Set(said)].filter((x) => !/_vercel/.test(x));
       log(`${name} ${w}x${h}${heard.length ? `, and the page said: ${heard.join(" | ")}` : ""}`);
       go = -1;

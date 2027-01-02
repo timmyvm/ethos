@@ -33,7 +33,7 @@ In this order. `STATE.md` says what it is and `docs/duo/plan.md` why.
    - give an email in the app, open the letter in Mail, pick a password in Safari, press "Open the app", and sign in.
 8. **Now that it is live.**
    - [Timothy] S. Paste the three emails and their subjects into Supabase and set their link to 3600 seconds (docs/email.md). They wear the new look. On the same screen, "Allow manual linking" has to be on, or Google and Apple cannot be added to a guest.
-   - [Claude, then Timothy] M. **The App Store's eight pictures, before 1.0.1 is submitted.** The listing shows the old look, which Apple can turn down (2.3.3). `marketing/store/render.mjs` was written for the look of 24 December and no longer finds its screens (tried 2 January: `.perch .demos` has gone from the first), so Claude brings it up to the new look and draws both sizes; then Timothy swaps them in and pastes the new App Review notes (docs/native/app-review.md).
+   - [Timothy] S. **The App Store's eight pictures, with 1.0.1.** Drawn on 2 January in both sizes, with the picture that goes beside each of the three plans: they are in `marketing/store/drawn`. In App Store Connect, on 1.0.1's page: take the old ones out, put `1320x2868` in the 6.9 inch row and `1206x2622` in the 6.3 inch one, in the order of their numbers; put `plans-review.png` in each plan's review information; paste the review notes (docs/native/app-review.md, section 1) and fill their four capitals. To draw them again on another day: `node marketing/store/render.mjs` (STATE.md, section 10).
 
 ## Waiting on Timothy
 

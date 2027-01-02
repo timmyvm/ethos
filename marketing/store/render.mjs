@@ -8,21 +8,22 @@
  *
  * It wants the app running, on a production build (LOOK_BASE, or http://localhost:3124, or a
  * dev server on 3123), with the look loop's two variables (STATE.md, section 10): its server
- * is marketing/store/screens.mjs, so it needs no key and nothing is sent anywhere. Four minutes,
+ * is marketing/store/screens.mjs, so it needs no key and nothing is sent anywhere. Two minutes,
  * nearly all of them the app's: `--again` is ten seconds.
  *
  * What comes out:
- *   1320x2868/ and 1206x2622/   01-ums.png to 08-stripe.png, the two sizes App Store Connect asks for
+ *   1320x2868/ and 1206x2622/   01-ums.png to 08-record.png, the two sizes App Store Connect asks for
  *                               (docs/native/app-review.md, section 3): PNG, no transparency
+ *   plans-review.png            Premium's page, which App Store Connect wants beside each of the three plans
  *   sheet-180.png               all eight at the size of a thumb, which is how most people see them
  *   row-light.png, row-dark.png  the store's own row, in both of its themes
  *   screens/, pages/            the app's screens they are made of, and the pages they are laid out on
  *
  * It leaves with 1, and says why, when a screen could not be reached, when words are under the
  * store's rounded corners or too small for a thumb, when a picture says what its screen does not,
- * when one is not the size asked for, when his tail has not as many gold stripes as the last
- * picture's phone says, when it goes over the side of one picture and hangs in the next, or when
- * something the app says is half hidden: he is standing on it, or the picture ends in it.
+ * when one is not the size asked for, when her line has not as many ums in its first picture as the
+ * app counted there or has one at a side, or when something the app says is half hidden: he is
+ * standing on it, or it is cut.
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -34,38 +35,38 @@ const flag = (name, fallback) => { const i = argv.indexOf(`--${name}`); if (i < 
 const DIR = path.resolve(String(flag("dir", process.env.STORE_DIR ?? "/tmp/ethos-store")));
 const ONLY = String(flag("only", "")).split(",").filter(Boolean);
 const AGAIN = !!flag("again", false);
-/** a phone's own points, three pixels to one: the largest iPhone, and the one with the Dynamic Island in the middle */
-const SIZES = [[440, 956], [402, 874]];
+/** the largest iPhone's pixels, and those of the one with the Dynamic Island in the middle */
+const SIZES = [[1320, 2868], [1206, 2622]];
+/** the three plans' own picture is the largest's, photographed on it */
+const PLANS = { w: 440, h: 956 };
 
 if (!process.env.LOOK_BASE) {
   const up = async (base) => fetch(base, { signal: AbortSignal.timeout(20_000) }).then((r) => r.ok, () => false);
   process.env.LOOK_BASE = (await up("http://localhost:3124")) ? "http://localhost:3124" : "http://localhost:3123";
 }
 /* after LOOK_BASE: the cameras read it as they load */
-const { FRAMES, SHOTS, W, pages } = await import("./frames.mjs");
+const { FRAMES, PHONE, SHOTS, W, pages } = await import("./frames.mjs");
 const { shoot } = await import("./screens.mjs");
 const { playwright } = await import("../../scripts/phone.mjs");
 const wrong = [];
 
 /* --------------------------------------------------------------- the screens */
-const screens = ([w, h]) => path.join(DIR, "screens", `${w}x${h}/`);
-for (const size of SIZES) {
-  const missing = SHOTS.filter((n) => !AGAIN || !existsSync(`${screens(size)}${n}.json`));
-  if (!missing.length) continue;
-  const failed = await shoot(missing, { w: size[0], h: size[1], dir: screens(size), log: (line) => console.log(`screen  ${line}`) });
-  if (failed.length) { console.log(`Not made: these screens could not be reached at ${process.env.LOOK_BASE}: ${failed.join(", ")}. What each was stuck on is beside them in ${screens(size)}`); process.exit(1); }
+const SCREENS = path.join(DIR, "screens/");
+for (const [names, phone] of [[SHOTS, { ...PHONE, scale: W / PHONE.w }], [["plans"], PLANS]]) {
+  const missing = names.filter((n) => !AGAIN || !existsSync(`${SCREENS}${n}.json`)); if (!missing.length) continue;
+  const failed = await shoot(missing, { ...phone, dir: SCREENS, log: (line) => console.log(`screen  ${line}`) });
+  if (failed.length) { console.log(`Not made: these screens could not be reached at ${process.env.LOOK_BASE}: ${failed.join(", ")}. What each was stuck on is beside them in ${SCREENS}`); process.exit(1); }
 }
+const shot = (n) => ({ ...JSON.parse(readFileSync(`${SCREENS}${n}.json`, "utf8")), src: pathToFileURL(`${SCREENS}${n}.png`).href });
 
 /* -------------------------------------------------------------- the pictures */
 const { chromium } = await playwright();
 const browser = await chromium.launch({ args: ["--font-render-hinting=none"] });
 const made = {};
-for (const size of SIZES) {
-  const [wide, tall] = size.map((n) => n * 3); const out = path.join(DIR, `${wide}x${tall}`), laid = path.join(DIR, "pages", `${wide}x${tall}`); for (const d of [out, laid]) mkdirSync(d, { recursive: true });
-  const shot = (n) => { const file = `${screens(size)}${n}`; return { ...JSON.parse(readFileSync(`${file}.json`, "utf8")), src: pathToFileURL(`${file}.png`).href }; };
-  const { html, ledger, days, untrue } = pages({ shot, wide, tall }); wrong.push(...untrue);
-  if (ledger.gold !== days || ledger.split.length) wrong.push(`${wide}: ${ledger.gold} gold stripes for ${days} days, ${ledger.split.length} of them across two pictures`);
-  if (ledger.stray.length) wrong.push(`${wide}: his tail is over the side of picture ${ledger.stray.join(", ")} above the floor, and a scrap of it hangs in the next`);
+for (const [wide, tall] of SIZES) {
+  const out = path.join(DIR, `${wide}x${tall}`), laid = path.join(DIR, "pages", `${wide}x${tall}`); for (const d of [out, laid]) mkdirSync(d, { recursive: true });
+  const { html, ledger, untrue } = pages({ shot, wide, tall }); wrong.push(...untrue);
+  if (ledger.split) wrong.push(`${wide}: ${ledger.split} of her ums are at the side of a picture`);
   made[wide] = [];
   /* a picture that has gone from the set, or moved in it, is not left lying beside the new ones */
   const names = FRAMES.map((f, i) => `${String(i + 1).padStart(2, "0")}-${f.name}.png`);
@@ -98,8 +99,11 @@ for (const size of SIZES) {
     const m = await sharp(file).metadata(); if (m.width !== wide || m.height !== tall || m.hasAlpha) wrong.push(`${name}: ${m.width} x ${m.height}${m.hasAlpha ? ", with transparency" : ""}`);
     await page.close();
   }
-  console.log(`made    ${out}  (${days} stripes: ${ledger.each.map((e) => (e.own ? `${e.own} of his and ${e.gold}` : e.gold)).join(", ")})`);
+  console.log(`made    ${out}  (${ledger.counted} ums: ${ledger.each.join(", ")})`);
 }
+
+/* -------------------------------------------- the one beside each of the plans */
+if (!ONLY.length) { await sharp(`${SCREENS}plans.png`).removeAlpha().png({ compressionLevel: 9 }).toFile(path.join(DIR, "plans-review.png")); console.log(`made    ${path.join(DIR, "plans-review.png")}`); }
 
 /* ------------------------------------------------------- and how they are met */
 const all = made[1320].filter((f) => existsSync(f)).map((f) => pathToFileURL(f).href);

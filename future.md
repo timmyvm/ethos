@@ -150,6 +150,8 @@ In this order. `STATE.md` says what it is and `docs/duo/plan.md` why.
   - Switch only after the parity run passes; aim for early February. Safety net: a 400 that names the model becomes a 502, so the outbox keeps the recording (lib/whisper-fault.ts), but nothing scores.
 - **Mon 1 Mar 2027: the Federal Court order takes effect in Australia, by this date at the latest** (#401). [either] S
   - A link inside the iOS app to the cheaper web price waits for this date. Apple is appealing, so check the outcome first. Outside the app it is allowed now.
+- **April 2027: Apple takes only uploads built with Xcode 27** (the iOS 27 SDK). [Claude] S
+  - Its own warning on build 33, 2 January. `ios.yml` runs on GitHub's `macos-26` and picks the newest Xcode there, which is 26.6. Before April: the image that has 27, one build, and the app opened on a phone. What is on sale stays on sale; only a new version would be refused.
 - **Mon 15 Nov 2027: delete tester data.** [either] S
   - The consent promised deletion within 12 months of the test's end on 15 Nov 2026 (content/tester.ts). Version 3 phones keep sending to tester_events until the tester stops it in Settings (#405).
   - Follow docs/testers.md, "Keeping it 12 months, then deleting it", then check that tester_admin.testers and tester_events both count 0. Put it in the calendar.

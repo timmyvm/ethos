@@ -155,6 +155,15 @@
 }
 /* a phone on its side, or the smallest one with a browser's bars on it: the label grows into the record and has room for the word alone */
 @container (max-height: 258px) { .rc-label .mic { display: none; } .rc-disc:has(.rc-label .mic) .rc-paper { inset: 31%; } }
+/* and under 155, which is a phone on its side or a window somebody made very low, the record is smaller than its word can stand
+   in the middle of: there the middle is most of it, a ring of grooves is what is left round that, and the needle is put by.
+   What is on it is no longer a share of it, which was five pixels. */
+@container (max-height: 155px) {
+  .rc-disc:has(.rc-label .mic) .rc-paper { inset: 14%; }
+  .rc .rc-arm { display: none; }
+  .rc[data-deck="done"] .rc-label > span[data-two] { font-size: 15px; }
+  .rc .rc-label > b { font-size: 26px; }
+}
 .rc-label > b { font-size: calc(var(--u) * 52); line-height: 1; letter-spacing: -0.005em; animation: land 260ms linear both; }
 
 /* the ones that went gold stand fanned out behind it, and pressing them opens the shelf */

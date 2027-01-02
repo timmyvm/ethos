@@ -31,7 +31,9 @@ const own = (said) => [...new Set(said)].filter((s) => (/^THREW/.test(s) && !/Ac
 
 /** What the recorder hears where a test has no microphone. */
 function hums() {
-  const hum = async () => {
+  /* what went wrong in here is not the app's, which has one page for a microphone it could not have */
+  const hum = async (asked) => { try { window.__hums = (window.__hums ?? 0) + 1; return await made(asked); } catch (e) { console.error(`STAND-IN ${e.name}: ${e.message}`); throw e; } };
+  const made = async () => {
     const c = new (window.AudioContext ?? window.webkitAudioContext)(), out = c.createMediaStreamDestination(), g = c.createGain(), o = c.createOscillator();
     o.type = "sawtooth"; o.frequency.value = 165;
     for (let i = 0; i < 400; i++) g.gain.setValueAtTime(i % 6 === 5 ? 0 : 0.2 + 0.1 * (i % 4), c.currentTime + i * 0.24);
@@ -39,7 +41,9 @@ function hums() {
     return out.stream;
   };
   if (!navigator.mediaDevices) Object.defineProperty(navigator, "mediaDevices", { value: new EventTarget(), configurable: true });
-  Object.defineProperty(navigator.mediaDevices, "getUserMedia", { value: hum, configurable: true });
+  /* on the prototype too, and the list held on to: Safari's engine makes it anew once nobody holds it, without what was put on it */
+  const list = (window.__devices = navigator.mediaDevices);
+  for (const on of [list, Object.getPrototypeOf(list)]) Object.defineProperty(on, "getUserMedia", { value: hum, configurable: true, writable: true });
   if (typeof MediaRecorder !== "undefined") return;
   window.__noRecorder = true;
   window.MediaRecorder = class extends EventTarget {
@@ -122,6 +126,8 @@ async function sheets(browser, engine, theme) {
 
 /* -------------------------------------------------------------- a recording */
 const DISC = "button.rc-disc:not([aria-disabled])", START = '[data-record="start"]:not([aria-disabled])', STOP = '[data-record="stop"]';
+/** What the recorder had to record with: the browser's own, or what stands in for it. */
+const heardBy = (page) => page.evaluate(() => `${window.__hums ? `a stand-in voice, ${window.__hums}` : "the test's microphone"}, ${window.__noRecorder ? "a stand-in recorder" : `its own recorder, ${["audio/webm;codecs=opus", "audio/mp4"].filter((m) => MediaRecorder.isTypeSupported(m)).join(" and ")}`}`).catch(() => "");
 async function take(browser, engine, theme) {
   filming = true;
   const { context, page, said } = await phone(browser, { theme, scale: 2 });
@@ -136,8 +142,8 @@ async function take(browser, engine, theme) {
     await page.waitForSelector("[data-results]", { timeout: 30000 }); for (const ms of [0, 250, 450, 700, 1200]) { await sleep(ms); await snap("score"); }
     await page.mouse.click(200, 14); await sleep(1800); await snap("score-whole");
     for (let k = 0; k < 9 && !(await page.locator(DISC).count()); k++) { await page.locator('.flow .shelf .key:not([aria-disabled="true"])').first().click({ timeout: 9000 }); await sleep(1900); await snap("after"); }
-    ok(`${engine} ${theme} a whole recording, and home`, (await page.locator(DISC).count()) === 1 && !own(said).length, [new URL(page.url()).pathname, (await page.evaluate(() => !!window.__noRecorder)) ? "with a stand-in recorder" : "", ...own(said)].filter(Boolean).slice(0, 3).join(" | "));
-  } catch (e) { await snap("lost").catch(() => {}); ok(`${engine} ${theme} a whole recording, and home`, false, [e.message.split("\n")[0], ...own(said)].slice(0, 3).join(" | ")); }
+    ok(`${engine} ${theme} a whole recording, and home`, (await page.locator(DISC).count()) === 1 && !own(said).length, [new URL(page.url()).pathname, await heardBy(page), ...own(said)].filter(Boolean).slice(0, 3).join(" | "));
+  } catch (e) { await snap("lost").catch(() => {}); ok(`${engine} ${theme} a whole recording, and home`, false, [e.message.split("\n")[0], await heardBy(page), ...said.slice(0, 4)].join(" | ")); }
   await context.close();
   await page.video()?.saveAs(`${DIR}take-${theme}-${engine}.webm`).then(() => page.video().delete()).catch(() => {});
 }

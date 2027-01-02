@@ -37,7 +37,7 @@ jobs:
         # pages and sheets: a picture of each. journeys: the first run, a whole
         # recording and the phone's own back. moves: every frame between the
         # screens, held to scripts/check-carry.mjs.
-        part: [pages, sheets, journeys, moves]
+        part: [pages, sheets-light, sheets-dark, journeys, moves]
     env:
       NEXT_PUBLIC_SUPABASE_URL: http://supabase.local
       NEXT_PUBLIC_SUPABASE_ANON_KEY: anon
@@ -77,14 +77,20 @@ jobs:
           see() { local as="$1"; shift; node "$@" > "$SEEN/$as.txt" 2>&1; }
           all() { for p in "${pids[@]}"; do wait "$p" || bad=1; done; pids=(); }
           case "$PART" in
-            pages | sheets)
+            pages)
               for engine in webkit chromium; do
                 for theme in light dark; do
-                  see "$PART-$theme-$engine" scripts/look-safari.mjs "$PART" --engine "$engine" --theme "$theme" --many 2 --dir "$SEEN" &
+                  see "pages-$theme-$engine" scripts/look-safari.mjs pages --engine "$engine" --theme "$theme" --many 2 --dir "$SEEN" &
                   pids+=($!)
                 done
                 all
               done ;;
+            sheets-*)
+              for engine in webkit chromium; do
+                see "$PART-$engine" scripts/look-safari.mjs sheets --engine "$engine" --theme "${PART#sheets-}" --dir "$SEEN" &
+                pids+=($!)
+              done
+              all ;;
             journeys)
               see journeys-webkit scripts/look-safari.mjs take first --engine webkit --dir "$SEEN" || bad=1
               see journeys-chromium scripts/look-safari.mjs take first --engine chromium --dir "$SEEN" || bad=1

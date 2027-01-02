@@ -33,7 +33,7 @@ In this order. `STATE.md` says what it is and `docs/duo/plan.md` why.
    - give an email in the app, open the letter in Mail, pick a password in Safari, press "Open the app", and sign in.
 8. **Now that it is live.**
    - [Timothy] S. Paste the three emails and their subjects into Supabase and set their link to 3600 seconds (docs/email.md). They wear the new look. On the same screen, "Allow manual linking" has to be on, or Google and Apple cannot be added to a guest.
-   - [Timothy] S. Swap the App Store's eight pictures (`marketing/store/render.mjs` draws both sizes) and paste the new App Review notes with 1.0.1 (docs/native/app-review.md).
+   - [Claude, then Timothy] M. **The App Store's eight pictures, before 1.0.1 is submitted.** The listing shows the old look, which Apple can turn down (2.3.3). `marketing/store/render.mjs` was written for the look of 24 December and no longer finds its screens (tried 2 January: `.perch .demos` has gone from the first), so Claude brings it up to the new look and draws both sizes; then Timothy swaps them in and pastes the new App Review notes (docs/native/app-review.md).
 
 ## Waiting on Timothy
 

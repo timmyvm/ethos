@@ -1970,6 +1970,8 @@ The build had a critic and a fix round of 16 items. It passed 2478 tests and the
 
 1023. 2026-12-31 · **What a day paid can be read, and where there is nothing to hear the booth is his** · "3 coins for coming back" ran across his tail and off the edge of the phone, on the one day it is said to anybody: it turns now, beside his cheek. Where a recording will not play, what he heard was a small Demos on an empty page with his feet cut off; he has the booth, as he has on a computer.
 
+1024. 2027-01-02 · **The look of 31 December is live** · Timothy, 2 Jan: "Push it live". `main` is #989 to #1023, straight on top of what was live. Nothing in it needs the database changed. What had not been tried was the release itself, so the version that was live was put on five phones and the new one served at the same address: a page that was open goes on as it was and is the new one when it is opened again, the next open is the new one with its numbers, with no signal before or after it opens and records, and a recording that was waiting on the old one is sent once by the new one. Nothing threw and no file was missing.
+
 ## Open queue (research-once, decide, move up)
 - **From the Apple HIG pass (#440 to #448), Timothy's calls.** Each touches a call already logged, needs an account only he has, or is a taste decision; none is built.
   - ~~Sign in with Apple beside Google~~: **BUILT 14 Dec (#705)**, in the app only, above Google. Timothy, 11 Nov, "ill add a sign in with apple once we move to native".

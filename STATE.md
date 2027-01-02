@@ -1,12 +1,12 @@
-# STATE.md, Ethos on one page (31 December 2026)
+# STATE.md, Ethos on one page (2 January 2027)
 
 What there is, where it lives and the rule that must hold. Change a line the day it stops being true, and keep the page under 25 kB: history is `DECISIONS.md`, what is still to do `future.md`.
 
 ## 1. What Ethos is now
 
 - You talk for a minute. Demos, a red panda, counts your ums, your pauses and your pace, shows where each one was, and gives the recording a score out of 1000. It is a website (Next.js on Vercel, Supabase behind it) and an iPhone app that is a shell around it.
-- **Live is the look of 30 December.** speakethos.com serves `main` (`f8abd73`) to everybody. So does the iPhone app (1.0.0, App Store, Australia), because it loads the site.
-- **The fuller look of 31 December is on the branch `claude/affectionate-newton-emgvm8`** (#989 on). A push to `main` is a release, the app included, so it goes there when Timothy says push and not before.
+- **Live is the look of 31 December** (#989 on), since 2 January 2027. speakethos.com serves `main` to everybody, and so does the iPhone app (1.0.0, App Store, Australia), because it loads the site.
+- **A push to `main` is a release, the app included.** It is Timothy's word and nobody else's.
 
 ## 2. The look
 

@@ -1,0 +1,110 @@
+name: Safari
+
+# The whole app in Safari's own engine, to be looked at. No machine it is built
+# on has a Safari, and nearly everybody who has Ethos has it on an iPhone.
+#
+# A production build with the fixtures' made-up person in it, on GitHub's Mac.
+# The pictures and the films are this run's artifacts for two weeks, and
+# scripts/look-safari.mjs says what is in them. It never opens the live site and
+# it is given no secret.
+#
+# Run it from its page, or push a change to the camera. Not on every push: it is
+# a look, and somebody has to be there to do the looking.
+
+on:
+  workflow_dispatch: {}
+  push:
+    branches-ignore: [main]
+    paths:
+      - .github/workflows/safari.yml
+      - scripts/look-safari.mjs
+
+permissions:
+  contents: read
+
+concurrency:
+  group: safari-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  look:
+    name: ${{ matrix.part }}
+    runs-on: macos-26
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        # pages and sheets: a picture of each. journeys: the first run, a whole
+        # recording and the phone's own back. moves: every frame between the
+        # screens, held to scripts/check-carry.mjs.
+        part: [pages, sheets, journeys, moves]
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: http://supabase.local
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: anon
+      NEXT_DIST_DIR: .next-build
+      NEXT_TELEMETRY_DISABLED: "1"
+      LOOK_BASE: http://localhost:3124
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Safari's engine, and Chrome's to hold it against
+        run: |
+          mkdir -p "$RUNNER_TEMP/engines" && cd "$RUNNER_TEMP/engines"
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund playwright@1.63.0
+          npx playwright install webkit chromium
+          echo "PLAYWRIGHT_MODULE=$RUNNER_TEMP/engines/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
+
+      - name: Build it as the live site is built
+        run: npx next build
+
+      - name: Look
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          SEEN="$RUNNER_TEMP/seen"; mkdir -p "$SEEN"
+          npx next start -p 3124 > "$SEEN/$PART-server.log" 2>&1 &
+          for i in $(seq 60); do curl -sf -o /dev/null "$LOOK_BASE/" && break; sleep 1; done
+          bad=0; pids=()
+          # one look, its words beside its pictures
+          see() { local as="$1"; shift; node "$@" > "$SEEN/$as.txt" 2>&1; }
+          all() { for p in "${pids[@]}"; do wait "$p" || bad=1; done; pids=(); }
+          case "$PART" in
+            pages | sheets)
+              for engine in webkit chromium; do
+                for theme in light dark; do
+                  see "$PART-$theme-$engine" scripts/look-safari.mjs "$PART" --engine "$engine" --theme "$theme" --many 2 --dir "$SEEN" &
+                  pids+=($!)
+                done
+                all
+              done ;;
+            journeys)
+              see journeys-webkit scripts/look-safari.mjs take first --engine webkit --dir "$SEEN" || bad=1
+              see journeys-chromium scripts/look-safari.mjs take first --engine chromium --dir "$SEEN" || bad=1
+              see back-webkit scripts/check-back.mjs --webkit || bad=1 ;;
+            moves)
+              for theme in light dark; do
+                see "moves-$theme-webkit" scripts/check-carry.mjs talk back first browser --webkit --size 393x852 --theme "$theme" &
+                pids+=($!)
+              done
+              all ;;
+          esac
+          # what was wrong, and how many were right
+          for f in "$SEEN"/*.txt; do echo "== $(basename "$f" .txt)"; grep -vE '^(ok|PASS) ' "$f" | cut -c1-300 | head -60; grep -cE '^(ok|PASS) ' "$f" || true; done
+          exit $bad
+
+      - name: Keep what was seen
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: safari-${{ matrix.part }}-${{ github.run_number }}
+          path: ${{ runner.temp }}/seen
+          if-no-files-found: warn
+          retention-days: 14

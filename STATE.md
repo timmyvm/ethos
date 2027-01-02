@@ -10,7 +10,7 @@ What there is, where it lives and the rule that must hold. Change a line the day
 
 ## 2. The look
 
-`DESIGN.md` is the rulebook, `COPY-RULES.md` the words. The kit is `components/press/` and `components/ui/`; its colours, sizes and parts, and the computer's layout, are `app/globals.css`; how each screen looks is its own file in `app/look/` (in no layer, so it wins). Every press is one listener (`components/press/engine.ts`), and Demos is drawn in code (`components/demos/`). Three grown-up drawings of him wait for Timothy's pick on `/workbench/demos-study`.
+`DESIGN.md` is the rulebook, `COPY-RULES.md` the words. The kit is `components/press/` and `components/ui/`; its colours, sizes and parts, and the computer's layout, are `app/globals.css`; how each screen looks is its own file in `app/look/` (in no layer, so it wins). Every press is one listener (`components/press/engine.ts`), and Demos is drawn in code (`components/demos/`). He stays as he is drawn: Timothy saw three more grown-up drawings of him and kept this one (#1031).
 
 ## 3. The screens
 

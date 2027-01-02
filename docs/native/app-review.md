@@ -283,5 +283,5 @@ Written 23 Dec 2026, gone through again on 2 Jan 2027: the redesign is live sinc
 - [ ] What's New in This Version, true and with no price: "Ethos has a new look, and buttons you can feel. You talk first and make an account after. Your recordings are cut into a record of your voice, and it goes gold at 45. The practice interview is a game."
 - [ ] `APPLE_SANDBOX_OPEN=1` from submission to approval, then removed; the guest login's cap at 200 for the review (section 2)
 - [ ] Section 5's legs 1 to 4, 12 and 17 on a phone, on that build: they are what moved
-- [ ] The guest ceilings raised (`future.md`, the third line under "The new look is live"): a reviewer who presses Get started is a guest, and all guests share them
+- [ ] The guest ceilings raised (`future.md`, "How many recordings people with no account may make in a day"): a reviewer who presses Get started is a guest, and all guests share them
 - [ ] The notes pasted, the four placeholders filled, the variants applied

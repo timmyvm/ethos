@@ -1984,6 +1984,8 @@ The build had a critic and a fix round of 16 items. It passed 2478 tests and the
 
 1030. 2027-01-02 · **Four small things the pictures showed in the app itself** · The Log is called "December and January" while both months are in it: with "January" over them the first two weeks were December's, and two of the three who read the pictures took it for a fault (`gridName` in `lib/log-calendar.ts`). The number on the score page says "score, out of 1000", as the Log does, where its plate has room for it: to somebody who has never used the app 664 is neither good nor bad. The two sentences beside the stars have a stop each. And the shoes on the interviewer's desk have brown heels: in ink they were a pair of slippers, and that the way in.
 
+1031. 2027-01-02 · **Demos stays as he is** · Timothy, 2 Jan, shown the sheet of four he is drawn on (Today, A, B and C, #994): "keep him today". So the one in the app is him, in the app and in the App Store's pictures, and nobody draws him again unless Timothy asks. A, B and C stay where they are, on their bench (`/workbench/demos-study`) and nowhere else.
+
 ## Open queue (research-once, decide, move up)
 - **From the Apple HIG pass (#440 to #448), Timothy's calls.** Each touches a call already logged, needs an account only he has, or is a taste decision; none is built.
   - ~~Sign in with Apple beside Google~~: **BUILT 14 Dec (#705)**, in the app only, above Google. Timothy, 11 Nov, "ill add a sign in with apple once we move to native".

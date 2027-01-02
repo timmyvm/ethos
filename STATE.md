@@ -130,8 +130,8 @@ A `NEXT_PUBLIC_` one is built in: change it, then deploy.
 
 ## 9. The database
 
-- 46 migrations in `supabase/migrations/`. **0044, 0045 and 0046 are not in production:** `reps.voice` (a groove from how loud it was), eight wear prices, and `spend_coins` refusing a second buy of a picture or a thing to wear.
-- They are applied by hand, on Timothy's word, never by a deploy, so code works before and after. The connector hangs on the words drop and delete, so none holds either (`lib/migrations.test.ts`; 0020 shows how).
+- 46 migrations in `supabase/migrations/`. **Production has them all** (read back on 2 January 2027). The last three: `reps.voice` (a groove from how loud it was), eight wear prices, and `spend_coins` refusing a second buy of a picture or a thing to wear.
+- They are applied by hand, on Timothy's word, never by a deploy, so code works before and after, and what is applied is asked of the database (`list_migrations`), never of this page. The connector hangs on the words drop and delete, so none holds either (`lib/migrations.test.ts`; 0020 shows how).
 - A person reads only their own rows. The browser writes, inside rules the database holds, their name and picture, the first run's answers, saved phrases, a tester's answers, and the coins and days off they have earned. Recordings, levels, plans and the meter are the server's alone, and only the server can see `rate_limits`, `push_subscriptions`, `shop_prices`, `take_log`, `guest_login` and `apple_tokens`.
 - The three buckets are private; a recording plays from a link that runs out. A new table is shut to the browser until a migration gives it a grant and a policy (0029, 0030).
 

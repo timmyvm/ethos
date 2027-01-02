@@ -147,7 +147,7 @@ export default function Privacy() {
   return (
     <Legal
       title="Privacy"
-      updated="23 December 2026"
+      updated="29 December 2026"
       back={{ href: "/about", label: "Ethos" }}
       intro="You record yourself, the recording gets measured, you get feedback. Here is what happens to your recordings."
       other={{ href: "/terms", label: "Terms" }}

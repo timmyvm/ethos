@@ -107,7 +107,7 @@ async function pages(browser, engine, theme) {
 async function sheets(browser, engine, theme) {
   for (const name of Object.keys(DOORS)) {
     let got = null;
-    try { got = await through(browser, name, { theme }); await sleep(500); await got.page.screenshot({ path: `${DIR}sheets-${name}-${theme}-${engine}.png` }); ok(`${engine} ${theme} sheet ${name}`, !own(got.said).length, own(got.said).slice(0, 2).join(" | ")); }
+    try { got = await Promise.race([through(browser, name, { theme }), sleep(40_000).then(() => { throw new Error("not in forty seconds"); })]); await sleep(500); await got.page.screenshot({ path: `${DIR}sheets-${name}-${theme}-${engine}.png` }); ok(`${engine} ${theme} sheet ${name}`, !own(got.said).length, own(got.said).slice(0, 2).join(" | ")); }
     catch (e) { ok(`${engine} ${theme} sheet ${name}`, false, e.message.split("\n")[0]); for (const c of browser.contexts()) for (const p of c.pages()) await p.screenshot({ path: `${DIR}sheets-${name}-never-${theme}-${engine}.png` }).catch(() => {}); }
     for (const c of browser.contexts()) await c.close().catch(() => {});
   }

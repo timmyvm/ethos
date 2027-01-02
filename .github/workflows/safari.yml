@@ -9,7 +9,9 @@ name: Safari
 # it is given no secret.
 #
 # Run it from its page, or push a change to the camera. Not on every push: it is
-# a look, and somebody has to be there to do the looking.
+# a look, and somebody has to be there to do the looking. A line in the commit's
+# message that begins "look:" says which of them, "look: pages moves"; without
+# one it is all but the last.
 
 on:
   workflow_dispatch: {}
@@ -18,17 +20,27 @@ on:
     paths:
       - .github/workflows/safari.yml
       - scripts/look-safari.mjs
+      - scripts/look-stall.mjs
 
 permissions:
   contents: read
 
-concurrency:
-  group: safari-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
+  which:
+    runs-on: ubuntu-latest
+    outputs:
+      parts: ${{ steps.said.outputs.parts }}
+    steps:
+      - id: said
+        env:
+          SAID: ${{ github.event.head_commit.message }}
+        run: |
+          parts=$(printf '%s\n' "$SAID" | grep -E '^look: ' | head -1 | cut -c7- | tr -cd 'a-z -' | xargs)
+          echo "parts=$(jq -cn --arg p "${parts:-pages sheets-light sheets-dark journeys moves}" '$p | split(" ")')" >> "$GITHUB_OUTPUT"
+
   look:
     name: ${{ matrix.part }}
+    needs: which
     runs-on: macos-26
     timeout-minutes: 40
     strategy:
@@ -36,8 +48,9 @@ jobs:
       matrix:
         # pages and sheets: a picture of each. journeys: the first run, a whole
         # recording and the phone's own back. moves: every frame between the
-        # screens, held to scripts/check-carry.mjs.
-        part: [pages, sheets-light, sheets-dark, journeys, moves]
+        # screens, held to scripts/check-carry.mjs. stall: the same pages over
+        # and over, for a file that never arrives (scripts/look-stall.mjs).
+        part: ${{ fromJSON(needs.which.outputs.parts) }}
     env:
       NEXT_PUBLIC_SUPABASE_URL: http://supabase.local
       NEXT_PUBLIC_SUPABASE_ANON_KEY: anon
@@ -95,6 +108,9 @@ jobs:
               see journeys-webkit scripts/look-safari.mjs take first --engine webkit --dir "$SEEN" || bad=1
               see journeys-chromium scripts/look-safari.mjs take first --engine chromium --dir "$SEEN" || bad=1
               see back-webkit scripts/check-back.mjs --webkit || bad=1 ;;
+            stall)
+              see stall-webkit scripts/look-stall.mjs webkit 72 || bad=1
+              see stall-chromium scripts/look-stall.mjs chromium 24 || bad=1 ;;
             moves)
               for theme in light dark; do
                 see "moves-$theme-webkit" scripts/check-carry.mjs talk back first browser --webkit --size 393x852 --theme "$theme" &

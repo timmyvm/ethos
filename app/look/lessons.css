@@ -82,7 +82,7 @@
 /* ---------------------------------------------- the same thing said two ways
    components/lessons/TwoWays.tsx. Each of them in a booth: its key and its name, its line, and its words. The two have all the
    room between the question and the keys, and one line is as tall as the other, because they are held against each other. */
-.walk-body:has(> .two-ways) { padding: min(8px, 0.9cqh) var(--gutter) 4px; }
+.walk-body:has(> .two-ways) { padding: calc(2px + min(8px, 0.9cqh)) var(--gutter) 4px; }
 /* Under the grey line and one line of his the walk keeps room for him to lean in (lib/walk-stage.ts), and he is not here: so for the right answer the two stand where they stood. */
 .walk-body:has(> .two-ways[data-told]) { transition: top 400ms var(--move), margin-top 400ms var(--move); }
 .skill-walk[data-answered="right"] .walk-body:has(> .two-ways) { margin-top: -18px; }
@@ -142,7 +142,7 @@
    Three answers, on paper, each with its own picture drawn in the line (WayMark.tsx) and as tall as its words need; and over
    the key, in the room they give back, where they are now, held in the skill's own tint: the figure, what it is, and every
    one of these there has been. Somebody who has none yet has the three in all the room, and their pictures bigger. */
-.skill-walk .walk-body:has(> .choices-room) { padding-top: min(8px, 0.9cqh); padding-bottom: 4px; }
+.skill-walk .walk-body:has(> .choices-room) { padding-top: calc(2px + min(8px, 0.9cqh)); padding-bottom: 4px; }
 .skill-walk .choices[data-fill] { max-height: calc(100cqh - 48px); }
 .skill-walk .choices[data-fill] > .choice { gap: 16px; padding: 10px 16px; font-size: 19px; line-height: 25px; text-wrap: pretty; }
 .skill-walk .choices[data-fill] .art { width: clamp(44px, var(--card) * 0.58, 100px); margin-block: -4px; }

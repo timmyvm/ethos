@@ -46,6 +46,9 @@ import { PITCHED } from "./Pitch";
 import { still } from "./still";
 import { BIG, stageOf, type Place, type Room } from "@/lib/walk-stage";
 
+/** What the answers' own box has over the first of them: the line it goes under as it is scrolled, and the two a ring is drawn outside a chosen one (.walk-body, app/globals.css). */
+const OVER = 4;
+
 export interface WalkStep {
   id: string;
   /** middle: a line on its own, said standing on the key. corner: he asks, and what you answer with has the page. */
@@ -320,7 +323,7 @@ export function Walk({ step, beat = 0, way: sent, halves = false, onNext, onBack
         ) : null}
         {mid && s.scene ? <div className="rise walk-picture" data-sudden={!out && sudden ? "" : undefined} style={{ position: "absolute", left: box_.left, top: box_.top, width: box_.w, height: box_.h, "--i": 6 } as CSSProperties}>{s.scene.show}</div> : null}
         {s.body ? (
-          <div ref={out ? undefined : answers} className={`walk-body ${s.whole ? "" : "slide"}`} data-body="" data-way={out?.way ?? way.current} data-over={!out && scrolled === s.id ? "" : undefined} data-sudden={!out && sudden ? "" : undefined} onScroll={out ? undefined : (e) => setScrolled(e.currentTarget.scrollTop > 0 ? s.id : "")} style={beside ? undefined : out ? { top: out.edge - 2, bottom: "auto", height: out.tall - out.edge + 2 } : { top: at.edge - 2 }}>{s.body}</div>
+          <div ref={out ? undefined : answers} className={`walk-body ${s.whole ? "" : "slide"}`} data-body="" data-way={out?.way ?? way.current} data-over={!out && scrolled === s.id ? "" : undefined} data-sudden={!out && sudden ? "" : undefined} onScroll={out ? undefined : (e) => setScrolled(e.currentTarget.scrollTop > 0 ? s.id : "")} style={beside ? undefined : out ? { top: out.edge - OVER, bottom: "auto", height: out.tall - out.edge + OVER } : { top: at.edge - OVER }}>{s.body}</div>
         ) : null}
       </div>
     );

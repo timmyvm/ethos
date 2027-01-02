@@ -760,7 +760,8 @@ body {
   .flow:has(.shelf > .key[data-tone="go"][data-rise]) .walk-him[data-place="key"] { transition: var(--goes), translate var(--ready-ms) var(--ready); }
   .flow:has(.shelf > .key[data-tone="go"]:is([data-down], [aria-disabled="true"], [aria-busy="true"])) .walk-him[data-place="key"] { translate: 0 3px; transition: var(--goes); }
   /* What he leans on. Scrolled, it goes under a line of its own and he is behind that: nothing of him is ever seen between two answers. */
-  .walk-body { position: absolute; z-index: 1; inset: 0; padding: 0 var(--gutter) 18px; border-top: 2px solid transparent; overflow-y: auto; overscroll-behavior: none; }
+  /* Two of its own over the first answer: the ring round a chosen one is drawn two outside it, and round the first was cut off there (OVER, components/press/Walk.tsx). */
+  .walk-body { position: absolute; z-index: 1; inset: 0; padding: 2px var(--gutter) 18px; border-top: 2px solid transparent; overflow-y: auto; overscroll-behavior: none; }
   .walk-body[data-over] { border-color: var(--edge); background: var(--ground); }
   /* answers that hold all the room need a room to hold */
   .walk-body:has(> .choices-room) { display: flex; flex-direction: column; }
@@ -3326,7 +3327,7 @@ button.tr-disc { --depth: 4px; --face: var(--sleeve); --on-label: var(--ink); --
   .flow[data-halves] .walk-says .bub[data-bare][data-tail="down"] { font-size: clamp(27px, 4.75dvh, 38px); }
   .flow[data-halves] .walk-asked { padding-bottom: 6px; font-size: 17px; line-height: 24px; }
   .flow[data-halves] .walk-says > .walk-note { margin-top: 14px; font-size: 20px; line-height: 30px; }
-  .flow[data-halves] .walk-body { position: static; flex: 0 1 auto; min-height: 0; margin-top: clamp(14px, 6dvh - 24px, 24px); padding: 0 0 4px; border: 0; }
+  .flow[data-halves] .walk-body { position: static; flex: 0 1 auto; min-height: 0; margin: calc(clamp(14px, 6dvh - 24px, 24px) - 2px) -2px 0; padding: 2px 2px 4px; border: 0; }
   /* each of them 72, lip and all, or what there is room for */
   .flow[data-halves] .choices-room { container-type: normal; flex: 0 1 auto; min-height: 0 !important; }
   .flow[data-halves] .choices[data-fill] { --card: 70px; flex: 0 1 auto; min-height: 0; max-height: none; row-gap: clamp(7px, 1.5dvh, 12px); }

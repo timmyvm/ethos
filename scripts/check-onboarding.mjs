@@ -103,6 +103,12 @@ const up = (page) => page.waitForFunction(() => { const k = document.querySelect
 /** what it says, and not what it is still turning from */
 const says = (page) => page.evaluate(() => { const k = document.querySelector(".flow .shelf .key"); return (k.querySelector(".key-now") ?? k).textContent; });
 const press = async (page) => { await up(page); await key(page).tap(); };
+/** The answers whose ring, which is two outside them (.choice, app/globals.css), the box they are scrolled in would cut: the first of every question was, and on a computer all of them were at the sides. */
+const ringsCut = (page) => page.evaluate(() => [...document.querySelectorAll(".walk-scene:not([data-out]) .walk-body .choice")].flatMap((e) => {
+  const body = e.closest(".walk-body"), r = e.getBoundingClientRect(), b = body.getBoundingClientRect();
+  const room = { over: r.top + body.scrollTop - b.top - body.clientTop, left: r.left - b.left - body.clientLeft, right: b.left + body.clientLeft + body.clientWidth - r.right };
+  return Object.entries(room).filter(([, n]) => n < 1.9).map(([side, n]) => `${e.textContent.trim().slice(0, 18)} has ${n.toFixed(1)} ${side}`);
+}));
 const pick = async (page, text) => { await page.locator(".choice", { hasText: text }).tap(); };
 /** the last thing he said: his answer, or the question while there is none */
 const said = (page) => page.evaluate(() => document.querySelector("p.sr-only[aria-live]")?.textContent || (document.querySelector("h1[aria-live]")?.textContent ?? document.querySelector("h1")?.getAttribute("aria-label") ?? ""));
@@ -122,7 +128,7 @@ if (want("walk")) await at("/", { seen: false }, async ({ page, sent }) => {
   ok("walk: an empty phone opened at / is on the first run", /\/welcome/.test(page.url()) && (await here(page)) === "landing");
   ok("walk: the landing starts with one key, and signs in with another", (await key(page).textContent()) === "Get started" && (await page.locator('a[href="/signin"]').textContent()) === "Sign in");
   await press(page);
-  const seen = [], stood = [], keys = {};
+  const seen = [], stood = [], keys = {}, cut = [];
   let was = "landing", presses = 1;
   for (let i = 0; i < 20; i++) {
     await page.waitForFunction((was) => !location.pathname.startsWith("/welcome") || (document.querySelector("main")?.dataset.step ?? was) !== was, was, { timeout: was === "start" ? 90_000 : 12_000 });
@@ -133,6 +139,7 @@ if (want("walk")) await at("/", { seen: false }, async ({ page, sent }) => {
       await page.locator(".choice").first().waitFor();
       await sleep(500);
       const shut = (await key(page).getAttribute("aria-disabled")) === "true", wants = await says(page);
+      cut.push(...(await ringsCut(page)).map((x) => `${was}: ${x}`));
       if (was === "daily") ok("walk: the minutes open on one, with what it comes to there from the start, and the key up and saying it", !shut && wants === "1 minute a day" && (await page.locator('.choice[aria-checked="true"]').innerText()).startsWith("1") && /90 minutes by \d+ \w+/.test(((await page.locator(".records").getAttribute("aria-label")) ?? "").replace(/\u00a0/g, " ")), wants);
       const asked = await said(page), up0 = await bars(page), first = await page.locator(".choice").first().boundingBox();
       if (was === "start") ok("walk: what there is to know before anybody talks is there before there is an answer: what this one costs, and the next", /^This one needs no account\. The\s+next one does, and it’s\s+free\.\s+Your phone will ask to use the mic\.$/.test((await page.locator(".posters-note").innerText()).trim()) && (await page.locator("[data-terms-line]").count()) === 0 && !(await stored(page)).done);
@@ -153,6 +160,7 @@ if (want("walk")) await at("/", { seen: false }, async ({ page, sent }) => {
     presses++;
     await press(page);
   }
+  ok("walk: the ring round any answer, once it is chosen, has the room it is drawn in", !cut.length, cut.join(" | "));
   ok("walk: every screen, in order, with no reminder where none can ring", JSON.stringify(seen) === JSON.stringify(W.slice(1).filter((s) => s !== "remind")), seen.join(" > "));
   ok("walk: fourteen presses, and not one of them only wanted Continue", presses === 14, presses);
   ok("walk: the line at the top stands up seven or eight more with every answer, as it is given", stood.length === 6 && stood.every((n) => n === 7 || n === 8), stood);

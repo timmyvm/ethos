@@ -8,13 +8,19 @@ name: Safari
 # scripts/look-safari.mjs says what is in them. It never opens the live site and
 # it is given no secret.
 #
-# Run it from its page, or push a change to the camera. Not on every push: it is
-# a look, and somebody has to be there to do the looking. A line in the commit's
-# message that begins "look:" says which of them, "look: pages moves"; without
-# one it is all but the last.
+# Run it from its page, or on any branch with
+#   gh api -X POST repos/OWNER/REPO/actions/workflows/safari.yml/dispatches -f ref=BRANCH -f 'inputs[parts]=pages moves'
+# once this file is on main; before that, and as well, a push that changes the
+# camera runs it, and a line "look: pages moves" in its message says which parts.
+# Without either it is all but the last. Not on every push: it is a look, and
+# somebody has to be there to do the looking.
 
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      parts:
+        description: "pages sheets-light sheets-dark journeys moves stall (all but the last when it is empty)"
+        required: false
   push:
     branches-ignore: [main]
     paths:
@@ -33,7 +39,7 @@ jobs:
     steps:
       - id: said
         env:
-          SAID: ${{ github.event.head_commit.message }}
+          SAID: "${{ inputs.parts && format('look: {0}', inputs.parts) || github.event.head_commit.message }}"
         run: |
           parts=$(printf '%s\n' "$SAID" | grep -E '^look: ' | head -1 | cut -c7- | tr -cd 'a-z -' | xargs)
           echo "parts=$(jq -cn --arg p "${parts:-pages sheets-light sheets-dark journeys moves}" '$p | split(" ")')" >> "$GITHUB_OUTPUT"
@@ -107,8 +113,8 @@ jobs:
                 all
               done ;;
             journeys)
-              see journeys-webkit scripts/look-safari.mjs take first --engine webkit --dir "$SEEN" || bad=1
-              see journeys-chromium scripts/look-safari.mjs take first --engine chromium --dir "$SEEN" || bad=1
+              see journeys-webkit scripts/look-safari.mjs take safe turned first --engine webkit --dir "$SEEN" || bad=1
+              see journeys-chromium scripts/look-safari.mjs take safe turned first --engine chromium --dir "$SEEN" || bad=1
               see back-webkit scripts/check-back.mjs --webkit || bad=1 ;;
             stall)
               see stall-webkit scripts/look-stall.mjs webkit 72 || bad=1

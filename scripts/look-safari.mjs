@@ -4,7 +4,7 @@
  * (.github/workflows/safari.yml) and they are that run's artifact. With Playwright's WebKit it runs anywhere,
  * on a production build:
  *
- *   LOOK_BASE=http://localhost:3124 node scripts/look-safari.mjs pages sheets take first      all of it
+ *   LOOK_BASE=http://localhost:3124 node scripts/look-safari.mjs      all of it: pages sheets take safe turned first
  *   LOOK_BASE=http://localhost:3124 node scripts/look-safari.mjs take --theme light --engine webkit --dir /tmp/safari
  *   LOOK_BASE=http://localhost:3124 node scripts/look-safari.mjs sheets --share 0/2      every other one, for two at once
  *
@@ -14,7 +14,9 @@
  * Safari's engine gives a test no microphone, so there a hum that stops and starts is what the recorder hears. A
  * real phone's sound, its camera and its keyboard are not in any of it.
  */
-import { mkdirSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { APPLE_ROWS, STORE_SESSION, UA, withStore } from "./app-store-stub.mjs";
 import { DOORS, through } from "./check-every-sheet.mjs";
 import * as F from "./look-fixtures.mjs";
@@ -23,7 +25,7 @@ import { BASE, LAUNCH, phone, playwright, sleep, wake } from "./phone.mjs";
 const argv = process.argv.slice(2);
 const flag = (name, d) => { const i = argv.indexOf(`--${name}`); return i < 0 ? d : argv.splice(i, 2)[1]; };
 const THEMES = flag("theme", "light,dark").split(","), ENGINES = flag("engine", "webkit,chromium").split(","), DIR = `${flag("dir", "/tmp/safari").replace(/\/$/, "")}/`, MANY = Number(flag("many", 3)), [NTH, OF] = flag("share", "0/1").split("/").map(Number);
-const PARTS = argv.length ? argv : ["pages", "sheets", "take", "first"];
+const PARTS = argv.length ? argv : ["pages", "sheets", "take", "safe", "turned", "first"];
 mkdirSync(DIR, { recursive: true });
 let failed = 0;
 const ok = (what, pass, detail = "") => { if (!pass) failed++; console.log(`${pass ? "ok  " : "FAIL"} ${what}${detail ? `  (${detail})` : ""}`); };
@@ -63,13 +65,23 @@ function hums() {
 const kit = await playwright();
 let filming = false;
 async function started(engine) {
-  const safari = engine === "webkit", browser = await (safari ? kit.webkit.launch() : kit.chromium.launch(LAUNCH)), make = browser.newContext.bind(browser);
+  const safari = engine === "webkit", browser = await (safari ? kit.webkit.launch() : kit.chromium.launch(LAUNCH)), open = new Set();
+  /* Each in a window of its own with a profile of its own, and not the private kind a test is given: in that one Safari's engine will not keep a sound. */
   browser.newContext = async (o) => {
-    const c = await make({ ...o, ...(safari ? { permissions: [] } : null), ...(filming ? { recordVideo: { dir: `${DIR}film`, size: o.viewport } } : null) });
+    const c = await kit[engine].launchPersistentContext(mkdtempSync(join(tmpdir(), "look-")), { ...(safari ? null : LAUNCH), ...o, ...(safari ? { permissions: [] } : null), ...(filming ? { recordVideo: { dir: `${DIR}film`, size: o.viewport } } : null) });
+    open.add(c); c.on("close", () => open.delete(c));
     if (safari) await c.addInitScript(hums);
     return c;
   };
+  browser.contexts = () => [...open];
   return browser;
+}
+
+/** Shut, with the film of its last page put beside the pictures. */
+async function shut(context, as) {
+  const film = await context.pages().at(-1)?.video()?.path().catch(() => null);
+  await context.close().catch(() => {});
+  if (film) copyFileSync(film, `${DIR}${as}.webm`);
 }
 
 /* ------------------------------------------------------------------- pages */
@@ -146,8 +158,40 @@ async function take(browser, engine, theme) {
     for (let k = 0; k < 9 && !(await page.locator(DISC).count()); k++) { await page.locator('.flow .shelf .key:not([aria-disabled="true"])').first().click({ timeout: 9000 }); await sleep(1900); await snap("after"); }
     ok(`${engine} ${theme} a whole recording, and home`, (await page.locator(DISC).count()) === 1 && !own(said).length, [new URL(page.url()).pathname, await heardBy(page), ...own(said)].filter(Boolean).slice(0, 3).join(" | "));
   } catch (e) { await snap("lost").catch(() => {}); ok(`${engine} ${theme} a whole recording, and home`, false, [e.message.split("\n")[0], await heardBy(page), ...said.slice(0, 4)].join(" | ")); }
+  await shut(context, `take-${theme}-${engine}`);
+}
+
+/* ------------------------------------------- one that could not be sent */
+/** Said while nothing can be reached, and the app closed: it is on the phone, it is there when the app is opened again, and it is sent once, by itself. */
+async function safe(browser, engine, theme) {
+  const { context, page, said } = await phone(browser, { theme }), sent = []; let reach = false, n = 0;
+  await context.route("**/api/analyze", async (r) => { if (!reach) return r.abort("internetdisconnected"); sent.push(r.request().url()); await sleep(400); await r.fulfill(F.json(F.analyzeBody)); });
+  const snap = (p, what) => p.screenshot({ path: `${DIR}safe-${n++}-${what}-${theme}-${engine}.png` });
+  const held = (p) => p.evaluate(() => new Promise((res) => { const r = indexedDB.open("ethos-outbox"); r.onerror = () => res([]); r.onsuccess = () => { const db = r.result; if (!db.objectStoreNames.contains("reps")) return res([]); const all = db.transaction("reps").objectStore("reps").getAll(); all.onsuccess = () => res(all.result.map((x) => x.audio?.size ?? 0)); all.onerror = () => res([]); }; }));
+  try {
+    await wake(page, TALK, said, START); await sleep(900);
+    await page.locator(START).first().click(); await page.waitForSelector(STOP, { timeout: 20000 }); await sleep(4200); await page.locator(STOP).first().click();
+    await page.waitForFunction(() => /is safe/.test(document.querySelector("main")?.innerText ?? ""), null, { timeout: 30000 }); await sleep(1200); await snap(page, "kept");
+    const had = await held(page); await page.close();
+    const again = await context.newPage(); await again.goto(`${BASE}/`, { waitUntil: "domcontentloaded" }); await again.waitForSelector("button.rc-disc", { timeout: 30000 }); await sleep(2600); await snap(again, "opened-again");
+    const still = await held(again); reach = true; for (let i = 0; i < 180 && !sent.length; i++) await sleep(500);
+    await sleep(3000); await snap(again, "sent"); const left = await held(again);
+    ok(`${engine} ${theme} one that could not be sent is kept, is there when it is opened again, and is sent once by itself`, had.length === 1 && had[0] > 500 && still.length === 1 && sent.length === 1 && !left.length, `${had.length} kept, of ${had.join()} bytes; ${still.length} there again; ${sent.length} sent; ${left.length} left`);
+  } catch (e) { for (const p of context.pages()) await snap(p, "lost").catch(() => {}); ok(`${engine} ${theme} one that could not be sent is kept, and sent`, false, [e.message.split("\n")[0], ...own(said)].slice(0, 3).join(" | ")); }
   await context.close();
-  await page.video()?.saveAs(`${DIR}take-${theme}-${engine}.webm`).then(() => page.video().delete()).catch(() => {});
+}
+
+/* ------------------------------------------------- what turns over, filmed */
+/** A picture of Safari's engine is painted again without its layers, so what has two sides is filmed: that is what is on the screen. */
+async function turned(browser, engine, theme) {
+  filming = true; let got = null;
+  try {
+    got = await through(browser, "gold", { theme }); await sleep(1500);
+    for (let k = 0; k < 2; k++) { await got.page.locator(".gold-turns").first().click(); await sleep(1700); }
+    ok(`${engine} ${theme} a gold one turned over and back`, !own(got.said).length, own(got.said).join(" | "));
+  } catch (e) { ok(`${engine} ${theme} a gold one turned over and back`, false, e.message.split("\n")[0]); }
+  filming = false;
+  for (const c of browser.contexts()) await shut(c, `turned-gold-${theme}-${engine}`);
 }
 
 /* ------------------------------------------------------------ the first run */
@@ -169,7 +213,7 @@ async function first(browser, engine, theme) {
   await context.close();
 }
 
-const ALL = { pages, sheets, take, first };
+const ALL = { pages, sheets, take, safe, turned, first };
 for (const engine of ENGINES) {
   const browser = await started(engine);
   console.log(`${engine} ${browser.version()}`);

@@ -105,7 +105,7 @@ export const DOORS = {
   "guest-out": { file: "components/settings/Leaving.tsx", at: "/settings/account", set: signedInAs(guest), user: guest, go: press("[data-look=settings-guest-out]") },
   "was-this-you": { file: "components/auth/FromBefore.tsx", at: "/", set: { "ethos.bring": JSON.stringify([{ id: "guest-before", access: "a", refresh: "r", to: F.session.user.id, sure: false }]) }, by: true, go: () => {} },
   "stop-testing": { file: "app/tester/page.tsx", at: "/tester?from=settings", tester: true, set: { "ethos.tester": "1" }, go: named("Stop testing") },
-  "search": { file: "components/CommandSheet.tsx", at: "/", desk: true, go: async (page) => { await page.locator("nav.tabs").waitFor(); await sleep(900); await page.keyboard.press("Control+k"); } },
+  "search": { file: "components/CommandSheet.tsx", at: "/", desk: true, go: async (page) => { await page.locator("nav.tabs").waitFor(); await sleep(900); await page.keyboard.press("ControlOrMeta+k"); } },
 };
 
 /** Somebody at one of these doors, with it open. `look` is what a phone is like. */

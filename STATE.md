@@ -162,6 +162,7 @@ With that address the cameras and gates answer for the database themselves (`scr
 | `check-app-money` (a production build, and one with `NEXT_PUBLIC_CHECKOUT_OPEN=1`) | Prices, plans, nothing of the web's in the app |
 | `check-sheet-touch` | A finger on the sheets: a pull closes one, but not one that began with it scrolled |
 | `check-native-reminders`, `check-reminder-ask` | Who is asked, and what rings |
+| `look-safari` (on GitHub's Mac: push it, or run **Safari** from Actions) | A camera and not a gate: every page and sheet, the first run and a whole recording in Safari's engine, beside Chrome's |
 | `check-testers-sql`, `check-apple-sql` | Every migration, run on Postgres: who can read and write what |
 
 ## 11. Traps
@@ -180,4 +181,4 @@ With that address the cameras and gates answer for the database themselves (`scr
 12. **With less motion on, every change has a 1ms transition**, so a size read as it is set is the old one. What is measured has `transition: none`.
 13. **A `:has()` inside a `:has()` takes its whole rule with it, and says nothing** (`lib/css-has.test.ts`).
 14. **A page the server draws must not import `lib/games-menu.ts` or `lib/home.ts`.** They reach React's hooks, and every page answers 500.
-15. **Nobody here has Safari.** Up to iOS 26, 100% of a height a column shares out is none. Up to 18.1 an angle of `vw` or `cqw` is infinite, and a list over its room is centred. `dvh` moves as the bars go: `svh` (`lib/safari-css.test.ts`).
+15. **Safari is on GitHub's Mac and not here** (`.github/workflows/safari.yml`; a line `look: pages moves` in a commit says which parts), and it is the newest one. For the older: up to iOS 26, 100% of a height a column shares out is none. Up to 18.1 an angle of `vw` or `cqw` is infinite, and a list over its room is centred. `dvh` moves as the bars go: `svh` (`lib/safari-css.test.ts`).

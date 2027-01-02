@@ -6,6 +6,7 @@
  *
  *   LOOK_BASE=http://localhost:3124 node scripts/look-safari.mjs pages sheets take first      all of it
  *   LOOK_BASE=http://localhost:3124 node scripts/look-safari.mjs take --theme light --engine webkit --dir /tmp/safari
+ *   LOOK_BASE=http://localhost:3124 node scripts/look-safari.mjs sheets --share 0/2      every other one, for two at once
  *
  * A picture is <part>-<name>-<light|dark>-<webkit|chromium>.png, and a page longer than the phone is as many
  * as it has screens; the recording is filmed as well (take-<light|dark>-<engine>.webm). It is a camera: it fails when a page never came or something threw, and the eyes are yours.
@@ -21,7 +22,7 @@ import { BASE, LAUNCH, phone, playwright, sleep, wake } from "./phone.mjs";
 
 const argv = process.argv.slice(2);
 const flag = (name, d) => { const i = argv.indexOf(`--${name}`); return i < 0 ? d : argv.splice(i, 2)[1]; };
-const THEMES = flag("theme", "light,dark").split(","), ENGINES = flag("engine", "webkit,chromium").split(","), DIR = `${flag("dir", "/tmp/safari").replace(/\/$/, "")}/`, MANY = Number(flag("many", 3));
+const THEMES = flag("theme", "light,dark").split(","), ENGINES = flag("engine", "webkit,chromium").split(","), DIR = `${flag("dir", "/tmp/safari").replace(/\/$/, "")}/`, MANY = Number(flag("many", 3)), [NTH, OF] = flag("share", "0/1").split("/").map(Number);
 const PARTS = argv.length ? argv : ["pages", "sheets", "take", "first"];
 mkdirSync(DIR, { recursive: true });
 let failed = 0;
@@ -105,13 +106,14 @@ async function pages(browser, engine, theme) {
 /* ------------------------------------------------------------------ sheets */
 /** Each of check-every-sheet.mjs's, and Premium's own, which only the app has. The fixtures are one for all of them, so they go one at a time. */
 async function sheets(browser, engine, theme) {
-  for (const name of Object.keys(DOORS)) {
-    let got = null;
-    try { got = await Promise.race([through(browser, name, { theme }), sleep(40_000).then(() => { throw new Error("not in forty seconds"); })]); await sleep(500); await got.page.screenshot({ path: `${DIR}sheets-${name}-${theme}-${engine}.png` }); ok(`${engine} ${theme} sheet ${name}`, !own(got.said).length, own(got.said).slice(0, 2).join(" | ")); }
-    catch (e) { ok(`${engine} ${theme} sheet ${name}`, false, e.message.split("\n")[0]); for (const c of browser.contexts()) for (const p of c.pages()) await p.screenshot({ path: `${DIR}sheets-${name}-never-${theme}-${engine}.png` }).catch(() => {}); }
+  for (const name of Object.keys(DOORS).filter((_, i) => i % OF === NTH)) {
+    const since = Date.now(), took = () => `${((Date.now() - since) / 1000).toFixed(0)} s`; let got = null;
+    try { got = await Promise.race([through(browser, name, { theme }), sleep(30_000).then(() => { throw new Error("not in thirty seconds"); })]); await sleep(500); await got.page.screenshot({ path: `${DIR}sheets-${name}-${theme}-${engine}.png` }); ok(`${engine} ${theme} sheet ${name}`, !own(got.said).length, [took(), ...own(got.said)].slice(0, 3).join(" | ")); }
+    catch (e) { ok(`${engine} ${theme} sheet ${name}`, false, `${took()} | ${e.message.split("\n")[0]}`); for (const c of browser.contexts()) for (const p of c.pages()) await p.screenshot({ path: `${DIR}sheets-${name}-never-${theme}-${engine}.png` }).catch(() => {}); }
     for (const c of browser.contexts()) await c.close().catch(() => {});
   }
   F.repsMode.rows = null; F.extraReps.length = 0; F.testerMode.tester = false; F.gamesMode.on = false; F.sayMode.on = false; F.savedWordsMode.rows = []; F.resetPlan("free");
+  if (NTH) return;
   for (const [name, path, store, plan] of [["premium", "/settings/plan?paywall=1", { intro: "trial" }, "free"], ["premium-theirs", "/settings/plan", { apple: APPLE_ROWS.renews }, "free"]]) {
     const { context, page, said } = await phone(browser, { theme, ua: UA });
     F.resetPlan(plan);

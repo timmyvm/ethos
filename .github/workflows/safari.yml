@@ -100,10 +100,12 @@ jobs:
               done ;;
             sheets-*)
               for engine in webkit chromium; do
-                see "$PART-$engine" scripts/look-safari.mjs sheets --engine "$engine" --theme "${PART#sheets-}" --dir "$SEEN" &
-                pids+=($!)
-              done
-              all ;;
+                for share in 0 1; do
+                  see "$PART-$engine-$share" scripts/look-safari.mjs sheets --share "$share/2" --engine "$engine" --theme "${PART#sheets-}" --dir "$SEEN" &
+                  pids+=($!)
+                done
+                all
+              done ;;
             journeys)
               see journeys-webkit scripts/look-safari.mjs take first --engine webkit --dir "$SEEN" || bad=1
               see journeys-chromium scripts/look-safari.mjs take first --engine chromium --dir "$SEEN" || bad=1

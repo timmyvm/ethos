@@ -26,7 +26,7 @@ In this order. `STATE.md` says what it is and `docs/duo/plan.md` why.
    - what cannot be opened (a game that opens tomorrow): are its two soft taps one no, or two mistakes?
    - turn the record on Today, fast, on the phone's own speaker: is the scratch too loud, or too thin? Both dials are `SCRATCH` in `lib/sound.ts`;
    - Premium's crate, and a sleeve pressed;
-   - the pages of 31 December, in Safari and in the app, where nobody has seen them move: Talk, Stop, the score and the way home should be one black panel that travels and never blinks, and Settings, Appearance should have him waving in one;
+   - the pages of 31 December, on the phone itself. They have been seen in Safari's engine on a Mac, still and moving (#1026), and not with a finger: Talk, Stop, the score and the way home should be one black panel that travels;
    - a reminder, ringing with the app closed;
    - the feel of a key: down under the finger, back up when it lifts. And the record: Talk, Not now, the last Continue home, and a swipe back from the recorder's left edge, where nothing should move;
    - record as a guest, then sign in to an account you already have, by password, by Google and by Apple: the recording should be in that account's Log. It has only met a stand-in for the sign-in server;
